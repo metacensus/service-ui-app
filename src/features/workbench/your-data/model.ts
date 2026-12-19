@@ -54,14 +54,21 @@ export type RunData = {
   rows: Row[];
   /** Each vocabulary's entries, in order: `Vocabulary.name` to `[id, label]`. */
   vocabularies: Record<string, [string, string][]>;
+  /** Each vocabulary's retired ids: `Vocabulary.name` to each id taken out and the entry that replaces it, empty for none. */
+  retired: Record<string, Record<string, string>>;
 };
 
 export type FieldValue = { id: string; label: string; rows: number; studies: number };
 
+/** The rows that hold an id the field's vocabulary does not list, and those ids: retired from it, or never in it. */
+export type Unlisted = { rows: number; retired: string[]; never: string[] };
+
 export type FieldStats = {
   /** The share of the entity's rows that hold a value for the field; undefined with no rows. */
   fill: number | undefined;
+  /** The vocabulary's current entries, the only values a filter may hold. */
   values: FieldValue[];
+  unlisted: Unlisted;
 };
 
 export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number };
@@ -118,6 +125,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
     vocabularies: Object.fromEntries(
       vocabularies.map((v) => [v.name, v.entries.map((entry): [string, string] => [entry.id, entry.label])]),
     ),
+    retired: Object.fromEntries(vocabularies.map((v) => [v.name, Object.fromEntries(v.retired.map((r) => [r.oldId, r.replacedBy]))])),
   };
 };
 
@@ -161,16 +169,22 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
-/** A field's fill and its values with the rows and studies that hold each,
- *  counted from the run's results. A field lists all its vocabulary's entries,
- *  then any entry the results hold beyond them, most rows first. */
+/** A field's fill, its vocabulary's entries with the rows and studies that hold
+ *  each, and the rows holding any other id, counted from the run's results. */
 export function statsOf(data: RunData, field: Field, includeDerived = true): FieldStats {
   const rows = data.rows.filter((row) => row.entity === field.entity);
+  const listed = data.vocabularies[field.vocabulary] ?? [];
+  const known = new Set(listed.map(([id]) => id));
+  const retired = data.retired[field.vocabulary] ?? {};
   const held = new Map<string, { rows: number; papers: Set<string> }>();
+  const unlisted = { rows: 0, retired: new Set<string>(), never: new Set<string>() };
   let filled = 0;
   for (const row of rows) {
     const ids = new Set(idsOf(row, field, includeDerived));
     if (ids.size > 0) filled++;
+    const others = [...ids].filter((id) => !known.has(id));
+    if (others.length > 0) unlisted.rows++;
+    for (const id of others) unlisted[Object.hasOwn(retired, id) ? "retired" : "never"].add(id);
     for (const id of ids) {
       const entry = held.get(id) ?? { rows: 0, papers: new Set<string>() };
       entry.rows++;
@@ -178,21 +192,70 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
       held.set(id, entry);
     }
   }
-  const listed = data.vocabularies[field.vocabulary] ?? [];
   const value = (id: string, label: string): FieldValue => ({
     id,
     label,
     rows: held.get(id)?.rows ?? 0,
     studies: held.get(id)?.papers.size ?? 0,
   });
-  const known = new Set(listed.map(([id]) => id));
-  const beyond = [...held.keys()].filter((id) => !known.has(id)).map((id) => value(id, id));
-  beyond.sort((a, b) => b.rows - a.rows || a.label.localeCompare(b.label));
   return {
     fill: rows.length > 0 ? filled / rows.length : undefined,
-    values: [...listed.map(([id, label]) => value(id, label)), ...beyond],
+    values: listed.map(([id, label]) => value(id, label)),
+    unlisted: { rows: unlisted.rows, retired: [...unlisted.retired], never: [...unlisted.never] },
   };
 }
+
+/** A value of a filter the API refuses, and the current entry that replaces it, if any. */
+export type Refused = { id: string; reason: "retired" | "never"; replacement?: { id: string; label: string } };
+
+/** The values of a filter the API refuses: those no current entry holds of the vocabulary of any field of its name.
+ *  A field with no vocabulary has its values unchecked. */
+export function refusedOf(data: RunData | undefined, filter: AnalysisFilter): Refused[] {
+  if (!data) return [];
+  const names = [...new Set(data.fields.filter((f) => f.name === filter.field && f.vocabulary !== "").map((f) => f.vocabulary))];
+  const labelIn = (id: string) => names.map((name) => data.vocabularies[name]?.find(([entry]) => entry === id)?.[1]).find((label) => label !== undefined);
+  return filter.values.flatMap((id): Refused[] => {
+    if (names.length === 0 || labelIn(id) !== undefined) return [];
+    const to = names.map((name) => data.retired[name] ?? {}).find((retired) => Object.hasOwn(retired, id))?.[id];
+    if (to === undefined) return [{ id, reason: "never" }];
+    const label = labelIn(to);
+    return [{ id, reason: "retired", ...(label !== undefined && { replacement: { id: to, label } }) }];
+  });
+}
+
+/** `id` toggled in the filter's values, and each value the API refuses dropped: ticking a current value replaces a refused one. */
+export const toggledOffered = (data: RunData | undefined, filter: AnalysisFilter, id: string): string[] => {
+  const refused = new Set(refusedOf(data, filter).map((r) => r.id));
+  return toggled(filter.values, id).filter((value) => !refused.has(value));
+};
+
+const quoted = (text: string) => `“${text}”`;
+
+const listedText = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+/** Why a field's rows hold values its list does not offer. */
+export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
+  const one = retired.length + never.length === 1;
+  const why =
+    retired.length > 0 && never.length > 0
+      ? "some were retired from the list, and some were never in it"
+      : `${one ? "it was" : "they were"} ${retired.length > 0 ? "retired from the list" : "never in the list"}`;
+  return `${plural(rows, "row holds", "rows hold")} ${one ? "a value" : "values"} that can't be picked: ${why}.`;
+};
+
+const REASONS: Record<Refused["reason"], string> = { retired: "was retired from the list", never: "was never in the list" };
+
+/** What a member reads of a value a saved filter holds that the API refuses. */
+export const refusedText = ({ id, reason, replacement }: Refused): string =>
+  `${quoted(id)} ${REASONS[reason]}${replacement ? `, and ${quoted(replacement.label)} replaces it` : ""}. Tick a value to replace it: no change to this analysis saves while it holds ${quoted(id)}.`;
+
+/** What a member reads of the clauses and filters, each by its label, that hold values the API refuses. */
+export const refusedAlert = (held: { label: string; refused: Refused[] }[]): string =>
+  cap(
+    `${listedText(held.map(({ label, refused }) => `${label} holds ${listedText(refused.map((r) => quoted(r.id)))}`))}, which ${
+      held.length === 1 ? "its list doesn't" : "their lists don't"
+    } offer. No change to this analysis saves until ${held.flatMap((h) => h.refused).length === 1 ? "it is" : "each is"} replaced: open it and tick another value.`,
+  );
 
 /** The selection's clauses and filters, in the order the canvas shows them. */
 export const filtersOf = (selection: AnalysisSelection | undefined): AnalysisFilter[] =>

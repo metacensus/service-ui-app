@@ -85,7 +85,7 @@ describe("the run's data", () => {
     ]);
   });
 
-  it("lists free values most rows first, and a sparse field's fill", async () => {
+  it("lists a field's values, and a sparse field's fill", async () => {
     const data = await read();
     expect(statsOf(data, fieldOf(data, "setting")!).values.map((v) => [v.id, v.rows, v.studies])).toEqual([
       ["inpatient", 5, 2],
@@ -166,6 +166,7 @@ describe("the run's data", () => {
         row("finding", "f3", "s2", "p2", { outcome: ["tox"] }),
       ],
       vocabularies: {},
+      retired: {},
     };
     expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, studies: 2, ofStudies: 2 });
     expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toEqual({ rows: 1, ofRows: 3, studies: 1, ofStudies: 2 });
@@ -212,6 +213,7 @@ describe("the fit of a study to the question", () => {
     countFields: [],
     defaultCounts: undefined,
     vocabularies: {},
+    retired: {},
     rows: [
       row("a/f", "finding", "", { outcome: ["toxicity"], setting: ["inpatient"] }),
       row("a/f/x", "arm", "a/f", { group: ["variant"] }),
