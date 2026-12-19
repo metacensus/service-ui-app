@@ -11,6 +11,9 @@ export type NewTopic = Pick<TopicRecord, "name" | "description"> & {
   topicId?: string;
 };
 
+/** The prompts a press asks: the topic's and its question's, or only the question's once a retry holds the topic. */
+export const topicAsks = (created?: string) => (created === undefined ? ["the topic", "its question"] : undefined);
+
 /** Two signed writes: the topic, then its question as a `TopicQuestion` prop. */
 export const createTopicMutation = (
   queryClient: QueryClient,

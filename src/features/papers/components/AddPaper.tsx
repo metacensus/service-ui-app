@@ -26,7 +26,7 @@ import {
 } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
-import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
+import { addPaper, lookUpPublication, paperAsks, papersQuery } from "../data/papers";
 import { pdfError } from "../model/pdf";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 
@@ -139,6 +139,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       ].filter((item) => item.value) satisfies ComponentProps<typeof DescriptionList>["items"])
     : [];
 
+  const asks = paperAsks(!!pdf, add.isSuccess);
   const failed = (add.isError && !isChoice(add.error)) || (upload.isError && !isChoice(upload.error));
   const status =
     add.isError && !isChoice(add.error)
@@ -220,9 +221,9 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
             <div>
               {add.isSuccess ? (
                 <Button
-                  badges={["user-signature"]}
                   {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }), {
                     busy,
+                    asks,
                     signing: "the PDF",
                   })}
                   disabled={!pdf}
@@ -231,9 +232,9 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
                 </Button>
               ) : (
                 <Button
-                  badges={["user-signature"]}
                   {...signsProps(canSign, () => add.mutate(publication), {
                     busy,
+                    asks,
                     signing: pdf ? "the paper and its PDF" : "the paper",
                   })}
                   disabled={!!fileError}
@@ -246,7 +247,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
               signing={add.isPending ? "the paper" : "the PDF"}
               pending={busy}
               error={add.error ?? upload.error}
-              asks={pdf && !add.isSuccess ? ["the paper", "its PDF"] : undefined}
+              asks={asks}
               preparing={upload.isPending ? "Preparing the PDF…" : "Getting ready…"}
               choice={
                 add.isSuccess

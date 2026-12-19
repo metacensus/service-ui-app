@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PasskeyError } from "@/lib/passkey";
 import { markSigned } from "@/lib/signingActivity";
+import { badgesOn } from "@/test/badges";
 import type { Standing } from "./hooks";
 
 const state = vi.hoisted(() => ({ standing: undefined as Standing | undefined, error: undefined as Error | undefined }));
@@ -34,9 +35,11 @@ const render = (inRow = false) =>
   );
 
 describe("AskToJoin", () => {
-  it("offers a non-member to ask to join", () => {
+  it("offers a non-member to ask to join, with the one badge its one signature earns", () => {
     state.standing = "outside";
     expect(render()).toContain("Ask to join");
+    expect(badgesOn(render(), "Ask to join")).toBe(1);
+    expect(badgesOn(render(true), "Ask to join")).toBe(1);
   });
 
   it("shows a pending request in place of the action", () => {
