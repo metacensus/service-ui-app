@@ -18,17 +18,17 @@ const render = (content: SpecContent, over: Partial<Props> = {}) =>
 
 describe("the steps as written", () => {
   it("reads a step as its call and parameters", () => {
-    expect(callOf(plan[0]!)).toBe("pool(model=random_effects)");
+    expect(callOf(plan[0]!)).toBe("pool(method=random_effects)");
     expect(callOf(plan[1]!)).toBe("leave_one_out()");
   });
 
   it("names the step in what it asks to change and in what it quotes", () => {
-    expect(askToChange(plan[0]!, 1)).toBe("I'd like to change step 1, pool(model=random_effects), so that ");
+    expect(askToChange(plan[0]!, 1)).toBe("I'd like to change step 1, pool(method=random_effects), so that ");
     expect(quoteOf(plan[1]!, 2)).toEqual({ element: "Agent's model, step 2", text: "leave_one_out()" });
   });
 
   it("puts a parameter on each line of the code", () => {
-    expect(codeOf(plan[0]!)).toBe("pool(\n  model=random_effects\n)");
+    expect(codeOf(plan[0]!)).toBe("pool(\n  method=random_effects\n)");
     expect(codeOf(plan[1]!)).toBe("leave_one_out()");
   });
 });
@@ -40,7 +40,7 @@ describe("Agent's model", () => {
     const html = render(content);
     expect(html).toContain("Agent&#x27;s model");
     expect(html).toContain(CAPTION);
-    expect(html.indexOf("pool(model=random_effects)")).toBeLessThan(html.indexOf("leave_one_out()"));
+    expect(html.indexOf("pool(method=random_effects)")).toBeLessThan(html.indexOf("leave_one_out()"));
     expect(html.match(/<li/g)).toHaveLength(2);
   });
 
@@ -64,7 +64,7 @@ describe("Agent's model", () => {
     const html = render({ ...content, plan: [plan[0]!] }, { proposed: removed, spec: { latest: saved as AnalysisSpec } as SpecHandle });
     expect(html.match(/<li/g)).toHaveLength(2);
     expect(html).toMatch(/<li data-proposed="Removed" class="list-none"><span class="block text-xs">was leave_one_out\(\)<\/span><\/li>/);
-    expect(html.indexOf("pool(model=random_effects)")).toBeLessThan(html.indexOf("was leave_one_out()"));
+    expect(html.indexOf("pool(method=random_effects)")).toBeLessThan(html.indexOf("was leave_one_out()"));
   });
 
   it("dots a step the live proposal touches at rest, and not while it shows the proposed state", () => {

@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
-import { findingsOf, valueLine } from "../result/model";
+import { findingsOf, notPoolableOnly, valueParts } from "../result/model";
 import { isRunning } from "../run/query";
 import { Section, type SectionProps } from "../shell/section";
 import { AllResults } from "./AllResults";
@@ -21,6 +21,8 @@ export type ShelfTab = {
   /** The pooling step's model, once its revision is read. */
   model: string | undefined;
   value: string;
+  /** "+1 more", where the result holds estimates beyond the one it reads as. */
+  more: string;
   running: boolean;
   notPoolable: boolean;
   comparable: boolean;
@@ -33,9 +35,9 @@ export const shelfTabs = (analyses: readonly Analysis[], revision: (analysis: An
       id: analysis.id,
       title: `Result ${i + 1}`,
       model: modelIn({ analysis, revision: revision(analysis) }),
-      value: valueLine(analysis),
+      ...valueParts(analysis),
       running: isRunning(analysis),
-      notPoolable: findingsOf(analysis.findings).notPoolable !== undefined,
+      notPoolable: notPoolableOnly(findingsOf(analysis.findings)),
       comparable: comparable(analysis),
     };
   });
@@ -58,15 +60,15 @@ export type ShelfViewProps = {
 // The tabs and their checkboxes are drawn in two layers of cells of one fixed
 // width, since a tablist holds only tabs: each checkbox sits in the gutter
 // before its tab, clear of it, so neither covers the other's target.
-const CELL = "h-14 w-56 shrink-0";
-const TAB = "ml-9 h-14 w-[188px] shrink-0";
+const CELL = "h-24 w-56 shrink-0";
+const TAB = "ml-9 h-24 w-[188px] shrink-0";
 
 // stand-in: library-ui#612
 /** Tabs that each hold a title over a value line, a running one with a progress
  *  line beneath; each shows a checkbox on hover or focus, ticked to compare. */
 export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, most, onCompare, onAllResults }: ShelfViewProps) {
   const [near, setNear] = useState<string>();
-  const tab = (id: string, title: string, value: string, extra?: { model?: string; running?: boolean; notPoolable?: boolean }) => (
+  const tab = (id: string, title: string, value: string, extra?: { model?: string; more?: string; running?: boolean; notPoolable?: boolean }) => (
     <button
       key={id}
       type="button"
@@ -81,10 +83,11 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
         id === selected && "border-(--mc-ink)",
       )}
     >
-      <span className="w-full truncate text-sm font-semibold">{[title, extra?.model].filter(Boolean).join(" · ")}</span>
-      <span className="flex items-center gap-1.5 text-sm tabular-nums text-(--mc-ink-secondary)">
+      <span className="w-full shrink-0 text-sm font-semibold break-words">{[title, extra?.model].filter(Boolean).join(" · ")}</span>
+      <span className="flex shrink-0 flex-wrap items-center gap-x-1.5 text-sm tabular-nums text-(--mc-ink-secondary)">
         {extra?.notPoolable && <span data-marker="not-poolable" aria-hidden="true" className="size-2.5 rounded-full border-2 border-dashed border-current" />}
-        {value}
+        <span>{value}</span>
+        {extra?.more && <span className="w-full">{extra.more}</span>}
       </span>
       {extra?.running && (
         <span
@@ -98,7 +101,7 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
   );
   return (
     <Section title="Results">
-      <div className="min-h-16">
+      <div className="min-h-25">
         {tabs.length === 0 ? (
           <p className="text-sm">Each result you run sits here.</p>
         ) : (

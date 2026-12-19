@@ -12,7 +12,7 @@ export const stepsFixture = (): Fixture => {
     specs: fixture.specs.map((spec) => ({
       ...spec,
       plan: [
-        { step: "s1", call: "pool", params: [{ name: "model", value: "random_effects" }], why: "Studies differ in dose, so effects are not assumed equal." },
+        { step: "s1", call: "pool", params: [{ name: "method", value: "random_effects" }], why: "Studies differ in dose, so effects are not assumed equal." },
         { step: "s2", call: "leave_one_out", params: [], why: "Shows whether one study drives the estimate." },
       ],
     })),

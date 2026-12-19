@@ -10,7 +10,7 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 const SPEC_1 = studiesFixture().specs.filter((s) => s.id === SPEC).at(-1)!;
-const PLAN = [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }];
+const PLAN = [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }];
 const STEP: AgentMessage = { text: "Pools the same three studies; leaves none out.", proposal: proposalOver(SPEC_1, { plan: PLAN }) };
 const STEP_AND_MEASURE: AgentMessage = {
   ...STEP,
@@ -49,7 +49,7 @@ test("a proposal to the model over a confirmed revision applies, confirms and ru
   await expect(block).toContainText("Applied 1 change");
   await expect(block).toContainText(CONFIRMED_AND_RUNNING);
   expect(latest().revision).toBe(2);
-  expect(latest().plan[0]?.params[0]?.value).toBe("fixed");
+  expect(latest().plan[0]?.params[0]?.value).toBe("fixed_effect");
   expect(latest().confirmation?.revision).toBe(2);
   expect(fake.state().analyses.map((a) => [a.specRevision, a.sandbox])).toEqual([
     [1, "StatsPython"],

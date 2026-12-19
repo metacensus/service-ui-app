@@ -1,6 +1,7 @@
 import { ResultEvidence_Kind } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
+import { FixtureBuilder } from "../fake/fixtures";
 import { PASSAGE, sourcedFixture } from "./fixtures";
 import { quoteOf, soughtOf, sourceOf, sourceReads, whereOf, type SourceContext } from "./model";
 
@@ -24,12 +25,26 @@ describe("a sourced value", () => {
   });
 
   it("of a study, is rebuilt from the cells it names, and printed where they rest", () => {
-    const source = sourceOf("s1/ci95_upper/p1-0", context)!;
-    expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s1 from the row's effect size" });
+    const source = sourceOf("s0/ci95_upper/p1", context)!;
+    expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s0 from the row's effect size" });
     expect(source.printed.map((p) => [p.paperId, whereOf(p.evidence)])).toEqual([["p1", "Table 2, Row 1, odds ratio"]]);
     // Focus mode searches for the cell as the paper prints it, not the receipt's two places.
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
-    expect(sourceOf("s1/weight/p1-0", context)).toMatchObject({ label: "Weight", paperId: "p1", value: "0.41", printed: [] });
+    expect(sourceOf("s1/weight/p1", context)).toMatchObject({ label: "Weight", paperId: "p1", value: "0.41", printed: [] });
+  });
+
+  it("takes a value's step from its reference: a study's from the effect sizes, a weight's from its pool", () => {
+    const only = (reference: string) => sourceOf(reference, context)!.how;
+    expect(only("s0/ci95_upper/p1")).toMatch(/^Rebuilt by step s0 /);
+    expect(only("s1/weight/p1")).toBe("Weighed by step s1");
+    expect(only("s1/ci95_lower")).toBe("Pooled by step s1 from 3 studies");
+  });
+
+  it("names the second pool of a result with two, not the first", () => {
+    const [two] = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build().analyses;
+    const how = (reference: string) => sourceOf(reference, { analysis: two, results: new Map() })!.how;
+    expect(how("s3/estimate")).toBe("Pooled by step s3 from 3 studies");
+    expect(how("s3/weight/paper-1")).toBe("Weighed by step s3");
   });
 
   it("any other value of the receipt says the step that recorded it", () => {
@@ -47,11 +62,11 @@ describe("a sourced value", () => {
     expect(sourceOf("s1/estimate", { results: new Map() })).toBeUndefined();
     expect(sourceOf("p9-0/estimate", context)).toBeUndefined();
     // A study's estimate rests on its paper's cells, so it waits for the paper's result.
-    expect(sourceOf("s1/estimate/p1-0", { analysis: context.analysis, results: new Map() })).toBeUndefined();
+    expect(sourceOf("s0/estimate/p1", { analysis: context.analysis, results: new Map() })).toBeUndefined();
   });
 
   it("is quoted to the agent by its study and what it measures, as it reads", () => {
-    expect(quoteOf(sourceOf("s1/estimate/p2-0", context)!, name)).toEqual({ element: "Paper p2, Odds ratio", text: "2.10 (95% CI 1.20 to 3.70)" });
+    expect(quoteOf(sourceOf("s0/estimate/p2", context)!, name)).toEqual({ element: "Paper p2, Odds ratio", text: "2.10 (95% CI 1.20 to 3.70)" });
     expect(quoteOf(sourceOf("s1/estimate", context)!, name)).toEqual({ element: "Pooled odds ratio", text: "1.80 (95% CI 1.30 to 2.40)" });
   });
 });

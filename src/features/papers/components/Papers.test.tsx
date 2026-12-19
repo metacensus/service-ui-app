@@ -107,7 +107,7 @@ describe("the papers list", () => {
       { id: "p3", topicId: "t1", publicationId: "b3", publication: publication("b3", "Not proposed") },
     ]);
     const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
-      ({ id, topicId: "t1", type, description: "", authorId: "u1", subject: { paperId }, recorded });
+      ({ id, authorId: "u1", recorded, content: { topicId: "t1", type, description: "", subject: { paperId } } });
     queryClient.setQueryData(screeningQuery("t1").queryKey, [
       proposal("s1", Prop_Type.PaperScreen, "p1", "2026-03-01T00:00:00Z"),
       proposal("e1", Prop_Type.PaperEligible, "p1", "2026-03-02T00:00:00Z"),
@@ -115,7 +115,7 @@ describe("the papers list", () => {
       proposal("e9", Prop_Type.PaperEligible, "p9", "2026-03-03T00:00:00Z"),
     ]);
     const vote = (propId: string, userId: string, position: Vote_Position) =>
-      ({ topicId: "t1", propId, userId, position, explanation: "", citations: [] });
+      ({ content: { topicId: "t1", propId, userId, position, explanation: "", citations: [] } });
     queryClient.setQueryData(topicVotesQuery("t1").queryKey, [
       vote("e1", "u1", Vote_Position.For),
       vote("e1", "u2", Vote_Position.For),
@@ -200,10 +200,10 @@ describe("screening", () => {
   it("lists the paper's screening props with the caller's vote, and offers another screening rather than the form", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, [
-      { id: "s1", topicId: "t1", type: Prop_Type.PaperScreen, description: "It fits.", authorId: "u2", subject: { paperId: "p1" } },
+      { id: "s1", authorId: "u2", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "It fits.", subject: { paperId: "p1" } } },
     ]);
     queryClient.setQueryData(topicVotesQuery("t1").queryKey, [
-      { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] },
+      { content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } },
     ]);
     signedIn(queryClient, true);
 

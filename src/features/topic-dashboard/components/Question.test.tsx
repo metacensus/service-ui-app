@@ -1,11 +1,16 @@
-import { Prop_Type, type PropRecord, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
 import Question from "./Question";
 
-const question: PropRecord = { id: "q", authorId: "u1", type: Prop_Type.TopicQuestion, recorded: "", topicId: "t1", description: "Does it work?" };
-const render = (props = loaded([question]), votes = loaded<VoteRecord[]>([]), member = false) =>
+const question: PropSigned = {
+  id: "q",
+  authorId: "u1",
+  recorded: "",
+  content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does it work?" },
+};
+const render = (props = loaded([question]), votes = loaded<VoteSigned[]>([]), member = false) =>
   renderToStaticMarkup(
     <Question topicId="t1" userId="u1" member={member} propsQuery={props} votesQuery={votes} onPropose={() => {}} />
   );
@@ -33,7 +38,7 @@ describe("Question", () => {
   });
 
   it("shows the question and its tally, and no outcome", () => {
-    const html = render(loaded([question]), loaded([{ position: "For" } as VoteRecord]));
+    const html = render(loaded([question]), loaded([{ content: { position: Vote_Position.For } } as VoteSigned]));
     expect(html).toContain("Does it work?");
     expect(html).toContain('role="meter"');
     expect(html).toContain("1 of 1 vote");
@@ -43,7 +48,7 @@ describe("Question", () => {
   it("offers a member a vote, and a change once cast", () => {
     expect(render(undefined, undefined, false)).not.toContain(">Vote<");
     expect(render(undefined, undefined, true)).toContain(">Vote<");
-    const cast = loaded([{ position: "For", userId: "u1" } as VoteRecord]);
+    const cast = loaded([{ content: { position: Vote_Position.For, userId: "u1" } } as VoteSigned]);
     expect(render(undefined, cast, true)).toContain("Change your vote");
   });
 });

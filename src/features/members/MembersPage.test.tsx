@@ -19,7 +19,7 @@ vi.mock("./hooks", () => ({
 }));
 vi.mock("@/hooks/useProps", () => ({
   useTopicVotes: () => ({
-    data: [{ topicId: "t1", propId: "p1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] }],
+    data: [{ content: { topicId: "t1", propId: "p1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } }],
   }),
 }));
 
@@ -28,12 +28,9 @@ import { MembersPage } from "./MembersPage";
 const render = () => renderToStaticMarkup(<MembersPage topicId="t1" />);
 const admission = {
   id: "p1",
-  topicId: "t1",
-  type: Prop_Type.UserAdmit,
-  description: "Cy screens papers.",
-  target: { userId: "u3" },
   authorId: "u1",
   recorded: "2026-03-05T00:00:00Z",
+  content: { topicId: "t1", type: Prop_Type.UserAdmit, description: "Cy screens papers.", target: { userId: "u3" } },
 };
 
 describe("MembersPage", () => {
