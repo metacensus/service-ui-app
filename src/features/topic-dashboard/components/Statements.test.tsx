@@ -1,4 +1,4 @@
-import { Prop_Type, type PropRecord } from "@metacensus/library-api";
+import { Prop_Type, type PropSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -14,16 +14,14 @@ const seededVotesOn: Record<string, string[]> = {
 };
 vi.mock("@/hooks/useProps", async () => {
   const { loaded } = await import("../queryFixtures");
-  return { useVotes: (_: string, propId: string) => loaded(seededVotesOn[propId].map((position) => ({ propId, position }))) };
+  return { useVotes: (_: string, propId: string) => loaded(seededVotesOn[propId].map((position) => ({ content: { propId, position } }))) };
 });
 
-const statementAt = (n: number): PropRecord => ({
+const statementAt = (n: number): PropSigned => ({
   id: `s${n}`,
   authorId: "u1",
-  type: Prop_Type.Statement,
   recorded: `2026-01-0${n}T00:00:00Z`,
-  topicId: "t1",
-  description: n === 1 ? "Dose matters" : `Statement ${n}`,
+  content: { topicId: "t1", type: Prop_Type.Statement, description: n === 1 ? "Dose matters" : `Statement ${n}` },
 });
 const statement = statementAt(1);
 const render = (query = loaded([statement])) => renderToStaticMarkup(<Statements topicId="t1" propsQuery={query} />);

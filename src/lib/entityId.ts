@@ -5,12 +5,12 @@ export function sameEntityId(a: unknown, b: unknown): boolean {
 }
 
 /** Exact user match — not substring (`"10".includes("1")` is true). */
-export function findVoteForUser<T extends { userId: string }>(
-  votes: T[] | null | undefined,
+export function findVoteForUser<T extends { content?: { userId: string } }>(
+  votes: readonly T[] | null | undefined,
   userId: string | undefined
 ): T | undefined {
   if (!votes || userId == null || userId === "") return undefined;
-  return votes.find((vote) => sameEntityId(vote.userId, userId));
+  return votes.find((vote) => sameEntityId(vote.content?.userId, userId));
 }
 
 const CLOSED_CONCLUSIONS = new Set(["passed", "failed", "expired"]);

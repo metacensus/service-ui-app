@@ -1,15 +1,19 @@
 import type { PaperRow } from "@/features/papers";
-import { Prop_Type, type PropRecord } from "@metacensus/library-api";
+import { Prop_Type, type PropSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
 import Papers from "./Papers";
 
 const paper = (id: string) => ({ id, topicId: "t1", publicationId: id, recorded: "", publication: { id, title: id } }) as PaperRow;
-const screening = (type: Prop_Type, paperId: string, recorded = ""): PropRecord =>
-  ({ id: `${type}-${paperId}`, authorId: "u1", type, recorded, topicId: "t1", description: "", subject: { paperId } });
+const screening = (type: Prop_Type, paperId: string, recorded = ""): PropSigned => ({
+  id: `${type}-${paperId}`,
+  authorId: "u1",
+  recorded,
+  content: { topicId: "t1", type, description: "", subject: { paperId } },
+});
 
-const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropRecord[]>([]), member = true) =>
+const render = (papers = loaded<PaperRow[]>([]), props = loaded<PropSigned[]>([]), member = true) =>
   renderToStaticMarkup(
     <Papers papersQuery={papers} screeningQuery={props} onBulkImport={() => {}} onSubmit={() => {}} member={member} />
   );

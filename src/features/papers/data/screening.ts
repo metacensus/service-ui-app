@@ -1,5 +1,4 @@
 import { apiClient } from "@/lib/apiClient";
-import type { PropRecord } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 import { SCREENINGS, type ScreeningType } from "../model/screening";
 
@@ -9,8 +8,8 @@ export const screeningKey = (topicId: string) => ["screening", topicId] as const
 export const screeningQuery = (topicId: string) =>
   queryOptions({
     queryKey: [...screeningKey(topicId), "topic"],
-    queryFn: async (): Promise<PropRecord[]> =>
-      (await Promise.all(SCREENINGS.map(({ type }) => apiClient.listProps({ topicId, type })))).flat(),
+    queryFn: async () =>
+      (await Promise.all(SCREENINGS.map(({ type }) => apiClient.listPropsSigned({ topicId, type })))).flat(),
   });
 
 /**
@@ -20,8 +19,8 @@ export const screeningQuery = (topicId: string) =>
 export const paperScreeningQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: [...screeningKey(topicId), "paper", paperId],
-    queryFn: async (): Promise<PropRecord[]> =>
-      (await apiClient.listProps({ topicId, paperId })).filter((prop) => prop.subject?.paperId === paperId),
+    queryFn: async () =>
+      (await apiClient.listPropsSigned({ topicId, paperId })).filter((prop) => prop.content?.subject?.paperId === paperId),
   });
 
 /** A member proposes that the paper passes a screening. */

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { VoteRecord } from "@metacensus/library-api";
+import type { VoteSigned } from "@metacensus/library-api";
 import { citationsFromVotes } from "./statementCitations";
 
 export const StatementHeatmap = ({
@@ -7,7 +7,7 @@ export const StatementHeatmap = ({
   votes = [],
 }: {
   statement: string;
-  votes: readonly VoteRecord[];
+  votes: readonly VoteSigned[];
 }) => {
   const citations = useMemo(() => citationsFromVotes(votes), [votes]);
 

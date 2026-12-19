@@ -27,16 +27,16 @@ function buttons(text: string): string[] {
 // A signed write's button is the one useCanSign holds, through signsProps; the signed writes
 // themselves are passkeySigningRule.test.ts's to hold.
 const gated = (tag: string) => /\bcanSign\b/.test(tag);
-const marked = (tag: string) => /\ssigns(?=[\s=>])/.test(tag);
+const marked = (tag: string) => /\sbadges=\{\["user-signature"\]\}/.test(tag);
 
 describe("signed write controls", () => {
-  it("mark with signs exactly the buttons useCanSign holds, so an unsigned write's button carries no key", () => {
+  it("badge with a user signature exactly the buttons useCanSign holds, so an unsigned write's button carries no key", () => {
     const wrong = sources.flatMap(({ file, text }) =>
       buttons(text)
         .filter((tag) => gated(tag) !== marked(tag))
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
-    expect(wrong, "a Button disabled by canSign takes signs, and only such a Button does").toEqual([]);
+    expect(wrong, "a Button disabled by canSign takes the user-signature badge, and only such a Button does").toEqual([]);
   });
 
   it("give each signing button signsProps, so without the key it stays focusable and says why", () => {
@@ -45,14 +45,14 @@ describe("signed write controls", () => {
         .filter((tag) => marked(tag) && !(/\.\.\.signsProps\(/.test(tag) && !/\sonClick=/.test(tag)))
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
-    expect(bare, "a Button with signs spreads {...signsProps(canSign, onPress?)} and sets no onClick of its own").toEqual([]);
+    expect(bare, "a Button with the user-signature badge spreads {...signsProps(canSign, onPress?)} and sets no onClick of its own").toEqual([]);
   });
 
   it("each mark a signing button wherever they render SignPrompt", () => {
     const unmarked = sources
       .filter(({ text }) => /<SignPrompt\b/.test(text) && !buttons(text).some(marked))
       .map(({ file }) => file);
-    expect(unmarked, "render <SignPrompt> with no Button carrying signs").toEqual([]);
+    expect(unmarked, "render <SignPrompt> with no Button carrying the user-signature badge").toEqual([]);
   });
 
   it("each name the record they sign wherever they render SignPrompt", () => {

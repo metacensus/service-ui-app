@@ -3,7 +3,7 @@ import type { PaperRow } from "@/features/papers";
 import { isMember } from "@/features/members";
 import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
+import type { Member, PropSigned, UserRecord, VoteSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Extraction } from "../data/reads";
 import { actionItems, type ActionGroup } from "../model";
@@ -12,10 +12,10 @@ type ActionItemsProps = {
   topicId: string;
   selfQuery: UseQueryResult<UserRecord, Error>;
   membersQuery: UseQueryResult<Member[], Error>;
-  propsQuery: UseQueryResult<PropRecord[], Error>;
-  myVotesQuery: UseQueryResult<VoteRecord[], Error>;
+  propsQuery: UseQueryResult<PropSigned[], Error>;
+  myVotesQuery: UseQueryResult<VoteSigned[], Error>;
   papersQuery: UseQueryResult<PaperRow[], Error>;
-  screeningQuery: UseQueryResult<PropRecord[], Error>;
+  screeningQuery: UseQueryResult<PropSigned[], Error>;
   /** The latest run's review progress: its summary is null with no run, or until it is read. */
   extraction: Pick<Extraction, "summary" | "isPending" | "isError" | "refetch">;
 };
@@ -69,7 +69,7 @@ const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuer
                       {(myVotes) => (
                         <AsyncSection query={papersQuery} {...ready} error={failed(papersQuery)}>
                           {(papers) => {
-                            const groups = (screening: PropRecord[]) =>
+                            const groups = (screening: PropSigned[]) =>
                               actionItems(topicId, props, myVotes, papers, screening, extraction.summary);
                             return (
                               <AsyncSection

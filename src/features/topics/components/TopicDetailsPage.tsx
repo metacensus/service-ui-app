@@ -1,10 +1,12 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
+import { RecordMark } from "@/features/protection";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { useMembers, useTopic } from "@/hooks/useTopics";
 import { DescriptionList, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { TopicRecord } from "@metacensus/library-api";
+import type { Prop } from "../../../../types/Prop";
 import { topicQuestion } from "../data/topicQuestion";
 
 export function TopicDetailsPage({ topicId }: { topicId: string }) {
@@ -36,7 +38,7 @@ export function TopicDetails({
   membersFailed,
 }: {
   topic: TopicRecord;
-  question?: string;
+  question?: Prop;
   memberCount?: number;
   membersFailed?: boolean;
 }) {
@@ -46,7 +48,19 @@ export function TopicDetails({
       items={[
         { label: "Name", value: topic.name },
         { label: "Description", value: topic.description },
-        ...(question ? [{ label: "Question", value: question }] : []),
+        ...(question
+          ? [
+              {
+                label: "Question",
+                value: (
+                  <>
+                    {question.content.description}
+                    <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
+                  </>
+                ),
+              },
+            ]
+          : []),
         {
           label: "Created",
           value: topic.recorded ? formatDate(topic.recorded) : "—",

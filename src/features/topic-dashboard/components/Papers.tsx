@@ -1,18 +1,18 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { byPaper, latestScreening, PROPOSAL_LINES, proposalLine, type PaperRow } from "@/features/papers";
-import type { PropRecord } from "@metacensus/library-api";
+import type { PropSigned } from "@metacensus/library-api";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 
 type PapersProps = {
   papersQuery: UseQueryResult<PaperRow[], Error>;
-  screeningQuery: UseQueryResult<PropRecord[], Error>;
+  screeningQuery: UseQueryResult<PropSigned[], Error>;
   onBulkImport: () => void;
   onSubmit: () => void;
   member: boolean;
 };
 
-const countByProposal = (papers: readonly PaperRow[], screening: readonly PropRecord[]) => {
+const countByProposal = (papers: readonly PaperRow[], screening: readonly PropSigned[]) => {
   const screenings = byPaper(screening);
   const lines = papers.map((paper) => proposalLine(latestScreening(screenings.get(paper.id) ?? [])));
   return PROPOSAL_LINES.map((label) => ({ label, value: lines.filter((line) => line === label).length }));

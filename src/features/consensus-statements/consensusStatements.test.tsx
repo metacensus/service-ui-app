@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Vote, type VoteSigned } from "@metacensus/library-api";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -16,20 +16,12 @@ import { VoteList } from "./VotesDrawer";
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({
   id,
   authorId: "user:1",
-  type,
   recorded,
-  topicId: "topic:1",
-  description: `Statement ${id}`,
+  content: { topicId: "topic:1", type, description: `Statement ${id}` },
 });
 
-const vote = (userId: string, position: Vote_Position, extra: Partial<VoteRecord> = {}): VoteRecord => ({
-  topicId: "topic:1",
-  propId: "s1",
-  userId,
-  position,
-  explanation: "",
-  citations: [],
-  ...extra,
+const vote = (userId: string, position: Vote_Position, extra: Partial<Vote> = {}): VoteSigned => ({
+  content: { topicId: "topic:1", propId: "s1", userId, position, explanation: "", citations: [], ...extra },
 });
 
 const noop = () => {};
@@ -81,7 +73,7 @@ describe("statement card", () => {
 
   it("takes only its own prop's votes from the topic's one read", () => {
     const other = vote("user:3", Vote_Position.For, { propId: "s2" });
-    const removed = { recorded: "2026-01-02T00:00:00.000Z", removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" } } as VoteRecord;
+    const removed: VoteSigned = { recorded: "2026-01-02T00:00:00.000Z", removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" } };
     expect(votesOfProp([...votes, other, removed], "s1")).toEqual(votes);
   });
 
@@ -162,7 +154,7 @@ describe("vote list", () => {
 
 describe("statement heat map", () => {
   it("shades the words that For and Abstain votes cite", () => {
-    const shaded = (votes: VoteRecord[]) =>
+    const shaded = (votes: VoteSigned[]) =>
       [...renderToStaticMarkup(<StatementHeatmap statement="Aspirin lowers risk." votes={votes} />)
         .matchAll(/<span style="background-color:hsla\(255, 100%, (\d+)%, 0.5\)">(.)<\/span>/g)]
         .filter(([, lightness]) => lightness !== "100")
