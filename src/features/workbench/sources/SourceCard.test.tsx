@@ -13,10 +13,10 @@ const card = (reference: string) =>
 
 describe("the source popover", () => {
   it("says a study's value, how it was obtained and where it was printed, then offers its passage and an explanation", () => {
-    const html = card("s1/estimate/p1-0");
+    const html = card("s0/estimate/p1");
     expect(html).toContain("Odds ratio · Paper p1");
     expect(html).toContain("1.80 (95% CI 1.10 to 2.90)");
-    expect(html).toContain("Rebuilt by step s1 from the row&#x27;s effect size");
+    expect(html).toContain("Rebuilt by step s0 from the row&#x27;s effect size");
     expect(html).toContain(PASSAGE);
     expect(html).toContain("Table 2, Row 1, odds ratio");
     expect(html.indexOf("Open passage")).toBeLessThan(html.indexOf("Explain this"));
@@ -44,8 +44,8 @@ describe("the result's sourced values", () => {
 
   it("draw the headline, the narrative and each study's printed values in the forest plot through the slot", () => {
     expect(sourced).toContain('data-ref="s1/estimate"><span class="flex flex-col gap-1" aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
-    expect(sourced).toContain('<span data-ref="s1/estimate/p1-0">1.80 (1.10 to 2.90)</span>');
-    expect(sourced).toContain('<span data-ref="s1/weight/p1-0">0.41</span>');
+    expect(sourced).toContain('<span data-ref="s0/estimate/p1">1.80 (1.10 to 2.90)</span>');
+    expect(sourced).toContain('<span data-ref="s1/weight/p1">0.41</span>');
     expect(sourced).toContain('<span data-ref="s1/estimate">1.80 (1.30 to 2.40)</span>');
     expect(sourced).toContain('times those of non-carriers (95% CI <span data-ref="s1/ci95_lower">1.30</span>');
   });

@@ -31,6 +31,14 @@ describe("the run block", () => {
     expect(block(complete, false)).toContain("Fitted revision 2");
   });
 
+  it("says a fit came after an earlier result was available, never that a result was seen", () => {
+    const receipt = complete!.receipt!;
+    const later = { ...complete!, receipt: { ...receipt, fits: [{ ...receipt.fits[0]!, afterResultSeen: true }] } };
+    expect(block(later, false)).toContain("Fitted revision 2, after an earlier result was available");
+    expect(block(later, false)).not.toContain("was seen");
+    expect(block(complete, false)).not.toContain("earlier result");
+  });
+
   it("offers to open an ended run's result, and is the target its completion reference goes to", () => {
     expect(block(complete, true)).toContain("Open result");
     expect(block(complete, false)).toContain("Open result");

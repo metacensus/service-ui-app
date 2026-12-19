@@ -1,15 +1,20 @@
 import { AnalysisCaution_Kind, Analysis_Status } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
-import { findingsOf, formatValue, modelOf, reading, tabsOf, valueLine, valuesOf } from "./model";
+import { LEFT_OUT_PAPER, LEFT_OUT_PLAN, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
+import { estimateName, findingsOf, formatValue, leftOutOf, modelOf, notPoolableOnly, reading, tabsOf, valueLine, valueParts, valuesOf } from "./model";
 
-const [complete, failed, running, notPoolable] = new FixtureBuilder()
+const [complete, failed, running, notPoolable, two, aside, leftOut] = new FixtureBuilder()
   .spec("s")
   .analysis("a1", "s", "Complete")
   .analysis("a2", "s", "Failed")
   .analysis("a3", "s", "Running")
   .analysis("a4", "s", "NotPoolable")
+  .analysis("a5", "s", "TwoEstimates")
+  .analysis("a6", "s", "SetAside")
+  .analysis("a7", "s", "LeftOutOfOne")
   .build().analyses;
+const plan = new FixtureBuilder().spec("s").build().specs[0]!.plan;
 
 describe("a result's values", () => {
   it("are written to two places, two figures under 0.01, and whole numbers as printed", () => {
@@ -24,7 +29,7 @@ describe("a result's values", () => {
 
 describe("a result's findings", () => {
   it("make a tab each: Forest, Heterogeneity, each table by its title, and Data", () => {
-    const findings = findingsOf(complete!.findings);
+    const findings = findingsOf(complete!.findings, plan);
     expect(tabsOf(findings).map((t) => t.label)).toEqual(["Forest", "Heterogeneity", "Leave one out", "Data"]);
     expect(findings.cautions).toEqual([AnalysisCaution_Kind.FewerThanFiveStudies, AnalysisCaution_Kind.HeterogeneityUnreliable]);
   });
@@ -33,14 +38,91 @@ describe("a result's findings", () => {
     expect(tabsOf(findingsOf(notPoolable!.findings))).toEqual([]);
   });
 
-  it("name the model as the pooling step's parameter is written, else its call", () => {
-    expect(modelOf([{ step: "s1", call: "pool", params: [{ name: "model", value: "random_effects" }], why: "" }], "s1")).toBe("random_effects");
-    expect(modelOf([{ step: "s1", call: "pool", params: [], why: "" }], "s1")).toBe("pool");
+  it("name the model in words from the pooling step's method and tau_squared", () => {
+    const step = (...params: [string, string][]) => [{ step: "s1", call: "pool", params: params.map(([name, value]) => ({ name, value })), why: "" }];
+    expect(modelOf(step(["method", "random_effects"], ["tau_squared", "reml"]), "s1")).toBe("Random effects (REML)");
+    expect(modelOf(step(["method", "random_effects"], ["tau_squared", "dersimonian_laird"]), "s1")).toBe("Random effects (DerSimonian-Laird)");
+    expect(modelOf(step(["method", "fixed_effect"]), "s1")).toBe("Fixed effect");
+    expect(modelOf(step(["method", "a_new_method"]), "s1")).toBe("a_new_method");
     expect(modelOf([], "s1")).toBeUndefined();
+  });
+
+  it("read a pool that names no method, or random effects alone, as the library's defaults: random effects by REML", () => {
+    const step = (...params: [string, string][]) => [{ step: "s1", call: "pool", params: params.map(([name, value]) => ({ name, value })), why: "" }];
+    expect(modelOf(step(["effect_sizes", "s0"]), "s1")).toBe("Random effects (REML)");
+    expect(modelOf(step(["method", "random_effects"]), "s1")).toBe("Random effects (REML)");
+    expect(modelOf([{ step: "s2", call: "heterogeneity", params: [], why: "" }], "s2")).toBe("heterogeneity");
+  });
+
+  it("keep every pooled estimate in order, each with the heterogeneity its step's pool parameter names", () => {
+    const { estimates, pooled, heterogeneity, unmatched } = findingsOf(two!.findings, TWO_ESTIMATES_PLAN);
+    expect(estimates.map((e) => [e.pooled.step, e.heterogeneity?.step])).toEqual([
+      ["s1", "s2"],
+      ["s3", "s4"],
+    ]);
+    expect([pooled?.step, heterogeneity?.step, unmatched]).toEqual(["s1", "s2", []]);
+  });
+
+  it("show no heterogeneity while the plan is unread", () => {
+    expect(findingsOf(complete!.findings).estimates.map((e) => e.heterogeneity)).toEqual([undefined]);
+    expect(findingsOf(two!.findings).unmatched).toEqual([]);
+  });
+
+  it("give a lone estimate a lone heterogeneity only when its step names no pool, never another pool's", () => {
+    expect(findingsOf(complete!.findings, plan).estimates.map((e) => e.heterogeneity?.step)).toEqual(["s1"]);
+    // The heterogeneity of step s2 reads pool s3, which the one estimate, s1, is not.
+    const elsewhere = [...plan, { step: "s2", call: "heterogeneity", params: [{ name: "pool", value: "s3" }], why: "" }];
+    const findings = findingsOf(
+      complete!.findings.map((f) => (f.heterogeneity ? { ...f, heterogeneity: { ...f.heterogeneity, step: "s2" } } : f)),
+      elsewhere,
+    );
+    expect(findings.estimates.map((e) => e.heterogeneity)).toEqual([undefined]);
+    expect(findings.unmatched.map((h) => h.step)).toEqual(["s2"]);
+  });
+
+  it("show a heterogeneity no estimate claims in a tab under its own step", () => {
+    const orphaned = TWO_ESTIMATES_PLAN.map((s) => (s.step === "s4" ? { ...s, params: [{ name: "pool", value: "s9" }] } : s));
+    const findings = findingsOf(two!.findings, orphaned);
+    expect(findings.unmatched.map((h) => h.step)).toEqual(["s4"]);
+    expect(tabsOf(findings).map((t) => t.label)).toEqual(["Forest", "Heterogeneity", "Heterogeneity · s4", "Leave one out", "Data"]);
+  });
+
+  it("make the tabs of the chosen estimate alone, under the ordinary names", () => {
+    const findings = findingsOf(two!.findings, TWO_ESTIMATES_PLAN);
+    for (const step of ["s1", "s3", undefined]) expect(tabsOf(findings, step).map((t) => t.label)).toEqual(["Forest", "Heterogeneity", "Leave one out", "Data"]);
+    const [forest] = tabsOf(findings, "s3");
+    expect(forest!.kind === "forest" && forest!.pooled.step).toBe("s3");
+  });
+
+  it("keep every not-poolable finding, each with its own studies and reasons", () => {
+    const second = { ...aside!.findings.at(-1)!, notPoolable: { reasons: [], studies: [], unblock: "More studies." } };
+    const { notPoolables } = findingsOf([...aside!.findings, second]);
+    expect(notPoolables.map((n) => [n.studies.length, n.unblock])).toEqual([
+      [1, ""],
+      [0, "More studies."],
+    ]);
+  });
+
+  it("keep the estimate beside a not-poolable finding, with its tabs", () => {
+    const findings = findingsOf(aside!.findings, plan);
+    expect(notPoolableOnly(findings)).toBe(false);
+    expect(notPoolableOnly(findingsOf(notPoolable!.findings))).toBe(true);
+    expect(tabsOf(findings).map((t) => t.label)).toEqual(["Forest", "Heterogeneity", "Leave one out", "Data"]);
+    expect(valueLine(aside!)).toBe("OR 1.80 (1.30–2.40)");
+  });
+
+  it("name what each estimate left out of a finding's studies, and claim nothing of a study every estimate kept", () => {
+    const { estimates } = findingsOf(leftOut!.findings, LEFT_OUT_PLAN);
+    const finding = leftOut!.findings.at(-1)!.notPoolable!;
+    expect(leftOutOf(finding, estimates).map((o) => [o.pooled.step, o.paperIds])).toEqual([["s4", [LEFT_OUT_PAPER]]]);
+    expect(leftOutOf({ ...finding, studies: [] }, estimates)).toEqual([]);
+    expect(estimateName(LEFT_OUT_PLAN, estimates[1]!.pooled)).toBe("Fixed effect · step s4");
   });
 
   it("read on a tab as the pooled estimate, or the state", () => {
     expect([complete, failed, running, notPoolable].map((a) => valueLine(a!))).toEqual(["OR 1.80 (1.30–2.40)", "Failed", "Running", "Not poolable"]);
+    expect(valueLine(two!)).toBe("OR 1.80 (1.30–2.40) +1 more");
+    expect(valueParts(two!)).toEqual({ value: "OR 1.80 (1.30–2.40)", more: "+1 more" });
     expect(valueLine({ ...complete!, status: Analysis_Status.Complete, findings: [] })).toBe("Complete");
   });
 });

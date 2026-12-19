@@ -11,7 +11,7 @@ import { applyPatch, draftFor, type SpecContent } from "../spec/model";
 import { changesModel, lineText, linesOf, picked, runsOnApply, statusOf, undoable, whole } from "./model";
 
 const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
-const step = (id: string, model: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "model", value: model }], why: "" });
+const step = (id: string, method: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "method", value: method }], why: "" });
 
 const draft = draftFor("run-1", "s001");
 const base: SpecContent = {

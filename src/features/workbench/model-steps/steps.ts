@@ -1,7 +1,7 @@
 import type { AnalysisStep } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
 
-/** A step as written: its call and parameters, `pool(model=random_effects)`. */
+/** A step as written: its call and parameters, `pool(method=random_effects)`. */
 export const callOf = (step: AnalysisStep): string =>
   `${step.call}(${step.params.map((p) => `${p.name}=${p.value}`).join(", ")})`;
 

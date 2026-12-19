@@ -25,11 +25,11 @@ vi.mock("@/features/members", async (importOriginal) => {
 });
 vi.mock("@/hooks/useProps", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
-  const prop = (id: string, type: Prop_Type) => ({ id, type, recorded: "", topicId: "t1", description: `${id} text` });
+  const prop = (id: string, type: Prop_Type) => ({ id, recorded: "", content: { topicId: "t1", type, description: `${id} text` } });
   return {
     ...(await importOriginal<typeof import("@/hooks/useProps")>()),
     useProps: () => loaded([prop("q", Prop_Type.TopicQuestion), prop("s1", Prop_Type.Statement)]),
-    useVotes: () => loaded([{ position: "For" }]),
+    useVotes: () => loaded([{ content: { position: "For" } }]),
   };
 });
 vi.mock("@/features/protocol", async (importOriginal) => {
@@ -72,7 +72,7 @@ describe("TopicDashboard", () => {
     publication: { id: `pub-${id}`, identifiers: [], title, journal: "", published: "", abstract: "", authors: [] },
   });
   const screen = (id: string, paperId: string) =>
-    ({ id, authorId: "u1", type: Prop_Type.PaperScreen, recorded: "", topicId: "t1", description: "", subject: { paperId } });
+    ({ id, authorId: "u1", recorded: "", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "", subject: { paperId } } });
   queryClient.setQueryData(papersQuery("t1").queryKey, [
     paper("p1", "A trial of creatine"),
     paper("p2", "A cohort of sleepers"),
@@ -80,7 +80,7 @@ describe("TopicDashboard", () => {
   ]);
   queryClient.setQueryData(screeningQuery("t1").queryKey, [screen("ta1", "p1"), screen("ta3", "p3")]);
   queryClient.setQueryData(topicVotesQuery("t1", "7").queryKey, [
-    { topicId: "t1", propId: "ta3", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
+    { content: { topicId: "t1", propId: "ta3", userId: "7", position: Vote_Position.For, explanation: "", citations: [] } },
   ]);
   const html = renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>

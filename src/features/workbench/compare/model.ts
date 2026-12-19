@@ -1,6 +1,6 @@
 import { AnalysisMeasure_Kind, type Analysis, type AnalysisSpec } from "@metacensus/library-api";
 import { forestScale, type ForestEstimate, type ForestRow, type ForestScale } from "../result/ForestPlot";
-import { MEASURES, findingsOf, resolve, valuesOf, type Values } from "../result/model";
+import { MEASURES, findingsOf, moreLine, resolve, valuesOf, type Values } from "../result/model";
 import { modelIn } from "../shelf/history";
 
 /** One result as a column of the comparison. */
@@ -41,18 +41,21 @@ const number = (values: Values, ref: string) => Number(values.get(ref));
 export function columnOf(side: Side, name: (paperId: string) => string): Column {
   const { analysis } = side;
   const values = valuesOf(analysis);
-  const { pooled, heterogeneity, notPoolable } = findingsOf(analysis.findings);
+  const { pooled, heterogeneity, estimates } = findingsOf(analysis.findings, side.revision?.plan);
   const model = modelIn(side);
-  const k = pooled && !notPoolable ? String(pooled.rows.length) : undefined;
-  const estimate = pooled && !notPoolable ? { estimate: resolve(values, pooled.estimate), lower: resolve(values, pooled.ci95Lower), upper: resolve(values, pooled.ci95Upper) } : undefined;
+  const k = pooled ? String(pooled.rows.length) : undefined;
+  const estimate = pooled ? { estimate: resolve(values, pooled.estimate), lower: resolve(values, pooled.ci95Lower), upper: resolve(values, pooled.ci95Upper) } : undefined;
   return {
     side,
-    title: [`Result ${side.number}`, model, k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member].filter(Boolean).join(" · "),
+    // With several estimates the model and k are each estimate's own, not the result's.
+    title: [`Result ${side.number}`, estimates.length < 2 && model, estimates.length < 2 && k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member]
+      .filter(Boolean)
+      .join(" · "),
     measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
-    pooled: pooled && !notPoolable ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
+    pooled: pooled ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
     studies: new Map(
-      (notPoolable ? [] : (pooled?.rows ?? [])).map((row) => [
+      (pooled?.rows ?? []).map((row) => [
         row.paperId,
         {
           key: row.paperId,
@@ -65,9 +68,9 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
       ]),
     ),
     cells: {
-      estimate: estimate?.estimate ?? "Not poolable",
+      estimate: estimate ? [estimate.estimate, moreLine(estimates.length - 1)].filter(Boolean).join(" ") : "Not poolable",
       interval: estimate ? `${estimate.lower} to ${estimate.upper}` : "—",
-      iSquared: heterogeneity && !notPoolable ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      iSquared: heterogeneity ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
       k: k ?? "—",
       model: model ?? "—",
     },

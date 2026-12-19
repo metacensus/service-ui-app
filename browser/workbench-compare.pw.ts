@@ -29,7 +29,7 @@ async function open(page: Page) {
 
 test("a Draft tab stands for the latest revision while the result in view ran from another", async ({ page }) => {
   const { canvas, shelf } = await open(page);
-  await expect(shelf.getByRole("tab")).toHaveText([/Result 1 · random_effects/, /Result 2 · fixed_effects/, /Result 3 · fixed_effects.*Not poolable/, /Draft.*rev 3 · not run/]);
+  await expect(shelf.getByRole("tab")).toHaveText([/Result 1 · Random effects \(REML\)/, /Result 2 · Fixed effect/, /Result 3 · Fixed effect.*Not poolable/, /Draft.*rev 3 · not run/]);
   await expect(shelf.getByRole("tab", { selected: true })).toContainText("Result 3");
 
   await shelf.getByRole("tab", { name: /Draft/ }).click();
@@ -55,8 +55,8 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
 
   const comparison = canvas.getByRole("region", { name: "Comparison" });
   await expect(comparison.getByText("Result 2 against Result 1: Added the exclusion of A second report of one cohort; changed step s1.")).toBeVisible();
-  await expect(comparison.getByText("Result 1 · random_effects · k = 3 · rev 1 · u1")).toBeVisible();
-  await expect(comparison.getByText("Result 2 · fixed_effects · k = 2 · rev 2 · u1")).toBeVisible();
+  await expect(comparison.getByText("Result 1 · Random effects (REML) · k = 3 · rev 1 · u1")).toBeVisible();
+  await expect(comparison.getByText("Result 2 · Fixed effect · k = 2 · rev 2 · u1")).toBeVisible();
   const plots = comparison.getByRole("group", { name: /forest plot/ });
   await expect(plots).toHaveCount(2);
   // One scale and one row order: the same study sits at the same height in both, and the one Result 2 left out keeps its row.
@@ -64,7 +64,7 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   const at = (plot: typeof a) => plot.getByText(/Dose-limiting events/).first().boundingBox();
   expect((await at(a))?.y).toBe((await at(b))?.y);
   await expect(b.getByText(/\(left out\)/)).toBeVisible();
-  await expect(comparison.getByRole("grid", { name: "Compared figures" }).locator("strong")).toHaveText(["2", "fixed_effects"]);
+  await expect(comparison.getByRole("grid", { name: "Compared figures" }).locator("strong")).toHaveText(["2", "Fixed effect"]);
   await expect(canvas.getByRole("region", { name: "Result", exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 

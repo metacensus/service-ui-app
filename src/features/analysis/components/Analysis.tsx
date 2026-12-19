@@ -5,6 +5,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
+import { RecordMark } from "@/features/protection";
 import { questionOf } from "@/features/topic-dashboard";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "../model/refusal";
@@ -82,7 +83,10 @@ const Analysis = ({ topicId }: { topicId: string }) => {
             The question could not be loaded.
           </ErrorState>
         ) : question ? (
-          <p className="mt-2">{question.description}</p>
+          <p className="mt-2">
+            {question.content.description}
+            <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
+          </p>
         ) : (
           <div className="mt-2 max-w-xl">
             <p className="mb-2 text-sm text-muted-foreground">

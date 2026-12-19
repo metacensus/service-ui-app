@@ -19,18 +19,18 @@ describe("sameEntityId", () => {
 
 describe("findVoteForUser", () => {
   const votes = [
-    { userId: "1", position: "For" as const },
-    { userId: "10", position: "Against" as const },
+    { content: { userId: "1", position: "For" as const } },
+    { content: { userId: "10", position: "Against" as const } },
   ];
 
   it("matches the exact user, not a substring", () => {
-    expect(findVoteForUser(votes, "1")?.position).toBe("For");
-    expect(findVoteForUser(votes, "10")?.position).toBe("Against");
+    expect(findVoteForUser(votes, "1")?.content.position).toBe("For");
+    expect(findVoteForUser(votes, "10")?.content.position).toBe("Against");
   });
 
   it("does not treat user 1 as matching user 10", () => {
     // The prior `vote.userId.includes(userId)` would return user 10 here.
-    expect(findVoteForUser(votes, "1")?.userId).toBe("1");
+    expect(findVoteForUser(votes, "1")?.content.userId).toBe("1");
   });
 });
 

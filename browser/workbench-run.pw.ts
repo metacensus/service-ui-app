@@ -70,7 +70,7 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await expect(shelf.getByRole("progressbar")).toHaveCount(0);
   const result = canvas.getByRole("region", { name: "Result", exact: true });
   await expect(result.getByRole("group", { name: "Odds ratio 1.80, 95% CI 1.30 to 2.40" })).toBeVisible();
-  await expect(result.getByText("Result 1 · random_effects · k = 3 · rev 1 · u1")).toBeVisible();
+  await expect(result.getByText("Result 1 · Random effects (REML) · k = 3 · rev 1 · u1")).toBeVisible();
   await expect(result.getByText("Fewer than five studies were pooled.")).toBeVisible();
   await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
   await expect(result.getByRole("img", { name: `${TITLES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
