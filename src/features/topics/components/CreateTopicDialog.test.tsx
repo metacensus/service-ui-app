@@ -23,7 +23,9 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 import { markSigned, setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
-import { createTopicMutation, type NewTopic } from "../data/createTopic";
+import { badgesOf } from "@/components/shared/SignedWrite";
+import { badgesOn } from "@/test/badges";
+import { createTopicMutation, type NewTopic, topicAsks } from "../data/createTopic";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -71,6 +73,9 @@ describe("creating a topic", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
     expect(onCreated.mock.calls[0]?.[0]).toBe("topic:1");
+    // Each write is one signature, which is one badge on the button.
+    expect(createTopic.mock.calls.length + createProp.mock.calls.length).toBe(badgesOf(topicAsks()).length);
+    expect(badgesOn(render(), "Create topic")).toBe(2);
   });
 
   it("goes back to waiting between the topic's prompt and its question's", async () => {
@@ -119,6 +124,8 @@ describe("creating a topic", () => {
     expect(createProp).toHaveBeenCalledTimes(2);
     expect(createProp).toHaveBeenLastCalledWith(proposal);
     expect(onCreated).toHaveBeenCalledOnce();
+    // The retry signed the question alone, which is the one badge the button then shows.
+    expect(createProp).toHaveBeenCalledTimes(1 + badgesOf(topicAsks("topic:1")).length);
   });
 
   it("holds the name, description and question fields", () => {

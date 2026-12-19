@@ -20,5 +20,8 @@ export const papersQuery = (topicId: string) =>
 export const lookUpPublication = (request: PublicationCreateRequest) =>
   apiClient.unsigned.createPublication(request);
 
+/** The prompts adding a paper asks: its own and its PDF's when a PDF goes with it, and only the PDF's once the paper is in. */
+export const paperAsks = (withPdf: boolean, added: boolean) => (withPdf && !added ? ["the paper", "its PDF"] : undefined);
+
 export const addPaper = (topicId: string, publicationId: string) =>
   apiClient.createPaper({ topicId, content: { topicId, publicationId } });

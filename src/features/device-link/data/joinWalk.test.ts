@@ -17,7 +17,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiClient } from "@/lib/apiClient";
 import type { Passkey } from "@/lib/passkey";
 import { joinStep } from "../model/step";
-import { approveDevice, openDeviceLink, proveDevice } from "./flow";
+import { approveDevice, JOIN_SIGNATURES, openDeviceLink, proveDevice } from "./flow";
 
 // The new device signs for real, as passkeySigningRule.test.ts's device does; only the browser's prompt and the API are fakes.
 vi.mock("@/lib/passkey", async (importOriginal) => ({
@@ -34,6 +34,8 @@ let passkey: Passkey;
 let stored: DeviceLink | undefined;
 let keyContent: unknown;
 let keySignature: unknown;
+/** The device's prompts so far, one for each signature. */
+let prompts = 0;
 
 beforeAll(async () => {
   keys = await generateKeyPair();
@@ -41,11 +43,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  prompts = 0;
   const { registerPasskey } = await import("@/lib/passkey");
   vi.mocked(registerPasskey).mockResolvedValue(passkey);
   vi.stubGlobal("navigator", {
     credentials: {
       get: async (options?: CredentialRequestOptions) => {
+        prompts++;
         const assertion = await assert(
           keys.privateKey,
           options?.publicKey?.challenge as Uint8Array<ArrayBuffer>,
@@ -98,6 +102,8 @@ describe("the join, from the new device's link to the approver's CreateKey", () 
     expect(joinStep(claimed, undefined, false)).toBe("ask");
 
     await proveDevice(passkey, claimed);
+    // The prompts "Yes, join" makes are the signatures its button's badges count.
+    expect(prompts).toBe(JOIN_SIGNATURES);
     const proven = await apiClient.unsigned.getDeviceLink({ deviceLinkId: opened.id });
     expect(proven.state).toBe(Proven);
 
