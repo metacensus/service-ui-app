@@ -1,8 +1,9 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api, type AnalysisSpec } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
+import type { SpecPatch } from "../src/features/workbench/spec/model";
 import { OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
 import { axe, expect, settled, test } from "./app";
 
@@ -312,26 +313,50 @@ test.describe("a write the server refuses", () => {
   });
 });
 
-test("a value ticked while a proposal that adds a filter is previewed saves none of the proposal", async ({ page }) => {
+test.describe("while a proposal is previewed", () => {
   const filter = (field: string, values: string[]) => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
-  const fixture = yourDataFixture();
-  fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, selection: { ...spec.selection!, filters: [filter("setting", ["inpatient"])] } } : spec));
-  const as2 = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
-  const proposal = proposalOver(as2, { selection: { filters: [...as2.selection!.filters, filter("region", ["EU"])] } });
-  const fake = createFake({ fixture, replies: [[{ text: "Keeps the EU studies.", proposal }]] });
-  await serveFake(page, fake);
-  await page.goto("/topics/t1/topic-workbench/as2");
-  const yourData = page.getByRole("region", { name: "Your data" });
-  await expect(yourData.getByRole("button", { name: /setting inpatient/ })).toBeVisible();
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
-  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-  await chat.getByRole("listitem", { name: "Proposal" }).getByRole("button", { name: "Preview" }).click();
-  await expect(yourData.getByRole("button", { name: /region EU/ })).toBeVisible();
 
-  await yourData.getByRole("button", { name: /setting inpatient/ }).click();
-  await page.getByRole("checkbox", { name: /^outpatient/ }).click();
-  await expect.poll(() => fake.state().specs.filter((s) => s.id === "as2").at(-1)!.revision).toBe(as2.revision + 1);
-  expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)!.selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient", "outpatient"]]]);
+  /** Opens as2, holding a setting filter, with the agent's proposal of `patch` over it pinned in preview. */
+  async function previewing(page: Page, patch: (as2: AnalysisSpec) => SpecPatch) {
+    const fixture = yourDataFixture();
+    fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, selection: { ...spec.selection!, filters: [filter("setting", ["inpatient"])] } } : spec));
+    const as2 = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
+    const fake = createFake({ fixture, replies: [[{ text: "A proposal.", proposal: proposalOver(as2, patch(as2)) }]] });
+    await serveFake(page, fake);
+    await page.goto("/topics/t1/topic-workbench/as2");
+    const yourData = page.getByRole("region", { name: "Your data" });
+    await expect(yourData.getByRole("button", { name: /setting inpatient/ })).toBeVisible();
+    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
+    const preview = chat.getByRole("listitem", { name: "Proposal" }).getByRole("button", { name: "Preview" });
+    await preview.click();
+    const written = () => fake.state().specs.filter((s) => s.id === "as2" && s.revision > as2.revision);
+    return { yourData, preview, written };
+  }
+
+  test("a value ticked where the proposal adds a filter saves none of the proposal", async ({ page }) => {
+    const { yourData, written } = await previewing(page, (as2) => ({ selection: { filters: [...as2.selection!.filters, filter("region", ["EU"])] } }));
+    await expect(yourData.getByRole("button", { name: /region EU/ })).toBeVisible();
+    await yourData.getByRole("button", { name: /setting inpatient/ }).click();
+    await page.getByRole("checkbox", { name: /^outpatient/ }).click();
+    await expect.poll(() => written().length).toBe(1);
+    expect(written()[0]!.selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient", "outpatient"]]]);
+  });
+
+  test("a value ticked in a clause the proposal moves to another field leaves the saved clause as it is", async ({ page }) => {
+    const { yourData, preview, written } = await previewing(page, () => ({ selection: { outcome: filter("region", ["EU"]) } }));
+    await yourData.getByRole("button", { name: /^Outcome EU/ }).click();
+    await page.getByRole("checkbox", { name: /^US/ }).click();
+    await page.keyboard.press("Escape");
+    await preview.click();
+    // Hovering or focusing the proposal previews it too.
+    await page.getByRole("heading", { name: "Risk by dose", level: 1 }).click();
+    await page.mouse.move(1400, 880);
+    await yourData.getByRole("button", { name: /^Outcome toxicity/ }).click();
+    await page.getByRole("checkbox", { name: /^response/ }).click();
+    await expect(yourData.getByRole("button", { name: /^Outcome toxicity, response/ })).toBeVisible();
+    expect(written().map((s) => [s.selection?.outcome?.field, s.selection?.outcome?.values])).toEqual([["outcome", ["toxicity", "response"]]]);
+  });
 });
 
 test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {

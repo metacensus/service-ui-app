@@ -178,7 +178,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           return (
             <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
               {filter ? (
-                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(id, on) => select((saved) => (saved[key] ? { [key]: ticked(saved[key], id, on) } : {}))} />
+                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(id, on) => select((saved) => (saved[key]?.field === filter.field ? { [key]: ticked(saved[key], id, on) } : {}))} />
               ) : (
                 <div className="p-2">
                   <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>

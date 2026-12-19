@@ -34,7 +34,7 @@ export type SpecHandle = {
    *  then updated. Resolves once saved, held, or reread after a stale
    *  revision, or skipped when the revision it would apply to is neither the
    *  one in view when it was made nor one this tab wrote; throws any other
-   *  failure. */
+   *  failure. A patch that leaves the spec as it is sends nothing. */
   write: (patch: SpecChange) => Promise<WriteOutcome>;
   /** Shows a proposal applied over the spec, or, with undefined, the spec alone. */
   preview: (patch: SpecPatch | undefined) => void;

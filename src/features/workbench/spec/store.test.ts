@@ -116,6 +116,19 @@ describe("the spec's writes", () => {
     expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)).toMatchObject({ revision: theirs.revision, question: "Theirs" });
   });
 
+  it("sends nothing for a change that leaves the spec as it is, and applies the next write over the same revision", async () => {
+    const { store, api, fake, outcomes } = setup();
+    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    store.read({ spec });
+    const revisions = () => fake.state().specs.filter((s) => s.id === "as2").length;
+    const before = revisions();
+    expect(await store.write({ question: spec.question, selection: { filters: spec.selection!.filters } })).toEqual({ kind: "saved", spec });
+    expect(revisions()).toBe(before);
+    expect(outcomes).toEqual([]);
+    expect((await store.write({ question: "Changed" })).kind).toBe("saved");
+    expect(revisions()).toBe(before + 1);
+  });
+
   it("reports the created spec, whose id becomes the address", async () => {
     const { store, outcomes } = setup();
     store.read({ draft: draftFor(RUN, "s001") });

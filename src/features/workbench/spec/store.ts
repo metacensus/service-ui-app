@@ -89,7 +89,8 @@ export class SpecStore {
     });
   };
 
-  /** Applies `change` over a held draft, the revision `madeOn` it was made on, or a revision this tab wrote since. */
+  /** Applies `change` over a held draft, the revision `madeOn` it was made on, or a revision this tab wrote since; a
+   *  change that leaves the content as it is sends nothing, and resolves with the base. */
   async #write(change: SpecChange, madeOn: number | undefined): Promise<WriteOutcome> {
     const base = this.base();
     if (!base) throw new Error("the spec is not read yet");
@@ -100,7 +101,10 @@ export class SpecStore {
       this.onWritten(outcome);
       return outcome;
     }
-    const patch = typeof change === "function" ? change("spec" in base ? contentOf(base.spec) : base.draft) : change;
+    const content = "spec" in base ? contentOf(base.spec) : base.draft;
+    const patch = typeof change === "function" ? change(content) : change;
+    if (JSON.stringify(applyPatch(content, patch)) === JSON.stringify(content))
+      return "spec" in base ? { kind: "saved", spec: base.spec } : { kind: "held", draft: base.draft };
     const outcome = await writeSpec(this.#api, this.#topicId, base, patch);
     if (outcome.kind === "created" || outcome.kind === "saved") this.#ours.add(outcome.spec.revision);
     this.#set({
