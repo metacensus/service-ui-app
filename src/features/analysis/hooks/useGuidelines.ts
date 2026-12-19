@@ -10,7 +10,7 @@ import { refusal } from "../model/refusal";
 export const guidelinesQuery = (topicId: string) =>
   queryOptions({
     queryKey: [...propsQuery(topicId).queryKey, Prop_Type.GuidelineStatement],
-    queryFn: async () => guidelinesOf(await apiClient.listProps({ topicId, type: Prop_Type.GuidelineStatement })),
+    queryFn: async () => guidelinesOf(await apiClient.listPropsSigned({ topicId, type: Prop_Type.GuidelineStatement })),
   });
 
 export const useGuidelines = (topicId: string) => useQuery(guidelinesQuery(topicId));

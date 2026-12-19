@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type Grade, type PropRecord, type Question, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Grade, type Question, type VoteSigned } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { guidelinesQuery, proposeError, proposeGuideline } from "../hooks/useGui
 import { methodology } from "../model/fixtures";
 import { answeredQuestions, blankGuideline, guidelineErrors, scalesOf, type GuidelineDraft } from "../model/guideline";
 import GuidelineStatements from "./GuidelineStatements";
+import type { Prop } from "../../../../types/Prop";
 
 const withStrength = { ...methodology, strengthScaleId: "scal:level" };
 
@@ -29,17 +30,19 @@ const question = (id: string, submitted: (string | undefined)[]): Question => ({
 const answered = question("evq:1", ["2026-01-01T00:00:00Z"]);
 const open = question("evq:2", ["2026-01-01T00:00:00Z", undefined]);
 
-const statement: PropRecord = {
+const statement: Prop = {
   id: "prop:1",
   authorId: "u1",
   recorded: "2026-02-01T00:00:00Z",
-  topicId: "t1",
-  type: Prop_Type.GuidelineStatement,
-  description: "Genotype before prescribing clopidogrel.",
-  guideline: { level: "strong", strength: "high", questionIds: ["evq:1"], reason: "Newer trials.", publishedLevel: "weak" },
+  content: {
+    topicId: "t1",
+    type: Prop_Type.GuidelineStatement,
+    description: "Genotype before prescribing clopidogrel.",
+    guideline: { level: "strong", strength: "high", questionIds: ["evq:1"], reason: "Newer trials.", publishedLevel: "weak" },
+  },
 };
 
-const vote = { propId: "prop:1", userId: "u2", position: Vote_Position.For } as VoteRecord;
+const vote = { content: { propId: "prop:1", userId: "u2", position: Vote_Position.For } } as VoteSigned;
 
 const draft: GuidelineDraft = {
   ...blankGuideline,

@@ -23,7 +23,7 @@ export function AskToJoin({ topicId, inRow = false }: { topicId: string; inRow?:
     <div className={signRow}>
       <div>
         <Button
-          signs
+          badges={["user-signature"]}
           variant="secondary"
           {...signsProps(canSign, () => ask.mutate(selfAdmission(self)), { busy: ask.isPending, signing: "your request" })}
         >

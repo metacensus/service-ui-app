@@ -46,11 +46,10 @@ describe("Analysis", () => {
   it("heads the page, shows the topic's question and what the papers found", () => {
     useProps.mockReturnValue(
       loaded([
-        { id: "p1", type: Prop_Type.Unspecified, description: "Other prop" },
+        { id: "p1", content: { type: Prop_Type.Unspecified, description: "Other prop" } },
         {
           id: "p2",
-          type: Prop_Type.TopicQuestion,
-          description: "Does X reduce Y?",
+          content: { type: Prop_Type.TopicQuestion, description: "Does X reduce Y?" },
         },
       ]),
     );

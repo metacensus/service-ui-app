@@ -1,24 +1,17 @@
-import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import type { Prop } from "../../../../types/Prop";
 import { describe, expect, it } from "vitest";
 import { byPaper, latestScreening, proposalLine, screeningRefusal, tallyLine } from "./screening";
 
-const prop = (id: string, type: Prop_Type, paperId?: string, recorded?: string): PropRecord => ({
+const prop = (id: string, type: Prop_Type, paperId?: string, recorded?: string): Prop => ({
   id,
   recorded,
-  topicId: "t1",
-  type,
-  description: "",
   authorId: "u1",
-  ...(paperId && { subject: { paperId } }),
+  content: { topicId: "t1", type, description: "", ...(paperId && { subject: { paperId } }) },
 });
 
-const vote = (propId: string, position: Vote_Position): VoteRecord => ({
-  topicId: "t1",
-  propId,
-  userId: "u1",
-  position,
-  explanation: "",
-  citations: [],
+const vote = (propId: string, position: Vote_Position): VoteSigned => ({
+  content: { topicId: "t1", propId, userId: "u1", position, explanation: "", citations: [] },
 });
 
 describe("latestScreening", () => {

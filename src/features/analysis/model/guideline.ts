@@ -1,4 +1,5 @@
-import { Prop_Type, type Methodology, type MethodologyOption, type PropGuideline, type PropRecord, type Question } from "@metacensus/library-api";
+import { Prop_Type, type Methodology, type MethodologyOption, type PropGuideline, type PropSigned, type Question } from "@metacensus/library-api";
+import type { Prop } from "../../../../types/Prop";
 import { stateOf } from "./evidenceQuestion";
 import { gradeOptions } from "./review";
 
@@ -65,9 +66,9 @@ export const guidelineRequest = (topicId: string, { text, ...guideline }: Guidel
 });
 
 /** A topic's standing guideline statements, newest first. */
-export const guidelinesOf = (props: readonly PropRecord[]) =>
+export const guidelinesOf = (props: readonly PropSigned[]) =>
   props
-    .filter((prop) => prop.type === Prop_Type.GuidelineStatement && !prop.removal)
+    .filter((prop): prop is Prop => prop.content?.type === Prop_Type.GuidelineStatement && !prop.removal)
     .sort((a, b) => new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime());
 
 /** An option's label, or the value itself where the scale no longer holds it. */

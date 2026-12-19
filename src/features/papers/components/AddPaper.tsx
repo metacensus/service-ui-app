@@ -220,7 +220,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
             <div>
               {add.isSuccess ? (
                 <Button
-                  signs
+                  badges={["user-signature"]}
                   {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }), {
                     busy,
                     signing: "the PDF",
@@ -231,7 +231,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
                 </Button>
               ) : (
                 <Button
-                  signs
+                  badges={["user-signature"]}
                   {...signsProps(canSign, () => add.mutate(publication), {
                     busy,
                     signing: pdf ? "the paper and its PDF" : "the paper",

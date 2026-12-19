@@ -3,7 +3,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
-import type { PropCitation, VoteRecord } from "@metacensus/library-api";
+import type { PropCitation, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
   ChoiceCards,
@@ -30,7 +30,7 @@ type VoteDialogProps = {
   topicId: string;
   statement: Prop;
   userId: string | undefined;
-  mine: VoteRecord | undefined;
+  mine: VoteSigned | undefined;
 };
 
 /** Casting a vote: a second vote replaces the first, so the submit is the confirmation. */
@@ -41,7 +41,7 @@ export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Vote on ${voteSubject(form.statement.type).noun}`}
+      title={`Vote on ${voteSubject(form.statement.content.type).noun}`}
       busy={busy}
       className="w-[40rem]"
     >
@@ -61,10 +61,10 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
   const canSign = useCanSign();
   const statementRef = useRef<HTMLParagraphElement>(null);
   const [position, setPosition] = useState<Position | null>(
-    (mine && positionOf(mine.position)?.value) ?? null
+    (mine?.content && positionOf(mine.content.position)?.value) ?? null
   );
-  const [explanation, setExplanation] = useState(mine?.explanation ?? "");
-  const [citation, setCitation] = useState<PropCitation | undefined>(mine?.citations?.[0]);
+  const [explanation, setExplanation] = useState(mine?.content?.explanation ?? "");
+  const [citation, setCitation] = useState<PropCitation | undefined>(mine?.content?.citations?.[0]);
 
   const cast = useMutation({
     mutationFn: (chosen: Position) =>
@@ -148,7 +148,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     };
   }, []);
 
-  const text = statement.description;
+  const text = statement.content.description;
   const excerpt = excerptForCitation({ statement: text, citation });
 
   return (
@@ -179,7 +179,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
 
       <ChoiceCards
         label="Your position"
-        options={positionsFor(statement.type)}
+        options={positionsFor(statement.content.type)}
         value={position}
         onChange={setPosition}
         disabled={cast.isPending}
@@ -194,7 +194,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
             </Button>
           </>
         ) : (
-          <span>Select the words your explanation refers to in {voteSubject(statement.type).noun} above to cite them.</span>
+          <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
         )}
       </div>
 
@@ -212,14 +212,14 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
       >
         {cast.isError && !isChoice(cast.error)
           ? saveFailure(cast.error, "your vote", { kept: "your choice" })
-          : mine
-              ? `You voted ${positionOf(mine.position)?.label}. A new vote replaces it.`
+          : mine?.content
+              ? `You voted ${positionOf(mine.content.position)?.label}. A new vote replaces it.`
               : "You have not voted."}
       </StatusLine>
 
       <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
+          <Button badges={["user-signature"]} type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
             Cast vote
           </Button>
         </div>
