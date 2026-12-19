@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisMeasure_Kind } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { CompareView } from "./Compare";
+import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { compareFixture, TITLES } from "./fixtures";
 import { columnOf, rowsIn, shared, type Side } from "./model";
 
@@ -31,9 +32,24 @@ describe("the comparison's figures", () => {
   });
 
   it("set each column's cells, a not-poolable one's without an estimate", () => {
-    expect(columnOf(first, name).cells).toEqual({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3", model: "random_effects" });
-    expect(columnOf(notPoolable, name).cells).toEqual({ estimate: "Not poolable", interval: "—", iSquared: "—", k: "—", model: "fixed_effects" });
-    expect(columnOf(notPoolable, name).title).toBe("Result 3 · fixed_effects · rev 2 · Ada");
+    expect(columnOf(first, name).cells).toEqual({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3", model: "Random effects (REML)" });
+    expect(columnOf(notPoolable, name).cells).toEqual({ estimate: "Not poolable", interval: "—", iSquared: "—", k: "—", model: "Fixed effect" });
+    expect(columnOf(notPoolable, name).title).toBe("Result 3 · Fixed effect · rev 2 · Ada");
+  });
+
+  it("head a result of several estimates with the first, named, give no one estimate's model, k or I² as the result's, and keep an estimate beside studies set aside", () => {
+    const built = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").analysis("u", "s", "SetAside").build();
+    const revision = { ...built.specs[0]!, plan: TWO_ESTIMATES_PLAN };
+    const [two, aside] = built.analyses.map((analysis, i) => columnOf({ analysis, number: i + 1, revision, member: "Ada" }, name));
+    expect(two!.title).toBe("Result 1 · rev 1 · Ada");
+    expect(two!.headlineOf).toBe("Random effects (REML) · step s1 · first of 2 estimates");
+    expect(aside!.title).toBe("Result 2 · Random effects (REML) · k = 3 · rev 1 · Ada");
+    expect(aside!.headlineOf).toBeUndefined();
+    expect(two!.cells).toEqual({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "—", k: "—", model: "2 estimates" });
+    expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
+    expect(aside!.headline).toEqual({ estimate: "1.80", lower: "1.30", upper: "2.40" });
+    const html = renderToStaticMarkup(<CompareView sides={[{ analysis: built.analyses[0]!, number: 1, revision, member: "Ada" }, first]} name={name} onClose={vi.fn()} />);
+    expect(html).toContain("<p class=\"text-sm\">Random effects (REML) · step s1 · first of 2 estimates</p>");
   });
 
   it("give each plot its own scale when the measures differ, and say so", () => {
@@ -55,8 +71,8 @@ describe("the comparison", () => {
   it("draws a column per result with its title line, a 32px headline and a forest plot, a study it left out as an empty row", () => {
     const html = markup([first, second]);
     expect(html).toContain("repeat(2, minmax(0, 1fr))");
-    expect(html).toContain("Result 1 · random_effects · k = 3 · rev 1 · Ada");
-    expect(html).toContain("Result 2 · fixed_effects · k = 2 · rev 2 · Ada");
+    expect(html).toContain("Result 1 · Random effects (REML) · k = 3 · rev 1 · Ada");
+    expect(html).toContain("Result 2 · Fixed effect · k = 2 · rev 2 · Ada");
     expect(html.match(/text-\[32px\]/g)).toHaveLength(2);
     expect(html).not.toContain("text-[64px]");
     expect(html).toContain(`aria-label="Result 1&#x27;s forest plot"`);
@@ -69,7 +85,7 @@ describe("the comparison", () => {
     for (const header of ["Estimate", "95% CI", "I²", "k", "Model"]) expect(html).toContain(header);
     expect(html.match(/<strong data-changed="">([^<]*)<\/strong>/g)).toEqual([
       '<strong data-changed="">2</strong>',
-      '<strong data-changed="">fixed_effects</strong>',
+      '<strong data-changed="">Fixed effect</strong>',
     ]);
   });
 

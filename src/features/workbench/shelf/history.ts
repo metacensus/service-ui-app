@@ -61,7 +61,7 @@ export type Numbered = { analysis: Analysis; number: number; revision: AnalysisS
 
 /** The pooling step's model, from the revision the analysis ran from. */
 export const modelIn = ({ analysis, revision }: Pick<Numbered, "analysis" | "revision">) =>
-  modelOf(revision?.plan, findingsOf(analysis.findings).pooled?.step ?? revision?.plan.find((s) => s.params.some((p) => p.name === "model"))?.step);
+  modelOf(revision?.plan, findingsOf(analysis.findings).pooled?.step ?? revision?.plan.find((s) => s.call === "pool")?.step);
 
 /** Whether an analysis can be compared: it has ended and not failed. */
 export const comparable = (analysis: Analysis) => !isRunning(analysis) && analysis.status !== Analysis_Status.Failed;
@@ -87,15 +87,17 @@ export function historyRows(
   return numbered.map(({ analysis, number, revision }, i) => {
     const before = numbered[i - 1];
     const changes = before ? between(before.revision, revision) : [];
-    const { pooled, heterogeneity, notPoolable } = findingsOf(analysis.findings);
+    const { pooled, heterogeneity, estimates } = findingsOf(analysis.findings, revision?.plan);
+    // With several estimates k and I² are each estimate's own, so no one stands for the result.
+    const one = estimates.length < 2;
     const values = valuesOf(analysis);
     return {
       id: analysis.id,
       number: String(number),
       changed: !before ? "First result" : changes ? changeWords(changes, name) : "…",
       headline: valueLine(analysis),
-      k: pooled && !notPoolable ? String(pooled.rows.length) : "—",
-      iSquared: heterogeneity && !notPoolable ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      k: pooled && one ? String(pooled.rows.length) : "—",
+      iSquared: heterogeneity && one ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
       by: member(analysis.userId),
       when: analysis.recorded ? when(analysis.recorded) : "",
     };

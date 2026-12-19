@@ -1,11 +1,10 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Prop } from "../../types/Prop";
 
 export const propsQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["props", topicId],
-    queryFn: (): Promise<Prop[]> => apiClient.listProps({ topicId }),
+    queryFn: () => apiClient.listPropsSigned({ topicId }),
   });
 
 export const useProps = (topicId: string) => useQuery(propsQuery(topicId));
@@ -14,7 +13,7 @@ export const useProps = (topicId: string) => useQuery(propsQuery(topicId));
 export const topicVotesQuery = (topicId: string, userId?: string) =>
   queryOptions({
     queryKey: ["votes", topicId, "topic", userId ?? "all"],
-    queryFn: () => apiClient.listTopicVotes({ topicId, userId }),
+    queryFn: () => apiClient.listTopicVotesSigned({ topicId, userId }),
   });
 
 export const useTopicVotes = (topicId: string) => useQuery(topicVotesQuery(topicId));
@@ -28,6 +27,6 @@ export const voteKey = (topicId: string, propId: string | undefined) =>
 export const useVotes = (topicId: string, propId: string | undefined) =>
   useQuery({
     queryKey: voteKey(topicId, propId),
-    queryFn: () => apiClient.listVotes({ topicId, propId: propId! }),
+    queryFn: () => apiClient.listVotesSigned({ topicId, propId: propId! }),
     enabled: !!propId,
   });

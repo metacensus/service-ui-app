@@ -104,7 +104,7 @@ const number = (n: string) => value(Value_Kind.Number, { number: n });
 const term = (id: string, printed = "") =>
   value(Value_Kind.Term, { term: { vocabulary: "arm.colour", id, printed } });
 const missing = value(Value_Kind.Missing, { missing: "not_reported" });
-const cell = (f: string, ...values: Value[]): ResultCell => ({ field: f, values, evidenceKeys: [] });
+const cell = (f: string, ...values: Value[]): ResultCell => ({ field: f, values, evidenceKeys: [], derivations: [] });
 
 const result = (paperId: string, rows: Result["rows"]): Result => ({
   id: `result-${paperId}`,

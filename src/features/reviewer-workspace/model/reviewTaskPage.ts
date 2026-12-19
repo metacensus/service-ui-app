@@ -10,6 +10,7 @@ import type {
   ReviewTasksDocument,
 } from "../data/reviewIndex";
 import type { UnitMember } from "../types";
+import type { ValueRuleSet } from "./valueRules";
 import { reviewState, type RowReviewState } from "./rowStatus";
 
 export type TaskRowHeader = ReviewTaskHeader & {
@@ -77,8 +78,7 @@ export const taskQuestionMembers = (task: ReviewTaskDetail): UnitMember[][] =>
 export type QuestionDetail = {
   value: unknown;
   sources: ReviewSource[];
-  derivation: string;
-  reasoning: string;
+  rules: ValueRuleSet | undefined;
 };
 
 export function questionDetail(
@@ -91,8 +91,7 @@ export function questionDetail(
   return {
     value: first.value,
     sources: first.sources.map((i) => doc.evidence.sources[i]),
-    derivation: first.derivation != null ? doc.evidence.derivation[first.derivation] : "",
-    reasoning: first.reasoning != null ? doc.evidence.reasoning[first.reasoning] : "",
+    rules: first.rules,
   };
 }
 
@@ -115,7 +114,7 @@ export function taskHistory(judgments: readonly Judgment[], itemKey: string): Ta
       state: reviewState([judgment], itemKey),
       userId: judgment.userId,
       at: judgment.recorded || judgment.acts[0]?.time || "",
-      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [] }),
+      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }),
       note: judgment.acts[0]?.note ?? "",
     }))
     .reverse();

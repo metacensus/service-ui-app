@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { compareFixture, TITLES } from "../compare/fixtures";
-import { FixtureBuilder } from "../fake/fixtures";
+import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { between, changeWords, historyRows, type Numbered } from "./history";
 import { draftRevision, shelfTabs, ShelfView, type ShelfViewProps } from "./Shelf";
 import { DRAFT } from "./useShelf";
@@ -34,12 +34,24 @@ describe("the shelf's tabs", () => {
   it("name each result's number and model over its headline, a not-poolable one with its own marker", () => {
     const tabs = shelfTabs(fixture.analyses, revision);
     expect(tabs.map((t) => [t.title, t.model, t.value, t.notPoolable])).toEqual([
-      ["Result 1", "random_effects", "OR 1.80 (1.30–2.40)", false],
-      ["Result 2", "fixed_effects", "OR 1.80 (1.30–2.40)", false],
-      ["Result 3", "fixed_effects", "Not poolable", true],
+      ["Result 1", "Random effects (REML)", "OR 1.80 (1.30–2.40)", false],
+      ["Result 2", "Fixed effect", "OR 1.80 (1.30–2.40)", false],
+      ["Result 3", "Fixed effect", "Not poolable", true],
     ]);
-    expect(markup({})).toContain(">Result 1 · random_effects<");
+    expect(markup({})).toContain(">Result 1 · Random effects (REML)<");
     expect(markup({}).match(/data-marker="not-poolable"/g)).toHaveLength(1);
+  });
+
+  it("keep a tab's title whole and put \"+1 more\" on a line of its own, beneath the headline", () => {
+    const two = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build();
+    const tabs = shelfTabs(two.analyses, () => ({ ...two.specs[0]!, plan: TWO_ESTIMATES_PLAN }));
+    expect(tabs.map((t) => [t.title, t.model, t.value, t.more])).toEqual([["Result 1", undefined, "OR 1.80 (1.30–2.40)", "+1 more"]]);
+    const html = markup({ tabs, selected: "t" });
+    expect(html).toContain('<span class="w-full">+1 more</span>');
+    expect(html).toContain("flex shrink-0 flex-wrap");
+    expect(html).toMatch(/<span class="w-full shrink-0 [^"]*break-words">Result 1<\/span>/);
+    expect(html).not.toContain("truncate");
+    expect(markup({}).match(/\+\d+ more/g)).toBeNull();
   });
 
   it("show each tab's checkbox only on hover or focus, unless it is ticked, and keep the tab in view marked", () => {
@@ -107,5 +119,11 @@ describe("all results", () => {
       ["2", "Added the exclusion of A second report of one cohort; changed step s1.", "OR 1.80 (1.30–2.40)", "2", "12.50%", "Member u1", "2026-03-03"],
       ["3", "Nothing differs.", "Not poolable", "—", "—", "Member u1", "2026-03-04"],
     ]);
+  });
+
+  it("give no one estimate's k or I² as a result of several's", () => {
+    const two = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build();
+    const [row] = historyRows([{ analysis: two.analyses[0]!, number: 1, revision: { ...two.specs[0]!, plan: TWO_ESTIMATES_PLAN } }], name, (id) => id, (iso) => iso);
+    expect([row!.headline, row!.k, row!.iSquared]).toEqual(["OR 1.80 (1.30–2.40) +1 more", "—", "—"]);
   });
 });

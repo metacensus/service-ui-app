@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import type { PropRecord, VoteRecord } from "@metacensus/library-api";
+import type { PropSigned, VoteSigned } from "@metacensus/library-api";
 import { contributors, joinMembers, memberName, userQuery } from "./queries";
 
 const ada = { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" };
@@ -35,8 +35,8 @@ describe("joinMembers", () => {
 });
 
 describe("contributors", () => {
-  const prop = (authorId: string) => ({ id: `p-${authorId}`, authorId }) as PropRecord;
-  const vote = (userId: string) => ({ propId: "p1", userId }) as VoteRecord;
+  const prop = (authorId: string): PropSigned => ({ id: `p-${authorId}`, authorId });
+  const vote = (userId: string) => ({ content: { propId: "p1", userId } }) as VoteSigned;
 
   it("lists the members, then each other author of a prop or a vote once, marking who is a member", () => {
     const people = contributors(

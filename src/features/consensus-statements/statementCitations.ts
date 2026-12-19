@@ -1,4 +1,4 @@
-import type { PropCitation, VoteRecord } from "@metacensus/library-api";
+import type { PropCitation, VoteSigned } from "@metacensus/library-api";
 
 /**
  * Votes' spans over a statement. Ranges are half-open [start, end) and may start at index 0.
@@ -26,9 +26,9 @@ export function parseStatementCitation(
   return { start, end };
 }
 
-export function citationsFromVotes(votes: readonly VoteRecord[]): PropCitation[] {
+export function citationsFromVotes(votes: readonly VoteSigned[]): PropCitation[] {
   return votes
-    .flatMap((vote) => vote.citations ?? [])
+    .flatMap((vote) => vote.content?.citations ?? [])
     .flatMap((citation) => {
       const parsed = parseStatementCitation(citation);
       return parsed ? [parsed] : [];

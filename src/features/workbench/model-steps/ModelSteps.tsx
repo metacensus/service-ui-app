@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
-import { Button, Drawer, Popover, Prose } from "@metacensus/library-ui";
+import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
+import { Button, Drawer, Notice, Popover, Prose } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
+import { MEASURE_PARAM, MEASURES, mismatches } from "../spec/measure";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
 
 export const CAPTION = "Steps the agent chose. Click a step for why; ask to change it.";
@@ -61,9 +62,21 @@ const was = (call: string) => <span className="block text-xs">was {call}</span>;
 const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   const saved = spec.latest?.plan ?? [];
   const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === AnalysisSpec_Change_Kind.Removed);
+  const measure = view.content.selection?.measure ?? AnalysisMeasure_Kind.Unspecified;
+  const apart = mismatches(view.content.plan, measure);
+  const labelOf = (param: string | undefined) => MEASURES[(Object.keys(MEASURE_PARAM) as unknown as AnalysisMeasure_Kind[]).find((kind) => MEASURE_PARAM[kind] === param) ?? AnalysisMeasure_Kind.Unspecified];
   return (
     <Section title="Agent's model">
       <p className="text-sm">{CAPTION}</p>
+      {apart.map(({ step, has, wants, known }) => (
+        <Notice key={step} tone="alert">
+          {known
+            ? `Step ${step} computes ${labelOf(has)}, but the Measure is ${MEASURES[measure]}. A run will fail until they match. Ask the agent to change the step, or set the Measure under Your data to match.`
+            : has === undefined
+              ? `Step ${step} names no measure, so a run will fail until it names one. Ask the agent to name ${MEASURES[measure]}.`
+              : `Step ${step} names a measure the app does not know, ${has}, so a run will fail until it names one. Ask the agent to change the step to ${labelOf(wants)}.`}
+        </Notice>
+      ))}
       {view.content.plan.length + removed.length === 0 ? (
         <p className="text-sm">{NO_PLAN}</p>
       ) : (

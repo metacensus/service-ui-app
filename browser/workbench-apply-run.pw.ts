@@ -10,7 +10,7 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 const SPEC_1 = studiesFixture().specs.filter((s) => s.id === SPEC).at(-1)!;
-const PLAN = [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }];
+const PLAN = [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }];
 const STEP: AgentMessage = { text: "Pools the same three studies; leaves none out.", proposal: proposalOver(SPEC_1, { plan: PLAN }) };
 const STEP_AND_MEASURE: AgentMessage = {
   ...STEP,
@@ -49,7 +49,7 @@ test("a proposal to the model over a confirmed revision applies, confirms and ru
   await expect(block).toContainText("Applied 1 change");
   await expect(block).toContainText(CONFIRMED_AND_RUNNING);
   expect(latest().revision).toBe(2);
-  expect(latest().plan[0]?.params[0]?.value).toBe("fixed");
+  expect(latest().plan[0]?.params[0]?.value).toBe("fixed_effect");
   expect(latest().confirmation?.revision).toBe(2);
   expect(fake.state().analyses.map((a) => [a.specRevision, a.sandbox])).toEqual([
     [1, "StatsPython"],
@@ -113,4 +113,35 @@ test("a proposal touching more than the model applies alone, until only its step
   expect(latest().confirmation).toBeUndefined();
   await expect(studies).toContainText("Not confirmed");
   expect(fake.state().analyses).toEqual([]);
+});
+
+test.describe("a measure changed at once after a proposal with a new step", () => {
+  test.use({ tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}`] });
+
+  test("saves the step the proposal added and the measure, the second write built over the first", async ({ page }) => {
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+    const added = { step: "s2", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "Adds the effect size." };
+    const reply: AgentMessage = { text: "Adds an effect size.", proposal: proposalOver(SPEC_1, { plan: [...SPEC_1.plan, added] }) };
+    const fake = createFake({ fixture: studiesFixture(), replies: [[reply]] });
+    await serveFake(page, fake);
+    await page.route(`**${api}/topic/t1/analysis-spec/${SPEC}`, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return route.fallback();
+    });
+    await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
+    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
+    const block = chat.getByRole("listitem", { name: "Proposal" });
+    await block.getByRole("button", { name: "Apply", exact: true }).click();
+    const yourData = page.getByRole("region", { name: "Your data" });
+    await yourData.getByRole("button", { name: /Measure/ }).click();
+    await page.getByRole("radio", { name: "Risk ratio" }).click();
+    await expect(yourData).toContainText("Measure changed from");
+    await expect(page.getByRole("radio", { name: "Risk ratio" })).not.toHaveAttribute("disabled");
+    const saved = fake.state().specs.filter((s) => s.id === SPEC).at(-1)!;
+    expect(saved.plan.map((p) => p.step)).toContain("s2");
+    expect(saved.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
+    expect(saved.plan.find((p) => p.step === "s2")?.params[0]?.value).toBe("risk_ratio");
+  });
 });

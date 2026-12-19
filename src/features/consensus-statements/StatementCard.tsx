@@ -1,7 +1,8 @@
+import { RecordMark } from "@/features/protection";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
-import type { VoteRecord } from "@metacensus/library-api";
+import type { VoteSigned } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
@@ -14,11 +15,11 @@ type StatementCardViewProps = {
   statement: Prop;
   /** The proposer's name; `undefined` while users load. */
   author?: string;
-  votes: readonly VoteRecord[] | undefined;
+  votes: readonly VoteSigned[] | undefined;
   status: "pending" | "error" | "success";
   error?: string;
   onRetry: () => void;
-  mine: VoteRecord | undefined;
+  mine: VoteSigned | undefined;
   onVote: () => void;
   onViewVotes: () => void;
 };
@@ -34,14 +35,18 @@ export function StatementCardView({
   onVote,
   onViewVotes,
 }: StatementCardViewProps) {
-  const own = mine && positionOf(mine.position);
+  const own = mine?.content && positionOf(mine.content.position);
   return (
     <Card
       level={2}
-      title={statement.description}
+      title={statement.content.description}
       meta={
-        statement.recorded &&
-        `Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`
+        statement.recorded && (
+          <>
+            {`Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
+            <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+          </>
+        )
       }
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
       actions={
@@ -73,7 +78,7 @@ type StatementCardProps = {
   statement: Prop;
   author?: string;
   /** The topic's votes, from the page's one read. */
-  votes: Pick<UseQueryResult<readonly VoteRecord[]>, "data" | "status" | "error" | "refetch">;
+  votes: Pick<UseQueryResult<readonly VoteSigned[]>, "data" | "status" | "error" | "refetch">;
   userId: string | undefined;
 };
 

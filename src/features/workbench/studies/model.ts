@@ -17,6 +17,7 @@ import {
 } from "@metacensus/library-api";
 import { intervalLabel, RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { changeOf, type Proposed } from "../shell/section";
+import type { Fit } from "../your-data/model";
 
 export type StudyState = "used" | "left out" | "not used";
 
@@ -40,6 +41,8 @@ export type StudyRow = {
   candidates: Candidate[];
   /** The study is in the spec, and the analysis refuses it: a rule computed its count. `reason` says which. */
   refused?: boolean;
+  /** What the question's clauses and filters say of the rows it names; undefined where it is left out or its rows are not read. */
+  fit?: Fit;
   /** What a previewed proposal does to it, in words. */
   proposed?: string;
   /** What the saved revision held for it, set beside `proposed`. */
@@ -106,13 +109,14 @@ const wasOf = (proposed: Proposed | undefined, saved: AnalysisComparability | un
  *  a proposal removes kept so a proposal can mark them. `view` is the spec in
  *  view, `latest` the saved revision whose preview holds the drops. A study of
  *  the view that `refused` names, with the reason, shows as left out though the
- *  spec holds it. */
+ *  spec holds it. `fits` holds what the question says of each study's rows. */
 export function studyRows(
   view: AnalysisComparability | undefined,
   latest: { comparability?: AnalysisComparability; inclusion?: AnalysisInclusion } | undefined,
   results: ReadonlyMap<string, Result>,
   proposed?: Proposed,
   refused: ReadonlyMap<string, string> = new Map(),
+  fits: ReadonlyMap<string, Fit> = new Map(),
 ): StudyRow[] {
   const dropped = latest?.inclusion?.dropped ?? [];
   const papers = new Set<string>();
@@ -150,6 +154,7 @@ export function studyRows(
       agent: byAgent(exclusion?.acts) || byAgent(study?.acts),
       why: exclusion ? exclusion.why : (study?.why ?? ""),
       candidates,
+      fit: exclusion ? undefined : fits.get(paperId),
       proposed: proposedText,
       was: proposedText && wasOf(proposed, latest?.comparability, paperId),
     };

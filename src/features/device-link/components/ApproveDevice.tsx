@@ -166,7 +166,7 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
           {step === "approve" && (
             <div className={`mt-6 ${signRow}`}>
               <div>
-                <Button signs {...signsProps(canSign, () => void approve(), { busy })}>
+                <Button badges={["user-signature"]} {...signsProps(canSign, () => void approve(), { busy })}>
                   Add this device to my account
                 </Button>
               </div>

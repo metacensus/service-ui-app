@@ -4,7 +4,6 @@ import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
-import type { PropRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -20,6 +19,7 @@ import {
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import type { Prop } from "../../../../types/Prop";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
 import { screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
@@ -29,13 +29,16 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
   const props = useQuery(paperScreeningQuery(topicId, paper.id));
   const votes = useQuery(topicVotesQuery(topicId));
   const { userId } = useGetUserId();
-  const [voting, setVoting] = useState<PropRecord>();
+  const [voting, setVoting] = useState<Prop>();
   const [proposing, setProposing] = useState(false);
-  const mine = (propId: string) => votes.data?.find((vote) => vote.propId === propId && vote.userId === userId);
-  const screenings = (props.data ?? []).flatMap((prop) => {
-    const screening = screeningOf(prop.type);
-    return screening ? [{ prop, screening }] : [];
-  });
+  const mine = (propId: string) =>
+    votes.data?.find((vote) => vote.content?.propId === propId && vote.content.userId === userId);
+  const screenings = (props.data ?? [])
+    .filter((prop): prop is Prop => prop.content !== undefined)
+    .flatMap((prop) => {
+      const screening = screeningOf(prop.content.type);
+      return screening ? [{ prop, screening }] : [];
+    });
 
   return (
     <div className="grid gap-6">
@@ -61,7 +64,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
                 meta={[
                   prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
                   votes.data && tallyLine(votes.data, prop.id),
-                  vote && `Your vote: ${vote.position}`,
+                  vote?.content && `Your vote: ${vote.content.position}`,
                 ]
                   .filter(Boolean)
                   .join(" · ")}
@@ -71,7 +74,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
                   </Button>
                 }
               >
-                <p>{prop.description}</p>
+                <p>{prop.content.description}</p>
               </Card>
             );
           })}
@@ -160,7 +163,7 @@ function ProposeScreening({
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={!description.trim()} {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the screening" })}>
+          <Button badges={["user-signature"]} type="submit" disabled={!description.trim()} {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the screening" })}>
             Propose
           </Button>
         </div>

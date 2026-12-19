@@ -12,6 +12,7 @@ import {
   type Run,
   type Value,
 } from "@metacensus/library-api";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
@@ -135,7 +136,7 @@ export function runEvidence({ paperId, title, result, items = [], pdf }: Evidenc
   };
   for (const row of result?.rows ?? [])
     for (const cell of row.cells)
-      add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cell.evidenceKeys);
+      add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cellEvidenceKeys(cell));
   for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
   return evidence;
 }
