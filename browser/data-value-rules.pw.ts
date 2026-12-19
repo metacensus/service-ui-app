@@ -321,12 +321,12 @@ test("a table is not searched for as words: the strip says where it is and that 
   }
 });
 
-for (const [file, sentence] of [
-  ["none", "This paper has no PDF to search."],
-  ["fails", "The PDF couldn't be read, so these words weren't searched for."],
-  ["corrupt", "The PDF couldn't be read, so these words weren't searched for."],
+for (const [file, phrase, sentence] of [
+  ["none", "not on record", "This paper has no PDF to search."],
+  ["fails", "failing to download", "The PDF couldn't be read, so these words weren't searched for."],
+  ["corrupt", "not a PDF", "The PDF couldn't be read, so these words weren't searched for."],
 ] as const)
-  test(`a paper whose file is ${file === "none" ? "not on record" : file === "fails" ? "failing to download" : "not a PDF"} says so in the strip, and never searches for ever`, async ({ page }) => {
+  test(`a paper whose file is ${phrase} says so in the strip, and never searches for ever`, async ({ page }) => {
     test.setTimeout(60000);
     await page.setViewportSize({ width: 1440, height: 900 });
     const panel = await openCase(page, "source-only", undefined, file);
@@ -354,7 +354,8 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   await page.getByText("A synthetic paper").first().click();
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name: "21", exact: true }).click();
-  await card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1).click();
+  const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
+  await card(panel, arm1).click();
   await expect(strip(page)).toContainText("21");
   await page.getByRole("treeitem").nth(1).click();
   await page.getByRole("button", { name: "22", exact: true }).click();
@@ -363,10 +364,10 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name: "21", exact: true }).click();
   await expect(strip(page)).toHaveCount(0);
-  await card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1).click();
+  await card(panel, arm1).click();
   await expect(strip(page)).toContainText("Marked in the paper.");
   await strip(page).getByRole("button", { name: "Back to the rules" }).click();
-  await expect(card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1)).toBeFocused();
+  await expect(card(panel, arm1)).toBeFocused();
 });
 
 test("the paper scrolls without motion when the reader asks for reduced motion", async ({ page }) => {

@@ -101,38 +101,39 @@ describe("what a result's values are read against", () => {
 });
 
 describe("a row's cell whose rules used the passages", () => {
-  it("rests on them, and prints none of its own", () => {
-    const ruled = new Map(
+  /** Every cell's evidence moved into a rule's: its passages are rested on and printed by none. */
+  const ruled = {
+    ...context,
+    results: new Map(
       [...context.results].map(([id, result]) => [
         id,
         {
           ...result,
           rows: result.rows.map((row) => ({
             ...row,
-            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "total_from_arms", version: "1", evidenceKeys: cell.evidenceKeys }] })),
+            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })),
           })),
         },
       ]),
-    );
-    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
+    ),
+  };
+
+  it("rests on them, prints none of its own, and searches each by its own words alone", () => {
+    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, ruled)!;
     expect(source.printed).toEqual([]);
     expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.sought.length).toBeGreaterThan(0);
+    expect(soughtOf(source, source.rests[0]!)).toEqual([PASSAGE]);
   });
 
   it("rests a study's rebuilt estimate on the passages its cells' rules used", () => {
-    const ruled = new Map(
-      [...context.results].map(([id, result]) => [
-        id,
-        { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })) })) },
-      ]),
-    );
-    const source = sourceOf("s0/ci95_upper/p1", { ...context, results: ruled })!;
+    const source = sourceOf("s0/ci95_upper/p1", ruled)!;
     expect(source.printed).toEqual([]);
     expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
   });
 
-  /** The context where each study's estimate is rebuilt from `from` (cells of its row), the second cell, `extra`, resting on what the first prints. */
-  const rebuilt = (from: (cell: { rowId: string; field: string }) => { rowId: string; field: string }[], extra: boolean) => {
+  /** The context where each study's estimate is rebuilt from the cells `from` picks of its row: `own`, which prints the passage, and `second`, whose rule rests on it. */
+  const rebuilt = (from: (own: { rowId: string; field: string }, second: { rowId: string; field: string }) => { rowId: string; field: string }[]) => {
     const results = new Map(
       [...context.results].map(([id, result]) => [
         id,
@@ -142,37 +143,34 @@ describe("a row's cell whose rules used the passages", () => {
             const own = row.cells.find((c) => c.field === RESULT_FIELDS.estimate);
             if (!own) return row;
             const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: own.evidenceKeys }] };
-            return { ...row, cells: extra ? [...row.cells, second] : row.cells.map((c) => (c === own ? { ...second, field: own.field } : c)) };
+            return { ...row, cells: [...row.cells, second] };
           }),
         },
       ]),
     );
     const analysis = structuredClone(context.analysis!);
-    for (const finding of analysis.findings) for (const row of finding.pooledEstimate?.rows ?? []) row.from = from({ rowId: row.rowId, field: RESULT_FIELDS.estimate });
+    for (const finding of analysis.findings)
+      for (const row of finding.pooledEstimate?.rows ?? []) {
+        const own = { rowId: row.rowId, field: RESULT_FIELDS.estimate };
+        row.from = from(own, { ...own, field: "second" });
+      }
     return { ...context, analysis, results };
   };
+  const estimate = (from: Parameters<typeof rebuilt>[0]) => sourceOf("s0/ci95_upper/p1", rebuilt(from))!;
 
   it("counts a passage once, though several cells rest on it", () => {
-    const twice = rebuilt((cell) => [cell, cell], false);
-    expect(sourceOf("s0/ci95_upper/p1", twice)!.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    const source = estimate((_, second) => [second, second]);
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
   });
 
-  it("drops a passage the paper prints as it stands", () => {
-    const both = rebuilt((cell) => [cell, { ...cell, field: "second" }], true);
-    const source = sourceOf("s0/ci95_upper/p1", both)!;
+  it("counts a passage once, though several cells print it", () => {
+    expect(estimate((own) => [own, own]).printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  it("drops a rest the paper prints as it stands", () => {
+    const source = estimate((own, second) => [own, second]);
     expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
     expect(source.rests).toEqual([]);
-  });
-
-  it("is searched for by its own words, never by the value", () => {
-    const ruled = new Map(
-      [...context.results].map(([id, result]) => [
-        id,
-        { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })) })) },
-      ]),
-    );
-    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
-    expect(source.sought.length).toBeGreaterThan(0);
-    expect(soughtOf(source, source.rests[0]!)).toEqual([PASSAGE]);
   });
 });

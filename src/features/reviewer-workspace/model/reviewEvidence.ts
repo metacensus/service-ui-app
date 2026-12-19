@@ -10,7 +10,7 @@ import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
 import type { Located } from "./pdfEvidence";
-import { citedPage, declaredResolution, locatedSentence, locateCited } from "./pdfEvidence";
+import { citedPage, declaredResolution, isQuote, locatedSentence, locateCited } from "./pdfEvidence";
 
 export const questionSubject = (i: number) => `q-${i}`;
 
@@ -45,7 +45,7 @@ type ReviewEvidenceInputs = {
   files: Readonly<Record<string, PdfFile>>;
   /** Each cited source's anchor on its file, by `evidence.sources` index. */
   anchors: Readonly<Record<number, PdfAnchor>>;
-  /** The sources the file was searched for and none is marked: their words lie in more than one place, or the file would not read. */
+  /** Each cited source the search left unmarked, by `evidence.sources` index. */
   unmarked?: Readonly<Record<number, Located>>;
   title: string;
   cite: string;
@@ -76,8 +76,7 @@ export function reviewEvidence(
     const source = doc.evidence.sources[i];
     const page = citedPage(source);
     const anchor = anchors[i];
-    // A table or figure is not searched for as words: its place says where it is.
-    if (source.kind !== undefined && source.kind !== "Quote")
+    if (!isQuote(source))
       return {
         id: sourcePlace(i),
         source: keyOf(source.pdf ?? ""),
@@ -153,7 +152,7 @@ export function useReviewEvidence(
   // Every source a run's result cites is in the paper's file: the one the
   // manifest routes, or else the publication's.
   const paperPdf = usePaperPdf(meta);
-  const pdf = paperPdf && paperPdf !== "failed" ? paperPdf : undefined;
+  const pdf = typeof paperPdf === "object" ? paperPdf.url : undefined;
   const doc = useMemo(
     () =>
       pdf
@@ -194,27 +193,21 @@ export function useReviewEvidence(
     }
     return () => abort.abort();
   }, [doc, detail, files]);
-  const anchors = useMemo(
+  // A measurement counts only while its source and file are still the task's.
+  const current = useMemo(
     () =>
-      Object.fromEntries(
-        Object.entries(measured).flatMap(([index, { source, file, located }]) =>
-          located.how === "marked" && doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file
-            ? [[index, located.anchor]]
-            : []
-        )
-      ) as Record<number, PdfAnchor>,
+      Object.entries(measured).flatMap(([index, { source, file, located }]) =>
+        doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file ? [{ index, located }] : []
+      ),
     [measured, doc, files]
   );
+  const anchors = useMemo(
+    () => Object.fromEntries(current.flatMap(({ index, located }) => (located.how === "marked" ? [[index, located.anchor]] : []))) as Record<number, PdfAnchor>,
+    [current]
+  );
   const unmarked = useMemo(
-    () =>
-      Object.fromEntries(
-        Object.entries(measured).flatMap(([index, { source, file, located }]) =>
-          (located.how === "several" || located.how === "unread") && doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file
-            ? [[index, located]]
-            : []
-        )
-      ) as Record<number, Located>,
-    [measured, doc, files]
+    () => Object.fromEntries(current.flatMap(({ index, located }) => (located.how === "several" || located.how === "unread" ? [[index, located]] : []))) as Record<number, Located>,
+    [current]
   );
 
   const evidence = useMemo(
@@ -223,8 +216,8 @@ export function useReviewEvidence(
   );
   const paper = paperState(
     manifest.isPending ? "pending" : manifest.isError ? "error" : "ready",
-    !!meta && paperPdf === undefined,
-    paperPdf === "failed" ? [...states, "failed"] : states
+    !!meta && paperPdf === "loading",
+    paperPdf === "failed" || paperPdf === "missing" ? [...states, paperPdf] : states
   );
   return { evidence, paper };
 }

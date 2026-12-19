@@ -1,7 +1,7 @@
 import type { Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { ProvSource, Row } from "../types";
-import { isStated, passageLocation, ruleGroupsFor, rulesOf, sameSource, type ValueRule } from "./valueRules";
+import { isStated, ruleGroupsFor, rulesOf, sameSource, type ValueRule } from "./valueRules";
 
 const passage = (quote: string): ProvSource => ({ quote, location: "Results", page: 0 });
 
@@ -83,13 +83,5 @@ describe("ruleGroupsFor", () => {
   it("tells findings apart by a rule's passage and by the order of rules", () => {
     expect(ruleGroupsFor([row(0, [step("a", "x")]), row(1, [step("a", "y")])], "f").groups).toHaveLength(2);
     expect(ruleGroupsFor([row(0, [step("a"), step("b")]), row(1, [step("b"), step("a")])], "f").groups).toHaveLength(2);
-  });
-});
-
-describe("passageLocation", () => {
-  it("names a table or figure by its kind and number, and a quote by its section", () => {
-    expect(passageLocation({ kind: "Table", ref: "2", at: "Results" })).toBe("Table 2, Results");
-    expect(passageLocation({ kind: "Figure", ref: "", at: "Results" })).toBe("Figure, Results");
-    expect(passageLocation({ kind: "Quote", ref: "", at: "Methods" })).toBe("Methods");
   });
 });

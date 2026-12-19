@@ -4,7 +4,7 @@ import { MatchBadge } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor } from "@metacensus/library-ui/pdf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PdfFile } from "../data/pdfFile";
-import { usePdfFile } from "../hooks/usePdfFile";
+import { usePdfFile, type PaperPdf } from "../hooks/usePdfFile";
 import {
   citedPage,
   declaredResolution,
@@ -16,8 +16,7 @@ import type { ProvSource } from "../types";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
-  /** The PDF's URL, `undefined` while the caller is still finding it, "" where there is none and "failed" where finding it failed. */
-  pdfUrl: string | undefined;
+  pdfUrl: PaperPdf;
   source: ProvSource | null;
   /** Called with what looking for `source` in the file came to. */
   onLocated?: (source: ProvSource | null, located: Located) => void;
@@ -33,7 +32,7 @@ const EvidencePanel = ({
   source,
   onLocated,
 }: EvidencePanelProps) => {
-  const [tab, setTab] = useState<Tab>(pdfUrl === "" ? "source" : "pdf");
+  const [tab, setTab] = useState<Tab>(pdfUrl === "missing" ? "source" : "pdf");
   const pdf = usePdfFile(pdfUrl);
   // The reader opens at the cited page at once; the anchor, measured on the
   // file's own pages, follows and moves it to the passage. A measurement
@@ -59,7 +58,6 @@ const EvidencePanel = ({
   const report = useRef(onLocated);
   report.current = onLocated;
   useEffect(() => {
-    // Without a file nothing is searched, and the caller is told why.
     if (pdf === "missing") report.current?.(source, { how: "nopdf" });
     if (pdf === "failed") report.current?.(source, { how: "unread" });
     if (typeof pdf === "string") return;

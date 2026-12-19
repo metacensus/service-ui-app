@@ -24,12 +24,6 @@ export type Provenance = ProvenanceEntry & {
   stated?: boolean;
 };
 
-/** Where in its paper a passage is: a quote's ref and section, or a table or figure as the paper numbers it ("Table 2, Results"). */
-export function passageLocation({ kind, ref, at }: { kind: string; ref: string; at: string }): string {
-  const numbered = kind === "Quote" ? ref : [kind, ref].filter(Boolean).join(" ");
-  return [numbered, at].filter(Boolean).join(", ");
-}
-
 /** The cell's rules in order, each with the passages its evidence keys name; a key the result does not hold is left out. */
 export function rulesOf(
   cell: Partial<Pick<ResultCell, "derivations">>,

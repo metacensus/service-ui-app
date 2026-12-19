@@ -10,6 +10,7 @@ import {
 import "@/features/pdf-reader";
 import type { PdfFile } from "../data/pdfFile";
 import type { ProvSource, ResolutionKind } from "../types";
+import type { Passage } from "./valueRules";
 
 /** What the reader shows for one cited source: how it lands, its marks, and
  *  where the paper opens. */
@@ -58,8 +59,11 @@ export type Located =
   /** The PDF did not download or would not read, so nothing was searched. */
   | { how: "unread" };
 
-/** One sentence for what looking for `source` in the paper came to; the words themselves are shown beside it. */
-export function locatedSentence(source: ProvSource & { kind?: string }, located: Located | undefined): string {
+/** Only a quote is searched for as words; a table or figure is shown by its place. */
+export const isQuote = (source: Passage | null) => !source || source.kind === undefined || source.kind === "Quote";
+
+/** One sentence for what looking for `source` in the paper came to. */
+export function locatedSentence(source: Passage, located: Located | undefined): string {
   switch (located?.how) {
     case undefined:
       return "Searching the paper…";
@@ -74,7 +78,7 @@ export function locatedSentence(source: ProvSource & { kind?: string }, located:
     case "nopdf":
       return "This paper has no PDF to search.";
     case "unread":
-      return source.kind === undefined || source.kind === "Quote"
+      return isQuote(source)
         ? "The PDF couldn't be read, so these words weren't searched for."
         : "The PDF couldn't be read, so this passage wasn't looked for in it.";
     case "none":
@@ -88,11 +92,11 @@ export function locatedSentence(source: ProvSource & { kind?: string }, located:
  * searched for; a table or figure is not.
  */
 export async function locateQuote(
-  source: (ProvSource & { kind?: string }) | null,
+  source: Passage | null,
   file: PdfFile,
   signal?: AbortSignal
 ): Promise<Located> {
-  if (source?.kind !== undefined && source.kind !== "Quote") return { how: "unsearched" };
+  if (!isQuote(source)) return { how: "unsearched" };
   const quote = source?.quote.trim();
   if (!quote) return { how: "none" };
   let first: PdfAnchor | undefined;

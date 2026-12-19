@@ -24,7 +24,7 @@ import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-
 import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
 import { useReducedMotion } from "@/lib/motion";
-import { locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
+import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
@@ -85,9 +85,6 @@ function spread(values: (string | undefined)[]): string | null {
 }
 
 const MOST_WORDS = 90;
-
-/** A table or figure is shown by its place; only a quote's words go in the strip. */
-const isWords = (source: ProvSource & { kind?: string }) => source.kind === undefined || source.kind === "Quote";
 
 /** The words of a passage, shortened where long. */
 const words = (source: ProvSource) => {
@@ -357,14 +354,14 @@ export default function CleanEvidence({
             </div>
             {shown && (
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {isWords(shown) && `${words(shown)} `}{locatedSentence(shown, found?.source === shown ? found.located : undefined)}
+                {isQuote(shown) && `${words(shown)} `}{locatedSentence(shown, found?.source === shown ? found.located : undefined)}
               </p>
             )}
           </div>
         )}
         <div className="min-h-0 flex-1">
           <EvidencePanel
-            key={pdf === undefined ? "finding" : "found"}
+            key={pdf === "loading" ? "finding" : "found"}
             pdfUrl={pdf}
             source={shown}
             onLocated={(source, located) => setFound({ source, located })}
