@@ -13,7 +13,7 @@ type RecordMarkProps = {
   signer?: string;
 };
 
-/** A saved record's `ProtectionMark`, after its maker's name: only what the browser verified, and nothing while it checks. */
+/** A saved record's `ProtectionMark`: only what the browser verified, and nothing while it checks. */
 export function RecordMark({ record, contentType, signerId, signer }: RecordMarkProps) {
   const protections = useProtections(record, contentType, signerId);
   return <ProtectionMark {...({ protections, signer, className: "ms-1.5" } satisfies ComponentProps<typeof ProtectionMark>)} />;

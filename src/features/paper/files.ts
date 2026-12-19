@@ -2,6 +2,8 @@ import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
+  type PublicationFile,
+  type PublicationFileSigned,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
@@ -16,10 +18,15 @@ export const versionsQuery = (publicationId: string) =>
 export const filesQuery = (publicationId: string) =>
   queryOptions({
     queryKey: ["publication-files", publicationId],
-    queryFn: () => apiClient.listPublicationFiles({ publicationId }),
+    queryFn: () => apiClient.listPublicationFilesSigned({ publicationId }),
     // As the app's default, and an unavailable route is not retried either.
     retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
   });
+
+/** A file as the signed read serves it, standing, so its content is present: a removed file has none. */
+export type StandingFile = PublicationFileSigned & { content: PublicationFile };
+
+export const isStanding = (file: PublicationFileSigned): file is StandingFile => !file.removal && !!file.content;
 
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {

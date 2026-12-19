@@ -2,7 +2,7 @@ import {
   ApiError,
   Identifier_Scheme,
   PublicationVersion_Stage as Stage,
-  type PublicationFileRecord,
+  type PublicationFileSigned,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const client = vi.hoisted(() => ({
   token: "the-token",
   resume: vi.fn(),
-  listPublicationFiles: vi.fn(),
+  listPublicationFilesSigned: vi.fn(),
   createPublicationFile: vi.fn(),
   getPublicationFile: vi.fn(),
   unsigned: { listPublicationVersions: vi.fn(), createPublicationVersion: vi.fn() },
@@ -41,24 +41,15 @@ const versions: PublicationVersion[] = [
     published: "2020 Dec 1",
   },
 ];
-const files: PublicationFileRecord[] = [
+const files: PublicationFileSigned[] = [
   {
     id: "f1",
     recorded: "2026-01-02T09:00:00Z",
-    publicationVersionId: "v1",
-    sha256: "ab",
-    name: "Smith 2021.pdf",
+    content: { publicationVersionId: "v1", sha256: "ab", name: "Smith 2021.pdf" },
     authorId: "u2",
   },
-  { id: "f3", recorded: "2026-01-02T15:30:00Z", publicationVersionId: "v1", sha256: "ef", authorId: "" },
-  {
-    id: "f2",
-    recorded: "2026-01-03T00:00:00Z",
-    publicationVersionId: "v1",
-    sha256: "cd",
-    authorId: "",
-    removal: { userId: "u1", recorded: "2026-01-04T00:00:00Z" },
-  },
+  { id: "f3", recorded: "2026-01-02T15:30:00Z", content: { publicationVersionId: "v1", sha256: "ef" }, authorId: "" },
+  { id: "f2", recorded: "2026-01-03T00:00:00Z", authorId: "", removal: { userId: "u1", recorded: "2026-01-04T00:00:00Z" } },
 ];
 
 const asMember = (queryClient: QueryClient, member = true) => {
@@ -99,7 +90,7 @@ describe("the versions section", () => {
     expect(formatDateTime("2026-01-02T09:00:00Z")).not.toBe(formatDateTime("2026-01-02T15:30:00Z"));
     expect(record).toContain(`Smith 2021.pdf · Bo · ${formatDateTime("2026-01-02T09:00:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T15:30:00Z")}`);
-    expect(record).toContain(`PDF · ${formatDateTime("2026-01-03T00:00:00Z")}, since removed`);
+    expect(record).not.toContain(formatDateTime("2026-01-03T00:00:00Z"));
     expect(record.match(/<button/g)).toHaveLength(2);
     expect(original).toContain("Author&#x27;s original");
     expect(original).toContain("arXiv 2101.00001v2");
@@ -111,12 +102,12 @@ describe("the versions section", () => {
     // A mount would read again what failed; a server render shows the failure instead.
     const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
-    client.listPublicationFiles.mockRejectedValue(unavailable("GET", "/publication/pub1/file"));
+    client.listPublicationFilesSigned.mockRejectedValue(unavailable("GET", "/publication/pub1/file"));
     await queryClient.prefetchQuery(filesQuery("pub1"));
 
     const markup = render(queryClient);
 
-    expect(client.listPublicationFiles).toHaveBeenCalledTimes(1);
+    expect(client.listPublicationFilesSigned).toHaveBeenCalledTimes(1);
     expect(markup).toContain("Files are not available yet.");
     expect(markup).toContain("Version of record");
     expect(markup).not.toContain("Upload a file");
@@ -129,7 +120,7 @@ describe("the versions section", () => {
   ])("says the files could not be loaded on %s, not that they are unavailable", async (_, error) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     queryClient.setQueryData(versionsQuery("pub1").queryKey, versions);
-    client.listPublicationFiles.mockRejectedValue(error);
+    client.listPublicationFilesSigned.mockRejectedValue(error);
     await queryClient.prefetchQuery({ ...filesQuery("pub1"), retry: false });
 
     const markup = render(queryClient);

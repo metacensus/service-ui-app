@@ -7,7 +7,7 @@ import { usePaperPdf } from "./usePaperPdf";
 
 /** What the hook reads for a paper held by a publication whose file list is served by `list`, once the list has settled. */
 async function read(list: () => Promise<unknown>) {
-  vi.spyOn(apiClient, "listPublicationFiles").mockImplementation(list as never);
+  vi.spyOn(apiClient, "listPublicationFilesSigned").mockImplementation(list as never);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
   await queryClient.prefetchQuery({ ...filesQuery("pub"), retry: false, staleTime: Infinity });
   const Probe = () => <p>{JSON.stringify(usePaperPdf({ pdf: "", publication_id: "pub" }))}</p>;
