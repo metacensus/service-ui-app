@@ -1,4 +1,5 @@
 import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part, type AnalysisSpec_Change } from "@metacensus/library-api";
+import type { Held } from "../run/model";
 import { changesOf } from "../spec/changes";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import type { Proposed } from "../shell/section";
@@ -60,10 +61,10 @@ export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, 
 export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.some((line) => line.part === Part.Step);
 
 /** Whether one click applies, confirms in the member's name, and runs: steps
- *  alone leave the studies the member confirmed as the inputs, and the patched
- *  plan, `steps` long, has a step to run. */
-export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean, steps: number) =>
-  confirmed && sandbox && steps > 0 && lines.length > 0 && lines.every((line) => line.part === Part.Step);
+ *  alone leave the studies the member confirmed as the inputs, and nothing
+ *  `held` keeps the patched revision from Run. */
+export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean, held: readonly Held[]) =>
+  confirmed && sandbox && held.length === 0 && lines.length > 0 && lines.every((line) => line.part === Part.Step);
 
 /** A patch that writes `content` back whole: every clause of the selection is
  *  named, so one the content leaves unset is cleared. */

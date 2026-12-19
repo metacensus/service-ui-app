@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
 import type { Fit } from "../your-data/model";
-import { studyRows } from "./model";
+import { NO_STUDY, studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
 const fixture = studiesFixture();
@@ -163,9 +163,10 @@ describe("the studies list of a revision the server has not counted", () => {
       ...over,
     });
 
-  it("counts the rows the filters keep and leaves the studies to the run", () => {
+  it("counts the rows the filters keep", () => {
     const html = uncounted();
-    expect(html).toContain("4 rows match these filters. The run decides which studies it pools.");
+    expect(html).toContain("4 rows match these filters.");
+    expect(html).not.toMatch(/the run (picks|decides)/i);
     expect(html).not.toContain("studies found");
     expect(html).not.toContain("Can be pooled");
   });
@@ -214,15 +215,16 @@ describe("the studies list of a revision the server has not counted", () => {
     expect(html).not.toContain("Used<span");
   });
 
-  it("says the run picks the studies where the spec names none", () => {
-    expect(uncounted({ rows: [] })).toContain("The spec names no study yet; the run picks them from these rows.");
+  it("asks for the studies to be proposed where the spec names none", () => {
+    expect(uncounted({ rows: [] })).toContain(NO_STUDY);
+    expect(uncounted({ rows: [] })).not.toMatch(/the run (picks|decides)/i);
     expect(markup({ rows: [] })).toContain("No study is in the selection.");
   });
 
   it("confirms the rows without a number, and not when none are kept", () => {
     const html = uncounted();
     expect(html).toContain("Confirm these rows as inputs");
-    expect(html).toContain("the run decides which studies it pools. 4 agent choices inside.");
+    expect(html).toContain("You agree these rows stand for each study. 4 agent choices inside.");
     expect(html).not.toMatch(/Confirm \d/);
     expect(uncounted({ rowsKept: 0 })).toMatch(/<button[^>]*disabled[^>]*>Confirm these rows as inputs/);
   });
