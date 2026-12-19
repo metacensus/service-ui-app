@@ -56,7 +56,7 @@ export function useSourceData({ topicId, runId, schemaVersion, analysis, paperId
 /** The file as the reader opens it, its digest read from the publication's files; none where the publication no longer lists it. */
 export function usePaperSource({ publicationId, publicationFileId }: PaperFile) {
   const files = useQuery(filesQuery(publicationId));
-  const sha256 = files.data?.find((f) => f.id === publicationFileId)?.sha256;
+  const sha256 = files.data?.find((f) => f.id === publicationFileId)?.content?.sha256;
   const source = useMemo(() => sha256 && fileSource(publicationId, publicationFileId, sha256), [publicationId, publicationFileId, sha256]);
   return { ...files, source: source || undefined };
 }

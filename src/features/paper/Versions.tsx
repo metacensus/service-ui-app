@@ -1,10 +1,11 @@
 import "@/features/pdf-reader";
 import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
+import { RecordMark } from "@/features/protection";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
-import type { PublicationFileRecord, UserRecord } from "@metacensus/library-api";
+import type { UserRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -20,24 +21,31 @@ import { useId, useMemo, useState } from "react";
 import {
   fileSource,
   filesQuery,
+  isStanding,
   stageLabel,
+  type StandingFile,
   versionsQuery,
 } from "./files";
 import { Upload } from "./Upload";
 
-const fileLabel = (
-  { name, authorId, recorded }: PublicationFileRecord,
-  users: { data?: readonly UserRecord[]; isPending: boolean }
-) => {
+/** A file's name, its uploader with the mark the browser verified, and when. */
+function FileLabel({ file, users }: { file: StandingFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
+  const { authorId, recorded } = file;
   const user = users.data?.find((candidate) => candidate.id === authorId);
-  return [
-    name || "PDF",
-    authorId && memberName({ id: authorId, user, userPending: users.isPending }),
-    recorded && formatDateTime(recorded),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-};
+  return (
+    <>
+      {file.content.name || "PDF"}
+      {authorId && (
+        <>
+          {" · "}
+          {memberName({ id: authorId, user, userPending: users.isPending })}
+          <RecordMark record={file} contentType="metacensus.v1.PublicationFile" signerId={authorId} />
+        </>
+      )}
+      {recorded && ` · ${formatDateTime(recorded)}`}
+    </>
+  );
+}
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
 export function Versions({ topicId, publicationId }: { topicId: string; publicationId: string }) {
@@ -48,15 +56,16 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
   const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
-  const [opened, setOpened] = useState<PublicationFileRecord>();
+  const [opened, setOpened] = useState<StandingFile>();
   const source = useMemo(
-    () => opened && fileSource(publicationId, opened.id, opened.sha256),
+    () => opened && fileSource(publicationId, opened.id, opened.content.sha256),
     [publicationId, opened]
   );
   const unserved = isUnserved(files.error);
 
+  // A removed file has no content, so it names no version.
   const filesOf = (versionId: string) =>
-    (files.data ?? []).filter((file) => file.publicationVersionId === versionId);
+    (files.data ?? []).filter(isStanding).filter((file) => file.content.publicationVersionId === versionId);
 
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-4">
@@ -96,20 +105,14 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
                     <ul className="flex flex-col gap-1">
                       {filesOf(version.id).map((file) => (
                         <li key={file.id}>
-                          {file.removal ? (
-                            <span className="text-sm text-muted-foreground">
-                              {fileLabel(file, users)}, since removed
-                            </span>
-                          ) : (
-                            <Button
-                              variant="text"
-                              className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-                              aria-pressed={opened?.id === file.id}
-                              onClick={() => setOpened(file)}
-                            >
-                              {fileLabel(file, users)}
-                            </Button>
-                          )}
+                          <Button
+                            variant="text"
+                            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                            aria-pressed={opened?.id === file.id}
+                            onClick={() => setOpened(file)}
+                          >
+                            <FileLabel file={file} users={users} />
+                          </Button>
                         </li>
                       ))}
                     </ul>

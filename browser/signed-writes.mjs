@@ -280,8 +280,8 @@ export async function checkWrites(browser, origin, api) {
     },
   });
 
-  // The browser verifies each signature over the record as the API serves it, against the keys the API lists for
-  // its signer, so a record that is not the bytes signed shows no mark.
+  // The member signed both with their sign-up key, so each mark proves the browser recovered that key from the
+  // member's own record and verified the record as the API serves it.
   const mark = { name: "Protected: signed by its author", exact: true };
   const card = page.getByRole("listitem").filter({ hasText: statement });
   await card.getByRole("img", mark).waitFor();

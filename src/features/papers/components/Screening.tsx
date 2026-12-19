@@ -1,5 +1,6 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
+import { RecordMark } from "@/features/protection";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
@@ -74,7 +75,10 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
                   </Button>
                 }
               >
-                <p>{prop.content.description}</p>
+                <p>
+                  {prop.content.description}
+                  <RecordMark record={prop} contentType="metacensus.v1.Prop" signerId={prop.authorId} />
+                </p>
               </Card>
             );
           })}

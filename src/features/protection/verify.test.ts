@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropSigned, type PublicationFileSigned, type VoteSigned } from "@metacensus/library-api";
 import { FLAG_UP } from "@metacensus/library-api/signing";
 import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
 import { countersigned, signed, signer, type Signer } from "./fixtures";
@@ -30,6 +30,7 @@ describe("protectionsOf", () => {
   it("reads the records it marks as they are served", () => {
     expectTypeOf<PropSigned>().toExtend<SignedRecord>();
     expectTypeOf<VoteSigned>().toExtend<SignedRecord>();
+    expectTypeOf<PublicationFileSigned>().toExtend<SignedRecord>();
   });
 
   it("shows a user signature that verifies under the signer's enrolled key", async () => {
@@ -44,6 +45,21 @@ describe("protectionsOf", () => {
       { origin }
     );
     expect(await protectionsOf(vote, "metacensus.v1.Vote", keys, origin)).toEqual(["user-signature"]);
+  });
+
+  it("shows a publication file's signature, with the name its uploader gave it or none, and nothing once renamed", async () => {
+    const file = async (content: PublicationFileSigned["content"]): Promise<PublicationFileSigned> => ({
+      id: "f1",
+      authorId: "u1",
+      ...(await signed(ada, content, "metacensus.v1.PublicationFile", { origin })),
+    });
+    const named = await file({ publicationVersionId: "v1", sha256: "ab".repeat(32), name: "Rivera 2024 accepted.pdf" });
+    const unnamed = await file({ publicationVersionId: "v1", sha256: "ab".repeat(32) });
+    expect(await protectionsOf(named, "metacensus.v1.PublicationFile", keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf(unnamed, "metacensus.v1.PublicationFile", keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf(named, "metacensus.v1.Prop", keys, origin)).toEqual([]);
+    const renamed = { ...named, content: { ...named.content!, name: "Rivera 2024 final.pdf" } };
+    expect(await protectionsOf(renamed, "metacensus.v1.PublicationFile", keys, origin)).toEqual([]);
   });
 
   it("shows the organization's countersignature beside the user signature", async () => {
