@@ -21,6 +21,9 @@ export async function openDeviceLink(pending: { current?: Passkey }, label: stri
   });
 }
 
+/** The signatures "Yes, join" asks for: `proveDevice`'s one, the new key's possession of itself. */
+export const JOIN_SIGNATURES = 1;
+
 /** The new device's possession of its key over the key record the claimed account would hold, posted for the approver to copy. A link already Proven passes. */
 export async function proveDevice(passkey: Passkey, link: DeviceLink): Promise<void> {
   if (!link.claim) throw new Error("No account has claimed the device.");

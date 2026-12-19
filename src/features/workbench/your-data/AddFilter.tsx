@@ -14,6 +14,7 @@ import {
   plural,
   statsOf,
   toggled,
+  unlistedText,
   type Field,
   type Reading,
   type RunData,
@@ -131,6 +132,7 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
                   </li>
                 ))}
               </ul>
+              {stats.unlisted.rows > 0 && <p className="text-sm">{unlistedText(stats.unlisted)}</p>}
             </>
           ) : (
             <p className="text-sm">Pick a field to see its values.</p>

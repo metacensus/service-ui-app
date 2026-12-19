@@ -3,7 +3,7 @@ import queryClient from "@/lib/queryClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
-import { Button, ConfirmDialog, KeyControl } from "@metacensus/library-ui";
+import { Button, type ButtonBadge, ConfirmDialog, KeyControl } from "@metacensus/library-ui";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, type ComponentProps, type MouseEvent } from "react";
 import {
@@ -18,8 +18,11 @@ import {
 import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
 import { routes } from "@/lib/routes";
 
-/** What a signing press's mutation reports to its button: `busy` while it runs, `signing` the record it signs, as "the vote". */
-type SignsOptions = { busy?: boolean; signing?: string };
+/**
+ * What a signing press's mutation reports to its button: `busy` while it runs, `signing` the record it signs, as "the vote";
+ * `asks` the prompts it asks when that is more than one, which the same `SignPrompt` line beside the button takes.
+ */
+type SignsOptions = { busy?: boolean; signing?: string; asks?: Asks };
 
 /** What signsProps spreads, held to Button's props so a prop the library renames fails to compile. */
 type SigningButtonProps = Partial<ComponentProps<typeof Button>>;
@@ -28,17 +31,32 @@ type SigningButtonProps = Partial<ComponentProps<typeof Button>>;
 const signingButton = "signing-button";
 
 /**
- * Spread on a Button whose badges hold a user signature. Without the key it stays focusable, so the key
+ * One `user-signature` badge for each signature a press makes, which is a prompt it asks.
+ * `asks` is what the line beside the button takes, so the badges and the line count alike;
+ * a count of equal prompts, like a paper each, shows one badge and leaves its number to the line.
+ * A button with no line gives the number of signatures.
+ */
+export const badgesOf = (asks?: Asks | number): ButtonBadge[] =>
+  Array.from({ length: typeof asks === "number" ? asks : Array.isArray(asks) ? asks.length : 1 }, () => "user-signature");
+
+/** What a press of equal prompts says it signs, since its single badge cannot: "Signs 5 times with your passkey". Prompts each named have the library's own wording. */
+const countLabel = (asks?: Asks): string | undefined =>
+  asks && !Array.isArray(asks) ? `Signs ${asks.count} times with your passkey` : undefined;
+
+/**
+ * Spread on a Button that signs, which then shows `badgesOf(asks)`. Without the key it stays focusable, so the key
  * control lights for a keyboard user, and `badgesLabel` says why it does nothing,
  * which holds where an open Drawer hides the key control.
  * Pass the press handler here, so a keyless press never runs it.
  * While `busy`, or while another signing press is in flight, the button keeps its colour and label and ignores the press.
  * A press that names a `signing` record is the one the signer explains first and counts after; a press with none signs no record.
  */
-export function signsProps(canSign: boolean, onClick?: () => void, { busy, signing }: SignsOptions = {}) {
+export function signsProps(canSign: boolean, onClick?: () => void, { busy, signing, asks }: SignsOptions = {}) {
+  const badges = badgesOf(asks);
   if (!canSign) {
     return {
       className: signingButton,
+      badges,
       "aria-disabled": true as const,
       badgesLabel: passkeyReasons.unset,
       onClick: (event: MouseEvent) => event.preventDefault(),
@@ -46,6 +64,8 @@ export function signsProps(canSign: boolean, onClick?: () => void, { busy, signi
   }
   return {
     className: signingButton,
+    badges,
+    badgesLabel: countLabel(asks),
     "aria-busy": busy || undefined,
     onClick: (event: MouseEvent<HTMLButtonElement>) => {
       if (busy || inFlight()) return event.preventDefault();
@@ -95,8 +115,8 @@ export function askingLine(asks: Asks | undefined, signatures: number): string |
 /** A passkey prompt the member dismissed or let time out, which the browser reports alike: their choice, not a failure. */
 export const isChoice = (error: unknown): boolean => error instanceof PasskeyError && error.reason === "cancelled";
 
-/** The classes of the row holding a signing button and its line: on a phone the line sits above the button, where the device's own sheet leaves it in view. */
-export const signRow = "flex flex-col-reverse gap-2 sm:flex-col";
+/** The classes of the row holding a signing button and its line: on a phone the line sits above the button, where the device's own sheet leaves it in view, and its gap leaves the button's badges room above it. */
+export const signRow = "flex flex-col-reverse gap-5 sm:flex-col sm:gap-2";
 
 /**
  * The line beside a signing button, one live region through its whole press.

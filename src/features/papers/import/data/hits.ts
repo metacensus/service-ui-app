@@ -90,6 +90,9 @@ export type ImportProgress = {
   choice?: unknown;
 };
 
+/** The prompts importing asks: one for each paper, which the button shows as one badge and its line counts. */
+export const importAsks = (chosen: number) => (chosen > 1 ? { count: chosen, each: "paper" } : undefined);
+
 /**
  * Each chosen hit in order, one signed write apiece, reporting its progress after every one.
  * `left` holds the keys of the hits to try again: the ones that failed, and, when the member dismisses a prompt, that one and the rest, since a dismissal ends the run.
