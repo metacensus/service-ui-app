@@ -93,7 +93,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
         how: `Rebuilt by step ${step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
-        rests: row.from.flatMap((cell) => cellRests(result, cell.rowId, cell.field)),
+        rests: restsOf(printed, row.from.flatMap((cell) => cellRests(result, cell.rowId, cell.field))),
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }
@@ -117,6 +117,12 @@ function cellRests(result: Result | undefined, rowId: string, field: string): Pr
   const own = new Set(cell?.evidenceKeys);
   return evidenceOf(result, cell ? cellEvidenceKeys(cell).filter((key) => !own.has(key)) : []);
 }
+
+/** Each rest once, and none the paper already prints. */
+const restsOf = (printed: readonly Printed[], rests: Printed[]): Printed[] => {
+  const seen = new Set(printed.map((p) => p.evidence.key));
+  return rests.filter((p) => !seen.has(p.evidence.key) && seen.add(p.evidence.key));
+};
 
 const evidenceOf = (result: Result | undefined, keys: readonly string[]): Printed[] =>
   keys.flatMap((key) => {
@@ -168,5 +174,7 @@ export const quoteOf = (source: Source, name: (paperId: string) => string): Quot
   text: source.value,
 });
 
-/** What focus mode searches its PDF for, best first: the passage's words, then each value as the paper prints it. */
-export const soughtOf = (source: Source, printed: Printed) => [printed.evidence.text, ...source.sought].filter(Boolean);
+/** What focus mode searches its PDF for, best first: the passage's words, then each value as the paper prints it;
+ *  a passage the value rests on is searched for by its words alone, as the paper does not print the value there. */
+export const soughtOf = (source: Source, printed: Printed) =>
+  (source.rests.some((rest) => rest.evidence.key === printed.evidence.key) ? [printed.evidence.text] : [printed.evidence.text, ...source.sought]).filter(Boolean);

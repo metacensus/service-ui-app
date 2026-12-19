@@ -16,7 +16,7 @@ import type { ProvSource } from "../types";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
-  /** The PDF's URL, `undefined` while the caller is still finding it and "" where there is none. */
+  /** The PDF's URL, `undefined` while the caller is still finding it, "" where there is none and "failed" where finding it failed. */
   pdfUrl: string | undefined;
   source: ProvSource | null;
   /** Called with what looking for `source` in the file came to. */

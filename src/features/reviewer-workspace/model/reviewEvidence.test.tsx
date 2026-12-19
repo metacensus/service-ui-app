@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { PdfAnchor } from "@metacensus/library-ui/pdf";
 import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
+import { filesQuery } from "@/features/paper";
+import { apiClient } from "@/lib/apiClient";
 import { fetchManifest } from "../data/api";
+import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { paperState, placeSource, questionSubject,
   passageSubject, reviewEvidence, subjectQuestion, useReviewEvidence } from "./reviewEvidence";
@@ -160,5 +163,30 @@ describe("useReviewEvidence", () => {
     );
 
     expect(markup).toBe("<p>failed</p>");
+  });
+});
+
+describe("usePaperPdf", () => {
+  const probe = (publicationFiles: () => Promise<unknown>) => {
+    vi.spyOn(apiClient, "listPublicationFiles").mockImplementation(publicationFiles as never);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+    return queryClient;
+  };
+  const read = async (queryClient: QueryClient) => {
+    await queryClient.prefetchQuery({ ...filesQuery("pub"), retry: false, staleTime: Infinity });
+    const Probe = () => <p>{`[${usePaperPdf({ pdf: "", publication_id: "pub" }) ?? "pending"}]`}</p>;
+    return renderToStaticMarkup(
+      <QueryClientProvider client={queryClient}>
+        <Probe />
+      </QueryClientProvider>
+    );
+  };
+
+  it("reads a file list that failed to load as failed, not as no PDF", async () => {
+    expect(await read(probe(() => Promise.reject(new Error("refused"))))).toBe('<p>[failed]</p>');
+  });
+
+  it("reads an empty file list as none", async () => {
+    expect(await read(probe(async () => []))).toBe('<p>[]</p>');
   });
 });

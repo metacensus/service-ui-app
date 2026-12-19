@@ -47,7 +47,7 @@ export function SourceCard({ source, name, onOpenPassage, onExplain }: SourceCar
         </div>
         <div className="flex flex-col gap-1">
           <dt className="font-medium">Where it was printed</dt>
-          {first ? (
+          {source.printed.length > 0 ? (
             source.printed.map((printed) => (
               <dd key={printed.evidence.key}>
                 <PrintedAt printed={printed} name={name} />

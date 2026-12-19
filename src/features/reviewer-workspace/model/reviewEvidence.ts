@@ -153,7 +153,7 @@ export function useReviewEvidence(
   // Every source a run's result cites is in the paper's file: the one the
   // manifest routes, or else the publication's.
   const paperPdf = usePaperPdf(meta);
-  const pdf = paperPdf || undefined;
+  const pdf = paperPdf && paperPdf !== "failed" ? paperPdf : undefined;
   const doc = useMemo(
     () =>
       pdf
@@ -224,7 +224,7 @@ export function useReviewEvidence(
   const paper = paperState(
     manifest.isPending ? "pending" : manifest.isError ? "error" : "ready",
     !!meta && paperPdf === undefined,
-    states
+    paperPdf === "failed" ? [...states, "failed"] : states
   );
   return { evidence, paper };
 }

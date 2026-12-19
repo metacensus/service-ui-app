@@ -130,4 +130,49 @@ describe("a row's cell whose rules used the passages", () => {
     expect(source.printed).toEqual([]);
     expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
   });
+
+  /** The context where each study's estimate is rebuilt from `from` (cells of its row), the second cell, `extra`, resting on what the first prints. */
+  const rebuilt = (from: (cell: { rowId: string; field: string }) => { rowId: string; field: string }[], extra: boolean) => {
+    const results = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        {
+          ...result,
+          rows: result.rows.map((row) => {
+            const own = row.cells.find((c) => c.field === RESULT_FIELDS.estimate);
+            if (!own) return row;
+            const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: own.evidenceKeys }] };
+            return { ...row, cells: extra ? [...row.cells, second] : row.cells.map((c) => (c === own ? { ...second, field: own.field } : c)) };
+          }),
+        },
+      ]),
+    );
+    const analysis = structuredClone(context.analysis!);
+    for (const finding of analysis.findings) for (const row of finding.pooledEstimate?.rows ?? []) row.from = from({ rowId: row.rowId, field: RESULT_FIELDS.estimate });
+    return { ...context, analysis, results };
+  };
+
+  it("counts a passage once, though several cells rest on it", () => {
+    const twice = rebuilt((cell) => [cell, cell], false);
+    expect(sourceOf("s0/ci95_upper/p1", twice)!.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  it("drops a passage the paper prints as it stands", () => {
+    const both = rebuilt((cell) => [cell, { ...cell, field: "second" }], true);
+    const source = sourceOf("s0/ci95_upper/p1", both)!;
+    expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.rests).toEqual([]);
+  });
+
+  it("is searched for by its own words, never by the value", () => {
+    const ruled = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })) })) },
+      ]),
+    );
+    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
+    expect(source.sought.length).toBeGreaterThan(0);
+    expect(soughtOf(source, source.rests[0]!)).toEqual([PASSAGE]);
+  });
 });
