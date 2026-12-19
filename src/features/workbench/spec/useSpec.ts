@@ -4,7 +4,7 @@ import type { AnalysisSandbox_Kind, AnalysisSpec } from "@metacensus/library-api
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { defaultCounts } from "./counts";
-import { draftFor, type SpecContent, type SpecPatch, type SpecView } from "./model";
+import { draftFor, type SpecChange, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteBase, WriteOutcome } from "./write";
 
@@ -33,7 +33,7 @@ export type SpecHandle = {
    *  in flight, over what that one left: a new exploration is created once and
    *  then updated. Resolves once saved, held, or reread after a stale
    *  revision; throws any other failure. */
-  write: (patch: SpecPatch) => Promise<WriteOutcome>;
+  write: (patch: SpecChange) => Promise<WriteOutcome>;
   /** Shows a proposal applied over the spec, or, with undefined, the spec alone. */
   preview: (patch: SpecPatch | undefined) => void;
   saving: boolean;

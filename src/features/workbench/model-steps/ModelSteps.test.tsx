@@ -1,4 +1,4 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SpecContent } from "../spec/model";
@@ -83,5 +83,36 @@ describe("Agent's model", () => {
     const html = render(draftFor("run-1", "s001"));
     expect(html).toContain(NO_PLAN);
     expect(html).not.toContain("<ol");
+  });
+});
+
+describe("a plan whose measure is not the selection's", () => {
+  const content = (measure: string): SpecContent => ({
+    ...stepsFixture().specs[0]!,
+    plan: [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: measure }], why: "" }],
+  });
+
+  it("names the step and both measures", () => {
+    const html = render({ ...content("risk_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(html).toContain("Step s1 computes Risk ratio, but the Measure is Odds ratio.");
+  });
+
+  it("says a run fails until they match, and how to make them", () => {
+    const html = render({ ...content("risk_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(html).toContain("A run will fail until they match.");
+    expect(html).toContain("set the Measure under Your data to match");
+  });
+
+  it("says a step that names no measure, or one the app does not know, and does not suggest setting Measure to match", () => {
+    const none = render({ ...content("odds_ratio"), plan: [{ step: "s1", call: "effect_sizes", params: [], why: "" }], selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(none).toContain("Step s1 names no measure, so a run will fail until it names one.");
+    expect(none).not.toContain("to match");
+    const odd = render({ ...content("log_odds"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(odd).toContain("Step s1 names a measure the app does not know, log_odds, so a run will fail");
+    expect(odd).not.toContain("to match");
+  });
+
+  it("says nothing when they agree", () => {
+    expect(render({ ...content("odds_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } })).not.toContain("computes");
   });
 });
