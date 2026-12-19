@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { filesQuery } from "@/features/paper";
+import { filesQuery, isStanding } from "@/features/paper";
 import { apiClient } from "@/lib/apiClient";
 import type { PaperMeta } from "../types";
 import type { PaperPdf } from "./usePdfFile";
@@ -23,6 +23,6 @@ export function usePaperPdf(paper: Pick<PaperMeta, "pdf" | "publication_id"> | u
   if (!publicationId) return paper.pdf ? { url: paper.pdf } : "missing";
   if (files.isPending) return "loading";
   if (files.isError && !files.data) return "failed";
-  const file = files.data?.find((f) => !f.removal);
+  const file = files.data?.find(isStanding);
   return file ? { url: apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }) } : "missing";
 }

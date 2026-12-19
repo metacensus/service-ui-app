@@ -50,11 +50,11 @@ export const institutionKeysQuery = queryOptions({
   staleTime: Infinity,
 });
 
-/** The directory `query` reads, read once more if it lacks `keyId`, as it does a key enrolled since. */
+/** The directory `query` reads, read once more if it lacks `id`, as it does a key enrolled since. */
 export async function directoryHolding(
   query: ReturnType<typeof userKeysQuery> | typeof institutionKeysQuery,
-  keyId: string
+  id: string
 ): Promise<Directory> {
   const held = await queryClient.fetchQuery(query);
-  return held.has(keyId) ? held : queryClient.fetchQuery({ ...query, staleTime: 0 });
+  return held.has(id) ? held : queryClient.fetchQuery({ ...query, staleTime: 0 });
 }
