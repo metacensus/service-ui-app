@@ -59,13 +59,19 @@ const EvidencePanel = ({
   const report = useRef(onLocated);
   report.current = onLocated;
   useEffect(() => {
+    // Without a file nothing is searched, and the caller is told why.
+    if (pdf === "missing") report.current?.(source, { how: "nopdf" });
+    if (pdf === "failed") report.current?.(source, { how: "unread" });
     if (typeof pdf === "string") return;
     const abort = new AbortController();
-    void locateCited(source, pdf, abort.signal).then((located) => {
-      if (abort.signal.aborted) return;
-      setMeasurement({ source, file: pdf, anchor: located.how === "marked" ? located.anchor : undefined, located });
-      report.current?.(source, located);
-    });
+    locateCited(source, pdf, abort.signal).then(
+      (located) => {
+        if (abort.signal.aborted) return;
+        setMeasurement({ source, file: pdf, anchor: located.how === "marked" ? located.anchor : undefined, located });
+        report.current?.(source, located);
+      },
+      () => undefined,
+    );
     return () => abort.abort();
   }, [pdf, source]);
   const located = measured ? measurement.located : undefined;
@@ -99,7 +105,7 @@ const EvidencePanel = ({
           ) : source?.page ? (
             <span>page {source.page}</span>
           ) : null}
-          {evidence && located?.how !== "several" && located?.how !== "unsearched" && (
+          {evidence && located?.how !== "several" && located?.how !== "unsearched" && located?.how !== "unread" && (
             <MatchBadge
               resolution={
                 measured ? evidence.resolution : declaredResolution(source)

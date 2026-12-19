@@ -44,7 +44,7 @@ const P1 = result(
   ],
   [
     { key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" },
-    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "Table 2", at: "row 1", text: "q2" },
+    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "2", at: "row 1", text: "q2" },
   ]
 );
 

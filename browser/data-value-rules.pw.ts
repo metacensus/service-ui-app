@@ -1,14 +1,14 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { axe, expect, settled, test } from "./app";
-import { alias, arm1, arm2, cases, citrate, enrolled1, enrolled2, followUp, eventsFromArms, matchCitrate, mg, number, printed, serve, sizesCheck, total, totalFromArms, unprinted, type Cell, type Rule } from "./valueRulesCases";
+import { alias, arm1, arm2, cases, citrate, enrolled1, enrolled2, followUp, eventsFromArms, matchCitrate, mg, number, printed, serve, sizesCheck, total, totalFromArms, unprinted, type Cell, type File, type Rule } from "./valueRulesCases";
 
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
 
 /** Serves one of the shared cases and opens its value; the panel is the region the close button sits in. */
-const openCase = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell) => {
+const openCase = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell, file?: File) => {
   const { field, mode, button } = cases[name];
-  await serve(page, mode, [cell], field);
+  await serve(page, mode, [cell], field, file);
   return openValue(page, button);
 };
 
@@ -224,6 +224,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
     await expect(strip).toContainText("Intervention Magnesium · vocabulary_match");
     await expect(strip).toBeInViewport({ ratio: 0.99 });
     if (process.env.SHOTS) {
+      await drawn(page);
       // Settled: the scroll has stopped.
       let last = "";
       await expect.poll(async () => { const now = JSON.stringify(await line.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
@@ -258,11 +259,19 @@ test("a source the paper does not print is marked not found, and its card says o
   const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
   await expect(strip).toBeInViewport({ ratio: 0.99 });
   if (process.env.SHOTS) {
+    await drawn(page);
     let last = "";
     await expect.poll(async () => { const now = JSON.stringify(await strip.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
     await page.screenshot({ path: `${process.env.SHOTS}/open-not-found-1440x900.png` });
   }
 });
+
+/** The paper has drawn its first page and its text. */
+const drawn = async (page: Page) => {
+  const first = page.getByRole("region", { name: "Page 1" });
+  await expect(first).toBeVisible();
+  await expect(first.getByText("had the outcome").first()).toBeVisible();
+};
 
 const strip = (page: Page) => page.getByRole("group", { name: "Value and rule shown in the paper" });
 
@@ -290,6 +299,7 @@ test("words that lie in more than one place are marked in none, and the strip sa
   await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
   await expect(page.getByText("Not found")).toHaveCount(0);
   if (process.env.SHOTS) {
+    await drawn(page);
     await settled(page);
     await page.screenshot({ path: `${process.env.SHOTS}/open-several-1440x900.png` });
   }
@@ -299,14 +309,39 @@ test("a table is not searched for as words: the strip says where it is and that 
   await page.setViewportSize({ width: 1440, height: 900 });
   const panel = await openCase(page, "table");
   await panel.getByRole("button", { name: /Table 2/ }).first().click();
-  await expect(strip(page)).toContainText("a table or figure");
-  await expect(strip(page)).toContainText("isn't marked in the PDF");
+  await expect(strip(page)).toContainText("This is a table (Table 2, Results); it isn't marked in the PDF.");
+  // Only a quote's words go in the strip, not a table's raw bars.
+  await expect(strip(page)).not.toContainText("| Arm");
   await expect(page.getByText("Not found")).toHaveCount(0);
   await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
   if (process.env.SHOTS) {
+    await drawn(page);
     await settled(page);
     await page.screenshot({ path: `${process.env.SHOTS}/open-table-1440x900.png` });
   }
+});
+
+for (const [file, sentence] of [
+  ["none", "This paper has no PDF to search."],
+  ["fails", "The PDF couldn't be read, so these words weren't searched for."],
+  ["corrupt", "The PDF couldn't be read, so these words weren't searched for."],
+] as const)
+  test(`a paper whose file is ${file === "none" ? "not on record" : file === "fails" ? "failing to download" : "not a PDF"} says so in the strip, and never searches for ever`, async ({ page }) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const panel = await openCase(page, "source-only", undefined, file);
+    await card(panel, mg).first().click();
+    await expect(strip(page)).toContainText(sentence, { timeout: 20000 });
+    await expect(strip(page).getByText(/Searching the paper/)).toHaveCount(0);
+    if (file === "corrupt") await expect(page.getByText("Not found")).toHaveCount(0);
+    if (process.env.SHOTS && file === "corrupt") await page.screenshot({ path: `${process.env.SHOTS}/open-unreadable-1440x900.png` });
+  });
+
+test("a table reads true when the paper has no PDF", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const panel = await openCase(page, "table", undefined, "none");
+  await panel.getByRole("button", { name: /Table 2/ }).first().click();
+  await expect(strip(page)).toContainText("This paper has no PDF to search.");
 });
 
 test("choosing another value leaves the last value's press behind", async ({ page }) => {
@@ -324,6 +359,14 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   await page.getByRole("treeitem").nth(1).click();
   await page.getByRole("button", { name: "22", exact: true }).click();
   await expect(strip(page)).toHaveCount(0);
+  // Coming back to the first value finds no press of its own to revive.
+  await page.getByRole("treeitem").first().click();
+  await page.getByRole("button", { name: "21", exact: true }).click();
+  await expect(strip(page)).toHaveCount(0);
+  await card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1).click();
+  await expect(strip(page)).toContainText("Marked in the paper.");
+  await strip(page).getByRole("button", { name: "Back to the rules" }).click();
+  await expect(card(page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last(), arm1)).toBeFocused();
 });
 
 test("the paper scrolls without motion when the reader asks for reduced motion", async ({ page }) => {

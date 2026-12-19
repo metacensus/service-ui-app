@@ -52,7 +52,35 @@ export type Located =
   /** A table or figure: only a quote is searched for. */
   | { how: "unsearched" }
   /** The export cites a page and no region. */
-  | { how: "page" };
+  | { how: "page" }
+  /** The paper has no PDF on record to search. */
+  | { how: "nopdf" }
+  /** The PDF did not download or would not read, so nothing was searched. */
+  | { how: "unread" };
+
+/** One sentence for what looking for `source` in the paper came to; the words themselves are shown beside it. */
+export function locatedSentence(source: ProvSource & { kind?: string }, located: Located | undefined): string {
+  switch (located?.how) {
+    case undefined:
+      return "Searching the paper…";
+    case "marked":
+      return "Marked in the paper.";
+    case "several":
+      return "These words appear in more than one place in the paper, so none is marked.";
+    case "unsearched":
+      return `This is a ${(source.kind ?? "table or figure").toLowerCase()} (${source.location || "no place given"}); it isn't marked in the PDF.`;
+    case "page":
+      return "Only its page is cited.";
+    case "nopdf":
+      return "This paper has no PDF to search.";
+    case "unread":
+      return source.kind === undefined || source.kind === "Quote"
+        ? "The PDF couldn't be read, so these words weren't searched for."
+        : "The PDF couldn't be read, so this passage wasn't looked for in it.";
+    case "none":
+      return "These words aren't in the paper's text.";
+  }
+}
 
 /**
  * Where the source's quote lies in the file's text, as the reader's own find
@@ -68,11 +96,17 @@ export async function locateQuote(
   const quote = source?.quote.trim();
   if (!quote) return { how: "none" };
   let first: PdfAnchor | undefined;
-  for await (const { matches } of findInPdf(file, quote, { signal })) {
-    for (const match of matches) {
-      if (first) return { how: "several" };
-      first = match;
+  try {
+    for await (const { matches } of findInPdf(file, quote, { signal })) {
+      for (const match of matches) {
+        if (first) return { how: "several" };
+        first = match;
+      }
     }
+  } catch (error) {
+    // An abort is the caller's; a file that will not read is an outcome.
+    if (signal?.aborted) throw error;
+    return { how: "unread" };
   }
   return first ? { how: "marked", anchor: first } : { how: "none" };
 }

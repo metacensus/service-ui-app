@@ -88,7 +88,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
         how: `Rebuilt by step ${pooled.step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
-        rests: [],
+        rests: row.from.flatMap((cell) => cellRests(result, cell.rowId, cell.field)),
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }

@@ -24,7 +24,7 @@ import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-
 import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
 import { useReducedMotion } from "@/lib/motion";
-import type { Located } from "@/features/reviewer-workspace/model/pdfEvidence";
+import { locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
@@ -86,29 +86,14 @@ function spread(values: (string | undefined)[]): string | null {
 
 const MOST_WORDS = 90;
 
+/** A table or figure is shown by its place; only a quote's words go in the strip. */
+const isWords = (source: ProvSource & { kind?: string }) => source.kind === undefined || source.kind === "Quote";
+
 /** The words of a passage, shortened where long. */
 const words = (source: ProvSource) => {
   const text = source.quote.trim().replace(/\s+/g, " ");
   return `“${text.length > MOST_WORDS ? `${text.slice(0, MOST_WORDS).trimEnd()}…` : text}”`;
 };
-
-/** What looking for a passage in the paper came to, in one sentence. */
-function outcome(source: ProvSource, located: Located | undefined) {
-  switch (located?.how) {
-    case undefined:
-      return "Searching the paper…";
-    case "marked":
-      return "Marked in the paper.";
-    case "several":
-      return "These words appear in more than one place in the paper, so none is marked.";
-    case "unsearched":
-      return `This is a table or figure (${source.location || "no place given"}); it isn't marked in the PDF.`;
-    case "page":
-      return "Only its page is cited.";
-    case "none":
-      return "These words aren't in the paper's text.";
-  }
-}
 
 const rulePassages = (row: Row, field: string) =>
   ((row.provenance[field] as Provenance | undefined)?.rules ?? []).flatMap((rule) => rule.passages);
@@ -372,7 +357,7 @@ export default function CleanEvidence({
             </div>
             {shown && (
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {words(shown)} {outcome(shown, found?.source === shown ? found.located : undefined)}
+                {isWords(shown) && `${words(shown)} `}{locatedSentence(shown, found?.source === shown ? found.located : undefined)}
               </p>
             )}
           </div>

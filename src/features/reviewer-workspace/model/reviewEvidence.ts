@@ -10,7 +10,7 @@ import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
 import type { Located } from "./pdfEvidence";
-import { citedPage, declaredResolution, locateCited } from "./pdfEvidence";
+import { citedPage, declaredResolution, locatedSentence, locateCited } from "./pdfEvidence";
 
 export const questionSubject = (i: number) => `q-${i}`;
 
@@ -45,8 +45,8 @@ type ReviewEvidenceInputs = {
   files: Readonly<Record<string, PdfFile>>;
   /** Each cited source's anchor on its file, by `evidence.sources` index. */
   anchors: Readonly<Record<number, PdfAnchor>>;
-  /** The sources whose words lie in more than one place of the file, so none is marked. */
-  several?: ReadonlySet<number>;
+  /** The sources the file was searched for and none is marked: their words lie in more than one place, or the file would not read. */
+  unmarked?: Readonly<Record<number, Located>>;
   title: string;
   cite: string;
 };
@@ -60,7 +60,7 @@ type ReviewEvidenceInputs = {
 export function reviewEvidence(
   doc: ReviewTasksDocument,
   detail: ReviewTaskDetail,
-  { files, anchors, several = new Set(), title, cite }: ReviewEvidenceInputs
+  { files, anchors, unmarked = {}, title, cite }: ReviewEvidenceInputs
 ): Evidence {
   const cited = taskSources(detail);
   const keyOf = (path: string) => files[path]?.sha256 ?? path;
@@ -81,14 +81,14 @@ export function reviewEvidence(
       return {
         id: sourcePlace(i),
         source: keyOf(source.pdf ?? ""),
-        describes: source.location || source.quote,
+        describes: locatedSentence(source, { how: "unsearched" }),
         resolution: "approximate",
       };
-    if (several.has(i))
+    if (unmarked[i])
       return {
         id: sourcePlace(i),
         source: keyOf(source.pdf ?? ""),
-        describes: `These words appear in more than one place in the paper: “${source.quote}”`,
+        describes: `“${source.quote}” ${locatedSentence(source, unmarked[i])}`,
         resolution: "approximate",
       };
     return {
@@ -185,9 +185,12 @@ export function useReviewEvidence(
       const source = doc.evidence.sources[index];
       const file = source.pdf ? files[source.pdf] : undefined;
       if (!file) continue;
-      void locateCited(source, file, abort.signal).then((located) => {
-        if (!abort.signal.aborted) setMeasured((all) => ({ ...all, [index]: { source, file, located } }));
-      });
+      locateCited(source, file, abort.signal).then(
+        (located) => {
+          if (!abort.signal.aborted) setMeasured((all) => ({ ...all, [index]: { source, file, located } }));
+        },
+        () => undefined,
+      );
     }
     return () => abort.abort();
   }, [doc, detail, files]);
@@ -202,21 +205,21 @@ export function useReviewEvidence(
       ) as Record<number, PdfAnchor>,
     [measured, doc, files]
   );
-  const several = useMemo(
+  const unmarked = useMemo(
     () =>
-      new Set(
+      Object.fromEntries(
         Object.entries(measured).flatMap(([index, { source, file, located }]) =>
-          located.how === "several" && doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file
-            ? [Number(index)]
+          (located.how === "several" || located.how === "unread") && doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file
+            ? [[index, located]]
             : []
         )
-      ),
+      ) as Record<number, Located>,
     [measured, doc, files]
   );
 
   const evidence = useMemo(
-    () => reviewEvidence(doc, detail, { files, anchors, several, title, cite }),
-    [doc, detail, files, anchors, several, title, cite]
+    () => reviewEvidence(doc, detail, { files, anchors, unmarked, title, cite }),
+    [doc, detail, files, anchors, unmarked, title, cite]
   );
   const paper = paperState(
     manifest.isPending ? "pending" : manifest.isError ? "error" : "ready",

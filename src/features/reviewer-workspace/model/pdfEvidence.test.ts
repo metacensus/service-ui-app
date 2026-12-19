@@ -12,6 +12,8 @@ vi.mock("@metacensus/library-ui/pdf", async (importOriginal) => ({
 }));
 
 import {
+  locateCited,
+  locatedSentence,
   locateQuote,
   CITED_MARK,
   citedAnchor,
@@ -245,5 +247,45 @@ describe("locateQuote", () => {
     const { signal } = new AbortController();
     await locateQuote(source({}), file, signal);
     expect(finding).toHaveBeenLastCalledWith(file, "12 of 40 patients", { signal });
+  });
+});
+
+describe("a file that will not read", () => {
+  const broken = () =>
+    finding.mockImplementation(async function* () {
+      throw new Error("Invalid PDF structure.");
+    });
+
+  it("is an outcome of its own, and nothing is thrown", async () => {
+    broken();
+    await expect(locateQuote(source({}), file)).resolves.toEqual({ how: "unread" });
+    await expect(locateCited(source({ highlight: undefined }), file)).resolves.toEqual({ how: "unread" });
+  });
+
+  it("stays an abort when the caller aborted", async () => {
+    broken();
+    const abort = new AbortController();
+    abort.abort();
+    await expect(locateQuote(source({}), file, abort.signal)).rejects.toThrow("Invalid PDF structure.");
+  });
+
+  it("leaves a table or figure unsearched, since no file is read for it", async () => {
+    broken();
+    await expect(locateQuote({ ...source({}), kind: "Table" }, file)).resolves.toEqual({ how: "unsearched" });
+  });
+});
+
+describe("locatedSentence", () => {
+  const quote = source({});
+  const table = { ...source({}), kind: "Table", location: "Table 2, Results" };
+
+  it("says each outcome in a sentence that is true of a quote and of a table", () => {
+    expect(locatedSentence(quote, undefined)).toBe("Searching the paper…");
+    expect(locatedSentence(quote, { how: "none" })).toBe("These words aren't in the paper's text.");
+    expect(locatedSentence(quote, { how: "nopdf" })).toBe("This paper has no PDF to search.");
+    expect(locatedSentence(table, { how: "nopdf" })).toBe("This paper has no PDF to search.");
+    expect(locatedSentence(quote, { how: "unread" })).toBe("The PDF couldn't be read, so these words weren't searched for.");
+    expect(locatedSentence(table, { how: "unread" })).not.toMatch(/words/);
+    expect(locatedSentence(table, { how: "unsearched" })).toBe("This is a table (Table 2, Results); it isn't marked in the PDF.");
   });
 });

@@ -28,7 +28,7 @@ export const evidence = [
   { key: "e8", kind: "Quote", ref: "", at: "Results", text: followUp },
   { key: "e9", kind: "Quote", ref: "", at: "Methods", text: enrolled2 },
   { key: "e10", kind: "Quote", ref: "", at: "Methods", text: nobodyLost },
-  { key: "e11", kind: "Table", ref: "Table 2", at: "Results", text: tableRow },
+  { key: "e11", kind: "Table", ref: "2", at: "Results", text: tableRow },
 ];
 
 export type Rule = { rule: string; version: string; evidenceKeys: string[] };
@@ -92,8 +92,11 @@ const pdfOf = (lines: string[]) => {
   return Buffer.from(body);
 };
 
+/** How the paper's file is served: whole, not on record, failing to download, or not a PDF at all. */
+export type File = "whole" | "none" | "fails" | "corrupt";
+
 /** Serves a run whose findings each hold a cell of `field` under a frame giving it `mode`; the paper prints the evidence. */
-export const serve = async (page: Page, mode: string, findings: Cell[], field: string) => {
+export const serve = async (page: Page, mode: string, findings: Cell[], field: string, file: File = "whole") => {
   const run = {
     id: "r1",
     recorded: "2026-12-01T00:00:00Z",
@@ -120,9 +123,18 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
     ],
   };
   await page.route(`**${api}/publication/pub1/file`, (route) =>
-    route.fulfill(json({ items: [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" } }] })),
+    route.fulfill(json({ items: file === "none" ? [] : [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" } }] })),
   );
-  await page.route(`**${api}/publication/pub1/file/f1`, (route) => route.fulfill({ contentType: "application/pdf", body: pdfOf([...evidence.filter((e) => e.kind === "Quote" && e.text !== unprinted).map((e) => e.text), followUp]) }));
+  await page.route(`**${api}/publication/pub1/file/f1`, (route) =>
+    file === "none"
+      ? route.fulfill({ status: 404, contentType: "application/json", body: "{}" })
+      : file === "fails"
+      ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+      : route.fulfill({
+          contentType: "application/pdf",
+          body: file === "corrupt" ? Buffer.from("%PDF-1.4\nthis is not a PDF") : pdfOf([...evidence.filter((e) => e.kind === "Quote" && e.text !== unprinted).map((e) => e.text), followUp]),
+        }),
+  );
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) => route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: findings.length }] })));
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));

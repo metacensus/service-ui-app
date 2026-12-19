@@ -1,7 +1,7 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
-import { isStated, ruleGroupsOf, rulesOf, type ValueRule, type ValueRuleSet } from "../model/valueRules";
+import { isStated, passageLocation, ruleGroupsOf, rulesOf, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -168,7 +168,7 @@ export function reviewTasksFromSets(
     key: e.key,
     kind: e.kind,
     quote: e.text,
-    location: [e.ref, e.at].filter(Boolean).join(", "),
+    location: passageLocation(e),
     page: 0,
   }));
   const sourcesOf = (keys: readonly string[]) =>

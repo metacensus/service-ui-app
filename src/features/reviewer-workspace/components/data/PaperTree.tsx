@@ -3,6 +3,7 @@
 
 "use client";
 
+import type { Result } from "@metacensus/library-api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
@@ -109,7 +110,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const rowsQuery = useQuery({
     ...resultQuery(topicId, runId ?? "", resultId ?? ""),
     enabled: Boolean(resultId),
-    select: (result) => rowsOf(result, run),
+    select: useCallback((result: Result) => rowsOf(result, run), [run]),
   });
   // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
   const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
@@ -348,6 +349,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </div>
       )}
       <CleanEvidence
+        key={selectedKeyText}
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}

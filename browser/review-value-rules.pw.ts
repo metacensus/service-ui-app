@@ -1,16 +1,16 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
-import { arm1, cases, eventsFromArms, mg, number, serve, type Cell } from "./valueRulesCases";
+import { arm1, cases, eventsFromArms, mg, number, serve, type Cell, type File } from "./valueRulesCases";
 
-test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`] });
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 /** Serves one case's finding and a review item covering its value, then opens the unit page. */
-const openUnit = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell) => {
+const openUnit = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell, file?: File) => {
   const { field, mode } = cases[name];
-  await serve(page, mode, [cell], field);
+  await serve(page, mode, [cell], field, file);
   const item = { key: "i1", kind: "value", selected: true, contentSha256: "", mandatory: false, tier: "", seconds: 0, summary: "Check the value.", evidenceKeys: [], covers: [{ rowKey: "f1", field }] };
   await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
@@ -102,4 +102,10 @@ test("opening a rule's passage keeps the question the reviewer is on", async ({ 
   await expect(page.locator("[data-mark]").first()).toBeVisible();
   await expect(focus).toContainText("n_events = 21");
   await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeVisible();
+});
+
+test("a passage the PDF could not be searched for says why, and nothing is thrown", async ({ page }) => {
+  const detail = await openUnit(page, "one-rule", undefined, "corrupt");
+  await detail.getByRole("button", { name: "Show in paper" }).first().click();
+  await expect(page.getByText(/The PDF couldn't be read/).first()).toBeVisible({ timeout: 15000 });
 });

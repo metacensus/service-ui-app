@@ -28,6 +28,7 @@ describe("a sourced value", () => {
     const source = sourceOf("s1/ci95_upper/p1-0", context)!;
     expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s1 from the row's effect size" });
     expect(source.printed.map((p) => [p.paperId, whereOf(p.evidence)])).toEqual([["p1", "Table 2, Row 1, odds ratio"]]);
+    expect(source.rests).toEqual([]);
     // Focus mode searches for the cell as the paper prints it, not the receipt's two places.
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
     expect(sourceOf("s1/weight/p1-0", context)).toMatchObject({ label: "Weight", paperId: "p1", value: "0.41", printed: [] });
@@ -99,6 +100,18 @@ describe("a row's cell whose rules used the passages", () => {
       ]),
     );
     const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, { ...context, results: ruled })!;
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  it("rests a study's rebuilt estimate on the passages its cells' rules used", () => {
+    const ruled = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })) })) },
+      ]),
+    );
+    const source = sourceOf("s1/ci95_upper/p1-0", { ...context, results: ruled })!;
     expect(source.printed).toEqual([]);
     expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
   });

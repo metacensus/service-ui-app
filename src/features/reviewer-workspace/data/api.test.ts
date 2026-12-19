@@ -51,7 +51,7 @@ const result: Result = {
   schemaVersion: "v1",
   evidence: [
     { key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "A quoted passage." },
-    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "Table 2", at: "row 3, column 1", text: "12" },
+    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "2", at: "row 3, column 1", text: "12" },
   ],
   rows: [
     {

@@ -18,7 +18,7 @@ import {
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
 import { rowMatcher, termOf, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
-import { isStated, rulesOf, type Passage, type Provenance } from "../model/valueRules";
+import { isStated, passageLocation, rulesOf, type Passage, type Provenance } from "../model/valueRules";
 import type { Manifest, PaperMeta, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
 
@@ -146,7 +146,7 @@ const sourceOf = (e: ResultEvidence): Passage => ({
   key: e.key,
   kind: e.kind,
   quote: e.text,
-  location: [e.ref, e.at].filter(Boolean).join(", "),
+  location: passageLocation(e),
   page: 0,
 });
 
