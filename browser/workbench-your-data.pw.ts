@@ -1,6 +1,7 @@
-import { AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
 import { axe, expect, settled, test } from "./app";
@@ -81,11 +82,8 @@ test("changing the measure back and forth leaves the selection and the plan agre
   await expect.poll(() => [saved().selection?.measure, saved().plan[0]!.params[0]!.value]).toEqual([AnalysisMeasure_Kind.OddsRatio, "odds_ratio"]);
 });
 
-test("while a measure saves, its popover shows the choice made and holds still, then lets go", async ({ page }) => {
-  const fixture = yourDataFixture();
-  const plan = [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "" }];
-  fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, plan } : spec));
-  await serveFake(page, createFake({ fixture }));
+/** Holds every save of as2 until the returned release is called. */
+async function holdSaves(page: Page) {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
   await page.route(`**${api}/topic/t1/analysis-spec/as2`, async (route) => {
@@ -93,19 +91,44 @@ test("while a measure saves, its popover shows the choice made and holds still, 
     await held;
     return route.fallback();
   });
+  return release;
+}
+
+test("a measure chosen while another saves is saved after it, with focus kept on the radio chosen", async ({ page }) => {
+  const fixture = yourDataFixture();
+  const plan = [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "" }];
+  fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, plan } : spec));
+  const fake = createFake({ fixture });
+  await serveFake(page, fake);
+  const release = await holdSaves(page);
   await page.goto("/topics/t1/topic-workbench/as2");
   const yourData = page.getByRole("region", { name: "Your data" });
   await yourData.getByRole("button", { name: /Measure/ }).click();
   await page.getByRole("radio", { name: "Risk ratio" }).click();
   await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
-  const group = page.getByRole("radio", { name: "Risk ratio" }).locator("xpath=ancestor::*[@aria-disabled][1]");
-  await expect(group).toHaveAttribute("aria-disabled", "true");
-  await page.getByRole("radio", { name: "Odds ratio" }).click({ force: true });
-  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+  await page.getByRole("radio", { name: "Odds ratio" }).click();
+  await expect(page.getByRole("radio", { name: "Odds ratio" })).toBeChecked();
   release();
-  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio.");
-  await expect(group).toHaveAttribute("aria-disabled", "false");
-  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+  await expect(yourData).toContainText("Measure changed from Risk ratio to Odds ratio.");
+  await expect(page.getByRole("radio", { name: "Odds ratio" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Odds ratio" })).toBeFocused();
+  expect(fake.state().specs.filter((s) => s.id === "as2").slice(-2).map((s) => [s.revision, s.selection?.measure])).toEqual([
+    [4, AnalysisMeasure_Kind.RiskRatio],
+    [5, AnalysisMeasure_Kind.OddsRatio],
+  ]);
+  await expect(page.getByRole("radio", { name: "Odds ratio" }).locator("xpath=ancestor::div[@aria-disabled]")).toHaveCount(0);
+});
+
+test("two values ticked in one list before the first save returns are both saved, with no notice", async ({ page }) => {
+  const { fake, yourData } = await open(page);
+  const release = await holdSaves(page);
+  await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
+  await page.getByRole("checkbox", { name: /response/ }).click();
+  await page.getByRole("checkbox", { name: /survival/ }).click();
+  release();
+  await expect(yourData.getByRole("button", { name: /Outcome toxicity, response, survival/ })).toBeVisible();
+  expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)!.selection?.outcome?.values).toEqual(["toxicity", "response", "survival"]);
+  await expect(page.getByText(/has a newer revision/)).toHaveCount(0);
 });
 
 test("changing Measure with the arrow keys keeps focus on the group while it saves", async ({ page }) => {
@@ -137,8 +160,9 @@ test.describe("a measure changed behind a change another member saved", () => {
     await page.keyboard.press("Escape");
     await yourData.getByRole("button", { name: /Measure/ }).click();
     await page.getByRole("radio", { name: "Risk ratio" }).click();
-    // Both saves have answered once the group takes a change again.
-    await expect(page.getByRole("radio", { name: "Risk ratio" }).locator("xpath=ancestor::*[@aria-disabled][1]")).toHaveAttribute("aria-disabled", "false");
+    await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+    // Both saves have answered once the group shows the reread measure.
+    await expect(page.getByRole("radio", { name: "Odds ratio" })).toBeChecked();
     await expect(page.getByText(/has a newer revision/)).toBeVisible();
     await expect(yourData).not.toContainText("Measure changed from");
     const saved = fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
@@ -288,6 +312,28 @@ test.describe("a write the server refuses", () => {
   });
 });
 
+test("a value ticked while a proposal that adds a filter is previewed saves none of the proposal", async ({ page }) => {
+  const filter = (field: string, values: string[]) => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
+  const fixture = yourDataFixture();
+  fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, selection: { ...spec.selection!, filters: [filter("setting", ["inpatient"])] } } : spec));
+  const as2 = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
+  const proposal = proposalOver(as2, { selection: { filters: [...as2.selection!.filters, filter("region", ["EU"])] } });
+  const fake = createFake({ fixture, replies: [[{ text: "Keeps the EU studies.", proposal }]] });
+  await serveFake(page, fake);
+  await page.goto("/topics/t1/topic-workbench/as2");
+  const yourData = page.getByRole("region", { name: "Your data" });
+  await expect(yourData.getByRole("button", { name: /setting inpatient/ })).toBeVisible();
+  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
+  await chat.getByRole("listitem", { name: "Proposal" }).getByRole("button", { name: "Preview" }).click();
+  await expect(yourData.getByRole("button", { name: /region EU/ })).toBeVisible();
+
+  await yourData.getByRole("button", { name: /setting inpatient/ }).click();
+  await page.getByRole("checkbox", { name: /^outpatient/ }).click();
+  await expect.poll(() => fake.state().specs.filter((s) => s.id === "as2").at(-1)!.revision).toBe(as2.revision + 1);
+  expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)!.selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient", "outpatient"]]]);
+});
+
 test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {
   const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS, ["events", "total"]) });
   await serveFake(page, fake);
@@ -312,7 +358,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await expect(page).toHaveURL(/new\?run=run-1/);
 
   await yourData.getByRole("button", { name: /^Measure Not set/ }).click();
-  await page.getByRole("radio", { name: "Odds ratio" }).click({ force: true });
+  await page.getByRole("radio", { name: "Odds ratio" }).click();
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);

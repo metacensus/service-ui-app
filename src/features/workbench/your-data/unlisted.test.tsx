@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TOPIC } from "../fake/fixtures";
 import { contentOf } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import { dataOf, fieldOf, refusedAlert, refusedOf, refusedText, statsOf, toggledOffered, unlistedText, type RunData } from "./model";
+import { dataOf, fieldOf, refusedAlert, refusedOf, refusedText, statsOf, tickedOffered, unlistedText, type RunData } from "./model";
 import { UNLISTED_SPECS, unlistedFixture } from "./unlistedFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
@@ -61,10 +61,16 @@ describe("values a field's list does not offer", () => {
 
   it("drops every refused value from a change, and keeps a change from leaving no current value", () => {
     const tox = keeps("outcome", ["tox"]);
-    expect(toggledOffered(data, tox, "toxicity")).toEqual(["toxicity"]);
-    expect(toggledOffered(data, tox, "tox")).toEqual([]);
-    expect(toggledOffered(data, keeps("setting", ["ward", "outpatient"]), "ward")).toEqual(["outpatient"]);
-    expect(toggledOffered(data, keeps("setting", ["ward", "outpatient"]), "outpatient")).toEqual([]);
+    expect(tickedOffered(data, tox, "toxicity", true)).toEqual(["toxicity"]);
+    expect(tickedOffered(data, tox, "tox", false)).toEqual([]);
+    expect(tickedOffered(data, keeps("setting", ["ward", "outpatient"]), "ward", false)).toEqual(["outpatient"]);
+    expect(tickedOffered(data, keeps("setting", ["ward", "outpatient"]), "outpatient", false)).toEqual([]);
+  });
+
+  it("ticks a value already ticked as it is, so a second press before the first saves means the same", () => {
+    const setting = keeps("setting", ["inpatient", "outpatient"]);
+    expect(tickedOffered(data, setting, "inpatient", true)).toEqual(["inpatient", "outpatient"]);
+    expect(tickedOffered(data, keeps("setting", ["outpatient"]), "inpatient", false)).toEqual(["outpatient"]);
   });
 
   it("words the section's alert for one clause and for several", () => {

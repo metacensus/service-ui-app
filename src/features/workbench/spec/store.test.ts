@@ -94,6 +94,28 @@ describe("the spec's writes", () => {
     expect(outcomes.at(-1)!.kind).toBe("saved");
   });
 
+  it("skips a queued write once the page reads another member's revision while the save before it fails on the network", async () => {
+    const { fake, api } = setup();
+    let fail = () => {};
+    const failed = new Promise<never>((_, reject) => (fail = () => reject(new TypeError("Failed to fetch"))));
+    const store = new SpecStore({ getAnalysisSpec: (r) => api.getAnalysisSpec(r), createAnalysisSpec: (r) => api.createAnalysisSpec(r), updateAnalysisSpec: () => failed }, TOPIC);
+    const outcomes: WriteOutcome[] = [];
+    store.onWritten = (outcome) => outcomes.push(outcome);
+    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    store.read({ spec });
+    const first = store.write({ question: "Mine" });
+    const second = store.write({ selection: { includeDerived: true } });
+    const theirs = await api.updateAnalysisSpec({ ...contentOf(spec), topicId: TOPIC, analysisSpecId: "as2", expectedRevision: spec.revision, question: "Theirs" });
+    store.read({ spec: theirs });
+    fail();
+
+    await expect(first).rejects.toThrow("Failed to fetch");
+    expect((await second).kind).toBe("stale");
+    expect(store.getState().notice).toBe(STALE_NOTICE);
+    expect(outcomes.map((o) => o.kind)).toEqual(["stale"]);
+    expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)).toMatchObject({ revision: theirs.revision, question: "Theirs" });
+  });
+
   it("reports the created spec, whose id becomes the address", async () => {
     const { store, outcomes } = setup();
     store.read({ draft: draftFor(RUN, "s001") });
