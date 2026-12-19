@@ -37,15 +37,19 @@ describe("the comparison's figures", () => {
     expect(columnOf(notPoolable, name).title).toBe("Result 3 · Fixed effect · rev 2 · Ada");
   });
 
-  it("head a result of several estimates with the first and say how many more, and keep an estimate beside studies set aside", () => {
+  it("head a result of several estimates with the first, named, give no one estimate's model, k or I² as the result's, and keep an estimate beside studies set aside", () => {
     const built = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").analysis("u", "s", "SetAside").build();
     const revision = { ...built.specs[0]!, plan: TWO_ESTIMATES_PLAN };
     const [two, aside] = built.analyses.map((analysis, i) => columnOf({ analysis, number: i + 1, revision, member: "Ada" }, name));
     expect(two!.title).toBe("Result 1 · rev 1 · Ada");
+    expect(two!.headlineOf).toBe("Random effects (REML) · step s1 · first of 2 estimates");
     expect(aside!.title).toBe("Result 2 · Random effects (REML) · k = 3 · rev 1 · Ada");
-    expect(two!.cells).toMatchObject({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
-    expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", k: "3" });
+    expect(aside!.headlineOf).toBeUndefined();
+    expect(two!.cells).toEqual({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "—", k: "—", model: "2 estimates" });
+    expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
     expect(aside!.headline).toEqual({ estimate: "1.80", lower: "1.30", upper: "2.40" });
+    const html = renderToStaticMarkup(<CompareView sides={[{ analysis: built.analyses[0]!, number: 1, revision, member: "Ada" }, first]} name={name} onClose={vi.fn()} />);
+    expect(html).toContain("<p class=\"text-sm\">Random effects (REML) · step s1 · first of 2 estimates</p>");
   });
 
   it("give each plot its own scale when the measures differ, and say so", () => {
