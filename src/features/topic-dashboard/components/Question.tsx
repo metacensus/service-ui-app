@@ -43,7 +43,7 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }
               <div className="flex flex-col gap-4">
                 <p className="text-xl font-semibold leading-snug">
                   {question.content.description}
-                  <RecordMark record={question} signerId={question.authorId} />
+                  <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
                 </p>
                 <AsyncSection
                   query={votesQuery}

@@ -11,6 +11,9 @@ export type SignedRecord = {
   removal?: Removal;
 };
 
+/** The records the app marks, by the content type their signer signed them as. */
+export type ContentType = "metacensus.v1.Prop" | "metacensus.v1.Vote";
+
 /** Public keys by the `keyId` each thumbprints to. */
 export type Directory = ReadonlyMap<string, CryptoKey>;
 
@@ -18,13 +21,19 @@ export type Directory = ReadonlyMap<string, CryptoKey>;
 export type Directories = { user: Directory; institution: Directory };
 
 /**
- * What protects `record`: its user signature, under the signer's key its `keyId` names and a passkey's policy for
- * `origin`, and an organization's countersignature over it, each over the record's own content and interpretation.
- * A signature that fails, a key the directory lacks among them, leaves nothing, as does an unsigned or removed record.
+ * What protects `record`, read as `contentType`: its user signature, under the signer's key its `keyId` names and a
+ * passkey's policy for `origin`, and an organization's countersignature over it, each over the record's own content
+ * and interpretation. A signature that fails, a key the directory lacks among them, leaves nothing, as do an
+ * interpretation naming another content type and an unsigned or removed record.
  */
-export async function protectionsOf(record: SignedRecord, keys: Directories, origin: string): Promise<Protection[]> {
+export async function protectionsOf(
+  record: SignedRecord,
+  contentType: ContentType,
+  keys: Directories,
+  origin: string
+): Promise<Protection[]> {
   const { content, interpretation, userSignature, institutionalSignature, removal } = record;
-  if (removal || !content || !interpretation || !userSignature) return [];
+  if (removal || !content || interpretation?.contentType !== contentType || !userSignature) return [];
   try {
     const user = keys.user.get(userSignature.keyId);
     if (!user || !(await verifyUser(user, content, interpretation, userSignature, participantPolicy(origin)))) return [];

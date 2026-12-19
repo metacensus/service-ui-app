@@ -33,7 +33,7 @@ describe("protectionsOf", () => {
   });
 
   it("shows a user signature that verifies under the signer's enrolled key", async () => {
-    expect(await protectionsOf(await prop(), keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf(await prop(), "metacensus.v1.Prop", keys, origin)).toEqual(["user-signature"]);
   });
 
   it("shows a vote's signature, over the vote as served", async () => {
@@ -43,38 +43,44 @@ describe("protectionsOf", () => {
       "metacensus.v1.Vote",
       { origin }
     );
-    expect(await protectionsOf(vote, keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf(vote, "metacensus.v1.Vote", keys, origin)).toEqual(["user-signature"]);
   });
 
   it("shows the organization's countersignature beside the user signature", async () => {
     const record = await prop();
     const institutionalSignature = await countersigned(org, record.userSignature!, record.interpretation!);
-    expect(await protectionsOf({ ...record, institutionalSignature }, keys, origin)).toEqual(["user-signature", "org-signature"]);
+    expect(await protectionsOf({ ...record, institutionalSignature }, "metacensus.v1.Prop", keys, origin)).toEqual(["user-signature", "org-signature"]);
+  });
+
+  it("shows nothing for a signature over another type of record, though it verifies as that type", async () => {
+    const asVote = { id: "s1", authorId: "u1", ...(await signed(ada, statement, "metacensus.v1.Vote", { origin })) };
+    expect(await protectionsOf(asVote, "metacensus.v1.Vote", keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf(asVote, "metacensus.v1.Prop", keys, origin)).toEqual([]);
   });
 
   it("shows nothing for an unsigned record", async () => {
-    expect(await protectionsOf({ content: statement }, keys, origin)).toEqual([]);
+    expect(await protectionsOf({ content: statement }, "metacensus.v1.Prop", keys, origin)).toEqual([]);
   });
 
   it.each<[string, (record: PropSigned) => Promise<PropSigned> | PropSigned]>([
     ["its content changed", (record) => ({ ...record, content: { ...record.content!, description: "Creatine impairs memory." } })],
-    ["its interpretation changed", (record) => ({ ...record, interpretation: { ...record.interpretation!, contentType: "metacensus.v1.Topic" } })],
+    ["its interpretation changed", (record) => ({ ...record, interpretation: { ...record.interpretation!, spec: "metacensus.sig/1" } })],
     ["its time is not one the server writes", (record) => ({ ...record, userSignature: { ...record.userSignature!, time: "2026-12-01T09:00:00.000Z" } })],
     ["it was removed", (record) => ({ ...record, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } })],
     ["its signature is not DER", (record) => ({ ...record, userSignature: { ...record.userSignature!, assertion: { ...record.userSignature!.assertion!, signature: "AA" } } })],
   ])("shows nothing once %s", async (_, change) => {
-    expect(await protectionsOf(await change(await prop()), keys, origin)).toEqual([]);
+    expect(await protectionsOf(await change(await prop()), "metacensus.v1.Prop", keys, origin)).toEqual([]);
   });
 
   it("shows nothing for another member's key, though it signed the same content", async () => {
     const record = { id: "s1", authorId: "u1", ...(await signed(grace, statement, "metacensus.v1.Prop", { origin })) };
-    expect(await protectionsOf(record, keys, origin)).toEqual([]);
-    expect(await protectionsOf(record, { ...keys, user: new Map([[grace.keyId, ada.keys.publicKey]]) }, origin)).toEqual([]);
+    expect(await protectionsOf(record, "metacensus.v1.Prop", keys, origin)).toEqual([]);
+    expect(await protectionsOf(record, "metacensus.v1.Prop", { ...keys, user: new Map([[grace.keyId, ada.keys.publicKey]]) }, origin)).toEqual([]);
   });
 
   it("shows nothing for a signature made at another origin, or without user verification", async () => {
-    expect(await protectionsOf(await prop({ origin: "https://elsewhere.example" }), keys, origin)).toEqual([]);
-    expect(await protectionsOf(await prop({ origin, flags: FLAG_UP }), keys, origin)).toEqual([]);
+    expect(await protectionsOf(await prop({ origin: "https://elsewhere.example" }), "metacensus.v1.Prop", keys, origin)).toEqual([]);
+    expect(await protectionsOf(await prop({ origin, flags: FLAG_UP }), "metacensus.v1.Prop", keys, origin)).toEqual([]);
   });
 
   it("shows nothing when a countersignature fails, the user signature included", async () => {
@@ -82,7 +88,7 @@ describe("protectionsOf", () => {
     const [record, other] = await Promise.all([prop(), prop()]);
     const overOther = await countersigned(org, other.userSignature!, record.interpretation!);
     const unknown = await countersigned(grace, record.userSignature!, record.interpretation!);
-    expect(await protectionsOf({ ...record, institutionalSignature: overOther }, keys, origin)).toEqual([]);
-    expect(await protectionsOf({ ...record, institutionalSignature: unknown }, keys, origin)).toEqual([]);
+    expect(await protectionsOf({ ...record, institutionalSignature: overOther }, "metacensus.v1.Prop", keys, origin)).toEqual([]);
+    expect(await protectionsOf({ ...record, institutionalSignature: unknown }, "metacensus.v1.Prop", keys, origin)).toEqual([]);
   });
 });

@@ -85,7 +85,7 @@ function Admissions({ topicId }: { topicId: string }) {
       render: (a) => (
         <>
           {nameOf(a.authorId)}
-          <RecordMark record={a} signerId={a.authorId} signer={nameOf(a.authorId)} />
+          <RecordMark record={a} contentType="metacensus.v1.Prop" signerId={a.authorId} signer={nameOf(a.authorId)} />
         </>
       ),
       sortable: true,

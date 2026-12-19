@@ -15,7 +15,7 @@ const Statement = ({ topicId, statement }: { topicId: string; statement: Prop })
     <li className="flex flex-col gap-2">
       <p className="text-sm leading-snug">
         {statement.content.description}
-        <RecordMark record={statement} signerId={statement.authorId} />
+        <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
       </p>
       <AsyncSection
         query={votesQuery}

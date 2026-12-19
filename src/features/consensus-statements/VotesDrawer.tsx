@@ -32,7 +32,7 @@ export function VoteList({ statement, votes, users }: VoteListProps) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold">
                 {name ?? "A member"}
-                <RecordMark record={vote} signerId={content.userId} />
+                <RecordMark record={vote} contentType="metacensus.v1.Vote" signerId={content.userId} />
               </span>
               {position && <Chip family={position.chip}>{position.label}</Chip>}
             </div>

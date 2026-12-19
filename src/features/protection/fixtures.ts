@@ -15,7 +15,7 @@ import {
   userChallenge,
 } from "@metacensus/library-api/signing";
 
-// Records signed as a member's passkey and the organization sign them, for the tests and the browser specs.
+// Records signed the way a member's passkey and the organization's key sign them, for the tests and the browser specs.
 
 /** A key that signs: its pair, its `keyId`, and its public half as the contract carries it. */
 export type Signer = { keys: CryptoKeyPair; keyId: string; publicKey: string };

@@ -8,18 +8,29 @@ import type { Directory } from "./verify";
 const byKeyId = async (keys: readonly CryptoKey[]): Promise<Map<string, CryptoKey>> =>
   new Map(await Promise.all(keys.map(async (key) => [await keyId(key), key] as const)));
 
+/** The keys the directory lists for a member and has not removed. */
+async function listedKeys(userId: string) {
+  const listed = await apiClient.listUserKeys({ userId });
+  return byKeyId(await Promise.all(listed.filter((key) => !key.removal).map((key) => decodePublicKey(key.publicKey))));
+}
+
 /**
- * A member's enrolled keys: those the directory lists and has not removed, and the sign-up key, which it leaves out,
- * recovered from the signature on the member's own record as the candidate whose `keyId` that signature names.
+ * The sign-up key, which the list leaves out, recovered from the signature on the member's own record as the
+ * candidate whose `keyId` that signature names.
  */
+async function signUpKey(userId: string): Promise<[string, CryptoKey] | undefined> {
+  const { userSignature } = await apiClient.getUserSigned({ userId });
+  if (!userSignature?.assertion) return undefined;
+  const key = (await byKeyId(await candidateKeys(userSignature.assertion))).get(userSignature.keyId);
+  return key && [userSignature.keyId, key];
+}
+
+/** A member's enrolled keys: the listed and the sign-up key, each kept when the other's read fails. */
 async function userDirectory(userId: string): Promise<Directory> {
-  const [listed, { userSignature }] = await Promise.all([
-    apiClient.listUserKeys({ userId }),
-    apiClient.getUserSigned({ userId }),
-  ]);
-  const keys = await byKeyId(await Promise.all(listed.filter((key) => !key.removal).map((key) => decodePublicKey(key.publicKey))));
-  const signUp = userSignature?.assertion && (await byKeyId(await candidateKeys(userSignature.assertion))).get(userSignature.keyId);
-  if (signUp) keys.set(userSignature.keyId, signUp);
+  const [listed, signUp] = await Promise.allSettled([listedKeys(userId), signUpKey(userId)]);
+  if (listed.status === "rejected" && signUp.status === "rejected") throw listed.reason;
+  const keys = listed.status === "fulfilled" ? listed.value : new Map<string, CryptoKey>();
+  if (signUp.status === "fulfilled" && signUp.value) keys.set(...signUp.value);
   return keys;
 }
 

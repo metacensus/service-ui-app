@@ -95,6 +95,7 @@ test("a signature the browser verifies shows its key; a changed or unsigned stat
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
 
   // Both checks above have answered, and the changed statement's ran over the same keys.
   await expect(card(words.tampered)).toBeVisible();

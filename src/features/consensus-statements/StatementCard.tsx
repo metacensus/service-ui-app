@@ -44,7 +44,7 @@ export function StatementCardView({
         statement.recorded && (
           <>
             {`Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
-            <RecordMark record={statement} signerId={statement.authorId} />
+            <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
           </>
         )
       }

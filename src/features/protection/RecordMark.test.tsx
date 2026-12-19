@@ -14,11 +14,11 @@ describe("RecordMark", () => {
   // The browser's check is RecordMark's effect, which browser/protection-mark.pw.ts runs.
   it("draws no mark before the browser has checked a signature, nor reads a key while rendering", async () => {
     const record = { id: "s1", authorId: "u1", ...(await signed(await signer(), content, "metacensus.v1.Prop", { origin: "http://localhost" })) };
-    expect(renderToStaticMarkup(<RecordMark record={record} signerId="u1" />)).toBe("");
+    expect(renderToStaticMarkup(<RecordMark record={record} contentType="metacensus.v1.Prop" signerId="u1" />)).toBe("");
     expect(api.listUserKeys).not.toHaveBeenCalled();
   });
 
   it("draws no mark for an unsigned record", () => {
-    expect(renderToStaticMarkup(<RecordMark record={{ content }} signerId="u1" />)).toBe("");
+    expect(renderToStaticMarkup(<RecordMark record={{ content }} contentType="metacensus.v1.Prop" signerId="u1" />)).toBe("");
   });
 });

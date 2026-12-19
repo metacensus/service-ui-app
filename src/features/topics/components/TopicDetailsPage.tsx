@@ -55,7 +55,7 @@ export function TopicDetails({
                 value: (
                   <>
                     {question.content.description}
-                    <RecordMark record={question} signerId={question.authorId} />
+                    <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
                   </>
                 ),
               },
