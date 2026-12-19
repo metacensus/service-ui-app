@@ -91,7 +91,7 @@ export const TWO_ESTIMATES_PLAN: AnalysisStep[] = [
   step("s4", "heterogeneity", ["pool", "s3"]),
 ];
 
-/** The study a `LeftOutOfOne` analysis marks not poolable after its first pool, so its second pool leaves it out. */
+/** The study a `LeftOutOfOne` analysis marks not poolable on its second effect sizes, so only the pool over them leaves it out. */
 export const LEFT_OUT_PAPER = "paper-3";
 
 /** The plan a `LeftOutOfOne` analysis ran from: the library refuses a `not_poolable` after a pool of the same effect sizes, so `LEFT_OUT_PAPER` is marked on a second `effect_sizes` step, and only the pool over it leaves the paper out. */
@@ -260,7 +260,8 @@ const complete = (studies: Studies, specRevision: number, again?: Again): Pick<A
   const rows = rowsOf(studies);
   const without = (kept: readonly Row[]) => kept.filter((row) => row.paperId !== LEFT_OUT_PAPER);
   const [at1, at2] = LAYOUTS[again ?? "one"];
-  const first = pooling(again === "twice" ? without(rows) : rows, { ...at1, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] }, cautions);
+  const firstRows = again === "twice" ? without(rows) : rows;
+  const first = pooling(firstRows, { ...at1, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] }, cautions);
   const second = at2
     ? pooling(again === "same" ? rows : without(rows), { ...at2, estimate: ["1.6", "1.2", "2.1"], spreadValues: ["40", "0.1", "0.05"] }, cautions)
     : undefined;
@@ -275,7 +276,7 @@ const complete = (studies: Studies, specRevision: number, again?: Again): Pick<A
     ),
     ...first.values,
     ...(second?.values ?? []),
-    ...rows.flatMap((row) => [
+    ...firstRows.flatMap((row) => [
       value(`${at1.pool}/loo_estimate/${row.rowId}`, "1.7"),
       value(`${at1.pool}/loo_ci95_lower/${row.rowId}`, "1.1"),
       value(`${at1.pool}/loo_ci95_upper/${row.rowId}`, "2.6"),
@@ -298,7 +299,7 @@ const complete = (studies: Studies, specRevision: number, again?: Again): Pick<A
             { key: "lower", label: "Lower", role: AnalysisTable_Column_Role.Lower },
             { key: "upper", label: "Upper", role: AnalysisTable_Column_Role.Upper },
           ],
-          rows: rows.map(({ paperId, rowId }) => ({
+          rows: firstRows.map(({ paperId, rowId }) => ({
             cells: [
               { text: `Without ${paperId}`, value: "" },
               { text: "", value: `${at1.pool}/loo_estimate/${rowId}` },
