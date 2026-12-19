@@ -1,5 +1,13 @@
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { toast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/apiClient";
 import { del } from "@/lib/indexdb";
@@ -10,19 +18,27 @@ vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/indexdb", () => ({ del: vi.fn() }));
 
 const toastCalls = () => vi.mocked(toast).mock.calls.map(([arg]) => arg);
-const tryAgain = (n: number) =>
-  (toastCalls()[n].action as unknown as ReactElement<{ onClick: () => void }>).props.onClick();
+const action = (n: number) =>
+  toastCalls()[n].action as unknown as ReactElement<{
+    altText: string;
+    onClick: () => void;
+  }>;
+const tryAgain = (n: number) => action(n).props.onClick();
 
 describe("logOut", () => {
   const toLogIn = vi.fn();
-  const logout = vi.spyOn(apiClient, "logout");
-  const clear = vi.spyOn(queryClient, "clear");
+  let logout: MockInstance<typeof apiClient.logout>;
+  let clear: MockInstance<typeof queryClient.clear>;
 
   beforeEach(() => {
+    logout = vi.spyOn(apiClient, "logout");
+    clear = vi.spyOn(queryClient, "clear").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
-    clear.mockImplementation(() => {});
   });
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
 
   const expectSignedIn = () => {
     expect(clear).not.toHaveBeenCalled();
@@ -37,8 +53,9 @@ describe("logOut", () => {
     expect(toastCalls()[0]).toMatchObject({
       variant: "destructive",
       title: "Failed to log out.",
+      description: "refused",
     });
-    expect(toastCalls()[0].action).toBeDefined();
+    expect(action(0).props.altText).toBe("Try again");
     expectSignedIn();
   });
 
@@ -58,7 +75,7 @@ describe("logOut", () => {
     tryAgain(0);
     await vi.waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
     expect(toastCalls()[1]).toMatchObject({ title: "Failed to log out." });
-    expect(toastCalls()[1].action).toBeDefined();
+    expect(action(1).props.altText).toBe("Try again");
     expectSignedIn();
   });
 
