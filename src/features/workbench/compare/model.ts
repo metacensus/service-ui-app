@@ -44,18 +44,19 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
   const { analysis } = side;
   const values = valuesOf(analysis);
   const { pooled, heterogeneity, estimates } = findingsOf(analysis.findings, side.revision?.plan);
-  const model = modelIn(side);
-  const k = pooled ? String(pooled.rows.length) : undefined;
+  // With several estimates the model, k and I² are each estimate's own, not the result's.
+  const several = estimates.length > 1;
+  const model = several ? undefined : modelIn(side);
+  const k = pooled && !several ? String(pooled.rows.length) : undefined;
   const estimate = pooled ? { estimate: resolve(values, pooled.estimate), lower: resolve(values, pooled.ci95Lower), upper: resolve(values, pooled.ci95Upper) } : undefined;
   return {
     side,
-    // With several estimates the model and k are each estimate's own, not the result's.
-    title: [`Result ${side.number}`, estimates.length < 2 && model, estimates.length < 2 && k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member]
+    title: [`Result ${side.number}`, model, k && `k = ${k}`, `rev ${analysis.specRevision}`, side.member]
       .filter(Boolean)
       .join(" · "),
     measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
-    headlineOf: pooled && estimates.length > 1 ? `${estimateName(side.revision?.plan, pooled)} · first of ${estimatesWord(estimates.length)}` : undefined,
+    headlineOf: pooled && several ? `${estimateName(side.revision?.plan, pooled)} · first of ${estimatesWord(estimates.length)}` : undefined,
     pooled: pooled ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
     studies: new Map(
       (pooled?.rows ?? []).map((row) => [
@@ -73,9 +74,9 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
     cells: {
       estimate: estimate ? [estimate.estimate, moreLine(estimates.length - 1)].filter(Boolean).join(" ") : "Not poolable",
       interval: estimate ? `${estimate.lower} to ${estimate.upper}` : "—",
-      iSquared: heterogeneity && estimates.length < 2 ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      k: estimates.length < 2 ? (k ?? "—") : "—",
-      model: estimates.length > 1 ? estimatesWord(estimates.length) : (model ?? "—"),
+      iSquared: heterogeneity && !several ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      k: k ?? "—",
+      model: several ? estimatesWord(estimates.length) : (model ?? "—"),
     },
   };
 }

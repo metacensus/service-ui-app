@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
-import { estimatesWord, findingsOf, notPoolableOnly, valueParts } from "../result/model";
+import { findingsOf, notPoolableOnly, valueParts } from "../result/model";
 import { isRunning } from "../run/query";
 import { Section, type SectionProps } from "../shell/section";
 import { AllResults } from "./AllResults";
@@ -18,7 +18,7 @@ export type ShelfTab = {
   id: string;
   /** "Result 2". */
   title: string;
-  /** The pooling step's model, once its revision is read. */
+  /** The pooling step's model, once its revision is read, where the result holds one estimate. */
   model: string | undefined;
   value: string;
   /** "+1 more", where the result holds estimates beyond the one it reads as. */
@@ -28,18 +28,17 @@ export type ShelfTab = {
   comparable: boolean;
 };
 
-/** One tab per analysis of the exploration, numbered oldest first, each naming its model once its revision is read, or how many estimates it holds. */
+/** One tab per analysis of the exploration, numbered oldest first, each naming its model once its revision is read, where it holds one estimate. */
 export const shelfTabs = (analyses: readonly Analysis[], revision: (analysis: Analysis) => AnalysisSpec | undefined = () => undefined): ShelfTab[] =>
   analyses.map((analysis, i) => {
-    const { estimates } = findingsOf(analysis.findings);
+    const findings = findingsOf(analysis.findings);
     return {
       id: analysis.id,
       title: `Result ${i + 1}`,
-      // No one estimate's model stands for a result of several.
-      model: estimates.length > 1 ? estimatesWord(estimates.length) : modelIn({ analysis, revision: revision(analysis) }),
+      model: findings.estimates.length > 1 ? undefined : modelIn({ analysis, revision: revision(analysis) }),
       ...valueParts(analysis),
       running: isRunning(analysis),
-      notPoolable: notPoolableOnly(findingsOf(analysis.findings)),
+      notPoolable: notPoolableOnly(findings),
       comparable: comparable(analysis),
     };
   });
@@ -62,8 +61,8 @@ export type ShelfViewProps = {
 // The tabs and their checkboxes are drawn in two layers of cells of one fixed
 // width, since a tablist holds only tabs: each checkbox sits in the gutter
 // before its tab, clear of it, so neither covers the other's target.
-const CELL = "h-28 w-56 shrink-0";
-const TAB = "ml-9 h-28 w-[188px] shrink-0";
+const CELL = "h-24 w-56 shrink-0";
+const TAB = "ml-9 h-24 w-[188px] shrink-0";
 
 // stand-in: library-ui#612
 /** Tabs that each hold a title over a value line, a running one with a progress
@@ -103,12 +102,12 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
   );
   return (
     <Section title="Results">
-      <div className="min-h-29">
+      <div className="min-h-25">
         {tabs.length === 0 ? (
           <p className="text-sm">Each result you run sits here.</p>
         ) : (
-          <div className="flex items-end gap-4 border-b border-(--mc-hairline)">
-            <div className="relative min-w-0 flex-1" onMouseLeave={() => setNear(undefined)}>
+          <div className="flex flex-wrap items-end gap-4 border-b border-(--mc-hairline)">
+            <div className="relative min-w-56 flex-1" onMouseLeave={() => setNear(undefined)}>
               <div role="tablist" aria-label="Results" className="flex flex-wrap gap-1">
                 {tabs.map((t) => tab(t.id, t.title, t.value, t))}
                 {draft !== undefined && tab(DRAFT, "Draft", `rev ${draft} · not run`)}

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, DataTable, type DataTableColumn } from "@metacensus/library-ui";
 import { papersQuery } from "@/features/papers/data/papers";
@@ -27,9 +28,10 @@ const differs = (sides: readonly Side[], name: CompareViewProps["name"]) =>
 
 type TableRow = { id: string; result: string; column: Column };
 
-/** Results side by side: what differs between their revisions, a column each
- *  with its headline and a forest plot on one scale and one row order, and a
- *  table of their figures with what changed from the first in bold. */
+/** Results side by side: what differs between their revisions, a column each,
+ *  stacked where the comparison is too narrow for them side by side, with its
+ *  headline and a forest plot on one scale and one row order, and a table of
+ *  their figures with what changed from the first in bold. */
 export function CompareView({ sides, name, onClose }: CompareViewProps) {
   const columns = sides.map((side) => columnOf(side, name));
   const { order, mixed, scale } = shared(columns);
@@ -46,7 +48,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
   return (
     <div className="border-t border-(--mc-hairline) pt-6">
       <Section title="Comparison">
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-col gap-1 text-sm">
             {differs(sides, name).map((line) => (
               <p key={line}>{line}</p>
@@ -57,29 +59,31 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
             Close comparison
           </Button>
         </div>
-        <div className="grid gap-6" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }}>
-          {columns.map((column) => (
-            <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
-              <p className="text-sm font-semibold">{column.title}</p>
-              {column.headlineOf && <p className="text-sm">{column.headlineOf}</p>}
-              {column.headline ? (
-                <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
-              ) : (
-                <p className="text-[32px] leading-none font-semibold">Not poolable</p>
-              )}
-              {order.length > 0 && (
-                <ForestPlot
-                  label={`Result ${column.side.number}'s forest plot`}
-                  measure={MEASURES[column.measure].name}
-                  rows={rowsIn(column, order, name)}
-                  pooled={column.pooled}
-                  scale={scale(column)}
-                  order={order}
-                  format={formatNumber}
-                />
-              )}
-            </div>
-          ))}
+        <div className="@container">
+          <div className="grid gap-6 @xl:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
+            {columns.map((column) => (
+              <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
+                <p className="text-sm font-semibold">{column.title}</p>
+                {column.headlineOf && <p className="text-sm">{column.headlineOf}</p>}
+                {column.headline ? (
+                  <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
+                ) : (
+                  <p className="text-[32px] leading-none font-semibold">Not poolable</p>
+                )}
+                {order.length > 0 && (
+                  <ForestPlot
+                    label={`Result ${column.side.number}'s forest plot`}
+                    measure={MEASURES[column.measure].name}
+                    rows={rowsIn(column, order, name)}
+                    pooled={column.pooled}
+                    scale={scale(column)}
+                    order={order}
+                    format={formatNumber}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
         </div>
         <DataTable label="Compared figures" rows={rows} columns={table} rowKey={(row) => row.id} filterLabel="" />
       </Section>
