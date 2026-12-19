@@ -25,8 +25,8 @@ type SignsOptions = { busy?: boolean; signing?: string };
 const signingButton = "signing-button";
 
 /**
- * Spread on a `signs` Button. Without the key it stays focusable, so the key
- * control lights for a keyboard user, and `signsLabel` says why it does nothing,
+ * Spread on a Button whose badges hold a user signature. Without the key it stays focusable, so the key
+ * control lights for a keyboard user, and `badgesLabel` says why it does nothing,
  * which holds where an open Drawer hides the key control.
  * Pass the press handler here, so a keyless press never runs it.
  * While `busy`, or while another signing press is in flight, the button keeps its colour and label and ignores the press.
@@ -37,7 +37,7 @@ export function signsProps(canSign: boolean, onClick?: () => void, { busy, signi
     return {
       className: signingButton,
       "aria-disabled": true as const,
-      signsLabel: passkeyReasons.unset,
+      badgesLabel: passkeyReasons.unset,
       onClick: (event: MouseEvent) => event.preventDefault(),
     };
   }

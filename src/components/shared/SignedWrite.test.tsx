@@ -35,7 +35,7 @@ function line(props: Partial<ComponentProps<typeof SignPrompt>>, phase: SigningP
   return renderOn(true, <SignPrompt signing="the statement" {...props} />);
 }
 
-/** A press of a `signs` button, as far as signsProps reads it. */
+/** A press of a signing button, as far as signsProps reads it. */
 function press(onClick: () => void, options: Parameters<typeof signsProps>[2]) {
   const prevented = vi.fn();
   signsProps(true, onClick, options).onClick({ preventDefault: prevented } as never);

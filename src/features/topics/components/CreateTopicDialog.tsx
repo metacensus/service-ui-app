@@ -65,7 +65,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
         <div className={signRow}>
           <div>
             <Button
-              signs
+              badges={["user-signature"]}
               type="submit"
               {...signsProps(canSign, undefined, {
                 busy: create.isPending,

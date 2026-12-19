@@ -317,7 +317,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button signs type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the guideline statement" })}>
+          <Button badges={["user-signature"]} type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the guideline statement" })}>
             Propose
           </Button>
         </div>
