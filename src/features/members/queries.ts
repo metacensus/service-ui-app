@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
-import type { Member, PropRecord, UserRecord, VoteRecord } from "@metacensus/library-api";
+import type { Member, PropSigned, UserRecord, VoteSigned } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
 export const usersQuery = () =>
@@ -38,14 +38,14 @@ export type Contributor = Member & { member: boolean };
 /** The topic's members, then each other author of its standing props and votes, once each. */
 export const contributors = (
   members: readonly Member[],
-  props: readonly PropRecord[],
-  votes: readonly VoteRecord[]
+  props: readonly PropSigned[],
+  votes: readonly VoteSigned[]
 ): Contributor[] => {
   const others = new Set(
     [
       ...props.filter((prop) => !prop.removal).map((prop) => prop.authorId),
-      ...votes.filter((vote) => !vote.removal).map((vote) => vote.userId),
-    ].filter((id) => id && !isMember(members, id))
+      ...votes.filter((vote) => !vote.removal).map((vote) => vote.content?.userId),
+    ].filter((id): id is string => !!id && !isMember(members, id))
   );
   return [
     ...members.map((member) => ({ ...member, member: true })),

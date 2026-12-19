@@ -1,14 +1,17 @@
-import { Prop_Type, type PropRecord } from "@metacensus/library-api";
+import { Prop_Type, type PropSigned } from "@metacensus/library-api";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import { admissionCandidates, pendingAdmissions, selfAdmission, proposeAdmissionMutation, type Admission } from "./admissions";
+import { admissionCandidates, pendingAdmissions, selfAdmission, proposeAdmissionMutation } from "./admissions";
 
-const prop = (id: string, type: Prop_Type, userId?: string): PropRecord =>
-  ({ id, topicId: "t1", type, description: "", target: userId ? { userId } : undefined }) as PropRecord;
+const prop = (id: string, type: Prop_Type, userId?: string): PropSigned => ({
+  id,
+  authorId: "u1",
+  content: { topicId: "t1", type, description: "", target: userId ? { userId } : undefined },
+});
 
 describe("pendingAdmissions", () => {
   it("keeps the UserAdmit props whose user is not yet a member", () => {
@@ -25,7 +28,7 @@ describe("pendingAdmissions", () => {
 describe("admissionCandidates", () => {
   it("offers the users who are neither members nor already proposed", () => {
     const users = ["u1", "u2", "u3"].map((id) => ({ id }));
-    const pending = [prop("p1", Prop_Type.UserAdmit, "u2") as Admission];
+    const pending = pendingAdmissions([prop("p1", Prop_Type.UserAdmit, "u2")], []);
     expect(admissionCandidates(users, [{ id: "u1" }], pending)).toEqual([{ id: "u3" }]);
   });
 });

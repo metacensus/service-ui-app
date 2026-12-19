@@ -51,7 +51,7 @@ export const useAdmissions = (topicId: string) => {
       ? undefined
       : isMember(members.data ?? [], self)
         ? "member"
-        : pending.some((admission) => admission.target.userId === self)
+        : pending.some((admission) => admission.content.target.userId === self)
           ? "asking"
           : "outside";
   return {

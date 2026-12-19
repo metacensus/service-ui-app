@@ -16,7 +16,7 @@ const MEASURE: AgentMessage = {
 };
 const STEP: AgentMessage = {
   text: "Pools the same three studies; leaves none out.",
-  proposal: proposalOver(AS2, { plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }] }),
+  proposal: proposalOver(AS2, { plan: [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }] }),
 };
 
 /** Opens as2 with the agent scripted to answer each message with one proposal, and asks for the first. */
@@ -143,7 +143,7 @@ test("a newer proposal supersedes the older, and only the newer previews", async
   const steps = page.getByRole("region", { name: "Agent's model" });
   await block.last().hover();
   await expect(steps.locator("li[data-proposed]")).toHaveCount(1);
-  await expect(steps).toContainText("pool(model=fixed)");
+  await expect(steps).toContainText("pool(method=fixed_effect)");
   await expect(yourData).toHaveCSS("opacity", "0.45");
 });
 

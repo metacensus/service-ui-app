@@ -3,9 +3,9 @@ import queryClient from "@/lib/queryClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
-import { type ButtonBadge, ConfirmDialog, KeyControl } from "@metacensus/library-ui";
+import { Button, type ButtonBadge, ConfirmDialog, KeyControl } from "@metacensus/library-ui";
 import { useRouterState } from "@tanstack/react-router";
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, type ComponentProps, type MouseEvent } from "react";
 import {
   answerExplanation,
   beginPress,
@@ -23,6 +23,9 @@ import { routes } from "@/lib/routes";
  * `asks` the prompts it asks when that is more than one, which the same `SignPrompt` line beside the button takes.
  */
 type SignsOptions = { busy?: boolean; signing?: string; asks?: Asks };
+
+/** What signsProps spreads, held to Button's props so a prop the library renames fails to compile. */
+type SigningButtonProps = Partial<ComponentProps<typeof Button>>;
 
 /** The app's own class for a signing button, tall enough to touch; see globals.css. */
 const signingButton = "signing-button";
@@ -57,7 +60,7 @@ export function signsProps(canSign: boolean, onClick?: () => void, { busy, signi
       "aria-disabled": true as const,
       badgesLabel: passkeyReasons.unset,
       onClick: (event: MouseEvent) => event.preventDefault(),
-    };
+    } satisfies SigningButtonProps;
   }
   return {
     className: signingButton,
@@ -69,7 +72,7 @@ export function signsProps(canSign: boolean, onClick?: () => void, { busy, signi
       beginPress(signing ?? false);
       onClick?.();
     },
-  };
+  } satisfies SigningButtonProps;
 }
 
 /** Opens before the device asks on a member's first press that signs a record; mounted once in the authenticated layout. */

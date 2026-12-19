@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import type { ChoiceCards, Chip } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../types/Prop";
@@ -75,14 +75,14 @@ export const positionsFor = (type: Prop_Type) =>
 export const positionOf = (position: Vote_Position) =>
   POSITIONS.find((choice) => choice.value === position);
 
-export const statementsOf = (props: readonly Prop[]) =>
+export const statementsOf = (props: readonly PropSigned[]) =>
   props
-    .filter((prop) => prop.type === Prop_Type.Statement)
+    .filter((prop): prop is Prop => prop.content?.type === Prop_Type.Statement)
     .sort(
       (a, b) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
 
 /** One prop's votes out of a topic's. */
-export const votesOfProp = <T extends { propId: string }>(votes: readonly T[], propId: string) =>
-  votes.filter((vote) => vote.propId === propId);
+export const votesOfProp = (votes: readonly VoteSigned[], propId: string) =>
+  votes.filter((vote) => vote.content?.propId === propId);

@@ -15,7 +15,7 @@ const REVISED: Record<number, (spec: AnalysisSpec) => AnalysisSpec> = {
   2: (spec) => ({
     ...spec,
     comparability: { ...spec.comparability!, exclusions: [{ paperId: "paper-3", why: "Reports the same patients.", acts: [] }] },
-    plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed_effects" }], why: "" }],
+    plan: [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "" }],
     changes: [
       { part: AnalysisSpec_Part.Exclusion, key: "paper-3", kind: AnalysisSpec_Change_Kind.Added },
       { part: AnalysisSpec_Part.Step, key: "s1", kind: AnalysisSpec_Change_Kind.Changed },

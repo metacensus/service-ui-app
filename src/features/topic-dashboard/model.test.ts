@@ -4,29 +4,29 @@ import {
   RunPaper_Outcome,
   Vote_Position,
   type Judgment,
-  type PropRecord,
+  type PropSigned,
   type ResultSummary,
   type ReviewItem,
   type ReviewSet,
   type Run,
   type RunPaper,
-  type VoteRecord,
+  type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./model";
 
-const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropRecord => ({
+const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
   authorId: "u1",
-  type,
   recorded,
-  topicId: "t1",
-  description: `${id} text`,
-  ...(paperId && { subject: { paperId } }),
+  content: { topicId: "t1", type, description: `${id} text`, ...(paperId && { subject: { paperId } }) },
 });
 
-const vote = (propId: string, removed?: string): VoteRecord =>
-  ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For, recorded: "2026-01-01", ...(removed && { removal: { userId: "7", recorded: removed } }) }) as VoteRecord;
+const vote = (propId: string, removed?: string): VoteSigned => ({
+  recorded: "2026-01-01",
+  content: { propId, topicId: "t1", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
+  ...(removed && { removal: { userId: "7", recorded: removed } }),
+});
 
 const paper = (id: string) =>
   ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01", publication: { id: `pub-${id}`, title: `Paper ${id}` } }) as PaperRow;
@@ -121,7 +121,7 @@ describe("dashboardStatements", () => {
 
 describe("voteMeters", () => {
   const cast = (position: Vote_Position, n: number) =>
-    Array.from({ length: n }, () => ({ propId: "s1", position }) as VoteRecord);
+    Array.from({ length: n }, () => ({ content: { propId: "s1", position } }) as VoteSigned);
 
   it("gives one meter per position, each out of the standing votes, and leaves withdrawn votes out", () => {
     const withdrawn = { ...cast(Vote_Position.For, 1)[0], removal: { userId: "u9", recorded: "2026-01-02T00:00:00Z" } };

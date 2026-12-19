@@ -1,9 +1,10 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { PropRecord, VoteRecord } from "@metacensus/library-api";
+import type { PropSigned, VoteSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { VoteDialog } from "@/features/consensus-statements";
+import { RecordMark } from "@/features/protection";
 import { findVoteForUser } from "@/lib/entityId";
 import { questionOf } from "../model";
 import VoteMeters from "./VoteMeters";
@@ -12,8 +13,8 @@ type QuestionProps = {
   topicId: string;
   userId: string | undefined;
   member: boolean;
-  propsQuery: UseQueryResult<PropRecord[], Error>;
-  votesQuery: UseQueryResult<VoteRecord[], Error>;
+  propsQuery: UseQueryResult<PropSigned[], Error>;
+  votesQuery: UseQueryResult<VoteSigned[], Error>;
   onPropose: () => void;
 };
 
@@ -40,7 +41,10 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }
           return (
             question && (
               <div className="flex flex-col gap-4">
-                <p className="text-xl font-semibold leading-snug">{question.description}</p>
+                <p className="text-xl font-semibold leading-snug">
+                  {question.content.description}
+                  <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
+                </p>
                 <AsyncSection
                   query={votesQuery}
                   isEmpty={() => false}

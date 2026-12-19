@@ -1,7 +1,7 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
-import { DataTable, Notice, Prose, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
@@ -13,18 +13,22 @@ import type { ShelfState } from "../shelf/useShelf";
 import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
 import {
-  AFTER_RESULT_SEEN,
   CAUTIONS,
   MEASURES,
   NOT_POOLABLE,
+  PLAN_AFTER_EARLIER_RESULT,
   cellText,
+  estimateName,
   findingsOf,
   formatNumber,
+  leftOutOf,
   modelOf,
+  notPoolableOnly,
   reading,
   resolve,
   tabsOf,
   valuesOf,
+  type Findings,
   type ResultTab,
   type Values,
 } from "./model";
@@ -154,22 +158,45 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
   }
 };
 
+/** The set-aside notice: for each not-poolable finding the studies each estimate left out and its reasons, claiming a study left out only of an estimate whose studies lack it. */
+const SetAside = ({ findings, view }: { findings: Findings; view: ResultViewProps }) => {
+  const plan = view.revision?.plan;
+  const entries = findings.notPoolables.map((notPoolable) => ({
+    notPoolable,
+    omissions: leftOutOf(notPoolable, findings.estimates),
+  }));
+  if (entries.every(({ notPoolable, omissions }) => omissions.length === 0 && notPoolable.reasons.length === 0 && !notPoolable.unblock)) return null;
+  return (
+    <Notice tone="info" title="Set aside">
+      {entries.map(({ notPoolable, omissions }, i) => (
+        <div key={i}>
+          {omissions.map(({ pooled, paperIds }) => (
+            <p key={pooled.step}>
+              Left out of {estimateName(plan, pooled)}: {paperIds.map(view.name).join(", ")}.
+            </p>
+          ))}
+          {notPoolable.reasons.length > 0 && <p>{notPoolable.reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")}</p>}
+          {notPoolable.unblock && <p>To pool them: {notPoolable.unblock}</p>}
+        </div>
+      ))}
+    </Notice>
+  );
+};
+
 const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProps }) => {
   const values = valuesOf(analysis);
-  const findings = findingsOf(analysis.findings);
-  const { pooled, notPoolable, narrative, cautions } = findings;
-  const model = modelOf(view.revision?.plan, pooled?.step);
-  const title = [
-    `Result ${view.number}`,
-    model,
-    pooled && `k = ${pooled.rows.length}`,
-    `rev ${analysis.specRevision}`,
-    view.member,
-  ].filter(Boolean);
-  const tabs = tabsOf(findings);
+  const plan = view.revision?.plan;
+  const findings = findingsOf(analysis.findings, plan);
+  const { pooled, estimates, notPoolables, narrative, cautions } = findings;
+  const [picked, setPicked] = useState<string>();
+  const chosen = estimates.find((e) => e.pooled.step === picked) ?? estimates[0];
+  const several = estimates.length > 1;
+  // With several estimates the model and k are each estimate's own, said beside it.
+  const title = [`Result ${view.number}`, !several && modelOf(plan, pooled?.step), !several && pooled && `k = ${pooled.rows.length}`, `rev ${analysis.specRevision}`, view.member].filter(Boolean);
+  const tabs = tabsOf(findings, chosen?.pooled.step);
   const warnings = [
     ...cautions.map((caution) => CAUTIONS[caution]),
-    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [AFTER_RESULT_SEEN] : []),
+    ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [PLAN_AFTER_EARLIER_RESULT] : []),
   ];
   return (
     <>
@@ -177,31 +204,40 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         <span className="font-semibold">{title.join(" · ")}</span>
         <StatusChip tone="positive">Gates passed</StatusChip>
       </p>
-      {notPoolable ? (
+      {notPoolableOnly(findings) ? (
         <div className="flex flex-col gap-2">
           <p className="text-2xl font-semibold">Not poolable</p>
-          <ul className="list-disc pl-5 text-sm">
-            {notPoolable.reasons.map((reason) => (
-              <li key={reason}>{NOT_POOLABLE[reason]}</li>
-            ))}
-          </ul>
-          {notPoolable.unblock && <p className="text-sm">To pool them: {notPoolable.unblock}</p>}
+          {notPoolables.map((notPoolable, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <ul className="list-disc pl-5 text-sm">
+                {notPoolable.reasons.map((reason) => (
+                  <li key={reason}>{NOT_POOLABLE[reason]}</li>
+                ))}
+              </ul>
+              {notPoolable.unblock && <p className="text-sm">To pool them: {notPoolable.unblock}</p>}
+            </div>
+          ))}
         </div>
       ) : (
-        pooled && (
-          through(
-            view,
-            pooled.estimate,
-            <Headline
-              countKey={analysis.id}
-              measure={MEASURES[pooled.measure].name}
-              estimate={resolve(values, pooled.estimate)}
-              lower={resolve(values, pooled.ci95Lower)}
-              upper={resolve(values, pooled.ci95Upper)}
-            />,
-          )
-        )
+        estimates.map(({ pooled: estimate }, i) => (
+          <div key={estimate.step} className="flex flex-col gap-1">
+            {several && <p className="text-sm">{`${estimateName(plan, estimate)} · k = ${estimate.rows.length}`}</p>}
+            {through(
+              view,
+              estimate.estimate,
+              <Headline
+                size={i === 0 ? 64 : 32}
+                countKey={i === 0 ? analysis.id : `${analysis.id}/${estimate.step}`}
+                measure={MEASURES[estimate.measure].name}
+                estimate={resolve(values, estimate.estimate)}
+                lower={resolve(values, estimate.ci95Lower)}
+                upper={resolve(values, estimate.ci95Upper)}
+              />,
+            )}
+          </div>
+        ))
       )}
+      {notPoolables.length > 0 && !notPoolableOnly(findings) && <SetAside findings={findings} view={view} />}
       {narrative && (
         <Prose size="compact">
           <p>{narrated(narrative, values, view)}</p>
@@ -216,8 +252,17 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
           </ul>
         </Notice>
       )}
+      {several && chosen && (
+        <SegmentedControl
+          label="Estimate shown below"
+          value={chosen.pooled.step}
+          onChange={setPicked}
+          options={estimates.map((e) => ({ value: e.pooled.step, label: estimateName(plan, e.pooled) }))}
+        />
+      )}
       {tabs.length > 0 && (
         <Tabs
+          key={`${analysis.id}/${chosen?.pooled.step}`}
           label={`Result ${view.number}'s findings`}
           panels={tabs.map((tab) => ({ value: tab.value, label: tab.label, panel: <Panel tab={tab} values={values} view={view} /> }))}
         />
@@ -241,7 +286,7 @@ export function ResultView(view: ResultViewProps) {
             Result {view.number} failed: {analysis.error}
           </Notice>
         ) : (
-          <Finished analysis={analysis} view={view} />
+          <Finished key={analysis.id} analysis={analysis} view={view} />
         )}
       </Section>
     </div>
@@ -259,7 +304,7 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
     enabled: analysis !== undefined,
     retry: retryUnlessRefused,
   });
-  const pooled = analysis !== undefined && findingsOf(analysis.findings).pooled !== undefined;
+  const pooled = analysis !== undefined && findingsOf(analysis.findings).estimates.length > 0;
   const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);

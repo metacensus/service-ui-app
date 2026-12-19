@@ -279,5 +279,16 @@ export async function checkWrites(browser, origin, api) {
       citations: [{ start, end }],
     },
   });
+
+  // The browser verifies each signature over the record as the API serves it, against the keys the API lists for
+  // its signer, so a record that is not the bytes signed shows no mark.
+  const mark = { name: "Protected: signed by its author", exact: true };
+  const card = page.getByRole("listitem").filter({ hasText: statement });
+  await card.getByRole("img", mark).waitFor();
+  await card.getByRole("button", { name: "View votes", exact: true }).click();
+  await dialog.getByRole("img", mark).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  console.log("The statement and the vote show the mark the browser verified.");
   await logInWithSecondKey(page, origin, cdp, internal, account);
 }

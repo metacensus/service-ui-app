@@ -3,6 +3,7 @@ import { Analysis_Status, type Analysis } from "@metacensus/library-api";
 import { Button } from "@metacensus/library-ui";
 import { ChatBlock } from "../shell/ChatPane";
 import { sandboxLabel } from "../entry/model";
+import { AFTER_EARLIER_RESULT } from "../result/model";
 import { isRunning } from "./query";
 
 /** The run's one line: what ran, and how it ended. */
@@ -65,7 +66,7 @@ export function RunBlockView({ analysis, folded, onFoldedChange, onOpen }: RunBl
             {analysis.receipt?.fits.map((fit, i) => (
               <li key={i}>
                 Fitted revision {fit.specRevision}
-                {fit.afterResultSeen && ", after a result was seen"}
+                {fit.afterResultSeen && `, ${AFTER_EARLIER_RESULT}`}
               </li>
             ))}
             {analysis.receipt?.library && <li>Library {analysis.receipt.library}</li>}

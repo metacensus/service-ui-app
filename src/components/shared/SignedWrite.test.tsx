@@ -1,4 +1,4 @@
-import { ApiError, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, Vote_Position, type VoteSigned } from "@metacensus/library-api";
 import { Button } from "@metacensus/library-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -40,7 +40,7 @@ function line(props: Partial<ComponentProps<typeof SignPrompt>>, phase: SigningP
   return renderOn(true, <SignPrompt signing="the statement" {...props} />);
 }
 
-/** A press of a `signs` button, as far as signsProps reads it. */
+/** A press of a signing button, as far as signsProps reads it. */
 function press(onClick: () => void, options: Parameters<typeof signsProps>[2]) {
   const prevented = vi.fn();
   signsProps(true, onClick, options).onClick({ preventDefault: prevented } as never);
@@ -249,9 +249,9 @@ describe("signed write controls", () => {
         open
         onClose={noop}
         topicId="t"
-        statement={{ id: "p", description: "S" } as Prop}
+        statement={{ id: "p", content: { description: "S" } } as Prop}
         userId="u"
-        mine={{ position: Vote_Position.For, explanation: "" } as VoteRecord}
+        mine={{ content: { position: Vote_Position.For, explanation: "" } } as VoteSigned}
       />,
     ],
   ])("%s is disabled only on a device that can't sign", (_, control) => {
@@ -274,9 +274,9 @@ describe("a signing button's badges", () => {
         open
         onClose={noop}
         topicId="t"
-        statement={{ id: "p", description: "S" } as Prop}
+        statement={{ id: "p", content: { description: "S" } } as Prop}
         userId="u"
-        mine={{ position: Vote_Position.For, explanation: "" } as VoteRecord}
+        mine={{ content: { position: Vote_Position.For, explanation: "" } } as VoteSigned}
       />,
     ],
   ])("%s shows %i user signature badge(s), with the key and without it", (label, count, control) => {

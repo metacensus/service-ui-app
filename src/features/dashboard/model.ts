@@ -11,12 +11,12 @@ export type TopicRow = TopicRef & {
 
 /** The topic's live statements the member has no vote on. */
 export const awaitingVote = (
-  props: readonly { id: string; type: Prop_Type; removal?: unknown }[],
-  myVotes: readonly { propId: string; removal?: unknown }[]
+  props: readonly { id: string; content?: { type: Prop_Type }; removal?: unknown }[],
+  myVotes: readonly { content?: { propId: string }; removal?: unknown }[]
 ): number => {
-  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
+  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId));
   return props.filter(
-    (prop) => prop.type === Prop_Type.Statement && !prop.removal && !voted.has(prop.id)
+    (prop) => prop.content?.type === Prop_Type.Statement && !prop.removal && !voted.has(prop.id)
   ).length;
 };
 

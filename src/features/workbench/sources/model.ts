@@ -1,4 +1,4 @@
-import { ResultEvidence_Kind, type Analysis, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { ResultEvidence_Kind, type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -46,7 +46,7 @@ export const sourceReads = (topicId: string, analysis: Analysis | undefined, rev
   runId: revision?.selection?.runId,
   schemaVersion: revision?.selection?.schemaVersion,
   analysis,
-  paperIds: (analysis && findingsOf(analysis.findings).pooled?.rows.map((row) => row.paperId)) ?? [],
+  paperIds: [...new Set((analysis ? findingsOf(analysis.findings).estimates : []).flatMap((e) => e.pooled.rows.map((row) => row.paperId)))],
 });
 
 const interval = (values: ReturnType<typeof valuesOf>, estimate: string, lower: string, upper: string) =>
@@ -58,20 +58,25 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function recorded(analysis: Analysis, reference: string, context: SourceContext): Source | undefined {
   const values = valuesOf(analysis);
   if (!values.has(reference)) return undefined;
-  const { pooled } = findingsOf(analysis.findings);
+  const owns = (p: AnalysisPooledEstimate) =>
+    [p.estimate, p.ci95Lower, p.ci95Upper].includes(reference) || p.rows.some((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
+  // A value belongs to the step its reference begins with: a study's to the effect sizes, the estimate and its weights to the pool.
+  const [step = ""] = reference.split("/");
+  const { estimates } = findingsOf(analysis.findings);
+  const pooled = estimates.find((e) => owns(e.pooled))?.pooled ?? estimates[0]?.pooled;
   if (pooled) {
     const measure = MEASURES[pooled.measure].name;
     if ([pooled.estimate, pooled.ci95Lower, pooled.ci95Upper].includes(reference))
       return {
         label: `Pooled ${measure.toLowerCase()}`,
         value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
-        how: `Pooled by step ${pooled.step} from ${plural(pooled.rows.length, "study", "studies")}`,
+        how: `Pooled by step ${step} from ${plural(pooled.rows.length, "study", "studies")}`,
         printed: [],
         sought: [],
       };
     const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
     if (row && reference === row.weight)
-      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${pooled.step}`, printed: [], sought: [] };
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], sought: [] };
     if (row) {
       const result = context.results.get(row.paperId);
       // Until the paper's result is read, where its cells are printed is not known.
@@ -82,13 +87,13 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         label: measure,
         paperId: row.paperId,
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
-        how: `Rebuilt by step ${pooled.step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
+        how: `Rebuilt by step ${step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }
   }
-  const [step = "", name = reference] = reference.split("/");
+  const [, name = reference] = reference.split("/");
   return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], sought: [] };
 }
 

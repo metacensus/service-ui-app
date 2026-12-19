@@ -12,7 +12,7 @@ test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 const PROPOSAL: AgentMessage = {
   text: "Pools four studies with a fixed effect.",
   proposal: proposalOver(studiesFixture().specs.filter((s) => s.id === SPEC).at(-1)!, {
-    plan: [{ step: "s1", call: "pool", params: [{ name: "model", value: "fixed" }], why: "The studies agree." }],
+    plan: [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }],
     comparability: { exclusions: [] },
   }),
 };
@@ -58,8 +58,8 @@ test("previewed, the changed step and study row show what they were beneath the 
   const { block, steps, studies, row } = await open(page);
   await block.hover();
   const step = steps.locator("li[data-proposed]");
-  await expect(step).toContainText("pool(model=fixed)");
-  await expect(step).toContainText("was pool(model=random_effects)");
+  await expect(step).toContainText("pool(method=fixed_effect)");
+  await expect(step).toContainText("was pool(method=random_effects, tau_squared=reml)");
   await expect(row).toContainText("Proposed: put back");
   await expect(row).toContainText("was left out");
   await expect(studies.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);

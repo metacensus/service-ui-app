@@ -47,7 +47,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   const popover = page.getByRole("dialog");
   await expect(popover.getByText(`Odds ratio · ${TITLES.p1}`)).toBeVisible();
   await expect(popover.getByText(ESTIMATE)).toBeVisible();
-  await expect(popover.getByText("Rebuilt by step s1 from the row's effect size")).toBeVisible();
+  await expect(popover.getByText("Rebuilt by step s0 from the row's effect size")).toBeVisible();
   await expect(popover.getByText(PASSAGE)).toBeVisible();
   await expect(popover.getByText(WHERE)).toBeVisible();
   const anchored = [(await estimate.boundingBox())!, (await popover.boundingBox())!];
@@ -60,7 +60,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   const focus = page.getByRole("dialog", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(focus).toBeVisible();
   await expect(estimate).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByText("Rebuilt by step s1")).toHaveCount(0);
+  await expect(page.getByText("Rebuilt by step s0")).toHaveCount(0);
   const crumbs = focus.getByRole("heading", { name: `${TITLES.p1} › ${WHERE}` });
   await expect(crumbs.getByRole("button", { name: TITLES.p1 })).toBeVisible();
   await expect(crumbs.getByText(WHERE)).toBeVisible();
