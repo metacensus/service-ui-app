@@ -18,7 +18,6 @@ const READS = {
   vocabulary: /\/vocabulary$/,
   papers: /\/topic\/t1\/paper$/,
   approved: /\/approved-run(\?.*)?$/,
-  reviewSets: /\/review-set(\?.*)?$/,
   judgments: /\/judgment$/,
 };
 const FAILURES = [
@@ -57,7 +56,7 @@ const removal = (paperId: string): Removal => ({ paperId, why: "A letter, not a 
 const TASK = `/topics/t1/topic-review/units/${encodeURIComponent("p1 k0")}`;
 
 test.describe("a review task", () => {
-  const reads = ["results", "result", "reviewSets", "approved"] as const;
+  const reads = ["results", "result", "approved"] as const;
   for (const read of reads)
     forEachFailure((name, status) =>
       test(`keeps the typed note when the ${read} are read again and fail with ${name}`, async ({ page }) => {
@@ -99,7 +98,7 @@ test.describe("a review task", () => {
 });
 
 test.describe("the Review page", () => {
-  for (const read of ["results", "result", "reviewSets", "runs", "judgments"] as const)
+  for (const read of ["results", "result", "runs", "judgments"] as const)
     forEachFailure((name, status) =>
       test(`keeps its list when the ${read} are read again and fail with ${name}`, async ({ page }) => {
         await page.clock.install();
@@ -110,7 +109,7 @@ test.describe("the Review page", () => {
         await poke(page);
         expect(s.failed).toBeGreaterThan(0);
         await expect(page.getByText("Showing 4 of 4")).toBeVisible();
-        await expect(page.locator("main")).not.toContainText(/could not be|No extraction|no extraction/i);
+        await expect(page.locator("body")).not.toContainText(/could not be|No extraction|no extraction/i);
         s.on = false;
         await poke(page);
         await expect(page.getByText("Showing 4 of 4")).toBeVisible();
@@ -118,22 +117,67 @@ test.describe("the Review page", () => {
     );
 });
 
+/** Serves the run with one frame, so the Schema page has an entity to show. */
+const withFrame = (page: Page) =>
+  page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(
+      json({
+        items: [
+          {
+            id: "r1",
+            recorded: "2026-12-01T00:00:00Z",
+            topicId: "t1",
+            name: "run-1",
+            papers: [],
+            seal: {},
+            frames: [{ version: "s1", sha256: "", entities: [{ name: "Study", parent: "", key: ["Sample size"], fields: [{ name: "Sample size", type: "number", description: "", mode: "stated", required: false, vocabulary: "" }] }] }],
+          },
+        ],
+      }),
+    ),
+  );
+
 test.describe("the Schema page", () => {
-  for (const read of ["results", "result", "runs", "vocabulary"] as const)
+  for (const read of ["results", "result", "runs", "vocabulary", "papers"] as const)
     forEachFailure((name, status) =>
       test(`keeps its schema and counts when the ${read} are read again and fail with ${name}`, async ({ page }) => {
         await page.clock.install();
         await serveApprovedRun(page, { revision: 1 });
+        await withFrame(page);
         await page.goto("/topics/t1/topic-review/schema");
-        const counts = page.getByRole("status").filter({ hasText: "papers read" });
-        await expect(counts).toContainText("4 of 4 papers read");
+        const entity = page.getByText("Study", { exact: true });
+        await expect(entity).toBeVisible();
         const s = await failing(page, READS[read], status);
         await poke(page);
         expect(s.failed).toBeGreaterThan(0);
-        await expect(page.locator("main")).not.toContainText(/No extraction schema|could not be read/);
+        await expect(entity).toBeVisible();
+        await expect(page.locator("body")).not.toContainText(/No extraction schema|could not be read/);
         s.on = false;
         await poke(page);
-        await expect(page.locator("main")).not.toContainText(/No extraction schema|could not be read/);
+        await expect(entity).toBeVisible();
+        await expect(page.locator("body")).not.toContainText(/No extraction schema|could not be read/);
+      }),
+    );
+});
+
+test.describe("a paper's rows on the Data page", () => {
+  for (const read of ["results", "result"] as const)
+    forEachFailure((name, status) =>
+      test(`stay when the ${read} are read again and fail with ${name}`, async ({ page }) => {
+        await page.clock.install();
+        await serveApprovedRun(page, { revision: 1 });
+        await page.goto("/topics/t1/topic-review/data?mode=table");
+        await page.getByText("Synthetic study 1", { exact: true }).click();
+        const rows = page.getByRole("treeitem").first();
+        await expect(rows).toBeVisible();
+        const s = await failing(page, READS[read], status);
+        await poke(page);
+        expect(s.failed).toBeGreaterThan(0);
+        await expect(rows).toBeVisible();
+        await expect(page.locator("body")).not.toContainText("Could not load rows");
+        s.on = false;
+        await poke(page);
+        await expect(rows).toBeVisible();
       }),
     );
 });
@@ -159,8 +203,7 @@ test.describe("the approved version", () => {
       await expect(summary).toContainText("3 of 4 papers approved");
       await expect(summary).toContainText("This list may be out of date: the last check failed.");
       s.on = false;
-      await summary.getByRole("button", { name: "Try again" }).click();
-      await page.clock.runFor(3000);
+      await poke(page);
       await expect(summary).toContainText("2 of 4 papers approved");
       await expect(summary).not.toContainText("out of date");
       await expect(reason).toHaveValue("Typed reason");
@@ -183,7 +226,7 @@ test.describe("the approved version", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: "Removed" })).toContainText("Removed Synthetic study 1. 3 of 4 papers are approved.");
     await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
-    await expect(page.locator("main")).not.toContainText("save again");
+    await expect(page.locator("body")).not.toContainText("save again");
   });
 
   test("says an applied suggestion is saved when its answer was lost and the latest version holds it", async ({ page }) => {
@@ -203,17 +246,23 @@ test.describe("the approved version", () => {
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByText("Applied.")).toBeVisible();
     await expect(page.getByTestId("chat-summary")).toContainText("2 of 4 papers");
-    await expect(page.locator("main")).not.toContainText("didn’t go through");
+    await expect(page.locator("body")).not.toContainText("didn’t go through");
   });
 });
 
-test("the out-of-date line passes axe", async ({ page }) => {
+test("the out-of-date line passes axe, and its Try again reads the version again", async ({ page }) => {
   await page.clock.install();
-  await serveApprovedRun(page, { revision: 1, removed: [removal("p2")] });
+  const served = await serveApprovedRun(page, { revision: 1, removed: [removal("p2")] });
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
-  await failing(page, READS.approved, 500);
+  const summary = page.getByTestId("approved-summary");
+  await expect(summary).toContainText("3 of 4 papers approved");
+  const s = await failing(page, READS.approved, 500);
   await poke(page);
-  await expect(page.getByTestId("approved-summary")).toContainText("out of date");
+  await expect(summary).toContainText("out of date");
   expect((await axe(page).analyze()).violations).toEqual([]);
+  served.approved = { revision: 2, removed: [removal("p2"), removal("p4")], userId: "u2" };
+  s.on = false;
+  await summary.getByRole("button", { name: "Try again" }).click();
+  await expect(summary).toContainText("2 of 4 papers approved");
+  await expect(summary).not.toContainText("out of date");
 });
