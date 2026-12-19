@@ -133,9 +133,15 @@ export const saveFailedMessage = (
       ? UNSEALED_MESSAGE
       : FAILED_SAVE[action];
 
+/** Whether the version already lists exactly the papers `removed` does. */
+const holds = (run: ApprovedRun, removed: readonly Removal[]): boolean =>
+  run.removed.length === removed.length && removed.every((r) => run.removed.some((held) => held.paperId === r.paperId));
+
 /**
  * Saves `removed`, the whole list, as the revision after `expectedRevision`. A
- * save that fails reads the latest version again, which the query then holds.
+ * save that fails reads the latest version again, which the query then holds;
+ * where that version already lists the same papers, the save's answer was lost
+ * and the change is saved.
  */
 export async function saveApprovedRun(
   queryClient: QueryClient,
@@ -152,7 +158,9 @@ export async function saveApprovedRun(
     return { ok: true, run };
   } catch (error) {
     const latest = await queryClient.fetchQuery({ ...approvedRunQuery(topicId, runId), staleTime: 0, retry: false }).catch(() => null);
-    return isStale(error) ? { ok: false, kind: "stale", latest } : { ok: false, kind: "failed", error };
+    if (isStale(error)) return { ok: false, kind: "stale", latest };
+    if (latest && holds(latest, removed)) return { ok: true, run: latest };
+    return { ok: false, kind: "failed", error };
   }
 }
 

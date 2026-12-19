@@ -26,6 +26,8 @@ export type ApprovedRunControls = {
   unserved: boolean;
   /** The run has no seal yet, so its approved version takes no change: removal controls stay out of view. */
   unfinished: boolean;
+  /** The version shown is the last one read, and reading it again has failed. */
+  outOfDate: boolean;
   /** Reads the approved version again. */
   retry: () => void;
   /** The server's read while `status` is "ready"; never a guessed version. */
@@ -88,6 +90,7 @@ export function useApprovedRun(topicId: string, runId: string | null): ApprovedR
       status,
       unserved: !query.data && isNotServed(query.error),
       unfinished,
+      outOfDate: query.data !== undefined && query.isError,
       retry: () => void query.refetch(),
       version,
       hasVersion: version !== null && hasApprovedVersion(version),

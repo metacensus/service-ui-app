@@ -13,7 +13,7 @@ type Status = { isPending: boolean; isError: boolean };
 /** Stable, so useQueries keeps its result between renders. */
 const combineResults = (reads: UseQueryResult<Result>[]) => ({
   isPending: reads.some((r) => r.isPending),
-  isError: reads.some((r) => r.isError),
+  isError: reads.some((r) => r.isError && !r.data),
   data: reads.flatMap((r) => (r.data ? [[r.data.paperId, r.data] as const] : [])),
 });
 
