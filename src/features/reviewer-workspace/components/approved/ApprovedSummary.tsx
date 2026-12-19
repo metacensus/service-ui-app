@@ -44,9 +44,11 @@ export function ApprovedSummary({
         {version && approved.outOfDate && (
           <>
             <span className="text-mc-alert-ink">This list may be out of date: the last check failed.</span>
-            <button type="button" onClick={approved.retry} className="text-xs font-bold text-mc-ink-accent underline underline-offset-2">
-              Try again
-            </button>
+            {!approved.refused && (
+              <button type="button" onClick={approved.retry} className="text-xs font-bold text-mc-ink-accent underline underline-offset-2">
+                Try again
+              </button>
+            )}
           </>
         )}
         {version && (

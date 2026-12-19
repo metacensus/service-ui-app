@@ -190,6 +190,17 @@ describe("saving", () => {
       spy.mockRestore();
     });
 
+    it.each([
+      ["the revision has not moved", { ...held, revision: 2, removed: gone }, lost()],
+      ["the save was refused", { ...held, revision: 3, removed: gone }, { updateApprovedRun: vi.fn().mockRejectedValue(failure(403, "not_member")) }],
+      ["the latest version removes the papers for other reasons", { ...held, revision: 3, removed: gone.map((r) => ({ ...r, why: "Another reason" })) }, lost()],
+    ])("is not saved where %s", async (_, latest: ApprovedRun, api) => {
+      const queryClient = new QueryClient();
+      const spy = await reread(latest);
+      expect(await saveApprovedRun(queryClient, "t", "r", 2, gone, api)).toMatchObject({ ok: false, kind: "failed" });
+      spy.mockRestore();
+    });
+
     it("is stale, not saved, where the version moved, even if it lists the same papers", async () => {
       const queryClient = new QueryClient();
       const latest: ApprovedRun = { ...held, revision: 3, removed: gone };
@@ -198,18 +209,6 @@ describe("saving", () => {
       expect(await saveApprovedRun(queryClient, "t", "r", 2, gone, moved)).toEqual({ ok: false, kind: "stale", latest });
       spy.mockRestore();
     });
-  });
-
-  it("says who saved the newer version, and whether the list shows it", () => {
-    const nameOf = (id: string) => (id === "u2" ? "Dana" : id);
-    const latest: ApprovedRun = { ...held, revision: 3 };
-    expect(staleMessage(latest, nameOf)).toBe(
-      "Dana saved a newer approved version (revision 3). The list now shows it. Your reason and selection are kept: save again to apply them to it."
-    );
-    expect(staleMessage({ ...latest, userId: "" }, nameOf)).toMatch(/^Another member saved a newer approved version \(revision 3\)\. The list now shows it\./);
-    expect(staleMessage(null, nameOf, "putBack")).toBe(
-      "Another member saved a newer approved version. The list could not be read again. Check the paper, then put it back again if it is still removed."
-    );
   });
 
   it("treats only a 501 as not served", () => {

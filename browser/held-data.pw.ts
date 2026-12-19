@@ -26,13 +26,13 @@ const FAILURES = [
 ] as const;
 const forEachFailure = (run: (name: string, status: number) => void) => FAILURES.forEach(([name, status]) => run(name, status));
 
-/** Fails every read of `re` until `s.on` is false. */
-async function failing(page: Page, re: RegExp, status: number) {
+/** Fails every read of `re` until `s.on` is false; a 403 answers `forbidden` unless `code` names another. */
+async function failing(page: Page, re: RegExp, status: number, code = status === 403 ? "forbidden" : "internal") {
   const s = { on: true, failed: 0 };
   await page.route((url) => re.test(url.pathname + url.search), (route) => {
     if (!s.on || route.request().method() !== "GET") return route.fallback();
     s.failed++;
-    return route.fulfill(json({ error: "x", code: status === 403 ? "forbidden" : "internal" }, status));
+    return route.fulfill(json({ error: "x", code }, status));
   });
   return s;
 }
@@ -89,12 +89,30 @@ test.describe("a review task", () => {
       await poke(page);
       expect(s.failed).toBeGreaterThan(0);
       await expect(page.getByTestId("task-page-message")).toHaveCount(0);
-      if (status !== 403) await expect(note).toHaveValue("Typed note");
+      await expect(note).toHaveValue("Typed note");
       s.on = false;
       await poke(page);
       await expect(page.getByTestId("task-page-message")).toHaveCount(0);
+      await expect(note).toHaveValue("Typed note");
     }),
   );
+
+  test("is read-only while the judgments are read again and refused for a non-member, and decides again once they are read", async ({ page }) => {
+    await page.clock.install();
+    await serveApprovedRun(page, { revision: 1 });
+    await page.goto(TASK);
+    const decision = page.getByRole("group", { name: "Decision" });
+    await expect(decision).toBeVisible();
+    const s = await failing(page, READS.judgments, 403, "not_member");
+    await poke(page);
+    expect(s.failed).toBeGreaterThan(0);
+    await expect(page.getByTestId("task-decision")).toContainText("Only the topic's members decide review items.");
+    await expect(decision).toHaveCount(0);
+    await expect(page.getByTestId("task-page-message")).toHaveCount(0);
+    s.on = false;
+    await poke(page);
+    await expect(decision).toBeVisible();
+  });
 });
 
 test.describe("the Review page", () => {
@@ -160,24 +178,27 @@ test.describe("the Schema page", () => {
     );
 });
 
-test.describe("a paper's rows on the Data page", () => {
-  for (const read of ["results", "result"] as const)
+test.describe("the Data page", () => {
+  for (const read of ["results", "result", "papers", "runs", "vocabulary"] as const)
     forEachFailure((name, status) =>
-      test(`stay when the ${read} are read again and fail with ${name}`, async ({ page }) => {
+      test(`keeps its index and a paper's rows when the ${read} are read again and fail with ${name}`, async ({ page }) => {
         await page.clock.install();
         await serveApprovedRun(page, { revision: 1 });
         await page.goto("/topics/t1/topic-review/data?mode=table");
         await page.getByText("Synthetic study 1", { exact: true }).click();
         const rows = page.getByRole("treeitem").first();
+        const index = page.getByText("Synthetic study 4", { exact: true });
         await expect(rows).toBeVisible();
         const s = await failing(page, READS[read], status);
         await poke(page);
         expect(s.failed).toBeGreaterThan(0);
         await expect(rows).toBeVisible();
-        await expect(page.locator("body")).not.toContainText("Could not load rows");
+        await expect(index).toBeVisible();
+        await expect(page.locator("body")).not.toContainText(/Could not load|No extracted data/);
         s.on = false;
         await poke(page);
         await expect(rows).toBeVisible();
+        await expect(index).toBeVisible();
       }),
     );
 });
@@ -248,6 +269,20 @@ test.describe("the approved version", () => {
     await expect(page.getByTestId("chat-summary")).toContainText("2 of 4 papers");
     await expect(page.locator("body")).not.toContainText("didn’t go through");
   });
+});
+
+test("the out-of-date line offers no Try again where the re-read was refused", async ({ page }) => {
+  await page.clock.install();
+  await serveApprovedRun(page, { revision: 1, removed: [removal("p2")] });
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  const summary = page.getByTestId("approved-summary");
+  await expect(summary).toContainText("3 of 4 papers approved");
+  const s = await failing(page, READS.approved, 403, "not_member");
+  await poke(page);
+  expect(s.failed).toBeGreaterThan(0);
+  await expect(summary).toContainText("This list may be out of date: the last check failed.");
+  await expect(summary).toContainText("3 of 4 papers approved");
+  await expect(summary.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 test("the out-of-date line passes axe, and its Try again reads the version again", async ({ page }) => {

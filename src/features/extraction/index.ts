@@ -33,6 +33,7 @@ export {
   hasApprovedVersion,
   removalDetail,
   removalsOf,
+  sameRemovals,
   saveApprovedRun,
   saveFailedMessage,
   isNotServed,

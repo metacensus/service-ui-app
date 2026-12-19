@@ -10,15 +10,19 @@ const unsigned = vi.hoisted(() => ({
   getResult: vi.fn(),
   listVocabularies: vi.fn(),
   listReviewSets: vi.fn(),
+  listJudgments: vi.fn(),
 }));
 vi.mock("@/lib/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/apiClient")>()),
   apiClient: { unsigned },
 }));
+vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1", name: "Test User" } }), useGetUserId: () => ({ userId: "u1" }) }));
+vi.mock("./useMemberName", () => ({ useMemberName: () => (id: string) => id }));
 
-import { resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
+import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
 import { useApiSchemaSummary, useRunResults, vocabulariesQuery } from "../data/api-schema";
 import { useReviewIndex, useReviewTasksDocument } from "./useReviewIndex";
+import { useReviewState } from "./useReviewState";
 
 // A background read that fails while its data is held is not a failed read.
 
@@ -153,5 +157,22 @@ describe("the review index's reads", () => {
     const read = render(() => useReviewTasksDocument("t1", "r1", "p1"));
     expect(read.isError).toBe(false);
     expect(read.data).toBeDefined();
+  });
+});
+
+describe("a task's judgments", () => {
+  it("is not failed, nor read-only, when they are read again and fail", async () => {
+    hold();
+    client.setQueryData(judgmentsQuery("t1", "r1").queryKey, []);
+    await failRead(judgmentsQuery("t1", "r1"), "listJudgments");
+    const read = render(() => useReviewState("t1", "r1"));
+    expect(read.judgmentsStatus.isError).toBe(false);
+    expect(read.readOnly).toBeNull();
+  });
+
+  it("is failed where they were never read", async () => {
+    hold();
+    await failRead(judgmentsQuery("t1", "r1"), "listJudgments");
+    expect(render(() => useReviewState("t1", "r1")).judgmentsStatus.isError).toBe(true);
   });
 });

@@ -133,15 +133,19 @@ export const saveFailedMessage = (
       ? UNSEALED_MESSAGE
       : FAILED_SAVE[action];
 
-/** Whether the version already lists exactly the papers `removed` does. */
-const holds = (run: ApprovedRun, removed: readonly Removal[]): boolean =>
-  run.removed.length === removed.length && removed.every((r) => run.removed.some((held) => held.paperId === r.paperId));
+/** Both lists remove the same papers for the same reasons, whoever confirmed them. */
+export const sameRemovals = (a: readonly Removal[], b: readonly Removal[]): boolean =>
+  a.length === b.length && a.every((removal) => b.some((other) => other.paperId === removal.paperId && other.why === removal.why));
+
+/** A save that may have landed before its answer was lost: a 5xx, or no answer at all. A 4xx was refused. */
+const mayHaveLanded = (error: unknown): boolean => !(error instanceof ApiError) || error.status >= 500;
 
 /**
  * Saves `removed`, the whole list, as the revision after `expectedRevision`. A
- * save that fails reads the latest version again, which the query then holds;
- * where that version already lists the same papers, the save's answer was lost
- * and the change is saved.
+ * save that fails reads the latest version again, which the query then holds.
+ * Where the save may have landed, and that version has moved past
+ * `expectedRevision` to list the same removals, the save's answer was lost and
+ * the change is saved.
  */
 export async function saveApprovedRun(
   queryClient: QueryClient,
@@ -159,7 +163,7 @@ export async function saveApprovedRun(
   } catch (error) {
     const latest = await queryClient.fetchQuery({ ...approvedRunQuery(topicId, runId), staleTime: 0, retry: false }).catch(() => null);
     if (isStale(error)) return { ok: false, kind: "stale", latest };
-    if (latest && holds(latest, removed)) return { ok: true, run: latest };
+    if (mayHaveLanded(error) && latest && latest.revision > expectedRevision && sameRemovals(latest.removed, removed)) return { ok: true, run: latest };
     return { ok: false, kind: "failed", error };
   }
 }
