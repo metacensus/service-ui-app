@@ -30,7 +30,7 @@ const PrintedAt = ({ printed, name }: { printed: Printed; name: SourceCardProps[
 
 /** A sourced value's popover: the value, how it was obtained and where it was printed, then Open passage and Explain this. */
 export function SourceCard({ source, name, onOpenPassage, onExplain }: SourceCardProps) {
-  const [first] = source.printed;
+  const [first] = [...source.printed, ...source.rests];
   return (
     <div className="flex w-96 max-w-full flex-col gap-3 p-3 text-sm">
       <p className="flex flex-col gap-0.5">
@@ -47,16 +47,26 @@ export function SourceCard({ source, name, onOpenPassage, onExplain }: SourceCar
         </div>
         <div className="flex flex-col gap-1">
           <dt className="font-medium">Where it was printed</dt>
-          {first ? (
+          {source.printed.length > 0 ? (
             source.printed.map((printed) => (
               <dd key={printed.evidence.key}>
                 <PrintedAt printed={printed} name={name} />
               </dd>
             ))
           ) : (
-            <dd>No paper prints it: the runner computed it from the studies.</dd>
+            <dd>{source.rests.length > 0 ? "No paper prints it." : "No paper prints it: the runner computed it from the studies."}</dd>
           )}
         </div>
+        {source.rests.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <dt className="font-medium">What the value rests on</dt>
+            {source.rests.map((printed) => (
+              <dd key={printed.evidence.key}>
+                <PrintedAt printed={printed} name={name} />
+              </dd>
+            ))}
+          </div>
+        )}
       </dl>
       <div className="flex flex-wrap gap-2">
         {first && onOpenPassage && (

@@ -51,29 +51,29 @@ const result: Result = {
   schemaVersion: "v1",
   evidence: [
     { key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "A quoted passage." },
-    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "Table 2", at: "row 3, column 1", text: "12" },
+    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "2", at: "row 3, column 1", text: "12" },
   ],
   rows: [
     {
       entity: "group",
       key: "g1",
       parentKey: "",
-      cells: [{ field: "colour_id", values: [value({ kind: Value_Kind.Term, term: { vocabulary: "colours", id: "red", printed: "Red" } })], evidenceKeys: ["e1"] }],
+      cells: [{ field: "colour_id", values: [value({ kind: Value_Kind.Term, term: { vocabulary: "colours", id: "red", printed: "Red" } })], evidenceKeys: ["e1"], derivations: [] }],
     },
     {
       entity: "finding",
       key: "f1",
       parentKey: "g1",
       cells: [
-        { field: "size", values: [value({ kind: Value_Kind.Number, number: "12" })], evidenceKeys: ["e2"] },
-        { field: "ratio", values: [value({ kind: Value_Kind.Missing, missing: "not_reported" })], evidenceKeys: [] },
+        { field: "size", values: [value({ kind: Value_Kind.Number, number: "12" })], evidenceKeys: ["e2"], derivations: [] },
+        { field: "ratio", values: [value({ kind: Value_Kind.Missing, missing: "not_reported" })], evidenceKeys: [], derivations: [] },
       ],
     },
     {
       entity: "finding",
       key: "f2",
       parentKey: "g1",
-      cells: [{ field: "tags", values: [value({ kind: Value_Kind.Text, text: "x" }), value({ kind: Value_Kind.Flag, flag: true })], evidenceKeys: [] }],
+      cells: [{ field: "tags", values: [value({ kind: Value_Kind.Text, text: "x" }), value({ kind: Value_Kind.Flag, flag: true })], evidenceKeys: [], derivations: [] }],
     },
   ],
 };
@@ -92,12 +92,13 @@ describe("rowsOf", () => {
 
   it("cites each cell's evidence, and marks a cell without any as derived", () => {
     const [first] = rowsOf(result);
-    expect(first.provenance.colour_id).toEqual({
+    expect(first.provenance.colour_id).toMatchObject({
       type: "paper",
-      sources: [{ quote: "A quoted passage.", location: "Methods", page: 0 }],
+      sources: [{ key: "e1", kind: "Quote", quote: "A quoted passage.", location: "Methods", page: 0 }],
+      rules: [],
     });
-    expect(first.provenance.size.sources).toEqual([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
-    expect(first.provenance.ratio).toEqual({ type: "derived", sources: [], missing_reason: "not reported" });
+    expect(first.provenance.size.sources).toMatchObject([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
+    expect(first.provenance.ratio).toMatchObject({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
   });
 });
 

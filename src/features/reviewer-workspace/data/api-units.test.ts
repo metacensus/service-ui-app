@@ -5,6 +5,7 @@ import {
   type Result,
   type ReviewItem,
   type ReviewSet,
+  type Run,
   type Value,
 } from "@metacensus/library-api";
 import {
@@ -30,25 +31,25 @@ const result = (paperId: string, rows: Result["rows"], evidence: Result["evidenc
 const P1 = result(
   "P1",
   [
-    { entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"] }] },
+    { entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [] }] },
     {
       entity: "arm",
       key: "r2",
       parentKey: "",
       cells: [
-        { field: "dose", values: [text("5")], evidenceKeys: ["e1"] },
-        { field: "arm", values: [text("A")], evidenceKeys: ["e2"] },
+        { field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [] },
+        { field: "arm", values: [text("A")], evidenceKeys: ["e2"], derivations: [] },
       ],
     },
   ],
   [
     { key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" },
-    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "Table 2", at: "row 1", text: "q2" },
+    { key: "e2", kind: ResultEvidence_Kind.Table, ref: "2", at: "row 1", text: "q2" },
   ]
 );
 
 const P2 = result("P2", [
-  { entity: "arm", key: "s1", parentKey: "", cells: [{ field: "dose", values: [text("9")], evidenceKeys: [] }] },
+  { entity: "arm", key: "s1", parentKey: "", cells: [{ field: "dose", values: [text("9")], evidenceKeys: [], derivations: [] }] },
 ]);
 
 const item = (key: string, over: Partial<ReviewItem> = {}): ReviewItem => ({
@@ -110,7 +111,7 @@ describe("reviewIndexFromSets", () => {
         item("c", { covers: [{ rowKey: "p", field: "design" }] }),
       ]),
     ];
-    const p3 = result("P3", [{ entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [] }] }]);
+    const p3 = result("P3", [{ entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [], derivations: [] }] }]);
     const [paper] = reviewIndexFromSets("R", flagged, new Map([["P3", p3]])).papers;
     expect(paper.task_list.map((t) => [t.selected, t.mandatory])).toEqual([
       [true, true],
@@ -170,13 +171,13 @@ describe("reviewTasksFromSets", () => {
 
   it("keeps each row's paper and each piece of evidence as a source", () => {
     expect(doc.rows).toEqual({ "0": { document_id: "P1" }, "1": { document_id: "P1" } });
-    expect(doc.evidence.sources[1]).toEqual({ quote: "q2", location: "Table 2, row 1", page: 0 });
+    expect(doc.evidence.sources[1]).toEqual({ key: "e2", kind: "Table", quote: "q2", location: "Table 2, row 1", page: 0 });
   });
 });
 
 describe("a parent row's cell", () => {
   const P3 = result("P3", [
-    { entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [] }] },
+    { entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [], derivations: [] }] },
     { entity: "arm", key: "c1", parentKey: "p", cells: [] },
     { entity: "arm", key: "c2", parentKey: "p", cells: [] },
   ]);
@@ -190,5 +191,38 @@ describe("a parent row's cell", () => {
     ]);
     const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
     expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
+  });
+});
+
+describe("a cell's rules", () => {
+  // The cell cites nothing itself; a rule behind it used the passage.
+  const ruled = { field: "dose", values: [text("5")], evidenceKeys: [], derivations: [{ rule: "total_from_arms", version: "1", evidenceKeys: ["e1"] }] } as unknown as Result["rows"][number]["cells"][number];
+  const P4 = result("P4", [{ entity: "arm", key: "r1", parentKey: "", cells: [ruled] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" }]);
+  const sets = [set("P4", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] }), item("a", { kind: "atom", evidenceKeys: ["e1"] })])];
+
+  it("gives a question the passages of the cell's rules as its sources", () => {
+    const [task] = reviewTasksFromSets("P4", sets, P4).tasks;
+    expect(task.questions[0].values[0].sources).toEqual([0]);
+    expect(task.citations.map((c) => c.quote)).toEqual(["q1"]);
+  });
+
+  it("gives a value its rules, with the passages as the document's own sources, and whether the paper prints it", () => {
+    const run = { id: "R", frames: [{ version: "s1", entities: [{ name: "arm", fields: [{ name: "dose", mode: "stated" }] }] }] } as unknown as Run;
+    const doc = reviewTasksFromSets("P4", sets, { ...P4, schemaVersion: "s1" }, run);
+    const rules = doc.tasks[0].questions[0].values[0].rules!;
+    expect(rules.groups).toEqual([{ rowIndexes: [0], rules: [{ rule: "total_from_arms", version: "1", passages: [doc.evidence.sources[0]] }] }]);
+    expect(rules.withoutRules).toEqual([]);
+    expect(rules.stated).toBe(true);
+    expect(reviewTasksFromSets("P4", sets, P4).tasks[0].questions[0].values[0].rules!.stated).toBeUndefined();
+  });
+
+  it("leaves a value no cell names a rule for without rules", () => {
+    const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [], derivations: [] }] }], []);
+    expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
+  });
+
+  it("takes an uncovering item's members only from the cells that cite its evidence, not from cells whose rules used it", () => {
+    const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]])).papers[0].task_list;
+    expect(atom).toBeUndefined();
   });
 });

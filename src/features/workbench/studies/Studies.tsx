@@ -13,6 +13,7 @@ import { Button, Chip, Notice, StatusChip, type DataTableColumn } from "@metacen
 import { useSelf } from "@/hooks/useGetUserId";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { apiClient } from "@/lib/apiClient";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
@@ -130,7 +131,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
                 const how = obtained(view.run, cell.field, result?.schemaVersion);
-                const quotes = cell.evidenceKeys.flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
+                const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
                     <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>

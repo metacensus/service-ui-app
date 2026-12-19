@@ -17,8 +17,10 @@ import {
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
+import { placeOf } from "@/lib/evidencePlace";
 import { rowMatcher, termOf, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
-import type { Manifest, PaperMeta, ProvenanceEntry, ProvSource, Row, RunLabels } from "../types";
+import { isStated, rulesOf, type Passage, type Provenance } from "../model/valueRules";
+import type { Manifest, PaperMeta, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
 
 export type ReviewReader = Pick<Client, "listPapers">;
@@ -141,19 +143,21 @@ function valueOf(v: Value): unknown {
   }
 }
 
-const sourceOf = (e: ResultEvidence): ProvSource => ({
+const sourceOf = (e: ResultEvidence): Passage => ({
+  key: e.key,
+  kind: e.kind,
   quote: e.text,
-  location: [e.ref, e.at].filter(Boolean).join(", "),
+  location: placeOf(e),
   page: 0,
 });
 
-type Provenance = ProvenanceEntry & { missing_reason?: string };
-
 /**
  * One row per finding: a row without children, its ancestors' cells beneath
- * its own. A cell with evidence is the paper's; one without is derived.
+ * its own. A cell with evidence is the paper's; one without is derived. A cell
+ * carries the rules its result names, and whether the run's frame says the
+ * field is stated, so its rules confirm the value.
  */
-export function rowsOf(result: Result): Row[] {
+export function rowsOf(result: Result, run?: Run): Row[] {
   const byKey = new Map(result.rows.map((r) => [r.key, r]));
   const parents = new Set(result.rows.map((r) => r.parentKey).filter(Boolean));
   const evidence = new Map(result.evidence.map((e) => [e.key, e]));
@@ -172,14 +176,17 @@ export function rowsOf(result: Result): Row[] {
         for (const cell of row.cells) {
           const values = cell.values.map(valueOf);
           fields[cell.field] = values.length === 1 ? values[0] : values;
-          const sources = cell.evidenceKeys.flatMap((k) => {
+          const passageOf = (k: string) => {
             const e = evidence.get(k);
-            return e ? [sourceOf(e)] : [];
-          });
+            return e ? sourceOf(e) : undefined;
+          };
+          const sources = cell.evidenceKeys.flatMap((k) => passageOf(k) ?? []);
           const missing = cell.values.find((v) => v.kind === Value_Kind.Missing)?.missing;
           provenance[cell.field] = {
             type: cell.evidenceKeys.length > 0 ? "paper" : "derived",
             sources,
+            rules: rulesOf(cell, passageOf),
+            stated: isStated(run, result.schemaVersion, row.entity, cell.field),
             ...(missing && { missing_reason: missing.replaceAll("_", " ") }),
           };
         }

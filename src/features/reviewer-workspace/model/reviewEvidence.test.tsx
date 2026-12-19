@@ -6,7 +6,8 @@ import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
-import { paperState, placeSource, questionSubject, reviewEvidence, subjectQuestion, useReviewEvidence } from "./reviewEvidence";
+import { paperState, placeSource, questionSubject,
+  passageSubject, reviewEvidence, subjectQuestion, useReviewEvidence } from "./reviewEvidence";
 
 vi.mock("../data/api", () => ({ fetchManifest: vi.fn(async () => Promise.reject(new Error("manifest refused"))) }));
 
@@ -32,8 +33,6 @@ const doc = {
       source("supplement", { pdf: "pdfs/p9-supplement.pdf" }),
       source("no file", { pdf: undefined }),
     ],
-    reasoning: [],
-    derivation: [],
   },
 } as unknown as ReviewTasksDocument;
 
@@ -97,18 +96,31 @@ describe("reviewEvidence", () => {
 
   it("a Subject per question, linked to its places in the question's order", () => {
     const evidence = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
-    expect(evidence.subjects).toEqual([
+    const questions = (id: string) => id.startsWith("q-");
+    expect(evidence.subjects.filter((s) => questions(s.id))).toEqual([
       { id: "q-0", text: "12", label: "n_events" },
       { id: "q-1", text: "cohort", label: "design" },
       { id: "q-2", text: "No value in extraction", label: "arm" },
     ]);
-    expect(evidence.links).toEqual([
+    expect(evidence.links.filter((l) => questions(l.subject))).toEqual([
       { subject: "q-0", place: "src-1" },
       { subject: "q-0", place: "src-0" },
       { subject: "q-0", place: "src-4" },
       { subject: "q-1", place: "src-2" },
       { subject: "q-1", place: "src-5" },
     ]);
+  });
+
+  it("a Subject per cited source alone, for the passages a value's rules used", () => {
+    const evidence = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
+    expect(evidence.links.filter((l) => !l.subject.startsWith("q-"))).toEqual(
+      [1, 0, 4, 2, 5].map((i) => ({ subject: passageSubject(i), place: `src-${i}` })),
+    );
+    expect(evidence.subjects.find((s) => s.id === passageSubject(1))).toEqual({
+      id: "passage-1",
+      text: doc.evidence.sources[1].quote,
+      label: "passage",
+    });
   });
 
   it("subjects and places map back to their question and source", () => {

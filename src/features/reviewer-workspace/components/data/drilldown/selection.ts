@@ -1,3 +1,4 @@
+import type { Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import type {
   ProvSource,
   Row,
@@ -27,8 +28,10 @@ export function firstSourceFor(
   if (!selection) return null;
   const indexes =
     selection.kind === "row" ? [selection.rowIndex] : selection.rowIndexes;
+  // A value's own source, else the first passage of a rule behind it.
   for (const index of indexes) {
-    const source = rowsByIndex.get(index)?.provenance[selection.field]?.sources?.[0];
+    const provenance = rowsByIndex.get(index)?.provenance[selection.field] as Provenance | undefined;
+    const source = provenance?.sources?.[0] ?? provenance?.rules?.flatMap((rule) => rule.passages)[0];
     if (source) return source;
   }
   return null;
