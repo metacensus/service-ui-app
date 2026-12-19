@@ -1,6 +1,6 @@
 import { AnalysisMeasure_Kind, type Analysis, type AnalysisSpec } from "@metacensus/library-api";
 import { forestScale, type ForestEstimate, type ForestRow, type ForestScale } from "../result/ForestPlot";
-import { MEASURES, findingsOf, moreLine, resolve, valuesOf, type Values } from "../result/model";
+import { MEASURES, estimateName, estimatesWord, findingsOf, moreLine, resolve, valuesOf, type Values } from "../result/model";
 import { modelIn } from "../shelf/history";
 
 /** One result as a column of the comparison. */
@@ -23,6 +23,8 @@ export type Column = {
   pooled?: ForestEstimate;
   /** The studies it pooled, by paper. */
   studies: ReadonlyMap<string, ForestRow>;
+  /** The estimate the headline and plot are of, named, and how many there are, where the result holds several. */
+  headlineOf?: string;
   cells: Record<Cell, string>;
 };
 
@@ -53,6 +55,7 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
       .join(" · "),
     measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
+    headlineOf: pooled && estimates.length > 1 ? `${estimateName(side.revision?.plan, pooled)} · first of ${estimatesWord(estimates.length)}` : undefined,
     pooled: pooled ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
     studies: new Map(
       (pooled?.rows ?? []).map((row) => [
@@ -70,9 +73,9 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
     cells: {
       estimate: estimate ? [estimate.estimate, moreLine(estimates.length - 1)].filter(Boolean).join(" ") : "Not poolable",
       interval: estimate ? `${estimate.lower} to ${estimate.upper}` : "—",
-      iSquared: heterogeneity ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      k: k ?? "—",
-      model: model ?? "—",
+      iSquared: heterogeneity && estimates.length < 2 ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      k: estimates.length < 2 ? (k ?? "—") : "—",
+      model: estimates.length > 1 ? estimatesWord(estimates.length) : (model ?? "—"),
     },
   };
 }

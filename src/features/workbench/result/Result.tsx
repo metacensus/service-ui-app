@@ -21,7 +21,9 @@ import {
   estimateName,
   findingsOf,
   formatNumber,
+  keptByAll,
   leftOutOf,
+  narrativeAbout,
   modelOf,
   notPoolableOnly,
   reading,
@@ -41,6 +43,8 @@ export type ResultViewProps = {
   revision: AnalysisSpec | undefined;
   member: string;
   name: (paperId: string) => string;
+  /** Whether reading the revision's plan failed, as it has not while it loads. */
+  planUnread?: boolean;
   /** Draws each sourced value so it opens its source, when given. */
   source?: SourceSlot;
 };
@@ -158,24 +162,26 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
   }
 };
 
-/** The set-aside notice: for each not-poolable finding the studies each estimate left out and its reasons, claiming a study left out only of an estimate whose studies lack it. */
+/** The set-aside notice: for each not-poolable finding what each estimate left out, each paper with the reasons the plan gives for that estimate, and the papers it names that no estimate left out. Reasons the plan cannot place come from the finding. */
 const SetAside = ({ findings, view }: { findings: Findings; view: ResultViewProps }) => {
   const plan = view.revision?.plan;
-  const entries = findings.notPoolables.map((notPoolable) => ({
-    notPoolable,
-    omissions: leftOutOf(notPoolable, findings.estimates),
-  }));
-  if (entries.every(({ notPoolable, omissions }) => omissions.length === 0 && notPoolable.reasons.length === 0 && !notPoolable.unblock)) return null;
+  const entries = findings.notPoolables.map((notPoolable) => {
+    const omissions = leftOutOf(notPoolable, findings.estimates, plan);
+    const placed = omissions.length > 0 && omissions.every(({ papers }) => papers.every(({ reasons }) => reasons));
+    return { notPoolable, omissions, placed, kept: keptByAll(notPoolable, findings.estimates) };
+  });
+  if (entries.every(({ notPoolable, omissions, kept }) => omissions.length === 0 && kept.length === 0 && notPoolable.reasons.length === 0 && !notPoolable.unblock)) return null;
   return (
     <Notice tone="info" title="Set aside">
-      {entries.map(({ notPoolable, omissions }, i) => (
+      {entries.map(({ notPoolable, omissions, placed, kept }, i) => (
         <div key={i}>
-          {omissions.map(({ pooled, paperIds }) => (
+          {omissions.map(({ pooled, papers }) => (
             <p key={pooled.step}>
-              Left out of {estimateName(plan, pooled)}: {paperIds.map(view.name).join(", ")}.
+              Left out of {estimateName(plan, pooled)}: {papers.map(({ paperId, reasons }) => `${view.name(paperId)}${reasons ? ` (${reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")})` : ""}`).join(", ")}.
             </p>
           ))}
-          {notPoolable.reasons.length > 0 && <p>{notPoolable.reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")}</p>}
+          {kept.length > 0 && <p>Set aside, though no estimate shown left it out: {kept.map(view.name).join(", ")}.</p>}
+          {!placed && notPoolable.reasons.length > 0 && <p>{notPoolable.reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")}</p>}
           {notPoolable.unblock && <p>To pool them: {notPoolable.unblock}</p>}
         </div>
       ))}
@@ -187,15 +193,19 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   const values = valuesOf(analysis);
   const plan = view.revision?.plan;
   const findings = findingsOf(analysis.findings, plan);
-  const { pooled, estimates, notPoolables, narrative, cautions } = findings;
+  const { pooled, estimates, notPoolables, narrative, cautions, otherCautions } = findings;
   const [picked, setPicked] = useState<string>();
   const chosen = estimates.find((e) => e.pooled.step === picked) ?? estimates[0];
   const several = estimates.length > 1;
   // With several estimates the model and k are each estimate's own, said beside it.
   const title = [`Result ${view.number}`, !several && modelOf(plan, pooled?.step), !several && pooled && `k = ${pooled.rows.length}`, `rev ${analysis.specRevision}`, view.member].filter(Boolean);
   const tabs = tabsOf(findings, chosen?.pooled.step);
+  const about = narrative ? narrativeAbout(narrative, estimates) : [];
+  // With several estimates each caution names the estimate its finding is about.
   const warnings = [
-    ...cautions.map((caution) => CAUTIONS[caution]),
+    ...(several
+      ? [...estimates.flatMap((e) => e.cautions.map((caution) => `${estimateName(plan, e.pooled)}: ${CAUTIONS[caution]}`)), ...otherCautions.map((caution) => CAUTIONS[caution])]
+      : cautions.map((caution) => CAUTIONS[caution])),
     ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [PLAN_AFTER_EARLIER_RESULT] : []),
   ];
   return (
@@ -240,8 +250,12 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
       {notPoolables.length > 0 && !notPoolableOnly(findings) && <SetAside findings={findings} view={view} />}
       {narrative && (
         <Prose size="compact">
+          {several && about.length > 0 && <p className="font-medium">About {about.map((e) => estimateName(plan, e.pooled)).join(" and ")}</p>}
           <p>{narrated(narrative, values, view)}</p>
         </Prose>
+      )}
+      {view.planUnread && estimates.length > 0 && (
+        <Notice tone="info">The plan could not be read, so the model and the heterogeneity are not shown.</Notice>
       )}
       {warnings.length > 0 && (
         <Notice tone="alert" title="Cautions">
@@ -315,6 +329,7 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
       analysis={analysis}
       number={analysis ? shelf.analyses.indexOf(analysis) + 1 : 0}
       revision={revision.data}
+      planUnread={revision.isError}
       member={member ?? ""}
       name={(paperId) => titles.get(paperId) ?? paperId}
       source={source}

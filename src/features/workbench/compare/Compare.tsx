@@ -61,6 +61,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
           {columns.map((column) => (
             <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
               <p className="text-sm font-semibold">{column.title}</p>
+              {column.headlineOf && <p className="text-sm">{column.headlineOf}</p>}
               {column.headline ? (
                 <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
               ) : (

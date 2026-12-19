@@ -67,7 +67,12 @@ export const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
 };
 
 /** One pooled estimate with the heterogeneity of its own. */
-export type Estimate = { pooled: AnalysisPooledEstimate; heterogeneity?: AnalysisHeterogeneity };
+export type Estimate = {
+  pooled: AnalysisPooledEstimate;
+  heterogeneity?: AnalysisHeterogeneity;
+  /** The server's cautions on its pooled estimate and on its heterogeneity. */
+  cautions: AnalysisCaution_Kind[];
+};
 
 /** The analysis's findings, sorted by what the result draws from each. */
 export type Findings = {
@@ -85,32 +90,43 @@ export type Findings = {
   notPoolables: AnalysisNotPoolable[];
   /** The server's cautions across every finding, each once. */
   cautions: AnalysisCaution_Kind[];
+  /** The cautions of the findings no estimate owns: tables, the narrative, a heterogeneity no estimate claims. */
+  otherCautions: AnalysisCaution_Kind[];
 };
 
 /** The plan step a heterogeneity step reads, from its `pool` parameter. */
 const poolOf = (plan: readonly AnalysisStep[], { step }: AnalysisHeterogeneity) =>
   plan.find((s) => s.step === step)?.params.find((p) => p.name === "pool")?.value;
 
-/** The findings sorted. A heterogeneity belongs to the pool its step's `pool` parameter names, which `plan` holds; until the plan is read none is matched. A lone heterogeneity whose step names no pool belongs to a lone estimate. */
+/** The findings sorted. A heterogeneity belongs to the pool its step's `pool` parameter names, which `plan` holds; until the plan is read none is matched. A lone heterogeneity whose step names no pool, and is not another pool's step, belongs to a lone estimate. */
 export function findingsOf(findings: readonly AnalysisFinding[], plan?: readonly AnalysisStep[]): Findings {
   const of = (kind: AnalysisFinding_Kind) => findings.find((f) => f.kind === kind);
-  const pools = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.PooledEstimate && f.pooledEstimate ? [f.pooledEstimate] : []));
-  const spreads = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Heterogeneity && f.heterogeneity ? [f.heterogeneity] : []));
-  const lone = plan && pools.length === 1 && spreads.length === 1 && poolOf(plan, spreads[0]!) === undefined ? spreads[0] : undefined;
-  const estimates = pools.map((pooled) => ({
-    pooled,
-    heterogeneity: plan ? (spreads.find((h) => poolOf(plan, h) === pooled.step) ?? lone) : undefined,
-  }));
+  const pools = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.PooledEstimate && f.pooledEstimate ? [{ pooled: f.pooledEstimate, cautions: f.cautions }] : []));
+  const spreads = findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Heterogeneity && f.heterogeneity ? [{ heterogeneity: f.heterogeneity, cautions: f.cautions }] : []));
+  const lone = (() => {
+    const [pool, spread] = [pools[0]?.pooled, spreads[0]?.heterogeneity];
+    if (!plan || pools.length !== 1 || spreads.length !== 1 || !pool || !spread || poolOf(plan, spread) !== undefined) return undefined;
+    const at = plan.find((s) => s.step === spread.step);
+    return at?.call === "pool" && at.step !== pool.step ? undefined : spreads[0];
+  })();
+  const estimates: Estimate[] = pools.map(({ pooled, cautions }) => {
+    const spread = plan ? (spreads.find((h) => poolOf(plan, h.heterogeneity) === pooled.step) ?? lone) : undefined;
+    return { pooled, heterogeneity: spread?.heterogeneity, cautions: [...new Set([...cautions, ...(spread?.cautions ?? [])])] };
+  });
   const matched = new Set(estimates.flatMap((e) => (e.heterogeneity ? [e.heterogeneity] : [])));
+  const otherCautions = findings.flatMap((f) =>
+    f.kind === AnalysisFinding_Kind.PooledEstimate || (f.kind === AnalysisFinding_Kind.Heterogeneity && f.heterogeneity && matched.has(f.heterogeneity)) ? [] : f.cautions,
+  );
   return {
     estimates,
     pooled: estimates[0]?.pooled,
     heterogeneity: estimates[0]?.heterogeneity,
-    unmatched: plan ? spreads.filter((h) => !matched.has(h)) : [],
+    unmatched: plan ? spreads.flatMap(({ heterogeneity }) => (matched.has(heterogeneity) ? [] : [heterogeneity])) : [],
     tables: findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Table && f.table ? [f.table] : [])),
     narrative: of(AnalysisFinding_Kind.Narrative)?.narrative?.text,
     notPoolables: findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.NotPoolable && f.notPoolable ? [f.notPoolable] : [])),
     cautions: [...new Set(findings.flatMap((f) => f.cautions))],
+    otherCautions: [...new Set(otherCautions)],
   };
 }
 
@@ -158,13 +174,46 @@ export function modelOf(plan: readonly AnalysisStep[] | undefined, step: string 
 export const estimateName = (plan: readonly AnalysisStep[] | undefined, { step }: AnalysisPooledEstimate) =>
   [modelOf(plan, step), `step ${step}`].filter(Boolean).join(" · ");
 
-/** The papers a not-poolable finding names that an estimate left out, for each estimate that did. */
-export const leftOutOf = (notPoolable: AnalysisNotPoolable, estimates: readonly Estimate[]) =>
+/** A not-poolable reason as the library names it, "fewer_than_two_studies", written as the contract does. */
+const reasonNamed = (name: string) => {
+  const written = name.replace(/(^|_)([a-z])/g, (_, __, c: string) => c.toUpperCase());
+  return Object.values(AnalysisNotPoolable_Reason).find((reason) => reason === written);
+};
+
+/** The reasons the plan gives for a row left out of the pool at `pool`: each `not_poolable` step before it that marks the row of the effect sizes it reads. Undefined where the plan says none. */
+function reasonsFor(plan: readonly AnalysisStep[] | undefined, pool: string, rowId: string): AnalysisNotPoolable_Reason[] | undefined {
+  const at = plan?.findIndex((s) => s.step === pool) ?? -1;
+  if (!plan || at < 0) return undefined;
+  const param = (s: AnalysisStep, name: string) => s.params.find((p) => p.name === name)?.value ?? "";
+  const reasons = plan
+    .slice(0, at)
+    .filter((s) => s.call === "not_poolable" && param(s, "effect_sizes") === param(plan[at]!, "effect_sizes") && [ "", rowId ].includes(param(s, "row")))
+    .flatMap((s) => reasonNamed(param(s, "reason")) ?? []);
+  return reasons.length > 0 ? reasons : undefined;
+}
+
+/** What each estimate left out of the papers a not-poolable finding names, each paper with the reasons the plan gives for that estimate, where it gives them. */
+export const leftOutOf = (notPoolable: AnalysisNotPoolable, estimates: readonly Estimate[], plan?: readonly AnalysisStep[]) =>
   estimates.flatMap(({ pooled }) => {
     const kept = new Set(pooled.rows.map((row) => row.paperId));
-    const paperIds = [...new Set(notPoolable.studies.map((study) => study.paperId))].filter((id) => !kept.has(id));
-    return paperIds.length > 0 ? [{ pooled, paperIds }] : [];
+    const papers = [...new Set(notPoolable.studies.map((study) => study.paperId))]
+      .filter((id) => !kept.has(id))
+      .map((paperId) => ({ paperId, reasons: reasonsFor(plan, pooled.step, notPoolable.studies.find((s) => s.paperId === paperId)!.rowId) }));
+    return papers.length > 0 ? [{ pooled, papers }] : [];
   });
+
+/** The papers a not-poolable finding names that no estimate left out. */
+export const keptByAll = (notPoolable: AnalysisNotPoolable, estimates: readonly Estimate[]) =>
+  [...new Set(notPoolable.studies.map((study) => study.paperId))].filter((id) => estimates.every(({ pooled }) => pooled.rows.some((row) => row.paperId === id)));
+
+/** The estimates a narrative is about: those whose pool or heterogeneity step its references name. */
+export function narrativeAbout(text: string, estimates: readonly Estimate[]): Estimate[] {
+  const steps = new Set([...text.matchAll(/\{([^{}]+)\}/g)].map((m) => m[1]!.split("/")[0]));
+  return estimates.filter((e) => steps.has(e.pooled.step) || (e.heterogeneity && steps.has(e.heterogeneity.step)));
+}
+
+/** How a result of several estimates reads in the one place that has room for a word: "2 estimates". */
+export const estimatesWord = (n: number) => `${n} estimates`;
 
 /** The pooled estimate as its value line: "OR 1.80 (1.30–2.40)". */
 export const estimateLine = (pooled: AnalysisPooledEstimate, values: Values) =>
