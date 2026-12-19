@@ -10,7 +10,8 @@ import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { gateKeys, keysQuery } from "@/lib/secondKey";
 import { router } from "@/router";
-import { enrolSecondKey, secondKeyNotice } from "./page";
+import { badgesOn } from "@/test/badges";
+import { ENROL_SIGNATURES, enrolSecondKey, secondKeyNotice } from "./page";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/passkey")>()),
@@ -57,6 +58,10 @@ describe("enrolSecondKey", () => {
     expect(sign).toHaveBeenCalledWith(content, "metacensus.v1.Key");
     expect(apiClient.createKey).toHaveBeenCalledWith({ content, possession });
     expect(stages).toEqual(["create", "possession", "confirm"]);
+    // The possession and CreateKey are the two signatures; creating the passkey signs nothing.
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(apiClient.createKey).toHaveBeenCalledTimes(1);
+    expect(sign.mock.calls.length + vi.mocked(apiClient.createKey).mock.calls.length).toBe(ENROL_SIGNATURES);
     await expect(gateKeys("/second-key")).rejects.toMatchObject({ options: { to: "/dashboard" } });
   });
 
@@ -118,6 +123,7 @@ describe(routes.app.secondKey, () => {
     expect(html).toContain("Add a second key.");
     expect(html).toContain("Use your phone");
     expect(html).toContain("Add a key on another device");
+    expect(badgesOn(html, "Add a key on another device")).toBe(ENROL_SIGNATURES);
     expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
   });
 });

@@ -2,22 +2,24 @@
 
 import { MatchBadge } from "@metacensus/library-ui";
 import { PdfReader, type PdfAnchor } from "@metacensus/library-ui/pdf";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PdfFile } from "../data/pdfFile";
-import { usePdfFile } from "../hooks/usePdfFile";
+import { usePdfFile, type PaperPdf } from "../hooks/usePdfFile";
 import {
-  citedAnchor,
   citedPage,
   declaredResolution,
+  locateCited,
   pdfEvidence,
+  type Located,
 } from "../model/pdfEvidence";
 import type { ProvSource } from "../types";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
-  /** The PDF's URL, `undefined` while the caller is still finding it and "" where there is none. */
-  pdfUrl: string | undefined;
+  pdfUrl: PaperPdf;
   source: ProvSource | null;
+  /** Called with what looking for `source` in the file came to. */
+  onLocated?: (source: ProvSource | null, located: Located) => void;
 };
 
 type Tab = "pdf" | "source";
@@ -28,8 +30,9 @@ type Tab = "pdf" | "source";
 const EvidencePanel = ({
   pdfUrl,
   source,
+  onLocated,
 }: EvidencePanelProps) => {
-  const [tab, setTab] = useState<Tab>(pdfUrl === "" ? "source" : "pdf");
+  const [tab, setTab] = useState<Tab>(pdfUrl === "missing" ? "source" : "pdf");
   const pdf = usePdfFile(pdfUrl);
   // The reader opens at the cited page at once; the anchor, measured on the
   // file's own pages, follows and moves it to the passage. A measurement
@@ -38,6 +41,7 @@ const EvidencePanel = ({
     source: ProvSource | null;
     file: PdfFile;
     anchor: PdfAnchor | undefined;
+    located: Located;
   } | null>(null);
   const measured =
     typeof pdf !== "string" &&
@@ -51,16 +55,24 @@ const EvidencePanel = ({
   const isPageOnly = declaredResolution(source) === "page";
   const pdfHighlightPage = citedPage(source) ?? null;
 
+  const report = useRef(onLocated);
+  report.current = onLocated;
   useEffect(() => {
-    let alive = true;
+    if (pdf === "missing") report.current?.(source, { how: "nopdf" });
+    if (pdf === "failed") report.current?.(source, { how: "unread" });
     if (typeof pdf === "string") return;
-    void citedAnchor(source, pdf).then(
-      (a) => alive && setMeasurement({ source, file: pdf, anchor: a })
+    const abort = new AbortController();
+    locateCited(source, pdf, abort.signal).then(
+      (located) => {
+        if (abort.signal.aborted) return;
+        setMeasurement({ source, file: pdf, anchor: located.how === "marked" ? located.anchor : undefined, located });
+        report.current?.(source, located);
+      },
+      () => undefined,
     );
-    return () => {
-      alive = false;
-    };
+    return () => abort.abort();
   }, [pdf, source]);
+  const located = measured ? measurement.located : undefined;
 
   return (
     <div className="flex h-full flex-col rounded-lg border bg-white shadow-sm">
@@ -91,7 +103,7 @@ const EvidencePanel = ({
           ) : source?.page ? (
             <span>page {source.page}</span>
           ) : null}
-          {evidence && (
+          {evidence && located?.how !== "several" && located?.how !== "unsearched" && located?.how !== "unread" && (
             <MatchBadge
               resolution={
                 measured ? evidence.resolution : declaredResolution(source)

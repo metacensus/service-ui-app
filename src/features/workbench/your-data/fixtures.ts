@@ -66,7 +66,7 @@ export const yourDataFixture = (names: Roles = CLAUSE_FIELDS, counts: string[] =
       return {
         ...row,
         cells: ROLES.flatMap((role, at) =>
-          held[at] === undefined ? [] : [{ field: names[role], values: [term(vocabulary(role), held[at]!)], evidenceKeys: [] }],
+          held[at] === undefined ? [] : [{ field: names[role], values: [term(vocabulary(role), held[at]!)], evidenceKeys: [], derivations: [] }],
         ),
       };
     }),

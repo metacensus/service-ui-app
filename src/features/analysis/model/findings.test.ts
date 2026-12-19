@@ -101,7 +101,7 @@ describe("effects", () => {
     entity,
     key,
     parentKey: "",
-    cells: cells.map(([field, values]) => ({ field, values, evidenceKeys: [] })),
+    cells: cells.map(([field, values]) => ({ field, values, evidenceKeys: [], derivations: [] })),
   });
 
   it("draws agreed effects and says why each other paper or row is left out", () => {

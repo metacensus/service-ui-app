@@ -167,7 +167,7 @@ function ProposeScreening({
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button badges={["user-signature"]} type="submit" disabled={!description.trim()} {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the screening" })}>
+          <Button type="submit" disabled={!description.trim()} {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the screening" })}>
             Propose
           </Button>
         </div>

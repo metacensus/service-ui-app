@@ -30,6 +30,25 @@ describe("the source popover", () => {
   });
 });
 
+describe("a value that only rests on passages", () => {
+  const rest = sourceOf("s0/estimate/p1", context)!.printed[0]!;
+  const rests = { label: "Odds ratio", value: "1.80", how: "Rebuilt by step s0", printed: [], rests: [rest], sought: ["1.80"] };
+  const html = (source: Parameters<typeof SourceCard>[0]["source"]) => renderToStaticMarkup(<SourceCard source={source} name={name} onOpenPassage={vi.fn()} onExplain={vi.fn()} />);
+
+  it("says no paper prints it, draws what it rests on, and still opens the first passage", () => {
+    const out = html(rests);
+    expect(out).toContain("No paper prints it.");
+    expect(out).not.toContain("the runner computed it");
+    expect(out).toContain("What the value rests on");
+    expect(out).toContain(PASSAGE);
+    expect(out).toContain("Open passage");
+  });
+
+  it("says the runner computed a value with neither", () => {
+    expect(html({ ...rests, rests: [], sought: [] })).toContain("No paper prints it: the runner computed it from the studies.");
+  });
+});
+
 describe("the result's sourced values", () => {
   const sourced = renderToStaticMarkup(
     <ResultView

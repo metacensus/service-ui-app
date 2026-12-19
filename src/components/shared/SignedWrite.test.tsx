@@ -1,4 +1,5 @@
 import { ApiError, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import { Button } from "@metacensus/library-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,7 +14,11 @@ import { markSigned, recordSigned, setSigningPhase, signatureMade, startFlight, 
 import { HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
-import { askingLine, isChoice, KeyStatus, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
+import { importAsks } from "@/features/papers/import/data/hits";
+import { paperAsks } from "@/features/papers/data/papers";
+import { topicAsks } from "@/features/topics/data/createTopic";
+import { badgesOn } from "@/test/badges";
+import { askingLine, badgesOf, isChoice, KeyStatus, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
 
 /** Renders `node` once the device's signing has been read as `canSign`, or while it is still loading. */
 function renderOn(canSign: boolean | undefined, node: ReactNode): string {
@@ -253,6 +258,70 @@ describe("signed write controls", () => {
     expect(submitDisabled(renderOn(false, control))).toBe(true);
     expect(submitDisabled(renderOn(true, control))).toBe(false);
     expect(submitDisabled(renderOn(undefined, control))).toBe(false);
+  });
+});
+
+describe("a signing button's badges", () => {
+  const noop = () => {};
+  it.each([
+    ["Create topic", 2, <CreateTopicDialog open onClose={noop} />],
+    ["Propose", 1, <ProposeStatementDialog open onClose={noop} topicId="t" topicName="T" />],
+    ["Propose question", 1, <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
+    [
+      "Cast vote",
+      1,
+      <VoteDialog
+        open
+        onClose={noop}
+        topicId="t"
+        statement={{ id: "p", content: { description: "S" } } as Prop}
+        userId="u"
+        mine={{ content: { position: Vote_Position.For, explanation: "" } } as VoteSigned}
+      />,
+    ],
+  ])("%s shows %i user signature badge(s), with the key and without it", (label, count, control) => {
+    expect(badgesOn(renderOn(true, control), label)).toBe(count);
+    expect(badgesOn(renderOn(false, control), label)).toBe(count);
+  });
+
+  it("is one user signature for each prompt a press asks, and one for a press with no list", () => {
+    expect(signsProps(true, undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
+    expect(signsProps(false, undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
+    expect(signsProps(true).badges).toEqual(["user-signature"]);
+    expect(badgesOf(2)).toHaveLength(2);
+  });
+
+  it("shows one badge for equal prompts, and leaves their number to the line beside the button", () => {
+    expect(badgesOf({ count: 5, each: "paper" })).toHaveLength(1);
+    expect(badgesOf(importAsks(5))).toHaveLength(1);
+    expect(badgesOf(importAsks(1))).toHaveLength(1);
+    expect(askingLine(importAsks(5), 0)).toContain("5 times");
+  });
+
+  it("counts what is left to sign after a partial failure, as the line beside the button does", () => {
+    // Create topic: the topic and its question, then only the question once a retry holds the topic.
+    expect(badgesOf(topicAsks())).toHaveLength(2);
+    expect(badgesOf(topicAsks("topic:1"))).toHaveLength(1);
+    // Add paper: the paper and its PDF, one without a PDF, and the PDF alone once the paper is in.
+    expect(badgesOf(paperAsks(true, false))).toHaveLength(2);
+    expect(badgesOf(paperAsks(false, false))).toHaveLength(1);
+    expect(badgesOf(paperAsks(true, true))).toHaveLength(1);
+    expect(badgesOf(paperAsks(false, true))).toHaveLength(1);
+  });
+
+  it("says in the description how many times a press of equal prompts signs, over its one badge", () => {
+    expect(signsProps(true, undefined, { asks: importAsks(5) }).badgesLabel).toBe("Signs 5 times with your passkey");
+    const html = renderToStaticMarkup(<Button {...signsProps(true, undefined, { asks: importAsks(5) })}>Add 5 selected</Button>);
+    expect(html).toContain("Signs 5 times with your passkey");
+    expect(badgesOn(html, "Add 5 selected")).toBe(1);
+    expect(renderToStaticMarkup(<Button {...signsProps(true)}>Go</Button>)).toContain("Signs with your passkey");
+    expect(signsProps(true, undefined, { asks: importAsks(1) }).badgesLabel).toBeUndefined();
+    expect(signsProps(false, undefined, { asks: importAsks(5) }).badgesLabel).toBe(passkeyReasons.unset);
+  });
+
+  it("says what the key-less button waits for in its description, over what its badges say", () => {
+    expect(signsProps(false).badgesLabel).toBe(passkeyReasons.unset);
+    expect(signsProps(true).badgesLabel).toBeUndefined();
   });
 });
 

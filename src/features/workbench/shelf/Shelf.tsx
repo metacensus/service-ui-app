@@ -18,7 +18,7 @@ export type ShelfTab = {
   id: string;
   /** "Result 2". */
   title: string;
-  /** The pooling step's model, once its revision is read. */
+  /** The pooling step's model, once its revision is read, where the result holds one estimate. */
   model: string | undefined;
   value: string;
   /** "+1 more", where the result holds estimates beyond the one it reads as. */
@@ -28,16 +28,17 @@ export type ShelfTab = {
   comparable: boolean;
 };
 
-/** One tab per analysis of the exploration, numbered oldest first, each naming its model once its revision is read. */
+/** One tab per analysis of the exploration, numbered oldest first, each naming its model once its revision is read, where it holds one estimate. */
 export const shelfTabs = (analyses: readonly Analysis[], revision: (analysis: Analysis) => AnalysisSpec | undefined = () => undefined): ShelfTab[] =>
   analyses.map((analysis, i) => {
+    const findings = findingsOf(analysis.findings);
     return {
       id: analysis.id,
       title: `Result ${i + 1}`,
-      model: modelIn({ analysis, revision: revision(analysis) }),
+      model: findings.estimates.length > 1 ? undefined : modelIn({ analysis, revision: revision(analysis) }),
       ...valueParts(analysis),
       running: isRunning(analysis),
-      notPoolable: notPoolableOnly(findingsOf(analysis.findings)),
+      notPoolable: notPoolableOnly(findings),
       comparable: comparable(analysis),
     };
   });
@@ -105,8 +106,8 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
         {tabs.length === 0 ? (
           <p className="text-sm">Each result you run sits here.</p>
         ) : (
-          <div className="flex items-end gap-4 border-b border-(--mc-hairline)">
-            <div className="relative min-w-0 flex-1" onMouseLeave={() => setNear(undefined)}>
+          <div className="flex flex-wrap items-end gap-4 border-b border-(--mc-hairline)">
+            <div className="relative min-w-56 flex-1" onMouseLeave={() => setNear(undefined)}>
               <div role="tablist" aria-label="Results" className="flex flex-wrap gap-1">
                 {tabs.map((t) => tab(t.id, t.title, t.value, t))}
                 {draft !== undefined && tab(DRAFT, "Draft", `rev ${draft} · not run`)}

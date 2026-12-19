@@ -18,7 +18,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authorsLine, identifiersLine } from "../../model/publication";
-import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
+import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importAsks, importRun } from "../data/hits";
 import {
   dateClause,
   type Field as TermField,
@@ -160,6 +160,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
       if (added > 0) onSuccess?.();
     }
   };
+
+  const asks = importAsks(selected.length);
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -324,8 +326,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             <div className={signRow}>
               <div>
                 <Button
-                  badges={["user-signature"]}
-                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper" })}
+                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper", asks })}
                   disabled={selected.length === 0}
                 >
                   {selected.length > 0
@@ -337,7 +338,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
                 signing={progress ? `paper ${progress.done + 1} of ${progress.of}` : "the papers"}
                 pending={importing}
                 error={progress?.choice}
-                asks={selected.length > 1 ? { count: selected.length, each: "paper" } : undefined}
+                asks={asks}
                 choice={`Not signed. ${progress?.added ?? 0} added, and the rest stay selected.`}
               />
             </div>
