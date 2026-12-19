@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { Popover } from "@metacensus/library-ui";
 
 export type LabelledValueProps = {
+  /** The wrapper's id, for a control another section points to. */
   id?: string;
   /** The control's name, above its value. */
   label: string;

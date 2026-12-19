@@ -101,6 +101,7 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
   );
 };
 
+/** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
 
 /** The member's half of the plan: the run and the rows its selection keeps,

@@ -115,12 +115,13 @@ test("Run stays unavailable, and asks for studies, while the spec names none", a
 test.describe("while counts are not set", () => {
   /** Opens the studies' exploration, which sets no counts, and confirms its studies. */
   const withoutCounts = async (page: Page, fixture = studiesFixture()) => {
-    await open(page, createFake({ fixture }), STUDIES);
+    const fake = createFake({ fixture });
+    await open(page, fake, STUDIES);
     const canvas = page.getByRole("region", { name: "Canvas" });
     await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
     await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
     await expect(canvas.getByText(NO_COUNTS)).toBeVisible();
-    return canvas;
+    return { fake, canvas };
   };
 
   /** Presses Go to Counts by keyboard, and opens the Counts control it focuses. */
@@ -133,7 +134,7 @@ test.describe("while counts are not set", () => {
   };
 
   test("Run says why, and Go to Counts takes focus to the Counts control, which Enter opens", async ({ page }) => {
-    const canvas = await withoutCounts(page);
+    const { canvas } = await withoutCounts(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
     await goToCounts(page, canvas);
   });
@@ -141,9 +142,18 @@ test.describe("while counts are not set", () => {
   test("Go to Counts first shows the plan a finished result folds", async ({ page }) => {
     const fixture = studiesFixture();
     const analyses = new FixtureBuilder().spec(STUDIES).analysis("a1", STUDIES, "Complete").build().analyses;
-    const canvas = await withoutCounts(page, { ...fixture, analyses });
+    const { canvas } = await withoutCounts(page, { ...fixture, analyses });
     await expect(canvas.getByRole("heading", { name: "Your data" })).toHaveCount(0);
     await goToCounts(page, canvas);
+  });
+
+  test("Go to Counts leaves the plan to fold once a running result finishes", async ({ page }) => {
+    const fixture = studiesFixture();
+    const analyses = new FixtureBuilder().spec(STUDIES).analysis("a1", STUDIES, "Running").build().analyses;
+    const { fake, canvas } = await withoutCounts(page, { ...fixture, analyses });
+    await goToCounts(page, canvas);
+    fake.finish("Complete");
+    await expect(canvas.getByRole("heading", { name: "Your data" })).toHaveCount(0);
   });
 });
 

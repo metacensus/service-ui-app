@@ -64,7 +64,7 @@ const Canvas = ({
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
   // Your data is not mounted while the plan is folded, so it is shown before its Counts trigger takes focus.
   const goToCounts = () => {
-    flushSync(() => setPlanShownFor(shelf.selected?.id));
+    if (folded) flushSync(() => setPlanShownFor(shelf.selected?.id));
     document.getElementById(COUNTS_CONTROL)?.querySelector("button")?.focus();
   };
   const source = useSources({ topicId, runId: view?.content.selection?.runId, schemaVersion: latest?.selection?.schemaVersion }, chat);
