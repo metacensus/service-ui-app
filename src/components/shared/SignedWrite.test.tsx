@@ -1,4 +1,4 @@
-import { ApiError, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, Vote_Position, type VoteSigned } from "@metacensus/library-api";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -244,9 +244,9 @@ describe("signed write controls", () => {
         open
         onClose={noop}
         topicId="t"
-        statement={{ id: "p", description: "S" } as Prop}
+        statement={{ id: "p", content: { description: "S" } } as Prop}
         userId="u"
-        mine={{ position: Vote_Position.For, explanation: "" } as VoteRecord}
+        mine={{ content: { position: Vote_Position.For, explanation: "" } } as VoteSigned}
       />,
     ],
   ])("%s is disabled only on a device that can't sign", (_, control) => {

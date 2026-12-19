@@ -1,17 +1,22 @@
 import AsyncSection from "@/components/shared/AsyncSection";
+import { RecordMark } from "@/features/protection";
 import { useVotes } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { PropRecord } from "@metacensus/library-api";
+import type { PropSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
+import type { Prop } from "../../../../types/Prop";
 import { dashboardStatements } from "../model";
 import VoteMeters from "./VoteMeters";
 
-const Statement = ({ topicId, statement }: { topicId: string; statement: PropRecord }) => {
+const Statement = ({ topicId, statement }: { topicId: string; statement: Prop }) => {
   const votesQuery = useVotes(topicId, statement.id);
   return (
     <li className="flex flex-col gap-2">
-      <p className="text-sm leading-snug">{statement.description}</p>
+      <p className="text-sm leading-snug">
+        {statement.content.description}
+        <RecordMark record={statement} signerId={statement.authorId} />
+      </p>
       <AsyncSection
         query={votesQuery}
         isEmpty={() => false}
@@ -27,7 +32,7 @@ const Statement = ({ topicId, statement }: { topicId: string; statement: PropRec
 
 type StatementsProps = {
   topicId: string;
-  propsQuery: UseQueryResult<PropRecord[], Error>;
+  propsQuery: UseQueryResult<PropSigned[], Error>;
 };
 
 /** The first of the topic's statements, each with how its votes split. */

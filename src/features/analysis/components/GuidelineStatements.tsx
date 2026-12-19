@@ -1,4 +1,4 @@
-import type { Methodology, MethodologyOption, PropRecord, Question, VoteRecord } from "@metacensus/library-api";
+import type { Methodology, MethodologyOption, Question, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -38,6 +38,7 @@ import {
 import { isRefusal, refusal } from "../model/refusal";
 import { gradeOptions } from "../model/review";
 import { personName, type Person } from "./shared";
+import type { Prop } from "../../../../types/Prop";
 
 type Props = {
   topicId: string;
@@ -71,7 +72,7 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
             questions={questions}
             people={people}
             methodologyOf={methodologyOf}
-            votes={votes.data?.filter((vote) => vote.propId === statement.id)}
+            votes={votes.data?.filter((vote) => vote.content?.propId === statement.id)}
             votesFailed={votes.isError}
             userId={userId}
             member={member}
@@ -85,11 +86,11 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
 
 type CardProps = {
   topicId: string;
-  statement: PropRecord;
+  statement: Prop;
   questions: readonly Question[];
   people: readonly Person[];
   methodologyOf: (methodologyId: string) => Methodology | undefined;
-  votes: readonly VoteRecord[] | undefined;
+  votes: readonly VoteSigned[] | undefined;
   votesFailed: boolean;
   userId: string | undefined;
   member: boolean;
@@ -97,17 +98,17 @@ type CardProps = {
 
 const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
-  const guideline = statement.guideline ?? blankGuideline;
+  const guideline = statement.content.guideline ?? blankGuideline;
   const rests = guideline.questionIds.map((id) => ({ id, question: questions.find((q) => q.id === id) }));
   const methodology = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = methodology ? scalesOf(methodology) : noScales;
-  const mine = findVoteForUser(votes ? [...votes] : undefined, userId);
+  const mine = findVoteForUser(votes, userId);
 
   return (
     <>
       <Card
         level={3}
-        title={statement.description}
+        title={statement.content.description}
         meta={statement.recorded && `Proposed ${formatDate(statement.recorded)}`}
         tags={
           <>

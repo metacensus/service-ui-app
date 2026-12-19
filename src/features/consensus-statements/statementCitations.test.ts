@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { Vote_Position, type Vote, type VoteSigned } from "@metacensus/library-api";
 import {
   citationsFromVotes,
   excerptForCitation,
@@ -7,15 +7,10 @@ import {
 } from "./statementCitations";
 
 const vote = (
-  citations: VoteRecord["citations"],
+  citations: Vote["citations"],
   position = Vote_Position.Against
-): VoteRecord => ({
-  position,
-  explanation: "obj",
-  topicId: "topic:1",
-  userId: "1",
-  propId: "1",
-  citations,
+): VoteSigned => ({
+  content: { position, explanation: "obj", topicId: "topic:1", userId: "1", propId: "1", citations },
 });
 
 describe("parseStatementCitation", () => {
