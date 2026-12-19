@@ -6,10 +6,12 @@ import {
   ApiError,
   Client,
   UnsignedClient,
+  type AnalysisStep,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { SPEC, studiesFixture } from "../studies/fixtures";
 import { createFake, type FakeOptions } from "./fake";
+import * as fixtures from "./fixtures";
 import { FixtureBuilder, TOPIC } from "./fixtures";
 import { previewOf } from "./preview";
 import { fakeFetch } from "./serve";
@@ -175,5 +177,22 @@ describe("the Run routes", () => {
   it("answers 501 unimplemented when unavailable", async () => {
     const error = await failure(client({ unavailable: true }).listRuns({ topicId: TOPIC }));
     expect([error.status, error.failure?.code]).toEqual([501, "unimplemented"]);
+  });
+});
+
+describe("the fixtures' plans", () => {
+  const plans = Object.entries(fixtures).filter((entry): entry is [string, AnalysisStep[]] => entry[0].endsWith("_PLAN"));
+  const param = (s: AnalysisStep, name: string) => s.params.find((p) => p.name === name)?.value;
+
+  it("are ones the stats library accepts: each step read comes before its reader, and no not_poolable follows a pool of the effect sizes it marks", () => {
+    expect(plans.map(([name]) => name)).toEqual(["TWO_ESTIMATES_PLAN", "LEFT_OUT_PLAN", "LEFT_OUT_TWICE_PLAN"]);
+    for (const [name, plan] of plans) {
+      const steps = plan.map((s) => s.step);
+      plan.forEach((s, i) => {
+        for (const { value } of s.params.filter((p) => steps.includes(p.value))) expect(steps.indexOf(value), `${name}: ${s.step} reads ${value}`).toBeLessThan(i);
+        const pooled = plan.slice(0, i).some((p) => p.call === "pool" && param(p, "effect_sizes") === param(s, "effect_sizes"));
+        expect(s.call === "not_poolable" && pooled, `${name}: ${s.step} marks effect sizes already pooled`).toBe(false);
+      });
+    }
   });
 });
