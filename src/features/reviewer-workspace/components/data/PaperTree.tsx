@@ -298,7 +298,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selectedKey={selectedKeyText}
         onSelect={(next) => select(next)}
       />
-      {(resultsListQuery.isError || rowsQuery.isError) && (
+      {((resultsListQuery.isError && !resultsListQuery.data) || (rowsQuery.isError && !rowsQuery.data)) && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load rows for the selected paper.
         </div>
