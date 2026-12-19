@@ -4,10 +4,11 @@ import { ApiError, type Analysis, type AnalysisSpec, type AnalysisSpec_Change } 
 import type { AgentReply } from "../chat/seam";
 import type { ChatThread } from "../chat/thread";
 import type { Sandbox } from "../entry/model";
+import { heldOf } from "../run/model";
 import { runFailure, startRun } from "../run/RunButton";
 import type { Proposed } from "../shell/section";
 import { changesOf } from "../spec/changes";
-import { contentOf, type SpecContent, type SpecPatch } from "../spec/model";
+import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "../spec/model";
 import { specQuery, type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
@@ -122,8 +123,8 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
   };
 
   const block = (reply: Proposal, index: number) => {
-    const stepsAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? (picked(base, reply.patch, ticked).plan?.length ?? 0) : 0);
-    const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, stepsAfter(ticked));
+    const heldAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
+    const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
     const done = acted.get(index);
     const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
     return (
@@ -148,7 +149,7 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
               count: ticked.length,
               previous,
               revision,
-              note: note ?? (changesModel(ticked) && stepsAfter(ticked) > 0 ? CONFIRM_THEN_RUN : undefined),
+              note: note ?? (changesModel(ticked) && heldAfter(ticked).length === 0 ? CONFIRM_THEN_RUN : undefined),
             }),
             runs(ticked),
           )

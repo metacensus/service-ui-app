@@ -95,7 +95,7 @@ test("confirming a revision another write has passed rereads and says so", async
 });
 
 test.describe("a revision the server serves uncounted", () => {
-  const KEPT = "4 rows match these filters. The run decides which studies it pools.";
+  const KEPT = "4 rows match these filters.";
 
   test("counts the rows its filters keep and lists the studies the spec names", async ({ page }) => {
     const { studies } = await open(page, { fixture: uncountedFixture(), uncounted: true });

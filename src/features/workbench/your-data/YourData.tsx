@@ -98,6 +98,9 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
   );
 };
 
+/** The id of Your data's Counts control, which Run's Go to Counts focuses. */
+export const COUNTS_CONTROL = "wb-counts";
+
 /** The member's half of the plan: the run and the rows its selection keeps,
  *  each clause a labelled value that opens the field's values. A clause not
  *  yet set opens a field step first. A control a proposal changes shows the
@@ -206,6 +209,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           </div>
         </LabelledValue>
         <LabelledValue
+          id={COUNTS_CONTROL}
           label="Counts"
           value={countsText(selection?.counts)}
           proposed={mark(AnalysisSpec_Part.Counts, "", countsText(was?.counts))}

@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { inView } from "../shelf/useShelf";
 import { shelfTabs, ShelfView } from "../shelf/Shelf";
+import { NO_STUDY } from "../studies/model";
 import { RunBlockView, RunEnded } from "./RunBlock";
-import { runFailure, RunButtonView } from "./RunButton";
+import { runFailure, RunButtonView, type RunButtonViewProps } from "./RunButton";
 
 const [complete, failed, running] = new FixtureBuilder()
   .spec("s", { revision: 2 })
@@ -55,25 +56,55 @@ describe("the run block", () => {
 });
 
 describe("Run", () => {
+  const view = (over: Partial<RunButtonViewProps> = {}) =>
+    renderToStaticMarkup(<RunButtonView sandbox="python" held={[]} starting={false} error={undefined} onRun={vi.fn()} onGoToCounts={vi.fn()} {...over} />);
+  const disabled = /<button[^>]*disabled[^>]*>Run<\/button>/;
+
   it("waits for a sandbox before it can run", () => {
-    const html = renderToStaticMarkup(<RunButtonView sandbox={undefined} steps={1} starting={false} error={undefined} onRun={vi.fn()} />);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
+    const html = view({ sandbox: undefined });
+    expect(html).toMatch(disabled);
     expect(html).toContain("Choose a sandbox");
   });
 
   it("is unavailable, and says why, while the plan has no steps", () => {
-    const html = renderToStaticMarkup(<RunButtonView sandbox="python" steps={0} starting={false} error={undefined} onRun={vi.fn()} />);
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>Run<\/button>/);
+    const html = view({ held: ["steps"] });
+    expect(html).toMatch(disabled);
     expect(html).toContain("The plan has no steps yet");
-    const ready = renderToStaticMarkup(<RunButtonView sandbox="python" steps={1} starting={false} error={undefined} onRun={vi.fn()} />);
+    const ready = view();
     expect(ready).not.toMatch(/<button[^>]*disabled/);
     expect(ready).not.toContain("no steps");
+  });
+
+  it("is unavailable, and says how to name one, while no study remains", () => {
+    expect(view({ held: ["studies"] })).toMatch(disabled);
+    expect(view({ held: ["studies"] })).toContain(NO_STUDY);
+    expect(view({ held: ["left out"] })).toMatch(disabled);
+    expect(view({ held: ["left out"] })).toContain("Every study the spec names is left out. Put one back above, or ask the agent to propose others.");
+  });
+
+  it("is unavailable while counts are not set, and points to Counts", () => {
+    const html = view({ held: ["counts"] });
+    expect(html).toMatch(disabled);
+    expect(html).toContain("Counts are not set, and the run pools from counts. Choose the events and the total under Your data.");
+    expect(html).toContain("Go to Counts");
+    expect(view()).not.toContain("Go to Counts");
+  });
+
+  it("says every reason at once, one line each", () => {
+    const html = view({ held: ["steps", "studies", "counts"] });
+    expect(html.match(/<p /g)).toHaveLength(3);
   });
 
   it("asks for the studies to be confirmed again when the revision is no longer confirmed", () => {
     const unconfirmed = new ApiError("POST", "/api/topic/t1/analysis", 409, JSON.stringify({ error: "No member has confirmed this revision.", code: "unconfirmed" }));
     expect(runFailure(unconfirmed)).toBe("This revision is no longer confirmed. Confirm the studies again to run them.");
     expect(runFailure(new ApiError("POST", "/api/topic/t1/analysis", 500, "{}"))).toBe("The run could not start. Try again.");
+  });
+
+  it("says why the revision is invalid, as the refusal does", () => {
+    const invalid = (error: string) => new ApiError("POST", "/api/topic/t1/analysis", 400, JSON.stringify({ error, code: "analysis_invalid" }));
+    expect(runFailure(invalid("the revision's plan has no steps"))).toBe("The run could not start: the revision's plan has no steps.");
+    expect(runFailure(invalid(""))).toBe("The run could not start. Try again.");
   });
 });
 

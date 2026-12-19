@@ -24,6 +24,7 @@ import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
+  NO_STUDY,
   agentChoices,
   estimateText,
   leaveOut,
@@ -47,7 +48,7 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
       ? every
         ? "Every study is left out by its count."
         : "No row matches these filters. Change them under Your data to keep some."
-      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters. The run decides which studies it pools.`;
+      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
 const UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
@@ -199,7 +200,7 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
 );
 
 /** The list and its confirmation, from what has been read. With no `inclusion`
- *  the count is the rows the filters keep, and the run decides the studies. */
+ *  the count is the rows the filters keep. */
 export function StudiesView(view: StudiesViewProps) {
   const { inclusion, rows, name, confirmation, folded, choices } = view;
   const poolable = view.notPoolable.length === 0;
@@ -371,7 +372,7 @@ export function StudiesView(view: StudiesViewProps) {
             rowLabel={(row) => name(row.paperId)}
             detail={(row) => <Band row={row} view={view} />}
             defaultExpanded={view.defaultExpanded}
-            empty={inclusion ? "No study is in the selection." : "The spec names no study yet; the run picks them from these rows."}
+            empty={inclusion ? "No study is in the selection." : NO_STUDY}
             action={(row) =>
               row.state === "used" ? (
                 <Button
@@ -401,11 +402,7 @@ export function StudiesView(view: StudiesViewProps) {
               <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
                 {inclusion ? `Confirm ${plural(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
               </Button>
-              <p className="text-sm">
-                {inclusion
-                  ? `You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`
-                  : `You agree these rows are the run's inputs; the run decides which studies it pools. ${plural(choices, "agent choice", "agent choices")} inside.`}
-              </p>
+              <p className="text-sm">{`You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`}</p>
               {unclear.length > 0 && (
                 <p className="text-sm">
                   {`${unclear.length} of these couldn't be checked against the question.`}
