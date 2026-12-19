@@ -41,3 +41,7 @@ export async function writeSpec(api: SpecApi, topicId: string, base: WriteBase, 
     return { kind: "stale", latest: await api.getAnalysisSpec({ topicId, analysisSpecId: spec.id }) };
   }
 }
+
+/** What a member reads when a write is refused or fails. */
+export const writeFailure = (error: unknown) =>
+  `The change was not saved: ${(error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed").replace(/\.$/, "")}.`;

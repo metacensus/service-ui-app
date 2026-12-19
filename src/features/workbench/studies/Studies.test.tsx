@@ -2,6 +2,7 @@ import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
+import type { Fit } from "../your-data/model";
 import { studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
@@ -22,6 +23,7 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   folded: false,
   onReopen: vi.fn(),
   onLeaveOut: vi.fn(),
+  onLeaveOutAll: vi.fn(),
   onPutBack: vi.fn(),
   onConfirm: vi.fn(),
   busy: false,
@@ -223,5 +225,69 @@ describe("the studies list of a revision the server has not counted", () => {
     expect(html).toContain("the run decides which studies it pools. 4 agent choices inside.");
     expect(html).not.toMatch(/Confirm \d/);
     expect(uncounted({ rowsKept: 0 })).toMatch(/<button[^>]*disabled[^>]*>Confirm these rows as inputs/);
+  });
+});
+
+describe("the studies that no longer fit the question", () => {
+  const fits = new Map<string, Fit>([
+    ["p1", { fails: ["Outcome is response, and the question keeps toxicity."], unsaid: [], unread: [] }],
+    ["p2", { fails: ["region is US, and the question keeps EU."], unsaid: [{ text: "Outcome has no value.", field: "outcome", under: [] }], unread: [] }],
+    ["p5", { fails: [], unsaid: [{ text: "Outcome has no value. The same printed words are coded under outcome text, outcome more.", field: "outcome", under: ["outcome text", "outcome more"] }], unread: [] }],
+  ]);
+  const fitted = (map: ReadonlyMap<string, Fit> = fits) => studyRows(spec.comparability, known, results, undefined, undefined, map);
+
+  it("marks each with the clause it fails, counts them above the list, and removes none", () => {
+    const html = markup({ rows: fitted() });
+    expect(html).toContain("2 studies don&#x27;t match this question");
+    expect(html).toContain("Nothing is removed for you. You can leave them out here, or change the question under Your data.");
+    expect(html).not.toContain("will refuse");
+    expect(html).toContain("Outcome is response, and the question keeps toxicity.");
+    expect(html).toContain("region is US, and the question keeps EU.");
+    // Once under the study's name, for a narrow screen, and once in the column of reasons.
+    expect(html.match(/Doesn&#x27;t fit/g)).toHaveLength(4);
+    expect(html).toContain("flex flex-wrap gap-1 whitespace-nowrap md:hidden");
+    expect(fitted().filter((row) => row.state === "used")).toHaveLength(3);
+  });
+
+  it("says a study with no value in a field once, with the counts, and that the app cannot tell whether it fits", () => {
+    const html = markup({ rows: fitted() });
+    expect(html).toContain("The same printed words are coded under outcome text, outcome more.");
+    expect(html).toContain("2 of 3 studies have no value in outcome: the same printed words are coded under outcome text for 1 and under outcome more for 1.");
+    expect(html).toContain("The app cannot tell whether they fit, so they stay in until you leave them out.");
+    expect(html).not.toContain("not counted");
+    expect(html).toContain("leave it out, or change the question under Your data");
+    expect(html.match(/have no value in/g)).toHaveLength(1);
+    expect(html.match(/No value in this field<\/span>/g)).toHaveLength(4);
+    expect(html).not.toContain("doesn&#x27;t say");
+  });
+
+  it("counts one study with no value as 1 of 3, and says nothing of it among those that no longer fit", () => {
+    const html = markup({ rows: fitted(new Map([["p5", fits.get("p5")!]])) });
+    expect(html).toContain("1 of 3 studies has no value in outcome");
+    expect(html).not.toContain("match this question");
+  });
+
+  it("marks a study that was not checked, and one whose field cannot be read, with the reason", () => {
+    const html = markup({
+      rows: fitted(
+        new Map([
+          ["p1", { fails: [], unsaid: [], unread: [], unchecked: "The run's rows are loading." }],
+          ["p2", { fails: [], unsaid: [], unread: ["Outcome is computed by a rule, and Values is set to Reported, so the app can't check it."] }],
+        ]),
+      ),
+    });
+    expect(html).toContain("Not checked</span>");
+    expect(html).toContain("The run&#x27;s rows are loading.");
+    expect(html).toContain("Can&#x27;t tell</span>");
+    expect(html).toContain("is computed by a rule");
+    expect(html).toContain("2 of these couldn&#x27;t be checked against the question.");
+    expect(html).not.toContain("match this question");
+  });
+
+  it("offers to leave them out in one step, with every study that no longer fits, and says nothing when every study fits", () => {
+    const onLeaveOutAll = vi.fn();
+    expect(markup({ rows: fitted(), onLeaveOutAll })).toContain("Leave out these 2");
+    expect(markup()).not.toContain("match this question");
+    expect(markup()).not.toContain("no value in");
   });
 });

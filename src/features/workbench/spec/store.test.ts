@@ -52,6 +52,48 @@ describe("the spec's writes", () => {
     expect(store.getState()).toMatchObject({ saving: false, notice: undefined });
   });
 
+  it("works a change out from what the write before it left, so a plan saved just before it is kept", async () => {
+    const { store, fake } = setup();
+    store.read({ spec: fake.state().specs.filter((s) => s.id === "as1").at(-1)! });
+    const step = (name: string, measure: string) => ({ step: name, call: "effect_sizes", params: [{ name: "measure", value: measure }], why: "" });
+    const seen: string[][] = [];
+    await Promise.all([
+      store.write({ plan: [step("s1", "odds_ratio"), step("s2", "odds_ratio")] }),
+      store.write((content) => {
+        seen.push(content.plan.map((p) => p.step));
+        return { plan: content.plan.map((p) => ({ ...p, params: [{ name: "measure", value: "risk_ratio" }] })) };
+      }),
+    ]);
+    expect(seen).toEqual([["s1", "s2"]]);
+    expect(store.content()?.plan.map((p) => p.params[0]!.value)).toEqual(["risk_ratio", "risk_ratio"]);
+  });
+
+  it("does not apply a write made before the member saw a newer revision, and keeps the notice", async () => {
+    const { store, fake, outcomes } = setup();
+    const spec = fake.state().specs.filter((s) => s.id === "as1").at(-1)!;
+    store.read({ spec });
+    const step = { step: "s2", call: "pool", params: [], why: "" };
+    // Another member saves a revision that adds a step.
+    const other = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    await other.updateAnalysisSpec({ topicId: TOPIC, analysisSpecId: spec.id, expectedRevision: spec.revision, ...contentOf(spec), plan: [...spec.plan, step] });
+    let worked = false;
+    await Promise.all([
+      store.write({ selection: { includeDerived: true } }),
+      store.write((content) => {
+        worked = true;
+        return { plan: content.plan.slice(0, 1), selection: { measure: AnalysisMeasure_Kind.RiskRatio } };
+      }),
+    ]);
+    expect(outcomes.map((o) => o.kind)).toEqual(["stale", "stale"]);
+    expect(worked).toBe(false);
+    expect(store.getState().notice).toBe(STALE_NOTICE);
+    expect(store.content()?.plan).toHaveLength(spec.plan.length + 1);
+    expect(fake.state().specs.filter((s) => s.id === spec.id).at(-1)!.selection?.includeDerived).toBe(spec.selection?.includeDerived);
+    // A write made after the member saw it applies.
+    await store.write({ selection: { includeDerived: true } });
+    expect(outcomes.at(-1)!.kind).toBe("saved");
+  });
+
   it("reports the created spec, whose id becomes the address", async () => {
     const { store, outcomes } = setup();
     store.read({ draft: draftFor(RUN, "s001") });

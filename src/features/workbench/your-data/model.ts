@@ -11,6 +11,7 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
+import { printed } from "../studies/model";
 import { countFieldsOf, defaultCounts } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -26,10 +27,20 @@ export type Field = {
   derived: boolean;
   /** The `Vocabulary.name` whose entries are its values; empty for none. */
   vocabulary: string;
+  /** The field of its entity that holds the paper's own wording of it; empty for none. */
+  printedField?: string;
 };
 
 /** One row of one paper's result, reduced to the entry ids each field holds. */
-export type Row = { paperId: string; entity: string; key: string; parentKey: string; cells: Record<string, string[]> };
+export type Row = {
+  paperId: string;
+  entity: string;
+  key: string;
+  parentKey: string;
+  cells: Record<string, string[]>;
+  /** Each field's values as the paper printed them. */
+  printed?: Record<string, string[]>;
+};
 
 /** What the run routes hold of a run at one schema version. */
 export type RunData = {
@@ -83,6 +94,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         required: field.required,
         derived: field.mode === "computed" || field.computed !== undefined,
         vocabulary: field.vocabulary,
+        printedField: field.printedField,
       })),
     ),
     countFields: countFieldsOf(entities),
@@ -97,6 +109,9 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
           parentKey: row.parentKey,
           cells: Object.fromEntries(
             row.cells.map((cell) => [cell.field, cell.values.map(idOf).filter((id): id is string => id !== undefined)]),
+          ),
+          printed: Object.fromEntries(
+            row.cells.map((cell) => [cell.field, cell.values.filter((value) => value.kind !== Value_Kind.Missing).map(printed).filter(Boolean)]),
           ),
         })),
       ),
@@ -143,8 +158,8 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
-const idsOf = (data: RunData, row: Row, field: string, includeDerived: boolean): string[] =>
-  !includeDerived && fieldOf(data, field)?.derived ? [] : (row.cells[field] ?? []);
+const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
+  !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
 /** A field's fill and its values with the rows and studies that hold each,
  *  counted from the run's results. A field lists all its vocabulary's entries,
@@ -154,7 +169,7 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
   const held = new Map<string, { rows: number; papers: Set<string> }>();
   let filled = 0;
   for (const row of rows) {
-    const ids = new Set(idsOf(data, row, field.name, includeDerived));
+    const ids = new Set(idsOf(row, field, includeDerived));
     if (ids.size > 0) filled++;
     for (const id of ids) {
       const entry = held.get(id) ?? { rows: 0, papers: new Set<string>() };
@@ -267,7 +282,7 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
   const keeps = (row: Row, filter: AnalysisFilter) => {
     const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
     if (!at) return true;
-    const hit = idsOf(data, at, filter.field, includeDerived).some((id) => filter.values.includes(id));
+    const hit = idsOf(at, fieldOf(data, filter.field), includeDerived).some((id) => filter.values.includes(id));
     return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
   };
   const passed = rows.filter(
@@ -342,6 +357,135 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
   const reason = computedReason(computed);
   const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
   return { rowsKept: counted.rows, computed, every, refused };
+}
+
+/** A field's name as a reader says it: "n_events" as "n events". */
+export const plainOf = (name: string) => name.replaceAll("_", " ");
+
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** A clause's field in which a study's row holds no coded value. */
+export type Unsaid = {
+  text: string;
+  /** The field of the clause or filter, as a reader names it. */
+  field: string;
+  /** The other fields of the entity that share its printed label and hold a value on the row, as a reader names them. */
+  under: string[];
+};
+
+/** How a study's rows sit against the question. `fails` holds what a coded value contradicts, `unsaid` the fields in which
+ *  a row holds no value, `unread` what the app cannot read for the study, and `unchecked` why the study was not checked, in
+ *  whole or in part. */
+export type Fit = { fails: string[]; unsaid: Unsaid[]; unread: string[]; unchecked?: string };
+
+/** The studies of the spec a fit reads: those neither left out nor dropped by an overlap. */
+const readable = (comparability: AnalysisComparability | undefined) =>
+  (comparability?.studies ?? []).filter(
+    (study) => !comparability?.exclusions.some((e) => e.paperId === study.paperId) && !comparability?.overlaps.some((o) => o.droppedPaperId === study.paperId),
+  );
+
+/** A fit that says every study the spec holds was not checked, and why. */
+export const uncheckedFits = (comparability: AnalysisComparability | undefined, why: string): Map<string, Fit> =>
+  new Map(readable(comparability).map((study): [string, Fit] => [study.paperId, { fails: [], unsaid: [], unread: [], unchecked: why }]));
+
+/** The question's clauses and filters against the rows each study of the spec names. Without `counts` a study's one row
+ *  must satisfy the outcome, both arms and every filter; under `counts` its exposed row the outcome, the exposure and every
+ *  filter, and its comparator row the outcome, the comparator and every filter. A field is read from the row, or from the
+ *  first ancestor whose entity has the field. A row with no coded value in the field, whether an empty cell, a Missing
+ *  value or a term whose code is pending, does not contradict the clause: it is `unsaid`, apart from `fails`. A value the
+ *  app cannot compare, a field the row does not reach and a value a rule derived while Values is set to Reported are
+ *  `unread`. A study left out or dropped by an overlap has no entry; one whose rows are not in the run is `unchecked`. */
+export function fitOf(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined): Map<string, Fit> {
+  const out = new Map<string, Fit>();
+  if (!selection) return out;
+  const includeDerived = selection.includeDerived;
+  const byKey = new Map(data.rows.map((row) => [row.key, row]));
+  const named = (label: string, filter: AnalysisFilter | undefined) => (filter ? [{ label, filter }] : []);
+  const shared = [...named("Outcome", selection.outcome), ...selection.filters.map((filter) => ({ label: "Filter", filter }))];
+  const labels = (field: Field | undefined, ids: string[]) => ids.map((id) => labelOf(data, field, id)).join(", ");
+  const sayings = (list: { side: string; text: string }[]) => {
+    const sides = new Map<string, Set<string>>();
+    for (const { side, text } of list) sides.set(text, (sides.get(text) ?? new Set<string>()).add(side));
+    return [...sides].map(([text, held]): [string, string] => [held.size > 1 ? "" : [...held][0]!, text]);
+  };
+  const said = (side: string, text: string) => (side ? `${side}: ${text}` : text);
+  for (const study of readable(comparability)) {
+    const reads = selection.counts
+      ? [
+          { side: "The exposed group", key: study.exposedRowId, checks: [...shared, ...named("Exposure", selection.exposure)] },
+          { side: "The comparator group", key: study.comparatorRowId, checks: [...shared, ...named("Comparator", selection.comparator)] },
+        ]
+      : [{ side: "", key: study.rowId, checks: [...shared, ...named("Exposure", selection.exposure), ...named("Comparator", selection.comparator)] }];
+    const fails: { side: string; text: string }[] = [];
+    const unsaid: (Unsaid & { side: string })[] = [];
+    const unread: { side: string; text: string }[] = [];
+    const missing: string[] = [];
+    for (const { side, key, checks } of reads) {
+      const row = byKey.get(key);
+      if (!row) {
+        missing.push(side ? side.toLowerCase().replace(/^the /, "") : "row");
+        continue;
+      }
+      const chain = chainOf(byKey, row);
+      for (const { label: clause, filter } of checks) {
+        const plain = plainOf(filter.field);
+        const label = clause === "Filter" ? plain : plain.toLowerCase() === clause.toLowerCase() ? clause : `${clause} (${plain})`;
+        // The rows, from this one up, whose entity has the field. The nearest that holds a value is read, as the worker reads it;
+        // none that does leaves the nearest, which holds no value.
+        const candidates = chain.flatMap((at) => data.fields.filter((f) => f.name === filter.field && f.entity === at.entity).map((f) => ({ at, field: f })));
+        const found = candidates.find(({ at, field }) => idsOf(at, field, true).length > 0) ?? candidates[0];
+        if (!found) {
+          unread.push({ side, text: data.fields.some((f) => f.name === filter.field) ? `This study has no ${plain} field, so the app can't check it.` : `The schema has no ${plain} field, so the app can't check it.` });
+          continue;
+        }
+        const { at, field } = found;
+        // With Values on Reported the worker does not see a value a rule derived, and refuses a study whose derived value contradicts the question.
+        const derivedOff = !includeDerived && field.derived;
+        const ids = idsOf(at, field, includeDerived || field.derived);
+        const own = at.printed?.[field.name] ?? [];
+        if (ids.length === 0 && field.vocabulary === "" && own.length > 0) {
+          unread.push({ side, text: `${cap(plain)} has no fixed list of values, so the app can't check it.` });
+          continue;
+        }
+        if (ids.length === 0) {
+          const printedField = field.printedField;
+          const others = printedField
+            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => plainOf(g.name))
+            : [];
+          const words = [...new Set(own.concat(printedField ? (at.printed?.[printedField] ?? []) : []))].join(", ");
+          const pending = own.length > 0;
+          const then = [
+            pending && ` Its code is pending: the paper printed "${own.join(", ")}".`,
+            others.length > 0 && ` The same printed words are coded under ${others.join(", ")}.`,
+            !pending && others.length === 0 && words && ` The paper printed "${words}".`,
+          ]
+            .filter(Boolean)
+            .join("");
+          unsaid.push({ side, text: `${label} has no value.${then}`, field: plain, under: others });
+          continue;
+        }
+        const hit = ids.some((id) => filter.values.includes(id));
+        const drops = filter.operator === AnalysisFilter_Operator.NotIn;
+        if (hit === drops) {
+          fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value a rule computed" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
+        } else if (derivedOff) {
+          unread.push({ side, text: `${cap(plain)} is computed by a rule, and Values is set to Reported, so the app can't check it.` });
+        }
+      }
+    }
+    const merged = new Map<string, Unsaid>();
+    for (const [side, text] of sayings(unsaid)) {
+      const first = unsaid.find((u) => u.text === text)!;
+      merged.set(said(side, text), { text: said(side, text), field: first.field, under: first.under });
+    }
+    out.set(study.paperId, {
+      fails: sayings(fails).map(([side, text]) => said(side, text)),
+      unsaid: [...merged.values()],
+      unread: sayings(unread).map(([side, text]) => said(side, text)),
+      unchecked: missing.length === 0 ? undefined : missing.length === reads.length ? "Its rows are not in the run." : `Its ${missing.join(" and ")} is not in the run, so only the other was checked.`,
+    });
+  }
+  return out;
 }
 
 export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>

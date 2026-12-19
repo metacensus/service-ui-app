@@ -168,6 +168,7 @@ describe("the studies list under a computed count", () => {
         folded={false}
         onReopen={vi.fn()}
         onLeaveOut={vi.fn()}
+        onLeaveOutAll={vi.fn()}
         onPutBack={vi.fn()}
         onConfirm={vi.fn()}
         busy={false}

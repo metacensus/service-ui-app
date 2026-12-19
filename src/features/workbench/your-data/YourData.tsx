@@ -4,21 +4,16 @@ import {
   AnalysisSpec_Part,
   type AnalysisFilter,
   type AnalysisSelection,
-  ApiError,
 } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
+import { MEASURES, measureChange } from "../spec/measure";
+import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
 import { fieldOf, filterText, filtersOf, plural, statsOf, readingOf, toggled, VALUES, type RunData } from "./model";
 import { useRunData } from "./useRunData";
-
-const MEASURES: Record<AnalysisMeasure_Kind, string> = {
-  [AnalysisMeasure_Kind.Unspecified]: "Not set",
-  [AnalysisMeasure_Kind.OddsRatio]: "Odds ratio",
-  [AnalysisMeasure_Kind.RiskRatio]: "Risk ratio",
-};
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
 
@@ -77,9 +72,6 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
   );
 };
 
-const writeFailure = (error: unknown) =>
-  `The change was not saved: ${error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed"}.`;
-
 /** The member's half of the plan: the run and the rows its selection keeps,
  *  each clause a labelled value that opens the field's values. A clause not
  *  yet set opens a field step first. A control a proposal changes shows the
@@ -90,10 +82,33 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const was = spec.latest && spec.latest.selection;
   const { data, error } = useRunData(topicId, selection);
   const [failure, setFailure] = useState<string>();
+  const [note, setNote] = useState<string>();
+  /** The measure chosen and not yet saved: the control shows it, and holds still until the write returns. */
+  const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
+  // A change made while one saves is ignored; the group is made anew so the browser's own check of the radio clicked does not stay.
+  const [ignored, setIgnored] = useState(0);
   const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
   const edit: Edit = (patch) => {
     setFailure(undefined);
+    setNote(undefined);
     spec.write({ selection: patch }).catch((cause: unknown) => setFailure(writeFailure(cause)));
+  };
+  /** A new measure also sets the measure of the plan's `effect_sizes` steps, worked out from what the write before it left,
+   *  and the note says so, and names any step it leaves. The note is the one the write was made with. */
+  const setMeasure = (measure: AnalysisMeasure_Kind) => {
+    setFailure(undefined);
+    setNote(undefined);
+    let told = "";
+    setPendingMeasure(measure);
+    spec
+      .write((content) => {
+        const change = measureChange(content, measure);
+        told = change.note;
+        return change.patch;
+      })
+      .then((outcome) => outcome.kind !== "stale" && setNote(told))
+      .catch((cause: unknown) => setFailure(writeFailure(cause)))
+      .finally(() => setPendingMeasure(undefined));
   };
   const filters = selection?.filters ?? [];
   const includeDerived = selection?.includeDerived ?? false;
@@ -110,6 +125,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     <Section title="Your data">
       <p className="text-sm">Filters you set. Click a value to change it.</p>
       {failure && <Notice tone="alert">{failure}</Notice>}
+      {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="flex flex-wrap items-start gap-4">
         {CLAUSES.map((clause) => {
@@ -135,12 +151,14 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
           {...rest(AnalysisSpec_Part.Measure)}
         >
-          <div className="p-2">
+          {/* While it saves, the group is marked disabled and ignores a change, and stays enabled so that focus stays on it. */}
+          <div className={pendingMeasure === undefined ? "p-2" : "p-2 opacity-60"} aria-disabled={pendingMeasure !== undefined}>
             <RadioGroup
+              key={ignored}
               label="Measure"
               name="measure"
-              value={selection?.measure ?? null}
-              onChange={(measure) => edit({ measure })}
+              value={pendingMeasure ?? selection?.measure ?? null}
+              onChange={(measure) => (pendingMeasure === undefined ? setMeasure(measure) : setIgnored((n) => n + 1))}
               options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
                 value: kind,
                 label: MEASURES[kind],
