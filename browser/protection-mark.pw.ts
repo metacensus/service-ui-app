@@ -207,7 +207,8 @@ test("a screening, a guideline statement and a paper's file show the key their a
   const file = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
   await expect(file(words.file).getByRole("img", { name: "Protected: signed by its author" })).toBeVisible();
   await expect(file(words.file)).toContainText("Grace Hopper");
-  // The kept file's check has answered, and the renamed file's ran over the same keys.
+  // A failed check draws nothing, and nothing signals that it has finished; the unit tests hold that a renamed file
+  // never verifies.
   await expect(file(words.renamed)).toBeVisible();
   await expect(file(words.renamed).getByRole("img", { name: /^Protected/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);

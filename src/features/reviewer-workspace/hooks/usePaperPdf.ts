@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { filesQuery } from "@/features/paper";
+import { filesQuery, isStanding } from "@/features/paper";
 import { apiClient } from "@/lib/apiClient";
 import type { PaperMeta } from "../types";
 
@@ -24,6 +24,6 @@ export function usePaperPdf(
   if (!paper) return undefined;
   if (!publicationId) return paper.pdf;
   if (files.isPending) return undefined;
-  const file = files.data?.find((f) => !f.removal);
+  const file = files.data?.find(isStanding);
   return file ? apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }) : "";
 }

@@ -2,7 +2,7 @@ import "@/features/pdf-reader";
 import { useEffect, useMemo, useState } from "react";
 import { queryOptions, useIsFetching, useQuery } from "@tanstack/react-query";
 import { findInPdf, type PdfSource } from "@metacensus/library-ui/pdf";
-import { fileSource, filesQuery } from "@/features/paper/files";
+import { fileSource, filesQuery, isStanding } from "@/features/paper/files";
 import { papersQuery } from "@/features/papers/data/papers";
 import { runsQuery } from "@/features/extraction";
 import { useStudyData } from "../studies/useStudyData";
@@ -56,7 +56,7 @@ export function useSourceData({ topicId, runId, schemaVersion, analysis, paperId
 /** The file as the reader opens it, its digest read from the publication's files; none where the publication no longer lists it. */
 export function usePaperSource({ publicationId, publicationFileId }: PaperFile) {
   const files = useQuery(filesQuery(publicationId));
-  const sha256 = files.data?.find((f) => f.id === publicationFileId)?.content?.sha256;
+  const sha256 = files.data?.filter(isStanding).find((f) => f.id === publicationFileId)?.content.sha256;
   const source = useMemo(() => sha256 && fileSource(publicationId, publicationFileId, sha256), [publicationId, publicationFileId, sha256]);
   return { ...files, source: source || undefined };
 }
