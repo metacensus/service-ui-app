@@ -17,7 +17,7 @@ export const APP_LINKS = [
   { href: "/contributors", label: "Contributors" },
 ];
 
-// Only a logout the server heard clears local state; a refused one offers a retry.
+// Only a logout the server accepted clears local state, and it goes to log-in even when the clear fails; a refused one offers a retry.
 export const logOut = async (toLogIn: () => void): Promise<void> => {
   try {
     await apiClient.logout();
@@ -26,10 +26,7 @@ export const logOut = async (toLogIn: () => void): Promise<void> => {
     toast({
       variant: "destructive",
       title: "Failed to log out.",
-      description:
-        error instanceof Error
-          ? error.message
-          : "There was a problem with your request.",
+      description: "You are still signed in. Try again in a moment.",
       action: (
         <ToastAction altText="Try again" onClick={() => void logOut(toLogIn)}>
           Try again
@@ -38,8 +35,12 @@ export const logOut = async (toLogIn: () => void): Promise<void> => {
     });
     return;
   }
-  queryClient.clear();
-  await del("recentlyViewedTopics");
+  try {
+    queryClient.clear();
+    await del("recentlyViewedTopics");
+  } catch (error) {
+    console.error(error);
+  }
   toLogIn();
 };
 
