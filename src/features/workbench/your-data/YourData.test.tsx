@@ -9,12 +9,16 @@ import { SpecStore } from "../spec/store";
 import type { SpecHandle } from "../spec/useSpec";
 import { FilterPicker } from "./AddFilter";
 import { CountsPicker, countsText } from "./CountsPicker";
+import { COUNT_TITLES, SPEC } from "./computedFixtures";
+import { countsFixture } from "./countsFixtures";
 import { yourDataFixture } from "./fixtures";
 import { LabelledValue } from "./LabelledValue";
 import { dataOf, type RunData } from "./model";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
+// The papers, read for the studies' titles, are not read here.
+vi.mock("@tanstack/react-query", async (actual) => ({ ...(await actual<object>()), useQuery: () => ({ data: undefined }) }));
 
 import YourData, { heldBy, ValueList } from "./YourData";
 
@@ -189,20 +193,38 @@ describe("the counts picker", () => {
     return dataOf(withCounts.runs[0]!, "s001", withCounts.vocabularies, withCounts.results);
   };
   const render = (counts?: { events: string; total: string }) =>
-    renderToStaticMarkup(<CountsPicker data={counted()} counts={counts} onChange={() => {}} />);
+    renderToStaticMarkup(<CountsPicker data={counted()} counts={counts} comparability={undefined} name={(id) => id} onSave={() => Promise.resolve()} />);
 
-  it("preselects the frame's default while the selection has none, and offers to use it", () => {
+  it("preselects the frame's default while the selection has none, saved by Save counts", () => {
     const markup = render();
     expect(markup).toContain('<option value="events" selected="">events</option>');
     expect(markup).toContain('<option value="total" selected="">total</option>');
-    expect(markup).toContain("Use events and total");
+    expect(markup).toMatch(/<button[^>]*>Save counts<\/button>/);
+    expect(markup).not.toMatch(/disabled=""[^>]*>Save counts/);
+    expect(markup).not.toContain("Use ");
+    expect(markup).not.toContain("No counts");
   });
 
-  it("shows the selection's own pick, with nothing to adopt", () => {
+  it("shows the selection's own pick, with Save counts off until the draft differs", () => {
     const markup = render({ events: "n_other", total: "total" });
     expect(markup).toContain('<option value="n_other" selected="">n_other</option>');
-    expect(markup).not.toContain("Use ");
+    expect(markup).toMatch(/disabled=""[^>]*>Save counts/);
     expect(markup).toContain("No counts");
     expect(countsText({ events: "n_other", total: "total" })).toBe("n_other of total");
+  });
+
+  it("names each study the draft can't read, says why, and offers to remove them", () => {
+    const fixture = countsFixture();
+    const run = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
+    const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
+    const markup = renderToStaticMarkup(
+      <CountsPicker data={{ ...run, defaultCounts: { events: "n_events", total: "n_other" } }} counts={undefined} comparability={spec.comparability} name={(id) => COUNT_TITLES[id] ?? id} onSave={() => Promise.resolve()} />,
+    );
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("1 study can&#x27;t be read with these counts:");
+    expect(markup).toContain("A cohort report: the rows it compares have no n_other field. They hold n_events, n_total and cases.");
+    expect(markup).toContain("Remove these studies from the spec, or ask the agent to choose their rows again. Counts stay not set until you do.");
+    expect(markup).toMatch(/disabled=""[^>]*>Save counts/);
+    expect(markup).toContain("Remove 1 study and save counts");
   });
 });
