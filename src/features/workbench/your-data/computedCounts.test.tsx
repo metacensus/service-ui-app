@@ -96,6 +96,7 @@ describe("where the counts sit", () => {
       row("site", "s1", "", "p2", {}),
     ],
     vocabularies: {},
+    retired: {},
   });
   const counts = { events: "n_events", total: "n_total" };
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
