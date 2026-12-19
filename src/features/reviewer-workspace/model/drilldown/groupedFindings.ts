@@ -892,7 +892,7 @@ export function sharedSourcesFor(
       continue;
     }
     for (const source of entries) {
-      const key = `${source.location}::${source.page}::${source.quote}`;
+      const key = (source as { key?: string }).key ?? `${source.location}::${source.page}::${source.quote}`;
       const existing = byKey.get(key);
       if (existing) existing.rowIndexes.push(row.row_index);
       else

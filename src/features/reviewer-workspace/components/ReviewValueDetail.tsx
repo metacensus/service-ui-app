@@ -1,26 +1,28 @@
 "use client";
 
 import { Card, DescriptionList, SourceRef, type Evidence } from "@metacensus/library-ui";
+import type { ReviewSource } from "../data/reviewIndex";
+import { passageSubject } from "../model/reviewEvidence";
+import type { ValueRuleSet } from "../model/valueRules";
+import { RulesList } from "./data/drilldown/ValueRules";
 
 type ReviewValueDetailProps = {
   evidence: Evidence;
   subject: string;
   value: string;
-  derivation: string;
-  reasoning: string;
+  /** The rules behind the value; undefined where no cell names one, which says nothing of whether one applied. */
+  rules: ValueRuleSet | undefined;
+  /** The document's sources, which a rule's passages are objects of. */
+  sources: readonly ReviewSource[];
 };
 
 const ReviewValueDetail = ({
   evidence,
   subject,
   value,
-  derivation,
-  reasoning,
+  rules,
+  sources,
 }: ReviewValueDetailProps) => {
-  const shownDerivation = derivation.trim();
-  const shownReasoning = reasoning.trim();
-  const showDerivation =
-    shownDerivation.length > 0 && shownDerivation !== shownReasoning;
   const cited = evidence.links.some((link) => link.subject === subject);
   const items = [
     {
@@ -39,8 +41,6 @@ const ReviewValueDetail = ({
         </>
       ),
     },
-    ...(showDerivation ? [{ label: "Derivation", value: derivation }] : []),
-    { label: "Reasoning", value: shownReasoning ? reasoning : "none recorded" },
   ];
 
   return (
@@ -52,6 +52,46 @@ const ReviewValueDetail = ({
     >
       <div data-testid="value-detail">
         <DescriptionList items={items} />
+        {rules && (
+          <section className="mt-4 border-t pt-4">
+            <h3 className="mb-2 text-base font-bold text-foreground">
+              How the extraction reached {rules.several ? "these values" : "this value"}
+            </h3>
+            <RulesList
+              groups={rules.groups}
+              withoutRules={rules.withoutRules.length}
+              total={rules.groups.reduce((n, g) => n + g.rowIndexes.length, rules.withoutRules.length)}
+              shared={false}
+              stated={rules.stated}
+              missing={Boolean(rules.missing)}
+              noun={rules.several ? "values" : "value"}
+              shown={[]}
+              passage={(passage, where) => {
+                const index = sources.indexOf(passage as ReviewSource);
+                if (where.kind === "again")
+                  return (
+                    <p className="text-sm text-foreground">
+                      <SourceRef evidence={evidence} subject={passageSubject(index)}>
+                        {where.label}
+                        <span className="sr-only">: “{passage.quote}”</span>
+                      </SourceRef>
+                    </p>
+                  );
+                return (
+                  <p className="text-sm leading-6 text-foreground">
+                    <span>“{passage.quote}”</span>{" "}
+                    <span className="text-xs text-muted-foreground">{passage.location}</span>{" "}
+                    <span className="text-xs font-semibold">
+                      <SourceRef evidence={evidence} subject={passageSubject(index)}>
+                        Show in paper
+                      </SourceRef>
+                    </span>
+                  </p>
+                );
+              }}
+            />
+          </section>
+        )}
       </div>
     </Card>
   );

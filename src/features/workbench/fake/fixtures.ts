@@ -472,7 +472,7 @@ const runOf = (id: string, { name = id, papers = {}, fields = [], failed = [] }:
       entity: "finding",
       key: `${paperId}-${i}`,
       parentKey: "",
-      cells: fields.map((field) => ({ field, values: [text(`${field} ${i}`)], evidenceKeys: [] })),
+      cells: fields.map((field) => ({ field, values: [text(`${field} ${i}`)], evidenceKeys: [], derivations: [] })),
     })),
   })),
 });

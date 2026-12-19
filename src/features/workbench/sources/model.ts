@@ -1,4 +1,6 @@
-import { ResultEvidence_Kind, type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
+import { placeOf } from "@/lib/evidencePlace";
 import type { Quote } from "../chat/seam";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -17,6 +19,8 @@ export type Source = {
   how: string;
   /** Empty for a value no paper prints, one the runner computed from the studies. */
   printed: Printed[];
+  /** What a rule used to make the value, beyond what the paper prints as it stands: the value is not searched for there. */
+  rests: Printed[];
   /** The values its passage prints, as the paper prints them, which focus mode searches for after the passage's words. */
   sought: string[];
 };
@@ -72,16 +76,17 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
         how: `Pooled by step ${step} from ${plural(pooled.rows.length, "study", "studies")}`,
         printed: [],
+        rests: [],
         sought: [],
       };
     const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
     if (row && reference === row.weight)
-      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], sought: [] };
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], rests: [], sought: [] };
     if (row) {
       const result = context.results.get(row.paperId);
       // Until the paper's result is read, where its cells are printed is not known.
       if (row.from.length > 0 && !result) return undefined;
-      const printed = row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field));
+      const printed = distinct(row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field)));
       const fields = [...new Set(row.from.map((cell) => cell.field.replaceAll("_", " ")))];
       return {
         label: measure,
@@ -89,12 +94,16 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         value: interval(values, row.estimate, row.ci95Lower, row.ci95Upper),
         how: `Rebuilt by step ${step}${fields.length ? ` from the row's ${fields.join(", ")}` : ""}`,
         printed,
+        rests: distinct(
+          row.from.flatMap((cell) => cellRests(result, cell.rowId, cell.field)),
+          new Set(printed.map((p) => p.evidence.key)),
+        ),
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
       };
     }
   }
   const [, name = reference] = reference.split("/");
-  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], sought: [] };
+  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], rests: [], sought: [] };
 }
 
 const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((r) => r.key === rowId);
@@ -102,11 +111,25 @@ const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((
 const cellOf = (result: Result | undefined, rowId: string, field: string) => rowOf(result, rowId)?.cells.find((c) => c.field === field);
 
 function cellEvidence(result: Result | undefined, rowId: string, field: string): Printed[] {
-  return (cellOf(result, rowId, field)?.evidenceKeys ?? []).flatMap((key) => {
+  const cell = cellOf(result, rowId, field);
+  return evidenceOf(result, cell?.evidenceKeys ?? []);
+}
+
+/** The passages a cell's rules used that its own evidence does not already hold. */
+function cellRests(result: Result | undefined, rowId: string, field: string): Printed[] {
+  const cell = cellOf(result, rowId, field);
+  const own = new Set(cell?.evidenceKeys);
+  return evidenceOf(result, cell ? cellEvidenceKeys(cell).filter((key) => !own.has(key)) : []);
+}
+
+/** Each passage once by its evidence key, and none whose key is in `seen`. */
+const distinct = (passages: Printed[], seen = new Set<string>()): Printed[] => passages.filter((p) => !seen.has(p.evidence.key) && seen.add(p.evidence.key));
+
+const evidenceOf = (result: Result | undefined, keys: readonly string[]): Printed[] =>
+  keys.flatMap((key) => {
     const evidence = result?.evidence.find((e) => e.key === key);
     return evidence ? [{ paperId: result!.paperId, evidence }] : [];
   });
-}
 
 /** A cell of a run's row, as `${rowId}/${field}` names it. */
 function cellSource(reference: string, { run, results }: SourceContext): Source | undefined {
@@ -123,6 +146,7 @@ function cellSource(reference: string, { run, results }: SourceContext): Source 
     value,
     how: obtained(run, field, result.schemaVersion) || "As the run recorded it",
     printed: cellEvidence(result, rowId, field),
+    rests: cellRests(result, rowId, field),
     sought: [value],
   };
 }
@@ -132,18 +156,8 @@ function cellSource(reference: string, { run, results }: SourceContext): Source 
 export const sourceOf = (reference: string, context: SourceContext): Source | undefined =>
   (context.analysis && recorded(context.analysis, reference, context)) ?? cellSource(reference, context);
 
-const KINDS: Record<ResultEvidence_Kind, string> = {
-  [ResultEvidence_Kind.Unspecified]: "",
-  [ResultEvidence_Kind.Quote]: "",
-  [ResultEvidence_Kind.Table]: "Table",
-  [ResultEvidence_Kind.Figure]: "Figure",
-};
-
 /** Where in its paper a place is, as the paper numbers it: "Table 2, row 1", or a quote's section. */
-export function whereOf({ kind, ref, at }: ResultEvidence): string {
-  const numbered = [KINDS[kind], ref].filter(Boolean).join(" ");
-  return [numbered, at].filter(Boolean).join(", ") || "The paper's text";
-}
+export const whereOf = (evidence: ResultEvidence): string => placeOf(evidence) || "The paper's text";
 
 /** The element Explain this sends: the value as the canvas names it, and as it reads there. */
 export const quoteOf = (source: Source, name: (paperId: string) => string): Quote => ({
@@ -151,5 +165,6 @@ export const quoteOf = (source: Source, name: (paperId: string) => string): Quot
   text: source.value,
 });
 
-/** What focus mode searches its PDF for, best first: the passage's words, then each value as the paper prints it. */
-export const soughtOf = (source: Source, printed: Printed) => [printed.evidence.text, ...source.sought].filter(Boolean);
+/** What focus mode searches its PDF for, best first: the passage's words, then, unless the value only rests on it, each value as the paper prints it. */
+export const soughtOf = (source: Source, printed: Printed) =>
+  (source.rests.some((rest) => rest.evidence.key === printed.evidence.key) ? [printed.evidence.text] : [printed.evidence.text, ...source.sought]).filter(Boolean);
