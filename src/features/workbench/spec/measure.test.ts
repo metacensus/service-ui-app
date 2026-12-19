@@ -51,9 +51,9 @@ describe("the plan's measure", () => {
     const { patch, note } = measureChange(contentOf(plan), AnalysisMeasure_Kind.RiskRatio);
     expect(patch.selection).toEqual({ measure: AnalysisMeasure_Kind.RiskRatio });
     expect(patch.plan![0]!.params[0]!.value).toBe("risk_ratio");
-    expect(note).toBe("Measure changed from Odds ratio to Risk ratio. The plan's step s1 (effect_sizes) now computes risk_ratio.");
+    expect(note).toBe("Measure changed from Odds ratio to Risk ratio. The plan's step s1 now computes Risk ratio.");
     const odd = measureChange(contentOf([step("s1", "effect_sizes", "log_odds"), step("s2", "effect_sizes")]), AnalysisMeasure_Kind.RiskRatio);
     expect(odd.patch.plan).toBeUndefined();
-    expect(odd.note).toContain("Left as written: steps s1, s2, which names log_odds; names no measure.");
+    expect(odd.note).toContain("Step s1 names log_odds, so it was left as written. Step s2 names no measure, so it was left as written. See Agent's model.");
   });
 });

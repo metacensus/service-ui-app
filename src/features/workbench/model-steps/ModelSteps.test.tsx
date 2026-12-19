@@ -94,23 +94,21 @@ describe("a plan whose measure is not the selection's", () => {
 
   it("names the step and both measures", () => {
     const html = render({ ...content("risk_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(html).toContain("Step s1 (effect_sizes) computes risk_ratio");
-    expect(html).toContain("Odds ratio (odds_ratio)");
+    expect(html).toContain("Step s1 computes Risk ratio, but the Measure is Odds ratio.");
   });
 
-  it("says the result could show one measure under the other's name, and does not claim what the run does", () => {
+  it("says a run fails until they match, and how to make them", () => {
     const html = render({ ...content("risk_ratio"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(html).toContain("could show one measure under the other&#x27;s name");
-    expect(html).not.toContain("refuse");
+    expect(html).toContain("A run will fail until they match.");
     expect(html).toContain("set the Measure under Your data to match");
   });
 
   it("says a step that names no measure, or one the app does not know, and does not suggest setting Measure to match", () => {
     const none = render({ ...content("odds_ratio"), plan: [{ step: "s1", call: "effect_sizes", params: [], why: "" }], selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(none).toContain("Step s1 (effect_sizes) names no measure");
+    expect(none).toContain("Step s1 names no measure, so a run will fail until it names one.");
     expect(none).not.toContain("to match");
     const odd = render({ ...content("log_odds"), selection: { ...saved.selection!, measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(odd).toContain("a measure the app does not know, log_odds");
+    expect(odd).toContain("Step s1 names a measure the app does not know, log_odds, so a run will fail");
     expect(odd).not.toContain("to match");
   });
 

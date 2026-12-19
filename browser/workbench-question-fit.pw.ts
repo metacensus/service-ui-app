@@ -36,7 +36,7 @@ async function open(page: Page) {
   await serveFake(page, fake);
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
   const studies = page.getByRole("region", { name: "Studies" });
-  await expect(studies.getByText("answer a different question")).toBeVisible();
+  await expect(studies.getByText("match this question")).toBeVisible();
   return { fake, studies };
 }
 
@@ -44,9 +44,9 @@ const latest = (fake: ReturnType<typeof createFake>) => fake.state().specs.filte
 
 test("the studies that no longer fit are marked and counted, and one with a pending code has no value, apart", async ({ page }) => {
   const { studies } = await open(page);
-  await expect(studies).toContainText("2 studies answer a different question");
-  await expect(studies.getByText("No longer fits")).toHaveCount(2);
-  await expect(studies.getByText("Both groups: Outcome is outcome-2, and the question keeps outcome-1.").first()).toBeVisible();
+  await expect(studies).toContainText("2 studies don't match this question");
+  await expect(studies.getByText("Doesn't fit", { exact: true }).filter({ visible: true })).toHaveCount(2);
+  await expect(studies.getByText("Outcome is outcome-2, and the question keeps outcome-1.").first()).toBeVisible();
   await expect(studies).toContainText("1 of 4 studies has no value in outcome");
   await expect(studies).toContainText('Its code is pending: the paper printed "mild rash".');
   await expect(studies).toContainText("The app cannot tell whether they fit, so they stay in until you leave them out");
@@ -57,7 +57,7 @@ test("Leave out these 2 writes once, with both studies, and removes nothing befo
   const before = latest(fake);
   expect(before.comparability!.studies).toHaveLength(4);
   await studies.getByRole("button", { name: "Leave out these 2" }).click();
-  await expect(studies.getByText("answer a different question")).toBeHidden();
+  await expect(studies.getByText("match this question")).toBeHidden();
   const after = latest(fake);
   expect(after.revision).toBe(before.revision + 1);
   expect(after.comparability!.exclusions.map((e) => e.paperId).sort()).toEqual(["p2", "p5"]);
@@ -77,5 +77,17 @@ test.describe("a refused leave out", () => {
     await studies.getByRole("button", { name: "Leave out these 2" }).click();
     await expect(studies).toContainText("The change was not saved: Refused.");
     expect(latest(fake).comparability!.exclusions).toHaveLength(0);
+  });
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 3000 } });
+
+  test("a study that does not fit shows its chip under its name, without scrolling the table", async ({ page }) => {
+    const { studies } = await open(page);
+    await page.getByRole("button", { name: "Fold Stats agent" }).click();
+    const chips = studies.getByText("Doesn't fit", { exact: true }).filter({ visible: true });
+    await expect(chips.first()).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   });
 });

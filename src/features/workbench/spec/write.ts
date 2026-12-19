@@ -44,4 +44,4 @@ export async function writeSpec(api: SpecApi, topicId: string, base: WriteBase, 
 
 /** What a member reads when a write is refused or fails. */
 export const writeFailure = (error: unknown) =>
-  `The change was not saved: ${error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed"}.`;
+  `The change was not saved: ${(error instanceof ApiError ? (error.failure?.error ?? error.message) : "the write failed").replace(/\.$/, "")}.`;

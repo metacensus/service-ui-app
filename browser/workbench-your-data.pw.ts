@@ -52,7 +52,7 @@ test("a new measure sets the plan's effect_sizes steps with it, says so, and the
   const before = revision();
   await yourData.getByRole("button", { name: /Measure/ }).click();
   await page.getByRole("radio", { name: "Risk ratio" }).click();
-  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio. The plan's step s1 (effect_sizes) now computes risk_ratio.");
+  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio. The plan's step s1 now computes Risk ratio.");
   await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Odds ratio" })).not.toBeChecked();
   await expect(page.getByRole("region", { name: "Agent's model" })).toContainText("effect_sizes(measure=risk_ratio)");
@@ -64,7 +64,7 @@ test("a new measure sets the plan's effect_sizes steps with it, says so, and the
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
 });
 
-test("changing the measure back and forth quickly leaves the selection and the plan agreeing", async ({ page }) => {
+test("changing the measure back and forth leaves the selection and the plan agreeing", async ({ page }) => {
   const fixture = yourDataFixture();
   const plan = [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "" }];
   fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, plan } : spec));
@@ -74,6 +74,7 @@ test("changing the measure back and forth quickly leaves the selection and the p
   const yourData = page.getByRole("region", { name: "Your data" });
   await yourData.getByRole("button", { name: /Measure/ }).click();
   await page.getByRole("radio", { name: "Risk ratio" }).click();
+  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio.");
   await page.getByRole("radio", { name: "Odds ratio" }).click();
   await expect(yourData).toContainText("Measure changed from Risk ratio to Odds ratio.");
   const saved = () => fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
@@ -97,12 +98,25 @@ test("while a measure saves, its popover shows the choice made and holds still, 
   await yourData.getByRole("button", { name: /Measure/ }).click();
   await page.getByRole("radio", { name: "Risk ratio" }).click();
   await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeDisabled();
-  await expect(page.getByRole("radio", { name: "Odds ratio" })).toBeDisabled();
+  const group = page.getByRole("radio", { name: "Risk ratio" }).locator("xpath=ancestor::*[@aria-disabled][1]");
+  await expect(group).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("radio", { name: "Odds ratio" }).click({ force: true });
+  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
   release();
   await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio.");
-  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeEnabled();
+  await expect(group).toHaveAttribute("aria-disabled", "false");
   await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+});
+
+test("changing Measure with the arrow keys keeps focus on the group while it saves", async ({ page }) => {
+  const { yourData } = await open(page);
+  await yourData.getByRole("button", { name: /Measure/ }).click();
+  await page.getByRole("radio", { name: "Odds ratio" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeFocused();
+  await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio.");
+  await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeFocused();
 });
 
 test.describe("a measure changed behind a change another member saved", () => {
@@ -123,6 +137,8 @@ test.describe("a measure changed behind a change another member saved", () => {
     await page.keyboard.press("Escape");
     await yourData.getByRole("button", { name: /Measure/ }).click();
     await page.getByRole("radio", { name: "Risk ratio" }).click();
+    // Both saves have answered once the group takes a change again.
+    await expect(page.getByRole("radio", { name: "Risk ratio" }).locator("xpath=ancestor::*[@aria-disabled][1]")).toHaveAttribute("aria-disabled", "false");
     await expect(page.getByText(/has a newer revision/)).toBeVisible();
     await expect(yourData).not.toContainText("Measure changed from");
     const saved = fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
@@ -287,7 +303,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await expect(page).toHaveURL(/new\?run=run-1/);
 
   await yourData.getByRole("button", { name: /^Measure Not set/ }).click();
-  await page.getByRole("radio", { name: "Odds ratio" }).click();
+  await page.getByRole("radio", { name: "Odds ratio" }).click({ force: true });
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);

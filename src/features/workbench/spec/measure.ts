@@ -69,8 +69,9 @@ export function measureChange(content: SpecContent, measure: AnalysisMeasure_Kin
   const patch: SpecPatch = { selection: { measure }, ...(updated.length > 0 ? { plan } : {}) };
   const note = [
     `Measure changed from ${MEASURES[before]} to ${MEASURES[measure]}.`,
-    updated.length > 0 && `The plan's ${stepsText(updated)} (effect_sizes) now ${updated.length === 1 ? "computes" : "compute"} ${MEASURE_PARAM[measure]}.`,
-    left.length > 0 && `Left as written: ${stepsText(left.map((l) => l.step))}, which ${left.map((l) => (l.has === undefined ? "names no measure" : `names ${l.has}`)).join("; ")}. See Agent's model.`,
+    updated.length > 0 && `The plan's ${stepsText(updated)} now ${updated.length === 1 ? "computes" : "compute"} ${MEASURES[measure]}.`,
+    ...left.map((l) => `Step ${l.step} ${l.has === undefined ? "names no measure" : `names ${l.has}`}, so it was left as written.`),
+    left.length > 0 && "See Agent's model.",
   ]
     .filter(Boolean)
     .join(" ");

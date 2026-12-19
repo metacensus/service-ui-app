@@ -248,9 +248,9 @@ describe("the fit of a study to the question", () => {
   it("reads each clause from the row or its parents, and separates a contradiction from a missing value", () => {
     const fits = fitOf(data, selection({ counts }), comparability([study("a", "", "a/f/x", "a/f/c"), study("b", "", "b/f/x", "b/f/c"), study("c", "", "c/f/x", "a/f/c")]));
     expect(fits.get("a")).toEqual({ fails: [], unsaid: [], unread: [], unchecked: undefined });
-    expect(fits.get("b")!.fails).toEqual(["Both groups: Outcome is response, and the question keeps toxicity."]);
+    expect(fits.get("b")!.fails).toEqual(["Outcome is response, and the question keeps toxicity."]);
     expect(fits.get("c")!.fails).toEqual([]);
-    expect(fits.get("c")!.unsaid).toEqual([{ text: "The exposed group: Outcome: No value in this field.", field: "outcome", under: [] }]);
+    expect(fits.get("c")!.unsaid).toEqual([{ text: "The exposed group: Outcome has no value.", field: "outcome", under: [] }]);
   });
 
   it("checks the exposed group against the exposure and the comparator group against the comparator", () => {
@@ -274,7 +274,7 @@ describe("the fit of a study to the question", () => {
     expect(fits.fails).toEqual(["setting is inpatient, and the question keeps outpatient."]);
     const b = one(data, selection({ comparator: undefined, filters: [filter("setting", ["outpatient"])] }), "b", "b/f/x");
     expect(b.fails).toHaveLength(1);
-    expect(b.unsaid.map((u) => u.text)).toEqual(["setting: No value in this field."]);
+    expect(b.unsaid.map((u) => u.text)).toEqual(["setting has no value."]);
   });
 
   it("without counts holds the one row to the comparator as well", () => {
@@ -310,6 +310,12 @@ describe("the fit of a study to the question", () => {
     expect(one(shared, selection(noArms), "d", "d/f")).toMatchObject({ fails: ["Outcome is response, and the question keeps toxicity."] });
   });
 
+  it("reads past a row that holds no value to the nearest that does, as the worker does", () => {
+    const empty = { ...data, fields: [...data.fields, field("outcome", "arm")], rows: [...data.rows, row("e/f", "finding", "", { outcome: ["response"] }), row("e/f/x", "arm", "e/f", { group: ["variant"] })] };
+    expect(one(empty, selection(noArms), "e", "e/f/x")).toMatchObject({ fails: ["Outcome is response, and the question keeps toxicity."], unsaid: [] });
+    expect(one(empty, selection(noArms), "a", "a/f/x").fails).toEqual([]);
+  });
+
   it("reads a value from an ancestor however far up, where the entities between do not have the field", () => {
     const deep = { ...data, parents: { finding: "", arm: "finding", detail: "arm" }, rows: [...data.rows, row("a/f/x/d", "detail", "a/f/x", {})] };
     expect(one(deep, selection(noArms), "a", "a/f/x/d")).toMatchObject({ fails: [], unsaid: [], unread: [] });
@@ -330,9 +336,9 @@ describe("the fit of a study to the question", () => {
     const fits = fitOf(read, selection(noArms), comparability(["pending", "empty", "missing", "coded"].map((key) => study(key, key))));
     const said = (key: string) => fits.get(key)!.unsaid.map((u) => u.text);
     expect(fits.get("pending")!.fails).toEqual([]);
-    expect(said("pending")).toEqual(['Outcome: No value in this field. Its code is pending: the paper printed "rash, grade 2".']);
-    expect(said("empty")).toEqual(["Outcome: No value in this field."]);
-    expect(said("missing")).toEqual(["Outcome: No value in this field."]);
+    expect(said("pending")).toEqual(['Outcome has no value. Its code is pending: the paper printed "rash, grade 2".']);
+    expect(said("empty")).toEqual(["Outcome has no value."]);
+    expect(said("missing")).toEqual(["Outcome has no value."]);
     expect(fits.get("coded")!.fails).toHaveLength(1);
   });
 
@@ -349,7 +355,7 @@ describe("the fit of a study to the question", () => {
       rows: data.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"], outcome_more: ["toxicity"], elsewhere: ["x"] } } : r)),
     };
     const unsaid = one(alt, selection(noArms), "c", "c/f/x").unsaid;
-    expect(unsaid).toEqual([{ text: "Outcome: No value in this field. The same printed words are coded under outcome alt, outcome more.", field: "outcome", under: ["outcome alt", "outcome more"] }]);
+    expect(unsaid).toEqual([{ text: "Outcome has no value. The same printed words are coded under outcome alt, outcome more.", field: "outcome", under: ["outcome alt", "outcome more"] }]);
     const unlinked = { ...alt, fields: alt.fields.map((f) => (f.name === "outcome_alt" || f.name === "outcome_more" ? { ...f, printedField: "other" } : f)) };
     expect(one(unlinked, selection(noArms), "c", "c/f/x").unsaid[0]!.under).toEqual([]);
   });
@@ -360,31 +366,34 @@ describe("the fit of a study to the question", () => {
       fields: [...data.fields.map((f) => (f.name === "outcome" ? { ...f, printedField: "label" } : f)), field("outcome_alt", "finding", { printedField: "label" }), field("label", "finding", { vocabulary: "" }), field("label", "arm", { vocabulary: "" })],
     };
     const both = { ...base, rows: base.rows.map((r) => (r.key === "c/f" ? { ...r, cells: { outcome_alt: ["response"] }, printed: { outcome: ["mild rash"], label: ["finding words"] } } : r.key === "c/f/x" ? { ...r, printed: { label: ["arm words"] } } : r)) };
-    expect(one(both, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome: No value in this field. Its code is pending: the paper printed "mild rash". The same printed words are coded under outcome alt.');
+    expect(one(both, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome has no value. Its code is pending: the paper printed "mild rash". The same printed words are coded under outcome alt.');
     const words = { ...both, fields: both.fields.filter((f) => f.name !== "outcome_alt"), rows: both.rows.map((r) => (r.key === "c/f" ? { ...r, cells: {}, printed: { label: ["finding words"] } } : r)) };
-    expect(one(words, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome: No value in this field. The paper printed "finding words".');
+    expect(one(words, selection(noArms), "c", "c/f/x").unsaid[0]!.text).toBe('Outcome has no value. The paper printed "finding words".');
   });
 
   it("reads a derived value only when the selection keeps derived values, and says why it cannot be read otherwise", () => {
     const derived = { ...data, fields: data.fields.map((f) => (f.name === "outcome" ? { ...f, derived: true } : f)) };
     const off = one(derived, selection({ ...noArms, includeDerived: false }), "a", "a/f/x");
     expect(off.unsaid).toEqual([]);
-    expect(off.unread).toEqual(["Outcome: a rule computed this field, and Values is set to Reported, so it cannot be read."]);
+    expect(off.unread).toEqual(["Outcome is computed by a rule, and Values is set to Reported, so the app can't check it."]);
     expect(one(derived, selection({ ...noArms, includeDerived: true }), "a", "a/f/x")).toMatchObject({ fails: [], unsaid: [], unread: [] });
+    const against = one(derived, selection({ ...noArms, outcome: filter("outcome", ["response"]), includeDerived: false }), "a", "a/f/x");
+    expect(against.unread).toEqual([]);
+    expect(against.fails).toEqual(["Outcome is toxicity, a value a rule computed, and the question keeps response."]);
   });
 
   it("says a field the row does not reach, or the schema lacks, cannot be read, and is not no value", () => {
     const reach = one(data, selection({ ...noArms, filters: [filter("group", ["variant"])] }), "b", "b/f");
-    expect(reach.unread).toEqual(["group: this row and the rows above it do not hold the field, so it cannot be read for this study."]);
+    expect(reach.unread).toEqual(["This study has no group field, so the app can't check it."]);
     expect(reach.unsaid).toEqual([]);
     const lacks = one(data, selection({ ...noArms, filters: [filter("nowhere", ["x"])] }), "a", "a/f/x");
-    expect(lacks.unread).toEqual(["nowhere: the schema has no such field, so it cannot be read for this study."]);
+    expect(lacks.unread).toEqual(["The schema has no nowhere field, so the app can't check it."]);
   });
 
   it("says a field with no vocabulary that holds a value has no codes to compare, and is not no value", () => {
     const plain = { ...data, fields: data.fields.map((f) => (f.name === "setting" ? { ...f, vocabulary: "" } : f)), rows: data.rows.map((r) => (r.key === "a/f" ? { ...r, cells: { outcome: ["toxicity"] }, printed: { setting: ["ward 3"] } } : r)) };
     const fits = one(plain, selection({ ...noArms, filters: [filter("setting", ["inpatient"])] }), "a", "a/f/x");
-    expect(fits.unread).toEqual(["setting: the field has no codes to compare, so its value cannot be checked against the question."]);
+    expect(fits.unread).toEqual(["Setting has no fixed list of values, so the app can't check it."]);
     expect(fits.unsaid).toEqual([]);
     expect(one(plain, selection({ ...noArms, filters: [filter("setting", ["inpatient"])] }), "b", "b/f/x").unsaid).toHaveLength(1);
   });

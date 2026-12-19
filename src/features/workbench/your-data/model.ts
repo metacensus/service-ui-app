@@ -362,6 +362,8 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
 /** A field's name as a reader says it: "n_events" as "n events". */
 export const plainOf = (name: string) => name.replaceAll("_", " ");
 
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** A clause's field in which a study's row holds no coded value. */
 export type Unsaid = {
   text: string;
@@ -404,7 +406,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
   const sayings = (list: { side: string; text: string }[]) => {
     const sides = new Map<string, Set<string>>();
     for (const { side, text } of list) sides.set(text, (sides.get(text) ?? new Set<string>()).add(side));
-    return [...sides].map(([text, held]): [string, string] => [held.size > 1 ? "Both groups" : [...held][0]!, text]);
+    return [...sides].map(([text, held]): [string, string] => [held.size > 1 ? "" : [...held][0]!, text]);
   };
   const said = (side: string, text: string) => (side ? `${side}: ${text}` : text);
   for (const study of readable(comparability)) {
@@ -428,21 +430,21 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
       for (const { label: clause, filter } of checks) {
         const plain = plainOf(filter.field);
         const label = clause === "Filter" ? plain : plain.toLowerCase() === clause.toLowerCase() ? clause : `${clause} (${plain})`;
-        // The first row, from this one up, whose entity has the field.
-        const found = chain.flatMap((at) => data.fields.filter((f) => f.name === filter.field && f.entity === at.entity).map((f) => ({ at, field: f })))[0];
+        // The rows, from this one up, whose entity has the field. The nearest that holds a value is read, as the worker reads it;
+        // none that does leaves the nearest, which holds no value.
+        const candidates = chain.flatMap((at) => data.fields.filter((f) => f.name === filter.field && f.entity === at.entity).map((f) => ({ at, field: f })));
+        const found = candidates.find(({ at, field }) => idsOf(at, field, true).length > 0) ?? candidates[0];
         if (!found) {
-          unread.push({ side, text: `${label}: ${data.fields.some((f) => f.name === filter.field) ? "this row and the rows above it do not hold the field" : "the schema has no such field"}, so it cannot be read for this study.` });
+          unread.push({ side, text: data.fields.some((f) => f.name === filter.field) ? `This study has no ${plain} field, so the app can't check it.` : `The schema has no ${plain} field, so the app can't check it.` });
           continue;
         }
         const { at, field } = found;
-        if (!includeDerived && field.derived) {
-          unread.push({ side, text: `${label}: a rule computed this field, and Values is set to Reported, so it cannot be read.` });
-          continue;
-        }
-        const ids = idsOf(at, field, includeDerived);
+        // With Values on Reported the worker does not see a value a rule derived, and refuses a study whose derived value contradicts the question.
+        const derivedOff = !includeDerived && field.derived;
+        const ids = idsOf(at, field, includeDerived || field.derived);
         const own = at.printed?.[field.name] ?? [];
         if (ids.length === 0 && field.vocabulary === "" && own.length > 0) {
-          unread.push({ side, text: `${label}: the field has no codes to compare, so its value cannot be checked against the question.` });
+          unread.push({ side, text: `${cap(plain)} has no fixed list of values, so the app can't check it.` });
           continue;
         }
         if (ids.length === 0) {
@@ -459,12 +461,16 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
           ]
             .filter(Boolean)
             .join("");
-          unsaid.push({ side, text: `${label}: No value in this field.${then}`, field: plain, under: others });
+          unsaid.push({ side, text: `${label} has no value.${then}`, field: plain, under: others });
           continue;
         }
         const hit = ids.some((id) => filter.values.includes(id));
         const drops = filter.operator === AnalysisFilter_Operator.NotIn;
-        if (hit === drops) fails.push({ side, text: `${label} is ${labels(field, ids)}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
+        if (hit === drops) {
+          fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value a rule computed" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
+        } else if (derivedOff) {
+          unread.push({ side, text: `${cap(plain)} is computed by a rule, and Values is set to Reported, so the app can't check it.` });
+        }
       }
     }
     const merged = new Map<string, Unsaid>();

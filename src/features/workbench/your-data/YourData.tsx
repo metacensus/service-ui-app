@@ -85,6 +85,8 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const [note, setNote] = useState<string>();
   /** The measure chosen and not yet saved: the control shows it, and holds still until the write returns. */
   const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
+  // A change made while one saves is ignored; the group is made anew so the browser's own check of the radio clicked does not stay.
+  const [ignored, setIgnored] = useState(0);
   const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
   const edit: Edit = (patch) => {
     setFailure(undefined);
@@ -149,13 +151,14 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
           {...rest(AnalysisSpec_Part.Measure)}
         >
-          <div className="p-2">
+          {/* While it saves, the group is marked disabled and ignores a change, and stays enabled so that focus stays on it. */}
+          <div className={pendingMeasure === undefined ? "p-2" : "p-2 opacity-60"} aria-disabled={pendingMeasure !== undefined}>
             <RadioGroup
+              key={ignored}
               label="Measure"
               name="measure"
               value={pendingMeasure ?? selection?.measure ?? null}
-              disabled={pendingMeasure !== undefined}
-              onChange={setMeasure}
+              onChange={(measure) => (pendingMeasure === undefined ? setMeasure(measure) : setIgnored((n) => n + 1))}
               options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
                 value: kind,
                 label: MEASURES[kind],
