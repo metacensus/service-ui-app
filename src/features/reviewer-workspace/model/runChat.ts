@@ -1,5 +1,5 @@
 import type { ApprovedRun, RunChatMessage_Proposal } from "@metacensus/library-api";
-import { confirmedAct, type Removal } from "@/features/extraction";
+import { confirmedAct, sameRemovals, type Removal } from "@/features/extraction";
 
 const same = (a: Removal | undefined, b: Removal) => a !== undefined && JSON.stringify(a) === JSON.stringify(b);
 
@@ -32,10 +32,6 @@ export type ProposalState =
   | "stale"
   /** The version now holds exactly what it proposes. */
   | "applied";
-
-/** Both lists remove the same papers for the same reasons, whoever confirmed them. */
-const sameRemovals = (a: readonly Removal[], b: readonly Removal[]) =>
-  a.length === b.length && a.every((removal) => b.some((other) => other.paperId === removal.paperId && other.why === removal.why));
 
 export function proposalState(proposal: RunChatMessage_Proposal, run: Pick<ApprovedRun, "revision" | "removed">): ProposalState {
   if (proposal.baseRevision !== run.revision) {

@@ -157,13 +157,13 @@ export function useRunResults(topicId: string, runId: string | null, enabled: bo
 
 const resultsInOrder = (queries: UseQueryResult<Result>[]) => ({
   results: queries.map((query) => query.data),
-  failed: queries.some((query) => query.isError),
+  failed: queries.some((query) => query.isError && !query.data),
 });
 
 // Module-level, so useQueries keeps its combined value between renders.
 const settledResults = (queries: UseQueryResult<Result>[]) => ({
   loaded: queries.flatMap((query) => (query.data ? [query.data] : [])),
-  failed: queries.filter((query) => query.isError).length,
+  failed: queries.filter((query) => query.isError && !query.data).length,
 });
 
 /** Which reads may run: every settled one, and the first `RESULT_READS` of the rest. */
