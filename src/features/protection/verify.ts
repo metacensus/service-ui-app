@@ -18,7 +18,6 @@ export type Directory = ReadonlyMap<string, CryptoKey>;
 /** The keys a record is checked against: its signer's, and the organization's. */
 export type Directories = { user: Directory; institution: Directory };
 
-/** Whether `record` has content and a user signature to check, signed as `contentType`: an unsigned or removed record has none. */
 export const checkable = (
   record: SignedRecord,
   contentType: ContentType

@@ -28,7 +28,6 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-/** A file's name, its uploader with the mark the browser verified, and when. */
 function FileLabel({ file, users }: { file: StandingFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
   const { authorId, recorded } = file;
   const user = users.data?.find((candidate) => candidate.id === authorId);
@@ -63,7 +62,6 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
   );
   const unserved = isUnserved(files.error);
 
-  // A removed file has no content, so it names no version.
   const filesOf = (versionId: string) =>
     (files.data ?? []).filter(isStanding).filter((file) => file.content.publicationVersionId === versionId);
 
