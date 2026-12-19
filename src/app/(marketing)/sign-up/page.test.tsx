@@ -7,6 +7,7 @@ import { apiClient } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
+import { badgesOn } from "@/test/badges";
 import { SignUpFormSchema, signUpNotice, submitSignUp } from "./page";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
@@ -152,6 +153,8 @@ describe("/sign-up", () => {
 
     expect(router.state.location.pathname).toBe("/sign-up");
     expect(markup).toContain("asks your device twice");
+    // The passkey's creation signs nothing: the one signature is the sign-up's, which is the one badge on Register.
+    expect(badgesOn(markup, "Register")).toBe(1);
     expect(markup).not.toContain("already has a passkey");
   });
 

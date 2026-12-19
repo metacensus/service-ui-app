@@ -159,7 +159,7 @@ export function Upload({
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button badges={["user-signature"]} type="submit" {...signsProps(canSign, undefined, { busy: upload.isPending, signing: "the file" })}>
+          <Button type="submit" {...signsProps(canSign, undefined, { busy: upload.isPending, signing: "the file" })}>
             Upload
           </Button>
         </div>

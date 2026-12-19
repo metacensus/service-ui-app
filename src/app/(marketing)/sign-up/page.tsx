@@ -1,6 +1,7 @@
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
+import { badgesOf } from "@/components/shared/SignedWrite";
 import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
 import { ApiError } from "@metacensus/library-api";
@@ -156,7 +157,8 @@ export default function SignUp() {
           Registering asks your device twice: once to create the passkey, then once to sign with it.
         </p>
 
-        <Button type="submit" disabled={isSubmitting}>
+        {/* Creating the passkey signs nothing; the sign-up it then signs is the one signature, and a resubmit signs it again. */}
+        <Button type="submit" disabled={isSubmitting} badges={badgesOf(1)}>
           Register
         </Button>
 

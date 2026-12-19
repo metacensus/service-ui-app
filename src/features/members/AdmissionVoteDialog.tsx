@@ -109,7 +109,7 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button badges={["user-signature"]} type="submit" disabled={!position} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
+          <Button type="submit" disabled={!position} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
             Cast vote
           </Button>
         </div>
