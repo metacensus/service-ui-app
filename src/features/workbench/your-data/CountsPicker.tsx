@@ -114,10 +114,10 @@ export const CountsPicker = ({
             ))}
           </ul>
           <p>
-            {clearing || !counts
+            {misfits.every((misfit) => misfit.reason.kind === "oneRow" || misfit.reason.kind === "twoRows")
               ? "Remove these studies from the spec, or ask the agent to choose their rows again."
               : "Choose fields these rows hold, or remove these studies from the spec. A study left out still counts."}{" "}
-            Counts stay {counts ? countsText(counts) : "not set"} until you do.
+            The agent can propose a removed study again. Counts stay {counts ? countsText(counts) : "not set"} until you do.
           </p>
           <button
             type="button"

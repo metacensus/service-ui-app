@@ -18,7 +18,10 @@ import { dataOf, type RunData } from "./model";
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
 // The papers, read for the studies' titles, are not read here.
-vi.mock("@tanstack/react-query", async (actual) => ({ ...(await actual<object>()), useQuery: () => ({ data: undefined }) }));
+vi.mock("@tanstack/react-query", async (importActual) => {
+  const actual = await importActual<typeof import("@tanstack/react-query")>();
+  return { ...actual, useQuery: ((options: { queryKey: readonly unknown[] }) => (options.queryKey[0] === "papers" ? { data: undefined } : actual.useQuery(options as never))) as typeof actual.useQuery };
+});
 
 import YourData, { heldBy, ValueList } from "./YourData";
 
@@ -217,13 +220,16 @@ describe("the counts picker", () => {
     const fixture = countsFixture();
     const run = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
     const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
+    const studies = spec.comparability!.studies.map((study) => (study.paperId === "p6" ? { ...study, rowId: study.exposedRowId, exposedRowId: "", comparatorRowId: "" } : study));
     const markup = renderToStaticMarkup(
-      <CountsPicker data={{ ...run, defaultCounts: { events: "n_events", total: "n_other" } }} counts={undefined} comparability={spec.comparability} name={(id) => COUNT_TITLES[id] ?? id} onSave={() => Promise.resolve()} />,
+      <CountsPicker data={run} counts={undefined} comparability={{ ...spec.comparability!, studies }} name={(id) => COUNT_TITLES[id] ?? id} onSave={() => Promise.resolve()} />,
     );
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("1 study can&#x27;t be read with these counts:");
-    expect(markup).toContain("A cohort report: the rows it compares have no n_other field. They hold n_events, n_total and cases.");
-    expect(markup).toContain("Remove these studies from the spec, or ask the agent to choose their rows again. Counts stay not set until you do.");
+    expect(markup).toContain("A cohort report: it names one row, and counts are read from two, one for each group.");
+    expect(markup).toContain(
+      "Remove these studies from the spec, or ask the agent to choose their rows again. The agent can propose a removed study again. Counts stay not set until you do.",
+    );
     expect(markup).toMatch(/disabled=""[^>]*>Save counts/);
     expect(markup).toContain("Remove 1 study and save counts");
   });

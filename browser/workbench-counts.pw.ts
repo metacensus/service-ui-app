@@ -56,7 +56,7 @@ test("a study whose rows lack a field is named, nothing is saved, and removing i
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("1 study can't be read with these counts:");
   await expect(alert).toContainText(`${COUNT_TITLES.p6}: the rows it compares have no n_other field. They hold n_events, n_total and cases.`);
-  await expect(alert).toContainText("Choose fields these rows hold, or remove these studies from the spec. A study left out still counts. Counts stay n_events of n_total until you do.");
+  await expect(alert).toContainText("Choose fields these rows hold, or remove these studies from the spec. A study left out still counts. The agent can propose a removed study again. Counts stay n_events of n_total until you do.");
   await expect(page.getByRole("button", { name: "Save counts", exact: true })).toBeDisabled();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -88,7 +88,7 @@ test("No counts over studies that name a row for each group names them and saves
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("4 studies can't be read without counts:");
   await expect(alert).toContainText(`${COUNT_TITLES.p1}: it names a row for each group, and without counts it names one row.`);
-  await expect(alert).toContainText("Remove these studies from the spec, or ask the agent to choose their rows again. Counts stay n_events of n_total until you do.");
+  await expect(alert).toContainText("Remove these studies from the spec, or ask the agent to choose their rows again. The agent can propose a removed study again. Counts stay n_events of n_total until you do.");
   await expect(page.getByRole("button", { name: "Remove 4 studies and clear counts" })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
