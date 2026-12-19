@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSpec } from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TOPIC } from "../fake/fixtures";
@@ -115,7 +116,11 @@ const handleOf = (spec: AnalysisSpec): SpecHandle => ({
 const yourData = (id: string) => {
   useRunData.mockReturnValue({ data, error: null });
   const spec = handleOf(latest(id));
-  return renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+    </QueryClientProvider>,
+  );
 };
 
 describe("Your data, for an analysis holding a refused value", () => {
