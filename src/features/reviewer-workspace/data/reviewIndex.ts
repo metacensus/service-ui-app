@@ -1,5 +1,6 @@
 import type { Value } from "@metacensus/library-api";
 import type { Identity, ProvSource } from "../types";
+import type { Passage, ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
 export type ReviewTaskKind = string;
@@ -85,11 +86,9 @@ export type ReviewTaskValue = {
   extraction_certainty?: string;
   /** Indices into `evidence.sources`. */
   sources: number[];
-  /** Index into `evidence.reasoning`. */
-  reasoning?: number;
-  /** Index into `evidence.derivation`. */
-  derivation?: number;
   rows: number[];
+  /** The rules behind the value, whose passages are objects of `evidence.sources`; absent where no cell names one. */
+  rules?: ValueRuleSet;
   /** The cell's first value, whose kind a correction is given in. */
   cell?: Value;
 };
@@ -107,7 +106,7 @@ export type ReviewTaskDetail = {
   citations: ReviewTaskCitation[];
 };
 
-export type ReviewSource = ProvSource & { pdf?: string };
+export type ReviewSource = Passage & { pdf?: string };
 
 export type ReviewTasksDocument = {
   paper_id: string;
@@ -117,8 +116,6 @@ export type ReviewTasksDocument = {
   rows: Record<string, Identity | null>;
   evidence: {
     sources: ReviewSource[];
-    reasoning: string[];
-    derivation: string[];
   };
   tasks: ReviewTaskDetail[];
 };

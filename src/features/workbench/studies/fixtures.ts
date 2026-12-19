@@ -34,7 +34,7 @@ export const AGENT = act({
 });
 
 const number = (value: string) => ({ kind: Value_Kind.Number, text: "", number: value, flag: false, missing: "" });
-const cell = (field: string, value: string, evidenceKeys: string[] = []) => ({ field, values: [number(value)], evidenceKeys });
+const cell = (field: string, value: string, evidenceKeys: string[] = []) => ({ field, values: [number(value)], evidenceKeys, derivations: [] });
 
 const row = (key: string, cells: ResultRow["cells"]): ResultRow => ({ entity: "finding", key, parentKey: "", cells });
 
@@ -59,7 +59,7 @@ const result = (paperId: string, rows: ResultRow[]): Result => ({
 
 const FIELDS = [RESULT_FIELDS.measureType, RESULT_FIELDS.estimate, RESULT_FIELDS.ciLower, RESULT_FIELDS.ciUpper, RESULT_FIELDS.total];
 
-const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [] });
+const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [], derivations: [] });
 const effect = (estimate: string, lower: string, upper: string, n: string, evidence: string[] = []): ResultRow["cells"] => [
   type(),
   cell(RESULT_FIELDS.estimate, estimate, evidence),
@@ -138,6 +138,7 @@ export const uncountedFixture = (): Fixture => {
     field: "outcome",
     values: [{ kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "finding.outcome", id: OUTCOMES[paperId]!, printed: "" }, missing: "" }],
     evidenceKeys: [],
+    derivations: [],
   });
   return {
     ...base,

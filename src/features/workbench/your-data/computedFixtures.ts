@@ -31,12 +31,12 @@ const rowOf = (paperId: string, arm: "exposed" | "unexposed", entity: string, ou
   key: armKey(paperId, arm),
   parentKey: "",
   cells: [
-    { field: "outcome", values: [term("arm.outcome", outcome)], evidenceKeys: [] },
-    { field: "arm", values: [term("arm.arm", arm)], evidenceKeys: [] },
+    { field: "outcome", values: [term("arm.outcome", outcome)], evidenceKeys: [], derivations: [] },
+    { field: "arm", values: [term("arm.arm", arm)], evidenceKeys: [], derivations: [] },
     ...(entity === "arm"
       ? [
-          { field: "n_events", values: [number(arm === "exposed" ? "12" : "7")], evidenceKeys: evidence },
-          { field: "n_total", values: [number("80")], evidenceKeys: evidence },
+          { field: "n_events", values: [number(arm === "exposed" ? "12" : "7")], evidenceKeys: evidence, derivations: [] },
+          { field: "n_total", values: [number("80")], evidenceKeys: evidence, derivations: [] },
         ]
       : []),
   ],
