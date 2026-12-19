@@ -161,6 +161,15 @@ export function studyRows(
   });
 }
 
+/** What the list and Run say when the spec names no study. */
+export const NO_STUDY = "The spec names no study yet. Ask the agent to propose the studies to pool.";
+
+/** The studies the spec names and leaves in: none left out, and none an overlap drops. */
+export const remaining = ({ studies, exclusions, overlaps }: AnalysisComparability) => {
+  const out = new Set([...exclusions.map((e) => e.paperId), ...overlaps.map((o) => o.droppedPaperId)]);
+  return studies.filter((study) => !out.has(study.paperId));
+};
+
 /** Whether `changes` touch a study: its row or its exclusion. */
 export const touches = (changes: Proposed | undefined, paperId: string) =>
   Boolean(changeOf(changes, AnalysisSpec_Part.Study, paperId) || changeOf(changes, AnalysisSpec_Part.Exclusion, paperId));

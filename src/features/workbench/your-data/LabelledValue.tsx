@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { Popover } from "@metacensus/library-ui";
 
 export type LabelledValueProps = {
+  id?: string;
   /** The control's name, above its value. */
   label: string;
   value: string;
@@ -18,8 +19,8 @@ export type LabelledValueProps = {
 
 // stand-in: library-ui#610
 /** A name above its value, with a caret that opens a popover. */
-export const LabelledValue = ({ label, value, proposed, pending, applied, children }: LabelledValueProps) => (
-  <div className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined} data-applied={applied ? "" : undefined}>
+export const LabelledValue = ({ id, label, value, proposed, pending, applied, children }: LabelledValueProps) => (
+  <div id={id} className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined} data-applied={applied ? "" : undefined}>
     <Popover
       className="w-72"
       trigger={
