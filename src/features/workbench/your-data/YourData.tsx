@@ -12,7 +12,21 @@ import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
 import { LabelledValue } from "./LabelledValue";
-import { fieldOf, filterText, filtersOf, plural, statsOf, readingOf, toggled, VALUES, type RunData } from "./model";
+import {
+  fieldOf,
+  filterText,
+  filtersOf,
+  plural,
+  readingOf,
+  refusedAlert,
+  refusedOf,
+  refusedText,
+  statsOf,
+  toggledOffered,
+  unlistedText,
+  VALUES,
+  type RunData,
+} from "./model";
 import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
@@ -36,8 +50,10 @@ export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause,
 
 type Edit = (patch: Partial<AnalysisSelection>) => void;
 
-/** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it.
- *  At least one stays ticked. Values the other arm `held` keeps are left out, unless this filter already keeps one. */
+/** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it: first any value
+ *  the filter holds that the API refuses, named with its replacement, then the vocabulary's entries, then a line for
+ *  the rows holding other ids. A change drops every refused value, and leaves at least one value ticked. Values the
+ *  other arm `held` keeps are left out, unless this filter already keeps one. */
 export const ValueList = ({ data, includeDerived, filter, held = [], onChange, onRemove }: {
   data: RunData | undefined;
   includeDerived: boolean;
@@ -47,22 +63,35 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
   onRemove?: () => void;
 }) => {
   const field = data && fieldOf(data, filter.field);
-  const all = field && data ? statsOf(data, field, includeDerived).values : filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
-  const values = all.filter((value) => !held.includes(value.id) || filter.values.includes(value.id));
+  const stats = field && data ? statsOf(data, field, includeDerived) : undefined;
+  const refused = refusedOf(data, filter);
+  const all = stats?.values ?? filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
+  const values = [
+    ...refused.map(({ id }) => ({ id, label: `${id} · not in the list` })),
+    ...all
+      .filter((value) => !held.includes(value.id) || filter.values.includes(value.id))
+      .map((value) => ({ id: value.id, label: value.rows === undefined ? value.label : `${value.label} · ${plural(value.rows, "row", "rows")}` })),
+  ];
   return (
     <div className="flex flex-col gap-2 p-2">
       <ul aria-label={`${filter.field} values`} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {values.map((value) => (
           <li key={value.id}>
             <Checkbox
-              label={value.rows === undefined ? value.label : `${value.label} · ${plural(value.rows, "row", "rows")}`}
+              label={value.label}
               checked={filter.values.includes(value.id)}
-              disabled={filter.values.length === 1 && filter.values.includes(value.id)}
-              onChange={() => onChange(toggled(filter.values, value.id))}
+              disabled={toggledOffered(data, filter, value.id).length === 0}
+              onChange={() => onChange(toggledOffered(data, filter, value.id))}
             />
           </li>
         ))}
       </ul>
+      {stats && stats.unlisted.rows > 0 && <p className="text-sm">{unlistedText(stats.unlisted)}</p>}
+      {refused.map((value) => (
+        <p key={value.id} className="text-sm">
+          {refusedText(value)}
+        </p>
+      ))}
       {onRemove && (
         <button type="button" className="self-start text-sm underline" onClick={onRemove}>
           Remove filter
@@ -118,6 +147,12 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     pending: Boolean(changeOf(marks?.pending, part, key)),
     applied: Boolean(changeOf(marks?.applied, part, key)),
   });
+  const refusals = [...CLAUSES.map(([key, label]) => ({ label, filter: selection?.[key] })), ...filters.map((filter) => ({ label: filter.field, filter }))].flatMap(
+    ({ label, filter }) => {
+      const refused = filter ? refusedOf(data, filter) : [];
+      return refused.length > 0 ? [{ label, refused }] : [];
+    },
+  );
   const setFilter = (field: string, values: string[]) =>
     edit({ filters: filters.map((filter) => (filter.field === field ? { ...filter, values } : filter)) });
 
@@ -125,6 +160,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     <Section title="Your data">
       <p className="text-sm">Filters you set. Click a value to change it.</p>
       {failure && <Notice tone="alert">{failure}</Notice>}
+      {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="flex flex-wrap items-start gap-4">
