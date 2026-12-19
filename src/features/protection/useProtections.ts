@@ -1,11 +1,11 @@
 import type { Protection } from "@metacensus/library-ui";
 import { useEffect, useState } from "react";
 import { directoryHolding, institutionKeysQuery, userKeysQuery } from "./keys";
-import { protectionsOf, type ContentType, type SignedRecord } from "./verify";
+import { checkable, protectionsOf, type ContentType, type SignedRecord } from "./verify";
 
 /**
  * What protects `record`, read as `contentType`, its user signature checked against `signerId`'s enrolled keys and a
- * countersignature against the organization's. An unsigned record reads no keys; a key read that fails counts as unverified.
+ * countersignature against the organization's. A record that is not `checkable` reads no keys; a key read that fails counts as unverified.
  */
 export async function protect(
   record: SignedRecord,
@@ -13,8 +13,8 @@ export async function protect(
   signerId: string | undefined,
   origin: string
 ): Promise<Protection[]> {
+  if (!checkable(record, contentType) || !signerId) return [];
   const { userSignature, institutionalSignature } = record;
-  if (!userSignature || !signerId) return [];
   try {
     const [user, institution] = await Promise.all([
       directoryHolding(userKeysQuery(signerId), userSignature.keyId),
@@ -31,7 +31,6 @@ export function useProtections(record: SignedRecord, contentType: ContentType, s
   type Checked = { record: SignedRecord; contentType: ContentType; signerId?: string; protections: Protection[] };
   const [checked, setChecked] = useState<Checked>();
   useEffect(() => {
-    if (!record.userSignature) return;
     let current = true;
     void protect(record, contentType, signerId, window.location.origin).then(
       (protections) => current && setChecked({ record, contentType, signerId, protections })

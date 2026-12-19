@@ -3,10 +3,14 @@ import {
   Prop_Type,
   Vote_Position,
   type KeyList,
+  type PaperSigned,
   type PropList,
+  type PropSigned,
+  type PublicationFileSigned,
   type UserList,
   type UserSigned,
   type VoteList,
+  PublicationVersion_Stage as Stage,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { signed, signer } from "../src/features/protection/fixtures";
@@ -22,6 +26,10 @@ const words = {
   unsigned: "Sleep consolidates memory.",
   question: "Does creatine improve memory?",
   admission: "Ada Byron screens papers.",
+  screening: "The trial meets the topic's criteria.",
+  guideline: "Adults may take creatine for memory.",
+  file: "Rivera 2024.pdf",
+  renamed: "Rivera 2024 final.pdf",
 };
 const statement = (description: string) => ({ topicId: "t1", type: Prop_Type.Statement, description });
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -116,5 +124,92 @@ test("a question and a proposed admission show the key beside who made them", as
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
   await expect(admission.getByRole("gridcell", { name: "Grace Hopper Protected: signed by Grace Hopper" })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+/**
+ * Serves a paper whose screening, the topic's guideline statement and one of the paper's two files Grace signed in
+ * this test's Node; the other file was renamed after it was signed.
+ */
+async function servePaper(page: Page, origin: string) {
+  const signUp = await signer();
+  const at = { origin };
+  const grace: UserSigned = { id: "u2", recorded, ...(await signed(signUp, user, "metacensus.v1.User", at)) };
+  const prop = async (id: string, content: PropSigned["content"]): Promise<PropSigned> => ({
+    id,
+    recorded,
+    authorId: "u2",
+    ...(await signed(signUp, content, "metacensus.v1.Prop", at)),
+  });
+  const screening = await prop("sc1", { topicId: "t1", type: Prop_Type.PaperScreen, description: words.screening, subject: { paperId: "p1" } });
+  const guideline = await prop("g1", {
+    topicId: "t1",
+    type: Prop_Type.GuidelineStatement,
+    description: words.guideline,
+    guideline: { level: "High", strength: "", questionIds: ["q1"], reason: "", publishedLevel: "" },
+  });
+  const file = async (id: string, sha256: string): Promise<PublicationFileSigned> => ({
+    id,
+    recorded,
+    authorId: "u2",
+    ...(await signed(signUp, { publicationVersionId: "v1", sha256, name: words.file }, "metacensus.v1.PublicationFile", at)),
+  });
+  const kept = await file("f1", "ab".repeat(32));
+  const renamed = await file("f2", "cd".repeat(32));
+  const paper: PaperSigned = {
+    id: "p1",
+    recorded,
+    content: { topicId: "t1", publicationId: "pub1" },
+    publication: { id: "pub1", recorded, identifiers: [], title: "Creatine and memory", journal: "", published: "", abstract: "", authors: [] },
+  };
+  const version = { id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "2024" };
+  const users: UserList = { items: [grace, { id: "u1", recorded, content: { name: "Test User", email: "", country: "US" } }] };
+
+  await page.route(`${origin}${api}/topic/t1/prop*`, (route) => {
+    const query = new URL(route.request().url()).searchParams;
+    const items = query.get("paperId") === "p1" || query.get("type") === Prop_Type.PaperScreen
+      ? [screening]
+      : query.get("type") === Prop_Type.GuidelineStatement
+        ? [guideline]
+        : [];
+    return route.fulfill(json({ items }));
+  });
+  await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }, { id: "u2" }] })));
+  await page.route(`${origin}${api}/topic/t1/question`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/question/q1/grade`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+  await page.route(`${origin}${api}/topic/t1/paper/p1`, (route) => route.fulfill(json(paper)));
+  await page.route(`${origin}${api}/publication/pub1/version`, (route) => route.fulfill(json({ items: [version] })));
+  await page.route(`${origin}${api}/publication/pub1/file`, (route) =>
+    route.fulfill(json({ items: [kept, { ...renamed, content: { ...renamed.content!, name: words.renamed } }] }))
+  );
+  await page.route(`${origin}${api}/user`, (route) => route.fulfill(json(users)));
+  await page.route(`${origin}${api}/user/u1`, (route) => route.fulfill(json(users.items[1])));
+  await page.route(`${origin}${api}/user/u2`, (route) => route.fulfill(json(grace)));
+  await page.route(`${origin}${api}/user/u2/key`, (route) => route.fulfill(json({ items: [] })));
+}
+
+test("a screening, a guideline statement and a paper's file show the key their author's signature earned", async ({ page, baseURL }) => {
+  await servePaper(page, new URL(baseURL!).origin);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Screen Creatine and memory" }).click();
+  const drawer = page.getByRole("dialog", { name: "Screen Creatine and memory" });
+  await expect(drawer.getByText(words.screening).getByRole("img", protectedBy)).toBeVisible();
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.goto("/topics/t1/topic-analysis");
+  await expect(page.getByRole("heading", { name: words.guideline }).getByRole("img", protectedBy)).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.goto("/topics/t1/topic-papers/p1");
+  const file = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(file(words.file).getByRole("img", { name: "Protected: signed by its author" })).toBeVisible();
+  await expect(file(words.file)).toContainText("Grace Hopper");
+  // A failed check draws nothing, and nothing signals that it has finished; the unit tests hold that a renamed file
+  // never verifies.
+  await expect(file(words.renamed)).toBeVisible();
+  await expect(file(words.renamed).getByRole("img", { name: /^Protected/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

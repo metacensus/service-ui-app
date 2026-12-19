@@ -116,6 +116,14 @@ describe("protect", () => {
     expect(api.listUserKeys).not.toHaveBeenCalled();
   });
 
+  it("reads no keys for a removed record, or one signed as another type", async () => {
+    const record = await statement(enrolled);
+    expect(await protect({ ...record, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } }, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+    expect(await protect(record, "metacensus.v1.PublicationFile", "u1", origin)).toEqual([]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
+    expect(api.getUserSigned).not.toHaveBeenCalled();
+  });
+
   it("checks a countersignature against the organization's keys, each under the keyId its key thumbprints to", async () => {
     const record = await statement(enrolled);
     const countersignedRecord = { ...record, institutionalSignature: await countersigned(org, record.userSignature!, record.interpretation!) };
