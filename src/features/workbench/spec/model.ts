@@ -22,6 +22,9 @@ export type SpecPatch = {
   sandbox?: AnalysisSandbox_Kind;
 };
 
+/** A write's change: a patch, or one worked out from the content the write applies to, which is what the write before it left. */
+export type SpecChange = SpecPatch | ((content: SpecContent) => SpecPatch);
+
 /** The spec the canvas renders: the latest revision, or a new exploration held
  *  in the app, with a previewed proposal applied when there is one. */
 export type SpecView = {

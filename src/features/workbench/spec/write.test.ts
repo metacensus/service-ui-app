@@ -1,10 +1,10 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient, ApiError } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { createFake } from "../fake/fake";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { draftFor, type SpecPatch } from "./model";
-import { writeSpec } from "./write";
+import { writeFailure, writeSpec } from "./write";
 
 const setup = () => {
   const fake = createFake();
@@ -66,5 +66,14 @@ describe("writing the spec", () => {
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ unavailable: true })) });
     const spec = await setup().api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" });
     await expect(writeSpec(api, TOPIC, { spec }, { question: "x" })).rejects.toMatchObject({ status: 501 });
+  });
+});
+
+describe("what a failed write says", () => {
+  it("ends in one full stop, whether or not the server's message ends in one", () => {
+    const refused = (message: string) => writeFailure(new ApiError("POST", "/x", 422, JSON.stringify({ error: message, code: "invalid_content" })));
+    expect(refused("A value is not in the vocabulary.")).toBe("The change was not saved: A value is not in the vocabulary.");
+    expect(refused("A value is not in the vocabulary")).toBe("The change was not saved: A value is not in the vocabulary.");
+    expect(writeFailure(new Error("down"))).toBe("The change was not saved: the write failed.");
   });
 });

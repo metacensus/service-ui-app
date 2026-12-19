@@ -1,4 +1,4 @@
-import { applyPatch, contentOf, type SpecContent, type SpecPatch, type SpecView } from "./model";
+import { applyPatch, contentOf, type SpecChange, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { writeSpec, type SpecApi, type WriteBase, type WriteOutcome } from "./write";
 
 export const STALE_NOTICE = "This exploration has a newer revision, shown now. Your change was not saved: make it again on this one.";
@@ -30,6 +30,8 @@ export class SpecStore {
   #state: SpecState = { written: undefined, proposed: undefined, saving: false, notice: undefined };
   #queue: Promise<unknown> = Promise.resolve();
   #pending = 0;
+  /** How many writes have met a newer revision. A write made before the latest of them was made on a spec the member had not seen. */
+  #stale = 0;
   #listeners = new Set<() => void>();
   /** Told of every outcome once the store has taken it. */
   onWritten: (outcome: WriteOutcome) => void = () => {};
@@ -75,20 +77,30 @@ export class SpecStore {
 
   preview = (proposed: SpecPatch | undefined) => this.#set({ proposed });
 
-  write = (patch: SpecPatch): Promise<WriteOutcome> => {
+  write = (patch: SpecChange): Promise<WriteOutcome> => {
     this.#pending++;
     this.#set({ saving: true });
-    const run = this.#queue.then(() => this.#write(patch));
+    const seen = this.#stale;
+    const run = this.#queue.then(() => this.#write(patch, seen));
     this.#queue = run.catch(() => undefined);
     return run.finally(() => {
       if (--this.#pending === 0) this.#set({ saving: false });
     });
   };
 
-  async #write(patch: SpecPatch): Promise<WriteOutcome> {
+  async #write(change: SpecChange, seen: number): Promise<WriteOutcome> {
     const base = this.base();
     if (!base) throw new Error("the spec is not read yet");
+    if (seen !== this.#stale && "spec" in base) {
+      // Made before the member saw the newer revision: it is not applied, and the notice stays.
+      const outcome: WriteOutcome = { kind: "stale", latest: base.spec };
+      this.#set({ notice: STALE_NOTICE });
+      this.onWritten(outcome);
+      return outcome;
+    }
+    const patch = typeof change === "function" ? change("spec" in base ? contentOf(base.spec) : base.draft) : change;
     const outcome = await writeSpec(this.#api, this.#topicId, base, patch);
+    if (outcome.kind === "stale") this.#stale++;
     this.#set({
       written: outcome.kind === "held" ? { draft: outcome.draft } : { spec: outcome.kind === "stale" ? outcome.latest : outcome.spec },
       notice: outcome.kind === "stale" ? STALE_NOTICE : outcome.kind === "held" ? this.#state.notice : undefined,
