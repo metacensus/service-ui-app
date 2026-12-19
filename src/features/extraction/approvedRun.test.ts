@@ -155,6 +155,62 @@ describe("saving", () => {
     expect(saveFailedMessage(lost, (id) => id, "apply")).toMatch(/Try again\.$/);
   });
 
+  describe("when a save fails", () => {
+    const key = approvedRunQuery("t", "r").queryKey;
+    const reread = async (answer: ApprovedRun | Error) => {
+      const { apiClient } = await import("@/lib/apiClient");
+      return vi.spyOn(apiClient.unsigned, "getApprovedRun").mockImplementation(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer)));
+    };
+    const lost = () => ({ updateApprovedRun: vi.fn().mockRejectedValue(failure(502, "internal")) });
+    const gone: Removal[] = [...HELD, { paperId: "p9", why: "Duplicate", acts: [] }];
+
+    it("is saved where the latest version already lists the papers, whose answer was lost", async () => {
+      const queryClient = new QueryClient();
+      const latest: ApprovedRun = { ...held, revision: 3, removed: gone };
+      const spy = await reread(latest);
+      const outcome = await saveApprovedRun(queryClient, "t", "r", 2, gone, lost());
+      expect(outcome).toEqual({ ok: true, run: latest });
+      expect(queryClient.getQueryData(key)).toBe(latest);
+      spy.mockRestore();
+    });
+
+    it("is saved where a paper is put back and the latest version no longer lists it", async () => {
+      const queryClient = new QueryClient();
+      const latest: ApprovedRun = { ...held, revision: 3, removed: withoutRemovals(HELD, ["p7"]) };
+      const spy = await reread(latest);
+      const outcome = await saveApprovedRun(queryClient, "t", "r", 2, withoutRemovals(HELD, ["p7"]), lost());
+      expect(outcome).toMatchObject({ ok: true });
+      spy.mockRestore();
+    });
+
+    it("is not saved where the latest version lists other papers", async () => {
+      const queryClient = new QueryClient();
+      const spy = await reread({ ...held, revision: 3 });
+      expect(await saveApprovedRun(queryClient, "t", "r", 2, gone, lost())).toMatchObject({ ok: false, kind: "failed" });
+      spy.mockRestore();
+    });
+
+    it.each([
+      ["the revision has not moved", { ...held, revision: 2, removed: gone }, lost()],
+      ["the save was refused", { ...held, revision: 3, removed: gone }, { updateApprovedRun: vi.fn().mockRejectedValue(failure(403, "not_member")) }],
+      ["the latest version removes the papers for other reasons", { ...held, revision: 3, removed: gone.map((r) => ({ ...r, why: "Another reason" })) }, lost()],
+    ])("is not saved where %s", async (_, latest: ApprovedRun, api) => {
+      const queryClient = new QueryClient();
+      const spy = await reread(latest);
+      expect(await saveApprovedRun(queryClient, "t", "r", 2, gone, api)).toMatchObject({ ok: false, kind: "failed" });
+      spy.mockRestore();
+    });
+
+    it("is stale, not saved, where the version moved, even if it lists the same papers", async () => {
+      const queryClient = new QueryClient();
+      const latest: ApprovedRun = { ...held, revision: 3, removed: gone };
+      const spy = await reread(latest);
+      const moved = { updateApprovedRun: vi.fn().mockRejectedValue(failure(409, "stale_revision")) };
+      expect(await saveApprovedRun(queryClient, "t", "r", 2, gone, moved)).toEqual({ ok: false, kind: "stale", latest });
+      spy.mockRestore();
+    });
+  });
+
   it("treats only a 501 as not served", () => {
     expect(isNotServed(failure(501, "unimplemented"))).toBe(true);
     expect(isNotServed(failure(503, "unavailable"))).toBe(false);

@@ -172,21 +172,30 @@ test.describe("a refused measure change", () => {
   });
 });
 
-test("the counts show the frame's default preselected, and a saved pick carries counts", async ({ page }) => {
+test("the counts show the frame's default preselected, a pick saves nothing, and Save counts writes the pair in one revision", async ({ page }) => {
   const { fake, yourData } = await open(page, ["events", "total", "n_other"]);
-  const latest = () => fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
+  const revisions = () => fake.state().specs.filter((s) => s.id === "as2");
+  const latest = () => revisions().at(-1)!;
+  const before = revisions().length;
   expect(latest().selection?.counts).toBeUndefined();
 
   await yourData.getByRole("button", { name: /Counts Not set/ }).click();
   await expect(page.getByLabel("Events", { exact: true })).toHaveValue("events");
   await expect(page.getByLabel("Total", { exact: true })).toHaveValue("total");
-  await page.getByRole("button", { name: "Use events and total" }).click();
+  await page.getByRole("button", { name: "Save counts" }).click();
   await expect(yourData.getByRole("button", { name: /Counts events of total/ })).toBeVisible();
   expect(latest().selection?.counts).toEqual({ events: "events", total: "total" });
+  expect(revisions()).toHaveLength(before + 1);
 
-  await page.getByLabel("Total", { exact: true }).selectOption("n_other");
-  await expect(yourData.getByRole("button", { name: /Counts events of n_other/ })).toBeVisible();
-  expect(latest().selection?.counts).toEqual({ events: "events", total: "n_other" });
+  await page.getByLabel("Events", { exact: true }).selectOption("n_other");
+  await page.getByLabel("Total", { exact: true }).selectOption("events");
+  await expect(page.getByLabel("Total", { exact: true })).toHaveValue("events");
+  expect(revisions()).toHaveLength(before + 1);
+  await page.getByRole("button", { name: "Save counts" }).click();
+  await expect(yourData.getByRole("button", { name: /Counts n_other of events/ })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "n_other", total: "events" });
+  expect(revisions()).toHaveLength(before + 2);
+  await expect(page.getByRole("button", { name: "Save counts" })).toBeDisabled();
 
   await page.getByRole("button", { name: "No counts" }).click();
   await expect(yourData.getByRole("button", { name: /Counts Not set/ })).toBeVisible();

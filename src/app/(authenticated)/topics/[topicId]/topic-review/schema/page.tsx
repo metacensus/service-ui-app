@@ -32,7 +32,7 @@ const TopicReviewSchema = ({ params }: Props) => {
   );
 
   const isLoading = manifestQuery.isLoading || schema.isLoading;
-  const hasError = manifestQuery.isError || schema.isError;
+  const hasError = (manifestQuery.isError && !manifestQuery.data) || schema.isError;
   const counting =
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
