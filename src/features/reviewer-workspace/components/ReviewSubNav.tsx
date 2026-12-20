@@ -4,7 +4,7 @@ import { Tabs, type NavLink } from "@metacensus/library-ui";
 import { usePathname, useSearchParams } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
-import { runSearch, useResultsPapers, useRunParam, useSortParam } from "@/features/extraction";
+import { resultsIndexPath, runSearch, useResultsPapers, useRunParam, useSortParam } from "@/features/extraction";
 import { reviewSearchFromData } from "@/features/reviewer-workspace/model/returnContext";
 
 type ReviewSubNavProps = {
@@ -23,7 +23,7 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const run = runSearch(runParam);
   const results = runSearch(runParam, useSortParam());
   const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
-  const resultsPath = `/topics/${topicId}/topic-extraction`;
+  const resultsPath = resultsIndexPath(topicId);
   const onResults = pathname === resultsPath || pathname.startsWith(`${resultsPath}/`);
   const sections = [
     { label: "Schema", path: `${base}/schema`, search: run },
