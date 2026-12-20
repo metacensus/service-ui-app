@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Member, TopicRecord } from "@metacensus/library-api";
+import type { Member, TopicRecord, TopicSigned } from "@metacensus/library-api";
 
 export const topicsQuery = queryOptions({
   queryKey: ["topics"],
@@ -21,6 +21,13 @@ export const useTopic = (topicId: string) =>
   useQuery({
     queryKey: [`topic-details-${topicId}`],
     queryFn: (): Promise<TopicRecord> => apiClient.getTopic({ topicId }),
+  });
+
+/** The topic as signed, for the protection that covers it. */
+export const useTopicSigned = (topicId: string) =>
+  useQuery({
+    queryKey: ["topic-signed", topicId],
+    queryFn: (): Promise<TopicSigned> => apiClient.getTopicSigned({ topicId }),
   });
 
 export type NamedMember = Member & { name: string };

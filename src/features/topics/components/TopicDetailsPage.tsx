@@ -3,14 +3,14 @@ import { AskToJoin } from "@/features/members";
 import { RecordMark } from "@/features/protection";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
-import { useMembers, useTopic } from "@/hooks/useTopics";
+import { useMembers, useTopicSigned } from "@/hooks/useTopics";
 import { DescriptionList, ErrorState, LoadingState } from "@metacensus/library-ui";
-import type { TopicRecord } from "@metacensus/library-api";
+import type { TopicSigned } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
 import { topicQuestion } from "../data/topicQuestion";
 
 export function TopicDetailsPage({ topicId }: { topicId: string }) {
-  const topic = useTopic(topicId);
+  const topic = useTopicSigned(topicId);
   const members = useMembers(topicId);
   const props = useProps(topicId);
 
@@ -37,7 +37,7 @@ export function TopicDetails({
   memberCount,
   membersFailed,
 }: {
-  topic: TopicRecord;
+  topic: TopicSigned;
   question?: Prop;
   memberCount?: number;
   membersFailed?: boolean;
@@ -46,8 +46,16 @@ export function TopicDetails({
   return (
     <DescriptionList
       items={[
-        { label: "Name", value: topic.name },
-        { label: "Description", value: topic.description },
+        {
+          label: "Name",
+          value: (
+            <>
+              {topic.content?.name}
+              <RecordMark record={topic} contentType="metacensus.v1.Topic" signerId={topic.authorId} />
+            </>
+          ),
+        },
+        { label: "Description", value: topic.content?.description },
         ...(question
           ? [
               {

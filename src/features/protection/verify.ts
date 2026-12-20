@@ -11,7 +11,7 @@ export type SignedRecord = {
   removal?: Removal;
 };
 
-export type ContentType = "metacensus.v1.Prop" | "metacensus.v1.Vote";
+export type ContentType = "metacensus.v1.Prop" | "metacensus.v1.Topic" | "metacensus.v1.Vote";
 
 export type Directory = ReadonlyMap<string, CryptoKey>;
 

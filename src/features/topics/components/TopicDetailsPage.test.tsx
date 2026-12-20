@@ -1,4 +1,4 @@
-import { Prop_Type, type PropSigned } from "@metacensus/library-api";
+import { Prop_Type, type PropSigned, type TopicSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { topicQuestion } from "../data/topicQuestion";
@@ -30,7 +30,7 @@ describe("topicQuestion", () => {
 });
 
 describe("TopicDetails", () => {
-  const topic = { id: "topic:1", authorId: "u1", name: "Statins", description: "Do statins help?" };
+  const topic: TopicSigned = { id: "topic:1", authorId: "u1", content: { name: "Statins", description: "Do statins help?" } };
 
   it("lists the question with the topic's fields", () => {
     const html = renderToStaticMarkup(
