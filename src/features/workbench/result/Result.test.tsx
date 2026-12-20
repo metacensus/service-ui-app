@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { AnalysisNotPoolable_Reason, type AnalysisStudyEstimate } from "@metacensus/library-api";
@@ -5,7 +6,10 @@ import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, SET
 import { countedTo } from "./Headline";
 import { forestScale, ForestPlot } from "./ForestPlot";
 import { planLines } from "./PlanFold";
-import { ResultView, type ResultViewProps } from "./Result";
+import { usersQuery } from "@/features/members/queries";
+import type { SectionProps } from "../shell/section";
+import { shelfOf } from "../shelf/fixtures";
+import Result, { ResultView, type ResultViewProps } from "./Result";
 
 const fixture = new FixtureBuilder()
   .spec("s", { revision: 2 })
@@ -209,5 +213,29 @@ describe("the folded plan", () => {
       data: "outcome toxicity · exposure variant · comparator wild type · Odds ratio",
       model: "pool(method=random_effects, tau_squared=reml)",
     });
+  });
+});
+
+const users = (...rows: [string, string][]) => rows.map(([id, name]) => ({ id, name, email: "", country: "" }));
+const client = (seed?: ReturnType<typeof users>) => {
+  const queries = new QueryClient();
+  if (seed) queries.setQueryData(usersQuery().queryKey, seed);
+  return queries;
+};
+
+const result = (queries: QueryClient) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queries}>
+      <Result topicId="t1" view={{} as SectionProps["view"]} spec={{} as SectionProps["spec"]} chat={{ fill: () => undefined, explain: () => undefined }} shelf={{ ...shelfOf([complete!]), selected: complete }} />
+    </QueryClientProvider>,
+  );
+
+describe("the result's member", () => {
+  it("is the member's tagged name", () => {
+    expect(result(client(users(["u7", "Ada"])))).toContain("u7 · \u2068Ada\u2069");
+  });
+
+  it("reads Loading… while the users load", () => {
+    expect(result(client())).toContain("Loading…");
   });
 });

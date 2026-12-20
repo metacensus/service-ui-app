@@ -33,7 +33,7 @@ export function useExplorations(topicId: string) {
   const failed = specs.isError ? specs : analyses.isError ? analyses : undefined;
   return {
     rows,
-    ownerName: (id: string) => memberLabel(users.data, id).label,
+    ownerName: (id: string) => memberLabel(users, id).label,
     isPending: specs.isPending || analyses.isPending,
     error: failed?.error,
     refetch: () => void Promise.all([specs.refetch(), analyses.refetch()]),

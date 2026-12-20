@@ -1,7 +1,7 @@
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { memberName, type TopicMember } from "@/features/members";
 
 const HYPOTHETICAL = /\s*\(hypothetical\)\s*$/i;
-const LABELLED_HYPOTHETICAL = /\s*\(hypothetical\)\s*(?=\u2069?$)/i;
 
 export type GroupMember = {
   id: string;
@@ -11,14 +11,19 @@ export type GroupMember = {
 };
 
 /** Seeded stand-ins carry a "(hypothetical)" suffix in their name; it becomes
- *  a flag so the chip can mark it without repeating it inline. */
-export function groupMembers(members: { id: string; name: string; label: string }[]): GroupMember[] {
-  return members.map(({ id, name, label }) => ({
-    id,
-    name: name.replace(HYPOTHETICAL, ""),
-    hypothetical: HYPOTHETICAL.test(name),
-    label: label.replace(LABELLED_HYPOTHETICAL, ""),
-  }));
+ *  a flag so the chip can mark it without repeating it inline. The name is
+ *  stripped once, and the flag and the label are both built from it. */
+export function groupMembers(members: readonly TopicMember[]): GroupMember[] {
+  return members.map((member) => {
+    const raw = member.user?.name ?? "";
+    const name = raw.replace(HYPOTHETICAL, "");
+    return {
+      id: member.id,
+      name,
+      hypothetical: HYPOTHETICAL.test(raw),
+      label: memberName({ ...member, user: member.user && { ...member.user, name } }),
+    };
+  });
 }
 
 const initials = (name: string) =>
@@ -29,7 +34,7 @@ const initials = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join("");
 
-const TopicGroupMembers = (props: { members: { id: string; name: string; label: string }[] }) => {
+const TopicGroupMembers = (props: { members: readonly TopicMember[] }) => {
   const members = groupMembers(props.members);
   const anyHypothetical = members.some((m) => m.hypothetical);
 

@@ -186,7 +186,7 @@ const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) =
         rows={historyRows(
           numbered,
           (paperId) => titles.get(paperId) ?? paperId,
-          (userId) => memberLabel(users.data, userId),
+          (userId) => memberLabel(users, userId),
           formatDateTime,
         )}
         comparable={new Set(shelf.analyses.filter(comparable).map((a) => a.id))}

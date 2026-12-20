@@ -1,7 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisMeasure_Kind } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
-import { CompareView } from "./Compare";
+import { usersQuery } from "@/features/members/queries";
+import Compare, { CompareView } from "./Compare";
+import { shelfOf } from "../shelf/fixtures";
 import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { compareFixture, TITLES } from "./fixtures";
 import { columnOf, rowsIn, shared, type Side } from "./model";
@@ -95,5 +98,34 @@ describe("the comparison", () => {
     expect(html).toContain("Result 3 against Result 1: ");
     expect(html).toMatch(/text-\[32px\][^>]*>Not poolable</);
     expect(html).not.toContain("each plot keeps a scale of its own");
+  });
+});
+
+const users = (...rows: [string, string][]) => rows.map(([id, name]) => ({ id, name, email: "", country: "" }));
+const client = (seed?: ReturnType<typeof users>) => {
+  const queries = new QueryClient();
+  if (seed) queries.setQueryData(usersQuery().queryKey, seed);
+  return queries;
+};
+
+const compared = fixture.analyses.slice(0, 2).map((a) => ({ ...a, userId: "user:aaaaaaaa" }));
+const compare = (queries: QueryClient) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queries}>
+      <Compare topicId="t1" shelf={shelfOf(compared, compared)} />
+    </QueryClientProvider>,
+  );
+
+describe("the comparison's member", () => {
+  it("is the member's tagged name", () => {
+    expect(compare(client(users(["user:aaaaaaaa", "Ada"])))).toContain("aaaaaaaa · \u2068Ada\u2069");
+  });
+
+  it("reads Loading… while the users load", () => {
+    expect(compare(client())).toContain("Loading…");
+  });
+
+  it("is the bare tag for a member with no name", () => {
+    expect(compare(client(users(["user:aaaaaaaa", ""])))).toContain("aaaaaaaa");
   });
 });
