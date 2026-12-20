@@ -1,4 +1,5 @@
 import { RecordMark } from "@/features/protection";
+import { taggedName } from "@/lib/accountTag";
 import { formatDate } from "@/lib/date";
 import { useTopicVotes } from "@/hooks/useProps";
 import { Vote_Position } from "@metacensus/library-api";
@@ -67,7 +68,11 @@ function Admissions({ topicId }: { topicId: string }) {
   const isMember = standing === "member";
 
   const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
-  const nameOf = (userId: string | undefined) => (userId ? names.get(userId) || userId : "");
+  const nameOf = (userId: string | undefined) => {
+    if (!userId) return "";
+    const name = names.get(userId);
+    return name ? taggedName(name, userId) : userId;
+  };
   const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.content?.propId === admission.id);
   const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.content?.userId === self);
   const tally = (admission: Admission, position: Vote_Position) =>

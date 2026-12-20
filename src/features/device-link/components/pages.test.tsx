@@ -1,4 +1,4 @@
-import { DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
+import { ApiError, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { badgesOn } from "@/test/badges";
 import { lookupQuery } from "../data/deviceLink";
 import { JOIN_SIGNATURES } from "../data/flow";
 import { JoinAsk } from "./AddDevice";
+import { approveError } from "./ApproveDevice";
 
 const pending: DeviceLink = {
   id: "link:1",
@@ -66,12 +67,37 @@ describe(routes.app.approveDevice, () => {
     expect(html).toContain("Only approve a device you are holding. MetaCensus never asks you to approve a device for anyone.");
     expect(html).toContain("This is my device");
   });
+
+  it("names the caller's account by its tag", async () => {
+    queryClient.setQueryData(["user-self"], { id: "user:01936f2a-7b3c-7d4e-8f90-a1b2c3d4e5f6", name: "Ada" });
+    queryClient.setQueryData(lookupQuery("BCDFGHJK").queryKey, pending);
+
+    const html = await markup(`${routes.app.approveDevice}#BCDF-GHJK`);
+
+    expect(html).toContain("Your account");
+    expect(html).toContain("Ada · c3d4e5f6");
+  });
+
+  it("says another account claimed a code it is refused", () => {
+    expect(approveError(new ApiError("POST", "/device-link/link:1/claim", 409, ""))).toBe("Another account already claimed that code.");
+  });
 });
 
 describe("the step that asks whether to join", () => {
   it("shows on Yes, join the badges of the signatures proveDevice makes", () => {
-    const html = renderToStaticMarkup(<JoinAsk name="Ada" deviceLabel="Chrome on macOS" busy={false} onJoin={() => {}} />);
+    const html = renderToStaticMarkup(<JoinAsk name="Ada" userId="u1" deviceLabel="Chrome on macOS" busy={false} onJoin={() => {}} />);
 
     expect(badgesOn(html, "Yes, join")).toBe(JOIN_SIGNATURES);
+  });
+
+  it("tells apart two accounts that share a name", () => {
+    const ask = (userId: string) =>
+      renderToStaticMarkup(<JoinAsk name="Ada" userId={userId} deviceLabel="Chrome on macOS" busy={false} onJoin={() => {}} />);
+    const mine = ask("user:01936f2a-7b3c-7d4e-8f90-a1b2c3d4e5f6");
+    const theirs = ask("user:01936f2a-7b3d-7a11-9c02-5e6f7a8b9c0d");
+
+    expect(mine).not.toBe(theirs);
+    expect(mine).toContain("Ada · c3d4e5f6");
+    expect(theirs).toContain("Ada · 7a8b9c0d");
   });
 });

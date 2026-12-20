@@ -14,6 +14,7 @@ vi.mock("./hooks", () => ({
     data: [
       { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" },
       { id: "u3", name: "Cy", email: "cy@example.org", country: "FR" },
+      { id: "u5", name: "Cy", email: "cy5@example.org", country: "FR" },
     ],
   }),
 }));
@@ -73,6 +74,12 @@ describe("MembersPage", () => {
     const markup = render();
     for (const text of ["Cy", "Cy screens papers.", formatDate("2026-03-05T00:00:00Z"), "1 for, 0 against", "Admit"])
       expect(markup).toContain(text);
+  });
+
+  it("names the candidate by a tag another account with the same name cannot copy", () => {
+    const row = render().split("<tr").find((tr) => tr.includes("Cy screens papers.")) ?? "";
+    expect(row).toContain("Cy · u3");
+    expect(row).not.toContain("u5");
   });
 
   it("lets a member propose an admission", () => {
