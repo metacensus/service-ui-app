@@ -21,6 +21,7 @@ import { writeFailure } from "../spec/write";
 import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
@@ -90,6 +91,7 @@ export type StudiesViewProps = {
   rows: StudyRow[];
   /** Every agent choice inside the list: study rows, overlaps and variants. */
   choices: number;
+  topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
   results: ReadonlyMap<string, Result>;
@@ -223,7 +225,7 @@ export function StudiesView(view: StudiesViewProps) {
         >
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
-            {name(row.paperId)}
+            <PaperLink topicId={view.topicId} paperId={row.paperId} />
             {!row.proposed && touches(view.marks?.pending, row.paperId) && <AgentDot label="A proposal is pending" />}
           </span>
           <FitChips fit={row.state === "used" ? row.fit : undefined} />
@@ -438,6 +440,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const inclusion = latest.preview?.inclusion;
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
+  const { name } = useTopicPapers(latest.topicId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
   // The run's rows are read always: the rows the filters keep are counted from them, and the spec's studies are checked against the selection's counts.
   const selection = view.content.selection;
@@ -513,7 +516,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       confirmation={confirmation}
       rows={rows}
       choices={agentChoices(rows, view.content.comparability)}
-      name={data.name}
+      topicId={latest.topicId}
+      name={name}
       run={data.run}
       results={data.results}
       source={source}

@@ -7,6 +7,11 @@ import { SourceCard } from "./SourceCard";
 
 const fixture = sourcedFixture();
 const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], results: new Map(fixture.results.map((r) => [r.paperId, r])) };
+
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),
+);
+
 const name = (paperId: string) => `Paper ${paperId}`;
 const card = (reference: string) =>
   renderToStaticMarkup(<SourceCard source={sourceOf(reference, context)!} name={name} onOpenPassage={vi.fn()} onExplain={vi.fn()} />);
@@ -56,6 +61,7 @@ describe("the result's sourced values", () => {
       number={1}
       revision={fixture.specs[0]}
       member="Ada"
+      topicId="t1"
       name={name}
       source={({ reference, children }) => <span data-ref={reference}>{children}</span>}
     />,
@@ -73,7 +79,7 @@ describe("the result's sourced values", () => {
     const analysis = fixture.analyses[0]!;
     const lacking = { ...analysis, receipt: { ...analysis.receipt!, values: analysis.receipt!.values.filter((v) => v.ref !== "s1/i_squared") } };
     const html = renderToStaticMarkup(
-      <ResultView analysis={lacking} number={1} revision={fixture.specs[0]} member="Ada" name={name} source={({ reference, children }) => <span data-ref={reference}>{children}</span>} />,
+      <ResultView analysis={lacking} number={1} revision={fixture.specs[0]} member="Ada" topicId="t1" name={name} source={({ reference, children }) => <span data-ref={reference}>{children}</span>} />,
     );
     expect(sourced).toContain('data-ref="s1/i_squared"');
     expect(html).not.toContain('data-ref="s1/i_squared"');
@@ -81,7 +87,7 @@ describe("the result's sourced values", () => {
   });
 
   it("are drawn as their words without a slot", () => {
-    const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" name={name} />);
+    const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" topicId="t1" name={name} />);
     expect(plain).not.toContain("data-ref");
     expect(plain).toContain("1.80 (1.10 to 2.90)");
   });

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
-import { papersQuery } from "@/features/papers/data/papers";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { retryUnlessRefused } from "@/features/extraction";
@@ -43,6 +43,7 @@ export type ResultViewProps = {
   /** The revision it ran from, once read: its plan names the model, and its exclusions the studies left out. */
   revision: AnalysisSpec | undefined;
   member: string;
+  topicId: string;
   name: (paperId: string) => string;
   /** Whether reading the revision's plan failed, as it has not while it loads. */
   planUnread?: boolean;
@@ -152,7 +153,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
         render: (row) => (row.refs[key] ? shown(values, row.refs[key], view) : "—"),
       });
       const columns: DataTableColumn<DataRow>[] = [
-        { key: "study", header: "Study" },
+        { key: "study", header: "Study", value: (row) => row.study, render: (row) => <PaperLink topicId={view.topicId} paperId={row.key} /> },
         column("estimate", MEASURES[tab.pooled.measure].name),
         column("lower", "Lower"),
         column("upper", "Upper"),
@@ -308,8 +309,7 @@ export function ResultView(view: ResultViewProps) {
   );
 }
 
-/** The analysis in view on the shelf, with the revision it ran from, the member who ran it and the papers' titles. */
-/** The result's values open their sources in the run its revision read, not the run of the spec in view. */
+/** The analysis in view on the shelf, with the revision it ran from and the member who ran it. Its values open their sources in the run that revision read, not the run of the spec in view. */
 const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({
@@ -319,11 +319,9 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
     enabled: analysis !== undefined,
     retry: retryUnlessRefused,
   });
-  const pooled = analysis !== undefined && findingsOf(analysis.findings).estimates.length > 0;
-  const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
+  const { name } = useTopicPapers(topicId);
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
-  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const member = analysis && memberLabel(users, analysis.userId).label;
   return (
     <ResultView
@@ -332,7 +330,8 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
       revision={revision.data}
       planUnread={revision.isError}
       member={member ?? ""}
-      name={(paperId) => titles.get(paperId) ?? paperId}
+      topicId={topicId}
+      name={name}
       source={source}
     />
   );

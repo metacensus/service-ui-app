@@ -1,8 +1,6 @@
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
-import { papersQuery } from "@/features/papers";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
@@ -147,8 +145,6 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       if (--measuring.current === 0) setPendingMeasure(undefined);
     });
   };
-  const papers = useQuery({ ...papersQuery(topicId), enabled: (view.content.comparability?.studies.length ?? 0) > 0 });
-  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const filters = selection?.filters ?? [];
   const includeDerived = selection?.includeDerived ?? false;
   const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
@@ -220,7 +216,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               data={data}
               counts={selection?.counts}
               comparability={view.content.comparability}
-              name={(paperId) => titles.get(paperId) ?? paperId}
+              topicId={topicId}
               onSave={(counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) }))}
             />
           ) : (

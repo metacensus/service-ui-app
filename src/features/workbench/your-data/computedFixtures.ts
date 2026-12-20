@@ -1,11 +1,15 @@
 import { AnalysisFilter_Operator, AnalysisSandbox_Kind, Value_Kind, type AnalysisFilter, type Result, type ResultRow, type Run, type Value } from "@metacensus/library-api";
 import { FixtureBuilder, RUN, type Fixture } from "../fake/fixtures";
+import { namesOf } from "../fake/papers";
 import { MEMBER, TITLES } from "../studies/fixtures";
 
 export const SPEC = "as-counts";
 
 /** The papers' titles: the studies fixture's, and a paper whose arm rows sit in an entity that holds no count field. */
-export const COUNT_TITLES: Record<string, string> = { ...TITLES, p6: "A cohort report" };
+export const COUNT_TITLES = { ...TITLES, p6: "A cohort report" };
+
+/** Each paper's name as the app reads it. */
+export const COUNT_NAMES = namesOf(COUNT_TITLES);
 
 type Options = {
   /** The `mode` of the events field; the total field is stated. */

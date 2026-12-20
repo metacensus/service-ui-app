@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisMeasure_Kind } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
@@ -10,7 +11,7 @@ import { compareFixture, TITLES } from "./fixtures";
 import { columnOf, rowsIn, shared, type Side } from "./model";
 
 const fixture = compareFixture();
-const name = (paperId: string) => TITLES[paperId] ?? paperId;
+const name = titled(TITLES);
 const sides: Side[] = fixture.analyses.map((analysis, i) => ({
   analysis,
   number: i + 1,

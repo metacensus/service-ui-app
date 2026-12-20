@@ -1,10 +1,15 @@
 import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
 import type { Fit } from "../your-data/model";
 import { NO_STUDY, studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
+
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), TITLES),
+);
 
 const fixture = studiesFixture();
 const spec = fixture.specs.find((s) => s.id === SPEC)!;
@@ -17,7 +22,8 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   confirmation: undefined,
   rows: studyRows(spec.comparability, known, results),
   choices: 4,
-  name: (id) => TITLES[id] ?? id,
+  topicId: "t1",
+  name: titled(TITLES),
   run: fixture.runs[0],
   results,
   folded: false,

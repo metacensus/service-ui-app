@@ -1,26 +1,20 @@
-import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { createFake, type Fake } from "../src/features/workbench/fake/fake";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { FixtureBuilder } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC as STUDIES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { NO_STUDY } from "../src/features/workbench/studies/model";
-import { COUNT_TITLES as TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
+import { COUNT_NAMES as NAMES, COUNT_TITLES as TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
 import { axe, expect, stubApi, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const paper = (id: string, title: string): Paper => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
-
 /** Opens the fake's exploration in Python. */
 async function open(page: Page, fake: Fake, spec = SPEC) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }),
   );
   await serveFake(page, fake);
   await page.goto(`/topics/t1/topic-workbench/${spec}?sandbox=python`);
@@ -81,7 +75,7 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await expect(result.getByText("Result 1 · Random effects (REML) · k = 3 · rev 1 · u1")).toBeVisible();
   await expect(result.getByText("Fewer than five studies were pooled.")).toBeVisible();
   await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
-  await expect(result.getByRole("img", { name: `${TITLES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
+  await expect(result.getByRole("img", { name: `${NAMES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
   await expect(result.getByRole("tab")).toHaveText(["Forest", "Heterogeneity", "Leave one out", "Data"]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 

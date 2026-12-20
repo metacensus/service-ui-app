@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { titled } from "../fake/paperLink";
 import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { compareFixture, TITLES } from "../compare/fixtures";
@@ -10,7 +11,7 @@ import { DRAFT } from "./useShelf";
 const fixture = compareFixture();
 const revisionOf = (n: number) => fixture.specs.find((s) => s.revision === n)!;
 const revision = (analysis: { specRevision: number }) => revisionOf(analysis.specRevision);
-const name = (paperId: string) => TITLES[paperId] ?? paperId;
+const name = titled(TITLES);
 
 const markup = (over: Partial<ShelfViewProps>) =>
   renderToStaticMarkup(

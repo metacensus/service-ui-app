@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import type { Analysis, AnalysisSpec } from "@metacensus/library-api";
 import { Button, Checkbox } from "@metacensus/library-ui";
 import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
-import { papersQuery } from "@/features/papers/data/papers";
+import { useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { findingsOf, notPoolableOnly, valueParts } from "../result/model";
@@ -157,11 +156,10 @@ export const draftRevision = (latest: number | undefined, analyses: readonly Ana
 const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) => {
   const revision = useRevisions(topicId, shelf.analyses);
   const [open, setOpen] = useState(false);
-  const papers = useQuery({ ...papersQuery(topicId), enabled: open });
+  const { name } = useTopicPapers(topicId);
   const users = useUsers();
   const latest = spec.latest?.revision;
   const draft = draftRevision(latest, shelf.analyses);
-  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const numbered: Numbered[] = shelf.analyses.map((analysis, i) => ({ analysis, number: i + 1, revision: revision(analysis) }));
   const compare = () => {
     setOpen(false);
@@ -185,7 +183,7 @@ const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) =
         onClose={() => setOpen(false)}
         rows={historyRows(
           numbered,
-          (paperId) => titles.get(paperId) ?? paperId,
+          name,
           (userId) => memberLabel(users, userId),
           formatDateTime,
         )}

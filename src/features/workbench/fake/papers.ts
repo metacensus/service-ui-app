@@ -1,5 +1,6 @@
-import { apiPrefix, type Paper, type PublicationFile } from "@metacensus/library-api";
+import { apiPrefix, type Paper, type Publication, type PublicationFile } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { paperNamer } from "@metacensus/library-ui";
 
 /** A paper the fake serves: its title, and the lines its one-page PDF prints. */
 export type FakePaper = { id: string; title: string; lines?: readonly string[] };
@@ -37,14 +38,35 @@ export function pdfPrinting(lines: readonly string[]): string {
 const digest = async (text: string) =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, "0")).join("");
 
+const publicationFor = ({ id, title }: FakePaper): Publication => ({
+  id: publicationOf(id),
+  recorded: "2026-01-01T00:00:00Z",
+  identifiers: [],
+  title,
+  journal: "",
+  published: "2021",
+  abstract: "",
+  authors: [],
+});
+
 const paperOf = ({ id, title }: FakePaper): Paper => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
   authorId: "u1",
   topicId: "t1",
   publicationId: publicationOf(id),
-  publication: { id: publicationOf(id), recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] },
+  publication: publicationFor({ id, title }),
 });
+
+/** The papers a fixture's titles name, as the API serves them. */
+export const papersOf = (titles: Record<string, string>): Paper[] => Object.entries(titles).map(([id, title]) => paperOf({ id, title }));
+
+/** Each of a fixture's papers named as the app names it, by library-ui's namer over the publications `papersOf` serves. */
+export function namesOf<K extends string>(titles: Record<K, string>): Record<K, string> {
+  const papers = Object.entries<string>(titles).map(([id, title]) => ({ id, publication: publicationFor({ id, title }) }));
+  const name = paperNamer(papers.map((paper) => paper.publication));
+  return Object.fromEntries(papers.map((paper) => [paper.id, name(paper.publication)])) as Record<K, string>;
+}
 
 /** Serves topic `t1`'s papers to a browser page, and each one's file as its PDF. */
 export async function servePapers(page: Page, papers: readonly FakePaper[]): Promise<void> {

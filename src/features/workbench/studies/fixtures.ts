@@ -11,17 +11,21 @@ import {
 } from "@metacensus/library-api";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { FixtureBuilder, RECORDED, RUN, type Fixture } from "../fake/fixtures";
+import { namesOf } from "../fake/papers";
 
 export const SPEC = "as-studies";
 
 /** The papers of the fixture, each with the title the papers read gives it. */
-export const TITLES: Record<string, string> = {
+export const TITLES = {
   p1: "Nadir toxicity after fluorouracil",
   p2: "Dose-limiting events in a cohort",
   p3: "A second report of one cohort",
   p4: "A trial without an effect",
   p5: "Registry follow-up",
 };
+
+/** Each paper's name as the app reads it. */
+export const NAMES = namesOf(TITLES);
 
 const act = (producer: Provenance["producer"]): Provenance => ({ producer, act: Provenance_Act.Produced, method: "", note: "", time: RECORDED });
 export const MEMBER = act({ userId: "u1", runId: "", role: "", tool: "" });

@@ -1,22 +1,16 @@
-import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { COUNT_TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
+import { COUNT_NAMES, COUNT_TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`] });
 
-const paper = (id: string, title: string): Paper => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
-
 async function open(page: Page, options: Parameters<typeof computedCountsFixture>[0]) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(COUNT_TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(COUNT_TITLES) }) }),
   );
   await serveFake(page, createFake({ fixture: computedCountsFixture(options) }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
@@ -24,7 +18,7 @@ async function open(page: Page, options: Parameters<typeof computedCountsFixture
   return page.getByRole("region", { name: "Studies" });
 }
 
-const leaveOut = (studies: ReturnType<Page["getByRole"]>, paperId: string) => studies.getByRole("button", { name: `Leave out ${COUNT_TITLES[paperId]}` });
+const leaveOut = (studies: ReturnType<Page["getByRole"]>, paperId: keyof typeof COUNT_NAMES) => studies.getByRole("button", { name: `Leave out ${COUNT_NAMES[paperId]}` });
 
 test("a computed count leaves every study the spec holds out, whatever the filters keep, and the page says which count and what to change", async ({ page }) => {
   const studies = await open(page, {});
@@ -32,9 +26,9 @@ test("a computed count leaves every study the spec holds out, whatever the filte
   await expect(note).toContainText("Every study is left out: the events count (n_events) is computed by a rule");
   await expect(note).toContainText('set Values to "Reported and derived" or choose other Counts.');
   // p5's rows hold an outcome the filters drop; the worker still reads the study by its arm rows.
-  for (const id of ["p1", "p2", "p5"]) await expect(leaveOut(studies, id)).toHaveCount(0);
+  for (const id of ["p1", "p2", "p5"] as const) await expect(leaveOut(studies, id)).toHaveCount(0);
   await expect(studies.getByText("The events count (n_events) is computed by a rule").first()).toBeVisible();
-  await expect(studies.getByRole("button", { name: `Put back ${COUNT_TITLES.p3}` })).toBeVisible();
+  await expect(studies.getByRole("button", { name: `Put back ${COUNT_NAMES.p3}` })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

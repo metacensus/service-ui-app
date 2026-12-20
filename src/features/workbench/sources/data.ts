@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { queryOptions, useIsFetching, useQuery } from "@tanstack/react-query";
 import { findInPdf, type PdfSource } from "@metacensus/library-ui/pdf";
 import { fileSource, filesQuery } from "@/features/paper/files";
-import { papersQuery } from "@/features/papers/data/papers";
+import { papersQuery, useTopicPapers } from "@/features/papers";
 import { runsQuery } from "@/features/extraction";
 import { useStudyData } from "../studies/useStudyData";
 import type { SourceContext, SourceReads } from "./model";
@@ -31,6 +31,7 @@ export function useSourceData({ topicId, runId, schemaVersion, analysis, paperId
   const runs = useQuery({ ...runsQuery(topicId), enabled: wanted && runId !== undefined });
   const run = wanted ? runs.data?.find((r) => r.id === runId) : undefined;
   const data = useStudyData(topicId, runId, run ? (paperIds ?? run.papers.map((p) => p.paperId)) : [], schemaVersion);
+  const { name } = useTopicPapers(topicId);
   const papers = useQuery({ ...papersQuery(topicId), enabled: run !== undefined });
   const fetching = useIsFetching({ predicate: ({ queryKey }) => queryKey[1] === topicId && READS.has(String(queryKey[0])) });
   const [settled, setSettled] = useState(false);
@@ -42,6 +43,7 @@ export function useSourceData({ topicId, runId, schemaVersion, analysis, paperId
   }, [quiet]);
   return {
     ...data,
+    name,
     analysis,
     run,
     settled,
