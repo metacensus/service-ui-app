@@ -14,7 +14,8 @@ import { memberName, type Contributor, type TopicMember } from "./queries";
 const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
 const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
-  { key: "name", header: "Name", value: memberName, sortable: true },
+  // Sorted and searched by the self-chosen name, shown with its tag.
+  { key: "name", header: "Name", value: (person) => person.user?.name || person.id, render: memberName, sortable: true },
   {
     key: "member",
     header: "Member",

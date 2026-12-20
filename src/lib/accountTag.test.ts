@@ -29,7 +29,13 @@ describe("taggedName", () => {
     for (const name of ["Ada · 7a8b9c0d", "Ada\u202Efed4d3c"]) {
       const tagged = taggedName(name, id);
       expect(tagged.startsWith("c3d4e5f6 · \u2068")).toBe(true);
-      expect(tagged.endsWith(`${name}\u2069`)).toBe(true);
     }
+  });
+
+  it("strips the controls a name could use to close its isolate or reorder the text", () => {
+    const tagged = taggedName("Ada\u2069\u202Exyz", "u1");
+    expect(tagged).toBe("u1 · \u2068Adaxyz\u2069");
+    expect(tagged.match(/\u2068/g)).toHaveLength(1);
+    expect(tagged.match(/\u2069/g)).toHaveLength(1);
   });
 });
