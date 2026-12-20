@@ -124,7 +124,6 @@ const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
     paper_id: p.paper_id,
     title: p.title,
     row_count: p.row_count,
-    categories: {},
   })),
 });
 

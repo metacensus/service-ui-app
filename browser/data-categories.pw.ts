@@ -1,6 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -18,7 +18,7 @@ const run = {
 };
 const vocabulary = {
   id: "dose.route", topicId: "t1", runId: "r1", name: "dose.route", version: "v001", sha256: "", closed: true, authority: "",
-  entries: [entry("oral", "Oral"), entry("iv", "Intravenous")], retired: [],
+  entries: [entry("oral", "Oral"), entry("iv", "Intravenous"), entry("im", "Intramuscular")], retired: [],
 };
 const resultOf = (id: string, paperId: string, routes: string[]) => ({
   id, topicId: "t1", runId: "r1", paperId, schemaVersion: "v1", evidence: [],
@@ -26,13 +26,18 @@ const resultOf = (id: string, paperId: string, routes: string[]) => ({
 });
 const results = [resultOf("res1", "p1", ["oral", "oral"]), resultOf("res2", "p2", ["iv"])];
 
-const serve = async (page: Page) => {
+/** Serves the run; p2's result waits on `held` when given. */
+const serve = async (page: Page, held?: Promise<void>) => {
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [vocabulary] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: results.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: "v1", rows: r.rows.length })) })),
   );
-  for (const result of results) await page.route(`**${api}/topic/t1/run/r1/result/${result.id}`, (route) => route.fulfill(json(result)));
+  for (const result of results)
+    await page.route(`**${api}/topic/t1/run/r1/result/${result.id}`, async (route) => {
+      if (result.paperId === "p2") await held;
+      await route.fulfill(json(result));
+    });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, content: { topicId: "t1", publicationId: `pub-${id}` }, publication: { title: `Paper ${id}` } })) })),
   );
@@ -50,15 +55,39 @@ test("choosing a category lists the papers whose findings hold it, and the chip 
   await expect(page.getByText("Paper p2")).toHaveCount(0);
 });
 
+const chip = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) });
+
+test("a chip tells a category held, not counted, none and held only elsewhere apart", async ({ page }) => {
+  let release = () => {};
+  await serve(page, new Promise((resolve) => (release = resolve)));
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await expect(chip(page, "Oral")).toContainText("1");
+  await expect(chip(page, "Intravenous")).toHaveAccessibleName("Intravenous, not counted");
+  await expect(page.getByRole("meter", { name: "Papers counted" })).toHaveAttribute("aria-valuetext", "1 of 2");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  release();
+  await expect(chip(page, "Intravenous")).toContainText("1");
+  await expect(chip(page, "Intramuscular")).toHaveAccessibleName("Intramuscular, none");
+  await expect(page.getByRole("meter")).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.getByRole("radio", { name: "One paper" }).check({ force: true });
+  await expect(chip(page, "Intravenous")).toHaveAccessibleName("Intravenous, 1 other, none in this paper");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
 test.describe("when one paper's result is not served", () => {
   test.use({ tolerated: [`${api}/topic/t1/run/r1/result/res2`] });
 
-  test("the table lists both papers, the other stays filterable, and the note counts what is covered", async ({ page }) => {
+  test("the table lists both papers, the other stays filterable, and the meter counts what is covered in caution", async ({ page }) => {
     await serve(page);
     await page.route(`**${api}/topic/t1/run/r1/result/res2`, (route) => route.fulfill({ status: 500, body: "boom" }));
     await page.goto("/topics/t1/topic-review/data?mode=table");
-    await expect(page.getByText("Category counts cover 1 of 2 papers.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("button", { name: /^Oral/ })).toContainText("1");
+    await expect(page.locator(".mc-meter-caution").getByRole("meter", { name: "Papers counted" })).toHaveAttribute("aria-valuetext", "1 of 2", { timeout: 15_000 });
+    await expect(chip(page, "Intravenous")).toHaveAccessibleName("Intravenous, not counted");
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    await expect(chip(page, "Oral")).toContainText("1");
     await page.getByRole("button", { name: /^Oral/ }).click();
     await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
     await expect(page.getByText("Paper p1").first()).toBeVisible();
