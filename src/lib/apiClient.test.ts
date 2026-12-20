@@ -109,7 +109,7 @@ describe("a refresh refused for rate", () => {
     const assign = vi.fn();
     vi.stubGlobal("window", { location: { pathname: "/dashboard", search: "", hash: "", assign } });
     await expect(client.getSelf({})).rejects.toMatchObject({ status: 401 });
-    // A refused logout keeps the member here to try again, so a 401 after it does not navigate.
+    // The logout's caller owns navigation, so a 401 after it does not.
     expect(assign).not.toHaveBeenCalled();
     await expect(client.logout()).rejects.toMatchObject({ status: 500 });
 

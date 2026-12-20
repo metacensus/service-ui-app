@@ -94,10 +94,9 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
 
 /**
  * Sends a session that ended under a request to log in, which returns to this
- * page, its search and hash included. After a logout it stays: an accepted
- * logout's caller navigates, and a second navigation would race it; a refused
- * one keeps the member here to try again. On log-in it stays too, which keeps
- * the page's own return path.
+ * page, its search and hash included. After a logout it stays, since the
+ * logout's caller owns navigation; on log-in it stays too, which keeps the
+ * page's own return path.
  */
 function toLogInPage(): void {
   const { pathname, search, hash } = window.location;

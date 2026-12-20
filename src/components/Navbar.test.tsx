@@ -62,23 +62,27 @@ describe("logOut", () => {
   it.each([
     [
       "deleting the recent topics",
-      () => vi.mocked(del).mockRejectedValueOnce(new Error("idb failed")),
+      new Error("idb failed"),
+      (error: Error) => vi.mocked(del).mockRejectedValueOnce(error),
     ],
     [
       "clearing the query cache",
-      () =>
+      new Error("clear failed"),
+      (error: Error) =>
         clear.mockImplementationOnce(() => {
-          throw new Error("clear failed");
+          throw error;
         }),
     ],
   ])(
-    "goes to log-in when clearing local data fails after an accepted logout: %s",
-    async (_name, fail) => {
+    "goes to log-in when local clear fails after an accepted logout: %s",
+    async (_name, error, fail) => {
       logout.mockResolvedValueOnce({});
-      fail();
+      fail(error);
       await expect(logOut(toLogIn)).resolves.toBeUndefined();
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(del).toHaveBeenCalledWith("recentlyViewedTopics");
+      expect(console.error).toHaveBeenCalledWith(error);
       expect(toLogIn).toHaveBeenCalledTimes(1);
-      expect(console.error).toHaveBeenCalledWith(expect.any(Error));
       expect(toast).not.toHaveBeenCalled();
     },
   );

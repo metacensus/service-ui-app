@@ -17,7 +17,7 @@ export const APP_LINKS = [
   { href: "/contributors", label: "Contributors" },
 ];
 
-// Only a logout the server accepted clears local state, and it goes to log-in even when the clear fails; a refused one offers a retry.
+// Clearing local state after an accepted logout is best effort; a refused logout offers a retry.
 export const logOut = async (toLogIn: () => void): Promise<void> => {
   try {
     await apiClient.logout();
@@ -37,6 +37,10 @@ export const logOut = async (toLogIn: () => void): Promise<void> => {
   }
   try {
     queryClient.clear();
+  } catch (error) {
+    console.error(error);
+  }
+  try {
     await del("recentlyViewedTopics");
   } catch (error) {
     console.error(error);
