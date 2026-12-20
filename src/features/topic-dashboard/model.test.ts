@@ -206,9 +206,13 @@ describe("extractionSummary", () => {
     expect(summary.papersJudged).toBe(2);
   });
 
-  it("counts mandatory items no member has judged, selected or not", () => {
-    expect(extractionSummary(run, results, sets, [judgment("b")]).unjudgedMandatory).toBe(2);
-    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).unjudgedMandatory).toBe(0);
+  it("counts mandatory items judged of all of them, selected or not", () => {
+    expect(extractionSummary(run, results, sets, [judgment("b")]).mandatory).toEqual({ judged: 1, total: 3 });
+    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).mandatory).toEqual({ judged: 3, total: 3 });
+  });
+
+  it("counts no mandatory item as a total of 0", () => {
+    expect(extractionSummary(run, results, [set("p1", [item("a", "alpha")])], [judgment("a")]).mandatory).toEqual({ judged: 0, total: 0 });
   });
 });
 

@@ -124,7 +124,7 @@ function reviewItems(topicId: string, papers: readonly PaperRow[], review: Extra
   return items;
 }
 
-/** Items judged of items selected for review. */
+/** Items judged of the items a count covers. */
 export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
@@ -145,8 +145,8 @@ export type ExtractionSummary = {
   papersJudged: number;
   /** The run-wide set's selected items: those spanning papers, such as rules and vocabulary entries. */
   runWide: Progress;
-  /** Mandatory items no member has judged. */
-  unjudgedMandatory: number;
+  /** Mandatory items judged of all of them, selected or not; a total of 0 means no item is mandatory. */
+  mandatory: Progress;
 };
 
 const count = (progress: Progress, judged: boolean): Progress => ({
@@ -157,8 +157,8 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 const none: Progress = { judged: 0, total: 0 };
 
 /**
- * The run's extraction progress. The items counted are each review set's selected items, the run-wide set's included
- * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
+ * The run's extraction progress. Apart from `mandatory`, the items counted are each review set's selected items, the
+ * run-wide set's included (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
  */
 export function extractionSummary(
   run: Run,
@@ -171,12 +171,12 @@ export function extractionSummary(
   const byKind: Record<string, Progress> = {};
   let overall = none;
   let runWide = none;
-  let unjudgedMandatory = 0;
+  let mandatory = none;
 
   for (const set of reviewSets) {
     for (const item of set.reviewItems) {
       const judged = judgedKeys.has(item.key);
-      if (item.mandatory && !judged) unjudgedMandatory += 1;
+      if (item.mandatory) mandatory = count(mandatory, judged);
       if (!item.selected) continue;
       overall = count(overall, judged);
       byKind[item.kind] = count(byKind[item.kind] ?? none, judged);
@@ -205,7 +205,7 @@ export function extractionSummary(
     papers,
     papersJudged: papers.filter(({ overall }) => overall.judged === overall.total).length,
     runWide,
-    unjudgedMandatory,
+    mandatory,
   };
 }
 

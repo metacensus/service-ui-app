@@ -24,7 +24,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 const cellTitle = (label: string, kind: string, p: Progress) =>
   p.total === 0
     ? `${label} · ${kind}: nothing to review`
-    : `${label} · ${kind}: ${p.judged} of ${p.total} items judged`;
+    : `${label} · ${kind}: ${p.judged} of ${p.total} selected items judged`;
 
 const none: Progress = { judged: 0, total: 0 };
 
@@ -89,7 +89,7 @@ const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead) 
           <h3 className="text-sm font-semibold">Review progress</h3>
           <span className="text-xs tabular-nums text-muted-foreground">
             {summary.papersJudged} of {summary.extracted} papers · {fmt(summary.overall.judged)} of{" "}
-            {fmt(summary.overall.total)} items judged
+            {fmt(summary.overall.total)} selected items judged
           </span>
         </div>
         <ExtractionHeatmap summary={summary} />
