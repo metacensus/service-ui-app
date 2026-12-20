@@ -6,7 +6,7 @@ type AnalysisReadinessProps = {
   topicId: string;
   /** Whether the topic has an extraction run. */
   hasRun: boolean;
-  /** Mandatory review items judged of all of them; null while unknown. */
+  /** As `ExtractionSummary.mandatory`; null while unknown. */
   mandatory: Progress | null;
 };
 
@@ -19,7 +19,6 @@ const Readiness = ({ mandatory }: { mandatory: Progress | null }) => {
     );
   }
   const { judged, total } = mandatory;
-  const of = `${judged.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} mandatory ${total === 1 ? "item" : "items"} judged.`;
   if (total === 0) {
     return (
       <Notice tone="info" title="No mandatory items">
@@ -27,6 +26,7 @@ const Readiness = ({ mandatory }: { mandatory: Progress | null }) => {
       </Notice>
     );
   }
+  const of = `${judged.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} mandatory ${total === 1 ? "item" : "items"} judged.`;
   if (judged === total) {
     return (
       <Notice tone="success" title="Every mandatory item is judged">

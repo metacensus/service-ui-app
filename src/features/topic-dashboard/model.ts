@@ -124,7 +124,7 @@ function reviewItems(topicId: string, papers: readonly PaperRow[], review: Extra
   return items;
 }
 
-/** Items judged of items selected for review. */
+/** Items judged of the items a count covers. */
 export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
@@ -157,8 +157,8 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 const none: Progress = { judged: 0, total: 0 };
 
 /**
- * The run's extraction progress. The items counted are each review set's selected items, the run-wide set's included
- * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
+ * The run's extraction progress. Apart from `mandatory`, the items counted are each review set's selected items, the
+ * run-wide set's included (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
  */
 export function extractionSummary(
   run: Run,
