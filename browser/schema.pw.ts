@@ -88,6 +88,12 @@ const stubRun = async (page: Page, vocabularies: (() => ReturnType<typeof json>)
   );
 };
 
+test("the page names the run it reads, and when it was recorded", async ({ page }) => {
+  await stubRun(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await expect(page.getByText(/^Run: run-1, \w{3} \d+, 2026, \d+:\d\d [AP]M$/)).toBeVisible();
+});
+
 test("a label lists the forms its cells were printed as, most cells first", async ({ page }) => {
   await stubRun(page);
   await page.goto("/topics/t1/topic-review/schema");

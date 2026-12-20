@@ -5,6 +5,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
+import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { buildSchemaExplorerModel } from "@/features/reviewer-workspace/model/schemaView";
@@ -34,6 +35,7 @@ const TopicReviewSchema = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={topicId} />
+      <RunName topicId={topicId} />
       {!runId && <NoExtraction topicId={topicId} />}
 
       {isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
