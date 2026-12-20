@@ -80,7 +80,7 @@ const stubRun = async (page: Page, vocabularies: (() => ReturnType<typeof json>)
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(
       json({
-        items: Object.keys(cellsOf).map((id) => ({ id, content: { topicId: "t1", publicationId: `pub-${id}` }, publication: { title: `Synthetic study ${id}` } })),
+        items: Object.keys(cellsOf).map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: { title: `Synthetic study ${id}` } })),
       }),
     ),
   );

@@ -1,4 +1,4 @@
-import { apiPrefix as api, type PaperSigned, type PublicationFileSigned } from "@metacensus/library-api";
+import { apiPrefix as api, type Paper, type PublicationFile } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { axe, expect, test } from "./app";
@@ -17,18 +17,18 @@ test.beforeEach(async ({ page }) => {
     await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
 });
 
-const paper = (id: string, title: string): PaperSigned => ({
+const paper = (id: string, title: string): Paper => ({
   id,
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: `pub-${id}` },
+  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "", abstract: "", authors: [] },
 });
 
-const file: PublicationFileSigned = {
+const file: PublicationFile = {
   id: "f1",
   recorded: "2026-01-02T00:00:00Z",
   authorId: "u1",
-  content: { publicationVersionId: "v1", sha256, name: "f1.pdf" },
+  publicationVersionId: "v1", sha256, name: "f1.pdf",
 };
 
 const frame = {

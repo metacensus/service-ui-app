@@ -1,5 +1,5 @@
 import "@/features/pdf-reader";
-import { fileSource, filesQuery, isStanding } from "@/features/paper";
+import { fileSource, filesQuery } from "@/features/paper";
 import { isUnserved } from "@/lib/apiClient";
 import {
   Button,
@@ -231,13 +231,13 @@ export function PaperStep({
   );
 }
 
-/** The paper's PDF: the first file its publication lists that is not removed,
+/** The paper's PDF: the first file its publication lists,
  *  and what the pane shows while the list is read or when it fails. */
 function usePaperSource(publicationId: string | undefined, headingPending: boolean) {
   const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
-  const file = files.data?.find(isStanding);
+  const file = files.data?.[0];
   const source = useMemo(
-    () => (publicationId && file ? fileSource(publicationId, file.id, file.content.sha256) : null),
+    () => (publicationId && file ? fileSource(publicationId, file.id, file.sha256) : null),
     [publicationId, file],
   );
   const noSource =

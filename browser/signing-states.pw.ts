@@ -96,7 +96,7 @@ for (const width of [1200, 400]) {
 
 test("a topic whose question is not saved offers only the question, and says what was saved", async ({ context, page }) => {
   await registerPasskey(context, page);
-  const topic: TopicSigned = { id: "t9", recorded, content: { name: "Sleep", description: "How sleep shapes memory." } };
+  const topic: TopicSigned = { id: "t9", recorded, authorId: "u1", content: { name: "Sleep", description: "How sleep shapes memory." } };
   await page.route(new RegExp(`${api}/topic$`), (route) =>
     route.request().method() === "POST" ? route.fulfill(json(topic)) : route.fallback()
   );
@@ -235,7 +235,7 @@ test("after signing up, the first record's press says it is getting ready, not t
 test("a second Ask to join waits while the first is in flight", async ({ context, page }) => {
   await registerPasskey(context, page);
   const topics: TopicList = {
-    items: ["t1", "t2"].map((id) => ({ id, recorded, content: { name: `Topic ${id}`, description: "A row." } })),
+    items: ["t1", "t2"].map((id) => ({ id, recorded, authorId: "u1", content: { name: `Topic ${id}`, description: "A row." } })),
   };
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill(json(topics)));
   await page.route(`**${api}/topic/*/prop*`, (route) => route.fulfill(json({ items: [] })));

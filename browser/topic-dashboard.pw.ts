@@ -17,7 +17,7 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true });
 
 const recorded = "2026-01-01T00:00:00Z";
-const topic: TopicSigned = { id: "t1", recorded, content: { name: "Creatine and cognition", description: "" } };
+const topic: TopicSigned = { id: "t1", recorded, authorId: "u1", content: { name: "Creatine and cognition", description: "" } };
 const props: PropList = {
   items: [
     { id: "q", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does creatine improve memory?" } },
@@ -49,7 +49,7 @@ const papers: PaperList = {
     {
       id: "p1",
       recorded,
-      content: { topicId: "t1", publicationId: "pub1" },
+      topicId: "t1", publicationId: "pub1", authorId: "u1",
       publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: "", abstract: "", authors: [] },
     },
   ],

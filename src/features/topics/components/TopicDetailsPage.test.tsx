@@ -30,7 +30,7 @@ describe("topicQuestion", () => {
 });
 
 describe("TopicDetails", () => {
-  const topic = { id: "topic:1", name: "Statins", description: "Do statins help?" };
+  const topic = { id: "topic:1", authorId: "u1", name: "Statins", description: "Do statins help?" };
 
   it("lists the question with the topic's fields", () => {
     const html = renderToStaticMarkup(

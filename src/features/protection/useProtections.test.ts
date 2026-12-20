@@ -119,7 +119,7 @@ describe("protect", () => {
   it("reads no keys for a removed record, or one signed as another type", async () => {
     const record = await statement(enrolled);
     expect(await protect({ ...record, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } }, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
-    expect(await protect(record, "metacensus.v1.PublicationFile", "u1", origin)).toEqual([]);
+    expect(await protect(record, "metacensus.v1.Vote", "u1", origin)).toEqual([]);
     expect(api.listUserKeys).not.toHaveBeenCalled();
     expect(api.getUserSigned).not.toHaveBeenCalled();
   });

@@ -5,8 +5,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
   Value_Kind,
-  type Client,
-  type PaperRecord,
+  type Paper,
+  type UnsignedClient,
   type Result,
   type ResultEvidence,
   type ResultRow,
@@ -23,9 +23,9 @@ import { isStated, rulesOf, type Passage, type Provenance } from "../model/value
 import type { Manifest, PaperMeta, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
 
-export type ReviewReader = Pick<Client, "listPapers">;
+export type ReviewReader = Pick<UnsignedClient, "listPapers">;
 
-export function manifestOf(run: Run, results: ResultSummary[], papers: PaperRecord[]): Manifest {
+export function manifestOf(run: Run, results: ResultSummary[], papers: Paper[]): Manifest {
   const title = new Map(papers.map((p) => [p.id, p.publication?.title || p.id]));
   const publication = new Map(papers.map((p) => [p.id, p.publicationId]));
   const file = new Map(run.papers.map((p) => [p.paperId, p.publicationFileId]));
@@ -249,7 +249,7 @@ export async function fetchManifest(
   queryClient: QueryClient,
   topicId: string,
   runId: string,
-  reader: ReviewReader = apiClient
+  reader: ReviewReader = apiClient.unsigned
 ): Promise<Manifest> {
   return readManifest(queryClient, reader, topicId, await readRun(queryClient, topicId, runId));
 }
@@ -258,7 +258,7 @@ export async function fetchSchemaIndex(
   queryClient: QueryClient,
   topicId: string,
   runId: string,
-  reader: ReviewReader = apiClient
+  reader: ReviewReader = apiClient.unsigned
 ): Promise<SchemaIndex> {
   return schemaIndexOf(await fetchManifest(queryClient, topicId, runId, reader));
 }

@@ -60,6 +60,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     const topic: TopicSigned = {
       id,
       recorded: "2026-01-01T00:00:00Z",
+      authorId: "u1",
       content: { name: "Sleep", description: "How sleep shapes memory." },
     };
     return route.fulfill({ status: 200, ...json(topic) });

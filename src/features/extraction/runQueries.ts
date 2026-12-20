@@ -4,7 +4,7 @@ import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { apiClient, is4xx } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
-import { fileSource, filesQuery, isStanding } from "@/features/paper/files";
+import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
 
@@ -53,9 +53,9 @@ export const reviewSetsQuery = (topicId: string, runId: string) =>
 /** The PDF a run read for a paper, from its publication's live files: the one the run names, else the first; none without a publication or a file. */
 export function usePaperPdf({ publicationId, publicationFileId }: { publicationId?: string; publicationFileId: string }): PdfSource | undefined {
   const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
-  const live = files.data?.filter(isStanding) ?? [];
+  const live = files.data ?? [];
   const file = live.find((f) => f.id === publicationFileId) ?? live[0];
-  return publicationId && file ? fileSource(publicationId, file.id, file.content.sha256) : undefined;
+  return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
 }
 
 const RUN_PARAM = "run";

@@ -1,4 +1,4 @@
-import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type PaperSigned, type Publication, type RunChatMessage } from "@metacensus/library-api";
+import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type Paper, type Publication, type RunChatMessage } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 
 /** A synthetic run and its approved version, served as the API does, for the specs and for looking at the app. */
@@ -54,10 +54,10 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     abstract: "",
     authors: [],
   });
-  const paper = (i: number): PaperSigned & { publication: Publication } => ({
+  const paper = (i: number): Paper & { publication: Publication } => ({
     id: paperIdOf(i),
     recorded: "2026-01-01T00:00:00Z",
-    content: { topicId: "t1", publicationId: `pub${i + 1}` },
+    topicId: "t1", publicationId: `pub${i + 1}`, authorId: "u1",
     publication: publication(i),
   });
   const ids = Array.from({ length: papers }, (_, i) => i);

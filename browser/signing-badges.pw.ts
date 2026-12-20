@@ -20,7 +20,7 @@ const shoot = (page: Page, name: string) => (shots ? page.screenshot({ path: `${
 /** The API as a member of topic t1 sees it, and a topic t2 the member is outside of. */
 async function serve(page: Page) {
   const topics: TopicList = {
-    items: ["t1", "t2", "t3"].map((id) => ({ id, recorded, content: { name: `Topic ${id}`, description: "A row." } })),
+    items: ["t1", "t2", "t3"].map((id) => ({ id, recorded, authorId: "u1", content: { name: `Topic ${id}`, description: "A row." } })),
   };
   const props: PropList = {
     items: [{ id: "s1", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.Statement, description: statement } }],
