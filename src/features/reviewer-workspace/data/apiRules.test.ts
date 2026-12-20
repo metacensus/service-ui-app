@@ -29,7 +29,7 @@ const runOf = (modes: Record<string, string>) =>
     frames: [{ version: "s1", entities: [{ name: "finding", fields: Object.entries(modes).map(([name, mode]) => ({ name, mode })) }] }],
   }) as unknown as Run;
 
-const provenanceOf = (result: Result, run?: Run) => rowsOf(result, run)[0]!.provenance.n as Provenance;
+const provenanceOf = (result: Result, run: Run = runOf({})) => rowsOf(result, run)[0]!.provenance.n as Provenance;
 
 describe("rowsOf's rules", () => {
   const rules = [
@@ -63,7 +63,7 @@ describe("rowsOf's rules", () => {
     expect(held![0]!.passages.map((p) => p.location)).toEqual(["Results"]);
   });
 
-  it("says a field is stated only from the run's frame, and nothing where the run is unknown", () => {
+  it("says a field is stated only from the run's frame, and nothing where the frame lacks it", () => {
     const result = resultOf([cell("n", ["e1"], rules)]);
     expect(provenanceOf(result, runOf({ n: "stated" })).stated).toBe(true);
     expect(provenanceOf(result, runOf({ n: "computed" })).stated).toBe(false);

@@ -22,11 +22,11 @@ import {
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
-  buildPaperTree,
   matchedRowIndexes,
   treeLeaves,
   type TreeNode,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { buildFindingsTree, readerOf } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { orderByHighlight } from "@/features/reviewer-workspace/model/drilldown/highlightOrder";
 import {
   hiddenResultFields,
@@ -106,14 +106,16 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
 
   const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });
-  const resultId = resultsListQuery.data?.find((result) => result.paperId === paperId)?.id;
+  const summary = resultsListQuery.data?.find((result) => result.paperId === paperId);
+  const resultId = summary?.id;
   // The run's frames say which fields the paper prints, so which of a value's rules confirm it.
   const run = useQuery({ ...runsQuery(topicId), select: (runs) => runs.find((r) => r.id === runId) }).data;
   const rowsQuery = useQuery({
     ...resultQuery(topicId, runId ?? "", resultId ?? ""),
-    enabled: Boolean(resultId),
-    select: useCallback((result: Result) => rowsOf(result, run), [run]),
+    enabled: Boolean(resultId) && run !== undefined,
+    select: useCallback((result: Result) => (run ? rowsOf(result, run) : []), [run]),
   });
+  const reader = run && summary ? readerOf(run, summary.schemaVersion) : "schema";
   // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
   const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
   const rows = useMemo(
@@ -152,9 +154,9 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const tree = useMemo(
     () =>
       rows.length > 0
-        ? orderByHighlight(buildPaperTree(labels, rows, treeOrder))
+        ? orderByHighlight(buildFindingsTree(labels, rows, treeOrder, reader))
         : null,
-    [labels, rows, treeOrder]
+    [labels, rows, treeOrder, reader]
   );
 
   const matchedIndexes = useMemo(
@@ -346,6 +348,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
             onSelect={(next) => select(next, selectedNode)}
             groupVaryingCount={findingGroup?.projection?.varyingCount ?? 0}
             labels={labels}
+            reader={reader}
             compact
             hiddenFields={hiddenFieldsOf(finding.row_index)}
           />
@@ -357,6 +360,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
         labels={labels}
+        reader={reader}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={() => select(null)}
@@ -377,6 +381,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <CleanControls
           query={query}
           onQueryChange={setQuery}
+          orders={reader === "fieldMap"}
           order={treeOrder}
           onOrderChange={setTreeOrder}
         />
