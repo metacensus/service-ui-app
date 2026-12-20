@@ -3,9 +3,9 @@
 //
 // Everything that explains provenance is shown, open, in labelled sections:
 // derivation kind, certainty, every source (with location quality and table
-// cell), the rules behind the value and the passages each used, the reasoning,
-// derivation inputs, and why a value is missing. For a shared value it also says
-// which findings cite which source and name which rules. Only page chrome is
+// cell), the rules behind the value and the passages each used, the reasoning, and
+// why a value is missing. For a shared value it also says which findings cite
+// which source and name which rules. Only page chrome is
 // dropped: the "Evidence inspection" kicker, field code, paper title (already
 // the page title), row_index, and "Show in evidence panel" links (the quote is
 // the button).
