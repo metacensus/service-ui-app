@@ -60,7 +60,6 @@ export type SchemaOverview = {
 };
 
 export type SchemaExplorerModel = {
-  schemaVersion: string;
   overview: SchemaOverview;
   totals: SchemaTotals;
   fields: SchemaFieldView[];
@@ -449,7 +448,8 @@ export function buildSchemaFieldViews(
 
 export function buildSchemaExplorerModel(
   summary: SchemaSummary,
-  manifest: Manifest
+  manifest: Manifest,
+  papers: number
 ): SchemaExplorerModel {
   const fields = buildSchemaFieldViews(summary, manifest);
   const identityFieldCount = fields.filter(
@@ -461,7 +461,6 @@ export function buildSchemaExplorerModel(
   const overview = buildSchemaOverview(new Set(synthesisFieldNames));
 
   return {
-    schemaVersion: summary.schema_version ?? manifest.schema_version,
     overview,
     totals: {
       contractFields: summary.field_count,
@@ -469,7 +468,7 @@ export function buildSchemaExplorerModel(
       requiredFields: fields.filter((field) => field.field.required).length,
       analysisReadyFields: fields.filter((field) => field.isAnalysisReady)
         .length,
-      papers: manifest.papers.length,
+      papers,
     },
     fields,
   };

@@ -34,7 +34,8 @@ describe("synthesis field set characterization", () => {
       "study_design",
     ];
     const summary: SchemaSummary = {
-      schema_version: "v006",
+      sha256: "sha256:aaaa",
+      version: "v006",
       field_count: names.length,
       top_n: 25,
       fields: names.map(field),
@@ -44,7 +45,7 @@ describe("synthesis field set characterization", () => {
       papers: [],
       identity_dimensions: [],
     } as unknown as Manifest;
-    const model = buildSchemaExplorerModel(summary, manifest);
+    const model = buildSchemaExplorerModel(summary, manifest, 0);
 
     expect(model.overview.summarizableFieldCount).toBe(6);
   });

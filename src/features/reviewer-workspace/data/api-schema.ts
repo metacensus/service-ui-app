@@ -9,6 +9,7 @@ import {
 import {
   Value_Kind,
   type Result,
+  type ResultSummary,
   type RunFrame,
   type Run,
   type Value,
@@ -52,13 +53,35 @@ export type ReportedForm = {
   paperIds: string[];
 };
 
-export type ApiSchemaSummary = {
-  /** Set once the run is read: its fields at once, their counts over the results read so far. */
-  summary: SchemaSummary | undefined;
-  /** Set with `summary`: the run's groups. */
-  groups: SchemaGroup[] | undefined;
+/** One schema a run adopted, read over the results that name it. */
+export type FrameRead = {
+  /** The schema's digest, which identifies it; the version is a label that means something only inside the run. */
+  sha256: string;
+  version: string;
+  summary: SchemaSummary;
+  groups: SchemaGroup[];
   /** Each label's reported forms over the results read so far, by `labelKey`. */
-  forms: Map<string, ReportedForm[]> | undefined;
+  forms: Map<string, ReportedForm[]>;
+  /** The papers whose results name the schema, sorted. */
+  paperIds: string[];
+};
+
+/** What a run's results hold that no schema of the run accounts for. */
+export type Stray = {
+  /** Results naming a version the run holds no frame for. */
+  results: number;
+  /** Rows, among the results read, of an entity their own schema does not declare. */
+  rows: number;
+};
+
+export type ApiSchemaSummary = {
+  /** Set once the run is read: each schema the run adopted, in the order adopted, its counts over the results read so far. */
+  frames: FrameRead[] | undefined;
+  stray: Stray;
+  /** Set with `frames`: the latest schema's summary. */
+  summary: SchemaSummary | undefined;
+  /** Set with `frames`: the latest schema's groups. */
+  groups: SchemaGroup[] | undefined;
   /** Whether the run's vocabularies could not be read, so no label is listed. */
   vocabulariesFailed: boolean;
   read: number;
@@ -69,6 +92,7 @@ export type ApiSchemaSummary = {
 };
 
 const NONE: Vocabulary[] = [];
+const NO_STRAY: Stray = { results: 0, rows: 0 };
 
 /** The run, once its list is read. */
 export function useRun(topicId: string, runId: string | null) {
@@ -98,9 +122,9 @@ export function useSchemaGroups(topicId: string, runId: string | null) {
 }
 
 /**
- * The run's schema summary, read from the API: the latest frame's fields as
- * soon as the run and its vocabularies are read, and their fill and values
- * counted over each result as it arrives, at most `RESULT_READS` read at once.
+ * The run's schemas, read from the API: each frame's fields as soon as the run
+ * and its vocabularies are read, and their fill and values counted over each
+ * result as it arrives, at most `RESULT_READS` read at once.
  */
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
@@ -120,15 +144,16 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     combine: settledResults,
   });
 
-  const summary = useMemo(
-    () => run && vocabularies && schemaSummaryOf(run, loaded, vocabularies, vocabulariesFailed),
-    [run, loaded, vocabularies, vocabulariesFailed]
+  const adopted = useMemo(
+    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, vocabulariesFailed),
+    [run, summaries.data, loaded, vocabularies, vocabulariesFailed]
   );
-  const forms = useMemo(() => vocabularies && reportedFormsOf(loaded, vocabularies), [loaded, vocabularies]);
+  const latest = adopted?.frames.at(-1);
   return {
-    summary,
+    frames: adopted?.frames,
+    stray: adopted?.stray ?? NO_STRAY,
+    summary: latest?.summary,
     groups,
-    forms,
     vocabulariesFailed,
     read: loaded.length,
     failed,
@@ -179,14 +204,20 @@ export function openReads(settled: boolean[]): boolean[] {
 }
 
 /**
- * The run's groups: each entity of the latest frame, titled, after its parent
+ * The groups of the run's latest frame: each entity, titled, after its parent
  * and at its depth, siblings in the frame's order, an entity in a parent cycle
  * a root, with its fields by their summary names and the entries of each
  * vocabulary they hold, once per vocabulary, each with the fields of the
  * entity that hold it.
  */
 export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGroup[] {
-  const entities = run.frames.at(-1)?.entities ?? [];
+  const frame = run.frames.at(-1);
+  return frame ? frameGroupsOf(frame, vocabularies) : [];
+}
+
+/** The groups of one frame, as `schemaGroupsOf` lays them out. */
+export function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup[] {
+  const entities = frame.entities;
   const names = fieldNames(entities);
   const present = new Set(entities.map((entity) => entity.name));
   const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
@@ -292,14 +323,47 @@ type Tally = {
   numbers: number[];
 };
 
-export function schemaSummaryOf(
+/**
+ * Every schema the run adopted, in the order adopted, each counted over the
+ * results that name its version: its fields, its groups and its labels' forms.
+ */
+export function schemaFramesOf(
   run: Run,
+  summaries: ResultSummary[],
+  results: Result[],
+  vocabularies: Vocabulary[],
+  vocabulariesFailed = false
+): { frames: FrameRead[]; stray: Stray } {
+  const versions = new Set(run.frames.map((frame) => frame.version));
+  const strayRows = results.reduce((sum, result) => {
+    const frame = run.frames.find((entry) => entry.version === result.schemaVersion);
+    const declared = new Set(frame?.entities.map((entity) => entity.name));
+    return frame ? sum + result.rows.filter((row) => !declared.has(row.entity)).length : sum;
+  }, 0);
+  return {
+    frames: run.frames.map((frame) => {
+      const named = results.filter((result) => result.schemaVersion === frame.version);
+      return {
+        sha256: frame.sha256,
+        version: frame.version,
+        summary: frameSummaryOf(frame, named, vocabularies, vocabulariesFailed),
+        groups: frameGroupsOf(frame, vocabularies),
+        forms: reportedFormsOf(named, vocabularies),
+        paperIds: [...new Set(summaries.filter((summary) => summary.schemaVersion === frame.version).map((summary) => summary.paperId))].sort(),
+      };
+    }),
+    stray: { results: summaries.filter((summary) => !versions.has(summary.schemaVersion)).length, rows: strayRows },
+  };
+}
+
+/** One frame's summary, counted over `results`, which name its version. */
+export function frameSummaryOf(
+  frame: RunFrame,
   results: Result[],
   vocabularies: Vocabulary[],
   vocabulariesFailed = false
 ): SchemaSummary {
-  const frame = run.frames.at(-1);
-  const entities = frame?.entities ?? [];
+  const entities = frame.entities;
   const names = fieldNames(entities);
   const labels = termLabels(vocabularies);
   const current = currentIdOf(vocabularies);
@@ -355,7 +419,8 @@ export function schemaSummaryOf(
   );
 
   return {
-    schema_version: frame?.version ?? "",
+    sha256: frame.sha256,
+    version: frame.version,
     field_count: fields.length,
     top_n: TOP_N,
     fields,
