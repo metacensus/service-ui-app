@@ -32,7 +32,6 @@ const [clay, glass, low] = categoriesFor(catalog, "sample");
 
 const paperIndex = (over: Partial<PaperIndex> = {}): PaperIndex => ({
   paper_id: "p1",
-  title: "P1",
   row_count: 10,
   categories: { sample: { [clay.key]: 4 } },
   ...over,

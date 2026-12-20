@@ -14,3 +14,7 @@ export const paperOf = (rows: readonly PaperRow[], paperId: string): PaperRefPap
     authors: [],
     title: paperId,
   };
+
+/** Papers by name, numbers in order (`p2` before `p10`), then by id: the order every list of papers keeps. */
+export const byPaperName = (a: { id: string; name: string }, b: { id: string; name: string }): number =>
+  a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id, undefined, { numeric: true });

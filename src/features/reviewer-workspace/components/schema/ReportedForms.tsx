@@ -2,13 +2,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Button } from "@metacensus/library-ui";
 import type { ReportedForm } from "../../data/api-schema";
-import { PaperLink, useTopicPapers } from "@/features/papers";
+import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
 import { concernKey, readConcerns, writeConcerns } from "../../model/schemaConcerns";
 
 const count = (cells: number) =>
   `${cells.toLocaleString("en-US")} ${cells === 1 ? "cell" : "cells"}`;
 
 /** Papers named in a form's line before the rest open in a popover. */
+/** Papers named inline in a form's line; the rest open in the popover. */
 const SHOWN_PAPERS = 3;
 
 /** How long the popover waits to close once the pointer or focus has left. */
@@ -16,8 +17,9 @@ const CLOSE_DELAY_MS = 140;
 
 /**
  * A label's reported forms: each printed spelling with its cell count and its
- * papers, up to three named inline and the rest in a popover, opened by
- * hover or focus and held open by a click. Each printed form carries a flag for
+ * papers, named inline and in a popover, which is a peek opened by hover or
+ * focus and held open by a click. Its links are reached by pointer; the Papers
+ * page lists every paper for the keyboard. Each printed form carries a flag for
  * a concern about its mapping to `label`, kept in this browser.
  */
 export function ReportedForms({
@@ -102,7 +104,7 @@ export function ReportedForms({
           {forms.map((form) => {
             const papers = form.paperIds
               .map((id) => ({ id, name: name(id) }))
-              .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.id.localeCompare(b.id));
+              .sort(byPaperName);
             const shown = papers.slice(0, SHOWN_PAPERS);
             const more = papers.length - shown.length;
             const popoverOpen = open === form.printed;

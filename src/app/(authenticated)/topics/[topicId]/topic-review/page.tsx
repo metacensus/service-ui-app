@@ -121,7 +121,7 @@ const TopicReview = ({ params }: Props) => {
     <ReviewLandingFilters
       topicId={topicId}
       filters={shownFilters}
-      paperOptions={landing?.paperOptions ?? []}
+      paperIds={landing?.scope.paperIds ?? []}
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}

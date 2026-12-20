@@ -65,6 +65,8 @@ test("two papers of one year and surname read 2023a Smith and 2023b Smith in the
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await expect(page.getByRole("link", { name: /2023a\sSmith/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /2023b\sSmith/ })).toBeVisible();
+  // A link holds no button: the name opens the paper, the button beside it opens the findings.
+  await expect(page.locator("button a, a button")).toHaveCount(0);
   await page.getByRole("radio", { name: "One paper" }).check({ force: true });
   await expect(page.getByRole("option", { name: /2023a\sSmith/ })).toBeAttached();
   await expect(page.getByRole("option", { name: /2023b\sSmith/ })).toBeAttached();

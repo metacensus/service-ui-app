@@ -151,7 +151,6 @@ export function PaperLine({
 
 type CleanTreeProps = {
   paper: PaperMeta;
-  /** The paper as readers name it. */
   paperName: string;
   tree: TreeNode;
   expanded: readonly string[];

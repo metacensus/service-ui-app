@@ -207,7 +207,7 @@ describe("the reads", () => {
 
   it("indexes every paper of the run, its categories not yet counted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
-    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count])).toEqual([["paper-a", "Paper A", 3]]);
+    expect(index.papers.map((p) => [p.paper_id, p.row_count])).toEqual([["paper-a", 3]]);
     expect(index.papers[0]).not.toHaveProperty("categories");
   });
 

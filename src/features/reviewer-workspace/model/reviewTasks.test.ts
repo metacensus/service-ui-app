@@ -75,7 +75,6 @@ describe("scope: only approved papers' tasks enter the queue, panel and sections
     expect(papersOf(view.rows)).toEqual(["P1", "P3"]);
     expect(ids(view.rows)).toEqual([T1.id, T2.id, T3.id, T4.id, V1.id]);
     expect(view.panel.total).toBe(2); // T1, T3: the ambiguous tasks in scope
-    expect(view.paperOptions).toEqual(["P1", "P3"]);
     expect(view.sections.flatMap((s) => [...s.ambiguous, ...s.confident]).every((r) => r.task.paperId !== "P2")).toBe(true);
     expect(view.next?.task.id).toBe(T1.id);
 
@@ -127,7 +126,6 @@ describe("scope: an empty or unread approved version never becomes all papers", 
     expect(view.rows).toEqual([]);
     expect(view.next).toBeNull();
     expect(view.panel).toMatchObject({ made: 0, total: 0, allDecided: false });
-    expect(view.paperOptions).toEqual([]);
     expect(view.sections.map((s) => s.total)).toEqual([0, 0, 0]);
     // An empty scope is never "all decided", with the selector on either.
     expect(landing(scope, [], REVIEW_TASK_DEFAULT_FILTERS, true).panel.allDecided).toBe(false);
@@ -182,7 +180,6 @@ describe("the panel counts ambiguous tasks unless non-ambiguous are included", (
       total: 7,
       byKind: { inferred: { made: 1, total: 2 }, derived: { made: 1, total: 3 }, verbatim: { made: 0, total: 2 } },
     });
-    expect(off.paperOptions).toEqual(["P1", "P2", "P3"]);
   });
 
   it("panel counts ignore the filters", () => {

@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
-import { PaperLink } from "@/features/papers";
+import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
 import { Button, Chip, Combobox, Meter, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
@@ -22,7 +22,6 @@ import {
   viewFilter,
   type TableView,
 } from "@/features/reviewer-workspace/model/approvedRunControls";
-import { usePaperNameMap } from "@/features/reviewer-workspace/hooks/usePaperNameMap";
 import { QUIET_LEGEND } from "./drilldown/parts";
 import {
   PAPER,
@@ -201,11 +200,7 @@ export default function SchemaSelect({
   topicId: string;
 }) {
   const allPapers = index.papers;
-  const names = usePaperNameMap(
-    topicId,
-    allPapers.map((paper) => paper.paper_id)
-  );
-  const titleFor = (paperId: string) => names.get(paperId) ?? paperId;
+  const { name: titleFor } = useTopicPapers(topicId);
   const rowId = useId();
   // Ticks only select; the approved version changes through the dialog. A tick hidden by the filter is kept but ignored.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
@@ -249,16 +244,16 @@ export default function SchemaSelect({
       .filter((entry) =>
         terms.length === 0 ? true : state.combine === "all" ? entry.hits.length === terms.length : entry.hits.length > 0
       );
-    const name = (entry: (typeof scored)[number]) => titleFor(entry.paper.paper_id);
+    const byName = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
+      byPaperName({ id: a.paper.paper_id, name: titleFor(a.paper.paper_id) }, { id: b.paper.paper_id, name: titleFor(b.paper.paper_id) });
     const sorters: Record<SortMode, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
-      matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || name(a).localeCompare(name(b)),
+      matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || byName(a, b),
       findings: (a, b) => b.findings - a.findings || b.paper.row_count - a.paper.row_count,
-      az: (a, b) => name(a).localeCompare(name(b)),
+      az: byName,
     };
     const shown = viewFilter(scored, (entry) => entry.paper.paper_id, effectiveView, approved.removed);
     return shown.sort(sorters[state.sort]); // stable: index order breaks ties
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `titleFor` reads `names`.
-  }, [effectiveView, scoped, state.combine, state.sort, terms, approved.removed, names]);
+  }, [effectiveView, scoped, state.combine, state.sort, terms, approved.removed, titleFor]);
 
   const isOpen = new Set(state.expanded);
   const toggleOpen = (id: string) =>
@@ -580,7 +575,7 @@ export default function SchemaSelect({
               onClick={() => toggleOpen(paper.paper_id)}
               className="group flex min-w-0 flex-1 items-center gap-3 self-stretch pr-3 text-left transition-colors hover:bg-secondary/50 md:pr-4"
             >
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
                 {approved.removed.has(paper.paper_id) && (
                   <Chip family="grey" className="shrink-0">
                     Removed

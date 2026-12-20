@@ -26,14 +26,12 @@ import {
   type Term,
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
-import { usePaperNameMap } from "@/features/reviewer-workspace/hooks/usePaperNameMap";
+import { useTopicPapers } from "@/features/papers";
 import PaperTree, { type PaperTreeState } from "./PaperTree";
 import SchemaSelect, {
   INITIAL_SELECT_STATE,
   type SelectState,
 } from "./SchemaSelect";
-
-const NO_IDS: string[] = [];
 
 type DataWorkspaceProps = {
   topicId: string;
@@ -119,11 +117,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       : null
   );
 
-  const names = usePaperNameMap(topicId, index?.papers.map((paper) => paper.paper_id) ?? NO_IDS);
+  const { name } = useTopicPapers(topicId);
   const terms: Term[] = useMemo(() => {
     if (!index) return [];
-    return termsOf(state.selection, catalog, (id) => names.get(id) ?? id);
-  }, [catalog, index, names, state.selection]);
+    return termsOf(state.selection, catalog, name);
+  }, [catalog, index, name, state.selection]);
 
   const colorOf = useMemo(() => {
     const live = new Set(terms.map((term) => term.key));

@@ -7,7 +7,6 @@ export const PAPER = "Paper";
 
 export type PaperIndex = {
   paper_id: string;
-  title: string;
   row_count: number;
   author?: string;
   year?: number;

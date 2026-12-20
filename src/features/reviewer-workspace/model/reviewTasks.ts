@@ -288,8 +288,6 @@ export type ReviewLanding = {
   sections: ReviewKindSection[];
   panel: ReviewPanelStats;
   next: ReviewTaskRow | null;
-  /** The papers of the scope, by id: the filter names them. */
-  paperOptions: string[];
 };
 
 export function buildReviewLanding(input: {
@@ -304,7 +302,6 @@ export function buildReviewLanding(input: {
   const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
   const rows = reviewTaskRows(listed, input.scope, input.judgments);
   const kinds = kindsOf(input.tasks);
-  const paperOptions = [...input.scope.paperIds];
   return {
     scope: input.scope,
     rows,
@@ -326,6 +323,5 @@ export function buildReviewLanding(input: {
     ),
     panel: computeReviewPanelStats(rows, input.scope, input.includeNonAmbiguous, kinds),
     next: nextUndecidedTask(rows, input.includeNonAmbiguous),
-    paperOptions,
   };
 }
