@@ -113,22 +113,12 @@ describe("what differs between revisions", () => {
 describe("all results", () => {
   it("hold a row per result: what changed from the one before, its headline, k, I², who ran it and when", () => {
     const numbered: Numbered[] = fixture.analyses.map((analysis, i) => ({ analysis, number: i + 1, revision: revision(analysis) }));
-    const rows = historyRows(numbered, name, (id) => ({ label: `Member ${id}`, name: id }), (iso) => iso.slice(0, 10));
-    expect(rows.map(({ number, changed, headline, k, iSquared, by, when }) => [number, changed, headline, k, iSquared, by, when])).toEqual([
-      ["1", "First result", "OR 1.80 (1.30–2.40)", "3", "12.50%", "Member u1", "2026-03-02"],
-      ["2", "Added the exclusion of A second report of one cohort; changed step s1.", "OR 1.80 (1.30–2.40)", "2", "12.50%", "Member u1", "2026-03-03"],
-      ["3", "Nothing differs.", "Not poolable", "—", "—", "Member u1", "2026-03-04"],
+    const rows = historyRows(numbered, name, (id) => ({ label: `Member ${id}`, name: `Name ${id}` }), (iso) => iso.slice(0, 10));
+    expect(rows.map(({ number, changed, headline, k, iSquared, by, byName, when }) => [number, changed, headline, k, iSquared, by, byName, when])).toEqual([
+      ["1", "First result", "OR 1.80 (1.30–2.40)", "3", "12.50%", "Member u1", "Name u1", "2026-03-02"],
+      ["2", "Added the exclusion of A second report of one cohort; changed step s1.", "OR 1.80 (1.30–2.40)", "2", "12.50%", "Member u1", "Name u1", "2026-03-03"],
+      ["3", "Nothing differs.", "Not poolable", "—", "—", "Member u1", "Name u1", "2026-03-04"],
     ]);
-  });
-
-  it("show who ran a result by tag and name, and sort and search on the name alone", () => {
-    const [row] = historyRows(
-      [{ analysis: fixture.analyses[0]!, number: 1, revision: revision(fixture.analyses[0]!) }],
-      name,
-      () => ({ label: "aaaaaaaa · \u2068Ada\u2069", name: "Ada" }),
-      (iso) => iso,
-    );
-    expect([row!.by, row!.byName]).toEqual(["aaaaaaaa · \u2068Ada\u2069", "Ada"]);
   });
 
   it("give no one estimate's k or I² as a result of several's", () => {

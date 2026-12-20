@@ -93,6 +93,7 @@ export function historyRows(
     // With several estimates k and I² are each estimate's own, so no one stands for the result.
     const one = estimates.length < 2;
     const values = valuesOf(analysis);
+    const who = member(analysis.userId);
     return {
       id: analysis.id,
       number: String(number),
@@ -100,8 +101,8 @@ export function historyRows(
       headline: valueLine(analysis),
       k: pooled && one ? String(pooled.rows.length) : "—",
       iSquared: heterogeneity && one ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      by: member(analysis.userId).label,
-      byName: member(analysis.userId).name,
+      by: who.label,
+      byName: who.name,
       when: analysis.recorded ? when(analysis.recorded) : "",
     };
   });

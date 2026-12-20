@@ -49,7 +49,7 @@ echo "ok   a missing asset is a 404"
 
 pdfjs=$(jq -r '.packages["node_modules/pdfjs-dist"].version' package-lock.json)
 worker=$(get "/assets/pdfjs-$pdfjs/pdf.worker.min.mjs")
-[ "$(code "$worker")" = 200 ] && header "$worker" 'Content-Type: .*javascript' || fail "pdf.js's worker is not served as JavaScript"
+[ "$(code "$worker")" = 200 ] && printf '%s' "$worker" | grep -qi '^Content-Type:.*javascript' || fail "pdf.js's worker is not served as JavaScript"
 echo "ok   pdf.js's worker is JavaScript"
 
 path=$(printf '%s' "$root" | grep -o '/assets/[^"]*\.js' | head -n 1)
