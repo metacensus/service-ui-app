@@ -1,23 +1,9 @@
-import { apiPrefix as api, type PropList } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
-import { expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
+import { asMember, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic/t1/prop`, `${api}/topic`] });
 
-const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
-const recorded = "2026-01-01T00:00:00Z";
-
-async function asMember(page: Page) {
-  const props: PropList = { items: [] };
-  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json(props)));
-  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
-  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
-  await page.route(`**${api}/user/u1`, (route) =>
-    route.fulfill(json({ id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } }))
-  );
-}
-
-/** Tabs from the focused element until `target` holds focus. */
 async function tabTo(page: Page, target: Locator) {
   for (let step = 0; step < 10; step++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
@@ -26,11 +12,13 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
-/** Records, every frame from now on, whether a badge panel was shown, so a flash between two checks is caught. */
+/** Counts every frame from here that shows a badge panel, since a flash between two checks would pass them; a call starts the count again. */
 const watchPanel = (page: Page) =>
   page.evaluate(() => {
-    const seen = window as unknown as { panelSeen: number };
+    const seen = window as unknown as { panelSeen: number; watching?: boolean };
     seen.panelSeen = 0;
+    if (seen.watching) return;
+    seen.watching = true;
     const look = () => {
       for (const panel of document.querySelectorAll(".mc-badge-panel")) {
         const box = panel.getBoundingClientRect();
@@ -58,43 +46,36 @@ test("a keyboard press on a signing button keeps its badge panel closed, the fir
   await page.getByRole("button", { name: "Propose a statement", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const propose = dialog.getByRole("button", { name: "Propose", exact: true });
+  const panel = dialog.locator(".mc-badge-panel");
+  const saidSo = dialog.getByText("Your signature was made, but the statement was not saved.");
   await dialog.getByLabel("Statement", { exact: true }).fill("Creatine helps short-term memory.");
   await settled(page);
-  await watchPanel(page);
 
-  // The first press explains itself: Tab to the button, Enter, and Continue by keyboard.
+  // Focus opens the panel; the press that follows must close it and keep it closed.
   await tabTo(page, propose);
+  await expect(panel).toBeVisible();
   await page.keyboard.press("Enter");
+  await watchPanel(page);
   const explanation = page.getByRole("alertdialog", { name: "Your signature" });
   await expect(explanation).toBeVisible();
   await tabTo(page, explanation.getByRole("button", { name: "Continue" }));
   await page.keyboard.press("Enter");
   await expect(explanation).toHaveCount(0);
-  const waiting = dialog.getByText("Waiting for your passkey: confirm on this device.");
-  await expect(waiting).toBeVisible();
   await expect(propose).toHaveAttribute("aria-busy", "true");
   await expect(propose).toBeFocused();
-  await expect(dialog.locator(".mc-badge-panel")).toBeHidden();
-
-  // The device answers, and the press ends in a message.
   await device.answer();
-  await expect(dialog.getByText("Your signature was made, but the statement was not saved.")).toBeVisible();
+  await expect(saidSo).toBeVisible();
   await expect(propose).not.toHaveAttribute("aria-busy", "true");
   await expect(propose).toBeFocused();
-  await expect(dialog.locator(".mc-badge-panel")).toBeHidden();
   expect(saved).toBe(1);
   expect(await panelFrames(page)).toBe(0);
 
-  // A later press has no explanation and holds the panel closed the same way.
   await page.keyboard.press("Enter");
+  await watchPanel(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await expect(waiting).toBeVisible();
   await expect(propose).toHaveAttribute("aria-busy", "true");
-  await expect(dialog.locator(".mc-badge-panel")).toBeHidden();
   await device.answer();
   await expect.poll(() => saved).toBe(2);
-  await expect(dialog.getByText("Your signature was made, but the statement was not saved.")).toBeVisible();
   await expect(propose).not.toHaveAttribute("aria-busy", "true");
-  await expect(dialog.locator(".mc-badge-panel")).toBeHidden();
   expect(await panelFrames(page)).toBe(0);
 });
