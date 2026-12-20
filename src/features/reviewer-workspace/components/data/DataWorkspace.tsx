@@ -66,11 +66,6 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     () => indexQuery.data && withCategoryCounts(indexQuery.data, catalog, read.results),
     [indexQuery.data, catalog, read.results]
   );
-  const counted = read.results.filter(Boolean).length;
-  const countsNote =
-    index && counted < index.papers.length
-      ? `Category counts cover ${counted} of ${index.papers.length} papers.`
-      : undefined;
 
   const [state, setState] = useState<SelectState>(() => {
     if (!seed) return INITIAL_SELECT_STATE;
@@ -215,7 +210,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       {!runDataError && !indexPending && index && (
         <SchemaSelect
           index={index}
-          countsNote={countsNote}
+          readFailed={read.failed}
           catalog={catalog}
           state={state}
           setState={setState}

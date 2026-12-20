@@ -12,8 +12,8 @@ export type PaperIndex = {
   author?: string;
   year?: number;
   journal?: string;
-  /** group → category key → findings */
-  categories: Record<string, Record<string, number>>;
+  /** group → category key → findings; absent until the paper's result is counted. */
+  categories?: Record<string, Record<string, number>>;
 };
 
 export type SchemaIndex = {
@@ -41,6 +41,22 @@ export const catalogOf = (groups: SchemaGroup[]): Catalog =>
 
 export const categoriesFor = (catalog: Catalog, group: string): CategoryDef[] =>
   catalog.find((entry) => entry.name === group)?.categories ?? [];
+
+/**
+ * A category over the papers in scope. `papers` holds it, and is undefined while none
+ * counted holds it and one in scope is not counted; `elsewhere` holds it outside scope.
+ */
+export type CategoryCount = { papers: number | undefined; elsewhere: number };
+
+export function categoryCountOf(all: PaperIndex[], scoped: PaperIndex[], group: string, key: string): CategoryCount {
+  const holds = (paper: PaperIndex) => (paper.categories?.[group]?.[key] ?? 0) > 0;
+  const inScope = new Set(scoped);
+  const papers = scoped.filter(holds).length;
+  return {
+    papers: papers === 0 && scoped.some((paper) => !paper.categories) ? undefined : papers,
+    elsewhere: all.filter((paper) => !inScope.has(paper) && holds(paper)).length,
+  };
+}
 
 /* ------------------------------------------------------------- selection */
 
@@ -98,7 +114,7 @@ export function termsOf(
 
 export function termCount(paper: PaperIndex, term: Term): number {
   if (term.group === PAPER) return paper.paper_id === term.category.id ? paper.row_count : 0;
-  return paper.categories[term.group]?.[term.category.key] ?? 0;
+  return paper.categories?.[term.group]?.[term.category.key] ?? 0;
 }
 
 export type Combine = "any" | "all";

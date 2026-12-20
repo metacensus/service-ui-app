@@ -3,6 +3,7 @@ import type { SchemaGroup } from "../types";
 import {
   catalogOf,
   categoriesFor,
+  categoryCountOf,
   rowMatcher,
   selectionOfTermKeys,
   termCount,
@@ -84,6 +85,7 @@ describe("termCount", () => {
     const [term] = termsOf({ sample: [clay.key] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(4);
     expect(termCount(paperIndex({ categories: {} }), term)).toBe(0);
+    expect(termCount(paperIndex({ categories: undefined }), term)).toBe(0);
   });
 
   it("a Paper term matches every finding of its paper and none of another", () => {
@@ -91,6 +93,23 @@ describe("termCount", () => {
     const [other] = termsOf({ Paper: ["p2"] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(10);
     expect(termCount(paperIndex(), other)).toBe(0);
+  });
+});
+
+describe("categoryCountOf", () => {
+  const holding = paperIndex({ paper_id: "p1" });
+  const lacking = paperIndex({ paper_id: "p2", categories: { sample: { [clay.key]: 0 } } });
+  const unread = paperIndex({ paper_id: "p3", categories: undefined });
+
+  it.each([
+    ["held", [holding, lacking], [holding, lacking], { papers: 1, elsewhere: 0 }],
+    ["not counted", [lacking, unread], [lacking, unread], { papers: undefined, elsewhere: 0 }],
+    ["held while another paper is unread", [holding, unread], [holding, unread], { papers: 1, elsewhere: 0 }],
+    ["none", [lacking], [lacking], { papers: 0, elsewhere: 0 }],
+    ["elsewhere under One paper", [holding, lacking], [lacking], { papers: 0, elsewhere: 1 }],
+    ["One paper whose own result is unread", [holding, unread], [unread], { papers: undefined, elsewhere: 1 }],
+  ])("%s", (_, all, scoped, count) => {
+    expect(categoryCountOf(all, scoped, "sample", clay.key)).toEqual(count);
   });
 });
 
