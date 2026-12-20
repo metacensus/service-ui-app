@@ -25,7 +25,7 @@ export const readDiagram = (page: Page) =>
     });
     return {
       lines,
-      boxes: [...grid.querySelectorAll("button, h2, h3, [data-detail]")].map(box),
+      boxes: [...grid.querySelectorAll("button, h2, h3, [data-detail], [data-obstacle]")].map(box),
       nodes: [...grid.querySelectorAll("button[data-label], button[data-field]")].map(box),
       group: box(grid.querySelector("button[data-group]")!),
     };

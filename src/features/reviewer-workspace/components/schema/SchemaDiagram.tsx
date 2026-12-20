@@ -20,7 +20,8 @@ import {
 import type { SchemaGroup } from "../../types";
 import type { ReportedForm } from "../../data/api-schema";
 import { ReportedForms } from "./ReportedForms";
-import { LabelNode, LabelPartFoot, LabelSearch } from "./LabelNodes";
+import { LabelNode } from "./LabelNodes";
+import { ListDisclosure, ListSearch, MoreMatches } from "../LongListControls";
 
 type SchemaDiagramProps = {
   groups: SchemaGroup[];
@@ -188,7 +189,11 @@ function SchemaDiagramBody({
                 >
                   {section.title}
                 </h2>
-                {section.searchable && <LabelSearch query={query} onChange={setQuery} />}
+                {section.searchable && (
+                  <div className="mt-2">
+                    <ListSearch what="labels" query={query} onChange={setQuery} />
+                  </div>
+                )}
                 {(section.parts ?? [{ title: null, nodes: section.nodes }]).map(
                   (part) => (
                     <div key={part.title ?? section.title}>
@@ -228,14 +233,20 @@ function SchemaDiagramBody({
                         )}
                       </div>
                       )}
-                      {"vocabulary" in part && (
-                        <LabelPartFoot
-                          counting={counting}
-                          held={part.held}
-                          hidden={part.hidden}
-                          open={part.open}
-                          onToggle={() => toggleOpen(part.vocabulary)}
-                        />
+                      {"vocabulary" in part && part.held > 0 && (
+                        <div className="mt-2">
+                          <ListDisclosure
+                            held={part.held}
+                            open={open.has(part.vocabulary)}
+                            unsettled={part.unsettled}
+                            onToggle={() => toggleOpen(part.vocabulary)}
+                          />
+                        </div>
+                      )}
+                      {"vocabulary" in part && part.hidden > 0 && (
+                        <div className="mt-2">
+                          <MoreMatches hidden={part.hidden} />
+                        </div>
                       )}
                     </div>
                   )

@@ -70,7 +70,7 @@ export interface RunLabels {
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
-export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; aliases?: string[]; fields: string[] };
+export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; aliases: string[]; fields: string[] };
 
 /** One entity of the run's latest frame, placed under its parent. */
 export type SchemaGroup = {

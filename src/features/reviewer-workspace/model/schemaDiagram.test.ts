@@ -41,8 +41,8 @@ const batch: SchemaGroup = {
   fields: ["material", "family"],
   vocabularies: ["batch.material"],
   labels: [
-    { vocabulary: "batch.material", id: "clay", label: "Clay", fields: ["material"] },
-    { vocabulary: "batch.material", id: "glass", label: "Glass", fields: ["material"] },
+    { vocabulary: "batch.material", id: "clay", label: "Clay", aliases: [], fields: ["material"] },
+    { vocabulary: "batch.material", id: "glass", label: "Glass", aliases: [], fields: ["material"] },
   ],
 };
 
@@ -51,8 +51,8 @@ describe("diagram sections", () => {
     const sections = buildDiagramSections(modelWith(["material", "family"]), batch);
     expect(sections.map((s) => s.title)).toEqual(["Standardized labels", "Schema fields"]);
     expect(sections[0].nodes).toEqual([
-      { kind: "label", key: "batch.material:clay", vocabulary: "batch.material", id: "clay", label: "Clay", fields: ["material"] },
-      { kind: "label", key: "batch.material:glass", vocabulary: "batch.material", id: "glass", label: "Glass", fields: ["material"] },
+      { kind: "label", key: "batch.material:clay", vocabulary: "batch.material", id: "clay", label: "Clay", aliases: [], fields: ["material"] },
+      { kind: "label", key: "batch.material:glass", vocabulary: "batch.material", id: "glass", label: "Glass", aliases: [], fields: ["material"] },
     ]);
     expect(fieldNames(sections[1].nodes)).toEqual(["material", "family"]);
   });
@@ -63,7 +63,7 @@ describe("diagram sections", () => {
       vocabularies: ["batch.material", "batch.grade", "batch.additive"],
       labels: [
         ...batch.labels,
-        { vocabulary: "batch.grade", id: "low", label: "Low", fields: ["grade"] },
+        { vocabulary: "batch.grade", id: "low", label: "Low", aliases: [], fields: ["grade"] },
       ],
     };
     const sections = buildDiagramSections(modelWith([]), group);
@@ -173,7 +173,6 @@ describe("labels by use", () => {
   it("counts a label's papers once across its printed forms", () => {
     expect(paperCountOf([form("p1", "p2"), form("p2", "p3")])).toBe(3);
     expect(paperCountOf([])).toBe(0);
-    expect(paperCountOf(undefined)).toBeUndefined();
   });
 
   it("leads a long vocabulary with the labels papers use, most papers first, and holds the rest back", () => {
@@ -183,14 +182,22 @@ describe("labels by use", () => {
       ["batch.material:m3", 3],
       ["batch.material:m1", 1],
     ]);
-    expect(shown).toMatchObject({ held: 18, open: false });
+    expect(shown).toMatchObject({ held: 18, unsettled: false });
   });
 
-  it("lists the unused labels once the part is opened, and says so while results are read", () => {
+  it("lists the unused labels once the part is opened; while results are read, a label with no papers yet is not counted as unused", () => {
     const opened = part({ open: new Set(["batch.material"]), counting: true });
     expect(opened.title).toBe("batch.material · 2 of 20 in use so far");
+    expect(opened.unsettled).toBe(true);
     expect(opened.nodes).toHaveLength(20);
+    expect(opened.nodes.at(-1)).toMatchObject({ papers: undefined });
+    expect(part({ open: new Set(["batch.material"]) }).nodes.at(-1)).toMatchObject({ papers: 0 });
     expect(opened.nodes.slice(0, 2).map((n) => n.key)).toEqual(["batch.material:m3", "batch.material:m1"]);
+  });
+
+  it("narrows a short vocabulary by a query too", () => {
+    const sections = buildDiagramSections(modelWith([]), batch, { query: "gla" });
+    expect(sections[0].parts![0].nodes.map((n) => n.key)).toEqual(["batch.material:glass"]);
   });
 
   it("lists the matches of a query, an alias included, and keeps the selected label", () => {

@@ -21,7 +21,7 @@ export type SchemaIndex = {
 };
 
 /** A category chip: one entry of a vocabulary. A row falls in it when any of `fields` holds `id`. */
-export type CategoryDef = { key: string; label: string; aliases?: string[]; fields: string[]; id: string };
+export type CategoryDef = { key: string; label: string; aliases: string[]; fields: string[]; id: string };
 
 /** The run's groups as the Data table offers them, each with a category per entry of its labels. */
 export type Catalog = { name: string; title: string; categories: CategoryDef[] }[];
@@ -106,7 +106,7 @@ export function termsOf(
     ...(selection[PAPER] ?? []).map((id) => ({
       key: `${PAPER}|${id}`,
       group: PAPER,
-      category: { key: id, label: paperName(id), fields: [], id },
+      category: { key: id, label: paperName(id), aliases: [], fields: [], id },
       label: paperName(id),
     })),
   ];

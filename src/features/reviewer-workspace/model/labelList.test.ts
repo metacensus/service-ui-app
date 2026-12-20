@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LONG_LIST, MATCH_CAP, listLabels } from "./labelList";
+import { MATCH_CAP, listLabels } from "./labelList";
 
 const entry = (id: string, aliases: string[] = []) => ({ key: id, id, label: id.toUpperCase(), aliases });
 const many = (n: number) => Array.from({ length: n }, (_, i) => entry(`e${String(i).padStart(3, "0")}`));
@@ -10,16 +10,17 @@ describe("listLabels", () => {
   const used = new Map([["e005", 2], ["e020", 9], ["e007", 2]]);
   const uses = (item: { key: string }) => used.get(item.key) ?? 0;
 
-  it("shows a short list whole, in order, however it is used", () => {
-    const short = many(LONG_LIST);
-    expect(listLabels(short, uses, { query: "zzz" })).toEqual({ lead: short, rest: [], matched: 0, hidden: 0, searching: false });
+  it("shows a short list whole, in order, however it is used, and narrows it by a query", () => {
+    const short = many(12);
+    expect(listLabels(short, uses)).toEqual({ lead: short, rest: [], long: false, matched: 0, hidden: 0, searching: false });
+    expect(keys(listLabels(short, uses, { query: "e01" }).lead)).toEqual(["e010", "e011"]);
   });
 
   it("leads a long list with the used entries, most papers first and then in order, and holds back the rest", () => {
     const list = listLabels(items, uses);
     expect(keys(list.lead)).toEqual(["e020", "e005", "e007"]);
     expect(list.rest).toHaveLength(27);
-    expect(list.searching).toBe(false);
+    expect(list).toMatchObject({ long: true, searching: false });
   });
 
   it("holds back entries of unknown use, and keeps a pinned one in the lead", () => {

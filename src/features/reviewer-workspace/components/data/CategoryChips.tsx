@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { SearchInput } from "@metacensus/library-ui";
-import { LONG_LIST, listLabels } from "@/features/reviewer-workspace/model/labelList";
+import { listLabels } from "@/features/reviewer-workspace/model/labelList";
+import { ListDisclosure, ListSearch, MoreMatches } from "../LongListControls";
 import {
   categoryCountOf,
   type CategoryCount,
@@ -10,11 +10,6 @@ import {
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
 
-/**
- * A selectable pill. Colored when it is itself a term (bubble color); dark outline when chosen but split into items.
- * Its count takes one of four shapes: held (the papers), not counted (a placeholder, pulsing while results arrive),
- * none (muted), elsewhere (muted, the papers outside scope ringed).
- */
 function TermToggle({
   label,
   id,
@@ -112,14 +107,11 @@ export function CategoryChips({
     () => new Map(categories.map((category) => [category.key, categoryCountOf(allPapers, scoped, group, category.key)])),
     [categories, allPapers, scoped, group]
   );
-  // Held in scope or outside it, or not known until a result is read.
   const uses = (category: CategoryDef) => {
     const { papers, elsewhere } = counts.get(category.key)!;
     return papers === undefined ? (elsewhere > 0 ? elsewhere : undefined) : papers + elsewhere;
   };
-  const { lead, rest, matched, hidden, searching } = listLabels(categories.map((category) => ({ ...category, uses: uses(category) })), (category) => category.uses, { query, pinned: chosen });
-  const searchable = categories.length > LONG_LIST;
-  const unknown = rest.some((category) => category.uses === undefined);
+  const { lead, rest, long, hidden } = listLabels(categories, uses, { query, pinned: chosen });
   const chip = (category: CategoryDef) => (
     <TermToggle
       key={category.key}
@@ -133,28 +125,20 @@ export function CategoryChips({
     />
   );
   return (
-    <div className="flex flex-col gap-2">
-      {searchable && (
-        <SearchInput aria-label="Search categories" placeholder="Search categories" value={query} onChange={setQuery} className="md:w-64" />
-      )}
+    <div className="flex flex-col items-start gap-2">
+      {long && <ListSearch what="categories" query={query} onChange={setQuery} />}
       <div className="flex flex-wrap gap-2">
         {lead.map(chip)}
         {open && rest.map(chip)}
       </div>
-      {searching && (matched === 0 || hidden > 0) && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {matched === 0 ? "No category matches" : `${hidden} more match; type more to narrow`}
-        </p>
-      )}
+      {hidden > 0 && <MoreMatches hidden={hidden} />}
       {rest.length > 0 && (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="w-fit cursor-pointer border-b border-dotted border-mc-ink-secondary text-xs text-foreground hover:border-mc-blue-mid hover:text-mc-tint-blue-ink focus-visible:rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {`${rest.length} ${unknown ? (readFailed ? "not counted" : "not counted yet") : "with no paper"}`}
-        </button>
+        <ListDisclosure
+          held={rest.length}
+          open={open}
+          unsettled={rest.some((category) => uses(category) === undefined)}
+          onToggle={() => setOpen(!open)}
+        />
       )}
     </div>
   );

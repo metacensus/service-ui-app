@@ -121,7 +121,7 @@ test("a long vocabulary leads with the categories papers hold, holds the rest be
   await expect(chip(page, "Oral")).toContainText("1");
   await expect(page.getByRole("button", { name: /^Intravenous/ })).toContainText("1");
   await expect(page.getByRole("button", { name: /^Route/ })).toHaveCount(0);
-  const rest = page.getByRole("button", { name: "13 with no paper" });
+  const rest = page.getByRole("button", { name: "Show 13 unused" });
   await expect(rest).toHaveAttribute("aria-expanded", "false");
   expect((await axe(page).analyze()).violations).toEqual([]);
 

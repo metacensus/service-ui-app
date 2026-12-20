@@ -73,8 +73,9 @@ test("a long vocabulary leads with the labels papers use and their counts, holds
 
   const diagram = page.getByTestId("schema-diagram");
   await expect(diagram.getByRole("heading", { level: 3 }).first()).toHaveText("batch.material · 2 of 20 in use");
-  await expect(page.locator("button[data-label]")).toHaveText(["Material 3 2 papers", "Material 1 1 paper"]);
-  const rest = diagram.getByRole("button", { name: "18 not used by any paper" });
+  await expect(page.locator("button[data-label]")).toHaveText(["Material 3 2", "Material 1 1"]);
+  await expect(page.locator('button[data-label="batch.material:m3"]')).toHaveAccessibleName("Material 3 2 papers");
+  const rest = diagram.getByRole("button", { name: "Show 18 unused" });
   await expect(rest).toHaveAttribute("aria-expanded", "false");
   expect((await axe(page).analyze()).violations).toEqual([]);
   const closed = await readDiagram(page);
@@ -91,7 +92,7 @@ test("a long vocabulary leads with the labels papers use and their counts, holds
   await page.locator('button[data-label="batch.material:m1"]').click();
   await page.getByRole("searchbox", { name: "Search labels" }).fill("stuff");
   await expect(diagram.getByRole("heading", { level: 3 }).first()).toHaveText("batch.material · 1 match");
-  await expect(page.locator("button[data-label]")).toHaveText(["Material 9", "Material 1 1 paper"]);
+  await expect(page.locator("button[data-label]")).toHaveText(["Material 9", "Material 1 1"]);
   await page.locator('button[data-label="batch.material:m9"]').click();
   await expect(page.getByTestId("schema-label-detail")).toContainText("Stuff");
   await expect(page.getByTestId("schema-label-detail")).toContainText("No paper read uses this label.");

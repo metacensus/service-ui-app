@@ -23,9 +23,9 @@ const group = (name: string, labels: SchemaGroup["labels"]): SchemaGroup => ({
 const catalog = catalogOf([
   group("batch", []),
   group("sample", [
-    { vocabulary: "sample.material", id: "clay", label: "Clay", fields: ["material", "alt_material"] },
-    { vocabulary: "sample.material", id: "glass", label: "Glass", fields: ["material", "alt_material"] },
-    { vocabulary: "sample.grade", id: "low", label: "Low", fields: ["grade"] },
+    { vocabulary: "sample.material", id: "clay", label: "Clay", aliases: [], fields: ["material", "alt_material"] },
+    { vocabulary: "sample.material", id: "glass", label: "Glass", aliases: [], fields: ["material", "alt_material"] },
+    { vocabulary: "sample.grade", id: "low", label: "Low", aliases: [], fields: ["grade"] },
   ]),
 ]);
 const [clay, glass, low] = categoriesFor(catalog, "sample");
@@ -48,13 +48,14 @@ describe("catalogOf", () => {
     expect(clay).toEqual({
       key: "sample.material%2Fclay",
       label: "Clay",
+      aliases: [],
       fields: ["material", "alt_material"],
       id: "clay",
     });
   });
 
   it("keeps the separators of term keys and of the URL list out of a category key", () => {
-    const [odd] = catalogOf([group("sample", [{ vocabulary: "a|b", id: "c,d", label: "Odd", fields: [] }])])[0].categories;
+    const [odd] = catalogOf([group("sample", [{ vocabulary: "a|b", id: "c,d", label: "Odd", aliases: [], fields: [] }])])[0].categories;
     expect(odd.key).not.toMatch(/[|,]/);
   });
 

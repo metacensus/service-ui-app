@@ -1,5 +1,5 @@
 import type { SchemaGroup, SchemaGroupLabel } from "../types";
-import { LONG_LIST, listLabels } from "./labelList";
+import { listLabels } from "./labelList";
 import {
   truncateSchemaValue,
   type SchemaExplorerModel,
@@ -9,14 +9,13 @@ import {
 /** A label node's key, and the key its reported forms are held under. */
 export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
-/** The papers whose results hold a label, from its reported forms; undefined until they are read. */
-export const paperCountOf = (forms: { paperIds: string[] }[] | undefined) =>
-  forms && new Set(forms.flatMap((form) => form.paperIds)).size;
+/** The papers whose results hold a label, from its reported forms. */
+export const paperCountOf = (forms: { paperIds: string[] }[]) => new Set(forms.flatMap((form) => form.paperIds)).size;
 
 type SchemaDiagramLabelNode = SchemaGroupLabel & {
   kind: "label";
   key: string;
-  /** The papers using the label; undefined until the results are read. */
+  /** The papers using the label; undefined while a count of none may still grow. */
   papers: number | undefined;
 };
 
@@ -35,11 +34,12 @@ type SchemaDiagramPart = {
   vocabulary: string;
   title: string;
   nodes: SchemaDiagramNode[];
-  /** Labels held back behind the part's disclosure; with `open`, they are in `nodes`. */
+  /** Labels held back behind the part's disclosure; once it is open they are in `nodes`. */
   held: number;
-  open: boolean;
-  /** Matches the cap left out. */
+  /** Whether what is held back is not yet counted, and not known to be unused. */
+  unsettled: boolean;
   hidden: number;
+  long: boolean;
 };
 
 type SchemaDiagramSection = {
@@ -48,16 +48,12 @@ type SchemaDiagramSection = {
   nodes: SchemaDiagramNode[];
   /** A section's nodes by the vocabulary they belong to; unset for one without. */
   parts?: SchemaDiagramPart[];
-  /** Whether a vocabulary is long enough to be searched. */
   searchable?: boolean;
 };
 
 type SectionOptions = {
-  /** Whether the run's vocabularies could not be read. */
   vocabulariesFailed?: boolean;
-  /** Each label's reported forms, by label key. */
   forms?: Map<string, { paperIds: string[] }[]>;
-  /** Whether results are still being read. */
   counting?: boolean;
   query?: string;
   /** The vocabularies whose unused labels are listed. */
@@ -82,14 +78,18 @@ export function buildDiagramSections(
   { vocabulariesFailed = false, forms, counting = false, query = "", open = new Set(), selected = null }: SectionOptions = {}
 ): SchemaDiagramSection[] {
   const present = new Map(model.fields.map((field) => [field.name, field]));
+  const papersOf = (key: string) => {
+    if (!forms) return undefined;
+    const papers = paperCountOf(forms.get(key) ?? []);
+    return papers === 0 && counting ? undefined : papers;
+  };
   const labelNodes = group.labels.map((label) => {
     const key = labelKey(label.vocabulary, label.id);
-    return { ...label, kind: "label" as const, key, papers: paperCountOf(forms?.get(key) ?? (forms && [])) };
+    return { ...label, kind: "label" as const, key, papers: papersOf(key) };
   });
   const parts = group.vocabularies.map((name): SchemaDiagramPart => {
     const all = labelNodes.filter((node) => node.vocabulary === name);
     const list = listLabels(all, (node) => node.papers, { query, pinned: selected ? [selected] : [] });
-    const opened = open.has(name);
     const used = all.filter((node) => node.papers).length;
     const detail = vocabulariesFailed
       ? "labels could not be read"
@@ -103,10 +103,11 @@ export function buildDiagramSections(
     return {
       vocabulary: name,
       title: `${name} · ${detail}`,
-      nodes: opened ? [...list.lead, ...list.rest] : list.lead,
+      nodes: open.has(name) ? [...list.lead, ...list.rest] : list.lead,
       held: list.rest.length,
-      open: opened,
+      unsettled: list.rest.some((node) => node.papers === undefined),
       hidden: list.hidden,
+      long: list.long,
     };
   });
   const sections: SchemaDiagramSection[] = [
@@ -114,7 +115,7 @@ export function buildDiagramSections(
       title: "Standardized labels",
       nodes: parts.flatMap((part) => part.nodes),
       parts,
-      searchable: !vocabulariesFailed && group.vocabularies.some((name) => labelNodes.filter((node) => node.vocabulary === name).length > LONG_LIST),
+      searchable: !vocabulariesFailed && parts.some((part) => part.long),
     },
     {
       title: "Schema fields",
