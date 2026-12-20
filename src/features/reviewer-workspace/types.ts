@@ -126,7 +126,6 @@ export type ResolutionKind =
 export interface ProvSource {
   quote: string;
   location: string;
-  page: number;
   cell?: { row: string; column: string };
   resolution?: ResolutionKind;
   highlight?: SourceLocation;
@@ -137,19 +136,12 @@ export interface ReviewHistoryEntry {
   [k: string]: unknown;
 }
 
-export interface SourceComponent {
-  label: string;
-  value: unknown;
-  sources: ProvSource[];
-}
-
 export interface ProvenanceEntry {
   type: "paper" | "derived";
   derivation?: string;
   derivation_kind?: "verbatim" | "derived" | "inferred";
   extraction_certainty?: "clean" | "ambiguous" | "abstained";
   reasoning?: string;
-  source_components?: SourceComponent[];
   review_history?: ReviewHistoryEntry[];
   sources: ProvSource[];
 }

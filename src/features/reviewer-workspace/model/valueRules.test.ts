@@ -1,9 +1,9 @@
-import type { Run } from "@metacensus/library-api";
+import { ResultEvidence_Kind, type Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { ProvSource, Row } from "../types";
-import { isStated, ruleGroupsFor, rulesOf, sameSource, type ValueRule } from "./valueRules";
+import { isStated, ruleGroupsFor, passageFrom, rulesOf, sameSource, type ValueRule } from "./valueRules";
 
-const passage = (quote: string): ProvSource => ({ quote, location: "Results", page: 0 });
+const passage = (quote: string): ProvSource => ({ quote, location: "Results" });
 
 describe("rulesOf", () => {
   it("keeps the rules' order and version as given, an empty one included", () => {
@@ -84,5 +84,19 @@ describe("ruleGroupsFor", () => {
   it("tells findings apart by a rule's passage and by the order of rules", () => {
     expect(ruleGroupsFor([row(0, [step("a", "x")]), row(1, [step("a", "y")])], "f").groups).toHaveLength(2);
     expect(ruleGroupsFor([row(0, [step("a"), step("b")]), row(1, [step("b"), step("a")])], "f").groups).toHaveLength(2);
+  });
+});
+
+describe("passageFrom", () => {
+  const evidence = (kind: ResultEvidence_Kind, ref: string, at: string, text: string) => ({ key: "e1", kind, ref, at, text });
+
+  it("keeps the evidence's kind, ref and section, with its place read together and no page", () => {
+    const table = passageFrom(evidence(ResultEvidence_Kind.Table, "2", "Results", ""));
+    expect(table).toEqual({ key: "e1", kind: ResultEvidence_Kind.Table, ref: "2", at: "Results", quote: "", location: "Table 2, Results" });
+    expect(table).not.toHaveProperty("page");
+  });
+
+  it("reads a quote as its text and its section", () => {
+    expect(passageFrom(evidence(ResultEvidence_Kind.Quote, "", "Methods", "Two arms."))).toMatchObject({ quote: "Two arms.", location: "Methods" });
   });
 });

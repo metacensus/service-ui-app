@@ -17,9 +17,8 @@ import {
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
-import { placeOf } from "@/lib/evidencePlace";
 import type { Catalog, PaperIndex, SchemaIndex } from "../model/schemaSelect";
-import { isStated, rulesOf, type Passage, type Provenance } from "../model/valueRules";
+import { isStated, passageFrom, rulesOf, type Provenance } from "../model/valueRules";
 import type { Manifest, PaperMeta, ProvSource, QuantityValue, Row, RowLevel, RunLabels } from "../types";
 import { cellKey, fieldNames, fieldNamer } from "../model/fieldNames";
 import { vocabulariesQuery } from "./api-schema";
@@ -196,14 +195,6 @@ function valueOf(v: Value): unknown {
   }
 }
 
-const sourceOf = (e: ResultEvidence): Passage => ({
-  key: e.key,
-  kind: e.kind,
-  quote: e.text,
-  location: placeOf(e),
-  page: 0,
-});
-
 /**
  * One row per finding: a row without children, its ancestors' cells beneath
  * its own, each field by its name in the schema summary: bare, or qualified by
@@ -246,7 +237,7 @@ export function rowsOf(result: Result, run: Run): Row[] {
           fields[name] = values.length === 1 ? values[0] : values;
           const passageOf = (k: string) => {
             const e = evidence.get(k);
-            return e ? sourceOf(e) : undefined;
+            return e ? passageFrom(e) : undefined;
           };
           const sources = cell.evidenceKeys.flatMap((k) => passageOf(k) ?? []);
           const missing = cell.values.find((v) => v.kind === Value_Kind.Missing)?.missing;

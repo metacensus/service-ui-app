@@ -83,26 +83,12 @@ const EvidencePanel = ({
         <TabButton active={tab === "source"} onClick={() => setTab("source")}>
           Source text
         </TabButton>
-        {/*
-          Page-only evidence keeps the plain "page N" label it has always shown
-          in the Review and Data workspaces. Only resolved highlights, where the
-          PDF page and the printed article page can genuinely differ, spell out
-          which is which — and the article page is only worth naming when it is
-          a real page number (some rows carry page 0).
-        */}
         <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
-          {pdfHighlightPage != null && !isPageOnly ? (
+          {pdfHighlightPage != null && (
             <span>
-              PDF page {pdfHighlightPage}
-              {source?.page != null &&
-              source.page > 0 &&
-              source.page !== pdfHighlightPage
-                ? ` · article page ${source.page}`
-                : ""}
+              {isPageOnly ? "page" : "PDF page"} {pdfHighlightPage}
             </span>
-          ) : source?.page ? (
-            <span>page {source.page}</span>
-          ) : null}
+          )}
           {evidence && located?.how !== "several" && located?.how !== "unsearched" && located?.how !== "unread" && (
             <MatchBadge
               resolution={

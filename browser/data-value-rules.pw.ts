@@ -308,6 +308,7 @@ test("words that lie in more than one place are marked in none, and the strip sa
 test("a table is not searched for as words: the strip says where it is and that it is not marked", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const panel = await openCase(page, "table");
+  await expect(panel.getByRole("button", { name: /Table 2/ }).first()).not.toContainText(/page \d/i);
   await panel.getByRole("button", { name: /Table 2/ }).first().click();
   await expect(strip(page)).toContainText("This is a table (Table 2, Results); it isn't marked in the PDF.");
   // Only a quote's words go in the strip, not a table's raw bars.

@@ -108,7 +108,7 @@ export function fixtureP1Tasks(): ReviewTasksDocument {
       "4": null,
     },
     evidence: {
-      sources: [{ quote: "q", location: "tables/table_1.md", page: 3 }],
+      sources: [{ quote: "q", location: "tables/table_1.md" }],
     },
     tasks: [
       detail(T1, [

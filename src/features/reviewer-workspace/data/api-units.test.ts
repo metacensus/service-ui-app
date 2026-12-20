@@ -171,7 +171,7 @@ describe("reviewTasksFromSets", () => {
 
   it("keeps each row's paper and each piece of evidence as a source", () => {
     expect(doc.rows).toEqual({ "0": { document_id: "P1" }, "1": { document_id: "P1" } });
-    expect(doc.evidence.sources[1]).toEqual({ key: "e2", kind: "Table", quote: "q2", location: "Table 2, row 1", page: 0 });
+    expect(doc.evidence.sources[1]).toEqual({ key: "e2", kind: "Table", quote: "q2", location: "Table 2, row 1", ref: "2", at: "row 1" });
   });
 });
 
