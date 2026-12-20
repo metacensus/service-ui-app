@@ -1,5 +1,6 @@
 // Findings of one paper as a library-ui Tree: a node per study level, a line per finding.
 
+import type { ReactNode } from "react";
 import { Pill, Users } from "lucide-react";
 import { Chip, SearchInput, SegmentedControl, Tree, type TreeNodeState } from "@metacensus/library-ui";
 import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/types";
@@ -503,31 +504,39 @@ function SchemaFindingLine({ row, query, labels }: { row: Row; query: string; la
 export function CleanControls({
   query,
   onQueryChange,
+  filters,
   orders,
   order,
   onOrderChange,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
+  filters?: ReactNode;
   /** Whether the paper's findings have the orderings of the topic's field map. */
   orders: boolean;
   order: TreeOrder;
   onOrderChange: (order: TreeOrder) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 md:flex-row md:items-center">
-      <SearchInput aria-label="Search findings" value={query} onChange={onQueryChange} placeholder="Search" className="md:w-64" />
+    <div data-controls className="flex flex-wrap items-center gap-2">
+      <SearchInput aria-label="Search findings" value={query} onChange={onQueryChange} placeholder="Search" className="w-full md:w-64" />
+      {filters}
       {orders && (
-        <SegmentedControl<TreeOrder>
-          label="Order"
-          options={[
-            { value: "variant_first", label: "By variant" },
-            { value: "outcome_first", label: "By outcome" },
-          ]}
-          value={order}
-          onChange={onOrderChange}
-          className={`${QUIET_LEGEND} md:ml-auto`}
-        />
+        <div className="flex items-center gap-2 md:ml-auto">
+          <span aria-hidden="true" className="text-xs font-medium text-muted-foreground">
+            Order
+          </span>
+          <SegmentedControl<TreeOrder>
+            label="Order"
+            options={[
+              { value: "variant_first", label: "Variant, then outcome" },
+              { value: "outcome_first", label: "Outcome, then variant" },
+            ]}
+            value={order}
+            onChange={onOrderChange}
+            className={QUIET_LEGEND}
+          />
+        </div>
       )}
     </div>
   );
