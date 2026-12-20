@@ -91,7 +91,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
   );
 }
 
-/** The ticked results compared, each with the revision it ran from, its member and the papers' titles. */
+/** The ticked results compared, each with the revision it ran from and its member. */
 const Compare = ({ topicId, shelf }: { topicId: string; shelf: ShelfState }) => {
   const analyses = shelf.comparing ?? [];
   const revision = useRevisions(topicId, analyses);
