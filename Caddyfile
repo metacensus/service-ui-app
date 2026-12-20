@@ -6,6 +6,12 @@
 	root * /srv
 	encode gzip
 
+	# No other site frames the app: the shell, its deep links and its assets.
+	header {
+		Content-Security-Policy "frame-ancestors 'none'"
+		X-Frame-Options DENY
+	}
+
 	# Fingerprinted build assets (Vite emits hashed filenames): cache hard and,
 	# crucially, do NOT fall back to index.html — a missing/renamed chunk must
 	# 404 loudly rather than return HTML served with a JS content-type.
