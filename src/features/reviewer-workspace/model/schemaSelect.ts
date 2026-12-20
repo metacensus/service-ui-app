@@ -21,7 +21,7 @@ export type SchemaIndex = {
 };
 
 /** A category chip: one entry of a vocabulary. A row falls in it when any of `fields` holds `id`. */
-export type CategoryDef = { key: string; label: string; fields: string[]; id: string };
+export type CategoryDef = { key: string; label: string; aliases?: string[]; fields: string[]; id: string };
 
 /** The run's groups as the Data table offers them, each with a category per entry of its labels. */
 export type Catalog = { name: string; title: string; categories: CategoryDef[] }[];
@@ -30,9 +30,10 @@ export const catalogOf = (groups: SchemaGroup[]): Catalog =>
   groups.map(({ name, title, labels }) => ({
     name,
     title,
-    categories: labels.map(({ vocabulary, id, label, fields }) => ({
+    categories: labels.map(({ vocabulary, id, label, aliases, fields }) => ({
       key: encodeURIComponent(`${vocabulary}/${id}`),
       label,
+      aliases,
       fields,
       id,
     })),

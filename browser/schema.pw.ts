@@ -107,7 +107,7 @@ test("a label lists the forms its cells were printed as, most cells first", asyn
 
   // A label no cell names says so.
   await page.locator('button[data-label="batch.material:sand"]').click();
-  await expect(forms.getByText("No cell of the results read carries this label.")).toBeVisible();
+  await expect(forms.getByText("No paper read uses this label.")).toBeVisible();
 });
 
 test("a form's papers open on hover or focus and stay open once clicked", async ({ page }) => {

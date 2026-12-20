@@ -97,7 +97,7 @@ export function ReportedForms({
       </h3>
       {forms === undefined ? (
         <p className="mt-1 text-sm text-muted-foreground">
-          No cell of the results read carries this label.
+          No paper read uses this label.
         </p>
       ) : (
         <ul className="mt-1 space-y-1">

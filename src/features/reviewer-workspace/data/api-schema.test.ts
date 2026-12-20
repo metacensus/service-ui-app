@@ -222,7 +222,7 @@ describe("schemaGroupsOf", () => {
         depth: 0,
         fields: ["arm.label", "colour", "size"],
         vocabularies: ["arm.colour"],
-        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour"] }],
+        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour"] }],
       },
       { name: "dose", title: "Dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
     ]);
@@ -288,7 +288,7 @@ describe("schemaGroupsOf", () => {
       fields: [field("colour", { vocabulary: "arm.colour" }), field("tint", { vocabulary: "arm.colour" }), field("size")],
     });
     expect(schemaGroupsOf(held, vocabularies)[0].labels).toEqual([
-      { vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour", "tint"] },
+      { vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour", "tint"] },
     ]);
   });
 });

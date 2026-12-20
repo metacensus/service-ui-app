@@ -54,6 +54,7 @@ const TopicReviewSchema = ({ params }: Props) => {
 
       {manifest && model && schema.groups && (
         <SchemaDiagram
+          counting={counting}
           forms={schema.forms}
           groups={schema.groups}
           model={model}
