@@ -1,26 +1,13 @@
-import { apiPrefix as api, DeviceLink_State, type PropList, type TopicList, type TopicSigned } from "@metacensus/library-api";
+import { apiPrefix as api, DeviceLink_State, type TopicList, type TopicSigned } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
-import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
+import { asMember, axe, expect, holdDevice, json, recorded, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic/t1/prop`, `${api}/topic/t9/prop`, `${api}/topic`] });
-
-const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
-const recorded = "2026-01-01T00:00:00Z";
 
 /** Where the screenshots of each state go, when a person asks for them. */
 const shots = process.env.SIGNING_SHOTS;
 const shoot = (page: Page, name: string) => (shots ? page.screenshot({ path: `${shots}/${name}.png` }) : undefined);
-
-async function asMember(page: Page) {
-  const props: PropList = { items: [] };
-  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json(props)));
-  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
-  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
-  await page.route(`**${api}/user/u1`, (route) =>
-    route.fulfill(json({ id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } }))
-  );
-}
 
 for (const width of [1200, 400]) {
   test(`proposing a statement explains itself before, while and after the device asks, at ${width}px`, async ({
