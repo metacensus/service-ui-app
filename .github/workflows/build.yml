@@ -94,33 +94,7 @@ jobs:
           platforms: linux/amd64
 
       - name: Smoke test the served SPA
-        run: |
-          docker run -d --name service-ui-app-ci -p 8080:8080 metacensus/service-ui-app:ci
-          # Wait for Caddy to accept connections.
-          for i in $(seq 1 30); do
-            if curl -sf -o /dev/null http://localhost:8080/; then break; fi
-            sleep 1
-          done
-          root_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)
-          deep_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/topics/abc)
-          miss_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/assets/does-not-exist.js)
-          pdfjs=$(jq -r '.packages["node_modules/pdfjs-dist"].version' package-lock.json)
-          worker=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "http://localhost:8080/assets/pdfjs-$pdfjs/pdf.worker.min.mjs")
-          echo "root=$root_code deep-link=$deep_code missing-asset=$miss_code pdf-worker=$worker"
-          test "$root_code" = "200"                       # SPA served at /
-          test "$deep_code" = "200"                       # deep link → SPA history fallback
-          test "$miss_code" = "404"                       # missing asset 404s, not fallback
-          echo "$worker" | grep -q '^200 .*javascript'    # pdf.js's worker, as the JavaScript a module worker needs
-          # The deep-link response is index.html (the app shell), not a real file.
-          curl -s http://localhost:8080/topics/abc | grep -q '<div id="root"></div>'
-
-      - name: Container logs on failure
-        if: failure()
-        run: docker logs service-ui-app-ci || true
-
-      - name: Cleanup
-        if: always()
-        run: docker rm -f service-ui-app-ci || true
+        run: make test-image SERVICE_IMAGE=metacensus/service-ui-app:ci
 
   # Main builds go to this app's private registry repository, for environments
   # that track main; releases go to public Docker Hub (release.yml).
