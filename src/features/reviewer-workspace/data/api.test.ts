@@ -11,7 +11,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { resultsQuery, runsQuery } from "@/features/extraction";
-import type { Catalog } from "../model/schemaSelect";
+import { rowMatcher, termOf, type Catalog } from "../model/schemaSelect";
 import { categoryCountsOf, fetchSchemaIndex, withCategoryCounts, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
@@ -142,6 +142,51 @@ describe("categoryCountsOf", () => {
   });
 });
 
+describe("categoryCountsOf against rowMatcher", () => {
+  const finding = (key: string, fields: Record<string, Value[]>) => ({
+    entity: "finding",
+    key,
+    parentKey: "",
+    cells: Object.entries(fields).map(([field, values]) => ({ field, values, evidenceKeys: [], derivations: [] })),
+  });
+  const text = (t: string) => value({ kind: Value_Kind.Text, text: t });
+  const multi: Result = {
+    ...result,
+    evidence: [],
+    rows: [
+      finding("a", { tags: [text("x"), text("y")] }),
+      finding("b", { tags: [text("x")], other: [text("x")] }),
+      finding("c", { other: [text("y")] }),
+      finding("d", { size: [value({ kind: Value_Kind.Number, number: "3" })] }),
+    ],
+  };
+  const shared: Catalog = [
+    {
+      name: "one",
+      title: "One",
+      categories: [
+        { key: "v1%2Fx", label: "X", fields: ["tags", "other"], id: "x" },
+        { key: "v1%2Fy", label: "Y", fields: ["tags"], id: "y" },
+      ],
+    },
+    { name: "two", title: "Two", categories: [{ key: "v2%2Fx", label: "X", fields: ["tags"], id: "x" }] },
+  ];
+
+  it("gives the counts rowMatcher gives over the same rows", () => {
+    const rows = rowsOf(multi);
+    const expected = Object.fromEntries(
+      shared.map(({ name, categories }) => [
+        name,
+        Object.fromEntries(
+          categories.map((c) => [c.key, rows.filter(rowMatcher([termOf(name, c)], "any", multi.paperId)).length])
+        ),
+      ])
+    );
+    expect(categoryCountsOf(shared, multi)).toEqual(expected);
+    expect(expected).toEqual({ one: { "v1%2Fx": 2, "v1%2Fy": 1 }, two: { "v2%2Fx": 2 } });
+  });
+});
+
 describe("labelsOf", () => {
   it("labels a field's ids from the vocabulary its frame names", () => {
     const colours = { name: "colours", entries: [{ id: "red", label: "Red" }] } as unknown as Vocabulary;
@@ -170,6 +215,15 @@ describe("the reads", () => {
     const two = { ...index, papers: [...index.papers, { ...index.papers[0], paper_id: "paper-b" }] };
     const counted = withCategoryCounts(two, catalog, [result, undefined]);
     expect(counted.papers.map((p) => p.categories)).toEqual([{ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } }, {}]);
+  });
+
+  it("counts a result once per catalog, however often the results are counted", async () => {
+    const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
+    const own: Catalog = structuredClone(catalog);
+    const first = withCategoryCounts(index, own, [result]);
+    const again = withCategoryCounts(index, own, [result]);
+    expect(again.papers[0].categories).toBe(first.papers[0].categories);
+    expect(withCategoryCounts(index, structuredClone(catalog), [result]).papers[0].categories).not.toBe(first.papers[0].categories);
   });
 
   it("rejects a run the topic does not hold", async () => {
