@@ -16,7 +16,7 @@ export function topicFlowStages(topicId: string): TopicFlowStage[] {
     {
       name: "Extraction",
       href: `${base}/topic-review/schema`,
-      activePrefixes: [`${base}/topic-extraction`, `${base}/topic-review`],
+      activePrefixes: [`${base}/topic-review`],
     },
     { name: "Analysis", href: `${base}/topic-analysis` },
     { name: "Workbench", href: `${base}/topic-workbench` },
