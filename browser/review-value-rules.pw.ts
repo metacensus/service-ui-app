@@ -124,5 +124,16 @@ test("Review's value view says a change of the columns set the value", async ({ 
 test("Review's value view says nothing of a change for a value without a migration", async ({ page }) => {
   const detail = await openUnit(page, "one-rule");
   await expect(detail.getByText("Set when the columns changed")).toHaveCount(0);
-  await expect(detail.getByText("Also used")).toHaveCount(0);
+});
+
+test("Review's value view shows the note beside the rules and their passages for a migrated value that has rules", async ({ page }) => {
+  const detail = await openUnit(page, "migrated-ruled");
+  await expect(detail.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(detail.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Show in paper" })).toHaveCount(2);
+});
+
+test("Review's value view shows no note for a migrated value that cites a passage of its own", async ({ page }) => {
+  const detail = await openUnit(page, "migrated-cited");
+  await expect(detail.getByText("Set when the columns changed")).toHaveCount(0);
 });

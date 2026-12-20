@@ -50,7 +50,6 @@ function intro(stated: boolean | undefined, missing: boolean, noun: string, rule
     : `The extraction applied ${rule}${order} to reach ${these}.`;
 }
 
-/** The two lines a value set by a change of the run's columns shows where a quote would be. */
 export function MigrationNote({ version }: { version: string }) {
   return (
     <>

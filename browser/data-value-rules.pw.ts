@@ -392,11 +392,6 @@ test("a rule naming columns shows each with the row's value, and a column the ro
   await expect(steps(panel).first().getByText("Also used: n 40 · age_range")).toBeVisible();
 });
 
-test("a rule naming no columns shows no Also used line", async ({ page }) => {
-  const panel = await openCase(page, "one-rule");
-  await expect(panel.getByText("Also used")).toHaveCount(0);
-});
-
 test("a value set when the columns changed says so in place of the missing quote", async ({ page }) => {
   const panel = await openCase(page, "migrated");
   await expect(panel.getByText("Set when the columns changed to s002.")).toBeVisible();
@@ -407,5 +402,19 @@ test("a value set when the columns changed says so in place of the missing quote
 test("a value without a migration keeps the missing-quote line", async ({ page }) => {
   const panel = await openCase(page, "no-passage", { ...cases["no-passage"].cell, derivations: [], evidenceKeys: [] });
   await expect(panel.getByText("No source quote recorded.")).toBeVisible();
+  await expect(panel.getByText("Set when the columns changed")).toHaveCount(0);
+});
+
+test("a value set by a migration that has rules shows the note beside them and the rules' passages", async ({ page }) => {
+  const panel = await openCase(page, "migrated-ruled");
+  await expect(panel.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(panel.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(panel.getByText("This value cites no passage of its own. The rules behind it are below.")).toBeVisible();
+  await expect(steps(panel).first().getByRole("list", { name: "Passages events_from_arm_counts used" }).getByRole("button")).toHaveCount(2);
+});
+
+test("a migrated value that cites a passage of its own shows the passage and no note", async ({ page }) => {
+  const panel = await openCase(page, "migrated-cited");
+  await expect(card(panel, mg)).toBeVisible();
   await expect(panel.getByText("Set when the columns changed")).toHaveCount(0);
 });

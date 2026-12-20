@@ -21,7 +21,7 @@ import {
   humanizeDataWorkspaceField,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
-import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
+import { ruleGroupsFor, sameSource, showsMigration, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
 import { useReducedMotion } from "@/lib/motion";
 import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
@@ -182,6 +182,7 @@ export default function CleanEvidence({
   const differing = (pick: (entry?: Provenance) => string | undefined) =>
     new Set(scopeProv.map((entry) => pick(entry) ?? "")).size > 1;
   // Identical sources can be listed twice; highlight only the first match.
+  const ownSources = shared ? shared.sources.length : sources.length;
   const listed = shared ? shared.sources.map((entry) => entry.source) : sources;
   const activeIndex = listed.findIndex((entry) => sameSource(shown, entry));
   const explainedFor =
@@ -289,16 +290,14 @@ export default function CleanEvidence({
                     onSelect={(button) => press(entry, button)}
                   />
                 ))}
-            {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
-              provenance?.migration && ruled.groups.length === 0 ? (
-                <MigrationNote version={provenance.migration} />
-              ) : (
-                <p className="text-muted-foreground">
-                  {ruled.groups.length > 0
-                    ? "This value cites no passage of its own. The rules behind it are below."
-                    : "No source quote recorded."}
-                </p>
-              )
+            {ownSources === 0 && ruled.groups.length > 0 && (
+              <p className="text-muted-foreground">This value cites no passage of its own. The rules behind it are below.</p>
+            )}
+            {showsMigration(provenance?.migration, ownSources) ? (
+              <MigrationNote version={provenance!.migration!} />
+            ) : (
+              ownSources === 0 &&
+              ruled.groups.length === 0 && <p className="text-muted-foreground">No source quote recorded.</p>
             )}
             {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
               <p className="text-xs text-amber-800">

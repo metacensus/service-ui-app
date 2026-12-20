@@ -13,7 +13,6 @@ export type Passage = ProvSource & { key?: string; kind?: string };
 export interface ValueRule {
   rule: string;
   version: string;
-  /** The other columns the rule used, by name; empty where it names none. */
   fields: string[];
   passages: Passage[];
 }
@@ -22,11 +21,14 @@ export interface ValueRule {
 export type Provenance = ProvenanceEntry & {
   missing_reason?: string;
   rules?: ValueRule[];
-  /** The version of the run's columns a change set this value at; unset where none did. */
   migration?: string;
   /** The field's `mode` is "stated": the paper prints the value, so its rules confirm it. Unset where the run's mode is not known. */
   stated?: boolean;
 };
+
+/** Whether a value says its columns changed: a migration set it and the cell cites no passage of its own. */
+export const showsMigration = (migration: string | undefined, ownSources: number): migration is string =>
+  migration !== undefined && ownSources === 0;
 
 /** The cell's rules in order, each with the passages its evidence keys name; a key the result does not hold is left out. */
 export function rulesOf(

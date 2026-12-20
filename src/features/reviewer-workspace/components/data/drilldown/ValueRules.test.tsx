@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Passage, ValueRule } from "@/features/reviewer-workspace/model/valueRules";
-import { MigrationNote, placements, RulesList } from "./ValueRules";
+import { placements, RulesList } from "./ValueRules";
 
 const passage = (quote: string, key?: string): Passage => ({ quote, location: "Results", page: 0, key });
 const step = (rule: string, ...passages: Passage[]): ValueRule => ({ rule, version: "1", fields: [], passages });
@@ -91,13 +91,5 @@ describe("a rule's columns", () => {
 
   it("adds no line for a rule naming none", () => {
     expect(read([], () => "1")).not.toContain("Also used");
-  });
-});
-
-describe("MigrationNote", () => {
-  it("names the version and says no passage was recorded", () => {
-    const html = renderToStaticMarkup(<MigrationNote version="s002" />);
-    expect(html).toContain("Set when the columns changed to s002.");
-    expect(html).toContain("No passage was recorded for it.");
   });
 });

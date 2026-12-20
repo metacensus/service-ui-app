@@ -37,9 +37,7 @@ export type Cell = {
   evidenceKeys: string[];
   derivations?: Rule[];
   values?: unknown[];
-  /** The version of the columns a change set the value at. */
   migration?: { version: string };
-  /** Other columns the finding's row holds, by name. */
   also?: Record<string, unknown>;
 };
 
@@ -71,9 +69,9 @@ export const cases = {
   "no-passage": { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: ["e4"], derivations: [{ rule: "normalizer_alias", version: "", evidenceKeys: [] }] } },
   "source-only": { field: "intervention", mode: "read", button: "Mg", cell: { values: [text("Mg")], evidenceKeys: ["e4"] } },
   neither: { field: "analysis_population", mode: "free", button: "All randomised", cell: { values: [text("All randomised")], evidenceKeys: [] } },
-  // Two columns the rule used: one the row holds, one it does not.
   "also-used": { field: "n_events", mode: "computed", button: "21", cell: { values: [number("21")], evidenceKeys: [], derivations: [{ ...eventsFromArms, fields: ["n", "age_range"] }], also: { n: number("40") } } },
-  // Set when the columns changed: no passage, no rule.
+  "migrated-ruled": { field: "n_events", mode: "computed", button: "21", cell: { values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms], migration: { version: "s002" } } },
+  "migrated-cited": { field: "intervention", mode: "read", button: "Mg", cell: { values: [text("Mg")], evidenceKeys: ["e4"], migration: { version: "s002" } } },
   migrated: { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: [], migration: { version: "s002" } } },
   // The words lie twice in the paper.
   several: { field: "follow_up_months", mode: "read", button: "12", cell: { values: [number("12")], evidenceKeys: ["e8"] } },

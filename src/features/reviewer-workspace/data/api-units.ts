@@ -2,7 +2,7 @@ import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewIt
 import { cellText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
-import { isStated, ruleGroupsOf, rulesOf, type ValueRule, type ValueRuleSet } from "../model/valueRules";
+import { isStated, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -147,7 +147,7 @@ function ruleSetOf(
   { stated, cell, held }: { stated: boolean | undefined; cell: ResultCell | undefined; held: (field: string) => ResultCell | undefined }
 ): ValueRuleSet | undefined {
   const { groups, withoutRules } = ruleGroupsOf(found);
-  const migration = cell?.migration?.version;
+  const migration = cell && showsMigration(cell.migration?.version, cell.evidenceKeys.length) ? cell.migration?.version : undefined;
   if (groups.length === 0 && !migration) return undefined;
   const columns: Record<string, string> = {};
   for (const field of new Set(groups.flatMap((g) => g.rules.flatMap((r) => r.fields)))) {

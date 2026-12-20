@@ -229,6 +229,11 @@ describe("a cell's rules", () => {
     expect(rules.groups).toEqual([]);
   });
 
+  it("leaves out the migration of a cell that cites a passage of its own", () => {
+    const cited = result("P8", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [], migration: { version: "s002" } }] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" }]);
+    expect(reviewTasksFromSets("P8", [set("P8", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], cited).tasks[0].questions[0].values[0].rules).toBeUndefined();
+  });
+
   it("leaves a value no cell names a rule for without rules", () => {
     const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [], derivations: [] }] }], []);
     expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
