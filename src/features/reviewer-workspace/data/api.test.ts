@@ -130,8 +130,8 @@ const catalog: Catalog = [
     name: "group",
     title: "Group",
     categories: [
-      { key: "colours%2Fred", label: "Red", fields: ["colour_id"], id: "red" },
-      { key: "colours%2Fblue", label: "Blue", fields: ["colour_id"], id: "blue" },
+      { key: "colours%2Fred", label: "Red", aliases: [], fields: ["colour_id"], id: "red" },
+      { key: "colours%2Fblue", label: "Blue", aliases: [], fields: ["colour_id"], id: "blue" },
     ],
   },
 ];
@@ -165,11 +165,11 @@ describe("categoryCountsOf against rowMatcher", () => {
       name: "one",
       title: "One",
       categories: [
-        { key: "v1%2Fx", label: "X", fields: ["tags", "other"], id: "x" },
-        { key: "v1%2Fy", label: "Y", fields: ["tags"], id: "y" },
+        { key: "v1%2Fx", label: "X", aliases: [], fields: ["tags", "other"], id: "x" },
+        { key: "v1%2Fy", label: "Y", aliases: [], fields: ["tags"], id: "y" },
       ],
     },
-    { name: "two", title: "Two", categories: [{ key: "v2%2Fx", label: "X", fields: ["tags"], id: "x" }] },
+    { name: "two", title: "Two", categories: [{ key: "v2%2Fx", label: "X", aliases: [], fields: ["tags"], id: "x" }] },
   ];
 
   it("gives the counts rowMatcher gives over the same rows", () => {
