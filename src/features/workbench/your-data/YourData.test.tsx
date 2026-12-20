@@ -17,15 +17,9 @@ import { dataOf, type RunData } from "./model";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
-// The papers, read for the studies' names, are not read here.
-vi.mock("@/features/papers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/papers")>()),
-  PaperLink: ({ paperId }: { paperId: string }) => <a>{COUNT_TITLES[paperId] ?? paperId}</a>,
-}));
-vi.mock("@tanstack/react-query", async (importActual) => {
-  const actual = await importActual<typeof import("@tanstack/react-query")>();
-  return { ...actual, useQuery: ((options: { queryKey: readonly unknown[] }) => (options.queryKey[0] === "papers" ? { data: undefined } : actual.useQuery(options as never))) as typeof actual.useQuery };
-});
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => COUNT_TITLES[id as keyof typeof COUNT_TITLES] ?? id),
+);
 
 import YourData, { heldBy, ValueList } from "./YourData";
 

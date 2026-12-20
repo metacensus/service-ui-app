@@ -1,26 +1,17 @@
-import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
-import { namesOf } from "../src/features/workbench/fake/papers";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { SPEC, TITLES, studiesFixture, uncountedFixture } from "../src/features/workbench/studies/fixtures";
+import { NAMES, SPEC, TITLES, studiesFixture, uncountedFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
 
-const NAMES = namesOf(TITLES);
-
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`, `${api}/topic/t1/run/run-gone/result`] });
-
-const paper = (id: string, title: string): Paper => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
 
 async function open(page: Page, { fixture = studiesFixture(), uncounted = false } = {}) {
   const fake = createFake({ fixture, uncounted });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }),
   );
   await serveFake(page, fake);
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
@@ -109,7 +100,7 @@ test.describe("a revision the server serves uncounted", () => {
     await expect(table.getByText("In the spec", { exact: true })).toHaveCount(3);
     await expect(table.getByText("Left out", { exact: true })).toHaveCount(1);
     await expect(table.getByText("Used", { exact: true })).toHaveCount(0);
-    await expect(table.getByText(NAMES.p5!)).toBeVisible();
+    await expect(table.getByText(NAMES.p5)).toBeVisible();
     await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
     await expect(studies.getByRole("button", { name: `Put back ${NAMES.p3}` })).toBeVisible();
     await expect(studies.getByRole("button", { name: `Leave out ${NAMES.p1}` })).toBeVisible();

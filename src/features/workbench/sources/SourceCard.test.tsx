@@ -8,10 +8,9 @@ import { SourceCard } from "./SourceCard";
 const fixture = sourcedFixture();
 const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], results: new Map(fixture.results.map((r) => [r.paperId, r])) };
 
-vi.mock("@/features/papers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/papers")>()),
-  PaperLink: ({ paperId }: { paperId: string }) => <a>{`Paper ${paperId}`}</a>,
-}));
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),
+);
 
 const name = (paperId: string) => `Paper ${paperId}`;
 const card = (reference: string) =>

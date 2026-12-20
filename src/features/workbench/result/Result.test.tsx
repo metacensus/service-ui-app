@@ -11,10 +11,9 @@ import type { SectionProps } from "../shell/section";
 import { shelfOf } from "../shelf/fixtures";
 import Result, { ResultView, type ResultViewProps } from "./Result";
 
-vi.mock("@/features/papers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/papers")>()),
-  PaperLink: ({ paperId }: { paperId: string }) => <a>{`Paper ${paperId}`}</a>,
-}));
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),
+);
 
 const fixture = new FixtureBuilder()
   .spec("s", { revision: 2 })

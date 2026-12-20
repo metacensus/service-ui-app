@@ -1,26 +1,17 @@
-import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { SPEC, TITLES, compareFixture } from "../src/features/workbench/compare/fixtures";
+import { NAMES, SPEC, TITLES, compareFixture } from "../src/features/workbench/compare/fixtures";
 import { createFake } from "../src/features/workbench/fake/fake";
-import { namesOf } from "../src/features/workbench/fake/papers";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { axe, expect, test } from "./app";
 
-const NAMES = namesOf(TITLES);
-
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
-
-const paper = (id: string, title: string): Paper => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
 
 /** Opens the exploration of three results, its third revision not yet run. */
 async function open(page: Page) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }),
   );
   await serveFake(page, createFake({ fixture: compareFixture() }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
@@ -64,7 +55,7 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   await expect(plots).toHaveCount(2);
   // One scale and one row order: the same study sits at the same height in both, and the one Result 2 left out keeps its row.
   const [a, b] = [plots.nth(0), plots.nth(1)];
-  const at = (plot: typeof a) => plot.getByText(NAMES["paper-2"]!).first().boundingBox();
+  const at = (plot: typeof a) => plot.getByText(NAMES["paper-2"]).first().boundingBox();
   expect((await at(a))?.y).toBe((await at(b))?.y);
   await expect(b.getByText(/\(left out\)/)).toBeVisible();
   await expect(comparison.getByRole("grid", { name: "Compared figures" }).locator("strong")).toHaveText(["2", "Fixed effect"]);

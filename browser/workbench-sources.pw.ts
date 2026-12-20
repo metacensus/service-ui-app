@@ -1,14 +1,13 @@
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
-import { namesOf, servePapers } from "../src/features/workbench/fake/papers";
+import { servePapers } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { PAPERS, PASSAGE, TABLE, sourcedFixture } from "../src/features/workbench/sources/fixtures";
-import { SPEC, TITLES } from "../src/features/workbench/studies/fixtures";
+import { NAMES, SPEC } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const NAMES = namesOf(TITLES);
 const STUDY = `${NAMES.p1}, Odds ratio`;
 const ESTIMATE = "1.80 (95% CI 1.10 to 2.90)";
 const WHERE = `Table ${TABLE.ref}, ${TABLE.at}`;
@@ -63,7 +62,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   await expect(estimate).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Rebuilt by step s0")).toHaveCount(0);
   const crumbs = focus.getByRole("heading", { name: `${NAMES.p1} › ${WHERE}` });
-  await expect(crumbs.getByRole("button", { name: NAMES.p1! })).toBeVisible();
+  await expect(crumbs.getByRole("button", { name: NAMES.p1 })).toBeVisible();
   await expect(crumbs.getByText(WHERE)).toBeVisible();
   await expect(focus.getByRole("img", { name: `${WHERE}: ${PASSAGE}` })).toBeVisible();
   const box = (await focus.boundingBox())!;

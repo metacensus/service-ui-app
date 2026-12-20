@@ -1,14 +1,18 @@
 import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
 import { FixtureBuilder, RUN, type Fixture } from "../fake/fixtures";
+import { namesOf } from "../fake/papers";
 
 export const SPEC = "as-compare";
 
 /** The papers of the fixture, each with the title the papers read gives it. */
-export const TITLES: Record<string, string> = {
+export const TITLES = {
   "paper-1": "Nadir toxicity after fluorouracil",
   "paper-2": "Dose-limiting events in a cohort",
   "paper-3": "A second report of one cohort",
 };
+
+/** Each paper's name as the app reads it. */
+export const NAMES = namesOf(TITLES);
 
 /** What each revision after the first writes over the one before it, with the changes the server records; each holds the ones before it. */
 const REVISED: Record<number, (spec: AnalysisSpec) => AnalysisSpec> = {

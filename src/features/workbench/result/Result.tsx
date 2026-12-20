@@ -309,8 +309,7 @@ export function ResultView(view: ResultViewProps) {
   );
 }
 
-/** The analysis in view on the shelf, with the revision it ran from and the member who ran it. */
-/** The result's values open their sources in the run its revision read, not the run of the spec in view. */
+/** The analysis in view on the shelf, with the revision it ran from and the member who ran it. Its values open their sources in the run that revision read, not the run of the spec in view. */
 const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({

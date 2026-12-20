@@ -21,7 +21,7 @@ import { writeFailure } from "../spec/write";
 import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
-import { PaperLink } from "@/features/papers";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
@@ -440,6 +440,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const inclusion = latest.preview?.inclusion;
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
+  const { name } = useTopicPapers(latest.topicId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
   // The run's rows are read always: the rows the filters keep are counted from them, and the spec's studies are checked against the selection's counts.
   const selection = view.content.selection;
@@ -516,7 +517,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       rows={rows}
       choices={agentChoices(rows, view.content.comparability)}
       topicId={latest.topicId}
-      name={data.name}
+      name={name}
       run={data.run}
       results={data.results}
       source={source}

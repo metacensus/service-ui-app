@@ -1,5 +1,6 @@
-import { apiPrefix, type Paper, type PublicationFile } from "@metacensus/library-api";
+import { apiPrefix, type Paper, type Publication, type PublicationFile } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { paperNamer } from "@metacensus/library-ui";
 
 /** A paper the fake serves: its title, and the lines its one-page PDF prints. */
 export type FakePaper = { id: string; title: string; lines?: readonly string[] };
@@ -7,16 +8,6 @@ export type FakePaper = { id: string; title: string; lines?: readonly string[] }
 /** The publication the fake names for a paper, and the file a run read of it. */
 export const publicationOf = (paperId: string) => `pub-${paperId}`;
 export const fileOf = (paperId: string) => `file-${paperId}`;
-
-/** The name library-ui gives a paper the fakes publish in 2021 with no authors: the year, then the title's first three words. */
-export const nameOf = (title: string) => {
-  const words = title.trim().split(/\s+/);
-  return `2021\u00a0${words.slice(0, 3).join(" ")}${words.length > 3 ? "…" : ""}`;
-};
-
-/** `nameOf` for each of a fixture's paper titles. */
-export const namesOf = (titles: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(titles).map(([id, title]) => [id, nameOf(title)]));
 
 const escaped = (line: string) => line.replace(/[\\()]/g, (c) => `\\${c}`);
 
@@ -47,14 +38,35 @@ export function pdfPrinting(lines: readonly string[]): string {
 const digest = async (text: string) =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, "0")).join("");
 
+const publicationFor = ({ id, title }: FakePaper): Publication => ({
+  id: publicationOf(id),
+  recorded: "2026-01-01T00:00:00Z",
+  identifiers: [],
+  title,
+  journal: "",
+  published: "2021",
+  abstract: "",
+  authors: [],
+});
+
 const paperOf = ({ id, title }: FakePaper): Paper => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
   authorId: "u1",
   topicId: "t1",
   publicationId: publicationOf(id),
-  publication: { id: publicationOf(id), recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] },
+  publication: publicationFor({ id, title }),
 });
+
+/** The papers a fixture's titles name, as the API serves them. */
+export const papersOf = (titles: Record<string, string>): Paper[] => Object.entries(titles).map(([id, title]) => paperOf({ id, title }));
+
+/** Each of a fixture's papers named as the app names it, by library-ui's namer over the publications `papersOf` serves. */
+export function namesOf<K extends string>(titles: Record<K, string>): Record<K, string> {
+  const papers = Object.entries<string>(titles).map(([id, title]) => ({ id, publication: publicationFor({ id, title }) }));
+  const name = paperNamer(papers.map((paper) => paper.publication));
+  return Object.fromEntries(papers.map((paper) => [paper.id, name(paper.publication)])) as Record<K, string>;
+}
 
 /** Serves topic `t1`'s papers to a browser page, and each one's file as its PDF. */
 export async function servePapers(page: Page, papers: readonly FakePaper[]): Promise<void> {
