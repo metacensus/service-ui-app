@@ -26,6 +26,7 @@ import type {
   TopValue,
 } from "@/features/reviewer-workspace/types";
 import { labelKey } from "@/features/reviewer-workspace/model/schemaDiagram";
+import { cellKey, fieldNames } from "@/features/reviewer-workspace/model/fieldNames";
 
 /** How many of a field's most frequent values the summary keeps. */
 export const TOP_N = 10;
@@ -68,6 +69,11 @@ export type ApiSchemaSummary = {
 };
 
 const NONE: Vocabulary[] = [];
+
+/** The run, once its list is read. */
+export function useRun(topicId: string, runId: string | null) {
+  return useQuery({ ...runsQuery(topicId), enabled: runId !== null, select: (runs) => runs.find((r) => r.id === runId) }).data;
+}
 
 /**
  * The run's groups, read from its list and vocabularies, which every reader of
@@ -170,26 +176,6 @@ const settledResults = (queries: UseQueryResult<Result>[]) => ({
 export function openReads(settled: boolean[]): boolean[] {
   let unsettled = 0;
   return settled.map((done) => done || unsettled++ < RESULT_READS);
-}
-
-const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
-
-/** A field's name in the summary: bare, or qualified by its entity where two entities share it. */
-function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
-  const uses = new Map<string, number>();
-  for (const entity of entities)
-    for (const field of entity.fields) uses.set(field.name, (uses.get(field.name) ?? 0) + 1);
-  return new Map(
-    entities.flatMap((entity) =>
-      entity.fields.map(
-        (field) =>
-          [
-            cellKey(entity.name, field.name),
-            uses.get(field.name)! > 1 ? `${entity.name}.${field.name}` : field.name,
-          ] as const
-      )
-    )
-  );
 }
 
 /**

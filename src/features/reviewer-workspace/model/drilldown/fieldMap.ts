@@ -1,10 +1,7 @@
-// Explicit field mappings for THIS run's schema (dpyd v006, 58 fields).
-//
-// Deliberately not a generalized schema summarizer: every list below names
-// real fields from `schema_summary.json`, and the projection code only ever
-// reads fields named here (plus an explicit "everything else" catch-all that
-// keeps unmapped fields reachable in the row detail, so nothing is dropped).
-// Porting the design to another domain means writing another map like this.
+// The names of one topic's schema (dpyd v006), written for its findings: tree tiers, identity, results.
+// A run whose frame holds every field `FIELD_MAP_FIELDS` lists is read through this map; any other run
+// is read through its own schema (`shape.ts`). Every list below names real fields of the topic's schema,
+// and fields the map leaves unnamed stay reachable in the row detail.
 
 /** Citation: rendered once at paper level, never inside a finding row. */
 export const CITATION_FIELDS = ["author", "year", "journal", "pmid", "doi"] as const;
@@ -379,3 +376,12 @@ export const PLACEHOLDER_VALUES = new Set([
   "adjustment_status_not_stated",
   "fp_exposure_not_stated",
 ]);
+
+/** The fields a run's frame holds for this map to read it: the tree tiers', the identity columns' and the result's. */
+export const FIELD_MAP_FIELDS = [
+  ...new Set([
+    ...Object.values(TREE_TIERS).flatMap((tier) => tier.fields),
+    ...Object.values(TREE_IDENTITY_CANDIDATES).flat(),
+    "effect_size",
+  ]),
+];

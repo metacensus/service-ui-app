@@ -29,6 +29,7 @@ import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
+import { identityOf, leafLevel, valueText, type Reader } from "@/features/reviewer-workspace/model/drilldown/shape";
 
 /** How the value relates to the paper. Glosses are authored presentation text. */
 const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
@@ -114,6 +115,7 @@ export default function CleanEvidence({
   selection,
   rowsByIndex,
   labels,
+  reader,
   activeSource,
   onSourceSelect: select,
   onClose,
@@ -122,6 +124,7 @@ export default function CleanEvidence({
   selection: Selection;
   rowsByIndex: Map<number, Row>;
   labels: RunLabels;
+  reader: Reader;
   activeSource: ProvSource | null;
   onSourceSelect: (source: ProvSource) => void;
   onClose: () => void;
@@ -164,10 +167,15 @@ export default function CleanEvidence({
   // Which finding this is, in the tree's own words.
   const findingContext =
     selection.kind === "row" && anchor
-      ? ["entity_id", "outcome_id"]
-          .filter((name) => name !== field && isPopulated(anchor, name))
-          .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
-          .join(" · ")
+      ? reader === "fieldMap"
+        ? ["entity_id", "outcome_id"]
+            .filter((name) => name !== field && isPopulated(anchor, name))
+            .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
+            .join(" · ")
+        : identityOf(labels, anchor, leafLevel(anchor))
+            .filter((entry) => entry.field !== field)
+            .map((entry) => valueText(labels, anchor, entry.field))
+            .join(" · ")
       : null;
 
   const shared = selection.kind === "shared" ? sharedSourcesFor(scopeRows, field) : null;

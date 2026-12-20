@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import type { AnalysisCell } from "@metacensus/library-api";
 import { useTopicPapers } from "@/features/papers";
-import { useRunResults } from "../data/api-schema";
+import { useRun, useRunResults } from "../data/api-schema";
 import { NO_LABELS } from "../data/api";
 import { fieldLabel } from "../model/drilldown/groupedFindings";
 import { locateCell } from "../model/cells";
@@ -14,11 +14,12 @@ export function useCiteLabels(topicId: string, runId: string | null, wanted: boo
   const { runLabelsQuery } = useRunSnapshot(topicId);
   const { name } = useTopicPapers(topicId);
   const read = useRunResults(topicId, runId, wanted);
+  const run = useRun(topicId, runId);
   const loaded = useMemo(() => read.results.flatMap((result) => (result ? [result] : [])), [read.results]);
   const labels = runLabelsQuery.data ?? NO_LABELS;
   return (cell) => {
     const field = fieldLabel(labels, cell.field);
-    const place = locateCell(loaded, cell);
+    const place = run ? locateCell(loaded, cell, run) : null;
     return place ? `${name(place.paperId)}: ${field}` : field;
   };
 }
