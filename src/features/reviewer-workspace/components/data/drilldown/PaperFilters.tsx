@@ -45,7 +45,14 @@ export function PaperFilters({
         trigger={
           <>
             Filters
-            {chips.length > 0 && <span className="ml-1.5 tabular-nums">{chips.length}</span>}
+            {chips.length > 0 && (
+              <>
+                <span aria-hidden="true" className="ml-1.5 tabular-nums">
+                  {chips.length}
+                </span>
+                <span className="sr-only">{chips.length} on</span>
+              </>
+            )}
           </>
         }
         align="start"

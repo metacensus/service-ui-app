@@ -43,9 +43,11 @@ test.describe("the paper's controls row", () => {
     await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
     const order = page.getByRole("group", { name: "Order" });
     await expect(order.getByRole("radio", { name: "Variant, then outcome" })).toBeChecked();
+    const first = page.getByRole("treeitem").first();
+    const before = await first.innerText();
     await order.getByText("Outcome, then variant").click();
     await expect(order.getByRole("radio", { name: "Outcome, then variant" })).toBeChecked();
-    await expect(page.getByRole("treeitem").first()).toBeVisible();
+    await expect(first).not.toHaveText(before);
     expect((await axe(page).include("[data-controls]").analyze()).violations).toEqual([]);
   });
 
@@ -61,14 +63,13 @@ test.describe("the paper's controls row", () => {
     await serve(page, mapFrame([{ name: "n_events" }]), mapRows);
     await page.getByRole("button", { name: "Filters" }).click();
     await settled(page);
-    expect((await axe(page).include('[role="dialog"]').disableRules(["color-contrast"]).analyze()).violations).toEqual([]);
+    expect((await axe(page).include('[role="dialog"]').exclude("select").analyze()).violations).toEqual([]);
     await page.getByLabel("Review status").selectOption("open");
     await expect(page.getByText("Status: Open")).toBeVisible();
     expect((await axe(page).include("[data-controls]").analyze()).violations).toEqual([]);
     await page.keyboard.press("Escape");
     await settled(page);
-    await expect(page.getByRole("button", { name: /^Filters/ })).toBeFocused();
-    await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("1");
+    await expect(page.getByRole("button", { name: "Filters 1 on" })).toBeFocused();
     const remove = page.getByRole("button", { name: "Remove Status: Open" });
     await remove.focus();
     await page.keyboard.press("Enter");
@@ -82,6 +83,9 @@ test.describe("the paper's controls row", () => {
     await page.getByRole("combobox", { name: "Field" }).click();
     await page.getByRole("listbox", { name: "Suggestions Field" }).getByRole("option").first().click();
     await expect(page.getByRole("dialog")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Remove Field: / })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^Remove Field: / }).click();
+    await expect(page.getByText(/^Field: /)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
   });
 });

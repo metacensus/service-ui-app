@@ -1,4 +1,4 @@
-// One paper's study tree (By variant / By outcome), shown inline under its row;
+// One paper's study tree (in either order of variant and outcome), shown inline under its row;
 // a selected value or finding opens beside it.
 
 "use client";
@@ -169,7 +169,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   // Auto-expansion only reacts to a changed scope (order / filters),
   // never to a re-render, so manual expand/collapse is not fought over.
-  // Switching By variant / By outcome is not a new scope unless a search is
+  // Switching the order is not a new scope unless a search is
   // active: the open levels carry over instead.
   const rowFilterKey = rowFilter ? "sel" : "";
   const autoKey = `${paperId}|study|${query.trim()}|${fieldFilter}|${statusFilter}|${rowFilterKey}|${filtersActive ? treeOrder : ""}`;

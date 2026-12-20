@@ -511,8 +511,7 @@ export function CleanControls({
 }: {
   query: string;
   onQueryChange: (query: string) => void;
-  /** The paper's filters, and the chips of those that are on. */
-  filters: ReactNode;
+  filters?: ReactNode;
   /** Whether the paper's findings have the orderings of the topic's field map. */
   orders: boolean;
   order: TreeOrder;
