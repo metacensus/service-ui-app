@@ -7,12 +7,10 @@ import {
 } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Locator, Page } from "@playwright/test";
-import { expect, registerPasskey, settled, signUp, test } from "./app";
+import { expect, json, recorded, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic`] });
 
-const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
-const recorded = "2026-01-01T00:00:00Z";
 const statement = "Creatine improves short-term memory in adults.";
 
 /** Where the screenshots of each scene go, when a person asks for them. */
