@@ -324,7 +324,7 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
   const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
-  const member = analysis && memberLabel(users.data, analysis.userId).label;
+  const member = analysis && memberLabel(users, analysis.userId).label;
   return (
     <ResultView
       analysis={analysis}

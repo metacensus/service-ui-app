@@ -103,7 +103,7 @@ const Compare = ({ topicId, shelf }: { topicId: string; shelf: ShelfState }) => 
     analysis,
     number: shelf.analyses.indexOf(analysis) + 1,
     revision: revision(analysis),
-    member: memberLabel(users.data, analysis.userId).label,
+    member: memberLabel(users, analysis.userId).label,
   }));
   return <CompareView sides={sides} name={(paperId) => titles.get(paperId) ?? paperId} onClose={() => shelf.compare(false)} />;
 };
