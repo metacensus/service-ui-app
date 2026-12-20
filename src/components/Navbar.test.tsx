@@ -53,11 +53,39 @@ describe("logOut", () => {
     expect(toastCalls()[0]).toMatchObject({
       variant: "destructive",
       title: "Failed to log out.",
-      description: "refused",
+      description: "You are still signed in. Try again in a moment.",
     });
     expect(action(0).props.altText).toBe("Try again");
     expectSignedIn();
   });
+
+  it.each([
+    [
+      "deleting the recent topics",
+      new Error("idb failed"),
+      (error: Error) => vi.mocked(del).mockRejectedValueOnce(error),
+    ],
+    [
+      "clearing the query cache",
+      new Error("clear failed"),
+      (error: Error) =>
+        clear.mockImplementationOnce(() => {
+          throw error;
+        }),
+    ],
+  ])(
+    "goes to log-in when local clear fails after an accepted logout: %s",
+    async (_name, error, fail) => {
+      logout.mockResolvedValueOnce({});
+      fail(error);
+      await expect(logOut(toLogIn)).resolves.toBeUndefined();
+      expect(clear).toHaveBeenCalledTimes(1);
+      expect(del).toHaveBeenCalledWith("recentlyViewedTopics");
+      expect(console.error).toHaveBeenCalledWith(error);
+      expect(toLogIn).toHaveBeenCalledTimes(1);
+      expect(toast).not.toHaveBeenCalled();
+    },
+  );
 
   it("goes to log-in when Try again is accepted", async () => {
     logout.mockRejectedValueOnce(new Error("refused")).mockResolvedValueOnce({});
