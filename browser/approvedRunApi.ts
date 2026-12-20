@@ -29,6 +29,8 @@ export type Options = {
   /** Review items per paper, of which `selectedPerPaper` are listed. */
   itemsPerPaper?: number;
   selectedPerPaper?: number | ((paper: number) => number);
+  /** Every paper is by this surname, so their names read alike and are lettered. */
+  surname?: string;
   revision?: number;
   removed?: Removal[];
   /** The run has no seal yet, as before it is complete. */
@@ -52,7 +54,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     journal: "Journal of Examples",
     published: "2021",
     abstract: "",
-    authors: [],
+    authors: options.surname ? [{ family: options.surname, given: "A", literal: "", orcid: "" }] : [],
   });
   const paper = (i: number): Paper & { publication: Publication } => ({
     id: paperIdOf(i),

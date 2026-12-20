@@ -267,6 +267,13 @@ test.describe("the chat", () => {
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });
 
+  test("a cite names its paper with the clash letter", async ({ page }) => {
+    const served = await serveApprovedRun(page, { revision: 3, surname: "Smith" });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "One value.", cites: [{ rowId: "s4", field: "Sample size" }] });
+    await page.goto(CHAT);
+    await expect(page.getByRole("button", { name: /2021d\sSmith: Sample size/ })).toBeVisible();
+  });
+
   test("a proposal made against an older version offers no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 4, removed: [] });
     served.messages.push(
