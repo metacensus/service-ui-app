@@ -97,6 +97,14 @@ describe("CleanTree over a run whose schema differs from the topic's", () => {
   });
 
   it("offers no ordering of the topic's field map", () => {
-    expect(renderToStaticMarkup(<CleanControls query="" onQueryChange={vi.fn()} orders={false} order="variant_first" onOrderChange={vi.fn()} />)).not.toContain("By variant");
+    const out = renderToStaticMarkup(<CleanControls query="" filters={null} onQueryChange={vi.fn()} orders={false} order="variant_first" onOrderChange={vi.fn()} />);
+    expect(out).not.toContain("Variant, then outcome");
+  });
+
+  it("names the orderings by what nests in what, under a visible label", () => {
+    const out = renderToStaticMarkup(<CleanControls query="" filters={null} onQueryChange={vi.fn()} orders order="variant_first" onOrderChange={vi.fn()} />);
+    expect(out).toContain("Order");
+    expect(out).toContain("Variant, then outcome");
+    expect(out).toContain("Outcome, then variant");
   });
 });

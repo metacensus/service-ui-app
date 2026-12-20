@@ -6,7 +6,7 @@
 import type { Result } from "@metacensus/library-api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
+import { LoadingState, SplitView } from "@metacensus/library-ui";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
 import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
 import { useTopicPapers } from "@/features/papers";
@@ -14,9 +14,7 @@ import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-sche
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
-  DATA_WORKSPACE_STATUS_FILTERS,
   buildDataWorkspaceFieldOptionGroups,
-  type DataWorkspaceFieldOption,
   type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
@@ -47,6 +45,7 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import CleanEvidence from "./drilldown/CleanEvidence";
 import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/CleanTree";
+import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
 import useNarrow from "./drilldown/useNarrow";
@@ -381,19 +380,21 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <CleanControls
           query={query}
           onQueryChange={setQuery}
+          filters={
+            <PaperFilters
+              fieldGroups={fieldGroups}
+              fieldFilter={fieldFilter}
+              statusFilter={statusFilter}
+              onFieldFilterChange={setFieldFilter}
+              onStatusFilterChange={setStatusFilter}
+            />
+          }
           orders={reader === "fieldMap"}
           order={treeOrder}
           onOrderChange={setTreeOrder}
         />
       </div>
       {(resultsListQuery.isLoading || rowsQuery.isLoading) && <LoadingState label="Loading findings" className="mt-6" />}
-      <PaperTreeMoreFilters
-        fieldGroups={fieldGroups}
-        fieldFilter={fieldFilter}
-        statusFilter={statusFilter}
-        onFieldFilterChange={setFieldFilter}
-        onStatusFilterChange={setStatusFilter}
-      />
       {sideBySide && aside ? (
         <div className="mt-3 h-[calc(100vh-4rem)]">
           <SplitView
@@ -416,59 +417,5 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </>
       )}
     </div>
-  );
-}
-
-function PaperTreeMoreFilters({
-  fieldGroups,
-  fieldFilter,
-  statusFilter,
-  onFieldFilterChange,
-  onStatusFilterChange,
-}: {
-  fieldGroups: DataWorkspaceFieldOptionGroup[];
-  fieldFilter: string;
-  statusFilter: DataWorkspaceStatusFilter;
-  onFieldFilterChange: (field: string) => void;
-  onStatusFilterChange: (status: DataWorkspaceStatusFilter) => void;
-}) {
-  return (
-    <details className="mt-3 border-t pt-3">
-      <summary className="cursor-pointer text-sm font-bold text-foreground">
-        More filters
-        {(fieldFilter !== "all" || statusFilter !== "all") && (
-          <span className="ml-2 text-xs font-normal text-mc-ink-accent">
-            Filters applied
-          </span>
-        )}
-      </summary>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
-        <Field>
-          <Label>Field</Label>
-          <Combobox<DataWorkspaceFieldOption>
-            sections={fieldGroups.map((group) => ({ title: group.label, items: group.options }))}
-            itemKey={(option) => option.value}
-            itemLabel={(option) => option.label}
-            value={fieldFilter === "all" ? null : fieldFilter}
-            onChange={(value) => onFieldFilterChange(value ?? "all")}
-            placeholder="All populated fields"
-            openOn="focus"
-          />
-        </Field>
-        <Field>
-          <Label>Review status</Label>
-          <Select
-            value={statusFilter}
-            onChange={(event) => onStatusFilterChange(event.target.value as DataWorkspaceStatusFilter)}
-          >
-            {DATA_WORKSPACE_STATUS_FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {status === "all" ? "All statuses" : `${status.charAt(0).toUpperCase()}${status.slice(1)}`}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-    </details>
   );
 }
