@@ -225,6 +225,7 @@ export function rowsOf(result: Result, run?: Run): Row[] {
             type: cell.evidenceKeys.length > 0 ? "paper" : "derived",
             sources,
             rules: rulesOf(cell, passageOf),
+            migration: cell.migration?.version,
             stated: isStated(run, result.schemaVersion, row.entity, cell.field),
             ...(missing && { missing_reason: missing.replaceAll("_", " ") }),
           };

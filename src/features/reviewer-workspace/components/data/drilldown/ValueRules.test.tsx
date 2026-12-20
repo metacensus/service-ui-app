@@ -4,7 +4,7 @@ import type { Passage, ValueRule } from "@/features/reviewer-workspace/model/val
 import { placements, RulesList } from "./ValueRules";
 
 const passage = (quote: string, key?: string): Passage => ({ quote, location: "Results", page: 0, key });
-const step = (rule: string, ...passages: Passage[]): ValueRule => ({ rule, version: "1", passages });
+const step = (rule: string, ...passages: Passage[]): ValueRule => ({ rule, version: "1", fields: [], passages });
 
 const read = (stated: boolean | undefined, missing: boolean, noun: string, rules: number) =>
   renderToStaticMarkup(
@@ -18,6 +18,7 @@ const read = (stated: boolean | undefined, missing: boolean, noun: string, rules
       noun={noun}
       shown={[]}
       passage={() => null}
+      column={() => undefined}
     />,
   ).replace(/<[^>]+>/g, "|");
 
@@ -63,5 +64,32 @@ describe("placements", () => {
     const p = passage("x", "e1");
     const [[a]] = placements(one(step("a", p, p)), [], false);
     expect(a).toEqual([{ kind: "new" }, null]);
+  });
+});
+
+describe("a rule's columns", () => {
+  const read = (fields: string[], column: (field: string) => string | undefined) =>
+    renderToStaticMarkup(
+      <RulesList
+        groups={[{ rowIndexes: [0], rules: [{ ...step("r"), fields }] }]}
+        withoutRules={0}
+        total={1}
+        shared={false}
+        stated={false}
+        missing={false}
+        noun="value"
+        shown={[]}
+        passage={() => null}
+        column={column}
+      />,
+    );
+
+  it("names each column with the row's value, and a column the row lacks by its name alone", () => {
+    const html = read(["n", "age_range", "arms"], (f) => ({ n: "40", age_range: "20–76" })[f]);
+    expect(html).toContain("Also used: n 40 · age_range 20–76 · arms</p>");
+  });
+
+  it("adds no line for a rule naming none", () => {
+    expect(read([], () => "1")).not.toContain("Also used");
   });
 });

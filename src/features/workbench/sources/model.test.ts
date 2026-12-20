@@ -111,7 +111,7 @@ describe("a row's cell whose rules used the passages", () => {
           ...result,
           rows: result.rows.map((row) => ({
             ...row,
-            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: cell.evidenceKeys }] })),
+            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", fields: [], evidenceKeys: cell.evidenceKeys }] })),
           })),
         },
       ]),
@@ -142,7 +142,7 @@ describe("a row's cell whose rules used the passages", () => {
           rows: result.rows.map((row) => {
             const own = row.cells.find((c) => c.field === RESULT_FIELDS.estimate);
             if (!own) return row;
-            const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", evidenceKeys: own.evidenceKeys }] };
+            const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", fields: [], evidenceKeys: own.evidenceKeys }] };
             return { ...row, cells: [...row.cells, second] };
           }),
         },
