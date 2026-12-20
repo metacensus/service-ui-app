@@ -1,9 +1,9 @@
 // A run's findings read through its own schema: a level per entity, a finding's identity from its entity's key,
-// and its fields in the schema's order. The output names no field's role, so nothing here guesses one;
-// `fieldMap.ts` holds the names of one topic's schema, which a run that holds them reads through instead.
+// and its fields in the schema's order. The output names no field's role, so nothing here guesses one.
 
+import type { Run } from "@metacensus/library-api";
 import type { Row, RowLevel, RunLabels } from "@/features/reviewer-workspace/types";
-import { fieldMapApplies, type TreeOrder } from "./fieldMap";
+import { FIELD_MAP_FIELDS, type TreeOrder } from "./fieldMap";
 import {
   allFieldNames,
   buildPaperTree,
@@ -17,9 +17,15 @@ import {
 /** How many of a row's own fields a line shows beside its identity; the rest are in the finding's detail. */
 export const LINE_FIELDS = 4;
 
-/** Whether the rows are read through the field map of one topic's schema. */
-export const usesFieldMap = (rows: Row[]) =>
-  fieldMapApplies([...rows.flatMap((row) => row.lineage?.flatMap((level) => level.fields) ?? []), ...allFieldNames(rows)]);
+export type Reader = "fieldMap" | "schema";
+
+/** Decided once per paper, from the run's frame. */
+export function readerOf(run: Run, schemaVersion: string): Reader {
+  const held = new Set(
+    run.frames.find((frame) => frame.version === schemaVersion)?.entities.flatMap((entity) => entity.fields.map((field) => field.name))
+  );
+  return FIELD_MAP_FIELDS.every((field) => held.has(field)) ? "fieldMap" : "schema";
+}
 
 /** The rows' lineage; a finding without one is a single level of its own fields. */
 export const levelsOf = (row: Row): RowLevel[] =>
@@ -57,13 +63,10 @@ export function ownFieldsOf(labels: RunLabels, row: Row, level: RowLevel): Shown
     .map((field) => ({ field, text: valueText(labels, row, field) }));
 }
 
-/** The finding's own level, the last of its lineage. */
 export const leafLevel = (row: Row) => levelsOf(row).at(-1)!;
 
-/** The level a node of the schema-derived tree stands for. */
 export const levelOfNode = (node: TreeNode) => node.rows[0] && levelsOf(node.rows[0])[node.depth - 1];
 
-/** The label of a level of the tree. */
 export function levelLabel(labels: RunLabels, row: Row, level: RowLevel) {
   const text = identityOf(labels, row, level).map((entry) => entry.text).join(" · ");
   return text || humanizeDataWorkspaceField(level.entity);
@@ -116,6 +119,5 @@ export function buildEntityTree(labels: RunLabels, rows: Row[]): TreeNode {
   return seal(root);
 }
 
-/** The findings of a paper as a tree: the topic's own where its field map applies, else the run's schema's. */
-export const buildFindingsTree = (labels: RunLabels, rows: Row[], order: TreeOrder): TreeNode =>
-  usesFieldMap(rows) ? buildPaperTree(labels, rows, order) : buildEntityTree(labels, rows);
+export const buildFindingsTree = (labels: RunLabels, rows: Row[], order: TreeOrder, reader: Reader): TreeNode =>
+  reader === "fieldMap" ? buildPaperTree(labels, rows, order) : buildEntityTree(labels, rows);

@@ -7,7 +7,7 @@ import {
   humanizeDataWorkspaceField,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { levelFieldLabel, levelsOf, usesFieldMap } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { levelFieldLabel, levelsOf, type Reader } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { ColumnHeading, ValueButton } from "./parts";
 import { selectionKey, type Selection } from "./selection";
 
@@ -21,6 +21,7 @@ export default function RowDetail({
   onSelect,
   groupVaryingCount,
   labels,
+  reader,
   compact = false,
   hiddenFields,
 }: {
@@ -31,6 +32,7 @@ export default function RowDetail({
   onSelect: SelectHandler;
   groupVaryingCount: number;
   labels: RunLabels;
+  reader: Reader;
   /** Narrow container (phone, or evidence pane open): one column, narrower labels. */
   compact?: boolean;
   /** Fields the text-highlight rule hid: left out of the list and of the empty-field count. */
@@ -38,10 +40,10 @@ export default function RowDetail({
 }) {
   const [showEmpty, setShowEmpty] = useState(false);
   const detail = useMemo(() => {
-    // A run read through its own schema: a group per row of the finding's lineage, the finding's own first.
-    if (!usesFieldMap([row])) {
+    // A group per row of the finding's lineage, the finding's own first.
+    if (reader === "schema") {
       const groups = [...levelsOf(row)].reverse().map((level) => ({
-        id: `${level.key}`,
+        id: level.key,
         label: level.entity ? humanizeDataWorkspaceField(level.entity) : "Extracted fields",
         fields: level.fields,
       }));
@@ -64,7 +66,7 @@ export default function RowDetail({
       groups.push({ id: "other", label: "Other extracted fields", fields: rest });
     }
     return groups;
-  }, [row]);
+  }, [row, reader]);
 
   const shownAsOwnLine = (field: string) => !hiddenFields?.includes(field);
   const present = (field: string) =>

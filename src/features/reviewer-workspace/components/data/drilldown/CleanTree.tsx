@@ -444,7 +444,6 @@ function Result({ row, query, labels }: { row: Row; query: string; labels: RunLa
 
 /* ----------------------------------------------- read through the schema */
 
-/** A field's label beside its value, so a value tells what it is without its column. */
 function LabelledValue({ entry, query, labels, className = "" }: { entry: ShownField; query: string; labels: RunLabels; className?: string }) {
   return (
     <span title={entry.field} className={`inline-flex min-w-0 items-baseline gap-1 ${className}`}>

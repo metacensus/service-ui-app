@@ -5,7 +5,8 @@ import type { Tree } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import { buildPaperTree } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { buildFindingsTree } from "@/features/reviewer-workspace/model/drilldown/shape";
-import type { PaperMeta, Row, RowLevel } from "@/features/reviewer-workspace/types";
+import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
+import { samples } from "@/features/reviewer-workspace/model/drilldown/fixtures";
 import { CleanControls, CleanTree, findingKey } from "./CleanTree";
 
 const paper = { paper_id: "Paper_A", title: "Paper A" } as PaperMeta;
@@ -58,30 +59,12 @@ describe("CleanTree", () => {
 });
 
 describe("CleanTree over a run whose schema differs from the topic's", () => {
-  const batch: RowLevel = { entity: "batch", key: "b1", keyFields: ["label"], fields: ["label", "batch.n"] };
-  const sample = (key: string): RowLevel => ({ entity: "sample", key, keyFields: ["code"], fields: ["code", "sample.n", "reading"] });
-  const reading = {
-    asPrinted: "1.2-3.4",
-    scale: "ratio",
-    value: "",
-    lower: { asPrinted: "1.2", value: "1.2" },
-    upper: { asPrinted: "3.4", value: "3.4" },
-  };
-  const sampleRow = (rowIndex: number, code: string, n: number): Row => ({
-    row_index: rowIndex,
-    identity: {},
-    fields: { label: "Lot A", "batch.n": 40, code, "sample.n": n, reading },
-    provenance: {},
-    lineage: [batch, sample(`s${rowIndex}`)],
-  });
-  const samples = [sampleRow(0, "S-1", 12), sampleRow(1, "S-2", 9)];
-
   const html = () =>
     renderToStaticMarkup(
       <CleanTree
         paper={paper}
         paperName="2021 Smith"
-        tree={buildFindingsTree(NO_LABELS, samples, "variant_first")}
+        tree={buildFindingsTree(NO_LABELS, samples, "variant_first", "schema")}
         expanded={["tree:schema|b1"]}
         onExpandedChange={vi.fn()}
         matched={new Set()}
@@ -92,6 +75,8 @@ describe("CleanTree over a run whose schema differs from the topic's", () => {
         labels={NO_LABELS}
       />
     );
+  // The treeitem whose label starts with `label`.
+  const item = (out: string, label: string) => out.split('role="treeitem"').find((part) => part.includes(`aria-label="${label}`)) ?? "";
 
   it("reads no finding as a dash, each by its entity's key", () => {
     const out = html();
@@ -102,9 +87,9 @@ describe("CleanTree over a run whose schema differs from the topic's", () => {
 
   it("shows a group's count and a finding's count each beside its own row", () => {
     const out = html();
-    expect(out).toMatch(/Lot A[\s\S]*N<\/span>[\s\S]*40/);
-    expect(out).toMatch(/S-1[\s\S]*N<\/span>[\s\S]*12/);
-    expect(out).toMatch(/S-2[\s\S]*N<\/span>[\s\S]*9/);
+    expect(item(out, "Lot A")).toMatch(/N<\/span>[^]*40/);
+    expect(item(out, "S-1")).toMatch(/N<\/span>[^]*12/);
+    expect(item(out, "S-2")).toMatch(/N<\/span>[^]*9/);
   });
 
   it("shows a quantity's bounds and scale", () => {

@@ -68,7 +68,7 @@ export function displayText(row: Row, field: string): string {
   const value = dataWorkspaceFieldValue(row, field);
   const provenance = row.provenance[field];
   if (Array.isArray(value) && value.length > 0) {
-    return value.map((entry) => readableToken(String(entry))).join(", ");
+    return value.map((entry) => readableToken(dataWorkspaceValueText(entry))).join(", ");
   }
   return readableToken(dataWorkspaceValueText(value, provenance));
 }

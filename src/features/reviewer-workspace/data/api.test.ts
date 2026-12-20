@@ -83,7 +83,7 @@ const papers = [{ id: "paper-a", publication: { title: "Paper A" } }] as unknown
 
 describe("rowsOf", () => {
   it("gives one row per finding, its parent's cells beneath its own", () => {
-    const rows = rowsOf(result);
+    const rows = rowsOf(result, run);
     expect(rows.map((r) => r.row_index)).toEqual([0, 1]);
     expect(rows[0].identity).toEqual({ document_id: "paper-a" });
     expect(rows[0].fields).toEqual({ colour_id: "red", size: 12, ratio: null });
@@ -91,7 +91,7 @@ describe("rowsOf", () => {
   });
 
   it("cites each cell's evidence, and marks a cell without any as derived", () => {
-    const [first] = rowsOf(result);
+    const [first] = rowsOf(result, run);
     expect(first.provenance.colour_id).toMatchObject({
       type: "paper",
       sources: [{ key: "e1", kind: "Quote", quote: "A quoted passage.", location: "Methods", page: 0 }],
@@ -138,7 +138,7 @@ const catalog: Catalog = [
 
 describe("categoryCountsOf", () => {
   it("counts the findings whose fields hold a category's entry, as rowMatcher matches them", () => {
-    expect(categoryCountsOf(catalog, result)).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
+    expect(categoryCountsOf(catalog, result, run)).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
   });
 });
 
@@ -173,7 +173,7 @@ describe("categoryCountsOf against rowMatcher", () => {
   ];
 
   it("gives the counts rowMatcher gives over the same rows", () => {
-    const rows = rowsOf(multi);
+    const rows = rowsOf(multi, run);
     const expected = Object.fromEntries(
       shared.map(({ name, categories }) => [
         name,
@@ -182,7 +182,7 @@ describe("categoryCountsOf against rowMatcher", () => {
         ),
       ])
     );
-    expect(categoryCountsOf(shared, multi)).toEqual(expected);
+    expect(categoryCountsOf(shared, multi, run)).toEqual(expected);
     expect(expected).toEqual({ one: { "v1%2Fx": 2, "v1%2Fy": 1 }, two: { "v2%2Fx": 2 } });
   });
 });
@@ -214,7 +214,7 @@ describe("the reads", () => {
   it("counts a paper's categories once its result is read, and leaves the others uncounted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
     const two = { ...index, papers: [...index.papers, { ...index.papers[0], paper_id: "paper-b" }] };
-    const counted = withCategoryCounts(two, catalog, [result, undefined]);
+    const counted = withCategoryCounts(two, catalog, [result, undefined], run);
     expect(counted.papers[0].categories).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
     expect(counted.papers[1]).not.toHaveProperty("categories");
   });
@@ -222,10 +222,10 @@ describe("the reads", () => {
   it("counts a result once per catalog, however often the results are counted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
     const own: Catalog = structuredClone(catalog);
-    const first = withCategoryCounts(index, own, [result]);
-    const again = withCategoryCounts(index, own, [result]);
+    const first = withCategoryCounts(index, own, [result], run);
+    const again = withCategoryCounts(index, own, [result], run);
     expect(again.papers[0].categories).toBe(first.papers[0].categories);
-    expect(withCategoryCounts(index, structuredClone(catalog), [result]).papers[0].categories).not.toBe(first.papers[0].categories);
+    expect(withCategoryCounts(index, structuredClone(catalog), [result], run).papers[0].categories).not.toBe(first.papers[0].categories);
   });
 
   it("rejects a run the topic does not hold", async () => {
@@ -291,11 +291,6 @@ describe("rowsOf over a frame whose entities share a field name", () => {
       lower: { asPrinted: "1.2", value: "1.2" },
       upper: { asPrinted: "3.4", value: "3.4" },
     });
-  });
-
-  it("names the shared field the same way without the run's frame", () => {
-    const [row] = rowsOf(nested);
-    expect(Object.keys(row.fields)).toEqual(["label", "batch.n", "code", "sample.n", "reading"]);
   });
 
   it("labels a vocabulary's ids under the qualified name", () => {

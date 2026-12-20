@@ -21,7 +21,8 @@ import { placeOf } from "@/lib/evidencePlace";
 import type { Catalog, PaperIndex, SchemaIndex } from "../model/schemaSelect";
 import { isStated, rulesOf, type Passage, type Provenance } from "../model/valueRules";
 import type { Manifest, PaperMeta, ProvSource, QuantityValue, Row, RowLevel, RunLabels } from "../types";
-import { cellKey, fieldNames, vocabulariesQuery } from "./api-schema";
+import { cellKey, fieldNames, fieldNamer } from "../model/fieldNames";
+import { vocabulariesQuery } from "./api-schema";
 
 export type ReviewReader = Pick<UnsignedClient, "listPapers">;
 
@@ -89,7 +90,7 @@ function indexOf(catalog: Catalog): CategoryIndex {
 }
 
 /** The findings of a result that fall in each category of the catalog: group → category key → findings. */
-export function categoryCountsOf(catalog: Catalog, result: Result, run?: Run): NonNullable<PaperIndex["categories"]> {
+export function categoryCountsOf(catalog: Catalog, result: Result, run: Run): NonNullable<PaperIndex["categories"]> {
   const index = indexOf(catalog);
   const counts: NonNullable<PaperIndex["categories"]> = Object.fromEntries(
     catalog.map(({ name, categories }) => [name, Object.fromEntries(categories.map((category) => [category.key, 0]))])
@@ -106,7 +107,7 @@ export function categoryCountsOf(catalog: Catalog, result: Result, run?: Run): N
 
 const counted = new WeakMap<Catalog, WeakMap<Result, NonNullable<PaperIndex["categories"]>>>();
 
-function countsOf(catalog: Catalog, result: Result, run?: Run): NonNullable<PaperIndex["categories"]> {
+function countsOf(catalog: Catalog, result: Result, run: Run): NonNullable<PaperIndex["categories"]> {
   let byResult = counted.get(catalog);
   if (!byResult) {
     byResult = new WeakMap();
@@ -139,7 +140,7 @@ export const withCategoryCounts = (
   index: SchemaIndex,
   catalog: Catalog,
   results: (Result | undefined)[],
-  run?: Run
+  run: Run
 ): SchemaIndex => ({
   ...index,
   papers: index.papers.map((paper, i) => {
@@ -209,10 +210,9 @@ const sourceOf = (e: ResultEvidence): Passage => ({
  * its entity where two entities share it, so a finding and its group each keep
  * their own. A cell with evidence is the paper's; one without is derived. A
  * cell carries the rules its result names, and whether the run's frame says the
- * field is stated, so its rules confirm the value. Without the run's frame, the
- * fields the result's rows hold stand for the entities' fields.
+ * field is stated, so its rules confirm the value.
  */
-export function rowsOf(result: Result, run?: Run): Row[] {
+export function rowsOf(result: Result, run: Run): Row[] {
   const byKey = new Map(result.rows.map((r) => [r.key, r]));
   const parents = new Set(result.rows.map((r) => r.parentKey).filter(Boolean));
   const evidence = new Map(result.evidence.map((e) => [e.key, e]));
@@ -222,10 +222,8 @@ export function rowsOf(result: Result, run?: Run): Row[] {
     for (let row = byKey.get(key); row && !chain.includes(row); row = byKey.get(row.parentKey)) chain.unshift(row);
     return chain;
   };
-  const frame = run?.frames.find((f) => f.version === result.schemaVersion);
-  const entities: { name: string; key: string[]; fields: { name: string }[] }[] = frame?.entities ?? entitiesOf(result);
-  const names = fieldNames(entities);
-  const nameOf = (entity: string, field: string) => names.get(cellKey(entity, field)) ?? field;
+  const entities = run.frames.find((f) => f.version === result.schemaVersion)?.entities ?? [];
+  const nameOf = fieldNamer(run, result.schemaVersion);
   const levelOf = (row: ResultRow): RowLevel => {
     const entity = entities.find((e) => e.name === row.entity);
     return {
@@ -262,17 +260,6 @@ export function rowsOf(result: Result, run?: Run): Row[] {
         }
       return { row_index, identity: { document_id: result.paperId }, fields, provenance, lineage: chain.map(levelOf) };
     });
-}
-
-/** The entities and fields a result's rows hold, in the order they appear, where the run's frame is not at hand. */
-function entitiesOf(result: Result) {
-  const entities = new Map<string, { name: string; key: string[]; fields: { name: string }[] }>();
-  for (const row of result.rows) {
-    const entity = entities.get(row.entity) ?? { name: row.entity, key: [], fields: [] };
-    entities.set(row.entity, entity);
-    for (const { field } of row.cells) if (!entity.fields.some((f) => f.name === field)) entity.fields.push({ name: field });
-  }
-  return [...entities.values()];
 }
 
 async function readManifest(queryClient: QueryClient, reader: ReviewReader, topicId: string, run: Run): Promise<Manifest> {

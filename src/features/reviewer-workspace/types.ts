@@ -157,7 +157,6 @@ export interface ProvenanceEntry {
 /** One row of a finding's lineage, a top-level row first and the finding last. */
 export interface RowLevel {
   entity: string;
-  /** The engine's id for the row. */
   key: string;
   /** The names, in `Row.fields`, of the fields whose values identify the row within its parent. */
   keyFields: string[];
