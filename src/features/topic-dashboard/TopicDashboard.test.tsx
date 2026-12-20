@@ -53,7 +53,7 @@ vi.mock("./data/reads", async () => {
         papers: [{ paperId: "p2", overall: { judged: 1, total: 4 }, byKind: { alpha: { judged: 1, total: 4 } } }],
         papersJudged: 0,
         runWide: { judged: 0, total: 0 },
-        unjudgedMandatory: 0,
+        mandatory: { judged: 0, total: 0 },
       },
       isPending: false,
       isError: false,
