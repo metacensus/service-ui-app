@@ -57,7 +57,7 @@ describe("SchemaDiagram server render", () => {
         depth: 0,
         fields: ["material"],
         vocabularies: ["batch.material", "batch.grade"],
-        labels: [{ vocabulary: "batch.material", id: "clay", label: "Clay", fields: ["material"] }],
+        labels: [{ vocabulary: "batch.material", id: "clay", label: "Clay", aliases: [], fields: ["material"] }],
       },
     ];
     const html = renderDiagram(RUN, held, "batch");

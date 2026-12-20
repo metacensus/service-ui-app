@@ -1,4 +1,5 @@
 import type { SchemaGroup, SchemaGroupLabel } from "../types";
+import { listLabels } from "./labelList";
 import {
   truncateSchemaValue,
   type SchemaExplorerModel,
@@ -8,7 +9,15 @@ import {
 /** A label node's key, and the key its reported forms are held under. */
 export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
-type SchemaDiagramLabelNode = SchemaGroupLabel & { kind: "label"; key: string };
+/** The papers whose results hold a label, from its reported forms. */
+export const paperCountOf = (forms: { paperIds: string[] }[]) => new Set(forms.flatMap((form) => form.paperIds)).size;
+
+type SchemaDiagramLabelNode = SchemaGroupLabel & {
+  kind: "label";
+  key: string;
+  /** The papers using the label; undefined while a count of none may still grow. */
+  papers: number | undefined;
+};
 
 type SchemaDiagramFieldNode = {
   kind: "field";
@@ -21,7 +30,17 @@ export type SchemaDiagramNode =
   | SchemaDiagramFieldNode;
 
 /** The nodes of one vocabulary, under its own heading. */
-type SchemaDiagramPart = { title: string; nodes: SchemaDiagramNode[] };
+type SchemaDiagramPart = {
+  vocabulary: string;
+  title: string;
+  nodes: SchemaDiagramNode[];
+  /** Labels held back behind the part's disclosure; once it is open they are in `nodes`. */
+  held: number;
+  /** Whether what is held back is not yet counted, and not known to be unused. */
+  unsettled: boolean;
+  hidden: number;
+  long: boolean;
+};
 
 type SchemaDiagramSection = {
   title: string;
@@ -29,37 +48,74 @@ type SchemaDiagramSection = {
   nodes: SchemaDiagramNode[];
   /** A section's nodes by the vocabulary they belong to; unset for one without. */
   parts?: SchemaDiagramPart[];
+  searchable?: boolean;
 };
 
-const entryCount = (count: number) =>
-  count === 0 ? "no entries" : `${count} ${count === 1 ? "entry" : "entries"}`;
+type SectionOptions = {
+  vocabulariesFailed?: boolean;
+  forms?: Map<string, { paperIds: string[] }[]>;
+  counting?: boolean;
+  query?: string;
+  /** The vocabularies whose unused labels are listed. */
+  open?: ReadonlySet<string>;
+  /** The selected node, which stays listed. */
+  selected?: string | null;
+};
+
+const entryCount = (count: number) => `${count} ${count === 1 ? "entry" : "entries"}`;
 
 /**
  * A group's sections: Schema fields when it has any, and, when its fields name
  * a vocabulary, Standardized labels with a part for each one, even a part with
- * no entries; when the vocabularies could not be read, each part says so in
- * place of its entry count.
+ * no entries. A part's heading says how many of its entries papers use, or how
+ * many match the query, or that the labels could not be read. A long
+ * vocabulary lists its used labels, and its unused ones once opened or
+ * searched; a short one lists them all.
  */
 export function buildDiagramSections(
   model: SchemaExplorerModel,
   group: SchemaGroup,
-  vocabulariesFailed = false
+  { vocabulariesFailed = false, forms, counting = false, query = "", open = new Set(), selected = null }: SectionOptions = {}
 ): SchemaDiagramSection[] {
   const present = new Map(model.fields.map((field) => [field.name, field]));
-  const labelNodes = group.labels.map((label) => ({
-    ...label,
-    kind: "label" as const,
-    key: labelKey(label.vocabulary, label.id),
-  }));
+  const papersOf = (key: string) => {
+    if (!forms) return undefined;
+    const papers = paperCountOf(forms.get(key) ?? []);
+    return papers === 0 && counting ? undefined : papers;
+  };
+  const labelNodes = group.labels.map((label) => {
+    const key = labelKey(label.vocabulary, label.id);
+    return { ...label, kind: "label" as const, key, papers: papersOf(key) };
+  });
+  const parts = group.vocabularies.map((name): SchemaDiagramPart => {
+    const all = labelNodes.filter((node) => node.vocabulary === name);
+    const list = listLabels(all, (node) => node.papers, { query, pinned: selected ? [selected] : [] });
+    const used = all.filter((node) => node.papers).length;
+    const detail = vocabulariesFailed
+      ? "labels could not be read"
+      : all.length === 0
+        ? "no entries"
+        : list.searching
+          ? `${list.matched} ${list.matched === 1 ? "match" : "matches"}`
+          : forms
+            ? `${used} of ${all.length} in use${counting ? " so far" : ""}`
+            : entryCount(all.length);
+    return {
+      vocabulary: name,
+      title: `${name} · ${detail}`,
+      nodes: open.has(name) ? [...list.lead, ...list.rest] : list.lead,
+      held: list.rest.length,
+      unsettled: list.rest.some((node) => node.papers === undefined),
+      hidden: list.hidden,
+      long: list.long,
+    };
+  });
   const sections: SchemaDiagramSection[] = [
     {
       title: "Standardized labels",
-      nodes: labelNodes,
-      parts: group.vocabularies.map((name) => {
-        const nodes = labelNodes.filter((node) => node.vocabulary === name);
-        const detail = vocabulariesFailed ? "labels could not be read" : entryCount(nodes.length);
-        return { title: `${name} · ${detail}`, nodes };
-      }),
+      nodes: parts.flatMap((part) => part.nodes),
+      parts,
+      searchable: !vocabulariesFailed && parts.some((part) => part.long),
     },
     {
       title: "Schema fields",

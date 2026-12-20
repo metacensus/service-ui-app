@@ -67,7 +67,7 @@ test.describe("Schema", () => {
     await expect(page.locator('button[data-group="dose"]')).toHaveCSS("margin-left", "16px");
 
     await page.locator('button[data-group="dose"]').click();
-    await expect(page.locator("button[data-label]")).toHaveText(["Oral", "Intravenous"]);
+    await expect(page.locator("button[data-label]")).toHaveText(["Oral 1", "Intravenous 1"]);
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });
     expect((await axe(page).analyze()).violations).toEqual([]);
   });

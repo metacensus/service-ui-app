@@ -20,6 +20,8 @@ import {
 import type { SchemaGroup } from "../../types";
 import type { ReportedForm } from "../../data/api-schema";
 import { ReportedForms } from "./ReportedForms";
+import { LabelNode } from "./LabelNodes";
+import { ListDisclosure, ListSearch, MoreMatches } from "../LongListControls";
 
 type SchemaDiagramProps = {
   groups: SchemaGroup[];
@@ -32,6 +34,8 @@ type SchemaDiagramProps = {
   topicId: string;
   /** Whether the run's vocabularies could not be read. */
   vocabulariesFailed?: boolean;
+  /** Whether results are still being read, so a label no paper uses may yet be used. */
+  counting?: boolean;
 };
 
 export function SchemaDiagram({ runId, ...props }: SchemaDiagramProps) {
@@ -47,17 +51,20 @@ function SchemaDiagramBody({
   runId,
   topicId,
   vocabulariesFailed = false,
+  counting = false,
 }: Omit<SchemaDiagramProps, "runId"> & { runId: string }) {
   const [groupName, setGroupName] = useState<string | null>(initialGroup);
   const group = groups.find((entry) => entry.name === groupName) ?? null;
   const [nodeKey, setNodeKey] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [top, setTop] = useState<number | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const diagramRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
-  const sections = group ? buildDiagramSections(model, group, vocabulariesFailed) : [];
+  const sections = group ? buildDiagramSections(model, group, { vocabulariesFailed, forms, counting, query, open, selected: nodeKey }) : [];
   const nodes = sections.flatMap((section) => section.nodes);
   const node = nodes.find((entry) => entry.key === nodeKey) ?? null;
   const labelNode = node?.kind === "label" ? node : null;
@@ -69,7 +76,16 @@ function SchemaDiagramBody({
   const pickGroup = (next: string) => {
     setGroupName(next === groupName ? null : next);
     setNodeKey(null);
+    setQuery("");
+    setOpen(new Set());
   };
+
+  const toggleOpen = (vocabulary: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(vocabulary)) next.add(vocabulary);
+      return next;
+    });
 
   const pickNode = (next: SchemaDiagramNode) =>
     setNodeKey(next.key === nodeKey ? null : next.key);
@@ -116,7 +132,7 @@ function SchemaDiagramBody({
       if (el !== svg) observer.observe(el);
     }
     return () => observer.disconnect();
-  }, [groupName, nodeKey]);
+  }, [groupName, nodeKey, query, open]);
 
   return (
     <section
@@ -173,6 +189,11 @@ function SchemaDiagramBody({
                 >
                   {section.title}
                 </h2>
+                {section.searchable && (
+                  <div className="mt-2">
+                    <ListSearch what="labels" query={query} onChange={setQuery} />
+                  </div>
+                )}
                 {(section.parts ?? [{ title: null, nodes: section.nodes }]).map(
                   (part) => (
                     <div key={part.title ?? section.title}>
@@ -185,21 +206,12 @@ function SchemaDiagramBody({
                       <div className="mt-[5px] grid grid-cols-2 gap-2 md:mt-2.5 md:gap-[13px]">
                         {part.nodes.map((entry) =>
                           entry.kind === "label" ? (
-                            <button
-                              aria-pressed={entry.key === nodeKey}
-                              className={cn(
-                                "flex min-h-[60px] w-full items-center justify-center rounded-[10px] border px-2 py-2.5 text-center font-mono text-[13px] font-semibold leading-[1.5] shadow-sm transition-colors [overflow-wrap:anywhere] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring md:px-4 md:py-3",
-                                entry.key === nodeKey
-                                  ? "border-current bg-mc-tint-blue-fill text-mc-tint-blue-ink"
-                                  : "border-border bg-white text-foreground hover:border-mc-blue-mid"
-                              )}
-                              data-label={entry.key}
+                            <LabelNode
                               key={entry.key}
-                              type="button"
-                              onClick={() => pickNode(entry)}
-                            >
-                              {entry.label}
-                            </button>
+                              node={entry}
+                              selected={entry.key === nodeKey}
+                              onPick={() => pickNode(entry)}
+                            />
                           ) : (
                             <button
                               aria-label={spaceSchemaFieldName(entry.view.name)}
@@ -220,6 +232,21 @@ function SchemaDiagramBody({
                           )
                         )}
                       </div>
+                      )}
+                      {"vocabulary" in part && part.held > 0 && (
+                        <div className="mt-2">
+                          <ListDisclosure
+                            held={part.held}
+                            open={open.has(part.vocabulary)}
+                            unsettled={part.unsettled}
+                            onToggle={() => toggleOpen(part.vocabulary)}
+                          />
+                        </div>
+                      )}
+                      {"vocabulary" in part && part.hidden > 0 && (
+                        <div className="mt-2">
+                          <MoreMatches hidden={part.hidden} />
+                        </div>
                       )}
                     </div>
                   )
@@ -249,6 +276,12 @@ function SchemaDiagramBody({
                 <dd className="font-mono text-foreground [overflow-wrap:anywhere]">
                   {labelNode.id}
                 </dd>
+                {!!labelNode.aliases?.length && (
+                  <>
+                    <dt className="mt-2 text-xs font-bold uppercase text-muted-foreground">Also written</dt>
+                    <dd className="text-foreground [overflow-wrap:anywhere]">{labelNode.aliases.join(", ")}</dd>
+                  </>
+                )}
               </dl>
               <ReportedForms
                 forms={forms?.get(labelNode.key)}
@@ -345,7 +378,7 @@ function drawDiagramLinks(diagram: HTMLDivElement, svg: SVGSVGElement): void {
     group: measure(groupButton),
     column: measure(column),
     nodes: nodes.map(measure),
-    headings: [...column.querySelectorAll("h2, h3")].map(measure),
+    headings: [...column.querySelectorAll("h2, h3, [data-obstacle]")].map(measure),
     selected:
       selectedIndex >= 0 && detail && title
         ? { node: selectedIndex, card: measure(detail), title: measure(title) }

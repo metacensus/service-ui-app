@@ -10,14 +10,15 @@ describe("rulesOf", () => {
     const cell = {
       evidenceKeys: [],
       derivations: [
-        { rule: "b_rule", version: "", evidenceKeys: [] },
-        { rule: "a_rule", version: "3", evidenceKeys: ["k"] },
+        { rule: "b_rule", version: "", fields: [], evidenceKeys: [] },
+        { rule: "a_rule", version: "3", fields: ["n"], evidenceKeys: ["k"] },
       ],
     };
     expect(rulesOf(cell, (k) => passage(k)).map((r) => [r.rule, r.version, r.passages.length])).toEqual([
       ["b_rule", "", 0],
       ["a_rule", "3", 1],
     ]);
+    expect(rulesOf(cell, (k) => passage(k)).map((r) => r.fields)).toEqual([[], ["n"]]);
   });
 
   it("is empty for a cell naming no rule, or without the field", () => {
@@ -59,7 +60,7 @@ describe("sameSource", () => {
 });
 
 describe("ruleGroupsFor", () => {
-  const step = (rule: string, ...quotes: string[]): ValueRule => ({ rule, version: "1", passages: quotes.map(passage) });
+  const step = (rule: string, ...quotes: string[]): ValueRule => ({ rule, version: "1", fields: [], passages: quotes.map(passage) });
   const row = (row_index: number, rules?: ValueRule[]) =>
     ({ row_index, provenance: { f: { type: "derived", sources: [], rules } } }) as unknown as Row;
 
@@ -76,7 +77,7 @@ describe("ruleGroupsFor", () => {
   });
 
   it("tells findings apart by a passage's evidence key as well as its words", () => {
-    const keyed = (key: string): ValueRule => ({ rule: "a", version: "1", passages: [{ ...passage("x"), key }] });
+    const keyed = (key: string): ValueRule => ({ rule: "a", version: "1", fields: [], passages: [{ ...passage("x"), key }] });
     expect(ruleGroupsFor([row(0, [keyed("e1")]), row(1, [keyed("e2")])], "f").groups).toHaveLength(2);
   });
 

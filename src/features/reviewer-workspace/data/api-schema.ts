@@ -206,6 +206,7 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
             vocabulary: name,
             id: entry.id,
             label: entry.label,
+            aliases: entry.aliases,
             fields: entity.fields.filter((field) => field.vocabulary === name).map((field) => field.name),
           }))
         ),
