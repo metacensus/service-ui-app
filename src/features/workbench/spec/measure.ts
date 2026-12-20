@@ -17,6 +17,10 @@ export const MEASURE_PARAM: Record<AnalysisMeasure_Kind, string> = {
 
 const KNOWN = Object.values(MEASURE_PARAM).filter(Boolean);
 
+/** The measure a `measure` parameter's value names: Unspecified for none, or one the app does not know. */
+export const measureOfParam = (param: string | undefined): AnalysisMeasure_Kind =>
+  Object.values(AnalysisMeasure_Kind).find((kind) => MEASURE_PARAM[kind] === param) ?? AnalysisMeasure_Kind.Unspecified;
+
 const isEffectSizes = (step: AnalysisStep) => step.call === "effect_sizes";
 const measureOf = (step: AnalysisStep) => step.params.find((param) => param.name === "measure")?.value;
 

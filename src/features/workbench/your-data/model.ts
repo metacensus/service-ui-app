@@ -223,10 +223,11 @@ export function refusedOf(data: RunData | undefined, filter: AnalysisFilter): Re
   });
 }
 
-/** `id` toggled in the filter's values, and each value the API refuses dropped: ticking a current value replaces a refused one. */
-export const toggledOffered = (data: RunData | undefined, filter: AnalysisFilter, id: string): string[] => {
+/** The filter's values with `id` ticked when `on` and not otherwise, and each value the API refuses dropped: ticking a current value replaces a refused one. */
+export const tickedOffered = (data: RunData | undefined, filter: AnalysisFilter, id: string, on: boolean): string[] => {
   const refused = new Set(refusedOf(data, filter).map((r) => r.id));
-  return toggled(filter.values, id).filter((value) => !refused.has(value));
+  const kept = filter.values.filter((value) => !refused.has(value) && (on || value !== id));
+  return on && !kept.includes(id) ? [...kept, id] : kept;
 };
 
 const quoted = (text: string) => `“${text}”`;
@@ -504,7 +505,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
         const { at, field } = found;
         // With Values on Reported the worker does not see a value a rule derived, and refuses a study whose derived value contradicts the question.
         const derivedOff = !includeDerived && field.derived;
-        const ids = idsOf(at, field, includeDerived || field.derived);
+        const ids = idsOf(at, field, true);
         const own = at.printed?.[field.name] ?? [];
         if (ids.length === 0 && field.vocabulary === "" && own.length > 0) {
           unread.push({ side, text: `${cap(plain)} has no fixed list of values, so the app can't check it.` });

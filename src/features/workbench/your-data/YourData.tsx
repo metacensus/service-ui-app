@@ -1,17 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AnalysisMeasure_Kind,
-  AnalysisSpec_Part,
-  type AnalysisCounts,
-  type AnalysisFilter,
-  type AnalysisSelection,
-} from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
 import { papersQuery } from "@/features/papers";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
+import type { SpecContent, SpecPatch } from "../spec/model";
 import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
@@ -26,7 +21,7 @@ import {
   refusedOf,
   refusedText,
   statsOf,
-  toggledOffered,
+  tickedOffered,
   unlistedText,
   VALUES,
   type RunData,
@@ -52,8 +47,6 @@ export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause,
   return pair && pair.field === field ? pair.values : [];
 };
 
-type Edit = (patch: Partial<AnalysisSelection>) => void;
-
 /** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it: first any value
  *  the filter holds that the API refuses, named with its replacement, then the vocabulary's entries, then a line for
  *  the rows holding other ids. A change drops every refused value, and leaves at least one value ticked. Values the
@@ -63,7 +56,7 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
   includeDerived: boolean;
   filter: AnalysisFilter;
   held?: string[];
-  onChange: (values: string[]) => void;
+  onChange: (id: string, on: boolean) => void;
   onRemove?: () => void;
 }) => {
   const field = data && fieldOf(data, filter.field);
@@ -84,8 +77,8 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
             <Checkbox
               label={value.label}
               checked={filter.values.includes(value.id)}
-              disabled={toggledOffered(data, filter, value.id).length === 0}
-              onChange={() => onChange(toggledOffered(data, filter, value.id))}
+              disabled={tickedOffered(data, filter, value.id, !filter.values.includes(value.id)).length === 0}
+              onChange={() => onChange(value.id, !filter.values.includes(value.id))}
             />
           </li>
         ))}
@@ -119,40 +112,40 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const { data, error } = useRunData(topicId, selection);
   const [failure, setFailure] = useState<string>();
   const [note, setNote] = useState<string>();
-  /** The measure chosen and not yet saved: the control shows it, and holds still until the write returns. */
+  /** The last measure chosen and not yet saved: the control shows it until the last measure write settles. */
   const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
-  // A change made while one saves is ignored; the group is made anew so the browser's own check of the radio clicked does not stay.
-  const [ignored, setIgnored] = useState(0);
+  const measuring = useRef(0);
   const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
-  const edit: Edit = (patch) => {
+  /** The section's one write: `change` is worked out from what the write before it left, never from a previewed proposal,
+   *  and its note shows unless the write meets a newer revision. */
+  const edit = (change: (content: SpecContent) => { patch: SpecPatch; note?: string }) => {
     setFailure(undefined);
     setNote(undefined);
-    spec.write({ selection: patch }).catch((cause: unknown) => setFailure(writeFailure(cause)));
-  };
-  /** A new measure also sets the measure of the plan's `effect_sizes` steps, worked out from what the write before it left,
-   *  and the note says so, and names any step it leaves. The note is the one the write was made with. */
-  const setMeasure = (measure: AnalysisMeasure_Kind) => {
-    setFailure(undefined);
-    setNote(undefined);
-    let told = "";
-    setPendingMeasure(measure);
-    spec
-      .write((content) => {
-        const change = measureChange(content, measure);
-        told = change.note;
-        return change.patch;
-      })
-      .then((outcome) => outcome.kind !== "stale" && setNote(told))
-      .catch((cause: unknown) => setFailure(writeFailure(cause)))
-      .finally(() => setPendingMeasure(undefined));
-  };
-  const setCounts = (counts: AnalysisCounts | undefined, removed: string[]) => {
-    setFailure(undefined);
-    setNote(undefined);
+    let told: string | undefined;
     return spec
-      .write((content) => countsChange(content, counts, removed))
-      .then(() => undefined)
+      .write((content) => {
+        const { patch, note } = change(content);
+        told = note;
+        return patch;
+      })
+      .then((outcome) => {
+        if (outcome.kind !== "stale") setNote(told);
+      })
       .catch((cause: unknown) => setFailure(writeFailure(cause)));
+  };
+  const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
+    void edit((content) => ({ patch: { selection: content.selection && change(content.selection) } }));
+  /** `id` ticked or not in `filter`, unless that leaves it no value. */
+  const ticked = (filter: AnalysisFilter, id: string, on: boolean) => {
+    const values = tickedOffered(data, filter, id, on);
+    return values.length > 0 ? { ...filter, values } : filter;
+  };
+  const setMeasure = (measure: AnalysisMeasure_Kind) => {
+    setPendingMeasure(measure);
+    measuring.current++;
+    void edit((content) => measureChange(content, measure)).finally(() => {
+      if (--measuring.current === 0) setPendingMeasure(undefined);
+    });
   };
   const papers = useQuery({ ...papersQuery(topicId), enabled: (view.content.comparability?.studies.length ?? 0) > 0 });
   const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
@@ -170,8 +163,6 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       return refused.length > 0 ? [{ label, refused }] : [];
     },
   );
-  const setFilter = (field: string, values: string[]) =>
-    edit({ filters: filters.map((filter) => (filter.field === field ? { ...filter, values } : filter)) });
 
   return (
     <Section title="Your data">
@@ -187,7 +178,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           return (
             <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
               {filter ? (
-                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(values) => edit({ [key]: { ...filter, values } })} />
+                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(id, on) => select((saved) => (saved[key]?.field === filter.field ? { [key]: ticked(saved[key], id, on) } : {}))} />
               ) : (
                 <div className="p-2">
                   <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>
@@ -204,14 +195,12 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
           {...rest(AnalysisSpec_Part.Measure)}
         >
-          {/* While it saves, the group is marked disabled and ignores a change, and stays enabled so that focus stays on it. */}
-          <div className={pendingMeasure === undefined ? "p-2" : "p-2 opacity-60"} aria-disabled={pendingMeasure !== undefined}>
+          <div className="p-2">
             <RadioGroup
-              key={ignored}
               label="Measure"
               name="measure"
               value={pendingMeasure ?? selection?.measure ?? null}
-              onChange={(measure) => (pendingMeasure === undefined ? setMeasure(measure) : setIgnored((n) => n + 1))}
+              onChange={setMeasure}
               options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
                 value: kind,
                 label: MEASURES[kind],
@@ -232,7 +221,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               counts={selection?.counts}
               comparability={view.content.comparability}
               name={(paperId) => titles.get(paperId) ?? paperId}
-              onSave={setCounts}
+              onSave={(counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) }))}
             />
           ) : (
             <p className="p-2 text-sm">The data set's fields are not loaded.</p>
@@ -244,7 +233,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               label="Values"
               name="values"
               value={selection?.includeDerived ? "derived" : "reported"}
-              onChange={(chosen) => edit({ includeDerived: chosen === "derived" })}
+              onChange={(chosen) => select(() => ({ includeDerived: chosen === "derived" }))}
               options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
             />
           </div>
@@ -265,8 +254,8 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               data={data}
               includeDerived={includeDerived}
               filter={filter}
-              onChange={(values) => setFilter(filter.field, values)}
-              onRemove={() => edit({ filters: filters.filter((other) => other.field !== filter.field) })}
+              onChange={(id, on) => select((saved) => ({ filters: saved.filters.map((other) => (other.field === filter.field ? ticked(other, id, on) : other)) }))}
+              onRemove={() => select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) }))}
             />
           </LabelledValue>
         ))}
@@ -278,7 +267,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               includeDerived={includeDerived}
               counts={selection?.counts}
               arms={readingOf(selection).arms}
-              onAdd={(filter) => edit({ filters: [...filters, filter] })}
+              onAdd={(filter) => select((saved) => ({ filters: [...saved.filters, filter] }))}
             />
             <FilterDialog
               title={`Set ${choosing?.[1] ?? ""}`}
@@ -292,7 +281,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               includeDerived={includeDerived}
               counts={selection?.counts}
               arms={readingOf(selection).arms}
-              onAdd={(filter) => choosing && edit({ [choosing[0]]: filter })}
+              onAdd={(filter) => choosing && select(() => ({ [choosing[0]]: filter }))}
             />
           </>
         )}

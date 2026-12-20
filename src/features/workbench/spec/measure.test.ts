@@ -1,6 +1,6 @@
 import { AnalysisMeasure_Kind, type AnalysisStep } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { measureChange, mismatches, retargeted } from "./measure";
+import { measureChange, measureOfParam, mismatches, retargeted } from "./measure";
 import { draftFor, type SpecContent } from "./model";
 
 const step = (key: string, call: string, measure?: string): AnalysisStep => ({
@@ -41,6 +41,13 @@ describe("the plan's measure", () => {
     const { plan: next, updated } = retargeted(mixed, AnalysisMeasure_Kind.RiskRatio);
     expect(updated).toEqual(["s2"]);
     expect(next.map((s) => s.params[0]!.value)).toEqual(["odds_ratio", "risk_ratio", "odds_ratio"]);
+  });
+
+  it("names the measure a step's parameter value names, and Unspecified for none or one the app does not know", () => {
+    expect(measureOfParam("risk_ratio")).toBe(AnalysisMeasure_Kind.RiskRatio);
+    expect(measureOfParam("odds_ratio")).toBe(AnalysisMeasure_Kind.OddsRatio);
+    expect(measureOfParam("log_odds")).toBe(AnalysisMeasure_Kind.Unspecified);
+    expect(measureOfParam(undefined)).toBe(AnalysisMeasure_Kind.Unspecified);
   });
 
   it("reads the old measure from the content it applies to", () => {
