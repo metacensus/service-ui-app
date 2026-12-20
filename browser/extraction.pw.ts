@@ -61,7 +61,7 @@ test("the extraction page shows the publication's title and says run results are
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill(json({ error: "not implemented", code: "unimplemented" }, 501)),
   );
-  await page.goto("/topics/t1/topic-extraction/p1");
+  await page.goto("/topics/t1/topic-review/results/p1");
   await expect(
     page.getByRole("heading", { name: "Sleep and memory" }),
   ).toBeVisible();
@@ -72,7 +72,7 @@ test("the extraction page shows the publication's title and says run results are
 test("a successful empty run list needs no retry", async ({ page }) => {
   await stubPaper(page);
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [] })));
-  await page.goto("/topics/t1/topic-extraction/p1");
+  await page.goto("/topics/t1/topic-review/results/p1");
   await expect(page.getByText("No run yet")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
@@ -85,7 +85,7 @@ test("a missing paper says so", async ({ page }) => {
       body: "not found",
     }),
   );
-  await page.goto("/topics/t1/topic-extraction/missing");
+  await page.goto("/topics/t1/topic-review/results/missing");
   await expect(page.getByText("This topic has no such paper.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -138,7 +138,7 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
       }),
     ),
   );
-  await page.goto("/topics/t1/topic-extraction/p1");
+  await page.goto("/topics/t1/topic-review/results/p1");
   await expect(page.getByRole("heading", { name: "Study" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Review set", exact: true })).toBeVisible();
   await expect(page.getByText("Sample size is 120")).toBeVisible();
@@ -190,7 +190,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
 
   await page.goto("/topics/t1/topic-review/schema");
   await page.getByRole("link", { name: "Results" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results$/);
   await expect(page.getByRole("link", { name: "Dreams and recall" })).toBeVisible();
   await expect(page.getByText("Search papers by title.")).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Search papers by title" })).toBeVisible();
@@ -237,7 +237,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await expect(page).toHaveURL(/\?run=r1&sort=descending$/);
   await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toHaveCount(0);
   await page.getByRole("link", { name: "All papers with results" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-extraction\?run=r1&sort=descending$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\?run=r1&sort=descending$/);
   await expect(page.getByRole("link", { name: "Dreams and recall" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Sleep and memory" })).toBeVisible();
 });
@@ -249,7 +249,8 @@ test("Extraction's section nav has no Results tab for a topic without runs", asy
   await expect(page.getByRole("link", { name: "Results" })).toHaveCount(0);
 });
 
-test("the flow nav's Extraction link lands on Schema, not Results", async ({ page }) => {
+/** Serves the one run with one result that the dashboard, Schema and Results read. */
+async function stubRun(page: Page) {
   await stubPaper(page);
   // The dashboard's extraction card reads the run's parts, which this spec leaves empty.
   await page.route(`**${api}/topic/t1/run/**`, (route) => route.fulfill(json({ items: [] })));
@@ -265,8 +266,20 @@ test("the flow nav's Extraction link lands on Schema, not Results", async ({ pag
   );
   await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member)(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
+}
+
+test("the flow nav's Extraction link lands on Schema, not Results", async ({ page }) => {
+  await stubRun(page);
   await page.goto("/topics/t1/topic-dashboard");
   await page.getByRole("navigation", { name: "Topic stages" }).getByRole("link", { name: "Extraction" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Schema"]);
+});
+
+test("Extraction's old addresses redirect, keeping the query", async ({ page }) => {
+  await stubRun(page);
+  await page.goto("/topics/t1/topic-extraction?run=r1");
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema\?run=r1$/);
+  await page.goto("/topics/t1/topic-extraction/p1?run=r1&sort=descending");
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\/p1\?run=r1&sort=descending$/);
 });
