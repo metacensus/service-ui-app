@@ -6,6 +6,7 @@ import {
   type Paper,
   type PropList,
   type PropSigned,
+  type TopicSigned,
   type PublicationFile,
   type UserList,
   type UserSigned,
@@ -124,6 +125,35 @@ test("a question and a proposed admission show the key beside who made them", as
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
   await expect(admission.getByRole("gridcell", { name: `${tagged("u2", "Grace Hopper")} Protected: signed by ${tagged("u2", "Grace Hopper")}` })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a topic's name shows the key in the list, the header and the details once its signature verifies", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const signUp = await signer();
+  const grace: UserSigned = { id: "u2", recorded, ...(await signed(signUp, user, "metacensus.v1.User", { origin })) };
+  const topic: TopicSigned = {
+    id: "t1",
+    recorded,
+    authorId: "u2",
+    ...(await signed(signUp, { name: "Creatine and memory", description: "Does it help?" }, "metacensus.v1.Topic", { origin })),
+  };
+  await page.route(`${origin}${api}/topic/t1`, (route) => route.fulfill(json(topic)));
+  await page.route(new RegExp(`${origin}${api}/topic(\\?.*)?$`), (route) => route.fulfill(json({ items: [topic] })));
+  await page.route(`${origin}${api}/topic/t1/prop*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/user`, (route) => route.fulfill(json({ items: [grace] })));
+  await page.route(`${origin}${api}/user/u2`, (route) => route.fulfill(json(grace)));
+  await page.route(`${origin}${api}/user/u2/key`, (route) => route.fulfill(json({ items: [] })));
+
+  await page.goto("/topics");
+  const row = page.getByRole("row").filter({ hasText: "Creatine and memory" });
+  await expect(row.getByRole("img", protectedBy)).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await page.goto("/topics/t1/topic-details");
+  const name = page.getByRole("definition").filter({ hasText: "Creatine and memory" });
+  await expect(name.getByRole("img", protectedBy)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: "Creatine and memory" }).getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

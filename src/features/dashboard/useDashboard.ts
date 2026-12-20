@@ -1,7 +1,7 @@
 import { useQueries, useQuery, queryOptions } from "@tanstack/react-query";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { memberGetQuery } from "@/features/members";
-import { memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
+import { flatTopic, memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
 import { get } from "@/lib/indexdb";
 import { awaitingVote, recentTopics, type TopicRow } from "./model";
@@ -15,8 +15,8 @@ const recentQuery = queryOptions({
 export function useDashboard(): { state: DashboardState; retry: () => void } {
   const self = useSelf();
   const memberId = self.data?.id;
-  const topics = useQuery(memberTopicsQuery(memberId));
-  const allTopics = useQuery(topicsQuery);
+  const topics = useQuery({ ...memberTopicsQuery(memberId), select: (items) => items.map(flatTopic) });
+  const allTopics = useQuery({ ...topicsQuery, select: (items) => items.map(flatTopic) });
   const recent = useQuery(recentQuery);
   const topicList = topics.data ?? [];
 

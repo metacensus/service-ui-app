@@ -1,6 +1,7 @@
-import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type PropSigned, type TopicSigned, type VoteSigned } from "@metacensus/library-api";
 import { FLAG_UP } from "@metacensus/library-api/signing";
 import { beforeAll, describe, expect, expectTypeOf, it } from "vitest";
+import { flatTopic } from "@/hooks/useTopics";
 import { countersigned, signed, signer, type Signer } from "./fixtures";
 import { protectionsOf, type Directories, type SignedRecord } from "./verify";
 
@@ -30,10 +31,32 @@ describe("protectionsOf", () => {
   it("reads the records it marks as they are served", () => {
     expectTypeOf<PropSigned>().toExtend<SignedRecord>();
     expectTypeOf<VoteSigned>().toExtend<SignedRecord>();
+    expectTypeOf<TopicSigned>().toExtend<SignedRecord>();
   });
 
   it("shows a user signature that verifies under the signer's enrolled key", async () => {
     expect(await protectionsOf(await prop(), "metacensus.v1.Prop", keys, origin)).toEqual(["user-signature"]);
+  });
+
+  it("shows a topic's signature, over the topic as served, and nothing once its name changes", async () => {
+    const topic: TopicSigned = {
+      id: "t1",
+      authorId: "u1",
+      ...(await signed(ada, { name: "Creatine", description: "Does it help memory?" }, "metacensus.v1.Topic", { origin })),
+    };
+    expect(await protectionsOf(topic, "metacensus.v1.Topic", keys, origin)).toEqual(["user-signature"]);
+    expect(await protectionsOf({ ...topic, content: { ...topic.content!, name: "Caffeine" } }, "metacensus.v1.Topic", keys, origin)).toEqual([]);
+  });
+
+  it("shows nothing for a removed topic, whose content the API leaves unset", async () => {
+    const topic: TopicSigned = {
+      id: "t1",
+      authorId: "u1",
+      ...(await signed(ada, { name: "Creatine", description: "Does it help memory?" }, "metacensus.v1.Topic", { origin })),
+    };
+    const removed: TopicSigned = { ...topic, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } };
+    expect(await protectionsOf(removed, "metacensus.v1.Topic", keys, origin)).toEqual([]);
+    expect(flatTopic(removed)).toEqual({ id: "t1", authorId: "u1", name: "", description: "", removal: removed.removal });
   });
 
   it("shows a vote's signature, over the vote as served", async () => {
