@@ -22,11 +22,11 @@ import {
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
-  buildPaperTree,
   matchedRowIndexes,
   treeLeaves,
   type TreeNode,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { buildFindingsTree, usesFieldMap } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { orderByHighlight } from "@/features/reviewer-workspace/model/drilldown/highlightOrder";
 import {
   hiddenResultFields,
@@ -152,7 +152,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const tree = useMemo(
     () =>
       rows.length > 0
-        ? orderByHighlight(buildPaperTree(labels, rows, treeOrder))
+        ? orderByHighlight(buildFindingsTree(labels, rows, treeOrder))
         : null,
     [labels, rows, treeOrder]
   );
@@ -377,6 +377,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <CleanControls
           query={query}
           onQueryChange={setQuery}
+          orders={usesFieldMap(rows)}
           order={treeOrder}
           onOrderChange={setTreeOrder}
         />

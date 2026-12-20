@@ -172,10 +172,10 @@ export function openReads(settled: boolean[]): boolean[] {
   return settled.map((done) => done || unsettled++ < RESULT_READS);
 }
 
-const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
+export const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
 
 /** A field's name in the summary: bare, or qualified by its entity where two entities share it. */
-function fieldNames(entities: RunFrame["entities"]): Map<string, string> {
+export function fieldNames(entities: { name: string; fields: { name: string }[] }[]): Map<string, string> {
   const uses = new Map<string, number>();
   for (const entity of entities)
     for (const field of entity.fields) uses.set(field.name, (uses.get(field.name) ?? 0) + 1);

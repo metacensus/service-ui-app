@@ -154,11 +154,35 @@ export interface ProvenanceEntry {
   sources: ProvSource[];
 }
 
+/** One row of a finding's lineage, a top-level row first and the finding last. */
+export interface RowLevel {
+  entity: string;
+  /** The engine's id for the row. */
+  key: string;
+  /** The names, in `Row.fields`, of the fields whose values identify the row within its parent. */
+  keyFields: string[];
+  /** The names, in `Row.fields`, of the entity's fields in the schema's order. */
+  fields: string[];
+}
+
+/** A quantity as the run read it: its printed form, its scale and its bounds. */
+export interface QuantityValue {
+  asPrinted: string;
+  scale: string;
+  /** A decimal; empty when the quantity is a range. */
+  value: string;
+  lower?: { asPrinted: string; value: string };
+  upper?: { asPrinted: string; value: string };
+}
+
 export interface Row {
   row_index: number;
   identity: Identity;
+  /** By field name: bare, or qualified by its entity (`entity.field`) where two entities of the run share it. */
   fields: Record<string, unknown>;
   provenance: Record<string, ProvenanceEntry>;
+  /** The rows the finding is read from, from the run's schema; unset for a finding that comes from elsewhere. */
+  lineage?: RowLevel[];
 }
 
 export type UnitKind =

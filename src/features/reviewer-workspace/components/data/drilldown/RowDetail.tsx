@@ -3,10 +3,11 @@ import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/ty
 import { DETAIL_GROUPS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
   allFieldNames,
-  fieldLabel,
   cellText,
+  humanizeDataWorkspaceField,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { levelFieldLabel, levelsOf, usesFieldMap } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { ColumnHeading, ValueButton } from "./parts";
 import { selectionKey, type Selection } from "./selection";
 
@@ -37,6 +38,17 @@ export default function RowDetail({
 }) {
   const [showEmpty, setShowEmpty] = useState(false);
   const detail = useMemo(() => {
+    // A run read through its own schema: a group per row of the finding's lineage, the finding's own first.
+    if (!usesFieldMap([row])) {
+      const groups = [...levelsOf(row)].reverse().map((level) => ({
+        id: `${level.key}`,
+        label: level.entity ? humanizeDataWorkspaceField(level.entity) : "Extracted fields",
+        fields: level.fields,
+      }));
+      const listed = new Set(groups.flatMap((group) => group.fields));
+      const rest = allFieldNames([row]).filter((field) => !listed.has(field));
+      return rest.length > 0 ? [...groups, { id: "other", label: "Other extracted fields", fields: rest }] : groups;
+    }
     const consumed = new Set<string>();
     const groups = DETAIL_GROUPS.map((group) => ({
       id: group.id,
@@ -95,7 +107,7 @@ export default function RowDetail({
                       className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
                       title={field}
                     >
-                      {fieldLabel(labels, field)}
+                      {levelFieldLabel(labels, field)}
                     </span>
                     <ValueButton
                       row={row}

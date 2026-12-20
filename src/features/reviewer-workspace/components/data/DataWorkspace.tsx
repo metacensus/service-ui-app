@@ -63,8 +63,8 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   // The table lists the papers at once; each paper's category counts follow as its result is read.
   const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
   const index = useMemo(
-    () => indexQuery.data && withCategoryCounts(indexQuery.data, catalog, read.results),
-    [indexQuery.data, catalog, read.results]
+    () => indexQuery.data && withCategoryCounts(indexQuery.data, catalog, read.results, groupsRead.run),
+    [indexQuery.data, catalog, read.results, groupsRead.run]
   );
 
   const [state, setState] = useState<SelectState>(() => {

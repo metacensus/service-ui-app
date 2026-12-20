@@ -4,8 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Tree } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import { buildPaperTree } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
-import { CleanTree, findingKey } from "./CleanTree";
+import { buildFindingsTree } from "@/features/reviewer-workspace/model/drilldown/shape";
+import type { PaperMeta, Row, RowLevel } from "@/features/reviewer-workspace/types";
+import { CleanControls, CleanTree, findingKey } from "./CleanTree";
 
 const paper = { paper_id: "Paper_A", title: "Paper A" } as PaperMeta;
 
@@ -53,5 +54,64 @@ describe("CleanTree", () => {
       { kind: "row", paperId: "Paper_A", rowIndex: 1, field: "effect_size" },
       findingKey(1)
     );
+  });
+});
+
+describe("CleanTree over a run whose schema differs from the topic's", () => {
+  const batch: RowLevel = { entity: "batch", key: "b1", keyFields: ["label"], fields: ["label", "batch.n"] };
+  const sample = (key: string): RowLevel => ({ entity: "sample", key, keyFields: ["code"], fields: ["code", "sample.n", "reading"] });
+  const reading = {
+    asPrinted: "1.2-3.4",
+    scale: "ratio",
+    value: "",
+    lower: { asPrinted: "1.2", value: "1.2" },
+    upper: { asPrinted: "3.4", value: "3.4" },
+  };
+  const sampleRow = (rowIndex: number, code: string, n: number): Row => ({
+    row_index: rowIndex,
+    identity: {},
+    fields: { label: "Lot A", "batch.n": 40, code, "sample.n": n, reading },
+    provenance: {},
+    lineage: [batch, sample(`s${rowIndex}`)],
+  });
+  const samples = [sampleRow(0, "S-1", 12), sampleRow(1, "S-2", 9)];
+
+  const html = () =>
+    renderToStaticMarkup(
+      <CleanTree
+        paper={paper}
+        paperName="2021 Smith"
+        tree={buildFindingsTree(NO_LABELS, samples, "variant_first")}
+        expanded={["tree:schema|b1"]}
+        onExpandedChange={vi.fn()}
+        matched={new Set()}
+        filtering={false}
+        query=""
+        selected={null}
+        onSelect={vi.fn()}
+        labels={NO_LABELS}
+      />
+    );
+
+  it("reads no finding as a dash, each by its entity's key", () => {
+    const out = html();
+    expect(out).toContain("S-1");
+    expect(out).toContain("S-2");
+    expect(out).not.toContain("—");
+  });
+
+  it("shows a group's count and a finding's count each beside its own row", () => {
+    const out = html();
+    expect(out).toMatch(/Lot A[\s\S]*N<\/span>[\s\S]*40/);
+    expect(out).toMatch(/S-1[\s\S]*N<\/span>[\s\S]*12/);
+    expect(out).toMatch(/S-2[\s\S]*N<\/span>[\s\S]*9/);
+  });
+
+  it("shows a quantity's bounds and scale", () => {
+    expect(html()).toContain("1.2–3.4 (ratio)");
+  });
+
+  it("offers no ordering of the topic's field map", () => {
+    expect(renderToStaticMarkup(<CleanControls query="" onQueryChange={vi.fn()} orders={false} order="variant_first" onOrderChange={vi.fn()} />)).not.toContain("By variant");
   });
 });

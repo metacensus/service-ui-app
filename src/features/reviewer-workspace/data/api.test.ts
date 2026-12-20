@@ -232,3 +232,78 @@ describe("the reads", () => {
     await expect(fetchSchemaIndex(served(), "topic-1", "run-2", reader())).rejects.toThrow("No run run-2");
   });
 });
+
+describe("rowsOf over a frame whose entities share a field name", () => {
+  const frame = {
+    version: "v2",
+    sha256: "",
+    entities: [
+      { name: "batch", parent: "", key: ["label"], fields: [{ name: "label" }, { name: "n" }] },
+      { name: "sample", parent: "batch", key: ["code"], fields: [{ name: "code" }, { name: "n" }, { name: "reading" }] },
+    ],
+  };
+  const shared = { ...run, frames: [frame] } as unknown as Run;
+  const quantity = value({
+    kind: Value_Kind.Quantity,
+    quantity: {
+      asPrinted: "1.2-3.4",
+      scale: "ratio",
+      value: "",
+      lower: { asPrinted: "1.2", value: "1.2" },
+      upper: { asPrinted: "3.4", value: "3.4" },
+    },
+  });
+  const cell = (field: string, v: Value) => ({ field, values: [v], evidenceKeys: [], derivations: [] });
+  const number = (n: string) => value({ kind: Value_Kind.Number, number: n });
+  const text = (t: string) => value({ kind: Value_Kind.Text, text: t });
+  const nested: Result = {
+    ...result,
+    schemaVersion: "v2",
+    evidence: [],
+    rows: [
+      { entity: "batch", key: "b1", parentKey: "", cells: [cell("label", text("Lot A")), cell("n", number("40"))] },
+      { entity: "sample", key: "s1", parentKey: "b1", cells: [cell("code", text("S-1")), cell("n", number("12")), cell("reading", quantity)] },
+    ],
+  };
+
+  it("keeps a group's field and a finding's field of one name each under its entity", () => {
+    const [row] = rowsOf(nested, shared);
+    expect(row.fields).toMatchObject({ label: "Lot A", "batch.n": 40, code: "S-1", "sample.n": 12 });
+    expect(row.fields).not.toHaveProperty("n");
+    expect(row.provenance).toHaveProperty(["batch.n"]);
+    expect(row.provenance).toHaveProperty(["sample.n"]);
+  });
+
+  it("records the rows a finding is read from, each with its key and fields by name", () => {
+    const [row] = rowsOf(nested, shared);
+    expect(row.lineage).toEqual([
+      { entity: "batch", key: "b1", keyFields: ["label"], fields: ["label", "batch.n"] },
+      { entity: "sample", key: "s1", keyFields: ["code"], fields: ["code", "sample.n", "reading"] },
+    ]);
+  });
+
+  it("keeps a quantity's scale and bounds", () => {
+    const [row] = rowsOf(nested, shared);
+    expect(row.fields.reading).toEqual({
+      asPrinted: "1.2-3.4",
+      scale: "ratio",
+      value: "",
+      lower: { asPrinted: "1.2", value: "1.2" },
+      upper: { asPrinted: "3.4", value: "3.4" },
+    });
+  });
+
+  it("names the shared field the same way without the run's frame", () => {
+    const [row] = rowsOf(nested);
+    expect(Object.keys(row.fields)).toEqual(["label", "batch.n", "code", "sample.n", "reading"]);
+  });
+
+  it("labels a vocabulary's ids under the qualified name", () => {
+    const withVocabulary = {
+      ...shared,
+      frames: [{ ...frame, entities: [{ ...frame.entities[0], fields: [{ name: "label" }, { name: "n", vocabulary: "sizes" }] }, frame.entities[1]] }],
+    } as unknown as Run;
+    const sizes = { name: "sizes", entries: [{ id: "40", label: "Forty" }] } as unknown as Vocabulary;
+    expect(labelsOf(withVocabulary, [sizes]).id_labels).toEqual({ "batch.n": { "40": "Forty" } });
+  });
+});

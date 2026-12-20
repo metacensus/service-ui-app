@@ -1,10 +1,21 @@
-// Explicit field mappings for THIS run's schema (dpyd v006, 58 fields).
+// Explicit field mappings for one topic's schema (dpyd v006, 58 fields); a run that holds `FIELD_MAP_CORE` reads through them.
 //
 // Deliberately not a generalized schema summarizer: every list below names
 // real fields from `schema_summary.json`, and the projection code only ever
 // reads fields named here (plus an explicit "everything else" catch-all that
 // keeps unmapped fields reachable in the row detail, so nothing is dropped).
-// Porting the design to another domain means writing another map like this.
+// A topic's own map is another file like this one; a run without a map reads through its schema.
+
+/**
+ * The fields that make a run's schema this map's: the map applies to a run that holds all of them,
+ * and every other run is read through its own schema (`shape.ts`).
+ */
+export const FIELD_MAP_CORE = ["entity_id", "outcome_id", "effect_size"] as const;
+
+export const fieldMapApplies = (fields: Iterable<string>) => {
+  const held = new Set(fields);
+  return FIELD_MAP_CORE.every((field) => held.has(field));
+};
 
 /** Citation: rendered once at paper level, never inside a finding row. */
 export const CITATION_FIELDS = ["author", "year", "journal", "pmid", "doi"] as const;

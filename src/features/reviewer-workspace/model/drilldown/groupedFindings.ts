@@ -936,6 +936,8 @@ export type TreeNode = {
   children: TreeNode[];
   /** set when the node is a findings table */
   projection: GroupProjection | null;
+  /** Set on a node of the schema-derived tree: the findings that stand directly under it, beside its children. */
+  findings?: Row[];
 };
 
 const EMPTY_KEY = "∅";
