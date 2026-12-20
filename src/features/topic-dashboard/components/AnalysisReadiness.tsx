@@ -1,16 +1,48 @@
 import { useRouterLink } from "@/lib/routerLink";
+import type { Progress } from "../model";
 import { Button, Card, EmptyState, Notice } from "@metacensus/library-ui";
 
 type AnalysisReadinessProps = {
   topicId: string;
   /** Whether the topic has an extraction run. */
   hasRun: boolean;
-  /** Mandatory review items no member has judged; null while unknown. */
-  unjudgedMandatory: number | null;
+  /** Mandatory review items judged of all of them; null while unknown. */
+  mandatory: Progress | null;
+};
+
+const Readiness = ({ mandatory }: { mandatory: Progress | null }) => {
+  if (mandatory === null) {
+    return (
+      <Notice tone="info" title="Further adjudication needed before analysis">
+        Not enough of the extracted data has been adjudicated yet. Adjudicate more of it, then return here to run analyses.
+      </Notice>
+    );
+  }
+  const { judged, total } = mandatory;
+  const of = `${judged.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} mandatory ${total === 1 ? "item" : "items"} judged.`;
+  if (total === 0) {
+    return (
+      <Notice tone="info" title="No mandatory items">
+        Nothing needs a judgment before analysis.
+      </Notice>
+    );
+  }
+  if (judged === total) {
+    return (
+      <Notice tone="success" title="Every mandatory item is judged">
+        {of}
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="info" title="Further adjudication needed before analysis">
+      {of} Adjudicate the rest, then return here to run analyses.
+    </Notice>
+  );
 };
 
 /** Shows no analysis: it sends the user to adjudicate the data first. */
-const AnalysisReadiness = ({ topicId, hasRun, unjudgedMandatory }: AnalysisReadinessProps) => {
+const AnalysisReadiness = ({ topicId, hasRun, mandatory }: AnalysisReadinessProps) => {
   const adjudicate = useRouterLink()(`/topics/${topicId}/topic-review`);
   if (!hasRun) {
     return (
@@ -29,19 +61,7 @@ const AnalysisReadiness = ({ topicId, hasRun, unjudgedMandatory }: AnalysisReadi
         </Button>
       }
     >
-      {unjudgedMandatory === 0 ? (
-        <Notice tone="success" title="Every mandatory item is judged">
-          No mandatory extraction item is left without a judgment.
-        </Notice>
-      ) : (
-        <Notice tone="info" title="Further adjudication needed before analysis">
-          {unjudgedMandatory === null
-            ? "Not enough of the extracted data has been adjudicated yet. Adjudicate more of it, then return here to run analyses."
-            : `${unjudgedMandatory.toLocaleString("en-US")} mandatory ${
-                unjudgedMandatory === 1 ? "item is" : "items are"
-              } still unjudged. Adjudicate more of the data, then return here to run analyses.`}
-        </Notice>
-      )}
+      <Readiness mandatory={mandatory} />
     </Card>
   );
 };
