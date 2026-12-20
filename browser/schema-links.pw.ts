@@ -45,7 +45,7 @@ const readDiagram = (page: Page) =>
       lines,
       boxes: [...grid.querySelectorAll("button, h2, h3, [data-detail]")].map(box),
       nodes: [...grid.querySelectorAll("button[data-label], button[data-field]")].map(box),
-      groups: box(grid.querySelector("button[data-group]")!),
+      group: box(grid.querySelector("button[data-group]")!),
     };
   });
 
@@ -82,7 +82,7 @@ for (const width of [800, 1280]) {
 
     const diagram = await readDiagram(page);
     expectClearLines(diagram.lines, diagram.boxes);
-    expect(Math.min(...diagram.nodes.map((node) => node.left)) - diagram.groups.right).toBeGreaterThanOrEqual(50);
+    expect(Math.min(...diagram.nodes.map((node) => node.left)) - diagram.group.right).toBeGreaterThanOrEqual(50);
 
     // Across the 1051px step the columns move, and every node is still where a line ends.
     await page.setViewportSize({ width: width < 1051 ? 1100 : 860, height: 1000 });

@@ -37,8 +37,8 @@ import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
-import TopicExtractionIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
-import TopicExtraction from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
+import TopicResultsIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
+import TopicResults from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
 import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
 import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
@@ -310,8 +310,7 @@ const topicConsensusStatementsRoute = createRoute({
   },
 });
 
-// Extraction's old addresses: a bookmark to the index means Extraction, which opens on Schema;
-// one to a paper's result still opens that result.
+// The old Extraction addresses: `topic-extraction` opens Schema, and `topic-extraction/$paperId` opens that paper's result.
 const topicExtractionIndexRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-extraction",
@@ -334,7 +333,7 @@ const topicResultsIndexRoute = createRoute({
   head: topicHead("Extraction"),
   component: function TopicResultsIndexRoute() {
     const { topicId } = topicResultsIndexRoute.useParams();
-    return <TopicExtractionIndex params={{ topicId }} />;
+    return <TopicResultsIndex params={{ topicId }} />;
   },
 });
 
@@ -344,7 +343,7 @@ const topicResultsRoute = createRoute({
   head: topicHead("Extraction"),
   component: function TopicResultsRoute() {
     const { topicId, paperId } = topicResultsRoute.useParams();
-    return <TopicExtraction params={{ topicId, paperId }} />;
+    return <TopicResults params={{ topicId, paperId }} />;
   },
 });
 
