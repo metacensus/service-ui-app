@@ -13,6 +13,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
+import { formatDateTime } from "@/lib/date";
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
@@ -32,6 +33,9 @@ export function selectRun(runs: Run[], runId?: string): Run | null {
     null,
   );
 }
+
+/** The run as its readers identify it, wherever it is named or picked: its name, then when it was recorded. */
+export const runLabel = (run: Run): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);
 
 const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
 
