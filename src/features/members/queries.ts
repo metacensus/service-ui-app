@@ -1,3 +1,4 @@
+import { taggedName } from "@/lib/accountTag";
 import { apiClient } from "@/lib/apiClient";
 import type { Member, PropSigned, UserRecord, VoteSigned } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
@@ -65,4 +66,4 @@ export const joinMembers = <M extends Member>(
   }));
 
 export const memberName = (member: TopicMember): string =>
-  member.user?.name || (member.userPending ? "Loading…" : member.id);
+  !member.user?.name && member.userPending ? "Loading…" : taggedName(member.user?.name ?? "", member.id);

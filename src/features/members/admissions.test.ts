@@ -47,6 +47,6 @@ describe("proposeAdmissionMutation", () => {
 
 describe("selfAdmission", () => {
   it("names the caller as the user to admit", () => {
-    expect(selfAdmission({ id: "u3", name: "Cy" })).toEqual({ userId: "u3", description: "Cy asks to join this topic." });
+    expect(selfAdmission({ id: "u3", name: "Cy" })).toEqual({ userId: "u3", description: "u3 · \u2068Cy\u2069 asks to join this topic." });
   });
 });
