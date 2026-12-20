@@ -5,8 +5,8 @@ import { frameName } from "../../model/schemaFrames";
 
 type FramePickerProps = {
   frames: FrameRead[];
-  /** The digest of the schema shown. */
-  selected: string;
+  /** The schema shown, one of `frames`. */
+  frame: FrameRead;
   onSelect: (sha256: string) => void;
   topicId: string;
 };
@@ -16,17 +16,15 @@ type FramePickerProps = {
  * schema is a quiet line, not a choice. The papers whose results name the
  * schema shown open beneath.
  */
-export function FramePicker({ frames, selected, onSelect, topicId }: FramePickerProps) {
+export function FramePicker({ frames, frame, onSelect, topicId }: FramePickerProps) {
   const { name } = useTopicPapers(topicId);
-  const frame = frames.find((entry) => entry.sha256 === selected);
-  if (!frame) return null;
   const papers = frame.paperIds.map((id) => ({ id, name: name(id) })).sort(byPaperName);
   return (
     <div className="mt-4 text-sm" data-testid="schema-frames">
       {frames.length > 1 ? (
         <SegmentedControl
           label="Schema"
-          value={selected}
+          value={frame.sha256}
           options={frames.map((entry) => ({ value: entry.sha256, label: `${frameName(entry)} · ${entry.paperIds.length}` }))}
           onChange={onSelect}
         />

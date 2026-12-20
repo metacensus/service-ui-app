@@ -34,8 +34,7 @@ export function selectRun(runs: Run[], runId?: string): Run | null {
   );
 }
 
-/** The run as its readers identify it, wherever it is named or picked: its name, then when it was recorded. */
-export const runLabel = (run: Run): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);
+export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);
 
 const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
 
@@ -48,12 +47,10 @@ export function pickerRuns(runs: Run[]): { named: Run[]; earlier: Run[] } {
   return { named: newest.filter((r) => !r.name.includes("/")), earlier: newest.filter((r) => r.name.includes("/")) };
 }
 
-/** The papers a run holds results for, once each, in the order it lists them. */
 export const resultsPapers = (summaries: ResultSummary[]): string[] => [...new Set(summaries.map((r) => r.paperId))];
 
 export type ResultsEntry = { paperId: string; name: string };
 
-/** Each paper with results, with the name the topic gives it. */
 export const resultsIndex = (paperIds: string[], name: (paperId: string) => string): ResultsEntry[] =>
   paperIds.map((paperId) => ({ paperId, name: name(paperId) }));
 

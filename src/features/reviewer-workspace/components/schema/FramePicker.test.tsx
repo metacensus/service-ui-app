@@ -9,16 +9,16 @@ import { FramePicker } from "./FramePicker";
 const frame = (version: string, sha256: string, paperIds: string[]): FrameRead => ({
   sha256,
   version,
-  summary: { sha256, version, field_count: 0, top_n: 10, fields: [] },
+  summary: { field_count: 0, top_n: 10, fields: [] },
   groups: [],
   forms: new Map(),
   paperIds,
 });
 
-const render = (frames: FrameRead[], selected: string) =>
+const render = (frames: FrameRead[], shown: FrameRead) =>
   renderToString(
     <QueryClientProvider client={new QueryClient()}>
-      <FramePicker frames={frames} selected={selected} topicId="t1" onSelect={() => undefined} />
+      <FramePicker frames={frames} frame={shown} topicId="t1" onSelect={() => undefined} />
     </QueryClientProvider>
   );
 
@@ -27,7 +27,7 @@ describe("FramePicker", () => {
   const b = frame("s002", "sha256:3f9a1c7e55", ["p2", "p3"]);
 
   it("offers each schema by label, digest and paper count, the shown one checked", () => {
-    const html = render([a, b], b.sha256);
+    const html = render([a, b], b);
     expect(html).toContain("s001 · 11fa67f9 · 1");
     expect(html).toContain("s002 · 3f9a1c7e · 2");
     expect(html.match(/type="radio"/g)).toHaveLength(2);
@@ -36,7 +36,7 @@ describe("FramePicker", () => {
   });
 
   it("shows a lone schema as a line, with no choice", () => {
-    const html = render([a], a.sha256);
+    const html = render([a], a);
     expect(html).toContain("s001 · 11fa67f9");
     expect(html).not.toContain('type="radio"');
     expect(html).toContain("1 paper");

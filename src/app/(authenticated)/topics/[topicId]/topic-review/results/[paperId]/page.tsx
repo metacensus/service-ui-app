@@ -9,7 +9,7 @@ import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 
-const TopicExtraction = ({
+const TopicResults = ({
   params: { topicId, paperId },
 }: {
   params: { topicId: string; paperId: string };
@@ -51,4 +51,4 @@ const TopicExtraction = ({
   );
 };
 
-export default TopicExtraction;
+export default TopicResults;

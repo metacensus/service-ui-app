@@ -1,5 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { runLabel } from "../src/features/extraction/runModel";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
@@ -46,7 +47,7 @@ const serve = async (page: Page, held?: Promise<void>, publicationOf = (id: stri
 test("the page names the run it reads, and when it was recorded", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/data");
-  await expect(page.getByText(/^Run: run-1, \w{3} \d+, 2026, \d+:\d\d [AP]M$/)).toBeVisible();
+  await expect(page.getByText(`Run: ${runLabel(run)}`, { exact: true })).toBeVisible();
 });
 
 test("choosing a category lists the papers whose findings hold it, and the chip counts them", async ({ page }) => {

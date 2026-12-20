@@ -34,8 +34,6 @@ describe("synthesis field set characterization", () => {
       "study_design",
     ];
     const summary: SchemaSummary = {
-      sha256: "sha256:aaaa",
-      version: "v006",
       field_count: names.length,
       top_n: 25,
       fields: names.map(field),

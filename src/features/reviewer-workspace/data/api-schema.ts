@@ -80,8 +80,6 @@ export type ApiSchemaSummary = {
   stray: Stray;
   /** Set with `frames`: the latest schema's summary. */
   summary: SchemaSummary | undefined;
-  /** Set with `frames`: the latest schema's groups. */
-  groups: SchemaGroup[] | undefined;
   /** Whether the run's vocabularies could not be read, so no label is listed. */
   vocabulariesFailed: boolean;
   read: number;
@@ -94,7 +92,6 @@ export type ApiSchemaSummary = {
 const NONE: Vocabulary[] = [];
 const NO_STRAY: Stray = { results: 0, rows: 0 };
 
-/** The run, once its list is read. */
 export function useRun(topicId: string, runId: string | null) {
   return useQuery({ ...runsQuery(topicId), enabled: runId !== null, select: (runs) => runs.find((r) => r.id === runId) }).data;
 }
@@ -129,7 +126,7 @@ export function useSchemaGroups(topicId: string, runId: string | null) {
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
   const id = runId ?? "";
-  const { run, vocabularies, groups, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
+  const { run, vocabularies, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
   const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
@@ -153,7 +150,6 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     frames: adopted?.frames,
     stray: adopted?.stray ?? NO_STRAY,
     summary: latest?.summary,
-    groups,
     vocabulariesFailed,
     read: loaded.length,
     failed,
@@ -215,7 +211,6 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
   return frame ? frameGroupsOf(frame, vocabularies) : [];
 }
 
-/** The groups of one frame, as `schemaGroupsOf` lays them out. */
 export function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup[] {
   const entities = frame.entities;
   const names = fieldNames(entities);
@@ -356,7 +351,6 @@ export function schemaFramesOf(
   };
 }
 
-/** One frame's summary, counted over `results`, which name its version. */
 export function frameSummaryOf(
   frame: RunFrame,
   results: Result[],
@@ -419,8 +413,6 @@ export function frameSummaryOf(
   );
 
   return {
-    sha256: frame.sha256,
-    version: frame.version,
     field_count: fields.length,
     top_n: TOP_N,
     fields,

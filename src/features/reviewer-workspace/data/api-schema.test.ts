@@ -140,7 +140,6 @@ const byName = (summary: ReturnType<typeof frameSummaryOf>) =>
 describe("frameSummaryOf", () => {
   it("reads the latest frame's fields, qualifying a name two entities share", () => {
     const summary = frameSummaryOf(latest, [], []);
-    expect([summary.version, summary.sha256]).toEqual(["s002", "sha256:b2"]);
     expect(summary.top_n).toBe(TOP_N);
     expect(summary.fields.map((f) => f.name)).toEqual(["arm.label", "colour", "size", "dose.label", "amount"]);
     expect(summary.field_count).toBe(5);
@@ -244,10 +243,6 @@ describe("schemaFramesOf", () => {
 
   it("keeps a frame for each schema the run adopted, by digest, in the order adopted", () => {
     expect(read.frames.map((f) => [f.sha256, f.version])).toEqual([
-      ["sha256:11fa67f9aa", "s001"],
-      ["sha256:3f9a1c7e55", "s002"],
-    ]);
-    expect(read.frames.map((f) => [f.summary.sha256, f.summary.version])).toEqual([
       ["sha256:11fa67f9aa", "s001"],
       ["sha256:3f9a1c7e55", "s002"],
     ]);
