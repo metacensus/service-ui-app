@@ -13,8 +13,23 @@ describe("accountTag", () => {
   it("keeps a short id whole", () => {
     expect(accountTag("u1")).toBe("u1");
   });
+});
 
-  it("names an account by its name and tag", () => {
-    expect(taggedName("Ada", "u1")).toBe("Ada · u1");
+describe("taggedName", () => {
+  it("puts the tag first, then the name isolated", () => {
+    expect(taggedName("Ada", "u1")).toBe("u1 · \u2068Ada\u2069");
+  });
+
+  it("is the bare tag when the name is empty", () => {
+    expect(taggedName("", "u1")).toBe("u1");
+  });
+
+  it("puts the real tag first whatever the name imitates or reverses", () => {
+    const id = "user:01936f2a-7b3c-7d4e-8f90-a1b2c3d4e5f6";
+    for (const name of ["Ada · 7a8b9c0d", "Ada\u202Efed4d3c"]) {
+      const tagged = taggedName(name, id);
+      expect(tagged.startsWith("c3d4e5f6 · \u2068")).toBe(true);
+      expect(tagged.endsWith(`${name}\u2069`)).toBe(true);
+    }
   });
 });

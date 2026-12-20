@@ -1,5 +1,6 @@
-/** A short tag no other account can copy: the last 8 characters of a user id, after any `kind:` prefix. A server-minted id is a UUIDv7, whose head is a timestamp accounts made close together share, so the tag is cut from its random tail. */
+/** A tag another account cannot choose: the last 8 characters of a user id, after any `kind:` prefix, which in a server-minted UUIDv7 are 32 of its random bits. */
 export const accountTag = (userId: string) => userId.slice(userId.indexOf(":") + 1).slice(-8);
 
-/** A display name, which anyone may choose, with the tag of the account that holds it. */
-export const taggedName = (name: string, userId: string) => `${name} · ${accountTag(userId)}`;
+/** An account's tag, then its self-chosen name isolated (U+2068 … U+2069) so nothing in it can come before the tag or reorder it; the bare tag where the name is empty. */
+export const taggedName = (name: string, userId: string) =>
+  name ? `${accountTag(userId)} · \u2068${name}\u2069` : accountTag(userId);

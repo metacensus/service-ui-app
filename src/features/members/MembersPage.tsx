@@ -68,11 +68,7 @@ function Admissions({ topicId }: { topicId: string }) {
   const isMember = standing === "member";
 
   const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
-  const nameOf = (userId: string | undefined) => {
-    if (!userId) return "";
-    const name = names.get(userId);
-    return name ? taggedName(name, userId) : userId;
-  };
+  const nameOf = (userId: string | undefined) => (userId ? taggedName(names.get(userId) ?? "", userId) : "");
   const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.content?.propId === admission.id);
   const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.content?.userId === self);
   const tally = (admission: Admission, position: Vote_Position) =>

@@ -49,7 +49,7 @@ test("a removed paper offers Put back only inside its own detail, which says who
 
   await page.getByRole("button", { name: /Synthetic study 2/ }).click();
   const detail = page.getByTestId("removed-detail");
-  await expect(detail).toContainText("Dana Ortiz removed it");
+  await expect(detail).toContainText("u2 · \u2068Dana Ortiz\u2069 removed it");
   await expect(detail).toContainText("A letter, not a study");
   expect((await axe(page).analyze()).violations).toEqual([]);
   await detail.getByRole("button", { name: "Put back" }).click();
@@ -255,7 +255,7 @@ test.describe("the chat", () => {
     served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Put p2 back.", cites: [], proposal: { baseRevision: 3, removed: [] } });
     await page.goto(CHAT);
     const putBack = page.getByRole("region", { name: "Papers to put back" });
-    await expect(putBack).toContainText("Dana Ortiz removed it");
+    await expect(putBack).toContainText("u2 · \u2068Dana Ortiz\u2069 removed it");
     await expect(putBack).toContainText("A letter, not a study");
   });
 

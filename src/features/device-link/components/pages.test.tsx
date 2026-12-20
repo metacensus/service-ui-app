@@ -68,14 +68,20 @@ describe(routes.app.approveDevice, () => {
     expect(html).toContain("This is my device");
   });
 
-  it("names the caller's account by its tag", async () => {
-    queryClient.setQueryData(["user-self"], { id: "user:01936f2a-7b3c-7d4e-8f90-a1b2c3d4e5f6", name: "Ada" });
-    queryClient.setQueryData(lookupQuery("BCDFGHJK").queryKey, pending);
+  it("names the caller's account by its tag, so two that share a name differ", async () => {
+    const approve = async (id: string) => {
+      queryClient.clear();
+      queryClient.setQueryData(["user-self"], { id, name: "Ada" });
+      queryClient.setQueryData(lookupQuery("BCDFGHJK").queryKey, pending);
+      return markup(`${routes.app.approveDevice}#BCDF-GHJK`);
+    };
+    const mine = await approve("user:01936f2a-7b3c-7d4e-8f90-a1b2c3d4e5f6");
+    const theirs = await approve("user:01936f2a-7b3d-7a11-9c02-5e6f7a8b9c0d");
 
-    const html = await markup(`${routes.app.approveDevice}#BCDF-GHJK`);
-
-    expect(html).toContain("Your account");
-    expect(html).toContain("Ada · c3d4e5f6");
+    expect(mine).toContain("Your account");
+    expect(mine).toContain("c3d4e5f6 · \u2068Ada\u2069");
+    expect(theirs).toContain("7a8b9c0d · \u2068Ada\u2069");
+    expect(mine).not.toBe(theirs);
   });
 
   it("says another account claimed a code it is refused", () => {
@@ -97,7 +103,7 @@ describe("the step that asks whether to join", () => {
     const theirs = ask("user:01936f2a-7b3d-7a11-9c02-5e6f7a8b9c0d");
 
     expect(mine).not.toBe(theirs);
-    expect(mine).toContain("Ada · c3d4e5f6");
-    expect(theirs).toContain("Ada · 7a8b9c0d");
+    expect(mine).toContain("c3d4e5f6 · \u2068Ada\u2069");
+    expect(theirs).toContain("7a8b9c0d · \u2068Ada\u2069");
   });
 });
