@@ -1,9 +1,12 @@
 import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { COUNT_TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
 import { axe, expect, test } from "./app";
+
+const COUNT_NAMES = namesOf(COUNT_TITLES);
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`] });
 
@@ -24,7 +27,7 @@ async function open(page: Page, options: Parameters<typeof computedCountsFixture
   return page.getByRole("region", { name: "Studies" });
 }
 
-const leaveOut = (studies: ReturnType<Page["getByRole"]>, paperId: string) => studies.getByRole("button", { name: `Leave out ${COUNT_TITLES[paperId]}` });
+const leaveOut = (studies: ReturnType<Page["getByRole"]>, paperId: string) => studies.getByRole("button", { name: `Leave out ${COUNT_NAMES[paperId]}` });
 
 test("a computed count leaves every study the spec holds out, whatever the filters keep, and the page says which count and what to change", async ({ page }) => {
   const studies = await open(page, {});
@@ -34,7 +37,7 @@ test("a computed count leaves every study the spec holds out, whatever the filte
   // p5's rows hold an outcome the filters drop; the worker still reads the study by its arm rows.
   for (const id of ["p1", "p2", "p5"]) await expect(leaveOut(studies, id)).toHaveCount(0);
   await expect(studies.getByText("The events count (n_events) is computed by a rule").first()).toBeVisible();
-  await expect(studies.getByRole("button", { name: `Put back ${COUNT_TITLES.p3}` })).toBeVisible();
+  await expect(studies.getByRole("button", { name: `Put back ${COUNT_NAMES.p3}` })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

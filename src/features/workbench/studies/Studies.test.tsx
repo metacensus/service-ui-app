@@ -6,6 +6,11 @@ import type { Fit } from "../your-data/model";
 import { NO_STUDY, studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
+vi.mock("@/features/papers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/papers")>()),
+  PaperLink: ({ paperId }: { paperId: string }) => <a>{TITLES[paperId] ?? paperId}</a>,
+}));
+
 const fixture = studiesFixture();
 const spec = fixture.specs.find((s) => s.id === SPEC)!;
 const results = new Map(fixture.results.map((r) => [r.paperId, r]));
@@ -17,6 +22,7 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   confirmation: undefined,
   rows: studyRows(spec.comparability, known, results),
   choices: 4,
+  topicId: "t1",
   name: (id) => TITLES[id] ?? id,
   run: fixture.runs[0],
   results,

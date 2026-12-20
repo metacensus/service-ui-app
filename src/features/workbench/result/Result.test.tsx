@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AnalysisNotPoolable_Reason, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { countedTo } from "./Headline";
@@ -10,6 +10,11 @@ import { usersQuery } from "@/features/members/queries";
 import type { SectionProps } from "../shell/section";
 import { shelfOf } from "../shelf/fixtures";
 import Result, { ResultView, type ResultViewProps } from "./Result";
+
+vi.mock("@/features/papers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/papers")>()),
+  PaperLink: ({ paperId }: { paperId: string }) => <a>{`Paper ${paperId}`}</a>,
+}));
 
 const fixture = new FixtureBuilder()
   .spec("s", { revision: 2 })
@@ -27,7 +32,7 @@ const revision = fixture.specs.at(-1)!;
 
 const markup = (over: Partial<ResultViewProps>) =>
   renderToStaticMarkup(
-    <ResultView analysis={complete} number={2} revision={revision} member="Ada" name={(id) => `Paper ${id}`} {...over} />,
+    <ResultView analysis={complete} number={2} revision={revision} member="Ada" topicId="t1" name={(id) => `Paper ${id}`} {...over} />,
   );
 
 const count = (html: string, text: string) => html.split(text).length - 1;

@@ -21,6 +21,7 @@ import { writeFailure } from "../spec/write";
 import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { PaperLink } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
@@ -90,6 +91,7 @@ export type StudiesViewProps = {
   rows: StudyRow[];
   /** Every agent choice inside the list: study rows, overlaps and variants. */
   choices: number;
+  topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
   results: ReadonlyMap<string, Result>;
@@ -223,7 +225,7 @@ export function StudiesView(view: StudiesViewProps) {
         >
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
-            {name(row.paperId)}
+            <PaperLink topicId={view.topicId} paperId={row.paperId} />
             {!row.proposed && touches(view.marks?.pending, row.paperId) && <AgentDot label="A proposal is pending" />}
           </span>
           <FitChips fit={row.state === "used" ? row.fit : undefined} />
@@ -513,6 +515,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       confirmation={confirmation}
       rows={rows}
       choices={agentChoices(rows, view.content.comparability)}
+      topicId={latest.topicId}
       name={data.name}
       run={data.run}
       results={data.results}

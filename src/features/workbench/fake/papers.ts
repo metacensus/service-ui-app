@@ -8,6 +8,16 @@ export type FakePaper = { id: string; title: string; lines?: readonly string[] }
 export const publicationOf = (paperId: string) => `pub-${paperId}`;
 export const fileOf = (paperId: string) => `file-${paperId}`;
 
+/** The name library-ui gives a paper the fakes publish in 2021 with no authors: the year, then the title's first three words. */
+export const nameOf = (title: string) => {
+  const words = title.trim().split(/\s+/);
+  return `2021\u00a0${words.slice(0, 3).join(" ")}${words.length > 3 ? "…" : ""}`;
+};
+
+/** `nameOf` for each of a fixture's paper titles. */
+export const namesOf = (titles: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(titles).map(([id, title]) => [id, nameOf(title)]));
+
 const escaped = (line: string) => line.replace(/[\\()]/g, (c) => `\\${c}`);
 
 /** A one-page PDF printing each of `lines` in Helvetica, its xref offsets

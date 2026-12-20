@@ -1,10 +1,13 @@
 import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { COUNT_TITLES, SPEC } from "../src/features/workbench/your-data/computedFixtures";
 import { ARMS_SPEC, countsFixture } from "../src/features/workbench/your-data/countsFixtures";
 import { axe, expect, settled, test } from "./app";
+
+const COUNT_NAMES = namesOf(COUNT_TITLES);
 
 test.use({
   signedIn: true,
@@ -55,7 +58,7 @@ test("a study whose rows lack a field is named, nothing is saved, and removing i
   await page.getByLabel("Total", { exact: true }).selectOption("n_other");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("1 study can't be read with these counts:");
-  await expect(alert).toContainText(`${COUNT_TITLES.p6}: the rows it compares have no n_other field. They hold n_events, n_total and cases.`);
+  await expect(alert).toContainText(`${COUNT_NAMES.p6}: the rows it compares have no n_other field. They hold n_events, n_total and cases.`);
   await expect(alert).toContainText("Choose fields these rows hold, or remove these studies from the spec. A study left out still counts. The agent can propose a removed study again. Counts stay n_events of n_total until you do.");
   await expect(page.getByRole("button", { name: "Save counts", exact: true })).toBeDisabled();
   await settled(page);
@@ -76,7 +79,7 @@ test("a study the spec leaves out is named too, since leaving it out does not sp
   await pick(page, "cases", "n_total");
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("4 studies can't be read with these counts:");
-  await expect(alert).toContainText(`${COUNT_TITLES.p3} (left out): the rows it compares have no cases field. They hold n_events, n_total and n_other.`);
+  await expect(alert).toContainText(`${COUNT_NAMES.p3} (left out): the rows it compares have no cases field. They hold n_events, n_total and n_other.`);
   await expect(page.getByRole("button", { name: "Remove 4 studies and save counts" })).toBeVisible();
   expect(revisions()).toHaveLength(before);
 });
@@ -87,7 +90,7 @@ test("No counts over studies that name a row for each group names them and saves
   await page.getByRole("button", { name: "No counts" }).click();
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("4 studies can't be read without counts:");
-  await expect(alert).toContainText(`${COUNT_TITLES.p1}: it names a row for each group, and without counts it names one row.`);
+  await expect(alert).toContainText(`${COUNT_NAMES.p1}: it names a row for each group, and without counts it names one row.`);
   await expect(alert).toContainText("Remove these studies from the spec, or ask the agent to choose their rows again. The agent can propose a removed study again. Counts stay n_events of n_total until you do.");
   await expect(page.getByRole("button", { name: "Remove 4 studies and clear counts" })).toBeVisible();
   await settled(page);

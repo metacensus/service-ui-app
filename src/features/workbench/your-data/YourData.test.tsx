@@ -17,7 +17,11 @@ import { dataOf, type RunData } from "./model";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
-// The papers, read for the studies' titles, are not read here.
+// The papers, read for the studies' names, are not read here.
+vi.mock("@/features/papers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/papers")>()),
+  PaperLink: ({ paperId }: { paperId: string }) => <a>{COUNT_TITLES[paperId] ?? paperId}</a>,
+}));
 vi.mock("@tanstack/react-query", async (importActual) => {
   const actual = await importActual<typeof import("@tanstack/react-query")>();
   return { ...actual, useQuery: ((options: { queryKey: readonly unknown[] }) => (options.queryKey[0] === "papers" ? { data: undefined } : actual.useQuery(options as never))) as typeof actual.useQuery };
@@ -196,7 +200,7 @@ describe("the counts picker", () => {
     return dataOf(withCounts.runs[0]!, "s001", withCounts.vocabularies, withCounts.results);
   };
   const render = (counts?: { events: string; total: string }) =>
-    renderToStaticMarkup(<CountsPicker data={counted()} counts={counts} comparability={undefined} name={(id) => id} onSave={() => Promise.resolve()} />);
+    renderToStaticMarkup(<CountsPicker data={counted()} counts={counts} comparability={undefined} topicId="t1" onSave={() => Promise.resolve()} />);
 
   it("preselects the frame's default while the selection has none, saved by Save counts", () => {
     const markup = render();
@@ -222,11 +226,11 @@ describe("the counts picker", () => {
     const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
     const studies = spec.comparability!.studies.map((study) => (study.paperId === "p6" ? { ...study, rowId: study.exposedRowId, exposedRowId: "", comparatorRowId: "" } : study));
     const markup = renderToStaticMarkup(
-      <CountsPicker data={run} counts={undefined} comparability={{ ...spec.comparability!, studies }} name={(id) => COUNT_TITLES[id] ?? id} onSave={() => Promise.resolve()} />,
+      <CountsPicker data={run} counts={undefined} comparability={{ ...spec.comparability!, studies }} topicId="t1" onSave={() => Promise.resolve()} />,
     );
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("1 study can&#x27;t be read with these counts:");
-    expect(markup).toContain("A cohort report: it names one row, and counts are read from two, one for each group.");
+    expect(markup).toContain("<a>A cohort report</a>: it names one row, and counts are read from two, one for each group.");
     expect(markup).toContain(
       "Remove these studies from the spec, or ask the agent to choose their rows again. The agent can propose a removed study again. Counts stay not set until you do.",
     );

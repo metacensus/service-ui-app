@@ -1,10 +1,13 @@
 import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
+
+const NAMES = namesOf(TITLES);
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -41,7 +44,7 @@ async function open(page: Page) {
   await expect(block).toBeVisible();
   await page.getByRole("heading", { level: 1 }).click();
   await page.mouse.move(1400, 880);
-  return { block, steps, studies, row: studies.getByRole("row").filter({ hasText: TITLES.p3! }) };
+  return { block, steps, studies, row: studies.getByRole("row").filter({ hasText: NAMES.p3! }) };
 }
 
 test("at rest, the step and the study a live proposal touches carry only the agent dot", async ({ page }) => {

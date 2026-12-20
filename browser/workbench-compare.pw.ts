@@ -2,8 +2,11 @@ import { apiPrefix as api, type Paper, type Publication } from "@metacensus/libr
 import type { Page } from "@playwright/test";
 import { SPEC, TITLES, compareFixture } from "../src/features/workbench/compare/fixtures";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { axe, expect, test } from "./app";
+
+const NAMES = namesOf(TITLES);
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -54,14 +57,14 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   await compare.click();
 
   const comparison = canvas.getByRole("region", { name: "Comparison" });
-  await expect(comparison.getByText("Result 2 against Result 1: Added the exclusion of A second report of one cohort; changed step s1.")).toBeVisible();
+  await expect(comparison.getByText(`Result 2 against Result 1: Added the exclusion of ${NAMES["paper-3"]}; changed step s1.`)).toBeVisible();
   await expect(comparison.getByText("Result 1 · Random effects (REML) · k = 3 · rev 1 · u1")).toBeVisible();
   await expect(comparison.getByText("Result 2 · Fixed effect · k = 2 · rev 2 · u1")).toBeVisible();
   const plots = comparison.getByRole("group", { name: /forest plot/ });
   await expect(plots).toHaveCount(2);
   // One scale and one row order: the same study sits at the same height in both, and the one Result 2 left out keeps its row.
   const [a, b] = [plots.nth(0), plots.nth(1)];
-  const at = (plot: typeof a) => plot.getByText(/Dose-limiting events/).first().boundingBox();
+  const at = (plot: typeof a) => plot.getByText(NAMES["paper-2"]!).first().boundingBox();
   expect((await at(a))?.y).toBe((await at(b))?.y);
   await expect(b.getByText(/\(left out\)/)).toBeVisible();
   await expect(comparison.getByRole("grid", { name: "Compared figures" }).locator("strong")).toHaveText(["2", "Fixed effect"]);
@@ -102,7 +105,7 @@ test("All results opens a drawer with a row per result, ticked to compare as the
   const table = drawer.getByRole("grid", { name: "All results" });
   await expect(table.getByRole("row")).toHaveCount(4);
   const row = (name: string) => table.getByRole("row").filter({ has: page.getByRole("rowheader", { name, exact: true }) });
-  await expect(row("2")).toContainText("Added the exclusion of A second report of one cohort; changed step s1.");
+  await expect(row("2")).toContainText(`Added the exclusion of ${NAMES["paper-3"]}; changed step s1.`);
   await expect(row("3")).toContainText("Not poolable");
   expect((await axe(page).analyze()).violations).toEqual([]);
 

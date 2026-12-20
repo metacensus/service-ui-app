@@ -1,6 +1,7 @@
 import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { FixtureBuilder, LEFT_OUT_PLAN, TWO_ESTIMATES_PLAN } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { axe, expect, settled, test } from "./app";
@@ -11,6 +12,7 @@ test.use({ signedIn: true, viewport: { width: 1440, height: 1000 } });
 const shots = process.env.WORKBENCH_SHOTS;
 
 const TITLES = { "paper-1": "Trial A", "paper-2": "Trial B", "paper-3": "Trial C", "paper-4": "Trial D" };
+const NAMES = namesOf(TITLES);
 
 const paper = (id: string, title: string): Paper => ({
   id,
@@ -83,7 +85,7 @@ test("a shelf tab of two estimates names no model, and puts +1 more on a line of
 
 test("a result that left a study out of one estimate says which estimate, and names no study the other left out", async ({ page }) => {
   const { result } = await open(page, "sy", LEFT_OUT_PLAN, (b) => b.analysis("a1", "sy", "LeftOutOfOne"));
-  await expect(result.getByText("Left out of Fixed effect · step s5: Trial C. The agent declined to pool.", { exact: true })).toBeVisible();
+  await expect(result.getByText(`Left out of Fixed effect · step s5: ${NAMES["paper-3"]}. The agent declined to pool.`, { exact: true })).toBeVisible();
   await expect(result.getByText("Left out of Random effects")).toHaveCount(0);
 });
 

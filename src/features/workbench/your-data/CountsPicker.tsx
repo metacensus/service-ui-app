@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { AnalysisComparability, AnalysisCounts } from "@metacensus/library-api";
 import { Field, Label, Notice, Select } from "@metacensus/library-ui";
+import { PaperLink } from "@/features/papers";
 import { countsMisfits, type MisfitReason } from "../spec/counts";
 import { plural, type RunData } from "./model";
 
@@ -30,13 +31,13 @@ export const CountsPicker = ({
   data,
   counts,
   comparability,
-  name,
+  topicId,
   onSave,
 }: {
   data: RunData;
   counts: AnalysisCounts | undefined;
   comparability: AnalysisComparability | undefined;
-  name: (paperId: string) => string;
+  topicId: string;
   onSave: (counts: AnalysisCounts | undefined, removed: string[]) => Promise<void>;
 }) => {
   const [saved, setSaved] = useState(counts);
@@ -108,7 +109,7 @@ export const CountsPicker = ({
           <ul className="list-disc pl-4">
             {misfits.map((misfit) => (
               <li key={misfit.paperId}>
-                {name(misfit.paperId)}
+                <PaperLink topicId={topicId} paperId={misfit.paperId} />
                 {misfit.leftOut && " (left out)"}: {reasonText(misfit.reason)}
               </li>
             ))}

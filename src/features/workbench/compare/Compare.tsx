@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Button, DataTable, type DataTableColumn } from "@metacensus/library-ui";
-import { papersQuery } from "@/features/papers/data/papers";
+import { useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { ForestPlot } from "../result/ForestPlot";
@@ -96,16 +95,15 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
 const Compare = ({ topicId, shelf }: { topicId: string; shelf: ShelfState }) => {
   const analyses = shelf.comparing ?? [];
   const revision = useRevisions(topicId, analyses);
-  const papers = useQuery(papersQuery(topicId));
+  const { name } = useTopicPapers(topicId);
   const users = useUsers();
-  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
   const sides: Side[] = analyses.map((analysis) => ({
     analysis,
     number: shelf.analyses.indexOf(analysis) + 1,
     revision: revision(analysis),
     member: memberLabel(users, analysis.userId).label,
   }));
-  return <CompareView sides={sides} name={(paperId) => titles.get(paperId) ?? paperId} onClose={() => shelf.compare(false)} />;
+  return <CompareView sides={sides} name={name} onClose={() => shelf.compare(false)} />;
 };
 
 export default Compare;

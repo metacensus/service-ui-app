@@ -15,6 +15,11 @@ const setup = (options?: Setup) => {
   return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
 };
 
+vi.mock("@/features/papers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/papers")>()),
+  PaperLink: ({ paperId }: { paperId: string }) => <a>{COUNT_TITLES[paperId] ?? paperId}</a>,
+}));
+
 describe("the rows a selection with counts reads", () => {
   it("keeps a row when the outcome and either arm keep it, though the arms share a field", () => {
     const { data, reading, selection } = setup({ mode: "stated" });
@@ -163,6 +168,7 @@ describe("the studies list under a computed count", () => {
         confirmation={undefined}
         rows={studyRows(spec.comparability, known, results, undefined, checked.refused)}
         choices={0}
+        topicId="t1"
         name={(id) => COUNT_TITLES[id] ?? id}
         run={fixture.runs[0]}
         results={results}

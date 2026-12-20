@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
-import { servePapers } from "../src/features/workbench/fake/papers";
+import { namesOf, servePapers } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { PAPERS, PASSAGE, TABLE, sourcedFixture } from "../src/features/workbench/sources/fixtures";
 import { SPEC, TITLES } from "../src/features/workbench/studies/fixtures";
@@ -8,7 +8,8 @@ import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const STUDY = `${TITLES.p1}, Odds ratio`;
+const NAMES = namesOf(TITLES);
+const STUDY = `${NAMES.p1}, Odds ratio`;
 const ESTIMATE = "1.80 (95% CI 1.10 to 2.90)";
 const WHERE = `Table ${TABLE.ref}, ${TABLE.at}`;
 
@@ -45,7 +46,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   const estimate = result.getByRole("button", { name: "1.80 (1.10 to 2.90)" });
   await estimate.click();
   const popover = page.getByRole("dialog");
-  await expect(popover.getByText(`Odds ratio · ${TITLES.p1}`)).toBeVisible();
+  await expect(popover.getByText(`Odds ratio · ${NAMES.p1}`)).toBeVisible();
   await expect(popover.getByText(ESTIMATE)).toBeVisible();
   await expect(popover.getByText("Rebuilt by step s0 from the row's effect size")).toBeVisible();
   await expect(popover.getByText(PASSAGE)).toBeVisible();
@@ -57,12 +58,12 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await popover.getByRole("button", { name: "Open passage" }).click();
-  const focus = page.getByRole("dialog", { name: `${TITLES.p1} › ${WHERE}` });
+  const focus = page.getByRole("dialog", { name: `${NAMES.p1} › ${WHERE}` });
   await expect(focus).toBeVisible();
   await expect(estimate).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Rebuilt by step s0")).toHaveCount(0);
-  const crumbs = focus.getByRole("heading", { name: `${TITLES.p1} › ${WHERE}` });
-  await expect(crumbs.getByRole("button", { name: TITLES.p1 })).toBeVisible();
+  const crumbs = focus.getByRole("heading", { name: `${NAMES.p1} › ${WHERE}` });
+  await expect(crumbs.getByRole("button", { name: NAMES.p1! })).toBeVisible();
   await expect(crumbs.getByText(WHERE)).toBeVisible();
   await expect(focus.getByRole("img", { name: `${WHERE}: ${PASSAGE}` })).toBeVisible();
   const box = (await focus.boundingBox())!;
@@ -79,18 +80,18 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
 
   await canvas.getByRole("button", { name: "Show studies" }).click();
   await canvas.getByRole("button", { name: "1.8 (95% CI 1.1–2.9)" }).click();
-  await expect(page.getByRole("dialog").getByText(`effect size · ${TITLES.p1}`)).toBeVisible();
+  await expect(page.getByRole("dialog").getByText(`effect size · ${NAMES.p1}`)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await canvas.getByRole("button", { name: `Expand ${TITLES.p1}` }).click();
-  const quote = canvas.getByRole("region", { name: `Data drawn from ${TITLES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
+  await canvas.getByRole("button", { name: `Expand ${NAMES.p1}` }).click();
+  const quote = canvas.getByRole("region", { name: `Data drawn from ${NAMES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
   await quote.click();
   const popover = page.getByRole("dialog");
   await expect(popover.getByText("Printed in the paper")).toBeVisible();
   await popover.getByRole("button", { name: "Explain this" }).click();
 
   await expect(popover).toHaveCount(0);
-  const sourced = canvas.locator(`[data-wb-element="${TITLES.p1}, effect size"][data-wb-pulse]`);
+  const sourced = canvas.locator(`[data-wb-element="${NAMES.p1}, effect size"][data-wb-pulse]`);
   await expect(sourced).toHaveCount(1);
   expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(1);
   await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();

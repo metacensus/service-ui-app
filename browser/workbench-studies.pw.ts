@@ -1,9 +1,12 @@
 import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
+import { namesOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC, TITLES, studiesFixture, uncountedFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
+
+const NAMES = namesOf(TITLES);
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`, `${api}/topic/t1/run/run-gone/result`] });
 
@@ -43,27 +46,27 @@ test("the list counts what the revision keeps and draws a row per study, flaggin
 test("a row expands in place to its candidate rows, the values as printed and the quote they rest on", async ({ page }) => {
   const { studies } = await open(page);
 
-  await studies.getByRole("button", { name: `Expand ${TITLES.p1}` }).click();
-  const band = studies.getByRole("region", { name: `Data drawn from ${TITLES.p1}` });
+  await studies.getByRole("button", { name: `Expand ${NAMES.p1}` }).click();
+  const band = studies.getByRole("region", { name: `Data drawn from ${NAMES.p1}` });
   await expect(band.getByText("Not used: Another row stands for its study")).toBeVisible();
   await expect(band.getByText("Printed in the paper").first()).toBeVisible();
   await expect(band.getByText("The odds ratio was 1.8", { exact: false })).toBeVisible();
   const table = (await studies.getByRole("grid", { name: "Studies" }).boundingBox())!;
   expect((await band.boundingBox())!.width).toBeGreaterThan(table.width - 60);
 
-  await studies.getByRole("button", { name: `Collapse ${TITLES.p1}` }).click();
+  await studies.getByRole("button", { name: `Collapse ${NAMES.p1}` }).click();
   await expect(band).toHaveCount(0);
 });
 
 test("Leave out writes an exclusion as a new revision, and Put back removes it", async ({ page }) => {
   const { fake, studies } = await open(page);
 
-  await studies.getByRole("button", { name: `Leave out ${TITLES.p5}` }).click();
-  await expect(studies.getByRole("button", { name: `Put back ${TITLES.p5}` })).toBeVisible();
+  await studies.getByRole("button", { name: `Leave out ${NAMES.p5}` }).click();
+  await expect(studies.getByRole("button", { name: `Put back ${NAMES.p5}` })).toBeVisible();
   expect(fake.state().specs.filter((s) => s.id === SPEC).at(-1)?.comparability?.exclusions.map((e) => e.paperId)).toEqual(["p3", "p5"]);
 
-  await studies.getByRole("button", { name: `Put back ${TITLES.p5}` }).click();
-  await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p5}` })).toBeVisible();
+  await studies.getByRole("button", { name: `Put back ${NAMES.p5}` }).click();
+  await expect(studies.getByRole("button", { name: `Leave out ${NAMES.p5}` })).toBeVisible();
   expect(fake.state().specs.filter((s) => s.id === SPEC).at(-1)?.comparability?.exclusions.map((e) => e.paperId)).toEqual(["p3"]);
 });
 
@@ -75,7 +78,7 @@ test("confirming folds the list to one line of names that reopens it", async ({ 
 
   await expect(studies.getByText("confirmed · rev 1")).toBeVisible();
   await expect(studies.getByRole("grid", { name: "Studies" })).toHaveCount(0);
-  await expect(studies.getByText(`${TITLES.p1}, ${TITLES.p2}, ${TITLES.p5}`)).toBeVisible();
+  await expect(studies.getByText(`${NAMES.p1}, ${NAMES.p2}, ${NAMES.p5}`)).toBeVisible();
 
   await studies.getByRole("button", { name: "Show studies" }).click();
   await expect(studies.getByRole("grid", { name: "Studies" })).toBeVisible();
@@ -106,22 +109,22 @@ test.describe("a revision the server serves uncounted", () => {
     await expect(table.getByText("In the spec", { exact: true })).toHaveCount(3);
     await expect(table.getByText("Left out", { exact: true })).toHaveCount(1);
     await expect(table.getByText("Used", { exact: true })).toHaveCount(0);
-    await expect(table.getByText(TITLES.p5!)).toBeVisible();
+    await expect(table.getByText(NAMES.p5!)).toBeVisible();
     await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
-    await expect(studies.getByRole("button", { name: `Put back ${TITLES.p3}` })).toBeVisible();
-    await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p1}` })).toBeVisible();
+    await expect(studies.getByRole("button", { name: `Put back ${NAMES.p3}` })).toBeVisible();
+    await expect(studies.getByRole("button", { name: `Leave out ${NAMES.p1}` })).toBeVisible();
   });
 
   test("Leave out writes an exclusion and Put back removes one already written", async ({ page }) => {
     const { fake, studies } = await open(page, { fixture: uncountedFixture(), uncounted: true });
     const excluded = () => fake.state().specs.filter((s) => s.id === SPEC).at(-1)?.comparability?.exclusions.map((e) => e.paperId);
 
-    await studies.getByRole("button", { name: `Put back ${TITLES.p3}` }).click();
-    await expect(studies.getByRole("button", { name: `Leave out ${TITLES.p3}` })).toBeVisible();
+    await studies.getByRole("button", { name: `Put back ${NAMES.p3}` }).click();
+    await expect(studies.getByRole("button", { name: `Leave out ${NAMES.p3}` })).toBeVisible();
     expect(excluded()).toEqual([]);
 
-    await studies.getByRole("button", { name: `Leave out ${TITLES.p5}` }).click();
-    await expect(studies.getByRole("button", { name: `Put back ${TITLES.p5}` })).toBeVisible();
+    await studies.getByRole("button", { name: `Leave out ${NAMES.p5}` }).click();
+    await expect(studies.getByRole("button", { name: `Put back ${NAMES.p5}` })).toBeVisible();
     expect(excluded()).toEqual(["p5"]);
     await expect(studies.getByText(KEPT)).toBeVisible();
   });
