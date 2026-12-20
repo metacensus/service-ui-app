@@ -1,4 +1,4 @@
-.PHONY: help deps browsers typecheck test build test-browser e2e check
+.PHONY: help deps browsers typecheck test build test-browser test-image e2e check
 .DEFAULT_GOAL := help
 
 help: ## — list the targets
@@ -23,6 +23,9 @@ build: ## — compile to dist
 
 test-browser: build ## — the browser specs, against the build, in the light and dark Chromium projects, and Firefox and WebKit for the passkey spec
 	npm run -s test:browser
+
+test-image: ## — run the image SERVICE_IMAGE and probe what it serves
+	scripts/test-image.sh $(SERVICE_IMAGE)
 
 e2e: ## — Chromium against the standard API and Postgres (requires Docker)
 	npm run e2e
