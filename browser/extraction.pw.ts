@@ -32,7 +32,7 @@ const publication: Publication = {
   journal: "Journal of Sleep",
   published: "2021 Mar 4",
   abstract: "Sleep helps memory.",
-  authors: [],
+  authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -54,7 +54,7 @@ const stubPaper = async (page: Page) => {
   await page.route(`**${api}/publication/*/file`, (route) => route.fulfill(json({ items: [] })));
 };
 
-test("the extraction page shows the publication's title and says run results are not available yet", async ({
+test("the extraction page names the paper and says run results are not available yet", async ({
   page,
 }) => {
   await stubPaper(page);
@@ -63,7 +63,7 @@ test("the extraction page shows the publication's title and says run results are
   );
   await page.goto("/topics/t1/topic-review/results/p1");
   await expect(
-    page.getByRole("heading", { name: "Sleep and memory" }),
+    page.getByRole("heading", { name: /2021\sSmith/ }),
   ).toBeVisible();
   await expect(page.getByText("Run results are not available yet.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -154,7 +154,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   ];
   const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
   const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
-  const second: Publication = { ...publication, id: "pub2", title: `Dreams and recall: ${"a title longer than any viewport ".repeat(12)}` };
+  const second: Publication = { ...publication, id: "pub2", published: "2020 Jan 1", authors: [{ family: "Jones", given: "Bo", literal: "", orcid: "" }], title: `Dreams and recall: ${"a title longer than any viewport ".repeat(12)}` };
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
   await page.route(`**${api}/topic/t1/run/*/result*`, (route) => {
     const url = new URL(route.request().url());
@@ -191,38 +191,38 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   await page.goto("/topics/t1/topic-review/schema");
   await page.getByRole("link", { name: "Results" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results$/);
-  await expect(page.getByRole("link", { name: "Dreams and recall" })).toBeVisible();
-  await expect(page.getByText("Search papers by title.")).toBeVisible();
-  await expect(page.getByRole("searchbox", { name: "Search papers by title" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /2020\sJones/ })).toBeVisible();
+  await expect(page.getByText("Search papers by name.")).toBeVisible();
+  await expect(page.getByRole("searchbox", { name: "Search papers by name" })).toBeVisible();
   // One column leaves the Columns menu nothing to choose.
   await expect(page.getByRole("button", { name: "Columns" })).toHaveCount(0);
   // The flow nav's steps fade to their new state, and axe reads a colour mid-fade.
   await page.waitForFunction(() => document.getAnimations().length === 0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  const titles = page.getByRole("grid", { name: "Papers with results" }).getByRole("link");
-  await expect(titles).toHaveText(["Sleep and memory", /^Dreams and recall/]);
-  await page.getByRole("columnheader", { name: "Title" }).click();
-  await expect(titles).toHaveText([/^Dreams and recall/, "Sleep and memory"]);
+  const names = page.getByRole("grid", { name: "Papers with results" }).getByRole("link");
+  await expect(names).toHaveText([/2021\sSmith/, /2020\sJones/]);
+  await page.getByRole("columnheader", { name: "Paper" }).click();
+  await expect(names).toHaveText([/2020\sJones/, /2021\sSmith/]);
   await expect(page).toHaveURL(/\?sort=ascending$/);
 
   // A paper's Previous and Next follow the order the index shows.
-  await page.getByRole("link", { name: "Dreams and recall" }).click();
-  await expect(page.getByRole("heading", { name: "Dreams and recall", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Next: Sleep and memory" })).toBeVisible();
+  await page.getByRole("link", { name: /2020\sJones/ }).click();
+  await expect(page.getByRole("heading", { name: /2020\sJones/, level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Next: 2021\sSmith/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Previous/ })).toHaveCount(0);
   await page.getByRole("link", { name: "All papers with results" }).click();
   await expect(page).toHaveURL(/\?sort=ascending$/);
-  await page.getByRole("columnheader", { name: "Title" }).click();
-  await expect(titles).toHaveText(["Sleep and memory", /^Dreams and recall/]);
+  await page.getByRole("columnheader", { name: "Paper" }).click();
+  await expect(names).toHaveText([/2021\sSmith/, /2020\sJones/]);
   await expect(page).toHaveURL(/\?sort=descending$/);
 
-  await page.getByRole("link", { name: "Dreams and recall" }).click();
-  await expect(page.getByRole("heading", { name: "Dreams and recall", level: 1 })).toBeVisible();
+  await page.getByRole("link", { name: /2020\sJones/ }).click();
+  await expect(page.getByRole("heading", { name: /2020\sJones/, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: "Previous: Sleep and memory" }).click();
-  await expect(page.getByRole("heading", { name: "Sleep and memory", level: 1 })).toBeVisible();
-  const next = page.getByRole("link", { name: "Next: Dreams and recall" });
+  await page.getByRole("link", { name: /^Previous: 2021\sSmith/ }).click();
+  await expect(page.getByRole("heading", { name: /2021\sSmith/, level: 1 })).toBeVisible();
+  const next = page.getByRole("link", { name: /^Next: 2020\sJones/ });
   await expect(next).toBeVisible();
   const box = (await next.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
@@ -235,11 +235,11 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
 
   await page.getByLabel("Run", { exact: true }).selectOption("r1");
   await expect(page).toHaveURL(/\?run=r1&sort=descending$/);
-  await expect(page.getByRole("link", { name: "Next: Dreams and recall" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Next: 2020\sJones/ })).toHaveCount(0);
   await page.getByRole("link", { name: "All papers with results" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\?run=r1&sort=descending$/);
-  await expect(page.getByRole("link", { name: "Dreams and recall" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Sleep and memory" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /2020\sJones/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /2021\sSmith/ })).toBeVisible();
 });
 
 test("Extraction's section nav has no Results tab for a topic without runs", async ({ page }) => {

@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
 import ActionItems from "./ActionItems";
 
+vi.mock("@/features/papers", async (importOriginal) => (await import("../queryFixtures")).paperNamesStub(await importOriginal<object>()));
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 
 const statement: PropSigned = {
@@ -103,6 +104,7 @@ describe("ActionItems", () => {
     expect(html).toContain("Dose matters");
     expect(html).toContain("Screen papers (1)");
     expect(html).toContain('href="/topics/t1/topic-papers/p1"');
-    expect(html).toContain("Title and abstract: A trial of creatine");
+    expect(html).toContain("Title and abstract:");
+    expect(html).toContain("Name of p1");
   });
 });

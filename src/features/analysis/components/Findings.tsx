@@ -2,6 +2,7 @@ import "@/features/pdf-reader";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Notice, SourceRef } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import { useState } from "react";
+import { PaperLink } from "@/features/papers";
 import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { formatDateTime } from "@/lib/date";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
@@ -33,7 +34,7 @@ function PaperRows({ paper }: { paper: FoundPaper }) {
   );
 }
 
-function PaperFindings({ paper }: { paper: FoundPaper }) {
+function PaperFindings({ topicId, paper }: { topicId: string; paper: FoundPaper }) {
   const [open, setOpen] = useState(false);
   const rows = paper.result?.rows.length ?? 0;
   const heading = `found-${paper.paperId}`;
@@ -41,7 +42,7 @@ function PaperFindings({ paper }: { paper: FoundPaper }) {
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-3">
       <h4 id={heading} className="font-semibold">
-        {paper.title}
+        <PaperLink topicId={topicId} paperId={paper.paperId} />
       </h4>
       {paper.unread ? (
         <p className="text-sm text-muted-foreground">{UNREAD[paper.unread]}</p>
@@ -90,7 +91,7 @@ export default function Findings({ topicId }: { topicId: string }) {
           Paper by paper
         </h3>
         {data.papers.map((paper) => (
-          <PaperFindings key={paper.paperId} paper={paper} />
+          <PaperFindings key={paper.paperId} topicId={topicId} paper={paper} />
         ))}
       </section>
     </div>

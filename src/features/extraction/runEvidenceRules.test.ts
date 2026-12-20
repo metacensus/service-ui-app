@@ -23,7 +23,7 @@ const result: Result = {
 };
 
 describe("runEvidence's cells", () => {
-  const { links } = runEvidence({ paperId: "p", title: "A trial", result });
+  const { links } = runEvidence({ paperId: "p", title: "A trial", name: "2021 Trial", result });
 
   it("link to the passages of their rules as to their own, each place once", () => {
     expect(links.filter((l) => l.subject === cellSubject("f1", "n")).map((l) => l.place)).toEqual(["e1", "e2"]);

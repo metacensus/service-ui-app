@@ -5,7 +5,7 @@ import { apiClient, is4xx } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
-import { papersQuery } from "@/features/papers";
+import { papersQuery, useTopicPapers } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
@@ -107,12 +107,13 @@ export function useResultsPapers(topicId: string) {
   return afterRun(run, papers, []);
 }
 
-/** The papers with results, titled; pending until both the results and the topic's papers are read. */
+/** The papers with results, named; pending until both the results and the topic's papers are read. */
 export function useResultsIndex(topicId: string) {
   const ids = useResultsPapers(topicId);
   const papers = useQuery(papersQuery(topicId));
+  const { name } = useTopicPapers(topicId);
   return {
-    data: ids.data && papers.data && resultsIndex(ids.data, papers.data),
+    data: ids.data && papers.data && resultsIndex(ids.data, name),
     error: ids.error ?? papers.error,
     isPending: ids.isPending || papers.isPending,
     refetch: () => {

@@ -101,8 +101,8 @@ describe("TopicDashboard", () => {
   });
 
   it("reads the papers and their screening into the action items and the papers count, a vote moving no paper on", () => {
-    expect(html).toContain("Title and abstract: A trial of creatine");
-    expect(html).not.toContain("Title and abstract: A review of doses");
+    expect(html).toMatch(/Title and abstract: .*n\.d\.\sA trial of/);
+    expect(html).not.toContain("A review of");
     expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
     expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>2</);
     expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
@@ -110,7 +110,7 @@ describe("TopicDashboard", () => {
 
   it("asks for review of the latest run's unjudged items, leading to the review workspace", () => {
     expect(html).toContain("Review data extractions");
-    expect(html).toContain("A cohort of sleepers: 3 of 4 items unjudged");
+    expect(html).toMatch(/3 of 4 items unjudged in .*n\.d\.\sA cohort of/);
     expect(html).toContain('href="/topics/t1/topic-review"');
   });
 

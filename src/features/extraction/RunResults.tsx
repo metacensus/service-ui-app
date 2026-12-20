@@ -12,7 +12,7 @@ import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import type { ResultRow, ReviewItem } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
-import { papersQuery } from "@/features/papers";
+import { papersQuery, useTopicPapers } from "@/features/papers";
 import {
   cellSubject,
   itemSubject,
@@ -28,6 +28,8 @@ type RunResultsProps = {
   paperId: string;
   paperTitle: string;
 };
+
+type RunResultsViewProps = Pick<RunResultsProps, "paperId" | "paperTitle"> & { paperName: string };
 
 function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
   return (
@@ -87,9 +89,10 @@ export function RunResultsView({
   data,
   paperId,
   paperTitle,
+  paperName,
   pdf,
-}: { data: RunResultsData; pdf?: PdfSource } & Pick<RunResultsProps, "paperId" | "paperTitle">) {
-  const evidence = runEvidence({ paperId, title: paperTitle, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
+}: { data: RunResultsData; pdf?: PdfSource } & RunResultsViewProps) {
+  const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
   const rows = data.result?.rows ?? [];
   return (
     <div className="flex flex-col gap-6">
@@ -118,6 +121,7 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useRunResults(topicId, paperId);
   // The files are read once the run's results are, and not for a topic without a run.
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
+  const { name } = useTopicPapers(topicId);
   const pdf = usePaperPdf({
     publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
     publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
@@ -137,5 +141,5 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
     );
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
   if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
-  return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} pdf={pdf} />;
+  return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} />;
 }

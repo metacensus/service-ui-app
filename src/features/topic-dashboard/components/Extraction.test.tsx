@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Extraction as ExtractionRead } from "../data/reads";
 import Extraction, { ExtractionHeatmap } from "./Extraction";
 
+vi.mock("@/features/papers", async (importOriginal) => (await import("../queryFixtures")).paperNamesStub(await importOriginal<object>()));
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 
 const none = { judged: 0, total: 0 };
@@ -80,12 +81,12 @@ describe("Extraction", () => {
 
 describe("ExtractionHeatmap", () => {
   it("draws one cell per paper per item kind", () => {
-    const html = renderToStaticMarkup(<ExtractionHeatmap summary={summary} />);
+    const html = renderToStaticMarkup(<ExtractionHeatmap summary={summary} name={(id) => `Name of ${id}`} />);
     expect(html).toContain("1 of 2 papers fully judged");
     expect(html.match(/class="h-4 /g)).toHaveLength(6);
-    expect(html).toContain('title="paper-a · alpha: 2 of 2 selected items judged" class="h-4 bg-emerald-600"');
-    expect(html).toContain('title="paper-b · alpha: 0 of 3 selected items judged" class="h-4 bg-gray-200"');
-    expect(html).toContain('title="paper-a · beta: nothing to review" class="h-4 bg-white"');
+    expect(html).toContain('title="Name of paper-a · alpha: 2 of 2 selected items judged" class="h-4 bg-emerald-600"');
+    expect(html).toContain('title="Name of paper-b · alpha: 0 of 3 selected items judged" class="h-4 bg-gray-200"');
+    expect(html).toContain('title="Name of paper-a · beta: nothing to review" class="h-4 bg-white"');
     expect(html).toContain("alpha 2/5");
     expect(html).toContain("gamma 1/1");
   });

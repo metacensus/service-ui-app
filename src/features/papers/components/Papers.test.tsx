@@ -1,5 +1,5 @@
 import { Identifier_Scheme, Prop_Type, type Publication, Vote_Position } from "@metacensus/library-api";
-import { ToastProvider } from "@metacensus/library-ui";
+import { PaperNames, ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,10 +12,8 @@ const { listPapers, looked } = vi.hoisted(() => ({
 vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listPapers } } }));
 vi.mock("@/hooks/useTopics", () => ({ useTopic: () => ({ data: { name: "Sleep" } }) }));
 vi.mock("@/components/forms/CreateProtocol/BulkImportPapers", () => ({ BulkImportPapers: () => null }));
-vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
-  Link: ({ children, className }: { children: ReactNode; className?: string }) => <a className={className}>{children}</a>,
-}));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@/lib/routerLink", () => ({ useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }) }));
 // A server render runs no submit, so a lookup's answer is set on the mutation's result.
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
@@ -33,12 +31,13 @@ import { memberListQuery } from "@/features/members/queries";
 import { topicVotesQuery } from "@/hooks/useProps";
 import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
+import { publicationsOf } from "../model/names";
 import { paperScreeningQuery, screeningQuery } from "../data/screening";
 import { AddPaperForm } from "./AddPaper";
 import { Papers } from "./Papers";
 import { Screening } from "./Screening";
 
-const publication = (id: string, title: string): Publication => ({
+const publication = (id: string, title: string, family = "Smith"): Publication => ({
   id,
   identifiers: [
     { scheme: Identifier_Scheme.Doi, value: `10.1/${id}` },
@@ -48,7 +47,7 @@ const publication = (id: string, title: string): Publication => ({
   journal: "J Sleep",
   published: "2021 Mar 4",
   abstract: "What the trial found.",
-  authors: [{ family: "Smith", given: "Jane", literal: "", orcid: "" }],
+  authors: [{ family, given: "Jane", literal: "", orcid: "" }],
 });
 
 /** The caller, u1, signed in, and a member of t1 or not. */
@@ -60,7 +59,9 @@ const signedIn = (queryClient: QueryClient, member: boolean) => {
 const render = (queryClient: QueryClient, node: ReactNode) =>
   renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>{node}</ToastProvider>
+      <PaperNames papers={publicationsOf(queryClient.getQueryData(papersQuery("t1").queryKey) ?? [])}>
+        <ToastProvider>{node}</ToastProvider>
+      </PaperNames>
     </QueryClientProvider>
   );
 
@@ -91,7 +92,7 @@ describe("the papers list", () => {
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
-    expect(markup).toContain("Cannabis and sleep");
+    expect(markup).toContain("2021\u00a0Smith");
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
     expect(markup).toContain("Search papers.");
@@ -102,9 +103,9 @@ describe("the papers list", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
-      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Voted on") },
-      { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", publication: publication("b2", "Proposed") },
-      { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", publication: publication("b3", "Not proposed") },
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Voted on", "Voted") },
+      { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", publication: publication("b2", "Proposed", "Proposed") },
+      { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", publication: publication("b3", "Not proposed", "Idle") },
     ]);
     const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
       ({ id, authorId: "u1", recorded, content: { topicId: "t1", type, description: "", subject: { paperId } } });
@@ -127,11 +128,11 @@ describe("the papers list", () => {
       .split("<tbody")[1]
       .split("<tr")
       .slice(1);
-    const row = (title: string) => rows.find((tr) => tr.includes(`>${title}<`));
+    const row = (family: string) => rows.find((tr) => tr.includes(`2021\u00a0${family}`));
 
-    expect(row("Voted on")).toContain(">Full text proposed · 2 for · 1 against<");
+    expect(row("Voted")).toContain(">Full text proposed · 2 for · 1 against<");
     expect(row("Proposed")).toContain(">Title and abstract proposed · no votes<");
-    expect(row("Not proposed")).toContain(">No screening proposed<");
+    expect(row("Idle")).toContain(">No screening proposed<");
   });
 
   it.each([
@@ -146,7 +147,7 @@ describe("the papers list", () => {
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
-    for (const control of [">Import from PubMed<", ">Add paper<", 'aria-label="Screen Cannabis and sleep"'])
+    for (const control of [">Import from PubMed<", ">Add paper<", 'aria-label="Screen 2021\u00a0Smith"'])
       expect(markup.includes(control)).toBe(member);
   });
 
@@ -211,14 +212,15 @@ describe("screening", () => {
     expect(markup).not.toContain(">Propose<");
   });
 
-  it("says when the paper is not screened yet, and offers the form in its title's words", () => {
+  it("says when the paper is not screened yet, and offers the form in its name's words", () => {
     const queryClient = new QueryClient();
+    queryClient.setQueryData(papersQuery("t1").queryKey, [paper]);
     queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, []);
 
     const markup = render(queryClient, <Screening topicId="t1" paper={paper} />);
 
     expect(markup).toContain("Not screened yet");
-    expect(markup).toContain("&quot;Cannabis and sleep&quot; meets the topic&#x27;s criteria on its title and abstract.");
+    expect(markup).toContain("2021\u00a0Smith meets the topic&#x27;s criteria on its title and abstract.");
     expect(markup).toContain(">Propose<");
   });
 });

@@ -47,21 +47,19 @@ export function pickerRuns(runs: Run[]): { named: Run[]; earlier: Run[] } {
 /** The papers a run holds results for, once each, in the order it lists them. */
 export const resultsPapers = (summaries: ResultSummary[]): string[] => [...new Set(summaries.map((r) => r.paperId))];
 
-export type ResultsEntry = { paperId: string; title: string };
+export type ResultsEntry = { paperId: string; name: string };
 
-/** Each paper with results, titled by its publication; a paper the topic no longer lists keeps its id. */
-export function resultsIndex(paperIds: string[], papers: { id: string; publication: { title: string } }[]): ResultsEntry[] {
-  const titles = new Map(papers.map((p) => [p.id, p.publication.title]));
-  return paperIds.map((paperId) => ({ paperId, title: titles.get(paperId) ?? paperId }));
-}
+/** Each paper with results, with the name the topic gives it. */
+export const resultsIndex = (paperIds: string[], name: (paperId: string) => string): ResultsEntry[] =>
+  paperIds.map((paperId) => ({ paperId, name: name(paperId) }));
 
-const titleOrder = new Intl.Collator(undefined, { numeric: true });
+const nameOrder = new Intl.Collator(undefined, { numeric: true });
 
-/** The entries in the order the index's Title column shows them, which is `DataTable`'s: its numeric collator, so the two must agree; the run's own order when no sort is chosen. */
+/** The entries in the order the index's Paper column shows them, which is `DataTable`'s: its numeric collator, so the two must agree; the run's own order when no sort is chosen. */
 export function sortedEntries(entries: ResultsEntry[], sort: "ascending" | "descending" | undefined): ResultsEntry[] {
   if (!sort) return entries;
   const sign = sort === "descending" ? -1 : 1;
-  return [...entries].sort((a, b) => sign * titleOrder.compare(a.title, b.title));
+  return [...entries].sort((a, b) => sign * nameOrder.compare(a.name, b.name));
 }
 
 export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[], paperId: string): RunResultsData {
@@ -100,14 +98,17 @@ export const itemSubject = (key: string) => `item:${key}`;
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {
   paperId: string;
+  /** The paper's full title, which the PDF source carries. */
   title: string;
+  /** The paper's name on every page, which cites it. */
+  name: string;
   result: Result | null | undefined;
   items?: readonly ReviewItem[];
   pdf?: PdfSource;
 };
 
 /** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. The source is keyed by the PDF's digest, or the paper's id without one. */
-export function runEvidence({ paperId, title, result, items = [], pdf }: EvidenceOf): Evidence {
+export function runEvidence({ paperId, title, name, result, items = [], pdf }: EvidenceOf): Evidence {
   const sha256 = pdf?.sha256 || paperId;
   const places: Place[] = (result?.evidence ?? []).map((e) => ({
     id: e.key,
@@ -125,7 +126,7 @@ export function runEvidence({ paperId, title, result, items = [], pdf }: Evidenc
   }));
   const known = new Set(places.map((p) => p.id));
   const evidence: Evidence = {
-    sources: [{ sha256, title, cite: title, pdf }],
+    sources: [{ sha256, title, cite: name, pdf }],
     places,
     subjects: [],
     links: [],

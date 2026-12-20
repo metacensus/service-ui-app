@@ -6,12 +6,12 @@ export const SCREENINGS = [
   {
     type: Prop_Type.PaperScreen,
     label: "Title and abstract",
-    motion: (title: string) => `"${title}" meets the topic's criteria on its title and abstract.`,
+    motion: (name: string) => `${name} meets the topic's criteria on its title and abstract.`,
   },
   {
     type: Prop_Type.PaperEligible,
     label: "Full text",
-    motion: (title: string) => `"${title}" meets the topic's eligibility criteria on its full text.`,
+    motion: (name: string) => `${name} meets the topic's eligibility criteria on its full text.`,
   },
 ] as const;
 

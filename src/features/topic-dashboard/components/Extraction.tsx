@@ -1,4 +1,5 @@
 import { heatCellTone, type ExtractionSummary, type HeatCellTone, type Progress } from "../model";
+import { useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import { cn } from "@/lib/utils";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
@@ -28,7 +29,7 @@ const cellTitle = (label: string, kind: string, p: Progress) =>
 
 const none: Progress = { judged: 0, total: 0 };
 
-export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) => (
+export const ExtractionHeatmap = ({ summary, name }: { summary: ExtractionSummary; name: (paperId: string) => string }) => (
   <div className="flex flex-col gap-2">
     <div
       role="img"
@@ -50,7 +51,7 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
             {summary.papers.map((paper) => (
               <div
                 key={paper.paperId}
-                title={cellTitle(paper.paperId, kind, paper.byKind[kind] ?? none)}
+                title={cellTitle(name(paper.paperId), kind, paper.byKind[kind] ?? none)}
                 className={cn("h-4", TONE_CLASSES[heatCellTone(paper.byKind[kind] ?? none)])}
               />
             ))}
@@ -70,7 +71,7 @@ export const ExtractionHeatmap = ({ summary }: { summary: ExtractionSummary }) =
   </div>
 );
 
-const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead) => {
+const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead, name: (paperId: string) => string) => {
   if (isPending) return <LoadingState label="Loading the extraction" />;
   if (isError || (hasRun && !summary))
     return <ErrorState onRetry={() => void refetch()}>Could not load the extraction for this topic.</ErrorState>;
@@ -92,7 +93,7 @@ const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead) 
             {fmt(summary.overall.total)} selected items judged
           </span>
         </div>
-        <ExtractionHeatmap summary={summary} />
+        <ExtractionHeatmap summary={summary} name={name} />
       </div>
     </div>
   );
@@ -101,6 +102,7 @@ const body = ({ hasRun, summary, isPending, isError, refetch }: ExtractionRead) 
 /** The topic's extraction run: its size, and how far review has come. */
 const Extraction = ({ topicId, extraction }: { topicId: string; extraction: ExtractionRead }) => {
   const routerLink = useRouterLink();
+  const { name } = useTopicPapers(topicId);
   const base = `/topics/${topicId}/topic-review`;
   const review = routerLink(base);
   const explore = routerLink(`${base}/data`);
@@ -122,7 +124,7 @@ const Extraction = ({ topicId, extraction }: { topicId: string; extraction: Extr
         )
       }
     >
-      {body(extraction)}
+      {body(extraction, name)}
     </Card>
   );
 };

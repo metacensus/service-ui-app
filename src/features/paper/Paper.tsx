@@ -6,7 +6,7 @@ import {
   LoadingState,
   PageHeader,
 } from "@metacensus/library-ui";
-import { identifiersLine } from "@/features/papers";
+import { identifiersLine, useTopicPapers } from "@/features/papers";
 import { useQuery } from "@tanstack/react-query";
 import { paperQuery } from "./queries";
 import { Versions } from "./Versions";
@@ -16,6 +16,7 @@ const name = ({ literal, given, family }: Author) =>
 
 export default function Paper({ topicId, paperId }: { topicId: string; paperId: string }) {
   const { data, error, isPending, refetch } = useQuery(paperQuery(topicId, paperId));
+  const { name: paperName } = useTopicPapers(topicId);
 
   if (isPending) return <LoadingState label="Loading the paper" />;
   const publication = data?.publication;
@@ -29,6 +30,7 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
   const { title, journal, published, identifiers, abstract, authors } = publication;
   const items = [
     { label: "Authors", value: authors.map(name).filter(Boolean).join(", ") },
+    { label: "Journal", value: journal },
     { label: "Identifiers", value: identifiersLine(identifiers) },
     { label: "Published", value: published },
   ].filter((item) => item.value);
@@ -36,8 +38,8 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
   return (
     <div className="my-6 flex flex-col gap-6">
       <PageHeader
-        title={title}
-        description={[journal, published].filter(Boolean).join(" · ") || undefined}
+        title={paperName(paperId)}
+        description={title}
       />
       {items.length > 0 && <DescriptionList items={items} />}
       {abstract && <p>{abstract}</p>}

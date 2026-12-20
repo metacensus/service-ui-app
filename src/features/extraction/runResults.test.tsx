@@ -11,7 +11,7 @@ import runJson from "./testdata/Run.json";
 const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
 vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
+vi.mock("@/features/papers", () => ({ papersQuery: () => ({}), useTopicPapers: () => ({ name: (id: string) => `Name of ${id}` }) }));
 vi.mock("@/features/paper/files", () => ({ filesQuery: () => ({}), fileSource: vi.fn() }));
 
 import { RunResults, RunResultsView } from "./RunResults";
@@ -38,7 +38,7 @@ const sets = [reviewSetJson, runWideJson] as ReviewSet[];
 const ready = (id = paperId) => runResultsData(run, id === paperId ? result : null, sets, id);
 
 const evidenceOf = (data: RunResultsData, title = "A trial") =>
-  runEvidence({ paperId, title, result: data.result, items: [...data.paperItems, ...data.runWideItems] });
+  runEvidence({ paperId, title, name: "2021 Trial", result: data.result, items: [...data.paperItems, ...data.runWideItems] });
 
 describe("runResultsData", () => {
   it("holds the paper's result, and the chosen items of the paper's set and of the run-wide set", () => {
@@ -93,10 +93,10 @@ describe("resultsPapers", () => {
 });
 
 describe("resultsIndex", () => {
-  it("titles each paper by its publication, and keeps the id of a paper the topic no longer lists", () => {
-    expect(resultsIndex(["p1", "p2"], [{ id: "p1", publication: { title: "A trial" } }])).toEqual([
-      { paperId: "p1", title: "A trial" },
-      { paperId: "p2", title: "p2" },
+  it("names each paper with the topic's name for it", () => {
+    expect(resultsIndex(["p1", "p2"], (id) => `Name of ${id}`)).toEqual([
+      { paperId: "p1", name: "Name of p1" },
+      { paperId: "p2", name: "Name of p2" },
     ]);
   });
 });
@@ -126,10 +126,10 @@ describe("runEvidence", () => {
 
   it("keys the source by the PDF's digest and carries the PDF, or keys it by the paper's id without one", () => {
     const pdf = { url: "/file", sha256: "abc" };
-    const withPdf = runEvidence({ paperId, title: "A trial", result, pdf });
-    expect(withPdf.sources).toEqual([{ sha256: "abc", title: "A trial", cite: "A trial", pdf }]);
+    const withPdf = runEvidence({ paperId, title: "A trial", name: "2021 Trial", result, pdf });
+    expect(withPdf.sources).toEqual([{ sha256: "abc", title: "A trial", cite: "2021 Trial", pdf }]);
     expect(new Set(withPdf.places.map((p) => p.source))).toEqual(new Set(["abc"]));
-    expect(runEvidence({ paperId, title: "A trial", result }).sources[0].sha256).toBe(paperId);
+    expect(runEvidence({ paperId, title: "A trial", name: "2021 Trial", result }).sources[0].sha256).toBe(paperId);
   });
 });
 
@@ -145,7 +145,7 @@ describe("valueText", () => {
 
 describe("RunResultsView", () => {
   it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" />);
+    const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />);
     expect(markup).toContain(result.rows[0].entity);
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
@@ -153,7 +153,7 @@ describe("RunResultsView", () => {
   });
 
   it("says the paper has no rows when the run has no result for it", () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={ready("other")} paperId="other" paperTitle="B" />);
+    const markup = renderToStaticMarkup(<RunResultsView data={ready("other")} paperId="other" paperTitle="B" paperName="2021 Other" />);
     expect(markup).toContain("No rows for this paper");
   });
 });

@@ -61,7 +61,7 @@ test("the walk's PDF pane opens the publication's first file, with the session's
   const fetched = page.waitForRequest(`**${api}/publication/pub1/file/f1`);
   await page.goto(walk);
 
-  await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+  await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByText("This paper’s PDF is not served yet.")).toHaveCount(0);
@@ -72,7 +72,7 @@ test("the walk's PDF pane says the PDF is not served while the publication lists
   await answerWalk(page, []);
   await page.goto(walk);
 
-  await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+  await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
   await expect(page.getByText("This paper’s PDF is not served yet.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -85,7 +85,7 @@ test.describe("when the publication's file list fails", () => {
     await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill({ status: 403, body: "forbidden" }));
     await page.goto(walk);
 
-    await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+    await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
     await expect(page.getByText("The paper’s files could not be loaded.")).toBeVisible();
     await expect(page.getByText("This paper’s PDF is not served yet.")).toHaveCount(0);
   });

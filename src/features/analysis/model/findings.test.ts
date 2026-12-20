@@ -106,20 +106,20 @@ describe("effects", () => {
 
   it("draws agreed effects and says why each other paper or row is left out", () => {
     const papers: Parameters<typeof effects>[0] = [
-      { paperId: "p1", title: "Alpha", result: result("p1", [row("a", [["or", [number("1.4")]], ["ci", [range("1.1", "1.8")]]])]) },
-      { paperId: "p2", title: "Beta", result: result("p2", [row("b", [["n", [number("40")]]], "study")]) },
-      { paperId: "p3", title: "Gamma", result: undefined },
+      { paperId: "p1", name: "Alpha", result: result("p1", [row("a", [["or", [number("1.4")]], ["ci", [range("1.1", "1.8")]]])]) },
+      { paperId: "p2", name: "Beta", result: result("p2", [row("b", [["n", [number("40")]]], "study")]) },
+      { paperId: "p3", name: "Gamma", result: undefined },
       {
         paperId: "p4",
-        title: "Delta",
+        name: "Delta",
         result: result("p4", [
           row("d1", [["or", [number("0.9")]]]),
           row("d2", [["or", [number("0.7")]], ["ci", [range("0.5", "0.9")]]]),
         ]),
       },
-      { paperId: "p5", title: "Epsilon", result: undefined, unread: "failed" },
-      { paperId: "p6", title: "Zeta", result: undefined, unread: "unreadable" },
-      { paperId: "p7", title: "Eta", result: result("p7", [row("e", [["or", [number("2")]], ["ci", [range("1", "3")]]])]) },
+      { paperId: "p5", name: "Epsilon", result: undefined, unread: "failed" },
+      { paperId: "p6", name: "Zeta", result: undefined, unread: "unreadable" },
+      { paperId: "p7", name: "Eta", result: result("p7", [row("e", [["or", [number("2")]], ["ci", [range("1", "3")]]])]) },
     ];
     const agreed = agreement(
       [set("", [item("c", "conflict", ["d2", "or"])]), set("p7", [item("v", "value", ["e", "ci"])])],
@@ -143,7 +143,7 @@ describe("effects", () => {
     const papers = [
       {
         paperId: "p1",
-        title: "Alpha",
+        name: "Alpha",
         result: result("p1", [
           row("a1", [["arm", [{ kind: Value_Kind.Text, text: "low dose" } as Value]], ["or", [number("1.2")]]]),
           row("a2", [["arm", [{ kind: Value_Kind.Text, text: "high dose" } as Value]], ["or", [number("1.6")]]]),
