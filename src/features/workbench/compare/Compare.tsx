@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, DataTable, type DataTableColumn } from "@metacensus/library-ui";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
+import { memberLabel } from "../memberLabel";
 import { ForestPlot } from "../result/ForestPlot";
 import { Headline } from "../result/Headline";
 import { MEASURES, formatNumber } from "../result/model";
@@ -102,7 +103,7 @@ const Compare = ({ topicId, shelf }: { topicId: string; shelf: ShelfState }) => 
     analysis,
     number: shelf.analyses.indexOf(analysis) + 1,
     revision: revision(analysis),
-    member: users.data?.find((user) => user.id === analysis.userId)?.name || analysis.userId,
+    member: memberLabel(users.data, analysis.userId).label,
   }));
   return <CompareView sides={sides} name={(paperId) => titles.get(paperId) ?? paperId} onClose={() => shelf.compare(false)} />;
 };

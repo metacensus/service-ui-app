@@ -9,7 +9,7 @@ import {
 } from "@metacensus/library-api";
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { axe, expect, holdDevice, registerPasskey, signUp, test } from "./app";
+import { axe, expect, holdDevice, registerPasskey, signUp, tagged, test } from "./app";
 import { pdfSaying } from "./pdf";
 
 test.use({
@@ -185,7 +185,7 @@ test("the paper page lists its versions, and opens a file in the reader with the
   await expect(original.getByText("arXiv 2101.00001v2")).toBeVisible();
   await expect(original.getByText("No file of this version yet.")).toBeVisible();
 
-  await ofRecord.getByRole("button", { name: "Smith 2021.pdf · u1 · \u2068Test User\u2069 · Jan 2, 2026, 12:00 AM" }).click();
+  await ofRecord.getByRole("button", { name: `Smith 2021.pdf · ${tagged("u1", "Test User")} · Jan 2, 2026, 12:00 AM` }).click();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "Find in this paper" })).toBeVisible();
@@ -238,7 +238,7 @@ test("a caller who is not a member is offered no upload", async ({ page }) => {
   await answerPaper(page);
   await page.goto("/topics/t1/topic-papers/p1");
 
-  await expect(card(page, "Version of record").getByRole("button", { name: "Smith 2021.pdf · u1 · \u2068Test User\u2069 · Jan 2, 2026, 12:00 AM" })).toBeVisible();
+  await expect(card(page, "Version of record").getByRole("button", { name: `Smith 2021.pdf · ${tagged("u1", "Test User")} · Jan 2, 2026, 12:00 AM` })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Upload a file" })).toHaveCount(0);
 });
 
@@ -293,7 +293,7 @@ test.describe("uploading", () => {
     await form.getByRole("button", { name: "Upload" }).click();
 
     await expect(
-      card(page, "Accepted manuscript").getByRole("button", { name: "sleep.pdf · u1 · \u2068Test User\u2069 · Jan 5, 2026, 12:00 AM" })
+      card(page, "Accepted manuscript").getByRole("button", { name: `sleep.pdf · ${tagged("u1", "Test User")} · Jan 5, 2026, 12:00 AM` })
     ).toBeVisible();
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);

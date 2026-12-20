@@ -15,6 +15,9 @@ export const json = (body: unknown) => ({
   body: JSON.stringify(body),
 });
 
+/** An account as every screen names it: its tag, then its name isolated. */
+export const tagged = (id: string, name: string) => `${id} · \u2068${name}\u2069`;
+
 /** The time every record of a spec's doubles was recorded. */
 export const recorded = "2026-01-01T00:00:00Z";
 

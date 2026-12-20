@@ -14,7 +14,7 @@ import {
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { signed, signer } from "../src/features/protection/fixtures";
-import { axe, expect, settled, test } from "./app";
+import { axe, expect, settled, tagged, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -123,7 +123,7 @@ test("a question and a proposed admission show the key beside who made them", as
   await page.goto("/topics/t1/topic-contributors");
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
-  await expect(admission.getByRole("gridcell", { name: "u2 · \u2068Grace Hopper\u2069 Protected: signed by u2 · \u2068Grace Hopper\u2069" })).toBeVisible();
+  await expect(admission.getByRole("gridcell", { name: `${tagged("u2", "Grace Hopper")} Protected: signed by ${tagged("u2", "Grace Hopper")}` })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

@@ -9,7 +9,6 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { proposeAdmissionMutation, type NewAdmission } from "./admissions";
 
-/** A person's tagged name. */
 export const optionLabel = (user: UserRecord) => taggedName(user.name, user.id);
 
 type ProposeAdmissionDialogProps = {

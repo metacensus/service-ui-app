@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
+import { memberLabel } from "../memberLabel";
 import { findingsOf, notPoolableOnly, valueParts } from "../result/model";
 import { isRunning } from "../run/query";
 import { Section, type SectionProps } from "../shell/section";
@@ -185,7 +186,7 @@ const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) =
         rows={historyRows(
           numbered,
           (paperId) => titles.get(paperId) ?? paperId,
-          (userId) => users.data?.find((user) => user.id === userId)?.name || userId,
+          (userId) => memberLabel(users.data, userId),
           formatDateTime,
         )}
         comparable={new Set(shelf.analyses.filter(comparable).map((a) => a.id))}

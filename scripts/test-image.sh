@@ -15,35 +15,51 @@ fail() {
 	exit 1
 }
 
-status() {
-	curl -s -o /dev/null -w '%{http_code}' "$base$1" || true
+get() {
+	curl -s -D - "$base$1" || true
+}
+
+code() {
+	printf '%s' "$1" | sed -n '1s/^HTTP[^ ]* \([0-9]*\).*/\1/p'
+}
+
+header() {
+	printf '%s' "$1" | grep -qi "^$2.\{0,1\}\$"
 }
 
 i=0
-until [ "$(status /)" = 200 ]; do
+root=$(get /)
+until [ "$(code "$root")" = 200 ]; do
 	i=$((i + 1))
-	[ "$i" -lt 30 ] || fail "/ never returned 200 (last: $(status /))"
+	[ "$i" -lt 30 ] || fail "/ never returned 200 (last: $(code "$root"))"
 	sleep 1
+	root=$(get /)
 done
 echo "ok   / is served"
 
-[ "$(status /topics/abc)" = 200 ] || fail "the deep link /topics/abc did not return 200"
-curl -s "$base/topics/abc" | grep -q '<div id="root"></div>' || fail "/topics/abc is not the app shell"
+deep=$(get /topics/abc)
+[ "$(code "$deep")" = 200 ] || fail "the deep link /topics/abc did not return 200"
+printf '%s' "$deep" | grep -q '<div id="root"></div>' || fail "/topics/abc is not the app shell"
 echo "ok   /topics/abc is the app shell"
 
-[ "$(status /assets/does-not-exist.js)" = 404 ] || fail "a missing asset did not 404"
+missing=$(get /assets/does-not-exist.js)
+[ "$(code "$missing")" = 404 ] || fail "a missing asset did not 404"
 echo "ok   a missing asset is a 404"
 
 pdfjs=$(jq -r '.packages["node_modules/pdfjs-dist"].version' package-lock.json)
-worker=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/assets/pdfjs-$pdfjs/pdf.worker.min.mjs" || true)
-echo "$worker" | grep -q '^200 .*javascript' || fail "pdf.js's worker is not served as JavaScript ($worker)"
+worker=$(get "/assets/pdfjs-$pdfjs/pdf.worker.min.mjs")
+[ "$(code "$worker")" = 200 ] && printf '%s' "$worker" | grep -qi '^Content-Type:.*javascript' || fail "pdf.js's worker is not served as JavaScript"
 echo "ok   pdf.js's worker is JavaScript"
 
-asset=$(curl -s "$base/" | grep -o '/assets/[^"]*\.js' | head -n 1)
-[ -n "$asset" ] || fail "/ links no hashed asset"
-for path in / /topics/abc "$asset" /assets/does-not-exist.js; do
-	got=$(curl -s -o /dev/null -D - "$base$path" || true)
-	printf '%s' "$got" | grep -qi "^Content-Security-Policy: frame-ancestors 'none'.\{0,1\}$" || fail "$path does not send Content-Security-Policy: frame-ancestors 'none'"
-	printf '%s' "$got" | grep -qi '^X-Frame-Options: DENY.\{0,1\}$' || fail "$path does not send X-Frame-Options: DENY"
-	echo "ok   $path refuses to be framed"
-done
+path=$(printf '%s' "$root" | grep -o '/assets/[^"]*\.js' | head -n 1)
+[ -n "$path" ] || fail "/ links no hashed asset"
+asset=$(get "$path")
+unframed() {
+	header "$2" "Content-Security-Policy: frame-ancestors 'none'" || fail "$1 does not send Content-Security-Policy: frame-ancestors 'none'"
+	header "$2" 'X-Frame-Options: DENY' || fail "$1 does not send X-Frame-Options: DENY"
+	echo "ok   $1 refuses to be framed"
+}
+unframed / "$root"
+unframed /topics/abc "$deep"
+unframed "$path" "$asset"
+unframed /assets/does-not-exist.js "$missing"

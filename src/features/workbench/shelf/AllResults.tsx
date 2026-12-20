@@ -19,7 +19,7 @@ const COLUMNS: DataTableColumn<HistoryRow>[] = [
   { key: "headline", header: "Headline" },
   { key: "k", header: "k" },
   { key: "iSquared", header: "I²" },
-  { key: "by", header: "By" },
+  { key: "by", header: "By", value: (row) => row.byName, render: (row) => row.by },
   { key: "when", header: "When" },
 ];
 

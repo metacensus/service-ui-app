@@ -2,7 +2,7 @@ import { apiPrefix as api, type UserList } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake, type FakeOptions } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { axe, expect, test } from "./app";
+import { axe, expect, tagged, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
@@ -38,8 +38,8 @@ test("the entry page is one 640px column, with the caller's past explorations fi
   const list = page.getByRole("list").filter({ has: page.getByRole("link", { name: "One study only" }) });
   await expect(list.getByRole("link")).toHaveText(["One study only", "Does the variant raise toxicity?"]);
   await expect(list.getByRole("link", { name: "One study only" })).toHaveAttribute("href", "/topics/t1/topic-workbench/as3");
-  await expect(page.getByText("PLUGS2 run 1 · Python · 1 result · Test User")).toBeVisible();
-  await expect(page.getByText("PLUGS2 run 1 · Not run yet · No results · Test User")).toBeVisible();
+  await expect(page.getByText(`PLUGS2 run 1 · Python · 1 result · ${tagged("u1", "Test User")}`)).toBeVisible();
+  await expect(page.getByText(`PLUGS2 run 1 · Not run yet · No results · ${tagged("u1", "Test User")}`)).toBeVisible();
 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -62,7 +62,7 @@ test("Everyone's adds the other members' explorations, named by their owner", as
   await expect(page.getByRole("link", { name: "Risk by dose" })).toHaveCount(0);
   await page.getByRole("radio", { name: "Everyone's" }).check({ force: true });
   await expect(page.getByRole("link", { name: "Risk by dose" })).toHaveAttribute("href", "/topics/t1/topic-workbench/as2");
-  await expect(page.getByText("PLUGS2 run 1 · Python · 1 result · Bo Chen")).toBeVisible();
+  await expect(page.getByText(`PLUGS2 run 1 · Python · 1 result · ${tagged("u2", "Bo Chen")}`)).toBeVisible();
   await page.getByRole("radio", { name: "Yours" }).check({ force: true });
   await expect(page.getByRole("link", { name: "Risk by dose" })).toHaveCount(0);
 });

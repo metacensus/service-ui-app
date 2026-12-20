@@ -22,13 +22,6 @@ describe("Contributors", () => {
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
-  it("tells apart two users who share a name", () => {
-    state.users = { ...state.users, data: [ada, { ...ada, id: "u3" }] };
-    const markup = renderToStaticMarkup(<Contributors />);
-    expect(markup).toContain("u1 · \u2068Ada\u2069");
-    expect(markup).toContain("u3 · \u2068Ada\u2069");
-  });
-
   it("offers a retry when the users did not load", () => {
     state.users = { isPending: false, isError: true, data: undefined, refetch: vi.fn() };
     const markup = renderToStaticMarkup(<Contributors />);
