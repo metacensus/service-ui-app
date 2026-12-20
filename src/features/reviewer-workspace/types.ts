@@ -261,7 +261,10 @@ export interface SchemaField {
 }
 
 export interface SchemaSummary {
-  schema_version: string;
+  /** The schema's digest, which identifies it. */
+  sha256: string;
+  /** The schema's label inside its run. */
+  version: string;
   field_count: number;
   top_n: number;
   fields: SchemaField[];

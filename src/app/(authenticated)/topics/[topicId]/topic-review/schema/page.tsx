@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
+import { FramePicker } from "@/features/reviewer-workspace/components/schema/FramePicker";
 import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
 import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
+import { strayLine } from "@/features/reviewer-workspace/model/schemaFrames";
 import { buildSchemaExplorerModel } from "@/features/reviewer-workspace/model/schemaView";
 
 interface Props {
@@ -20,12 +22,14 @@ const TopicReviewSchema = ({ params }: Props) => {
   const schema = useApiSchemaSummary(topicId, runId);
 
   const manifest = manifestQuery.data;
-  const summary = schema.summary;
+  const [picked, setPicked] = useState<string | null>(null);
+  const frame = schema.frames?.find((entry) => entry.sha256 === picked) ?? schema.frames?.at(-1);
 
   const model = useMemo(() => {
-    if (!manifest || !summary) return null;
-    return buildSchemaExplorerModel(summary, manifest);
-  }, [manifest, summary]);
+    if (!manifest || !frame) return null;
+    return buildSchemaExplorerModel(frame.summary, manifest, frame.paperIds.length);
+  }, [manifest, frame]);
+  const stray = strayLine(schema.stray);
 
   const isLoading = manifestQuery.isLoading || schema.isLoading;
   const hasError = (manifestQuery.isError && !manifestQuery.data) || schema.isError;
@@ -54,11 +58,22 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {manifest && model && schema.groups && (
+      {stray && (
+        <p className="mt-6 text-sm font-medium text-foreground" role="status">
+          {stray}
+        </p>
+      )}
+
+      {frame && schema.frames && (
+        <FramePicker frames={schema.frames} selected={frame.sha256} topicId={topicId} onSelect={setPicked} />
+      )}
+
+      {manifest && model && frame && (
         <SchemaDiagram
           counting={counting}
-          forms={schema.forms}
-          groups={schema.groups}
+          forms={frame.forms}
+          groups={frame.groups}
+          key={frame.sha256}
           model={model}
           runId={runId}
           topicId={topicId}
