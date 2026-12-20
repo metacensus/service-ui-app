@@ -65,7 +65,7 @@ const TopicReviewSchema = ({ params }: Props) => {
       )}
 
       {frame && schema.frames && (
-        <FramePicker frames={schema.frames} selected={frame.sha256} topicId={topicId} onSelect={setPicked} />
+        <FramePicker frames={schema.frames} frame={frame} topicId={topicId} onSelect={setPicked} />
       )}
 
       {manifest && model && frame && (

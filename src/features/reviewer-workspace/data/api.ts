@@ -88,10 +88,12 @@ function indexOf(catalog: Catalog): CategoryIndex {
   return index;
 }
 
+type CategoryCounts = NonNullable<PaperIndex["categories"]>;
+
 /** The findings of a result that fall in each category of the catalog: group → category key → findings. */
-export function categoryCountsOf(catalog: Catalog, result: Result, run: Run): NonNullable<PaperIndex["categories"]> {
+export function categoryCountsOf(catalog: Catalog, result: Result, run: Run): CategoryCounts {
   const index = indexOf(catalog);
-  const counts: NonNullable<PaperIndex["categories"]> = Object.fromEntries(
+  const counts: CategoryCounts = Object.fromEntries(
     catalog.map(({ name, categories }) => [name, Object.fromEntries(categories.map((category) => [category.key, 0]))])
   );
   for (const row of rowsOf(result, run)) {
@@ -104,9 +106,9 @@ export function categoryCountsOf(catalog: Catalog, result: Result, run: Run): No
   return counts;
 }
 
-const counted = new WeakMap<Catalog, WeakMap<Result, NonNullable<PaperIndex["categories"]>>>();
+const counted = new WeakMap<Catalog, WeakMap<Result, CategoryCounts>>();
 
-function countsOf(catalog: Catalog, result: Result, run: Run): NonNullable<PaperIndex["categories"]> {
+function countsOf(catalog: Catalog, result: Result, run: Run): CategoryCounts {
   let byResult = counted.get(catalog);
   if (!byResult) {
     byResult = new WeakMap();

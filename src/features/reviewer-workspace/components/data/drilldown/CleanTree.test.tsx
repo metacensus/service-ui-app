@@ -102,4 +102,11 @@ describe("CleanTree over a run whose schema differs from the topic's", () => {
     expect(out).toContain("Variant, then outcome");
     expect(out).toContain("Outcome, then variant");
   });
+
+  it("shows no ordering where the topic's field map does not apply", () => {
+    const out = renderToStaticMarkup(<CleanControls query="" onQueryChange={vi.fn()} orders={false} order="variant_first" onOrderChange={vi.fn()} />);
+    expect(out).toContain("Search findings");
+    expect(out).not.toContain("Order");
+    expect(out).not.toContain('type="radio"');
+  });
 });

@@ -5,7 +5,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { LoadingState, PageHeader } from "@metacensus/library-ui";
 
-const TopicExtractionIndex = ({ params: { topicId } }: { params: { topicId: string } }) => {
+const TopicResultsIndex = ({ params: { topicId } }: { params: { topicId: string } }) => {
   const run = useSelectedRun(topicId);
   // As on the review pages, a topic whose runs cannot be read has no run to show.
   const noRun = !run.isPending && !run.data;
@@ -35,4 +35,4 @@ const TopicExtractionIndex = ({ params: { topicId } }: { params: { topicId: stri
   );
 };
 
-export default TopicExtractionIndex;
+export default TopicResultsIndex;
