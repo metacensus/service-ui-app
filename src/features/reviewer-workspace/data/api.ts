@@ -83,15 +83,15 @@ function indexOf(catalog: Catalog): CategoryIndex {
           byId.set(id, [...(byId.get(id) ?? []), category]);
         }
       }
+    indexes.set(catalog, index);
   }
-  indexes.set(catalog, index);
   return index;
 }
 
 /** The findings of a result that fall in each category of the catalog: group → category key → findings. */
-export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
+export function categoryCountsOf(catalog: Catalog, result: Result): NonNullable<PaperIndex["categories"]> {
   const index = indexOf(catalog);
-  const counts: PaperIndex["categories"] = Object.fromEntries(
+  const counts: NonNullable<PaperIndex["categories"]> = Object.fromEntries(
     catalog.map(({ name, categories }) => [name, Object.fromEntries(categories.map((category) => [category.key, 0]))])
   );
   for (const row of rowsOf(result)) {
@@ -104,11 +104,14 @@ export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["
   return counts;
 }
 
-const counted = new WeakMap<Catalog, WeakMap<Result, PaperIndex["categories"]>>();
+const counted = new WeakMap<Catalog, WeakMap<Result, NonNullable<PaperIndex["categories"]>>>();
 
-function countsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
-  const byResult = counted.get(catalog) ?? new WeakMap();
-  counted.set(catalog, byResult);
+function countsOf(catalog: Catalog, result: Result): NonNullable<PaperIndex["categories"]> {
+  let byResult = counted.get(catalog);
+  if (!byResult) {
+    byResult = new WeakMap();
+    counted.set(catalog, byResult);
+  }
   let counts = byResult.get(result);
   if (!counts) {
     counts = categoryCountsOf(catalog, result);

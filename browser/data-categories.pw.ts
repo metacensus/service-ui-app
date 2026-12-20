@@ -105,7 +105,7 @@ test.describe("when one paper's result is not served", () => {
     await expect(chip(page, "Intravenous")).toHaveAccessibleName("Intravenous, not counted");
     expect((await axe(page).analyze()).violations).toEqual([]);
     await expect(chip(page, "Oral")).toContainText("1");
-    await page.getByRole("button", { name: /^Oral/ }).click();
+    await chip(page, "Oral").click();
     await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
     await expect(page.getByText(/n\.d\.\sPaper p1/).first()).toBeVisible();
   });

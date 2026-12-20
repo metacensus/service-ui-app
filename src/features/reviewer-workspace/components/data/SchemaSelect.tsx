@@ -160,7 +160,7 @@ function TermToggle({
       {!!papers && <span className="shrink-0 text-xs tabular-nums opacity-60">{papers}</span>}
       {muted && elsewhere > 0 && (
         <>
-          {/* Words the label and the ring apart for axe's visible-text check; the flex row drops it on screen. */}{" "}
+          {/* A space between the label and the ring, so axe reads them as separate words; the flex row does not draw it. */}{" "}
           <span aria-hidden className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full border border-current px-1 text-xs tabular-nums">
             {elsewhere}
           </span>
