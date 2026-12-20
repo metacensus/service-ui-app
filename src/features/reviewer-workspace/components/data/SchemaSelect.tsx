@@ -9,6 +9,7 @@ import { formatOf } from "@/features/reviewer-workspace/model/counts";
 import { ApprovedSummary } from "@/features/reviewer-workspace/components/approved/ApprovedSummary";
 import { RemovedPaper } from "@/features/reviewer-workspace/components/approved/RemovedPaper";
 import { RemovalDialog, type RemovalOutcome } from "@/features/reviewer-workspace/components/RemovalDialog";
+import { withMark } from "@/lib/punctuation";
 import type { ApprovedRunControls } from "@/features/reviewer-workspace/hooks/useApprovedRun";
 import {
   canSelectAll,
@@ -256,14 +257,14 @@ export default function SchemaSelect({
     setTicks(ids, false);
     setEditorOpen(false);
     const left = allPapers.filter((paper) => !outcome.run.removed.some((removal) => removal.paperId === paper.paper_id)).length;
-    setSaved(`Removed ${selectionSubject(ids.map((id) => titleFor(id)))}. ${formatOf(left, allPapers.length).text} papers are approved.`);
+    setSaved(`Removed ${withMark(selectionSubject(ids.map((id) => titleFor(id))), ".")} ${formatOf(left, allPapers.length).text} papers are approved.`);
     return { ok: true };
   }
 
   async function putBack(paperId: string) {
     const outcome = await approved.putBack([paperId]);
     if (!outcome.ok) return { ok: false as const, message: saveFailedMessage(outcome, memberName, "putBack") };
-    setSaved(`Put back ${titleFor(paperId)}.`);
+    setSaved(`Put back ${withMark(titleFor(paperId), ".")}`);
     return { ok: true as const };
   }
 
