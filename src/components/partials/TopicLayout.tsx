@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import { ApiError } from "@metacensus/library-api";
-import { Button, EmptyState } from "@metacensus/library-ui";
+import { Button, EmptyState, PaperNames } from "@metacensus/library-ui";
+import { useQuery } from "@tanstack/react-query";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
+import { papersQuery, publicationsOf } from "@/features/papers";
 import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
 import TopicHeader from "./TopicHeader";
@@ -10,8 +12,10 @@ import TopicHeader from "./TopicHeader";
 const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNode }) => {
   const { data, error } = useTopic(topicId);
   const link = useRouterLink();
+  const notFound = error instanceof ApiError && error.status === 404;
+  const { data: publications } = useQuery({ ...papersQuery(topicId), select: publicationsOf, enabled: !notFound });
 
-  if (error instanceof ApiError && error.status === 404) {
+  if (notFound) {
     const topics = link("/topics");
     return (
       // The page's h1 takes the empty state's title, so the page names itself.
@@ -29,12 +33,12 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
   }
 
   return (
-    <>
+    <PaperNames papers={publications ?? []}>
       <TopicHeader topicId={topicId} />
       <TopicFlowNav topicId={topicId} />
       {data && <PushRecentlyViewedTopic topicId={topicId} />}
       {children}
-    </>
+    </PaperNames>
   );
 };
 

@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
+import { usePaperName } from "@metacensus/library-ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@metacensus/library-api";
+import type { PaperRow } from "@/features/papers";
 import TopicLayout from "./TopicLayout";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, error: undefined as unknown }));
@@ -17,12 +21,42 @@ vi.mock("@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic", () => 
   PushRecentlyViewedTopic: () => <i>pushed</i>,
 }));
 
-const render = () =>
-  renderToStaticMarkup(
-    <TopicLayout topicId="topc:1">
-      <main>page</main>
-    </TopicLayout>
+const row = (id: string, recorded: string, family: string): PaperRow =>
+  ({
+    id,
+    recorded,
+    publicationId: `pub:${id}`,
+    publication: {
+      id: `pub:${id}`,
+      title: "Dose",
+      published: "2023 Mar 4",
+      authors: [{ family, given: "A", literal: "" }],
+      identifiers: [],
+    },
+  }) as unknown as PaperRow;
+
+const papers = [row("papr:2", "2024-02-01", "Smith"), row("papr:1", "2024-01-01", "Smith")];
+
+const Named = () => {
+  const name = usePaperName();
+  return (
+    <ul>
+      {papers.map((paper) => (
+        <li key={paper.id}>{name(paper.publication)}</li>
+      ))}
+    </ul>
   );
+};
+
+const render = (child: ReactNode = <main>page</main>) => {
+  const client = new QueryClient();
+  client.setQueryData(["papers", "topc:1"], papers);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <TopicLayout topicId="topc:1">{child}</TopicLayout>
+    </QueryClientProvider>,
+  );
+};
 
 describe("TopicLayout", () => {
   it("wraps the page with the header and step bar and records the visit", () => {
@@ -33,6 +67,13 @@ describe("TopicLayout", () => {
     expect(html).toContain("steps");
     expect(html).toContain("pushed");
     expect(html).toContain("page");
+  });
+
+  it("names the topic's papers for every page below it, in the order the topic added them", () => {
+    state.data = { id: "topc:1" };
+    state.error = undefined;
+    const html = render(<Named />);
+    expect(html).toMatch(/<li>2023b\sSmith<\/li><li>2023a\sSmith<\/li>/);
   });
 
   it("records no visit while the topic loads", () => {

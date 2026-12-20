@@ -69,6 +69,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
+  // Every topic page reads the topic's papers to name them; a topic has none unless a spec serves them.
+  await respond("/topic/*/paper", 200, { items: [] });
   // No run has an approved version, nor a conversation, unless a spec serves one.
   await page.route(new RegExp(`${origin}${api}/topic/[^/]+/run/[^/]+/approved-run(\\?.*)?$`), (route) =>
     route.request().method() === "GET"
