@@ -18,7 +18,7 @@ import {
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
 import { placeOf } from "@/lib/evidencePlace";
-import { rowMatcher, termOf, type Catalog, type PaperIndex, type SchemaIndex } from "../model/schemaSelect";
+import type { Catalog, PaperIndex, SchemaIndex } from "../model/schemaSelect";
 import { isStated, rulesOf, type Passage, type Provenance } from "../model/valueRules";
 import type { Manifest, PaperMeta, ProvSource, Row, RunLabels } from "../types";
 import { vocabulariesQuery } from "./api-schema";
@@ -65,19 +65,56 @@ export function manifestOf(run: Run, results: ResultSummary[], papers: PaperReco
   };
 }
 
+/** A catalog's categories by the field and id whose rows fall in them: field → id → the group and key of each. */
+type CategoryIndex = Map<string, Map<unknown, { group: string; key: string }[]>>;
+
+const indexes = new WeakMap<Catalog, CategoryIndex>();
+
+function indexOf(catalog: Catalog): CategoryIndex {
+  let index = indexes.get(catalog);
+  if (!index) {
+    index = new Map();
+    for (const { name, categories } of catalog)
+      for (const { key, fields, id } of categories) {
+        const category = { group: name, key };
+        for (const field of fields) {
+          const byId = index.get(field) ?? new Map();
+          index.set(field, byId);
+          byId.set(id, [...(byId.get(id) ?? []), category]);
+        }
+      }
+  }
+  indexes.set(catalog, index);
+  return index;
+}
+
 /** The findings of a result that fall in each category of the catalog: group → category key → findings. */
 export function categoryCountsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
-  const rows = rowsOf(result);
-  return Object.fromEntries(
-    catalog.map(({ name, categories }) => [
-      name,
-      Object.fromEntries(
-        categories.map((category) => {
-          return [category.key, rows.filter(rowMatcher([termOf(name, category)], "any", result.paperId)).length];
-        })
-      ),
-    ])
+  const index = indexOf(catalog);
+  const counts: PaperIndex["categories"] = Object.fromEntries(
+    catalog.map(({ name, categories }) => [name, Object.fromEntries(categories.map((category) => [category.key, 0]))])
   );
+  for (const row of rowsOf(result)) {
+    // A finding counts once in a category, however many of its fields hold the entry.
+    const hit = new Set<{ group: string; key: string }>();
+    for (const [field, byId] of index)
+      for (const value of [row.fields[field]].flat()) for (const category of byId.get(value) ?? []) hit.add(category);
+    for (const { group, key } of hit) counts[group][key] += 1;
+  }
+  return counts;
+}
+
+const counted = new WeakMap<Catalog, WeakMap<Result, PaperIndex["categories"]>>();
+
+function countsOf(catalog: Catalog, result: Result): PaperIndex["categories"] {
+  const byResult = counted.get(catalog) ?? new WeakMap();
+  counted.set(catalog, byResult);
+  let counts = byResult.get(result);
+  if (!counts) {
+    counts = categoryCountsOf(catalog, result);
+    byResult.set(result, counts);
+  }
+  return counts;
 }
 
 /** The Data table's paper index: every paper of the manifest, its categories not yet counted. */
@@ -95,12 +132,13 @@ const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
  * The index with each paper's categories counted over its result. The
  * manifest lists the run's results in order, so the paper at an index is the
  * result at that index; a paper whose result is not read keeps no counts.
+ * A result is counted once per catalog.
  */
 export const withCategoryCounts = (index: SchemaIndex, catalog: Catalog, results: (Result | undefined)[]): SchemaIndex => ({
   ...index,
   papers: index.papers.map((paper, i) => {
     const result = results[i];
-    return result ? { ...paper, categories: categoryCountsOf(catalog, result) } : paper;
+    return result ? { ...paper, categories: countsOf(catalog, result) } : paper;
   }),
 });
 
