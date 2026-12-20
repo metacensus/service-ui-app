@@ -14,6 +14,7 @@ import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { useRunParam, type JudgmentDecision } from "@/features/extraction";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
@@ -100,6 +101,7 @@ const ReviewTaskView = ({
   const router = useRouter();
   const runParam = useRunParam();
   const paperId = doc.paper_id;
+  const { name } = useTopicPapers(topicId);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;
@@ -121,7 +123,7 @@ const ReviewTaskView = ({
     runId,
     doc,
     detail,
-    task.paperLabel,
+    name(task.paperId),
   );
 
   const focusDetail = questionDetail(doc, detail, focus);
@@ -275,7 +277,7 @@ const ReviewTaskView = ({
         <PageHeader
           title={
             <span data-testid="task-header-title">
-              {task.paperLabel} · {detail.title}
+              <PaperLink topicId={topicId} paperId={task.paperId} /> · {detail.title}
             </span>
           }
           breadcrumb={[

@@ -53,6 +53,8 @@ const cellsOf: Record<string, unknown[][]> = {
   p1: [[term("clay", "clay")], [term("clay", "Clay")]],
   p2: [[term("clay", "clay")], [term("mud", "mud")], [term("glass", "")]],
   p3: [[term("clay", "")], [missing], [term("", "slurry")]],
+  p4: [[term("clay", "clay")]],
+  p5: [[term("clay", "clay")]],
 };
 
 const stubRun = async (page: Page, vocabularies: (() => ReturnType<typeof json>) | null = null) => {
@@ -96,10 +98,10 @@ test("a label lists the forms its cells were printed as, most cells first", asyn
   const forms = page.getByTestId("reported-forms");
   await expect(forms.getByRole("heading", { name: "Reported forms" })).toBeVisible();
   await expect(forms.getByRole("listitem")).toHaveText([
-    "clay2 papers2 cells",
-    "ClaySynthetic study p11 cell",
-    "mudSynthetic study p21 cell",
-    "printed form not recordedSynthetic study p31 cell",
+    /^clay.*n\.d\.\sSynthetic study p1.*n\.d\.\sSynthetic study p2.*n\.d\.\sSynthetic study p4.*and 1 more\s*4 cells$/,
+    /^Clay.*n\.d\.\sSynthetic study p1.*1 cell$/,
+    /^mud.*n\.d\.\sSynthetic study p2.*1 cell$/,
+    /^printed form not recorded.*n\.d\.\sSynthetic study p3.*1 cell$/,
   ]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
@@ -115,13 +117,13 @@ test("a form's papers open on hover or focus and stay open once clicked", async 
   await page.locator('button[data-label="batch.material:clay"]').click();
 
   const trigger = page.locator('button[data-papers="clay"]');
-  const popover = page.getByRole("dialog", { name: "Reported in 2 papers" });
-  await expect(trigger).toHaveText("2 papers");
+  const popover = page.getByRole("dialog", { name: "Reported in 4 papers" });
+  await expect(trigger).toHaveText("and 1 more");
   await expect(popover).toBeHidden();
 
   await trigger.hover();
-  await expect(popover.getByText("Reported in 2 papers")).toBeVisible();
-  await expect(popover.getByRole("listitem")).toHaveText(["Synthetic study p1", "Synthetic study p2"]);
+  await expect(popover.getByText("Reported in 4 papers")).toBeVisible();
+  await expect(popover.getByRole("listitem")).toHaveText([/n\.d\.\sSynthetic study p1/, /n\.d\.\sSynthetic study p2/, /n\.d\.\sSynthetic study p4/, /n\.d\.\sSynthetic study p5/]);
   await page.mouse.move(5, 5);
   await expect(popover).toBeHidden();
 
@@ -229,7 +231,7 @@ test.describe("a failed vocabulary read", () => {
     // Counts stay keyed by label id: clay is one value however it was printed.
     await page.locator('button[data-field="material_id"]').click();
     const stats = page.getByTestId("schema-field-stats");
-    await expect(stats.getByRole("listitem")).toHaveText(["clay4", "glass1", "mud1", "slurry1"]);
+    await expect(stats.getByRole("listitem")).toHaveText(["clay6", "glass1", "mud1", "slurry1"]);
     await expect(stats.getByText("Distinct values").locator("..").locator("dd")).toHaveText("4");
   });
 });

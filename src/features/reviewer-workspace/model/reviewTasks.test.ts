@@ -57,12 +57,11 @@ describe("tasks from the index", () => {
       { row_index: 2, field: "b" },
     ]);
     expect(t1.unit).toMatchObject({ id: T1.id, paper_id: "P1", member_count: 3 });
-    expect([t1.kind, t1.level, t1.questionCount, t1.fieldCount, t1.paperLabel]).toEqual([
+    expect([t1.kind, t1.level, t1.questionCount, t1.fieldCount]).toEqual([
       "inferred",
       "ambiguous",
       2,
       2,
-      "P1",
     ]);
   });
 });
@@ -76,7 +75,7 @@ describe("scope: only approved papers' tasks enter the queue, panel and sections
     expect(papersOf(view.rows)).toEqual(["P1", "P3"]);
     expect(ids(view.rows)).toEqual([T1.id, T2.id, T3.id, T4.id, V1.id]);
     expect(view.panel.total).toBe(2); // T1, T3: the ambiguous tasks in scope
-    expect(view.paperOptions.map((o) => o.value)).toEqual(["P1", "P3"]);
+    expect(view.paperOptions).toEqual(["P1", "P3"]);
     expect(view.sections.flatMap((s) => [...s.ambiguous, ...s.confident]).every((r) => r.task.paperId !== "P2")).toBe(true);
     expect(view.next?.task.id).toBe(T1.id);
 
@@ -183,11 +182,7 @@ describe("the panel counts ambiguous tasks unless non-ambiguous are included", (
       total: 7,
       byKind: { inferred: { made: 1, total: 2 }, derived: { made: 1, total: 3 }, verbatim: { made: 0, total: 2 } },
     });
-    expect(off.paperOptions).toEqual([
-      { value: "P1", label: "P1" },
-      { value: "P2", label: "P2" },
-      { value: "P3", label: "P3" },
-    ]);
+    expect(off.paperOptions).toEqual(["P1", "P2", "P3"]);
   });
 
   it("panel counts ignore the filters", () => {

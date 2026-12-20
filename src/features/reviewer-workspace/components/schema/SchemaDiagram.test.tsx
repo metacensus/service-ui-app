@@ -19,7 +19,6 @@ function renderDiagram(runId: string | null, diagramGroups = groups, initialGrou
         groups={diagramGroups}
         initialGroup={initialGroup}
         model={{ fields: [{ name: "material" }] } as unknown as SchemaExplorerModel}
-        paperTitles={new Map()}
         runId={runId}
         topicId="topic-fixture"
       />

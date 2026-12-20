@@ -11,6 +11,7 @@ import { Of } from "./Of";
 import ReviewTaskRow from "./ReviewTaskRow";
 
 type ReviewKindSectionProps = {
+  topicId: string;
   section: ReviewKindSectionData;
   taskHref: (row: ReviewTaskRowData) => string;
   open: boolean;
@@ -23,6 +24,7 @@ type ReviewKindSectionProps = {
 const PAGE = 100;
 
 const ReviewKindSection = ({
+  topicId,
   section,
   taskHref,
   open,
@@ -38,7 +40,7 @@ const ReviewKindSection = ({
       <ul className="divide-y divide-border">
         {list.slice(0, shown[part]).map((r) => (
           <li key={r.task.id}>
-            <ReviewTaskRow row={r} href={taskHref(r)} />
+            <ReviewTaskRow topicId={topicId} row={r} href={taskHref(r)} />
           </li>
         ))}
       </ul>

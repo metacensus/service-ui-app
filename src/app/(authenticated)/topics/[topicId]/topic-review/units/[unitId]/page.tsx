@@ -14,6 +14,7 @@ import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav"
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
+import { useTopicPapers } from "@/features/papers";
 import { useRunParam, useSelectedRun } from "@/features/extraction";
 import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
@@ -38,6 +39,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLabel = reviewBackLabel(origin);
   const backLink = useRouterLink()(backHref);
 
+  const { name } = useTopicPapers(topicId);
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
@@ -128,7 +130,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   }
   if (scope && task && !inScope) {
     return message(
-      `This task's paper (${task.paperLabel}) isn't in the approved version, so the task isn't shown. Put the paper back in Data → Table, or turn off “Approved papers only” on the Review page.`
+      `This task's paper (${name(task.paperId)}) isn't in the approved version, so the task isn't shown. Put the paper back in Data → Table, or turn off “Approved papers only” on the Review page.`
     );
   }
   if (!inScope || docQuery.isPending || judgmentsStatus.isPending) return loading;

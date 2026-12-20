@@ -26,11 +26,6 @@ const TopicReviewSchema = ({ params }: Props) => {
     return buildSchemaExplorerModel(summary, manifest);
   }, [manifest, summary]);
 
-  const paperTitles = useMemo(
-    () => new Map(manifest?.papers.map((paper) => [paper.paper_id, paper.title])),
-    [manifest]
-  );
-
   const isLoading = manifestQuery.isLoading || schema.isLoading;
   const hasError = (manifestQuery.isError && !manifestQuery.data) || schema.isError;
   const counting =
@@ -62,7 +57,6 @@ const TopicReviewSchema = ({ params }: Props) => {
           forms={schema.forms}
           groups={schema.groups}
           model={model}
-          paperTitles={paperTitles}
           runId={runId}
           topicId={topicId}
           vocabulariesFailed={schema.vocabulariesFailed}

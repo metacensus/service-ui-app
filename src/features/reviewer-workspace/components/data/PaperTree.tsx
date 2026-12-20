@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
 import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
+import { useTopicPapers } from "@/features/papers";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
@@ -69,6 +70,7 @@ const hasHighlight = (row: Row) =>
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
   const { runId } = useRunSnapshot(topicId);
+  const { name } = useTopicPapers(topicId);
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   // A cell is in the state of the latest judgment on the items covering it; open until both are read.
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
@@ -306,6 +308,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       {tree && (
         <CleanTree
           paper={paper}
+          paperName={name(paper.paper_id)}
           tree={tree}
           expanded={expanded}
           onExpandedChange={setExpanded}
