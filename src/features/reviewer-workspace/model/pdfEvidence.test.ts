@@ -29,7 +29,6 @@ const rect = { x: 0.25, y: 0.5, w: 0.5, h: 0.25 };
 const source = (overrides: Partial<ProvSource>): ProvSource => ({
   quote: "12 of 40 patients",
   location: "sections/results.md",
-  page: 7,
   highlight: [{ page: 2, rects: [rect] }],
   ...overrides,
 });

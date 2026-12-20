@@ -19,7 +19,6 @@ import {
 const source = (quote: string, page: number, location = "sections/a.md"): ProvSource => ({
   quote,
   location,
-  page,
   resolution: "exact",
   highlight: [{ page, rects: [{ x: 1, y: 2, w: 3, h: 4 }] }],
 });

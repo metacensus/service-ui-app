@@ -868,7 +868,6 @@ export function matchingFields(row: Row, query: string): string[] {
 export type SharedSource = {
   quote: string;
   location: string;
-  page: number;
   source: NonNullable<Row["provenance"][string]>["sources"][number];
   rowIndexes: number[];
 };
@@ -892,14 +891,13 @@ export function sharedSourcesFor(
       continue;
     }
     for (const source of entries) {
-      const key = (source as { key?: string }).key ?? `${source.location}::${source.page}::${source.quote}`;
+      const key = (source as { key?: string }).key ?? `${source.location}::${source.quote}`;
       const existing = byKey.get(key);
       if (existing) existing.rowIndexes.push(row.row_index);
       else
         byKey.set(key, {
           quote: source.quote,
           location: source.location,
-          page: source.page,
           source,
           rowIndexes: [row.row_index],
         });

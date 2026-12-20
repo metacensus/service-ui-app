@@ -279,7 +279,7 @@ export default function CleanEvidence({
             {shared
               ? shared.sources.map((entry, index) => (
                   <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
+                    key={`${entry.location}:${index}`}
                     source={entry.source}
                     index={index}
                     total={shared.sources.length}
@@ -290,7 +290,7 @@ export default function CleanEvidence({
                 ))
               : sources.map((entry, index) => (
                   <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
+                    key={`${entry.location}:${index}`}
                     source={entry}
                     index={index}
                     total={sources.length}
@@ -323,28 +323,6 @@ export default function CleanEvidence({
             </Prose>
           </Section>
         )}
-        {provenance?.source_components?.length ? (
-          <Section label="Derivation inputs">
-            <ul className="space-y-1">
-              {provenance.source_components.map((component, index) => (
-                <li key={`${component.label}:${index}`} className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-muted-foreground">{humanizeDataWorkspaceField(component.label)}</span>
-                  <span className="font-medium text-foreground">{dataWorkspaceValueText(component.value)}</span>
-                  {component.sources.map((entry, sourceIndex) => (
-                    <button
-                      key={`${entry.location}:${entry.page}:${sourceIndex}`}
-                      type="button"
-                      onClick={() => onSourceSelect(entry)}
-                      className="rounded-sm border border-transparent px-1 text-xs font-medium text-mc-ink-accent hover:border-mc-line-accent hover:bg-secondary"
-                    >
-                      p. {entry.page}
-                    </button>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </Section>
-        ) : null}
         {provenance?.missing_reason && <Section label="Why there is no value">{provenance.missing_reason}</Section>}
       </section>
 

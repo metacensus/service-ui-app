@@ -94,10 +94,10 @@ describe("rowsOf", () => {
     const [first] = rowsOf(result, run);
     expect(first.provenance.colour_id).toMatchObject({
       type: "paper",
-      sources: [{ key: "e1", kind: "Quote", quote: "A quoted passage.", location: "Methods", page: 0 }],
+      sources: [{ key: "e1", kind: "Quote", quote: "A quoted passage.", location: "Methods", ref: "", at: "Methods" }],
       rules: [],
     });
-    expect(first.provenance.size.sources).toMatchObject([{ quote: "12", location: "Table 2, row 3, column 1", page: 0 }]);
+    expect(first.provenance.size.sources).toMatchObject([{ quote: "12", location: "Table 2, row 3, column 1", ref: "2", at: "row 3, column 1" }]);
     expect(first.provenance.ratio).toMatchObject({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
   });
 });
