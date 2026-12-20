@@ -33,8 +33,10 @@ import {
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
 
-/** A hit as the namer reads it: a publication the topic holds under its own id, any other under its identifier. */
-const paperOfHit = (hit: HitRow): PaperRefPaper => ({ ...hit.publication, id: hit.publication.id || hitKey(hit) });
+const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
+  ...hit.publication,
+  id: hit.publication.id || hitKey(hit) || `hit ${at}`,
+});
 
 const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
   [
@@ -129,10 +131,10 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const topicPapers = useQuery(papersQuery(topicId)).data;
   // The topic's publications lead, so a hit it already holds keeps the topic's name.
   const namer = useMemo(
-    () => paperNamer([...publicationsOf(topicPapers ?? []), ...(hits.data?.rows ?? []).map(paperOfHit)]),
-    [topicPapers, hits.data],
+    () => paperNamer([...publicationsOf(topicPapers ?? []), ...rows.map(paperOfHit)]),
+    [topicPapers, rows],
   );
-  const name = (hit: HitRow) => namer(paperOfHit(hit));
+  const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;

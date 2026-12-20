@@ -16,7 +16,6 @@ export const routerLinkStub = () => ({
   useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
 });
 
-/** The papers feature with each paper named `Name of <id>`, and `PaperLink` a plain link to `href`; `actual` is the feature as it is. */
 export const paperNamesStub = (actual: object) => ({
   ...actual,
   useTopicPapers: () => ({ name: (id: string) => `Name of ${id}` }),

@@ -98,9 +98,7 @@ export const itemSubject = (key: string) => `item:${key}`;
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {
   paperId: string;
-  /** The paper's full title, which the PDF source carries. */
   title: string;
-  /** The paper's name on every page, which cites it. */
   name: string;
   result: Result | null | undefined;
   items?: readonly ReviewItem[];

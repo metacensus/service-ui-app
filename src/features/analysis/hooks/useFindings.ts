@@ -5,7 +5,6 @@ import { papersQuery, useTopicPapers } from "@/features/papers";
 import { finishedRunQuery } from "../data/findings";
 import { agreement, type Agreement, type PaperResult } from "../model/findings";
 
-/** `title` is the paper's full title, which its PDF source carries; `name` is what the page calls it. */
 export type FoundPaper = PaperResult & { title: string; publicationId?: string; publicationFileId: string };
 
 export type Findings = { run: Run; papers: FoundPaper[]; agreed: Agreement };
