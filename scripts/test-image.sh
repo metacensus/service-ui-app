@@ -6,8 +6,8 @@ image=${1:?usage: test-image.sh IMAGE}
 port=${PORT:-8080}
 base="http://127.0.0.1:$port"
 
-container=$(docker run -d --rm -p "127.0.0.1:$port:8080" "$image")
-trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+container=$(docker run -d -p "127.0.0.1:$port:8080" "$image")
+trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 
 fail() {
 	echo "FAIL: $*"
@@ -35,13 +35,13 @@ echo "ok   /topics/abc is the app shell"
 echo "ok   a missing asset is a 404"
 
 pdfjs=$(jq -r '.packages["node_modules/pdfjs-dist"].version' package-lock.json)
-worker=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/assets/pdfjs-$pdfjs/pdf.worker.min.mjs")
+worker=$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/assets/pdfjs-$pdfjs/pdf.worker.min.mjs" || true)
 echo "$worker" | grep -q '^200 .*javascript' || fail "pdf.js's worker is not served as JavaScript ($worker)"
 echo "ok   pdf.js's worker is JavaScript"
 
 asset=$(curl -s "$base/" | grep -o '/assets/[^"]*\.js' | head -n 1)
 [ -n "$asset" ] || fail "/ links no hashed asset"
-for path in / /topics/abc "$asset"; do
+for path in / /topics/abc "$asset" /assets/does-not-exist.js; do
 	got=$(curl -s -o /dev/null -D - "$base$path" || true)
 	printf '%s' "$got" | grep -qi "^Content-Security-Policy: frame-ancestors 'none'.\{0,1\}$" || fail "$path does not send Content-Security-Policy: frame-ancestors 'none'"
 	printf '%s' "$got" | grep -qi '^X-Frame-Options: DENY.\{0,1\}$' || fail "$path does not send X-Frame-Options: DENY"

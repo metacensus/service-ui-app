@@ -1,8 +1,9 @@
 name: Build
 
 # Validates the production artifact at the source: builds the published image
-# and smoke-tests that it does its job — the SPA host serves the app (root,
-# deep-link SPA fallback, and a 404 for a missing asset). This is what lets
+# and probes it with `make test-image SERVICE_IMAGE=<image>`: the SPA host
+# serves the app (root, deep-link SPA fallback, a 404 for a missing asset) and
+# refuses to be framed. This is what lets
 # consumers run the UI from the Vite dev server for hot reload without risking
 # dev-vs-build drift going undetected — build correctness is proven here.
 
