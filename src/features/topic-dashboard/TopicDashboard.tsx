@@ -105,7 +105,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
       </div>
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <Extraction topicId={topicId} extraction={extraction} />
-        <AnalysisReadiness topicId={topicId} hasRun={extraction.hasRun} unjudgedMandatory={extraction.summary?.unjudgedMandatory ?? null} />
+        <AnalysisReadiness topicId={topicId} hasRun={extraction.hasRun} mandatory={extraction.summary?.mandatory ?? null} />
         <Statements topicId={topicId} propsQuery={propsQuery} />
       </div>
       <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: memberName(m) }))} />
