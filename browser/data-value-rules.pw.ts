@@ -14,7 +14,7 @@ const openCase = async (page: Page, name: keyof typeof cases, cell: Cell = cases
 
 const openValue = async (page: Page, name: string) => {
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name, exact: true }).click();
   const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
@@ -64,7 +64,7 @@ test("for a field the paper prints, the rules read as confirming the value", asy
 test("a list field's rules are the cell's, said of its values", async ({ page }) => {
   await serve(page, "computed", [{ values: [number("40"), number("38")], evidenceKeys: [], derivations: [{ rule: "arm_size_reader", version: "v1", evidenceKeys: ["e1", "e2"] }] }], "arm_sizes");
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name: /40/ }).first().click();
   await expect(page.getByText("The extraction applied this rule to reach these values.")).toBeVisible();
@@ -156,7 +156,7 @@ test.describe("a value several findings share", () => {
   const open = async (page: Page, findings: Cell[]) => {
     await serve(page, "computed", findings, "total_n");
     await page.goto("/topics/t1/topic-review/data?mode=table");
-    await page.getByText("A synthetic paper").first().click();
+    await page.getByRole("button", { name: /A synthetic paper/ }).click();
     await page.getByRole("button", { name: "78", exact: true }).first().click();
     return page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   };
@@ -351,7 +351,7 @@ test("choosing another value leaves the last value's press behind", async ({ pag
     { values: [number("22")], evidenceKeys: [], derivations: [totalFromArms] },
   ], "n_events");
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name: "21", exact: true }).click();
   const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();

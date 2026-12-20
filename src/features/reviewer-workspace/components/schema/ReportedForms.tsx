@@ -2,35 +2,39 @@ import { useEffect, useId, useRef, useState } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Button } from "@metacensus/library-ui";
 import type { ReportedForm } from "../../data/api-schema";
-import { paperNamesOf } from "../../model/schemaDiagram";
+import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
 import { concernKey, readConcerns, writeConcerns } from "../../model/schemaConcerns";
 
 const count = (cells: number) =>
   `${cells.toLocaleString("en-US")} ${cells === 1 ? "cell" : "cells"}`;
+
+/** Papers named in a form's line before the rest open in a popover. */
+/** Papers named inline in a form's line; the rest open in the popover. */
+const SHOWN_PAPERS = 3;
 
 /** How long the popover waits to close once the pointer or focus has left. */
 const CLOSE_DELAY_MS = 140;
 
 /**
  * A label's reported forms: each printed spelling with its cell count and its
- * papers, a paper's title inline for one and a popover for several, opened by
- * hover or focus and held open by a click. Each printed form carries a flag for
+ * papers, named inline and in a popover, which is a peek opened by hover or
+ * focus and held open by a click. Its links are reached by pointer; the Papers
+ * page lists every paper for the keyboard. Each printed form carries a flag for
  * a concern about its mapping to `label`, kept in this browser.
  */
 export function ReportedForms({
   forms,
   label,
-  paperTitles,
   runId,
   topicId,
 }: {
   forms: ReportedForm[] | undefined;
   /** The vocabulary entry the forms are of. */
   label: { vocabulary: string; id: string };
-  paperTitles: Map<string, string>;
   runId: string;
   topicId: string;
 }) {
+  const { name } = useTopicPapers(topicId);
   const [concerns, setConcerns] = useState(() => readConcerns(topicId, runId));
   const [flagged, setFlagged] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -98,7 +102,11 @@ export function ReportedForms({
       ) : (
         <ul className="mt-1 space-y-1">
           {forms.map((form) => {
-            const papers = paperNamesOf(form.paperIds, paperTitles);
+            const papers = form.paperIds
+              .map((id) => ({ id, name: name(id) }))
+              .sort(byPaperName);
+            const shown = papers.slice(0, SHOWN_PAPERS);
+            const more = papers.length - shown.length;
             const popoverOpen = open === form.printed;
             const saved = Boolean(concerns[keyOf(form.printed)]);
             return (
@@ -113,14 +121,12 @@ export function ReportedForms({
                       {form.printed}
                     </span>
                   )}
-                  {papers.length === 1 ? (
-                    <span
-                      className="max-w-[44%] shrink-0 truncate text-xs text-muted-foreground"
-                      title={papers[0].title}
-                    >
-                      {papers[0].title}
-                    </span>
-                  ) : (
+                  <span className="flex max-w-[60%] shrink-0 flex-wrap items-baseline justify-end gap-x-3 gap-y-2.5 text-xs text-muted-foreground">
+                    {shown.map((paper) => (
+                      <PaperLink key={paper.id} topicId={topicId} paperId={paper.id} />
+                    ))}
+                  </span>
+                  {more > 0 && (
                     <Popover.Root
                       open={popoverOpen}
                       onOpenChange={(next) => {
@@ -140,7 +146,7 @@ export function ReportedForms({
                           onMouseEnter={() => show(form.printed)}
                           onMouseLeave={() => hideSoon(form.printed)}
                         >
-                          {`${papers.length} papers`}
+                          {`and ${more} more`}
                         </button>
                       </Popover.Anchor>
                       <Popover.Portal>
@@ -162,10 +168,10 @@ export function ReportedForms({
                           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-mc-tint-blue-ink" id={headingId}>
                             Reported in {papers.length} papers
                           </p>
-                          <ul className="mt-2 min-h-0 space-y-1 overflow-y-auto" data-testid="form-papers">
+                          <ul className="mt-2 min-h-0 space-y-2.5 overflow-y-auto" data-testid="form-papers">
                             {papers.map((paper) => (
                               <li className="text-xs text-foreground" data-paper-id={paper.id} key={paper.id}>
-                                {paper.title}
+                                <PaperLink topicId={topicId} paperId={paper.id} />
                               </li>
                             ))}
                           </ul>

@@ -1,16 +1,19 @@
 "use client";
 
 import { StatusChip } from "@metacensus/library-ui";
+import { useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import { count } from "../model/display";
 import type { ReviewTaskRow as ReviewTaskRowData } from "../model/reviewTasks";
 
 type ReviewTaskRowProps = {
+  topicId: string;
   row: ReviewTaskRowData;
   href: string;
 };
 
-const ReviewTaskRow = ({ row, href }: ReviewTaskRowProps) => {
+const ReviewTaskRow = ({ topicId, row, href }: ReviewTaskRowProps) => {
+  const { name } = useTopicPapers(topicId);
   const routerLink = useRouterLink();
   const link = routerLink(href);
   const { task, progress } = row;
@@ -25,7 +28,7 @@ const ReviewTaskRow = ({ row, href }: ReviewTaskRowProps) => {
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span title={task.paperId}>{task.paperLabel}</span>
+          <span>{name(task.paperId)}</span>
           <span aria-hidden="true">·</span>
           <span>{count(task.fieldCount, "field", "fields")}</span>
           <span aria-hidden="true">·</span>

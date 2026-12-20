@@ -185,9 +185,9 @@ test.describe("the Data page", () => {
         await page.clock.install();
         await serveApprovedRun(page, { revision: 1 });
         await page.goto("/topics/t1/topic-review/data?mode=table");
-        await page.getByText("Synthetic study 1", { exact: true }).click();
+        await page.getByRole("button", { name: /Synthetic study 1/ }).click();
         const rows = page.getByRole("treeitem").first();
-        const index = page.getByText("Synthetic study 4", { exact: true });
+        const index = page.getByText(/2021\sSynthetic study 4/);
         await expect(rows).toBeVisible();
         const s = await failing(page, READS[read], status);
         await poke(page);
@@ -212,7 +212,7 @@ test.describe("the approved version", () => {
       const summary = page.getByTestId("approved-summary");
       await expect(summary).toContainText("3 of 4 papers approved");
       await expect(summary).not.toContainText("out of date");
-      await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+      await page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true }).check();
       await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
       const reason = page.getByLabel("Reason (required)");
       await reason.fill("Typed reason");
@@ -234,7 +234,7 @@ test.describe("the approved version", () => {
   test("says a removal is saved when its answer was lost and the latest version holds it", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 1 });
     await page.goto("/topics/t1/topic-review/data?mode=table");
-    await page.getByLabel("Select Synthetic study 1", { exact: true }).check();
+    await page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true }).check();
     await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
     await page.getByLabel("Reason (required)").fill("Typed reason");
     await page.route(`**${R}/approved-run`, (route) => {
@@ -243,9 +243,9 @@ test.describe("the approved version", () => {
       served.approved = { revision: 2, removed: body.removed, userId: "u1" };
       return route.fulfill(json({ error: "x", code: "internal" }, 502));
     });
-    await page.getByRole("dialog").getByRole("button", { name: /^Remove Synthetic study 1$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Remove 2021\sSynthetic study 1$/ }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "Removed" })).toContainText("Removed Synthetic study 1. 3 of 4 papers are approved.");
+    await expect(page.getByRole("status").filter({ hasText: "Removed" })).toContainText(/Removed 2021\sSynthetic study 1\. 3 of 4 papers are approved\./);
     await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
     await expect(page.locator("body")).not.toContainText("save again");
   });

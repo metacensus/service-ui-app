@@ -103,8 +103,8 @@ test.describe("Data", () => {
 
     await groups.getByText("Paper", { exact: true }).click();
     await page.getByRole("combobox", { name: "Add a paper" }).click();
-    await page.getByRole("option", { name: "A synthetic paper" }).click();
-    await expect(page.getByText("A synthetic paper", { exact: true }).first()).toBeVisible();
+    await page.getByRole("option", { name: /n\.d\.\sA synthetic paper/ }).click();
+    await expect(page.getByText(/n\.d\.\sA synthetic paper/).first()).toBeVisible();
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });
   });
 

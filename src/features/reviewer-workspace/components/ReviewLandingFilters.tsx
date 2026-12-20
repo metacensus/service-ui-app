@@ -1,6 +1,7 @@
 "use client";
 
 import { Field, Label, Select, SegmentedControl } from "@metacensus/library-ui";
+import { byPaperName, useTopicPapers } from "@/features/papers";
 import { Of } from "./Of";
 import {
   REVIEW_LANDING_ALL,
@@ -14,8 +15,9 @@ type ReviewLandingOption<T extends string = string> = {
 };
 
 type ReviewLandingFiltersProps = {
+  topicId: string;
   filters: ReviewTaskFilters;
-  paperOptions: ReviewLandingOption[];
+  paperIds: string[];
   visibleCount: number;
   totalCount: number;
   onChange: (filters: ReviewTaskFilters) => void;
@@ -33,8 +35,9 @@ const STATUS_OPTIONS: ReviewLandingOption<ReviewLandingStatusFilter>[] = [
 ];
 
 const ReviewLandingFilters = ({
+  topicId,
   filters,
-  paperOptions,
+  paperIds,
   visibleCount,
   totalCount,
   onChange,
@@ -43,6 +46,8 @@ const ReviewLandingFilters = ({
   showCandidates,
   onShowCandidates,
 }: ReviewLandingFiltersProps) => {
+  const { name } = useTopicPapers(topicId);
+  const options = paperIds.map((id) => ({ id, name: name(id) })).sort(byPaperName);
   const update = (patch: Partial<ReviewTaskFilters>) =>
     onChange({ ...filters, ...patch });
 
@@ -57,9 +62,9 @@ const ReviewLandingFilters = ({
             onChange={(event) => update({ paperId: event.target.value })}
           >
             <option value={REVIEW_LANDING_ALL}>All papers</option>
-            {paperOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
+            {options.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
               </option>
             ))}
           </Select>

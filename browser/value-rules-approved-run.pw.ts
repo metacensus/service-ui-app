@@ -46,7 +46,7 @@ test("Data counts the approved papers and removes one while a value's rules are 
   const served = await serveRules(page, { revision: 1, removed: [removed] });
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
-  await page.getByText("Synthetic study 1").first().click();
+  await page.getByRole("button", { name: /Synthetic study 1/ }).click();
   await page.getByRole("treeitem").first().click();
   await page.getByRole("button", { name: "120", exact: true }).click();
   const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
@@ -55,11 +55,11 @@ test("Data counts the approved papers and removes one while a value's rules are 
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await expect(page.getByTestId("approved-summary")).toContainText("3 of 4 papers approved");
-  await page.getByLabel("Select Synthetic study 3").check();
+  await page.getByLabel("Select 2021\u00a0Synthetic study 3").check();
   await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Reason (required)").fill("Duplicate cohort");
-  await dialog.getByRole("button", { name: /^Remove Synthetic study 3$/ }).click();
+  await dialog.getByRole("button", { name: /^Remove 2021\sSynthetic study 3$/ }).click();
   await expect(page.getByTestId("approved-summary")).toContainText("2 of 4 papers approved");
   await expect(panel.getByRole("heading", { name: "How the extraction reached this value" })).toBeVisible();
   expect((served.posted.approvedRun.at(-1) as { removed: Removal[] }).removed.map((r) => r.paperId)).toEqual(["p2", "p3"]);

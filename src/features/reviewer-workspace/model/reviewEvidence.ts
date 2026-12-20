@@ -48,6 +48,7 @@ type ReviewEvidenceInputs = {
   /** Each cited source the search left unmarked, by `evidence.sources` index. */
   unmarked?: Readonly<Record<number, Located>>;
   title: string;
+  /** The paper's name, which each cited source carries. */
   cite: string;
 };
 

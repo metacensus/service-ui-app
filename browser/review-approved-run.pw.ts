@@ -59,6 +59,7 @@ test("a task of a removed paper says the paper is out of the approved version", 
   await serveApprovedRun(page, { revision: 2, removed: [removed] });
   await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p2 k0")}`);
   await expect(page.getByTestId("task-page-message")).toContainText("approved version");
+  await expect(page.getByTestId("task-page-message")).toContainText(/\(2021\sSynthetic study 2\)/);
 });
 
 test("the items to check are counted against every item of the run, 80 of 8,000", async ({ page }) => {
