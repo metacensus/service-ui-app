@@ -122,7 +122,6 @@ const schemaIndexOf = (manifest: Manifest): SchemaIndex => ({
   run_id: manifest.run_id,
   papers: manifest.papers.map((p) => ({
     paper_id: p.paper_id,
-    title: p.title,
     row_count: p.row_count,
   })),
 });

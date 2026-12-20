@@ -27,7 +27,7 @@ const resultOf = (id: string, paperId: string, routes: string[]) => ({
 const results = [resultOf("res1", "p1", ["oral", "oral"]), resultOf("res2", "p2", ["iv"])];
 
 /** Serves the run; p2's result waits on `held` when given. */
-const serve = async (page: Page, held?: Promise<void>) => {
+const serve = async (page: Page, held?: Promise<void>, publicationOf = (id: string) => ({ id: `pub-${id}`, title: `Paper ${id}`, published: "", authors: [] as unknown[] })) => {
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [vocabulary] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
@@ -39,7 +39,7 @@ const serve = async (page: Page, held?: Promise<void>) => {
       await route.fulfill(json(result));
     });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: { id: `pub-${id}`, title: `Paper ${id}`, published: "", authors: [] } })) })),
+    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: publicationOf(id) })) })),
   );
 };
 
@@ -51,8 +51,25 @@ test("choosing a category lists the papers whose findings hold it, and the chip 
   await expect(page.getByRole("button", { name: /^Intravenous/ })).toContainText("1");
   await oral.click();
   await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
-  await expect(page.getByText("Paper p1").first()).toBeVisible();
-  await expect(page.getByText("Paper p2")).toHaveCount(0);
+  await expect(page.getByText(/n\.d\.\sPaper p1/).first()).toBeVisible();
+  await expect(page.getByText(/n\.d\.\sPaper p2/)).toHaveCount(0);
+});
+
+test("two papers of one year and surname read 2023a Smith and 2023b Smith in the picker and the rows", async ({ page }) => {
+  await serve(page, undefined, (id) => ({
+    id: `pub-${id}`,
+    title: `Trial ${id}`,
+    published: "2023",
+    authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
+  }));
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await expect(page.getByRole("link", { name: /2023a\sSmith/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /2023b\sSmith/ })).toBeVisible();
+  // A link holds no button: the name opens the paper, the button beside it opens the findings.
+  await expect(page.locator("button a, a button")).toHaveCount(0);
+  await page.getByRole("radio", { name: "One paper" }).check({ force: true });
+  await expect(page.getByRole("option", { name: /2023a\sSmith/ })).toBeAttached();
+  await expect(page.getByRole("option", { name: /2023b\sSmith/ })).toBeAttached();
 });
 
 const chip = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) });
@@ -90,6 +107,6 @@ test.describe("when one paper's result is not served", () => {
     await expect(chip(page, "Oral")).toContainText("1");
     await page.getByRole("button", { name: /^Oral/ }).click();
     await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
-    await expect(page.getByText("Paper p1").first()).toBeVisible();
+    await expect(page.getByText(/n\.d\.\sPaper p1/).first()).toBeVisible();
   });
 });

@@ -6,7 +6,7 @@ import {
   type ReviewTaskLevel,
 } from "../data/reviewIndex";
 import { reviewState, type RowReviewState } from "./rowStatus";
-import { compareKinds, kindHeading, kindsOf, shortPaperId } from "./unitMeta";
+import { compareKinds, kindHeading, kindsOf } from "./unitMeta";
 import { computeUnitProgress, type DecisionUnit, type UnitProgress } from "./unitProgress";
 
 export type ReviewTask = {
@@ -14,7 +14,6 @@ export type ReviewTask = {
   paperId: string;
   /** The review item it judges. */
   itemKey: string;
-  paperLabel: string;
   kind: ReviewTaskKind;
   /** As `ReviewIndexTask.certainty`. */
   level?: ReviewTaskLevel;
@@ -56,7 +55,6 @@ function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
 export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
   const tasks: ReviewTask[] = [];
   for (const paper of index.papers) {
-    const paperLabel = shortPaperId(paper.paper_id);
     for (const t of paper.task_list) {
       const members: UnitMember[] = t.members.map(([row_index, fi]) => ({
         row_index,
@@ -66,7 +64,6 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
         id: t.id,
         paperId: paper.paper_id,
         itemKey: t.item_key,
-        paperLabel,
         kind: t.kind,
         level: t.certainty,
         selected: t.selected ?? true,
@@ -291,7 +288,6 @@ export type ReviewLanding = {
   sections: ReviewKindSection[];
   panel: ReviewPanelStats;
   next: ReviewTaskRow | null;
-  paperOptions: { value: string; label: string }[];
 };
 
 export function buildReviewLanding(input: {
@@ -306,11 +302,6 @@ export function buildReviewLanding(input: {
   const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
   const rows = reviewTaskRows(listed, input.scope, input.judgments);
   const kinds = kindsOf(input.tasks);
-  const paperOptions = input.scope.paperIds.map((paperId) => ({
-    value: paperId,
-    label: shortPaperId(paperId),
-  }));
-  paperOptions.sort((a, b) => a.label.localeCompare(b.label) || (a.value < b.value ? -1 : 1));
   return {
     scope: input.scope,
     rows,
@@ -332,6 +323,5 @@ export function buildReviewLanding(input: {
     ),
     panel: computeReviewPanelStats(rows, input.scope, input.includeNonAmbiguous, kinds),
     next: nextUndecidedTask(rows, input.includeNonAmbiguous),
-    paperOptions,
   };
 }

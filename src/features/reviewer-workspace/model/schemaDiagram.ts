@@ -8,16 +8,6 @@ import {
 /** A label node's key, and the key its reported forms are held under. */
 export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
-/** A paper named by its title, or by its id where no title is known. */
-type PaperName = { id: string; title: string };
-
-/** Papers by title, then id, each named by `titles` or by its id. */
-export function paperNamesOf(paperIds: string[], titles: Map<string, string>): PaperName[] {
-  return paperIds
-    .map((id) => ({ id, title: titles.get(id) || id }))
-    .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
-}
-
 type SchemaDiagramLabelNode = SchemaGroupLabel & { kind: "label"; key: string };
 
 type SchemaDiagramFieldNode = {

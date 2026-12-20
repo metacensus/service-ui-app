@@ -1,7 +1,8 @@
 // Data → Table selection: scope, group, category and item pickers over papers as rows; each row opens its study tree.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
+import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
 import { Button, Chip, Combobox, Meter, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
@@ -67,11 +68,6 @@ const TEXT_BUTTON_CLASS =
   "text-sm font-medium text-muted-foreground underline-offset-2 enabled:hover:text-foreground enabled:hover:underline disabled:cursor-default disabled:text-mc-ink-secondary";
 
 /* --------------------------------------------------------------- helpers */
-
-export const paperName = (paper: PaperIndex) => {
-  const m = /^(.*?)\s*\[\d+\]$/.exec(paper.title);
-  return m ? m[1] : paper.title;
-};
 
 /** A light "i" beside a control; hover or keyboard focus shows one sentence on what it does. */
 function InfoTip({ text }: { text: string }) {
@@ -187,6 +183,7 @@ export default function SchemaSelect({
   renderPaper,
   approved,
   nameOf: memberName,
+  topicId,
 }: {
   index: SchemaIndex;
   /** A paper's result could not be read, so its categories stay not counted. */
@@ -200,8 +197,11 @@ export default function SchemaSelect({
   approved: ApprovedRunControls;
   /** A member's name, by user id. */
   nameOf: (userId: string) => string;
+  topicId: string;
 }) {
   const allPapers = index.papers;
+  const { name: titleFor } = useTopicPapers(topicId);
+  const rowId = useId();
   // Ticks only select; the approved version changes through the dialog. A tick hidden by the filter is kept but ignored.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set());
   const [editorOpen, setEditorOpen] = useState(false);
@@ -244,15 +244,16 @@ export default function SchemaSelect({
       .filter((entry) =>
         terms.length === 0 ? true : state.combine === "all" ? entry.hits.length === terms.length : entry.hits.length > 0
       );
-    const name = (entry: (typeof scored)[number]) => paperName(entry.paper).toLowerCase();
+    const byName = (a: (typeof scored)[number], b: (typeof scored)[number]) =>
+      byPaperName({ id: a.paper.paper_id, name: titleFor(a.paper.paper_id) }, { id: b.paper.paper_id, name: titleFor(b.paper.paper_id) });
     const sorters: Record<SortMode, (a: (typeof scored)[number], b: (typeof scored)[number]) => number> = {
-      matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || name(a).localeCompare(name(b)),
+      matches: (a, b) => b.hits.length - a.hits.length || b.findings - a.findings || byName(a, b),
       findings: (a, b) => b.findings - a.findings || b.paper.row_count - a.paper.row_count,
-      az: (a, b) => name(a).localeCompare(name(b)),
+      az: byName,
     };
     const shown = viewFilter(scored, (entry) => entry.paper.paper_id, effectiveView, approved.removed);
     return shown.sort(sorters[state.sort]); // stable: index order breaks ties
-  }, [effectiveView, scoped, state.combine, state.sort, terms, approved.removed]);
+  }, [effectiveView, scoped, state.combine, state.sort, terms, approved.removed, titleFor]);
 
   const isOpen = new Set(state.expanded);
   const toggleOpen = (id: string) =>
@@ -265,11 +266,6 @@ export default function SchemaSelect({
   const selectedIds = removable(resultIds, ticked, approved.removed);
   // aria-disabled, not disabled: focus returns here after a save that clears every tick.
   const actionDisabled = selectedIds.length === 0;
-  const nameOf = new Map(results.map(({ paper }) => [paper.paper_id, paperName(paper)]));
-  const titleFor = (paperId: string) => {
-    const paper = allPapers.find((entry) => entry.paper_id === paperId);
-    return paper ? paperName(paper) : paperId;
-  };
   const inCount = allPapers.length - allPapers.filter((paper) => approved.removed.has(paper.paper_id)).length;
 
   const setTicks = (ids: string[], on: boolean) =>
@@ -325,7 +321,7 @@ export default function SchemaSelect({
           >
             {allPapers.map((paper) => (
               <option key={paper.paper_id} value={paper.paper_id}>
-                {paperName(paper)}
+                {titleFor(paper.paper_id)}
               </option>
             ))}
           </Select>
@@ -381,6 +377,7 @@ export default function SchemaSelect({
           <div className="mt-5">
             <StepLabel n={2}>Papers</StepLabel>
             <PaperPicker
+              nameOf={titleFor}
               papers={scoped}
               picked={state.selection.Paper ?? []}
               colorFor={(id) => colorOfKey(`Paper|${id}`)}
@@ -513,7 +510,7 @@ export default function SchemaSelect({
                   onClose={() => setEditorOpen(false)}
                   onConfirm={removeTicked}
                   title="Remove from the approved version"
-                  subject={selectionSubject(selectedIds.map((id) => nameOf.get(id) ?? id))}
+                  subject={selectionSubject(selectedIds.map(titleFor))}
                   summary={
                     selectedIds.length === 0
                       ? "Every paper chosen is already removed in the latest version."
@@ -559,7 +556,7 @@ export default function SchemaSelect({
                   type="checkbox"
                   checked={ticked.has(paper.paper_id)}
                   onChange={(event) => setTicks([paper.paper_id], event.target.checked)}
-                  aria-label={`Select ${paperName(paper)}`}
+                  aria-label={`Select ${titleFor(paper.paper_id)}`}
                   className="h-4 w-4"
                 />
               </label>
@@ -567,14 +564,18 @@ export default function SchemaSelect({
               <span className="grid h-10 w-8 shrink-0" aria-hidden />
             )}
             {approved.status === "ready" && <ApprovedIcon removed={approved.removed.has(paper.paper_id)} />}
+            <span id={`${rowId}-${paper.paper_id}-name`} className="min-w-0 max-w-[60%] shrink-0 break-words py-3 text-[15px] font-semibold">
+              <PaperLink topicId={topicId} paperId={paper.paper_id} />
+            </span>
             <button
               type="button"
               aria-expanded={isOpen.has(paper.paper_id)}
+              id={`${rowId}-${paper.paper_id}-row`}
+              aria-labelledby={`${rowId}-${paper.paper_id}-name ${rowId}-${paper.paper_id}-row`}
               onClick={() => toggleOpen(paper.paper_id)}
-              className="group flex min-w-0 flex-1 items-center gap-3 py-3 pr-3 text-left transition-colors hover:bg-secondary/50 md:pr-4"
+              className="group flex min-w-0 flex-1 items-center gap-3 self-stretch pr-3 text-left transition-colors hover:bg-secondary/50 md:pr-4"
             >
-              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
-                <span className="min-w-0 break-words text-[15px] font-semibold text-foreground">{paperName(paper)}</span>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
                 {approved.removed.has(paper.paper_id) && (
                   <Chip family="grey" className="shrink-0">
                     Removed
@@ -652,11 +653,13 @@ function ApprovedIcon({ removed }: { removed: boolean }) {
 /* ----------------------------------------------------------- paper picker */
 
 function PaperPicker({
+  nameOf,
   papers,
   picked,
   colorFor,
   onToggle,
 }: {
+  nameOf: (paperId: string) => string;
   papers: PaperIndex[];
   picked: string[];
   colorFor: (paperId: string) => TermColor | undefined;
@@ -670,10 +673,10 @@ function PaperPicker({
         aria-label="Add a paper"
         items={papers.filter((paper) => !picked.includes(paper.paper_id))}
         itemKey={(paper) => paper.paper_id}
-        itemLabel={paperName}
+        itemLabel={(paper) => nameOf(paper.paper_id)}
         renderItem={(paper) => (
           <span className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate">{paperName(paper)}</span>
+            <span className="min-w-0 flex-1 truncate">{nameOf(paper.paper_id)}</span>
           </span>
         )}
         value={null}
@@ -686,7 +689,6 @@ function PaperPicker({
       {picked.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {picked.map((id) => {
-            const paper = papers.find((entry) => entry.paper_id === id);
             return (
               <TermChip
                 key={id}
@@ -697,7 +699,7 @@ function PaperPicker({
                   if (picked.length === 1) input.current?.focus();
                 }}
               >
-                {paper ? paperName(paper) : id}
+                {nameOf(id)}
               </TermChip>
             );
           })}

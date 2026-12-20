@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PaperRow } from "../data/papers";
-import { paperOf, publicationsOf } from "./names";
+import { byPaperName, paperOf, publicationsOf } from "./names";
 
 const row = (id: string, recorded?: string): PaperRow =>
   ({
@@ -50,5 +50,17 @@ describe("paperOf", () => {
       authors: [],
       title: "papr:9",
     });
+  });
+});
+
+describe("byPaperName", () => {
+  it("orders by name with numbers in order, then by id", () => {
+    const papers = [
+      { id: "p3", name: "2023 Smith 10" },
+      { id: "p2", name: "2023 Smith 2" },
+      { id: "p10", name: "2023 Jones" },
+      { id: "p9", name: "2023 Jones" },
+    ];
+    expect([...papers].sort(byPaperName).map((paper) => paper.id)).toEqual(["p9", "p10", "p2", "p3"]);
   });
 });

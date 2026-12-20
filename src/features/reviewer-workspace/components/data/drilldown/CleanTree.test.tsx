@@ -21,6 +21,7 @@ const rows = [row(0, "c.1905+1G>A", 2.1), row(1, "c.2846A>T", 1.4), row(2, "c.16
 function cleanTree(onSelect = vi.fn(), selected: string | null = null) {
   const props: ComponentProps<typeof CleanTree> = {
     paper,
+    paperName: "2021 Smith",
     tree: buildPaperTree(NO_LABELS, rows, "variant_first"),
     expanded: [],
     onExpandedChange: vi.fn(),

@@ -151,6 +151,7 @@ export function PaperLine({
 
 type CleanTreeProps = {
   paper: PaperMeta;
+  paperName: string;
   tree: TreeNode;
   expanded: readonly string[];
   onExpandedChange: (keys: string[]) => void;
@@ -166,6 +167,7 @@ type CleanTreeProps = {
 /** Hook-free, so a test can read the Tree it returns. */
 export function CleanTree({
   paper,
+  paperName,
   tree,
   expanded,
   onExpandedChange,
@@ -248,7 +250,7 @@ export function CleanTree({
 
   return (
     <Tree<FindingsItem>
-      label={`Findings in ${paper.title}`}
+      label={`Findings in ${paperName}`}
       nodes={nodes}
       nodeKey={itemKey}
       nodeLabel={(item) => (item.kind === "group" ? groupLabel(item.node) : findingLabel(item.row, item.group))}

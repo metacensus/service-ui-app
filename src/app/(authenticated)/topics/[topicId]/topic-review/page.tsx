@@ -119,8 +119,9 @@ const TopicReview = ({ params }: Props) => {
 
   const filterBar = (
     <ReviewLandingFilters
+      topicId={topicId}
       filters={shownFilters}
-      paperOptions={landing?.paperOptions ?? []}
+      paperIds={landing?.scope.paperIds ?? []}
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
@@ -237,6 +238,7 @@ const TopicReview = ({ params }: Props) => {
 
           {landing.sections.map((section) => (
             <ReviewKindSection
+              topicId={topicId}
               key={section.kind}
               section={section}
               taskHref={taskHref}
@@ -252,7 +254,7 @@ const TopicReview = ({ params }: Props) => {
             opens the next undecided one.
           </p>
 
-          <ReviewDecidedHistory entries={decided} taskHref={taskHref} nameOf={nameOf} />
+          <ReviewDecidedHistory topicId={topicId} entries={decided} taskHref={taskHref} nameOf={nameOf} />
         </div>
       )}
     </div>
