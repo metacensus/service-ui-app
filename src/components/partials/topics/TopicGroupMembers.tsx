@@ -1,23 +1,23 @@
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { taggedName } from "@/lib/accountTag";
 
 const HYPOTHETICAL = /\s*\(hypothetical\)\s*$/i;
+const LABELLED_HYPOTHETICAL = /\s*\(hypothetical\)\s*(?=\u2069?$)/i;
 
 export type GroupMember = {
   id: string;
   name: string;
   hypothetical: boolean;
-  pending: boolean;
+  label: string;
 };
 
 /** Seeded stand-ins carry a "(hypothetical)" suffix in their name; it becomes
  *  a flag so the chip can mark it without repeating it inline. */
-export function groupMembers(members: { id: string; name: string; pending?: boolean }[]): GroupMember[] {
-  return members.map(({ id, name, pending }) => ({
+export function groupMembers(members: { id: string; name: string; label: string }[]): GroupMember[] {
+  return members.map(({ id, name, label }) => ({
     id,
     name: name.replace(HYPOTHETICAL, ""),
     hypothetical: HYPOTHETICAL.test(name),
-    pending: !!pending && !name,
+    label: label.replace(LABELLED_HYPOTHETICAL, ""),
   }));
 }
 
@@ -29,7 +29,7 @@ const initials = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join("");
 
-const TopicGroupMembers = (props: { members: { id: string; name: string; pending?: boolean }[] }) => {
+const TopicGroupMembers = (props: { members: { id: string; name: string; label: string }[] }) => {
   const members = groupMembers(props.members);
   const anyHypothetical = members.some((m) => m.hypothetical);
 
@@ -61,7 +61,7 @@ const TopicGroupMembers = (props: { members: { id: string; name: string; pending
                     {initials(member.name)}
                   </span>
                   <span className="flex flex-col leading-tight">
-                    <span className="text-sm">{member.pending ? "Loading…" : taggedName(member.name, member.id)}</span>
+                    <span className="text-sm">{member.label}</span>
                     {member.hypothetical && (
                       <span className="text-[10px] italic text-muted-foreground">hypothetical</span>
                     )}

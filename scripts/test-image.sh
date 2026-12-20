@@ -15,7 +15,6 @@ fail() {
 	exit 1
 }
 
-# One request carries a path's status, headers and body.
 get() {
 	curl -s -D - "$base$1" || true
 }

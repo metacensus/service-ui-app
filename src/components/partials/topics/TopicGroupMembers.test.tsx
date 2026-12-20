@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { memberName } from "@/features/members";
 import TopicGroupMembers, { groupMembers } from "./TopicGroupMembers";
 
 const members = [
   { id: "user:12", name: "Sophia Taylor" },
   { id: "user:27", name: "Ada Lovelace (hypothetical)" },
-];
+].map(({ id, name }) => ({ id, name, label: memberName({ id, user: { id, name, email: "", country: "" } }) }));
 
 describe("group members", () => {
   it("turns the hypothetical suffix into a flag", () => {
     expect(groupMembers(members)).toEqual([
-      { id: "user:12", name: "Sophia Taylor", hypothetical: false, pending: false },
-      { id: "user:27", name: "Ada Lovelace", hypothetical: true, pending: false },
+      { id: "user:12", name: "Sophia Taylor", label: "12 · \u2068Sophia Taylor\u2069", hypothetical: false },
+      { id: "user:27", name: "Ada Lovelace", label: "27 · \u2068Ada Lovelace\u2069", hypothetical: true },
     ]);
   });
 
@@ -32,7 +33,7 @@ describe("group members", () => {
   });
 
   it("names a member whose user is loading with a placeholder, not the bare tag", () => {
-    const html = renderToStaticMarkup(<TopicGroupMembers members={[{ id: "user:12", name: "", pending: true }]} />);
+    const html = renderToStaticMarkup(<TopicGroupMembers members={[{ id: "user:12", name: "", label: memberName({ id: "user:12", userPending: true }) }]} />);
     expect(html).toContain(">Loading…<");
     expect(html).not.toContain(">12<");
   });

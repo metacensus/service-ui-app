@@ -7,7 +7,7 @@ import TopicTabHeading from "@/components/partials/TopicTabHeading";
 import TopicGroupMembers from "@/components/partials/topics/TopicGroupMembers";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
-import { isMember, useTopicMembers } from "@/features/members";
+import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { papersQuery, screeningQuery } from "@/features/papers";
 import { topicVotesQuery, useProps, useVotes } from "@/hooks/useProps";
@@ -108,7 +108,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         <AnalysisReadiness topicId={topicId} hasRun={extraction.hasRun} mandatory={extraction.summary?.mandatory ?? null} />
         <Statements topicId={topicId} propsQuery={propsQuery} />
       </div>
-      <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: m.user?.name ?? "", pending: m.userPending }))} />
+      <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: m.user?.name ?? "", label: memberName(m) }))} />
 
       <Drawer open={form !== null} onClose={close} title={form ? forms[form].title : ""}>
         {form && forms[form].body()}
