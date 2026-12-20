@@ -15,15 +15,15 @@ describe("joinMembers", () => {
       [{ id: "u1" }, { id: "u2" }],
       [{ data: ada }, { data: { ...ada, id: "u2", name: "Bo" } }]
     );
-    expect(joined.map(memberName)).toEqual(["Ada", "Bo"]);
+    expect(joined.map(memberName)).toEqual(["u1 · \u2068Ada\u2069", "u2 · \u2068Bo\u2069"]);
   });
 
-  it("keeps a member whose user has not loaded, named by its id", () => {
+  it("keeps a member whose user has not loaded, named by its tag", () => {
     const joined = joinMembers([{ id: "u1" }, { id: "u2" }], [{ data: ada }, {}]);
-    expect(joined.map(memberName)).toEqual(["Ada", "u2"]);
+    expect(joined.map(memberName)).toEqual(["u1 · \u2068Ada\u2069", "u2"]);
   });
 
-  it("names a member whose user has no name by its id", () => {
+  it("names a member whose user has no name by its tag", () => {
     const joined = joinMembers([{ id: "u1" }], [{ data: { ...ada, name: "" } }]);
     expect(joined.map(memberName)).toEqual(["u1"]);
   });

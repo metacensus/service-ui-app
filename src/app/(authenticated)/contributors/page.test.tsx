@@ -18,8 +18,15 @@ describe("Contributors", () => {
     const markup = renderToStaticMarkup(<Contributors />);
     expect(markup).toContain("Contributors");
     expect(markup).toContain("Search contributors.");
-    for (const text of ["Ada", "GB", "u2", "FR"]) expect(markup).toContain(text);
+    for (const text of ["u1 · \u2068Ada\u2069", "GB", ">u2<", "FR"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
+  });
+
+  it("tells apart two users who share a name", () => {
+    state.users = { ...state.users, data: [ada, { ...ada, id: "u3" }] };
+    const markup = renderToStaticMarkup(<Contributors />);
+    expect(markup).toContain("u1 · \u2068Ada\u2069");
+    expect(markup).toContain("u3 · \u2068Ada\u2069");
   });
 
   it("offers a retry when the users did not load", () => {

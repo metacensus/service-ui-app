@@ -88,7 +88,7 @@ describe("the versions section", () => {
     expect(record).toContain("Version of record");
     expect(record).toContain("Published 2021 Mar 4");
     expect(formatDateTime("2026-01-02T09:00:00Z")).not.toBe(formatDateTime("2026-01-02T15:30:00Z"));
-    expect(record).toContain(`Smith 2021.pdf · Bo · ${formatDateTime("2026-01-02T09:00:00Z")}`);
+    expect(record).toContain(`Smith 2021.pdf · u2 · \u2068Bo\u2069 · ${formatDateTime("2026-01-02T09:00:00Z")}`);
     expect(record).toContain(`PDF · ${formatDateTime("2026-01-02T15:30:00Z")}`);
     expect(record).not.toContain(formatDateTime("2026-01-03T00:00:00Z"));
     expect(record.match(/<button/g)).toHaveLength(2);

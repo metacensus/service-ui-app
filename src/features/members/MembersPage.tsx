@@ -1,4 +1,5 @@
 import { RecordMark } from "@/features/protection";
+import { taggedName } from "@/lib/accountTag";
 import { formatDate } from "@/lib/date";
 import { useTopicVotes } from "@/hooks/useProps";
 import { Vote_Position } from "@metacensus/library-api";
@@ -13,7 +14,8 @@ import { memberName, type Contributor, type TopicMember } from "./queries";
 const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
 const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
-  { key: "name", header: "Name", value: memberName, sortable: true },
+  // Sorted and searched by the self-chosen name, shown with its tag.
+  { key: "name", header: "Name", value: (person) => person.user?.name || person.id, render: memberName, sortable: true },
   {
     key: "member",
     header: "Member",
@@ -67,7 +69,7 @@ function Admissions({ topicId }: { topicId: string }) {
   const isMember = standing === "member";
 
   const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
-  const nameOf = (userId: string | undefined) => (userId ? names.get(userId) || userId : "");
+  const nameOf = (userId: string | undefined) => (userId ? taggedName(names.get(userId) ?? "", userId) : "");
   const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.content?.propId === admission.id);
   const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.content?.userId === self);
   const tally = (admission: Admission, position: Vote_Position) =>
