@@ -1,5 +1,5 @@
 import AsyncSection from "@/components/shared/AsyncSection";
-import type { PaperRow } from "@/features/papers";
+import { PaperLink, type PaperRow } from "@/features/papers";
 import { isMember } from "@/features/members";
 import { useRouterLink } from "@/lib/routerLink";
 import { Card, EmptyState, EntityRef, ErrorState, LoadingState } from "@metacensus/library-ui";
@@ -20,7 +20,7 @@ type ActionItemsProps = {
   extraction: Pick<Extraction, "summary" | "isPending" | "isError" | "refetch">;
 };
 
-const Groups = ({ groups }: { groups: ActionGroup[] }) => {
+const Groups = ({ topicId, groups }: { topicId: string; groups: ActionGroup[] }) => {
   const routerLink = useRouterLink();
 
   return (
@@ -33,9 +33,15 @@ const Groups = ({ groups }: { groups: ActionGroup[] }) => {
           <ul className="flex flex-col gap-1">
             {group.items.map((item) => (
               <li key={item.id}>
-                <EntityRef kind={item.kind} {...routerLink(item.to)}>
-                  {item.label}
-                </EntityRef>
+                {item.paperId ? (
+                  <>
+                    {item.label} <PaperLink topicId={topicId} paperId={item.paperId} href={item.to} />
+                  </>
+                ) : (
+                  <EntityRef kind={item.kind} {...routerLink(item.to)}>
+                    {item.label}
+                  </EntityRef>
+                )}
               </li>
             ))}
           </ul>
@@ -84,7 +90,7 @@ const ActionItems = ({ topicId, selfQuery, membersQuery, propsQuery, myVotesQuer
                                   const listed = groups(screening);
                                   return (
                                     <>
-                                      {listed.length > 0 && <Groups groups={listed} />}
+                                      {listed.length > 0 && <Groups topicId={topicId} groups={listed} />}
                                       {extraction.isPending && listed.length === 0 && loading}
                                       {extraction.isError && (
                                         <ErrorState onRetry={() => void extraction.refetch()}>Could not check the extraction for items to review.</ErrorState>

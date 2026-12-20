@@ -1,5 +1,6 @@
 import "@/features/pdf-reader";
 import { fileSource, filesQuery } from "@/features/paper";
+import { PaperLink } from "@/features/papers";
 import { isUnserved } from "@/lib/apiClient";
 import {
   Button,
@@ -92,6 +93,7 @@ function DataElements({
 }
 
 type PaperStepProps = {
+  topicId: string;
   question: WalkQuestion;
   paperId: string;
   heading?: PaperHeading;
@@ -119,6 +121,7 @@ type PaperStepProps = {
 /** One question on one paper: its criteria one at a time on the left, Next
  *  the form's default; the paper's PDF on the right. */
 export function PaperStep({
+  topicId,
   question,
   paperId,
   heading,
@@ -158,10 +161,10 @@ export function PaperStep({
             Paper {at + 1} of {paperIds.length}
           </p>
         )}
-        <h2 className="text-lg font-bold">{heading?.title ?? "Loading the paper"}</h2>
-        {heading && (
-          <p className="text-sm">{[heading.authors, heading.year].filter(Boolean).join(" · ")}</p>
-        )}
+        <h2 className="text-lg font-bold">
+          <PaperLink topicId={topicId} paperId={paperId} />
+        </h2>
+        <p className="text-sm">{heading?.title ?? "Loading the paper"}</p>
       </header>
       <p className="font-semibold">{question.text}</p>
       <Submitted submitted={submitted} />
@@ -269,6 +272,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
 
   return (
     <PaperStep
+      topicId={topicId}
       question={walk.question}
       paperId={paperId}
       heading={heading.data}

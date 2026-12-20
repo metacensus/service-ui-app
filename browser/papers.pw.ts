@@ -24,7 +24,7 @@ const publication: Publication = {
   journal: "Journal of Sleep",
   published: "2021 Mar 4",
   abstract: "Sleep helps memory.",
-  authors: [],
+  authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 };
 
 const version: PublicationVersion = {
@@ -110,13 +110,13 @@ test.describe("signed in", () => {
     };
     await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
     await page.goto("/topics/t1/topic-papers");
-    await expect(page.getByRole("link", { name: /^Sleep and memory/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /2021\sSmith/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     for (const name of ["Import from PubMed", "Add paper", "Columns"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-    const screen = page.getByRole("button", { name: /^Screen Sleep and memory/ });
+    const screen = page.getByRole("button", { name: /^Screen 2021\sSmith/ });
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
@@ -133,8 +133,8 @@ test.describe("signed in", () => {
     await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
     await page.goto("/topics/t1/topic-papers");
     await expect(page.locator("[data-key-strip]")).toBeVisible();
-    await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-    const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+    await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+    const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
     await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
     await expect(page.locator("[data-key-strip]")).toBeHidden();
   });
@@ -252,8 +252,8 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await expect(drawer.getByText("It fits the topic's criteria.")).toBeVisible();
   await expect(drawer.getByText("About another paper.")).toHaveCount(0);
   await expect(drawer.getByText(/· no votes$/)).toBeVisible();
@@ -271,7 +271,7 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("row", { name: /Sleep and memory/ })).toContainText("Title and abstract proposed · 1 for");
+  await expect(page.getByRole("row", { name: /2021\sSmith/ })).toContainText("Title and abstract proposed · 1 for");
 });
 
 test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
@@ -294,8 +294,8 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await drawer.getByRole("button", { name: "Propose" }).click();
 
   await expect(drawer.getByText("This paper isn't part of this topic.")).toBeVisible();
@@ -323,8 +323,8 @@ test("a proposed screening folds the form behind Propose another screening", asy
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await drawer.getByRole("button", { name: "Propose", exact: true }).click();
 
   await expect(drawer.getByRole("button", { name: "Propose another screening" })).toBeVisible();

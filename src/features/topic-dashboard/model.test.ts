@@ -60,8 +60,8 @@ describe("actionItems", () => {
       {
         category: "Screen papers",
         items: [
-          { kind: "Paper", id: "ta1", label: "Title and abstract: Paper p1", to: "/topics/t1/topic-papers/p1" },
-          { kind: "Paper", id: "ft1", label: "Full text: Paper p1", to: "/topics/t1/topic-papers/p1" },
+          { kind: "Paper", id: "ta1", label: "Title and abstract:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
+          { kind: "Paper", id: "ft1", label: "Full text:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
         ],
       },
     ]);
@@ -89,17 +89,11 @@ describe("actionItems", () => {
       {
         category: "Review data extractions",
         items: [
-          { kind: "Paper", id: "p1", label: "Paper p1: 3 of 4 items unjudged", to: "/topics/t1/topic-review" },
+          { kind: "Paper", id: "p1", label: "3 of 4 items unjudged in", paperId: "p1", to: "/topics/t1/topic-review" },
           { kind: "Run", id: "run-wide", label: "Items spanning papers: 3 of 3 items unjudged", to: "/topics/t1/topic-review" },
         ],
       },
     ]);
-  });
-
-  it("closes a paper's title that ends in a period with the colon, not both", () => {
-    const dotted = { ...papers[0], publication: { ...papers[0].publication, title: "A trial." } } as PaperRow;
-    const [group] = actionItems("t1", props, [vote("s1"), vote("s2")], [dotted], [], review(progress(0, 3), [["p1", progress(1, 4)]]));
-    expect(group.items[0].label).toBe("A trial: 3 of 4 items unjudged");
   });
 
   it("lists no review item with no run, or with every selected item judged", () => {

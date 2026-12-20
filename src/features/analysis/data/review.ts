@@ -1,7 +1,6 @@
 import {
   type Answer,
   type AnswerSetRequest,
-  type Author,
   type Grade,
   type GradeSetRequest,
 } from "@metacensus/library-api";
@@ -100,12 +99,8 @@ export const questionDataQuery = (topicId: string, questionId: string, paperId: 
     queryFn: async (): Promise<QuestionData | null> => null, // library-api#198
   });
 
-const name = ({ literal, given, family }: Author) =>
-  literal || [given, family].filter(Boolean).join(" ");
-
-/** What the walk names a paper by: its title, authors and year; and its
- *  publication, whose files hold the paper's PDF. */
-export type PaperHeading = { title: string; authors: string; year: string; publicationId: string };
+/** The paper's title, shown beneath its name; and its publication, whose files hold the paper's PDF. */
+export type PaperHeading = { title: string; publicationId: string };
 
 export const paperHeadingQuery = (topicId: string, paperId: string) =>
   queryOptions({
@@ -113,13 +108,7 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
     queryFn: async (): Promise<PaperHeading> => {
       const { publication } = await apiClient.unsigned.getPaper({ topicId, paperId });
       if (!publication) throw new Error("The paper has no publication.");
-      const { id, title, authors, published } = publication;
-      return {
-        publicationId: id,
-        title,
-        authors: authors.map(name).filter(Boolean).join(", "),
-        year: published.slice(0, 4),
-      };
+      return { publicationId: publication.id, title: publication.title };
     },
   });
 

@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatDate } from "@/lib/date";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
+import { PaperLink } from "@/features/papers";
 import type { Run } from "@metacensus/library-api";
 import { pickerRuns, selectRun, sortedEntries, type ResultsEntry } from "./runModel";
 import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
@@ -21,8 +22,8 @@ import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type 
 export const resultsIndexPath = (topicId: string, runId?: string, sort?: TitleSort) =>
   `/topics/${topicId}/topic-review/results${runSearch(runId, sort)}`;
 
-/** A paper's path keeps the chosen run and the index's order, which its Previous and Next follow. */
-const paperPath = (topicId: string, paperId: string, runId?: string, sort?: TitleSort) =>
+/** A paper's results path keeps the chosen run and the index's order, which its Previous and Next follow. */
+const resultsPaperPath = (topicId: string, paperId: string, runId?: string, sort?: TitleSort) =>
   `/topics/${topicId}/topic-review/results/${paperId}${runSearch(runId, sort)}`;
 
 /** Chooses the run this page reads, by its name and the day it was recorded. */
@@ -58,40 +59,28 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
   const sort = useSortParam();
   const pathname = usePathname();
   const router = useRouter();
-  const link = useRouterLink();
   if (error) return <ErrorState onRetry={refetch}>The papers with results could not be loaded.</ErrorState>;
   if (isPending || !data) return <LoadingState label="Loading the papers with results" />;
   if (data.length === 0) return <EmptyState title="No results yet">This run holds no results.</EmptyState>;
   const columns: DataTableColumn<ResultsEntry>[] = [
     {
-      key: "title",
-      header: "Title",
-      value: (row) => row.title,
+      key: "paper",
+      header: "Paper",
+      value: (row) => row.name,
       sortable: true,
-      render: (row) => {
-        const to = link(paperPath(topicId, row.paperId, runId, sort));
-        return (
-          <a
-            className="font-semibold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent"
-            href={to.href}
-            {...to.linkProps}
-          >
-            {row.title}
-          </a>
-        );
-      },
+      render: (row) => <PaperLink topicId={topicId} paperId={row.paperId} href={resultsPaperPath(topicId, row.paperId, runId, sort)} />,
     },
   ];
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">Search papers by title.</p>
+      <p className="text-sm text-muted-foreground">Search papers by name.</p>
       <DataTable
         label="Papers with results"
-        filterLabel="Search papers by title"
+        filterLabel="Search papers by name"
         rows={data}
         columns={columns}
         rowKey={(row) => row.paperId}
-        sort={sort && { column: "title", direction: sort }}
+        sort={sort && { column: "paper", direction: sort }}
         onSortChange={(next) => router.replace(pathname + runSearch(runId, next?.direction))}
         // A single column leaves the Columns menu nothing to choose; the browser spec holds that no Columns button shows.
         className="[&_.mc-data-table-toolbar>:last-child]:hidden"
@@ -111,11 +100,11 @@ export function ResultsPager({ topicId, paperId }: { topicId: string; paperId: s
   if (at < 0) return null;
   const step = (label: string, entry: ResultsEntry | undefined) => {
     if (!entry) return null;
-    const to = link(paperPath(topicId, entry.paperId, runId, sort));
+    const to = link(resultsPaperPath(topicId, entry.paperId, runId, sort));
     return (
       <Button variant="text" className="min-w-0 max-w-full" href={to.href} {...to.linkProps}>
         <span className="truncate">
-          {label}: {entry.title}
+          {label}: {entry.name}
         </span>
       </Button>
     );

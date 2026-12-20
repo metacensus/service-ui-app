@@ -1,11 +1,11 @@
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RunPaper_Outcome, type Run } from "@metacensus/library-api";
 import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
-import { papersQuery } from "@/features/papers";
+import { papersQuery, useTopicPapers } from "@/features/papers";
 import { finishedRunQuery } from "../data/findings";
 import { agreement, type Agreement, type PaperResult } from "../model/findings";
 
-export type FoundPaper = PaperResult & { publicationId?: string; publicationFileId: string };
+export type FoundPaper = PaperResult & { title: string; publicationId?: string; publicationFileId: string };
 
 export type Findings = { run: Run; papers: FoundPaper[]; agreed: Agreement };
 
@@ -21,6 +21,7 @@ export function useFindings(topicId: string) {
   });
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId), enabled: runId !== "" });
   const papers = useQuery(papersQuery(topicId));
+  const { name } = useTopicPapers(topicId);
 
   // A result that fails to read leaves its paper out; the section waits on every other read.
   const reads = [runs, finished, summaries, judgments, papers];
@@ -37,6 +38,7 @@ export function useFindings(topicId: string) {
       run: finished.data.run,
       papers: finished.data.run.papers.map((p) => ({
         paperId: p.paperId,
+        name: name(p.paperId),
         title: listed.get(p.paperId)?.publication.title ?? p.paperId,
         result: read.get(p.paperId)?.data,
         unread:

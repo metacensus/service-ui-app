@@ -1,4 +1,5 @@
 import type { UseQueryResult } from "@tanstack/react-query";
+import { createElement } from "react";
 import { vi } from "vitest";
 
 // Fabricated query results for the cards' tests, one per state a card draws.
@@ -13,4 +14,10 @@ export const loaded = <T,>(data: T) => result<T>({ data });
 /** `useRouterLink` without a router: the path as the href. */
 export const routerLinkStub = () => ({
   useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
+});
+
+export const paperNamesStub = (actual: object) => ({
+  ...actual,
+  useTopicPapers: () => ({ name: (id: string) => `Name of ${id}` }),
+  PaperLink: ({ paperId, href }: { paperId: string; href?: string }) => createElement("a", { href }, `Name of ${paperId}`),
 });

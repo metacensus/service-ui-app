@@ -21,6 +21,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { Prop } from "../../../../types/Prop";
+import { useTopicPapers } from "../data/names";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
 import { screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
@@ -120,8 +121,9 @@ function ProposeScreening({
   const queryClient = useQueryClient();
   const toast = useToast();
   const canSign = useCanSign();
+  const { name } = useTopicPapers(topicId);
   const [type, setType] = useState<ScreeningType>(SCREENINGS[0].type);
-  const [description, setDescription] = useState(SCREENINGS[0].motion(paper.publication.title));
+  const [description, setDescription] = useState(SCREENINGS[0].motion(name(paper.id)));
 
   const propose = useMutation({
     mutationFn: () => proposeScreening(topicId, paper.id, type, description.trim()),
@@ -136,7 +138,7 @@ function ProposeScreening({
     const screening = screeningOf(next);
     if (!screening) return;
     setType(next);
-    setDescription(screening.motion(paper.publication.title));
+    setDescription(screening.motion(name(paper.id)));
     propose.reset();
   };
 

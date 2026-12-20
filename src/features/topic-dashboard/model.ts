@@ -10,7 +10,6 @@ import {
   type ReviewSet,
   type VoteSigned,
 } from "@metacensus/library-api";
-import { withMark } from "@/lib/punctuation";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../types/Prop";
@@ -58,7 +57,10 @@ export type ActionItem = {
   kind: "Statement" | "Paper" | "Run";
   /** The prop the item asks a vote on, or the paper or run whose review items wait on a judgment. */
   id: string;
+  /** What the item asks, in words: the verb or the count, leading into `paperId`'s name when it has one. */
   label: string;
+  /** The topic paper the item concerns, named as a link to `to`. */
+  paperId?: string;
   to: string;
 };
 
@@ -93,12 +95,12 @@ export function actionItems(
         (screenings.get(paper.id) ?? []).filter(open).flatMap((prop): ActionItem[] => {
           const screened = prop.content && screeningOf(prop.content.type);
           return screened
-            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}: ${paper.publication.title}`, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
+            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}:`, paperId: paper.id, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
             : [];
         })
       ),
     },
-    { category: "Review data extractions", items: reviewItems(topicId, papers, review) },
+    { category: "Review data extractions", items: reviewItems(topicId, review) },
   ];
   return groups.filter((group) => group.items.length > 0);
 }
@@ -109,15 +111,15 @@ const unjudged = ({ judged, total }: Progress) => `${total - judged} of ${total}
  * The latest run's selected review items no member has judged: one item per extracted paper with any, and one for the
  * run-wide set's, each leading to the review workspace.
  */
-function reviewItems(topicId: string, papers: readonly PaperRow[], review: ExtractionSummary | null): ActionItem[] {
+function reviewItems(topicId: string, review: ExtractionSummary | null): ActionItem[] {
   if (!review) return [];
   const to = `/topics/${topicId}/topic-review`;
-  const titles = new Map(papers.map((paper) => [paper.id, paper.publication.title]));
   const open = review.papers.filter(({ overall }) => overall.judged < overall.total);
   const items: ActionItem[] = open.map(({ paperId, overall }) => ({
     kind: "Paper",
     id: paperId,
-    label: `${withMark(titles.get(paperId) ?? paperId, ":")} ${unjudged(overall)}`,
+    label: `${unjudged(overall)} in`,
+    paperId,
     to,
   }));
   const { runWide } = review;

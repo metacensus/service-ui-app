@@ -52,6 +52,11 @@ vi.mock("@metacensus/library-ui", async (importOriginal) => {
   };
 });
 // pdf.js needs a browser; the stub lists the marks it is given and its target.
+// A paper's name is library-ui's, read from the topic's papers; the page's own lines are what is held here.
+vi.mock("@/features/papers", () => {
+  const name = (id: string) => (id === "papr:1" ? "2021 Smith" : id);
+  return { PaperLink: ({ paperId }: { paperId: string }) => <a>{name(paperId)}</a>, useTopicPapers: () => ({ name }) };
+});
 vi.mock("@metacensus/library-ui/pdf", () => ({
   PdfReader: ({ marks, target }: { marks: PdfMark[]; target?: PdfTarget }) => (
     <ul data-testid="reader" data-target={target && "mark" in target ? target.mark : ""}>
@@ -76,7 +81,7 @@ import { OverallStep, OverallStepPage } from "./OverallStep";
 import { PaperStep, PaperStepPage } from "./PaperStep";
 import { Held, QuestionReview, useReview } from "./QuestionReview";
 
-const heading = { title: "Clopidogrel and CYP2C19", authors: "Ada Smith", year: "2021", publicationId: "pub:1" };
+const heading = { title: "Clopidogrel and CYP2C19", publicationId: "pub:1" };
 
 const button = (label: string) => {
   const found = [...seen.buttons].reverse().find((props) => props.children === label);
@@ -103,6 +108,7 @@ const step = (
 ) =>
   renderToStaticMarkup(
     <PaperStep
+      topicId="topc:1"
       question={question}
       paperId={paperId}
       heading={heading}
@@ -189,8 +195,8 @@ describe("PaperStep", () => {
   it("shows the paper, its count, the question and its data beside the PDF", () => {
     const html = step({}, 0);
     expect(html).toContain("Paper 1 of 2");
+    expect(html).toMatch(/<h2[^>]*><a>2021 Smith<\/a><\/h2>/);
     expect(html).toContain("Clopidogrel and CYP2C19");
-    expect(html).toContain("Ada Smith · 2021");
     expect(html).toContain(question.text);
     expect(html).toContain("Patients genotyped");
     expect(html).toContain("<li>Patients genotyped</li>");
@@ -275,7 +281,6 @@ const overall = (
       topicId="topc:1"
       question={question}
       methodology={methodology}
-      headings={{ "papr:1": heading }}
       choices={choices}
       onChoose={() => {}}
       grade={grade}
@@ -304,7 +309,7 @@ describe("OverallStep", () => {
 
   it("lists the member's answers on every paper, each open to revision", () => {
     const html = overall(choose({}, "papr:1", "crit:own", { value: "yes" }));
-    expect(html).toContain("Clopidogrel and CYP2C19");
+    expect(html).toContain("2021 Smith");
     expect(html).toContain("papr:2");
     expect(html).toMatch(/<input[^>]*name="papr:1:crit:own" checked="" value="yes"/);
     expect(html).toMatch(/<input[^>]*name="papr:2:crit:own"/);

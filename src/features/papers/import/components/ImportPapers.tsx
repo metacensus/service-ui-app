@@ -6,6 +6,8 @@ import {
   Field,
   Input,
   Label,
+  paperNamer,
+  type PaperRefPaper,
   SegmentedControl,
   Select,
   StatusLine,
@@ -13,7 +15,9 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
+import { papersQuery } from "../../data/papers";
+import { publicationsOf } from "../../model/names";
 import { authorsLine, identifiersLine } from "../../model/publication";
 import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
@@ -29,15 +33,20 @@ import {
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
 
-const columns = (open: (hit: HitRow) => void) =>
+const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
+  ...hit.publication,
+  id: hit.publication.id || hitKey(hit) || `hit ${at}`,
+});
+
+const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
   [
     {
-      key: "title",
-      header: "Title",
-      value: (hit) => hit.publication.title,
+      key: "paper",
+      header: "Paper",
+      value: name,
       render: (hit) => (
         <span>
-          {hit.publication.title}
+          {name(hit)}
           {hit.paperId && (
             <span className="block text-xs text-muted-foreground">
               Already in topic
@@ -75,7 +84,7 @@ const columns = (open: (hit: HitRow) => void) =>
         <Button
           variant="text"
           onClick={() => open(hit)}
-          aria-label={`Abstract of ${hit.publication.title}`}
+          aria-label={`Abstract of ${name(hit)}`}
         >
           Read
         </Button>
@@ -119,6 +128,13 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const hits = useQuery(hitsQuery(topicId, submitted));
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
+  const topicPapers = useQuery(papersQuery(topicId)).data;
+  // The topic's publications lead, so a hit it already holds keeps the topic's name.
+  const namer = useMemo(
+    () => paperNamer([...publicationsOf(topicPapers ?? []), ...rows.map(paperOfHit)]),
+    [topicPapers, rows],
+  );
+  const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
@@ -276,7 +292,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             label="PubMed hits"
             filterLabel="Filter hits"
             rows={rows}
-            columns={columns(setOpened)}
+            columns={columns(name, setOpened)}
             rowKey={hitKey}
             selectable
             selected={selected}
@@ -289,8 +305,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
           {opened && (
             <Card
               level={3}
-              title={opened.publication.title}
-              meta={[opened.publication.journal, opened.publication.published]
+              title={name(opened)}
+              meta={[opened.publication.title, opened.publication.journal, opened.publication.published]
                 .filter(Boolean)
                 .join(" · ")}
               actions={

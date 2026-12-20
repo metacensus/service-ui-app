@@ -3,6 +3,7 @@
 import { apiClient } from "@/lib/apiClient";
 import { useRouterLink } from "@/lib/routerLink";
 import { ResultsPager, RunPicker, RunResults, resultsIndexPath, useRunParam, useSortParam } from "@/features/extraction";
+import { PaperLink } from "@/features/papers";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { ApiError } from "@metacensus/library-api";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
@@ -32,7 +33,7 @@ const TopicExtraction = ({
     return (
       <>
         <PageHeader
-          title={data.title}
+          title={<PaperLink topicId={topicId} paperId={paperId} />}
           breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam, sortParam)) }]}
           actions={<RunPicker topicId={topicId} />}
         />

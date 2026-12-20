@@ -128,9 +128,13 @@ test("the paper page shows its publication", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(paper) })
   );
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [paper] }) })
+  );
   await page.goto("/topics/t1/topic-papers/p1");
-  await expect(page.getByRole("heading", { name: "Sleep and memory" })).toBeVisible();
-  await expect(page.getByText("Journal of Sleep · 2021 Mar 4")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^2021\sSmith$/, level: 1 })).toBeVisible();
+  await expect(page.getByText("Sleep and memory", { exact: true })).toBeVisible();
+  await expect(page.getByText("Journal of Sleep", { exact: true })).toBeVisible();
   await expect(page.getByText("Jane Smith, Sleep Study Group")).toBeVisible();
   await expect(page.getByText("PMID 12345 · DOI 10.1000/xyz · PMCID PMC987654 · unlabelled-value")).toBeVisible();
   await expect(page.getByText("Sleep helps memory.")).toBeVisible();

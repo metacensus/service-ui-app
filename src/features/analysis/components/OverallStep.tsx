@@ -5,9 +5,8 @@ import {
   StickyBar,
 } from "@metacensus/library-ui";
 import type { Methodology } from "@metacensus/library-api";
-import { useQueries } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { paperHeadingQuery, type PaperHeading } from "../data/review";
+import { useTopicPapers } from "@/features/papers";
 import {
   ACROSS,
   asksReason,
@@ -29,7 +28,6 @@ type OverallStepProps = {
   topicId: string;
   question: WalkQuestion;
   methodology: Methodology;
-  headings: Record<string, PaperHeading | undefined>;
   choices: Choices;
   onChoose: (paperId: string, criterionId: string, change: Partial<Draft>, save: boolean) => void;
   grade: GradeDraft;
@@ -47,7 +45,6 @@ export function OverallStep({
   topicId,
   question,
   methodology,
-  headings,
   choices,
   onChoose,
   grade,
@@ -61,7 +58,7 @@ export function OverallStep({
   const overall = methodology.grade;
   const grades = gradeOptions(methodology);
   const missing = toGive(methodology, question.paperIds, choices, grade);
-  const titleOf = (paperId: string) => headings[paperId]?.title ?? paperId;
+  const { name } = useTopicPapers(topicId);
 
   return (
     <article className="my-6 flex flex-col gap-8">
@@ -126,13 +123,13 @@ export function OverallStep({
           Your answers, paper by paper
         </h3>
         {question.paperIds.map((paperId) => (
-          <section key={paperId} aria-label={titleOf(paperId)} className="flex flex-col gap-3">
+          <section key={paperId} aria-label={name(paperId)} className="flex flex-col gap-3">
             <h4 className="font-semibold">
               <Link
                 to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
                 params={{ topicId, questionId: question.id, paperId }}
               >
-                {titleOf(paperId)}
+                {name(paperId)}
               </Link>
             </h4>
             {perPaper.map(({ criterion, options }) => (
@@ -165,11 +162,6 @@ export function OverallStep({
 export function OverallStepPage() {
   const { topicId, questionId, choices, setChoice, grade, setGrade, submit, submitted, saving } = useReview();
   const walk = useWalk(topicId, questionId);
-  const paperIds = walk.gate === null ? walk.question.paperIds : [];
-  const headings = useQueries({
-    queries: paperIds.map((paperId) => paperHeadingQuery(topicId, paperId)),
-    combine: (results) => Object.fromEntries(results.map((result, i) => [paperIds[i], result.data])),
-  });
 
   if (walk.gate !== null) return walk.gate;
 
@@ -178,7 +170,6 @@ export function OverallStepPage() {
       topicId={topicId}
       question={walk.question}
       methodology={walk.methodology}
-      headings={headings}
       choices={choices}
       onChoose={setChoice}
       grade={grade}
