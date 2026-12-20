@@ -36,9 +36,9 @@ function FileLabel({ file, users }: { file: PublicationFile; users: { data?: rea
         <>
           {" · "}
           {memberName({ id: authorId, user, userPending: users.isPending })}
-          <SealMark record={file} contentType="metacensus.v1.PublicationFile" />
         </>
       )}
+      <SealMark record={file} contentType="metacensus.v1.PublicationFile" />
       {recorded && ` · ${formatDateTime(recorded)}`}
     </>
   );
