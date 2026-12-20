@@ -4,7 +4,7 @@ import { Card, DescriptionList, SourceRef, type Evidence } from "@metacensus/lib
 import type { ReviewSource } from "../data/reviewIndex";
 import { passageSubject } from "../model/reviewEvidence";
 import type { ValueRuleSet } from "../model/valueRules";
-import { RulesList } from "./data/drilldown/ValueRules";
+import { MigrationNote, RulesList } from "./data/drilldown/ValueRules";
 
 type ReviewValueDetailProps = {
   evidence: Evidence;
@@ -52,7 +52,12 @@ const ReviewValueDetail = ({
     >
       <div data-testid="value-detail">
         <DescriptionList items={items} />
-        {rules && (
+        {rules?.migration && (
+          <section className="mt-4 border-t pt-4">
+            <MigrationNote version={rules.migration} />
+          </section>
+        )}
+        {rules && rules.groups.length > 0 && (
           <section className="mt-4 border-t pt-4">
             <h3 className="mb-2 text-base font-bold text-foreground">
               How the extraction reached {rules.several ? "these values" : "this value"}
@@ -66,6 +71,7 @@ const ReviewValueDetail = ({
               missing={Boolean(rules.missing)}
               noun={rules.several ? "values" : "value"}
               shown={[]}
+              column={(name) => rules.columns[name]}
               passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);
                 if (where.kind === "again")

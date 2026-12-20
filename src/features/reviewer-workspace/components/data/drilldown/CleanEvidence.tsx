@@ -25,7 +25,7 @@ import { ruleGroupsFor, sameSource, type Provenance } from "@/features/reviewer-
 import { PassageLink, SourceCard } from "./Passage";
 import { useReducedMotion } from "@/lib/motion";
 import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
-import { RulesList } from "./ValueRules";
+import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
@@ -206,6 +206,11 @@ export default function CleanEvidence({
           missing={Boolean(provenance?.missing_reason)}
           noun={noun}
           shown={listed}
+          column={(name) =>
+            anchor && isPopulated(anchor, name)
+              ? prettyValue(labels, displayText(anchor, name), name, anchor.fields[name])
+              : undefined
+          }
           passage={(passage, where, rule) =>
             where.kind === "again" ? (
               <PassageLink source={passage} label={where.label} active={false} onSelect={(button) => press(passage, button, rule.rule)} />
@@ -285,11 +290,15 @@ export default function CleanEvidence({
                   />
                 ))}
             {((shared && shared.sources.length === 0) || (!shared && sources.length === 0)) && (
-              <p className="text-muted-foreground">
-                {ruled.groups.length > 0
-                  ? "This value cites no passage of its own. The rules behind it are below."
-                  : "No source quote recorded."}
-              </p>
+              provenance?.migration && ruled.groups.length === 0 ? (
+                <MigrationNote version={provenance.migration} />
+              ) : (
+                <p className="text-muted-foreground">
+                  {ruled.groups.length > 0
+                    ? "This value cites no passage of its own. The rules behind it are below."
+                    : "No source quote recorded."}
+                </p>
+              )
             )}
             {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
               <p className="text-xs text-amber-800">

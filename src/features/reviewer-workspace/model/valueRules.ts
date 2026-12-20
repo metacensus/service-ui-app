@@ -13,6 +13,8 @@ export type Passage = ProvSource & { key?: string; kind?: string };
 export interface ValueRule {
   rule: string;
   version: string;
+  /** The other columns the rule used, by name; empty where it names none. */
+  fields: string[];
   passages: Passage[];
 }
 
@@ -20,6 +22,8 @@ export interface ValueRule {
 export type Provenance = ProvenanceEntry & {
   missing_reason?: string;
   rules?: ValueRule[];
+  /** The version of the run's columns a change set this value at; unset where none did. */
+  migration?: string;
   /** The field's `mode` is "stated": the paper prints the value, so its rules confirm it. Unset where the run's mode is not known. */
   stated?: boolean;
 };
@@ -29,9 +33,10 @@ export function rulesOf(
   cell: Partial<Pick<ResultCell, "derivations">>,
   passageOf: (key: string) => Passage | undefined,
 ): ValueRule[] {
-  return (cell.derivations ?? []).map(({ rule, version, evidenceKeys }) => ({
+  return (cell.derivations ?? []).map(({ rule, version, fields, evidenceKeys }) => ({
     rule,
     version,
+    fields: fields ?? [],
     passages: [...new Set(evidenceKeys)].flatMap((key) => passageOf(key) ?? []),
   }));
 }
@@ -78,6 +83,10 @@ export interface ValueRuleSet {
   missing?: boolean;
   /** The cell holds several values. */
   several?: boolean;
+  /** The present value of each column a rule names, as Review shows values; a column the row does not hold is absent. */
+  columns: Record<string, string>;
+  /** As `Provenance.migration`. */
+  migration?: string;
 }
 
 export interface RuleGroup {

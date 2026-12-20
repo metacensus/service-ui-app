@@ -386,3 +386,26 @@ test("the paper scrolls without motion when the reader asks for reduced motion",
   await strip(page).getByRole("button", { name: /Back to/ }).click();
   expect(await page.evaluate(() => (window as unknown as { behaviors: unknown[] }).behaviors)).toEqual(["auto", "auto"]);
 });
+
+test("a rule naming columns shows each with the row's value, and a column the row lacks by its name alone", async ({ page }) => {
+  const panel = await openCase(page, "also-used");
+  await expect(steps(panel).first().getByText("Also used: n 40 · age_range")).toBeVisible();
+});
+
+test("a rule naming no columns shows no Also used line", async ({ page }) => {
+  const panel = await openCase(page, "one-rule");
+  await expect(panel.getByText("Also used")).toHaveCount(0);
+});
+
+test("a value set when the columns changed says so in place of the missing quote", async ({ page }) => {
+  const panel = await openCase(page, "migrated");
+  await expect(panel.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(panel.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(panel.getByText("No source quote recorded")).toHaveCount(0);
+});
+
+test("a value without a migration keeps the missing-quote line", async ({ page }) => {
+  const panel = await openCase(page, "no-passage", { ...cases["no-passage"].cell, derivations: [], evidenceKeys: [] });
+  await expect(panel.getByText("No source quote recorded.")).toBeVisible();
+  await expect(panel.getByText("Set when the columns changed")).toHaveCount(0);
+});

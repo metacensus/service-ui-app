@@ -25,6 +25,8 @@ interface Props {
   noun: string;
   /** The passages the page already shows, in the order it numbers them, so a rule's use of one reads as a short line. */
   shown: Passage[];
+  /** The present value of a column a rule used, formatted as the page formats values; unset where the row does not hold the column. */
+  column: (field: string) => string | undefined;
   /** One passage a rule used: `where` is "new" for the first time it shows on the page, else the words of a short line naming where it shows. */
   passage: (passage: Passage, where: Where, rule: ValueRule) => ReactNode;
 }
@@ -46,6 +48,16 @@ function intro(stated: boolean | undefined, missing: boolean, noun: string, rule
   return stated
     ? `The paper prints ${these}. The extraction confirmed ${it} with ${rule}${order === "" ? "" : ", in this order"}.`
     : `The extraction applied ${rule}${order} to reach ${these}.`;
+}
+
+/** The two lines a value set by a change of the run's columns shows where a quote would be. */
+export function MigrationNote({ version }: { version: string }) {
+  return (
+    <>
+      <p className="text-muted-foreground">Set when the columns changed to {version}.</p>
+      <p className="text-muted-foreground">No passage was recorded for it.</p>
+    </>
+  );
 }
 
 /** A rule's title is its exact id, which wraps where it is long; its version is printed as the run gives it. */
@@ -97,6 +109,7 @@ function Steps({
   rules,
   wheres,
   passage,
+  column,
 }: {
   /** Names the list: "Rules in the order applied", with the findings when they differ. */
   label: string;
@@ -104,6 +117,7 @@ function Steps({
   /** `placements` of these rules' passages. */
   wheres: (Where | null)[][];
   passage: Props["passage"];
+  column: Props["column"];
 }) {
   return (
     <ol aria-label={label} className="space-y-3">
@@ -120,6 +134,17 @@ function Steps({
           </span>
           <div className="min-w-0 flex-1">
             <RuleTitle rule={rule} />
+            {rule.fields.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Also used:{" "}
+                {rule.fields
+                  .map((field) => {
+                    const value = column(field);
+                    return value === undefined ? field : `${field} ${value}`;
+                  })
+                  .join(" · ")}
+              </p>
+            )}
             {rule.passages.length > 0 ? (
               <>
                 <p className="mt-3 text-xs font-semibold text-muted-foreground">
@@ -158,6 +183,7 @@ export function RulesList({
   noun,
   shown,
   passage,
+  column,
 }: Props) {
   const split =
     groups.length > 1 ||
@@ -184,6 +210,7 @@ export function RulesList({
             rules={group.rules}
             wheres={wheres[g]!}
             passage={passage}
+            column={column}
           />
         </div>
       ))}
