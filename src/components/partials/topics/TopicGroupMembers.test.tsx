@@ -10,8 +10,8 @@ const members = [
 describe("group members", () => {
   it("turns the hypothetical suffix into a flag", () => {
     expect(groupMembers(members)).toEqual([
-      { id: "user:12", name: "Sophia Taylor", hypothetical: false },
-      { id: "user:27", name: "Ada Lovelace", hypothetical: true },
+      { id: "user:12", name: "Sophia Taylor", hypothetical: false, pending: false },
+      { id: "user:27", name: "Ada Lovelace", hypothetical: true, pending: false },
     ]);
   });
 
@@ -29,6 +29,12 @@ describe("group members", () => {
     expect(html).toContain(">27 · \u2068Ada Lovelace\u2069<");
     expect(html).toContain(">ST<");
     expect(html).toContain(">AL<");
+  });
+
+  it("names a member whose user is loading with a placeholder, not the bare tag", () => {
+    const html = renderToStaticMarkup(<TopicGroupMembers members={[{ id: "user:12", name: "", pending: true }]} />);
+    expect(html).toContain(">Loading…<");
+    expect(html).not.toContain(">12<");
   });
 
   it("has an empty state", () => {

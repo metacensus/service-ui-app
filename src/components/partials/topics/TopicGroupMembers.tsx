@@ -7,15 +7,17 @@ export type GroupMember = {
   id: string;
   name: string;
   hypothetical: boolean;
+  pending: boolean;
 };
 
 /** Seeded stand-ins carry a "(hypothetical)" suffix in their name; it becomes
  *  a flag so the chip can mark it without repeating it inline. */
-export function groupMembers(members: { id: string; name: string }[]): GroupMember[] {
-  return members.map(({ id, name }) => ({
+export function groupMembers(members: { id: string; name: string; pending?: boolean }[]): GroupMember[] {
+  return members.map(({ id, name, pending }) => ({
     id,
     name: name.replace(HYPOTHETICAL, ""),
     hypothetical: HYPOTHETICAL.test(name),
+    pending: !!pending && !name,
   }));
 }
 
@@ -27,8 +29,7 @@ const initials = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join("");
 
-/** Each member by their self-chosen name, which the chip tags and draws initials from. */
-const TopicGroupMembers = (props: { members: { id: string; name: string }[] }) => {
+const TopicGroupMembers = (props: { members: { id: string; name: string; pending?: boolean }[] }) => {
   const members = groupMembers(props.members);
   const anyHypothetical = members.some((m) => m.hypothetical);
 
@@ -60,7 +61,7 @@ const TopicGroupMembers = (props: { members: { id: string; name: string }[] }) =
                     {initials(member.name)}
                   </span>
                   <span className="flex flex-col leading-tight">
-                    <span className="text-sm">{taggedName(member.name, member.id)}</span>
+                    <span className="text-sm">{member.pending ? "Loading…" : taggedName(member.name, member.id)}</span>
                     {member.hypothetical && (
                       <span className="text-[10px] italic text-muted-foreground">hypothetical</span>
                     )}

@@ -74,6 +74,8 @@ export type HistoryRow = {
   k: string;
   iSquared: string;
   by: string;
+  /** The raw name `by` is sorted and searched on. */
+  byName: string;
   when: string;
 };
 
@@ -81,7 +83,7 @@ export type HistoryRow = {
 export function historyRows(
   numbered: readonly Numbered[],
   name: (paperId: string) => string,
-  member: (userId: string) => string,
+  member: (userId: string) => { label: string; name: string },
   when: (recorded: string) => string,
 ): HistoryRow[] {
   return numbered.map(({ analysis, number, revision }, i) => {
@@ -98,7 +100,8 @@ export function historyRows(
       headline: valueLine(analysis),
       k: pooled && one ? String(pooled.rows.length) : "—",
       iSquared: heterogeneity && one ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      by: member(analysis.userId),
+      by: member(analysis.userId).label,
+      byName: member(analysis.userId).name,
       when: analysis.recorded ? when(analysis.recorded) : "",
     };
   });

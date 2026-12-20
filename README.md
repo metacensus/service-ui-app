@@ -68,7 +68,7 @@ make check
 
 The passkey spec runs in the light Chromium project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
 
-CI also builds the `metacensus/service-ui-app` image and probes it with `make test-image SERVICE_IMAGE=<image>`: it serves `/` and SPA deep links, 404s a missing asset, and refuses to be framed. Run that only if you changed the Dockerfile or Caddy config.
+CI also builds the `metacensus/service-ui-app` image and probes it: it serves `/` and SPA deep links, 404s a missing asset, serves pdf.js's worker as JavaScript, and refuses to be framed. Run the probe only if you changed the Dockerfile or Caddy config.
 
 For a browser check of the vote list, start an API on `:3001` (for example [service-api-standard](https://github.com/metacensus/service-api-standard), following its README, with seed data), then:
 

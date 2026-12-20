@@ -5,6 +5,7 @@ import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type Data
 import { apiClient } from "@/lib/apiClient";
 import { papersQuery } from "@/features/papers/data/papers";
 import { useUsers } from "@/features/members";
+import { memberLabel } from "../memberLabel";
 import { retryUnlessRefused } from "@/features/extraction";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
@@ -323,7 +324,7 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
   const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
-  const member = analysis && (users.data?.find((user) => user.id === analysis.userId)?.name || analysis.userId);
+  const member = analysis && memberLabel(users.data, analysis.userId).label;
   return (
     <ResultView
       analysis={analysis}

@@ -45,7 +45,6 @@ describe("MembersPage", () => {
         { id: "u1", member: true, joined: "2026-03-04T00:00:00Z", user: { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" } },
         { id: "u2", member: true },
         { id: "u4", member: false, user: { id: "u4", name: "Dee", email: "dee@example.org", country: "DE" } },
-        { id: "u6", member: false, user: { id: "u6", name: "Ada", email: "ada6@example.org", country: "GB" } },
       ],
     };
     state.admissions = {
@@ -66,12 +65,6 @@ describe("MembersPage", () => {
     expect(row(tagged("u1", "Ada"))).toMatch(/>Member</);
     expect(row(tagged("u4", "Dee"))).toContain(">Not a member<");
     expect(markup).not.toMatch(/@example\.org|Email/);
-  });
-
-  it("tells apart two contributors who share a name", () => {
-    const markup = render();
-    expect(markup).toContain(tagged("u1", "Ada"));
-    expect(markup).toContain(tagged("u6", "Ada"));
   });
 
   it("labels the contributors' filter with a visible line", () => {

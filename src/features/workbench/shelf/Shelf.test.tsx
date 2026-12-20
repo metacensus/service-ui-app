@@ -113,7 +113,7 @@ describe("what differs between revisions", () => {
 describe("all results", () => {
   it("hold a row per result: what changed from the one before, its headline, k, I², who ran it and when", () => {
     const numbered: Numbered[] = fixture.analyses.map((analysis, i) => ({ analysis, number: i + 1, revision: revision(analysis) }));
-    const rows = historyRows(numbered, name, (id) => `Member ${id}`, (iso) => iso.slice(0, 10));
+    const rows = historyRows(numbered, name, (id) => ({ label: `Member ${id}`, name: id }), (iso) => iso.slice(0, 10));
     expect(rows.map(({ number, changed, headline, k, iSquared, by, when }) => [number, changed, headline, k, iSquared, by, when])).toEqual([
       ["1", "First result", "OR 1.80 (1.30–2.40)", "3", "12.50%", "Member u1", "2026-03-02"],
       ["2", "Added the exclusion of A second report of one cohort; changed step s1.", "OR 1.80 (1.30–2.40)", "2", "12.50%", "Member u1", "2026-03-03"],
@@ -121,9 +121,19 @@ describe("all results", () => {
     ]);
   });
 
+  it("show who ran a result by tag and name, and sort and search on the name alone", () => {
+    const [row] = historyRows(
+      [{ analysis: fixture.analyses[0]!, number: 1, revision: revision(fixture.analyses[0]!) }],
+      name,
+      () => ({ label: "aaaaaaaa · \u2068Ada\u2069", name: "Ada" }),
+      (iso) => iso,
+    );
+    expect([row!.by, row!.byName]).toEqual(["aaaaaaaa · \u2068Ada\u2069", "Ada"]);
+  });
+
   it("give no one estimate's k or I² as a result of several's", () => {
     const two = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build();
-    const [row] = historyRows([{ analysis: two.analyses[0]!, number: 1, revision: { ...two.specs[0]!, plan: TWO_ESTIMATES_PLAN } }], name, (id) => id, (iso) => iso);
+    const [row] = historyRows([{ analysis: two.analyses[0]!, number: 1, revision: { ...two.specs[0]!, plan: TWO_ESTIMATES_PLAN } }], name, (id) => ({ label: id, name: id }), (iso) => iso);
     expect([row!.headline, row!.k, row!.iSquared]).toEqual(["OR 1.80 (1.30–2.40) +1 more", "—", "—"]);
   });
 });

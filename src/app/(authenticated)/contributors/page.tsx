@@ -9,7 +9,6 @@ import {
 import type { UserRecord } from "@metacensus/library-api";
 
 const columns: DataTableColumn<UserRecord>[] = [
-  // Sorted and searched by the self-chosen name, shown with its tag.
   {
     key: "name",
     header: "Name",

@@ -108,7 +108,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
         <AnalysisReadiness topicId={topicId} hasRun={extraction.hasRun} mandatory={extraction.summary?.mandatory ?? null} />
         <Statements topicId={topicId} propsQuery={propsQuery} />
       </div>
-      <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: m.user?.name ?? "" }))} />
+      <TopicGroupMembers members={(members ?? []).map((m) => ({ id: m.id, name: m.user?.name ?? "", pending: m.userPending }))} />
 
       <Drawer open={form !== null} onClose={close} title={form ? forms[form].title : ""}>
         {form && forms[form].body()}
