@@ -23,6 +23,14 @@ describe("group members", () => {
     expect(html).toContain("not real accounts");
   });
 
+  it("tags each member's name, drawing the initials from the name alone", () => {
+    const html = renderToStaticMarkup(<TopicGroupMembers members={members} />);
+    expect(html).toContain(">12 · \u2068Sophia Taylor\u2069<");
+    expect(html).toContain(">27 · \u2068Ada Lovelace\u2069<");
+    expect(html).toContain(">ST<");
+    expect(html).toContain(">AL<");
+  });
+
   it("has an empty state", () => {
     const html = renderToStaticMarkup(<TopicGroupMembers members={[]} />);
     expect(html).toContain("No one has joined this topic yet.");

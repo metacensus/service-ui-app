@@ -1,6 +1,7 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
+import { taggedName } from "@/lib/accountTag";
 import type { UserRecord } from "@metacensus/library-api";
 import { Button, Dialog, Field, Label, Select, StatusLine, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -8,13 +9,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { proposeAdmissionMutation, type NewAdmission } from "./admissions";
 
-/** A person's name, with their id where it is missing or another candidate shares it. */
-export const optionLabel = (user: UserRecord, candidates: readonly UserRecord[]) =>
-  !user.name
-    ? user.id
-    : candidates.some((other) => other.id !== user.id && other.name === user.name)
-      ? `${user.name} (${user.id})`
-      : user.name;
+/** A person's tagged name. */
+export const optionLabel = (user: UserRecord) => taggedName(user.name, user.id);
 
 type ProposeAdmissionDialogProps = {
   open: boolean;
@@ -72,7 +68,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
           <option value="">Choose a person</option>
           {candidates.map((user) => (
             <option key={user.id} value={user.id}>
-              {optionLabel(user, candidates)}
+              {optionLabel(user)}
             </option>
           ))}
         </Select>

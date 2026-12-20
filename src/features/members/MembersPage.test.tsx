@@ -14,6 +14,7 @@ vi.mock("./hooks", () => ({
     data: [
       { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" },
       { id: "u3", name: "Cy", email: "cy@example.org", country: "FR" },
+      { id: "u5", name: "Cy", email: "cy5@example.org", country: "FR" },
     ],
   }),
 }));
@@ -26,6 +27,7 @@ vi.mock("@/hooks/useProps", () => ({
 import { MembersPage } from "./MembersPage";
 
 const render = () => renderToStaticMarkup(<MembersPage topicId="t1" />);
+const tagged = (id: string, name: string) => `${id} · \u2068${name}\u2069`;
 const admission = {
   id: "p1",
   authorId: "u1",
@@ -43,6 +45,7 @@ describe("MembersPage", () => {
         { id: "u1", member: true, joined: "2026-03-04T00:00:00Z", user: { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" } },
         { id: "u2", member: true },
         { id: "u4", member: false, user: { id: "u4", name: "Dee", email: "dee@example.org", country: "DE" } },
+        { id: "u6", member: false, user: { id: "u6", name: "Ada", email: "ada6@example.org", country: "GB" } },
       ],
     };
     state.admissions = {
@@ -56,13 +59,19 @@ describe("MembersPage", () => {
     };
   });
 
-  it("lists each contributor's name, whether a member, and when a member joined, naming one whose user failed by its id, and never an email", () => {
+  it("lists each contributor's tagged name, whether a member, and when a member joined, naming one whose user failed by its tag, and never an email", () => {
     const markup = render();
-    for (const text of ["Ada", formatDate("2026-03-04T00:00:00Z"), "u2", "Dee"]) expect(markup).toContain(text);
+    for (const text of [tagged("u1", "Ada"), formatDate("2026-03-04T00:00:00Z"), ">u2<", tagged("u4", "Dee")]) expect(markup).toContain(text);
     const row = (name: string) => markup.split("<tr").find((tr) => tr.includes(`>${name}<`)) ?? "";
-    expect(row("Ada")).toMatch(/>Member</);
-    expect(row("Dee")).toContain(">Not a member<");
+    expect(row(tagged("u1", "Ada"))).toMatch(/>Member</);
+    expect(row(tagged("u4", "Dee"))).toContain(">Not a member<");
     expect(markup).not.toMatch(/@example\.org|Email/);
+  });
+
+  it("tells apart two contributors who share a name", () => {
+    const markup = render();
+    expect(markup).toContain(tagged("u1", "Ada"));
+    expect(markup).toContain(tagged("u6", "Ada"));
   });
 
   it("labels the contributors' filter with a visible line", () => {
@@ -73,6 +82,12 @@ describe("MembersPage", () => {
     const markup = render();
     for (const text of ["Cy", "Cy screens papers.", formatDate("2026-03-05T00:00:00Z"), "1 for, 0 against", "Admit"])
       expect(markup).toContain(text);
+  });
+
+  it("names the candidate by a tag another account with the same name cannot copy", () => {
+    const row = render().split("<tr").find((tr) => tr.includes("Cy screens papers.")) ?? "";
+    expect(row).toContain(tagged("u3", "Cy"));
+    expect(row).not.toContain("u5");
   });
 
   it("lets a member propose an admission", () => {

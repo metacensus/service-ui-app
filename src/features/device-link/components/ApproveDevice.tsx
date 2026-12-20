@@ -10,6 +10,7 @@ import { z } from "zod";
 import { isChoice, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
+import { taggedName } from "@/lib/accountTag";
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
@@ -29,7 +30,7 @@ export function approveError(error: unknown): string {
   const limited = rateLimitMessage(error, "look up a device");
   if (limited) return limited;
   if (error instanceof ApiError && error.status === 404) return "No device is waiting under that code. It may have expired.";
-  if (error instanceof ApiError && error.status === 409) return "Another device already claimed that code.";
+  if (error instanceof ApiError && error.status === 409) return "Another account already claimed that code.";
   return "We couldn't add that device. Try again.";
 }
 
@@ -153,6 +154,8 @@ export default function ApproveDevice({ embedded = false }: { embedded?: boolean
             <dd>{link.recorded ? formatDateTime(link.recorded) : ""}</dd>
             <dt>Code</dt>
             <dd className="font-mono">{formatCode(link.code)}</dd>
+            <dt>Your account</dt>
+            <dd>{self ? taggedName(self.name, self.id) : ""}</dd>
           </dl>
           <Notice className="mt-6">
             Only approve a device you are holding. MetaCensus never asks you to approve a device for anyone.

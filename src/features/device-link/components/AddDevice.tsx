@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { badgesOf } from "@/components/shared/SignedWrite";
+import { taggedName } from "@/lib/accountTag";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, loginChallengeQuery } from "@/lib/passkeyLogin";
@@ -33,12 +34,25 @@ const said = (step: JoinStep, name?: string): string | undefined =>
   })[step];
 
 /** The step that asks whether to join: its one button signs the new key's possession. */
-export function JoinAsk({ name, deviceLabel, busy, onJoin }: { name?: string; deviceLabel?: string; busy: boolean; onJoin: () => void }) {
+export function JoinAsk({
+  name,
+  userId,
+  deviceLabel,
+  busy,
+  onJoin,
+}: {
+  name: string;
+  userId: string;
+  deviceLabel?: string;
+  busy: boolean;
+  onJoin: () => void;
+}) {
+  const who = taggedName(name, userId);
   return (
     <>
-      <h2 className="text-2xl font-medium">Join {name}&apos;s account?</h2>
+      <h2 className="text-2xl font-medium">Join {who}&apos;s account?</h2>
       <p className="mt-4">
-        {name} is approving {deviceLabel}. Only say yes if that is you.
+        {who} is approving {deviceLabel}. Only say yes if that is you.
       </p>
       <Button wrapperClassName="mt-6" onClick={onJoin} disabled={busy} aria-busy={busy} badges={badgesOf(JOIN_SIGNATURES)}>
         {busy ? "Proving…" : "Yes, join"}
@@ -124,7 +138,7 @@ export default function AddDevice() {
   };
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const name = link?.claim?.userName;
+  const claim = link?.claim;
   const ready = fresh(challenge);
   // The press signs in over the held challenge, so it waits for one.
   const actions =
@@ -167,12 +181,14 @@ export default function AddDevice() {
           </div>
         </>
       )}
-      {step === "ask" && <JoinAsk name={name} deviceLabel={link?.deviceLabel} busy={busy} onJoin={join} />}
+      {step === "ask" && claim && (
+        <JoinAsk name={claim.userName} userId={claim.userId} deviceLabel={link.deviceLabel} busy={busy} onJoin={join} />
+      )}
       <StatusLine
         className="mt-6"
         state={failed || step === "expired" ? "failed" : refused ? "idle" : busy || step === "wait" || step === "signIn" ? "busy" : "idle"}
       >
-        {failed ?? (refused ? "Approved. Sign in to finish." : said(step, name))}
+        {failed ?? (refused ? "Approved. Sign in to finish." : said(step, claim && taggedName(claim.userName, claim.userId)))}
       </StatusLine>
       {actions}
     </>

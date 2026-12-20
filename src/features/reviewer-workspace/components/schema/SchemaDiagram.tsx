@@ -9,6 +9,11 @@ import {
   type SchemaDiagramNode,
 } from "../../model/schemaDiagram";
 import {
+  routeSchemaLinks,
+  type Rect,
+  type SchemaLink,
+} from "../../model/schemaLinks";
+import {
   spaceSchemaFieldName,
   type SchemaExplorerModel,
 } from "../../model/schemaView";
@@ -103,13 +108,18 @@ function SchemaDiagramBody({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    const redraw = () =>
-      drawDiagramLinks(diagramRef.current, svgRef.current);
+  useIsomorphicLayoutEffect(() => {
+    const diagram = diagramRef.current;
+    const svg = svgRef.current;
+    if (!diagram || !svg) return;
+    const redraw = () => drawDiagramLinks(diagram, svg);
     redraw();
-    window.addEventListener("resize", redraw);
-    return () => window.removeEventListener("resize", redraw);
-  });
+    const observer = new ResizeObserver(redraw);
+    for (const el of [diagram, ...diagram.children]) {
+      if (el !== svg) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [groupName, nodeKey]);
 
   return (
     <section
@@ -122,7 +132,7 @@ function SchemaDiagramBody({
       }
     >
       <div
-        className="relative isolate grid flex-1 content-start grid-cols-1 items-start gap-4 px-[18px] py-5 md:grid-cols-[minmax(0,140px)_minmax(0,320px)_minmax(0,1fr)] md:gap-[26px] md:p-6 min-[1051px]:grid-cols-[minmax(0,154px)_minmax(0,390px)_minmax(0,1fr)] min-[1051px]:gap-[50px] min-[1051px]:py-[35px] min-[1051px]:pl-[34px] min-[1051px]:pr-[30px]"
+        className="relative isolate grid flex-1 content-start grid-cols-1 items-start gap-4 px-[18px] py-5 md:grid-cols-[minmax(0,140px)_minmax(0,344px)_minmax(0,1fr)] md:gap-[26px] md:p-6 min-[1051px]:grid-cols-[minmax(0,154px)_minmax(0,390px)_minmax(0,1fr)] min-[1051px]:gap-[50px] min-[1051px]:py-[35px] min-[1051px]:pl-[34px] min-[1051px]:pr-[30px]"
         data-testid="schema-diagram-grid"
         ref={diagramRef}
       >
@@ -152,7 +162,8 @@ function SchemaDiagramBody({
             </button>
           ))}
         </div>
-        <div className="relative z-10 md:pt-1.5">
+        {/* Below 1051px the nodes column's 24px inset widens the gutter the lines run through to 50px. */}
+        <div className="relative z-10 md:pl-6 md:pt-1.5 min-[1051px]:pl-0" data-nodes>
           {!group ? null : (
             <>
               {sections.map((section, sectionIndex) => (
@@ -310,56 +321,53 @@ function SchemaDiagramBody({
   );
 }
 
-function drawDiagramLinks(
-  diagram: HTMLDivElement | null,
-  svg: SVGSVGElement | null
-): void {
-  if (!diagram || !svg) return;
+function drawDiagramLinks(diagram: HTMLDivElement, svg: SVGSVGElement): void {
   svg.replaceChildren();
   const box = diagram.getBoundingClientRect();
   svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
   svg.setAttribute("width", String(box.width));
   svg.setAttribute("height", String(box.height));
-  const groupButton = diagram.querySelector(
-    'button[data-group][aria-pressed="true"]'
-  );
-  if (!groupButton) return;
-  const paths: SVGPathElement[] = [];
-  const link = (
-    from: Element,
-    to: { left: number; top: number; height: number },
-    state: LinkState
-  ) => paths.push(makePath(box, from.getBoundingClientRect(), to, state));
-
-  const selectedNode = diagram.querySelector(
-    'button[data-label][aria-pressed="true"], button[data-field][aria-pressed="true"]'
-  );
-  const nodes = diagram.querySelectorAll<HTMLElement>(
-    "button[data-label], button[data-field]"
-  );
-  for (const node of nodes) {
-    if (node.offsetParent === null) continue;
-    link(
-      groupButton,
-      node.getBoundingClientRect(),
-      linkState(node, selectedNode)
-    );
-  }
+  const measure = (el: Element): Rect => {
+    const rect = el.getBoundingClientRect();
+    return {
+      left: rect.left - box.left,
+      top: rect.top - box.top,
+      right: rect.right - box.left,
+      bottom: rect.bottom - box.top,
+    };
+  };
+  const groupButton = diagram.querySelector('button[data-group][aria-pressed="true"]');
+  const column = diagram.querySelector("[data-nodes]");
+  if (!groupButton || !column) return;
+  const nodes = [
+    ...diagram.querySelectorAll<HTMLElement>("button[data-label], button[data-field]"),
+  ].filter((node) => node.offsetParent !== null);
+  const selectedIndex = nodes.findIndex((node) => node.getAttribute("aria-pressed") === "true");
   const detail = diagram.querySelector("[data-detail]");
-  if (selectedNode && detail) {
-    const card = detail.getBoundingClientRect();
-    const title = detail.querySelector("p")?.getBoundingClientRect() ?? card;
-    link(
-      selectedNode,
-      { left: card.left, top: title.top, height: title.height },
-      "active"
+  const title = detail?.querySelector("p");
+  const links = routeSchemaLinks({
+    group: measure(groupButton),
+    column: measure(column),
+    nodes: nodes.map(measure),
+    headings: [...column.querySelectorAll("h2, h3")].map(measure),
+    selected:
+      selectedIndex >= 0 && detail && title
+        ? { node: selectedIndex, card: measure(detail), title: measure(title) }
+        : null,
+  });
+  const state = (link: SchemaLink): LinkState =>
+    link.toDetail || link.node === selectedIndex
+      ? "active"
+      : selectedIndex >= 0
+        ? "dimmed"
+        : "idle";
+  const paths = links
+    .map((link) => makePath(link.d, state(link)))
+    .sort(
+      (a, b) =>
+        Number(a.hasAttribute("data-active")) -
+        Number(b.hasAttribute("data-active"))
     );
-  }
-  paths.sort(
-    (a, b) =>
-      Number(a.hasAttribute("data-active")) -
-      Number(b.hasAttribute("data-active"))
-  );
   svg.append(...paths);
 }
 
@@ -369,26 +377,11 @@ const LINK_STROKE = {
   dimmed: ["var(--mc-blue-tint)", 1.2],
   idle: ["var(--mc-blue-mid)", 1.2],
 } as const;
-const linkState = (el: Element, selected: Element | null): LinkState =>
-  el === selected ? "active" : selected ? "dimmed" : "idle";
 
-function makePath(
-  box: DOMRect,
-  from: DOMRect,
-  to: { left: number; top: number; height: number },
-  state: LinkState
-): SVGPathElement {
-  const x1 = from.right - box.left;
-  const y1 = from.top - box.top + from.height / 2;
-  const x2 = to.left - box.left;
-  const y2 = to.top - box.top + to.height / 2;
+function makePath(d: string, state: LinkState): SVGPathElement {
   const [stroke, width] = LINK_STROKE[state];
-  const dx = Math.max(28, (x2 - x1) * 0.45);
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute(
-    "d",
-    `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-  );
+  path.setAttribute("d", d);
   path.style.stroke = stroke;
   path.setAttribute("stroke-width", String(width));
   path.setAttribute("fill", "none");

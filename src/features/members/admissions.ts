@@ -1,4 +1,5 @@
 import { propsQuery } from "@/hooks/useProps";
+import { taggedName } from "@/lib/accountTag";
 import { apiClient } from "@/lib/apiClient";
 import { Prop_Type, type Member, type PropSigned, type PropTarget } from "@metacensus/library-api";
 import type { Prop } from "../../../types/Prop";
@@ -40,7 +41,7 @@ export type NewAdmission = { userId: string; description: string };
 /** A caller's own ask to join, which names them. */
 export const selfAdmission = (self: { id: string; name: string }): NewAdmission => ({
   userId: self.id,
-  description: `${self.name || self.id} asks to join this topic.`,
+  description: `${taggedName(self.name, self.id)} asks to join this topic.`,
 });
 
 /** Proposes admitting `userId`, signed by the caller; the server records the caller as its author. */

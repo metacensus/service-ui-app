@@ -20,7 +20,7 @@ const summary: ExtractionSummary = {
   ],
   papersJudged: 1,
   runWide: { judged: 0, total: 0 },
-  unjudgedMandatory: 0,
+  mandatory: { judged: 0, total: 0 },
 };
 
 const render = (state: Partial<ExtractionRead>) =>
@@ -72,7 +72,7 @@ describe("Extraction", () => {
   it("gives the run's figures and links to review and explore", () => {
     const html = render({ summary });
     expect(html).toContain("1 of 2 papers");
-    expect(html).toContain("2 of 5 items judged");
+    expect(html).toContain("2 of 5 selected items judged");
     expect(html).toContain('href="/topics/t1/topic-review"');
     expect(html).toContain('href="/topics/t1/topic-review/data"');
   });
@@ -83,8 +83,8 @@ describe("ExtractionHeatmap", () => {
     const html = renderToStaticMarkup(<ExtractionHeatmap summary={summary} />);
     expect(html).toContain("1 of 2 papers fully judged");
     expect(html.match(/class="h-4 /g)).toHaveLength(6);
-    expect(html).toContain('title="paper-a · alpha: 2 of 2 items judged" class="h-4 bg-emerald-600"');
-    expect(html).toContain('title="paper-b · alpha: 0 of 3 items judged" class="h-4 bg-gray-200"');
+    expect(html).toContain('title="paper-a · alpha: 2 of 2 selected items judged" class="h-4 bg-emerald-600"');
+    expect(html).toContain('title="paper-b · alpha: 0 of 3 selected items judged" class="h-4 bg-gray-200"');
     expect(html).toContain('title="paper-a · beta: nothing to review" class="h-4 bg-white"');
     expect(html).toContain("alpha 2/5");
     expect(html).toContain("gamma 1/1");

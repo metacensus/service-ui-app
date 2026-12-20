@@ -1,4 +1,5 @@
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { taggedName } from "@/lib/accountTag";
 
 const HYPOTHETICAL = /\s*\(hypothetical\)\s*$/i;
 
@@ -26,6 +27,7 @@ const initials = (name: string) =>
     .filter((_, i, all) => i === 0 || i === all.length - 1)
     .join("");
 
+/** Each member by their self-chosen name, which the chip tags and draws initials from. */
 const TopicGroupMembers = (props: { members: { id: string; name: string }[] }) => {
   const members = groupMembers(props.members);
   const anyHypothetical = members.some((m) => m.hypothetical);
@@ -58,7 +60,7 @@ const TopicGroupMembers = (props: { members: { id: string; name: string }[] }) =
                     {initials(member.name)}
                   </span>
                   <span className="flex flex-col leading-tight">
-                    <span className="text-sm">{member.name}</span>
+                    <span className="text-sm">{taggedName(member.name, member.id)}</span>
                     {member.hypothetical && (
                       <span className="text-[10px] italic text-muted-foreground">hypothetical</span>
                     )}
