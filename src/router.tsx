@@ -114,7 +114,7 @@ const topicLayoutRoute = createRoute({
     const topics = await queryClient
       .ensureQueryData(topicsQuery)
       .catch(() => undefined);
-    return { topicName: topics?.find((t) => t.id === params.topicId)?.name };
+    return { topicName: topics?.find((t) => t.id === params.topicId)?.content?.name };
   },
   component: function TopicRoute() {
     const { topicId } = topicLayoutRoute.useParams();
