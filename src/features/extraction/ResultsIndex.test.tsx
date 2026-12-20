@@ -13,7 +13,7 @@ vi.mock("./runQueries", async (importOriginal) => ({
   useSortParam,
 }));
 vi.mock("@/lib/next-navigation-compat", () => ({
-  usePathname: () => "/topics/t1/topic-extraction",
+  usePathname: () => "/topics/t1/topic-review/results",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -37,7 +37,7 @@ describe("ResultsIndex", () => {
     read(entries);
     useRunParam.mockReturnValue("r2");
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
-    expect(html).toContain('href="/topics/t1/topic-extraction/p2?run=r2"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p2?run=r2"');
     expect(html).toContain("B cohort");
   });
 
@@ -53,7 +53,7 @@ describe("ResultsIndex", () => {
     useSortParam.mockReturnValue("descending");
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
     expect(html).toContain('aria-sort="descending"');
-    expect(html).toContain('href="/topics/t1/topic-extraction/p2?sort=descending"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p2?sort=descending"');
   });
 
   it("says the run holds no results", () => {
@@ -73,9 +73,9 @@ describe("ResultsPager", () => {
   it("links the previous and next paper in the index's order", () => {
     read(entries);
     const html = renderToStaticMarkup(<ResultsPager topicId="t1" paperId="p2" />);
-    expect(html).toContain('href="/topics/t1/topic-extraction/p1"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p1"');
     expect(html).toContain("Previous: A trial");
-    expect(html).toContain('href="/topics/t1/topic-extraction/p3"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p3"');
     expect(html).toContain("Next: C review");
   });
 
@@ -84,7 +84,7 @@ describe("ResultsPager", () => {
     useSortParam.mockReturnValue("descending");
     const html = renderToStaticMarkup(<ResultsPager topicId="t1" paperId="p2" />);
     expect(html).toContain("Previous: C review");
-    expect(html).toContain('href="/topics/t1/topic-extraction/p3?sort=descending"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p3?sort=descending"');
     expect(html).toContain("Next: A trial");
   });
 

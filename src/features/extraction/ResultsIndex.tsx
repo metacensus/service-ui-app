@@ -19,11 +19,11 @@ import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type 
 
 /** The path of the topic's results index; `runId` keeps a chosen run and `sort` its order. */
 export const resultsIndexPath = (topicId: string, runId?: string, sort?: TitleSort) =>
-  `/topics/${topicId}/topic-extraction${runSearch(runId, sort)}`;
+  `/topics/${topicId}/topic-review/results${runSearch(runId, sort)}`;
 
 /** A paper's path keeps the chosen run and the index's order, which its Previous and Next follow. */
 const paperPath = (topicId: string, paperId: string, runId?: string, sort?: TitleSort) =>
-  `/topics/${topicId}/topic-extraction/${paperId}${runSearch(runId, sort)}`;
+  `/topics/${topicId}/topic-review/results/${paperId}${runSearch(runId, sort)}`;
 
 /** Chooses the run this page reads, by its name and the day it was recorded. */
 export function RunPicker({ topicId }: { topicId: string }) {
