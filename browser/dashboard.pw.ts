@@ -5,7 +5,7 @@ test.use({ signedIn: true, viewport: { width: 375, height: 812 } });
 
 test("the dashboard keeps the filter label and Columns visible while typing", async ({ page }) => {
   const topics: TopicList = {
-    items: [{ id: "t1", recorded: "2026-01-01T00:00:00Z", content: { name: "Sleep", description: "Memory" } }],
+    items: [{ id: "t1", recorded: "2026-01-01T00:00:00Z", authorId: "u1", content: { name: "Sleep", description: "Memory" } }],
   };
   await page.route(`**${api}/topic/t1/**`, (route) => route.fulfill({ json: { items: [] } }));
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill({ json: topics }));

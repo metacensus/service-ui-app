@@ -1,4 +1,4 @@
-import { apiPrefix as api, Value_Kind, type PaperSigned, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api, Value_Kind, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -7,10 +7,10 @@ import { expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const paper = (id: string, title: string): PaperSigned => ({
+const paper = (id: string, title: string): Paper => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
-  content: { topicId: "t1", publicationId: `pub-${id}` },
+  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
 });
 

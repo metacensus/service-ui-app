@@ -14,8 +14,6 @@ import { markSigned, recordSigned, setSigningPhase, signatureMade, startFlight, 
 import { HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
-import { importAsks } from "@/features/papers/import/data/hits";
-import { paperAsks } from "@/features/papers/data/papers";
 import { topicAsks } from "@/features/topics/data/createTopic";
 import { badgesOn } from "@/test/badges";
 import { askingLine, badgesOf, isChoice, KeyStatus, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
@@ -293,30 +291,25 @@ describe("a signing button's badges", () => {
 
   it("shows one badge for equal prompts, and leaves their number to the line beside the button", () => {
     expect(badgesOf({ count: 5, each: "paper" })).toHaveLength(1);
-    expect(badgesOf(importAsks(5))).toHaveLength(1);
-    expect(badgesOf(importAsks(1))).toHaveLength(1);
-    expect(askingLine(importAsks(5), 0)).toContain("5 times");
+    expect(badgesOf({ count: 5, each: "paper" })).toHaveLength(1);
+    expect(badgesOf(undefined)).toHaveLength(1);
+    expect(askingLine({ count: 5, each: "paper" }, 0)).toContain("5 times");
   });
 
   it("counts what is left to sign after a partial failure, as the line beside the button does", () => {
     // Create topic: the topic and its question, then only the question once a retry holds the topic.
     expect(badgesOf(topicAsks())).toHaveLength(2);
     expect(badgesOf(topicAsks("topic:1"))).toHaveLength(1);
-    // Add paper: the paper and its PDF, one without a PDF, and the PDF alone once the paper is in.
-    expect(badgesOf(paperAsks(true, false))).toHaveLength(2);
-    expect(badgesOf(paperAsks(false, false))).toHaveLength(1);
-    expect(badgesOf(paperAsks(true, true))).toHaveLength(1);
-    expect(badgesOf(paperAsks(false, true))).toHaveLength(1);
   });
 
   it("says in the description how many times a press of equal prompts signs, over its one badge", () => {
-    expect(signsProps(true, undefined, { asks: importAsks(5) }).badgesLabel).toBe("Signs 5 times with your passkey");
-    const html = renderToStaticMarkup(<Button {...signsProps(true, undefined, { asks: importAsks(5) })}>Add 5 selected</Button>);
+    expect(signsProps(true, undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe("Signs 5 times with your passkey");
+    const html = renderToStaticMarkup(<Button {...signsProps(true, undefined, { asks: { count: 5, each: "paper" } })}>Add 5 selected</Button>);
     expect(html).toContain("Signs 5 times with your passkey");
     expect(badgesOn(html, "Add 5 selected")).toBe(1);
     expect(renderToStaticMarkup(<Button {...signsProps(true)}>Go</Button>)).toContain("Signs with your passkey");
-    expect(signsProps(true, undefined, { asks: importAsks(1) }).badgesLabel).toBeUndefined();
-    expect(signsProps(false, undefined, { asks: importAsks(5) }).badgesLabel).toBe(passkeyReasons.unset);
+    expect(signsProps(true, undefined, { asks: undefined }).badgesLabel).toBeUndefined();
+    expect(signsProps(false, undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe(passkeyReasons.unset);
   });
 
   it("says what the key-less button waits for in its description, over what its badges say", () => {

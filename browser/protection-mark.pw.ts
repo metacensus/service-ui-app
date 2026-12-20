@@ -3,17 +3,17 @@ import {
   Prop_Type,
   Vote_Position,
   type KeyList,
-  type PaperSigned,
+  type Paper,
   type PropList,
   type PropSigned,
-  type PublicationFileSigned,
+  type PublicationFile,
   type UserList,
   type UserSigned,
   type VoteList,
   PublicationVersion_Stage as Stage,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { signed, signer } from "../src/features/protection/fixtures";
+import { sealed, signed, signer } from "../src/features/protection/fixtures";
 import { axe, expect, settled, tagged, test } from "./app";
 
 test.use({ signedIn: true });
@@ -128,11 +128,11 @@ test("a question and a proposed admission show the key beside who made them", as
 });
 
 /**
- * Serves a paper whose screening, the topic's guideline statement and one of the paper's two files Grace signed in
- * this test's Node; the other file was renamed after it was signed.
+ * Serves a paper whose screening and the topic's guideline statement Grace signed in this test's Node, and whose two
+ * files the organization sealed in it; one file was renamed after it was sealed.
  */
 async function servePaper(page: Page, origin: string) {
-  const signUp = await signer();
+  const [signUp, org] = await Promise.all([signer(), signer()]);
   const at = { origin };
   const grace: UserSigned = { id: "u2", recorded, ...(await signed(signUp, user, "metacensus.v1.User", at)) };
   const prop = async (id: string, content: PropSigned["content"]): Promise<PropSigned> => ({
@@ -148,18 +148,14 @@ async function servePaper(page: Page, origin: string) {
     description: words.guideline,
     guideline: { level: "High", strength: "", questionIds: ["q1"], reason: "", publishedLevel: "" },
   });
-  const file = async (id: string, sha256: string): Promise<PublicationFileSigned> => ({
-    id,
-    recorded,
-    authorId: "u2",
-    ...(await signed(signUp, { publicationVersionId: "v1", sha256, name: words.file }, "metacensus.v1.PublicationFile", at)),
-  });
+  const file = (id: string, sha256: string): Promise<PublicationFile> =>
+    sealed(org, { id, recorded, authorId: "u2", publicationVersionId: "v1", sha256, name: words.file }, "metacensus.v1.PublicationFile");
   const kept = await file("f1", "ab".repeat(32));
   const renamed = await file("f2", "cd".repeat(32));
-  const paper: PaperSigned = {
+  const paper: Paper = {
     id: "p1",
     recorded,
-    content: { topicId: "t1", publicationId: "pub1" },
+    topicId: "t1", publicationId: "pub1", authorId: "u1",
     publication: { id: "pub1", recorded, identifiers: [], title: "Creatine and memory", journal: "", published: "", abstract: "", authors: [] },
   };
   const version = { id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "2024" };
@@ -182,15 +178,16 @@ async function servePaper(page: Page, origin: string) {
   await page.route(`${origin}${api}/topic/t1/paper/p1`, (route) => route.fulfill(json(paper)));
   await page.route(`${origin}${api}/publication/pub1/version`, (route) => route.fulfill(json({ items: [version] })));
   await page.route(`${origin}${api}/publication/pub1/file`, (route) =>
-    route.fulfill(json({ items: [kept, { ...renamed, content: { ...renamed.content!, name: words.renamed } }] }))
+    route.fulfill(json({ items: [kept, { ...renamed, name: words.renamed }] }))
   );
+  await page.route(`${origin}${api}/institution/key`, (route) => route.fulfill(json({ items: [{ keyId: org.keyId, publicKey: org.publicKey }] })));
   await page.route(`${origin}${api}/user`, (route) => route.fulfill(json(users)));
   await page.route(`${origin}${api}/user/u1`, (route) => route.fulfill(json(users.items[1])));
   await page.route(`${origin}${api}/user/u2`, (route) => route.fulfill(json(grace)));
   await page.route(`${origin}${api}/user/u2/key`, (route) => route.fulfill(json({ items: [] })));
 }
 
-test("a screening, a guideline statement and a paper's file show the key their author's signature earned", async ({ page, baseURL }) => {
+test("a screening, a guideline statement and a paper's file show the key their signer earned, a file's the organization's", async ({ page, baseURL }) => {
   await servePaper(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-papers");
   await page.getByRole("button", { name: "Screen Creatine and memory" }).click();
@@ -205,7 +202,7 @@ test("a screening, a guideline statement and a paper's file show the key their a
 
   await page.goto("/topics/t1/topic-papers/p1");
   const file = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
-  await expect(file(words.file).getByRole("img", { name: "Protected: signed by its author" })).toBeVisible();
+  await expect(file(words.file).getByRole("img", { name: "Protected: signed by an organization" })).toBeVisible();
   await expect(file(words.file)).toContainText("Grace Hopper");
   // A failed check draws nothing, and nothing signals that it has finished; the unit tests hold that a renamed file
   // never verifies.

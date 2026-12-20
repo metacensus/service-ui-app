@@ -1,6 +1,3 @@
-import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
-import { setSigningPhase } from "@/lib/signingActivity";
 import {
   Button,
   Card,
@@ -18,7 +15,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { authorsLine, identifiersLine } from "../../model/publication";
-import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importAsks, importRun } from "../data/hits";
+import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
   dateClause,
   type Field as TermField,
@@ -102,12 +99,11 @@ type ImportPapersProps = {
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
- * are added to the topic one after another, each paper a signed write.
+ * are added to the topic one after another.
  */
 export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const canSign = useCanSign();
 
   const [field, setField] = useState<TermField>("all");
   const [text, setText] = useState("");
@@ -124,7 +120,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
-  const importing = progress !== undefined && progress.done < progress.of && !progress.choice;
+  const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
   const add = (clause: string | null) => {
@@ -160,8 +156,6 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
       if (added > 0) onSuccess?.();
     }
   };
-
-  const asks = importAsks(selected.length);
 
   return (
     <div className="grid grid-cols-1 gap-6">
@@ -323,24 +317,16 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
                 {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
               </StatusLine>
             )}
-            <div className={signRow}>
-              <div>
-                <Button
-                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper", asks })}
-                  disabled={selected.length === 0}
-                >
-                  {selected.length > 0
-                    ? `Add ${selected.length} selected`
-                    : "Add selected"}
-                </Button>
-              </div>
-              <SignPrompt
-                signing={progress ? `paper ${progress.done + 1} of ${progress.of}` : "the papers"}
-                pending={importing}
-                error={progress?.choice}
-                asks={asks}
-                choice={`Not signed. ${progress?.added ?? 0} added, and the rest stay selected.`}
-              />
+            <div>
+              <Button
+                onClick={() => void addSelected()}
+                aria-busy={importing || undefined}
+                disabled={selected.length === 0 || importing}
+              >
+                {selected.length > 0
+                  ? `Add ${selected.length} selected`
+                  : "Add selected"}
+              </Button>
             </div>
           </div>
         </>

@@ -2,9 +2,9 @@ import {
   apiPrefix as api,
   Identifier_Scheme,
   PublicationVersion_Stage as Stage,
-  type PaperSigned,
+  type Paper,
   type Publication,
-  type PublicationFileSigned,
+  type PublicationFile,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import type { BrowserContext, Page, Route } from "@playwright/test";
@@ -43,10 +43,10 @@ const publication: Publication = {
   ],
 };
 
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
   publication,
 };
 
@@ -67,18 +67,18 @@ const preprint: PublicationVersion = {
   identifiers: [{ scheme: Identifier_Scheme.Arxiv, value: "2101.00001v2" }],
   published: "2020 Dec 1",
 };
-const file: PublicationFileSigned = {
+const file: PublicationFile = {
   id: "f1",
   recorded: "2026-01-02T00:00:00Z",
   authorId: "u1",
-  content: { publicationVersionId: "v1", sha256, name: "Smith 2021.pdf" },
+  publicationVersionId: "v1", sha256, name: "Smith 2021.pdf",
 };
 
 /** The publication's versions and files, which the page reads beside it, and the bytes each file serves. */
 async function answerFiles(
   page: Page,
   publicationId: string,
-  held: { versions: PublicationVersion[]; files: PublicationFileSigned[] },
+  held: { versions: PublicationVersion[]; files: PublicationFile[] },
 ) {
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
   await page.route(`**${api}/publication/${publicationId}/version`, (route) =>
@@ -198,7 +198,7 @@ test("at 375 px a long file label wraps inside its version", async ({ page }) =>
   const name = "smith_2021_sleep_and_memory_accepted_manuscript_supplementary_material.pdf";
   await answerFiles(page, "pub1", {
     versions: [record, preprint],
-    files: [{ ...file, content: { publicationVersionId: "v1", sha256, name } }],
+    files: [{ ...file, publicationVersionId: "v1", sha256, name }],
   });
   await page.goto("/topics/t1/topic-papers/p1");
   const label = card(page, "Version of record").getByRole("button", { name: new RegExp(name) });
@@ -213,7 +213,7 @@ test("a publication whose file routes answer unavailable says files are not avai
       body: JSON.stringify({
         ...paper,
         id: "p3",
-        content: { topicId: "t1", publicationId: "pub3" },
+        topicId: "t1", publicationId: "pub3", authorId: "u1",
         publication: { ...publication, id: "pub3" },
       }),
     })
@@ -245,7 +245,7 @@ test("a caller who is not a member is offered no upload", async ({ page }) => {
 test.describe("uploading", () => {
   test.use({ signedIn: false });
 
-  test("a PDF is uploaded, signed, as a file of a version named by stage and date", async ({
+  test("a PDF is uploaded, sealed by MetaCensus, as a file of a version named by stage and date, with no prompt for a passkey", async ({
     context,
     page,
   }) => {
@@ -258,7 +258,7 @@ test.describe("uploading", () => {
       identifiers: [],
       published: "2021 Jan",
     };
-    const held = { versions: [record], files: [] as PublicationFileSigned[] };
+    const held = { versions: [record], files: [] as PublicationFile[] };
     await answerFiles(page, "pub1", held);
     const named: unknown[] = [];
     await page.route(`**${api}/publication/pub1/version`, (route) => {
@@ -267,21 +267,24 @@ test.describe("uploading", () => {
       held.versions = [record, accepted];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(accepted) });
     });
-    const posted: { content: unknown; bytes: string; userSignature?: unknown }[] = [];
+    const posted: { publicationVersionId: string; name: string; bytes: string; userSignature?: unknown }[] = [];
     await page.route(`**${api}/publication-version/v3/file`, (route) => {
       const body = route.request().postDataJSON();
       posted.push(body);
-      const created: PublicationFileSigned = {
+      const created: PublicationFile = {
         id: "f2",
         recorded: "2026-01-05T00:00:00Z",
         authorId: "u1",
-        content: body.content,
+        sha256: "ab".repeat(32),
+        publicationVersionId: body.publicationVersionId,
+        name: body.name,
       };
       held.files = [created];
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(created) });
     });
 
     await signUp(page);
+    const device = await holdDevice(page);
     await page.goto("/topics/t1/topic-papers/p1");
 
     const form = page.getByRole("form", { name: "Upload a file" });
@@ -289,6 +292,7 @@ test.describe("uploading", () => {
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByRole("radio", { name: "Accepted manuscript" }).check();
     await form.getByLabel("Published").fill("2021 Jan");
+    await expect(form.getByRole("button", { name: "Upload" })).toHaveAccessibleDescription("An organization signs it");
     expect((await axe(page).analyze()).violations).toEqual([]);
     await form.getByRole("button", { name: "Upload" }).click();
 
@@ -298,22 +302,20 @@ test.describe("uploading", () => {
     await expect(form.getByLabel("Version")).toHaveValue("v1");
     expect(named).toEqual([{ publicationId: "pub1", stage: "AcceptedManuscript", identifiers: [], published: "2021 Jan" }]);
     expect(posted).toHaveLength(1);
-    expect(posted[0].content).toEqual({ publicationVersionId: "v3", sha256, name: "sleep.pdf" });
+    expect(posted[0]).toMatchObject({ publicationVersionId: "v3", name: "sleep.pdf" });
     expect(Buffer.from(posted[0].bytes, "base64").equals(pdf)).toBe(true);
-    expect(posted[0].userSignature).toBeTruthy();
+    expect(posted[0].userSignature).toBeUndefined();
+    expect(await device.gets()).toBe(0);
   });
 
-  /** The paper's page with a file chosen for a version the upload names first, whose naming `version` answers. */
-  async function chooseNewVersion(
-    context: BrowserContext,
-    page: Page,
-    version: (route: Route) => Promise<void>
-  ) {
-    await registerPasskey(context, page, { firstPress: true });
+  test("an upload whose version cannot be named says the file was not saved", async ({ context, page }) => {
+    await registerPasskey(context, page);
     await answerPaper(page);
     await answerFiles(page, "pub1", { versions: [record], files: [] });
     await page.route(`**${api}/publication/pub1/version`, (route) =>
-      route.request().method() === "POST" ? version(route) : route.fallback()
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
+        : route.fallback()
     );
     await signUp(page);
     const device = await holdDevice(page);
@@ -323,33 +325,6 @@ test.describe("uploading", () => {
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByRole("radio", { name: "Accepted manuscript" }).check();
     await form.getByLabel("Published").fill("2021 Jan");
-    return { form, device };
-  }
-
-  test("an upload whose version call is slow still opens the explanation first, and says it is preparing", async ({
-    context,
-    page,
-  }) => {
-    const { form, device } = await chooseNewVersion(context, page, async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-      await route.fulfill({
-        contentType: "application/json",
-        body: JSON.stringify({ id: "v3", publicationId: "pub1", stage: Stage.AcceptedManuscript, identifiers: [], published: "2021 Jan" }),
-      });
-    });
-
-    await form.getByRole("button", { name: "Upload" }).click();
-
-    await expect(form.getByText("Preparing the file…")).toBeVisible();
-    await expect(form.getByText(/^Signed\./)).toHaveCount(0);
-    await expect(page.getByRole("alertdialog", { name: "Your signature" })).toBeVisible({ timeout: 10_000 });
-    expect(await device.gets()).toBe(0);
-  });
-
-  test("an upload whose version cannot be named says no signature was made", async ({ context, page }) => {
-    const { form, device } = await chooseNewVersion(context, page, (route) =>
-      route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
-    );
 
     await form.getByRole("button", { name: "Upload" }).click();
 

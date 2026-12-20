@@ -1,4 +1,4 @@
-import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
@@ -17,10 +17,10 @@ const PROPOSAL: AgentMessage = {
   }),
 };
 
-const paper = (id: string, title: string): PaperSigned => ({
+const paper = (id: string, title: string): Paper => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
-  content: { topicId: "t1", publicationId: `pub-${id}` },
+  topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
   publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
 });
 

@@ -1,5 +1,4 @@
-import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useCanSign } from "@/hooks/useCanSign";
+import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
 import { Button, Field, Input, Label, RadioGroup, Select, StatusLine } from "@metacensus/library-ui";
@@ -43,7 +42,6 @@ export function Upload({
   const heading = useId();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const canSign = useCanSign();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const [picked, setPicked] = useState<string>();
@@ -152,24 +150,15 @@ export function Upload({
           </Field>
         </>
       )}
-      <StatusLine state={upload.isError && !isChoice(upload.error) ? "failed" : "idle"}>
-        {upload.isError && !isChoice(upload.error)
-          ? saveFailure(upload.error, "the file", { kept: "the file", detail: uploadReason(upload.error) })
-            : "Your key signs the upload, so the file is recorded as yours."}
+      <StatusLine state={upload.isError ? "failed" : "idle"}>
+        {upload.isError
+          ? saveFailure(upload.error, "the file", { kept: "the file", detail: uploadReason(upload.error), signed: false })
+          : "The file is recorded as yours, and MetaCensus seals it."}
       </StatusLine>
-      <div className={signRow}>
-        <div>
-          <Button type="submit" {...signsProps(canSign, undefined, { busy: upload.isPending, signing: "the file" })}>
-            Upload
-          </Button>
-        </div>
-        <SignPrompt
-          signing="the file"
-          pending={upload.isPending}
-          error={upload.error}
-          preparing="Preparing the file…"
-          choice="Not signed. The file was not uploaded, and it is still chosen."
-        />
+      <div>
+        <Button type="submit" badges={sealedBadges} aria-busy={upload.isPending || undefined} disabled={upload.isPending}>
+          Upload
+        </Button>
       </div>
     </form>
   );

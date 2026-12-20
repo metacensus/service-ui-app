@@ -39,7 +39,7 @@ const serve = async (page: Page, held?: Promise<void>) => {
       await route.fulfill(json(result));
     });
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, content: { topicId: "t1", publicationId: `pub-${id}` }, publication: { title: `Paper ${id}` } })) })),
+    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: { title: `Paper ${id}` } })) })),
   );
 };
 

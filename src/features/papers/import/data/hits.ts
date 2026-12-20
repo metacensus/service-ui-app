@@ -1,12 +1,10 @@
-import { isChoice, saveFailure } from "@/components/shared/SignedWrite";
-import { recheckSigning } from "@/hooks/useCanSign";
+import { saveFailure } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
-import { nextWrite } from "@/lib/signingActivity";
 import {
   ApiError,
-  type Client,
   type Hit,
   type Publication,
+  type UnsignedClient,
 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 import { formatDateTime } from "@/lib/date";
@@ -45,14 +43,14 @@ export const hitsSummary = (hits: number, inTopic: number, searched?: string): s
 
 export type Outcome = "added" | "already";
 
-type Writes = Pick<Client, "createPaper" | "unsigned">;
+type Writes = Pick<UnsignedClient, "createPaper" | "createPublication">;
 
 /** The hit's publication: the stored one, else the one its identifier resolves to. */
 async function publicationOf(hit: HitRow, client: Writes): Promise<string> {
   if (hit.publication.id) return hit.publication.id;
   try {
     const identifier = identifierOf(hit.publication);
-    return (await client.unsigned.createPublication({ identifier })).id;
+    return (await client.createPublication({ identifier })).id;
   } catch (error) {
     const reason = resolveError(error);
     throw reason ? new Error(reason) : error;
@@ -61,17 +59,17 @@ async function publicationOf(hit: HitRow, client: Writes): Promise<string> {
 
 /**
  * The topic takes up one hit: its publication resolved first when the hit has
- * none, then the paper, one signed write. A 409 on the paper means the topic
+ * none, then the paper. A 409 on the paper means the topic
  * already holds it.
  */
 export async function importHit(
   topicId: string,
   hit: HitRow,
-  client: Writes = apiClient,
+  client: Writes = apiClient.unsigned,
 ): Promise<Outcome> {
   const publicationId = await publicationOf(hit, client);
   try {
-    await client.createPaper({ topicId, content: { topicId, publicationId } });
+    await client.createPaper({ topicId, publicationId });
     return "added";
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) return "already";
@@ -79,7 +77,7 @@ export async function importHit(
   }
 }
 
-/** `added` and `already` are the papers the topic took or held; `error` is the first failure's words, and `choice` the dismissed prompt that ended the run. */
+/** `added` and `already` are the papers the topic took or held, and `error` is the first failure's words. */
 export type ImportProgress = {
   done: number;
   of: number;
@@ -87,28 +85,22 @@ export type ImportProgress = {
   already: number;
   failed: number;
   error?: string;
-  choice?: unknown;
 };
 
-/** The prompts importing asks: one for each paper, which the button shows as one badge and its line counts. */
-export const importAsks = (chosen: number) => (chosen > 1 ? { count: chosen, each: "paper" } : undefined);
-
 /**
- * Each chosen hit in order, one signed write apiece, reporting its progress after every one.
- * `left` holds the keys of the hits to try again: the ones that failed, and, when the member dismisses a prompt, that one and the rest, since a dismissal ends the run.
+ * Each chosen hit in order, one write apiece, reporting its progress after every one.
+ * `left` holds the keys of the hits to try again: the ones that failed.
  */
 export async function importRun(
   topicId: string,
   chosen: HitRow[],
   report: (progress: ImportProgress) => void,
-  client: Writes = apiClient,
+  client: Writes = apiClient.unsigned,
 ): Promise<{ progress: ImportProgress; left: string[] }> {
   let progress: ImportProgress = { done: 0, of: chosen.length, added: 0, already: 0, failed: 0 };
   const left: string[] = [];
   report(progress);
-  for (const [index, hit] of chosen.entries()) {
-    // This paper's prompt is next, so the line goes back to waiting for it.
-    nextWrite();
+  for (const hit of chosen) {
     try {
       const outcome = await importHit(topicId, hit, client);
       progress = {
@@ -118,19 +110,12 @@ export async function importRun(
         already: progress.already + (outcome === "already" ? 1 : 0),
       };
     } catch (error) {
-      recheckSigning(error);
-      if (isChoice(error)) {
-        left.push(...chosen.slice(index).map(hitKey));
-        progress = { ...progress, choice: error };
-        report(progress);
-        break;
-      }
       left.push(hitKey(hit));
       progress = {
         ...progress,
         done: progress.done + 1,
         failed: progress.failed + 1,
-        error: progress.error ?? saveFailure(error, "the paper"),
+        error: progress.error ?? saveFailure(error, "the paper", { signed: false }),
       };
     }
     report(progress);

@@ -1,7 +1,7 @@
 import {
   apiPrefix as api,
   Identifier_Scheme,
-  type PaperSigned,
+  type Paper,
   type Publication,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
@@ -16,10 +16,10 @@ test.use({
   ],
 });
 
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
 };
 const publication: Publication = {
   id: "pub1",
@@ -178,13 +178,13 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
       json({
         items: [
           { ...paper, publication },
-          { ...paper, id: "p2", content: { topicId: "t1", publicationId: "pub2" }, publication: second },
+          { ...paper, id: "p2", topicId: "t1", publicationId: "pub2", authorId: "u1", publication: second },
         ],
       }),
     ),
   );
   await page.route(`**${api}/topic/t1/paper/p2`, (route) =>
-    route.fulfill(json({ ...paper, id: "p2", content: { topicId: "t1", publicationId: "pub2" } })),
+    route.fulfill(json({ ...paper, id: "p2", topicId: "t1", publicationId: "pub2", authorId: "u1" })),
   );
   await page.route(`**${api}/publication/pub2`, (route) => route.fulfill(json(second)));
 

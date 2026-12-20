@@ -1,4 +1,4 @@
-import type { Interpretation, Signature } from "@metacensus/library-api";
+import type { Interpretation, Seal, Signature } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -9,9 +9,11 @@ import {
   generateKeyPair,
   interpretation,
   keyId,
+  leaf,
   signingTime,
   TYPE_COUNTERSIGN,
   TYPE_GET,
+  TYPE_SEAL,
   userChallenge,
 } from "@metacensus/library-api/signing";
 
@@ -46,4 +48,13 @@ export async function countersigned(by: Signer, userSignature: Signature, interp
   const challenge = await countersignChallenge(userSignature, interp, by.keyId, time);
   const assertion = await assert(by.keys.privateKey, challenge, await authenticatorData("metacensus", 0), { type: TYPE_COUNTERSIGN });
   return { keyId: by.keyId, time, assertion };
+}
+
+/** `record` as MetaCensus seals it: a set holding its digest under `contentType`, signed by the organization's key. */
+export async function sealed<R extends { id: string }>(by: Signer, record: R, contentType: string): Promise<R & { seal: Seal }> {
+  const content = { entries: [{ contentType, id: record.id, sha256: await leaf({ ...record }) }] };
+  const interp = interpretation("metacensus.v1.SealSet");
+  const challenge = await userChallenge(content, interp, by.keyId, time);
+  const assertion = await assert(by.keys.privateKey, challenge, await authenticatorData("metacensus", 0), { type: TYPE_SEAL });
+  return { ...record, seal: { content, interpretation: interp, institutionalSignature: { keyId: by.keyId, time, assertion } } };
 }

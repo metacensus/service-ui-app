@@ -1,11 +1,11 @@
 import "@/features/pdf-reader";
 import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
-import { RecordMark } from "@/features/protection";
+import { SealMark } from "@/features/protection";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
-import type { UserRecord } from "@metacensus/library-api";
+import type { PublicationFile, UserRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -21,24 +21,22 @@ import { useId, useMemo, useState } from "react";
 import {
   fileSource,
   filesQuery,
-  isStanding,
   stageLabel,
-  type StandingFile,
   versionsQuery,
 } from "./files";
 import { Upload } from "./Upload";
 
-function FileLabel({ file, users }: { file: StandingFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
+function FileLabel({ file, users }: { file: PublicationFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
   const { authorId, recorded } = file;
   const user = users.data?.find((candidate) => candidate.id === authorId);
   return (
     <>
-      {file.content.name || "PDF"}
+      {file.name || "PDF"}
       {authorId && (
         <>
           {" · "}
           {memberName({ id: authorId, user, userPending: users.isPending })}
-          <RecordMark record={file} contentType="metacensus.v1.PublicationFile" signerId={authorId} />
+          <SealMark record={file} contentType="metacensus.v1.PublicationFile" />
         </>
       )}
       {recorded && ` · ${formatDateTime(recorded)}`}
@@ -55,15 +53,15 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
   const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
-  const [opened, setOpened] = useState<StandingFile>();
+  const [opened, setOpened] = useState<PublicationFile>();
   const source = useMemo(
-    () => opened && fileSource(publicationId, opened.id, opened.content.sha256),
+    () => opened && fileSource(publicationId, opened.id, opened.sha256),
     [publicationId, opened]
   );
   const unserved = isUnserved(files.error);
 
   const filesOf = (versionId: string) =>
-    (files.data ?? []).filter(isStanding).filter((file) => file.content.publicationVersionId === versionId);
+    (files.data ?? []).filter((file) => file.publicationVersionId === versionId);
 
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-4">

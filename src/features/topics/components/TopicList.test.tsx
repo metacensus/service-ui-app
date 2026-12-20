@@ -36,8 +36,8 @@ describe("TopicList", () => {
   it("rows each topic with its link, description, created date and member count", () => {
     const html = list({
       topics: [
-        { id: "topic:1", recorded: "2026-03-04T12:00:00Z", name: "Statins", description: "Do statins help?" },
-        { id: "topic:2", name: "Aspirin", description: "Does aspirin help?" },
+        { id: "topic:1", recorded: "2026-03-04T12:00:00Z", authorId: "u1", name: "Statins", description: "Do statins help?" },
+        { id: "topic:2", authorId: "u1", name: "Aspirin", description: "Does aspirin help?" },
       ],
       memberCounts: { "topic:1": 3 },
     });
@@ -55,8 +55,8 @@ describe("TopicList", () => {
   it("filters the rows by its filter", () => {
     const html = list({
       topics: [
-        { id: "topic:1", name: "Statins", description: "Do statins help?" },
-        { id: "topic:2", name: "Aspirin", description: "Does aspirin help?" },
+        { id: "topic:1", authorId: "u1", name: "Statins", description: "Do statins help?" },
+        { id: "topic:2", authorId: "u1", name: "Aspirin", description: "Does aspirin help?" },
       ],
       filter: "aspirin",
     });

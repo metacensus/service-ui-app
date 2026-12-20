@@ -68,6 +68,7 @@ describe("TopicDashboard", () => {
     id,
     topicId: "t1",
     publicationId: `pub-${id}`,
+    authorId: "u1",
     recorded: "",
     publication: { id: `pub-${id}`, identifiers: [], title, journal: "", published: "", abstract: "", authors: [] },
   });

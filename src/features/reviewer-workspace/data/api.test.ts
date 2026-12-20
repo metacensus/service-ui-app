@@ -1,7 +1,7 @@
 import {
   ResultEvidence_Kind,
   Value_Kind,
-  type PaperRecord,
+  type Paper,
   type Result,
   type ResultSummary,
   type Run,
@@ -79,7 +79,7 @@ const result: Result = {
 };
 
 const summaries: ResultSummary[] = [{ id: "result-a", paperId: "paper-a", schemaVersion: "v1", rows: 3 }];
-const papers = [{ id: "paper-a", publication: { title: "Paper A" } }] as unknown as PaperRecord[];
+const papers = [{ id: "paper-a", publication: { title: "Paper A" } }] as unknown as Paper[];
 
 describe("rowsOf", () => {
   it("gives one row per finding, its parent's cells beneath its own", () => {
@@ -114,7 +114,7 @@ describe("manifestOf", () => {
 
   it("points a paper the run read from a file at that file", () => {
     const read = { ...run, papers: [{ paperId: "paper-a", publicationFileId: "file-1" }] } as unknown as Run;
-    const withPublication = [{ ...papers[0], publicationId: "pub-1" }] as unknown as PaperRecord[];
+    const withPublication = [{ ...papers[0], publicationId: "pub-1" }] as unknown as Paper[];
     expect(manifestOf(read, summaries, withPublication).papers[0]).toEqual(
       expect.objectContaining({ pdf: "/metacensus/api/v1/publication/pub-1/file/file-1", pdf_available: true })
     );

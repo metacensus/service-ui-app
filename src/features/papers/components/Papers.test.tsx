@@ -9,7 +9,7 @@ const { listPapers, looked } = vi.hoisted(() => ({
   listPapers: vi.fn(),
   looked: { publication: undefined as Publication | undefined },
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { listPapers } }));
+vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listPapers } } }));
 vi.mock("@/hooks/useTopics", () => ({ useTopic: () => ({ data: { name: "Sleep" } }) }));
 vi.mock("@/components/forms/CreateProtocol/BulkImportPapers", () => ({ BulkImportPapers: () => null }));
 vi.mock("@tanstack/react-router", () => ({
@@ -70,10 +70,10 @@ describe("the papers list", () => {
     looked.publication = undefined;
   });
 
-  it("reads each paper's publication from the paper, and leaves out a removed one", async () => {
+  it("reads each paper's publication from the paper, and leaves out a paper that names none", async () => {
     listPapers.mockResolvedValue([
-      { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Cannabis and sleep") },
-      { id: "p2", recorded: "2026-03-01T00:00:00Z", removal: {} },
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
+      { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", recorded: "2026-03-01T00:00:00Z" },
     ]);
 
     const rows = await papersQuery("t1").queryFn!({} as never);
@@ -85,7 +85,7 @@ describe("the papers list", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
-      { id: "p1", topicId: "t1", publicationId: "b1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "Cannabis and sleep") },
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "Cannabis and sleep") },
     ]);
     queryClient.setQueryData(screeningQuery("t1").queryKey, []);
 
@@ -102,9 +102,9 @@ describe("the papers list", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
-      { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Voted on") },
-      { id: "p2", topicId: "t1", publicationId: "b2", publication: publication("b2", "Proposed") },
-      { id: "p3", topicId: "t1", publicationId: "b3", publication: publication("b3", "Not proposed") },
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Voted on") },
+      { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", publication: publication("b2", "Proposed") },
+      { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", publication: publication("b3", "Not proposed") },
     ]);
     const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
       ({ id, authorId: "u1", recorded, content: { topicId: "t1", type, description: "", subject: { paperId } } });
@@ -140,7 +140,7 @@ describe("the papers list", () => {
   ])("offers Import, Add paper and Screen to %s alone", (_, member) => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
-      { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Cannabis and sleep") },
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
     ]);
     signedIn(queryClient, member);
 
@@ -178,24 +178,18 @@ describe("add paper", () => {
     expect(markup).toContain("Add to topic");
   });
 
-  it.each([
-    ["can't sign", false, true],
-    ["can sign", true, false],
-    ["is still being read", undefined, false],
-  ])("holds Add to topic back only on a device that can't sign: %s", (_, canSign, disabled) => {
+  it("shows the organization's seal on Add to topic only when a PDF goes with it", () => {
     looked.publication = publication("b2", "Looked-up work");
-    appQueryClient.clear();
-    if (canSign !== undefined) appQueryClient.setQueryData(canSignQuery.queryKey, canSign);
 
     const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
-    const button = markup.split("<button").find((tag) => tag.split("</button>")[0].includes("Add to topic"));
 
-    expect(button?.slice(0, button.indexOf(">")).includes('aria-disabled="true"')).toBe(disabled);
+    expect(markup).not.toContain('data-badge="user-signature"');
+    expect(markup).not.toContain('data-badge="org-signature"');
   });
 });
 
 describe("screening", () => {
-  const paper = { id: "p1", topicId: "t1", publicationId: "b1", publication: publication("b1", "Cannabis and sleep") };
+  const paper = { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") };
 
   it("lists the paper's screening props with the caller's vote, and offers another screening rather than the form", () => {
     const queryClient = new QueryClient();

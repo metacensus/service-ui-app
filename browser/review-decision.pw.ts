@@ -3,7 +3,7 @@ import {
   Provenance_Act,
   type Judgment,
   type JudgmentCreateRequest,
-  type PaperSigned,
+  type Paper,
   type Publication,
   type UserSigned,
 } from "@metacensus/library-api";
@@ -23,10 +23,10 @@ const publication: Publication = {
   abstract: "",
   authors: [],
 };
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
 };
 const reviewer: UserSigned = {
   id: "u2",

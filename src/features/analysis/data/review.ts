@@ -111,7 +111,7 @@ export const paperHeadingQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: ["paper", topicId, paperId, "heading"],
     queryFn: async (): Promise<PaperHeading> => {
-      const { publication } = await apiClient.getPaper({ topicId, paperId });
+      const { publication } = await apiClient.unsigned.getPaper({ topicId, paperId });
       if (!publication) throw new Error("The paper has no publication.");
       const { id, title, authors, published } = publication;
       return {

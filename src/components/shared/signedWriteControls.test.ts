@@ -86,15 +86,15 @@ describe("signed write controls", () => {
     expect(unnamed, "render <SignPrompt> without signing=: name the record its prompt signs").toEqual([]);
   });
 
-  it("decide a button's badges in badgesOf alone, a literal badges prop taking its count and no other kind", () => {
+  it("decide a button's badges in SignedWrite alone: badgesOf for the member's signatures, sealedBadges for a press MetaCensus seals", () => {
     const wrong = sources.flatMap(({ file, text }) =>
       buttons(text)
-        .filter((tag) => /\sbadges=/.test(tag) && !/\sbadges=\{badgesOf\([A-Z_\d]+\)\}/.test(tag))
+        .filter((tag) => /\sbadges=/.test(tag) && !/\sbadges=\{(badgesOf\([A-Z_\d]+\)|[^}]*\bsealedBadges\b[^}]*)\}/.test(tag))
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
-    expect(wrong, "a Button with its own badges takes badgesOf(<signatures>), a number or a named count").toEqual([]);
+    expect(wrong, "a Button with its own badges takes badgesOf(<signatures>), a number or a named count, or sealedBadges").toEqual([]);
     const kinds = sources.filter(({ text }) => /["'](user-signature|org-signature|hash-chain)["']/.test(text)).map(({ file }) => file);
-    expect(kinds, "no member's press makes an org signature or a hash chain, and the user signature is named in SignedWrite.tsx alone").toEqual([]);
+    expect(kinds, "no member's press makes a hash chain, and the badge kinds are named in SignedWrite.tsx alone").toEqual([]);
   });
 
   it("leave no prop of the library's old signs mark, in a tag, a spread or what signsProps returns", () => {
