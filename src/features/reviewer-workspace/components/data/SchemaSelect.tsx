@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Info } from "lucide-react";
-import { Button, Chip, Combobox, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Chip, Combobox, Meter, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
 import { formatOf } from "@/features/reviewer-workspace/model/counts";
@@ -25,8 +25,9 @@ import { QUIET_LEGEND } from "./drilldown/parts";
 import {
   PAPER,
   categoriesFor,
+  categoryCountOf,
   termCount,
-  type CategoryDef,
+  type CategoryCount,
   type Catalog,
   type Combine,
   type PaperIndex,
@@ -101,42 +102,74 @@ function StepLabel({ n, children }: { n: number; children: ReactNode }) {
   );
 }
 
-/** A selectable pill. Colored when it is itself a term (bubble color); dark outline when chosen but split into items. */
+/**
+ * A selectable pill. Colored when it is itself a term (bubble color); dark outline when chosen but split into items.
+ * Its count takes one of four shapes: held (the papers), not counted (a placeholder, pulsing while results arrive),
+ * none (muted), elsewhere (muted, the papers outside scope ringed).
+ */
 function TermToggle({
   label,
-  count,
+  id,
+  count: { papers, elsewhere },
+  arriving,
   chosen,
   color,
   onClick,
-  title,
 }: {
   label: string;
-  count?: number;
+  /** The entry's stored id. */
+  id: string;
+  count: CategoryCount;
+  arriving: boolean;
   chosen: boolean;
   color?: TermColor;
   onClick: () => void;
-  title?: string;
 }) {
+  const muted = papers === 0;
+  const others = `${elsewhere} ${elsewhere === 1 ? "other" : "others"}`;
+  const [title, said] =
+    papers === undefined
+      ? ["Not counted yet", "not counted"]
+      : papers > 0
+        ? [`${papers} ${papers === 1 ? "paper" : "papers"} · stored as ${id}`, undefined]
+        : elsewhere > 0
+          ? // The ringed number follows the label in the name as on screen, which axe requires of a visible word.
+            [`None in this paper · ${others}`, `${others}, none in this paper`]
+          : ["None", "none"];
   const style = chosen && color ? { backgroundColor: color.soft, borderColor: color.dot, color: color.text } : undefined;
   return (
     <button
       type="button"
       aria-pressed={chosen}
+      aria-label={said && `${label}, ${said}`}
       title={title}
       onClick={onClick}
       style={style}
       className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors ${
+        muted ? "border-dashed border-muted-foreground/60" : ""
+      } ${
         chosen
           ? color
             ? ""
             : "border-foreground bg-white text-foreground"
-          : "bg-white text-foreground hover:border-mc-ink-secondary hover:bg-secondary/50"
+          : `bg-white hover:border-mc-ink-secondary hover:bg-secondary/50 ${muted ? "text-muted-foreground" : "text-foreground"}`
       }`}
     >
       {chosen && color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.dot }} />}
       {chosen && !color && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{label}</span>
-      {count !== undefined && <span className="shrink-0 text-xs tabular-nums opacity-60">{count}</span>}
+      {papers === undefined && (
+        <span aria-hidden className={`h-2 w-4 shrink-0 rounded-sm bg-muted-foreground/30 ${arriving ? "motion-safe:animate-pulse" : ""}`} />
+      )}
+      {!!papers && <span className="shrink-0 text-xs tabular-nums opacity-60">{papers}</span>}
+      {muted && elsewhere > 0 && (
+        <>
+          {/* Words the label and the ring apart for axe's visible-text check; the flex row drops it on screen. */}{" "}
+          <span aria-hidden className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full border border-current px-1 text-xs tabular-nums">
+            {elsewhere}
+          </span>
+        </>
+      )}
     </button>
   );
 }
@@ -145,7 +178,7 @@ function TermToggle({
 
 export default function SchemaSelect({
   index,
-  countsNote,
+  readFailed,
   catalog,
   state,
   setState,
@@ -156,8 +189,8 @@ export default function SchemaSelect({
   nameOf: memberName,
 }: {
   index: SchemaIndex;
-  /** Set while some paper's categories are not counted: which papers the chips cover. */
-  countsNote?: string;
+  /** A paper's result could not be read, so its categories stay not counted. */
+  readFailed: boolean;
   catalog: Catalog;
   state: SelectState;
   setState: (update: (state: SelectState) => SelectState) => void;
@@ -187,8 +220,7 @@ export default function SchemaSelect({
   const chosen = state.selection[group] ?? [];
   const termByKey = new Map(terms.map((term) => [term.key, term]));
 
-  const papersWith = (category: CategoryDef) =>
-    scoped.filter((paper) => (paper.categories[group]?.[category.key] ?? 0) > 0).length;
+  const counted = allPapers.filter((paper) => paper.categories).length;
 
   const toggled = (list: string[], id: string) => (list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id]);
   const update = (fn: (selection: SelectionState) => SelectionState) =>
@@ -317,23 +349,32 @@ export default function SchemaSelect({
         {/* 2. categories */}
         {group !== PAPER ? (
           <div className="mt-5">
-            <StepLabel n={2}>Category</StepLabel>
-            {countsNote && <p className="mb-2 text-xs text-muted-foreground">{countsNote}</p>}
+            <StepLabel n={2}>
+              Category
+              {counted < allPapers.length && (
+                <Meter
+                  aria-label="Papers counted"
+                  className="ml-2 w-40 grid-cols-[auto_1fr] items-center gap-2 font-normal normal-case tracking-normal"
+                  value={counted}
+                  max={allPapers.length}
+                  valueText={`${counted} of ${allPapers.length}`}
+                  tone={readFailed ? "caution" : "progress"}
+                />
+              )}
+            </StepLabel>
             <div className="flex flex-wrap gap-2">
-              {categories.map((category) => {
-                const papers = papersWith(category);
-                return (
-                  <TermToggle
-                    key={category.key}
-                    label={category.label}
-                    count={papers}
-                    chosen={chosen.includes(category.key)}
-                    color={colorOfKey(`${group}|${category.key}`)}
-                    title={`${papers} ${papers === 1 ? "paper" : "papers"} · stored as ${category.id}`}
-                    onClick={() => toggleIn(group, category.key)}
-                  />
-                );
-              })}
+              {categories.map((category) => (
+                <TermToggle
+                  key={category.key}
+                  label={category.label}
+                  id={category.id}
+                  count={categoryCountOf(allPapers, scoped, group, category.key)}
+                  arriving={!readFailed}
+                  chosen={chosen.includes(category.key)}
+                  color={colorOfKey(`${group}|${category.key}`)}
+                  onClick={() => toggleIn(group, category.key)}
+                />
+              ))}
             </div>
           </div>
         ) : (

@@ -207,14 +207,16 @@ describe("the reads", () => {
 
   it("indexes every paper of the run, its categories not yet counted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
-    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count, p.categories])).toEqual([["paper-a", "Paper A", 3, {}]]);
+    expect(index.papers.map((p) => [p.paper_id, p.title, p.row_count])).toEqual([["paper-a", "Paper A", 3]]);
+    expect(index.papers[0]).not.toHaveProperty("categories");
   });
 
   it("counts a paper's categories once its result is read, and leaves the others uncounted", async () => {
     const index = await fetchSchemaIndex(served(), "topic-1", "run-1", reader());
     const two = { ...index, papers: [...index.papers, { ...index.papers[0], paper_id: "paper-b" }] };
     const counted = withCategoryCounts(two, catalog, [result, undefined]);
-    expect(counted.papers.map((p) => p.categories)).toEqual([{ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } }, {}]);
+    expect(counted.papers[0].categories).toEqual({ group: { "colours%2Fred": 2, "colours%2Fblue": 0 } });
+    expect(counted.papers[1]).not.toHaveProperty("categories");
   });
 
   it("counts a result once per catalog, however often the results are counted", async () => {
