@@ -31,9 +31,15 @@ export const evidence = [
   { key: "e11", kind: "Table", ref: "2", at: "Results", text: tableRow },
 ];
 
-export type Rule = { rule: string; version: string; evidenceKeys: string[] };
+export type Rule = { rule: string; version: string; fields?: string[]; evidenceKeys: string[] };
 /** A finding's cell; `derivations` is left off for a result served before the field existed. */
-export type Cell = { evidenceKeys: string[]; derivations?: Rule[]; values?: unknown[] };
+export type Cell = {
+  evidenceKeys: string[];
+  derivations?: Rule[];
+  values?: unknown[];
+  migration?: { version: string };
+  also?: Record<string, unknown>;
+};
 
 export const number = (n: string) => ({ kind: "Number", number: n });
 export const text = (t: string) => ({ kind: "Text", text: t });
@@ -63,6 +69,10 @@ export const cases = {
   "no-passage": { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: ["e4"], derivations: [{ rule: "normalizer_alias", version: "", evidenceKeys: [] }] } },
   "source-only": { field: "intervention", mode: "read", button: "Mg", cell: { values: [text("Mg")], evidenceKeys: ["e4"] } },
   neither: { field: "analysis_population", mode: "free", button: "All randomised", cell: { values: [text("All randomised")], evidenceKeys: [] } },
+  "also-used": { field: "n_events", mode: "computed", button: "21", cell: { values: [number("21")], evidenceKeys: [], derivations: [{ ...eventsFromArms, fields: ["n", "age_range"] }], also: { n: number("40") } } },
+  "migrated-ruled": { field: "n_events", mode: "computed", button: "21", cell: { values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms], migration: { version: "s002" } } },
+  "migrated-cited": { field: "intervention", mode: "read", button: "Mg", cell: { values: [text("Mg")], evidenceKeys: ["e4"], migration: { version: "s002" } } },
+  migrated: { field: "intervention", mode: "read", button: "Magnesium", cell: { values: [text("Magnesium")], evidenceKeys: [], migration: { version: "s002" } } },
   // The words lie twice in the paper.
   several: { field: "follow_up_months", mode: "read", button: "12", cell: { values: [number("12")], evidenceKeys: ["e8"] } },
   // A table is not searched for as words.
@@ -118,7 +128,10 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
         entity: "finding",
         key: `f${i + 1}`,
         parentKey: "g1",
-        cells: [{ field, values: cell.values, evidenceKeys: cell.evidenceKeys, ...(cell.derivations && { derivations: cell.derivations }) }],
+        cells: [
+          { field, values: cell.values, evidenceKeys: cell.evidenceKeys, ...(cell.derivations && { derivations: cell.derivations }), ...(cell.migration && { migration: cell.migration }) },
+          ...Object.entries(cell.also ?? {}).map(([name, value]) => ({ field: name, values: [value], evidenceKeys: [] })),
+        ],
       })),
     ],
   };

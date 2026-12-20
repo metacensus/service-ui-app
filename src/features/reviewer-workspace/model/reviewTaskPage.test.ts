@@ -151,7 +151,7 @@ describe("a question's detail", () => {
     expect(detail.value).toBe(2);
     expect(detail.sources).toEqual([doc.evidence.sources[3], doc.evidence.sources[4]]);
     expect(detail.rules).toBeUndefined();
-    const rules = { groups: [{ rowIndexes: [0], rules: [{ rule: "r", version: "", passages: [] }] }], withoutRules: [] };
+    const rules = { groups: [{ rowIndexes: [0], rules: [{ rule: "r", version: "", fields: [], passages: [] }] }], withoutRules: [], columns: {} };
     const ruled = { ...task, questions: task.questions.map((q, i) => (i === 1 ? { ...q, values: [{ ...q.values[0], rules }, ...q.values.slice(1)] } : q)) };
     expect(questionDetail(doc, ruled, 1)!.rules).toBe(rules);
     expect(questionDetail(doc, task, 9)).toBeNull();

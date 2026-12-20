@@ -386,3 +386,35 @@ test("the paper scrolls without motion when the reader asks for reduced motion",
   await strip(page).getByRole("button", { name: /Back to/ }).click();
   expect(await page.evaluate(() => (window as unknown as { behaviors: unknown[] }).behaviors)).toEqual(["auto", "auto"]);
 });
+
+test("a rule naming columns shows each with the row's value, and a column the row lacks by its name alone", async ({ page }) => {
+  const panel = await openCase(page, "also-used");
+  await expect(steps(panel).first().getByText("Also used: n 40 · age_range")).toBeVisible();
+});
+
+test("a value set when the columns changed says so in place of the missing quote", async ({ page }) => {
+  const panel = await openCase(page, "migrated");
+  await expect(panel.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(panel.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(panel.getByText("No source quote recorded")).toHaveCount(0);
+});
+
+test("a value without a migration keeps the missing-quote line", async ({ page }) => {
+  const panel = await openCase(page, "no-passage", { ...cases["no-passage"].cell, derivations: [], evidenceKeys: [] });
+  await expect(panel.getByText("No source quote recorded.")).toBeVisible();
+  await expect(panel.getByText("Set when the columns changed")).toHaveCount(0);
+});
+
+test("a value set by a migration that has rules shows the note beside them and the rules' passages", async ({ page }) => {
+  const panel = await openCase(page, "migrated-ruled");
+  await expect(panel.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(panel.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(panel.getByText("This value cites no passage of its own. The rules behind it are below.")).toBeVisible();
+  await expect(steps(panel).first().getByRole("list", { name: "Passages events_from_arm_counts used" }).getByRole("button")).toHaveCount(2);
+});
+
+test("a migrated value that cites a passage of its own shows the passage and no note", async ({ page }) => {
+  const panel = await openCase(page, "migrated-cited");
+  await expect(card(panel, mg)).toBeVisible();
+  await expect(panel.getByText("Set when the columns changed")).toHaveCount(0);
+});

@@ -2,7 +2,7 @@ import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewIt
 import { cellText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
-import { isStated, ruleGroupsOf, rulesOf, type ValueRule, type ValueRuleSet } from "../model/valueRules";
+import { isStated, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -144,16 +144,24 @@ export function reviewIndexFromSets(
 /** A value's rules over the findings it covers; absent where none names a rule. */
 function ruleSetOf(
   found: { row_index: number; rules: ValueRule[] }[],
-  { stated, cell }: { stated: boolean | undefined; cell: ResultCell | undefined }
+  { stated, cell, held }: { stated: boolean | undefined; cell: ResultCell | undefined; held: (field: string) => ResultCell | undefined }
 ): ValueRuleSet | undefined {
   const { groups, withoutRules } = ruleGroupsOf(found);
-  if (groups.length === 0) return undefined;
+  const migration = cell && showsMigration(cell.migration?.version, cell.evidenceKeys.length) ? cell.migration?.version : undefined;
+  if (groups.length === 0 && !migration) return undefined;
+  const columns: Record<string, string> = {};
+  for (const field of new Set(groups.flatMap((g) => g.rules.flatMap((r) => r.fields)))) {
+    const column = held(field);
+    if (column && !column.values.some((v) => v.kind === Value_Kind.Missing)) columns[field] = cellText(column);
+  }
   return {
     groups,
     withoutRules,
     stated,
     missing: cell?.values.some((v) => v.kind === Value_Kind.Missing),
     several: (cell?.values.length ?? 0) > 1,
+    columns,
+    migration,
   };
 }
 
@@ -206,6 +214,7 @@ export function reviewTasksFromSets(
           rules: ruleSetOf(v.found, {
             stated: isStated(run, result.schemaVersion, leaves.entity(v.rows[0], field) ?? "", field),
             cell: leaves.cell(v.rows[0], field),
+            held: (column) => leaves.cell(v.rows[0]!, column),
           }),
         })),
       };

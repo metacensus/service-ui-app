@@ -109,3 +109,31 @@ test("a passage the PDF could not be searched for says why, and nothing is throw
   await detail.getByRole("button", { name: "Show in paper" }).first().click();
   await expect(page.getByText(/The PDF couldn't be read/).first()).toBeVisible({ timeout: 15000 });
 });
+
+test("Review's value view shows the columns a rule used", async ({ page }) => {
+  const detail = await openUnit(page, "also-used");
+  await expect(detail.getByText("Also used: n 40 · age_range")).toBeVisible();
+});
+
+test("Review's value view says a change of the columns set the value", async ({ page }) => {
+  const detail = await openUnit(page, "migrated");
+  await expect(detail.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(detail.getByText("No passage was recorded for it.")).toBeVisible();
+});
+
+test("Review's value view says nothing of a change for a value without a migration", async ({ page }) => {
+  const detail = await openUnit(page, "one-rule");
+  await expect(detail.getByText("Set when the columns changed")).toHaveCount(0);
+});
+
+test("Review's value view shows the note beside the rules and their passages for a migrated value that has rules", async ({ page }) => {
+  const detail = await openUnit(page, "migrated-ruled");
+  await expect(detail.getByText("Set when the columns changed to s002.")).toBeVisible();
+  await expect(detail.getByText("No passage was recorded for it.")).toBeVisible();
+  await expect(detail.getByRole("button", { name: "Show in paper" })).toHaveCount(2);
+});
+
+test("Review's value view shows no note for a migrated value that cites a passage of its own", async ({ page }) => {
+  const detail = await openUnit(page, "migrated-cited");
+  await expect(detail.getByText("Set when the columns changed")).toHaveCount(0);
+});

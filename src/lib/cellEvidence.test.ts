@@ -7,8 +7,8 @@ describe("cellEvidenceKeys", () => {
       cellEvidenceKeys({
         evidenceKeys: ["a", "b"],
         derivations: [
-          { rule: "r", version: "1", evidenceKeys: ["b", "c"] },
-          { rule: "s", version: "", evidenceKeys: ["c", "d"] },
+          { rule: "r", version: "1", fields: [], evidenceKeys: ["b", "c"] },
+          { rule: "s", version: "", fields: [], evidenceKeys: ["c", "d"] },
         ],
       }),
     ).toEqual(["a", "b", "c", "d"]);
