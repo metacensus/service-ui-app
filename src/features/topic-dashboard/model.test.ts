@@ -96,6 +96,12 @@ describe("actionItems", () => {
     ]);
   });
 
+  it("closes a paper's title that ends in a period with the colon, not both", () => {
+    const dotted = { ...papers[0], publication: { ...papers[0].publication, title: "A trial." } } as PaperRow;
+    const [group] = actionItems("t1", props, [vote("s1"), vote("s2")], [dotted], [], review(progress(0, 3), [["p1", progress(1, 4)]]));
+    expect(group.items[0].label).toBe("A trial: 3 of 4 items unjudged");
+  });
+
   it("lists no review item with no run, or with every selected item judged", () => {
     expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], null)).toEqual([]);
     expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(2, 2), [["p1", progress(3, 3)]]))).toEqual([]);

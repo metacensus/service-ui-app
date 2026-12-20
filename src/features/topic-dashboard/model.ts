@@ -10,6 +10,7 @@ import {
   type ReviewSet,
   type VoteSigned,
 } from "@metacensus/library-api";
+import { withMark } from "@/lib/punctuation";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../types/Prop";
@@ -116,7 +117,7 @@ function reviewItems(topicId: string, papers: readonly PaperRow[], review: Extra
   const items: ActionItem[] = open.map(({ paperId, overall }) => ({
     kind: "Paper",
     id: paperId,
-    label: `${titles.get(paperId) ?? paperId}: ${unjudged(overall)}`,
+    label: `${withMark(titles.get(paperId) ?? paperId, ":")} ${unjudged(overall)}`,
     to,
   }));
   const { runWide } = review;
