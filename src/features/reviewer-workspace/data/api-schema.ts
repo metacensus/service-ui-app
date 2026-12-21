@@ -64,6 +64,8 @@ export type FrameRead = {
   groups: SchemaGroup[];
   /** Each label's reported forms over the results read so far, by `labelKey`. */
   forms: Map<string, ReportedForm[]>;
+  /** The id a term resolves to: the end of its `replacedBy` chain; an id with no replacement is its own. */
+  currentId: (vocabulary: string, id: string) => string;
   /** The papers whose results name the schema, sorted. */
   paperIds: string[];
   /** The schema's entities as the contract gives them, each field with its `printedField`, `vocabulary` and `missingReasons`. */
@@ -350,6 +352,7 @@ export function schemaFramesOf(
         summary: frameSummaryOf(frame, named, vocabularies, vocabulariesFailed),
         groups: frameGroupsOf(frame, vocabularies),
         forms: reportedFormsOf(named, vocabularies),
+        currentId: currentIdOf(vocabularies),
         entities: frame.entities,
         results: named,
         paperIds: [...new Set(summaries.filter((summary) => summary.schemaVersion === frame.version).map((summary) => summary.paperId))].sort(),

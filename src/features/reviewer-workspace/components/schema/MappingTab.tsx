@@ -3,19 +3,21 @@ import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
-import { mappingOf, type MappingEntry } from "../../model/schemaMapping";
+import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
+import { MappingGraph } from "./MappingGraph";
 import { KindIcon } from "./kinds";
 
 type EntryProps = {
   entry: MappingEntry;
   selected: boolean;
   onSelect: () => void;
+  onPoint: (on: boolean) => void;
   /** Drawn under a printed field it reads. */
   nested?: boolean;
 };
 
 /** One line of the list: its kind's icon and its name, a button that selects it. */
-function Entry({ entry, selected, onSelect, nested }: EntryProps) {
+function Entry({ entry, selected, onSelect, onPoint, nested }: EntryProps) {
   return (
     <li className={cn(nested && "ml-6")}>
       <button
@@ -26,7 +28,11 @@ function Entry({ entry, selected, onSelect, nested }: EntryProps) {
         )}
         data-entry={entry.key}
         type="button"
+        onBlur={() => onPoint(false)}
         onClick={onSelect}
+        onFocus={() => onPoint(true)}
+        onPointerEnter={() => onPoint(true)}
+        onPointerLeave={() => onPoint(false)}
       >
         <KindIcon of={entry.kind} />
         <span className="truncate">{entry.name}</span>
@@ -35,24 +41,34 @@ function Entry({ entry, selected, onSelect, nested }: EntryProps) {
   );
 }
 
+/** A list entry's key in the highlight: a field is itself, a printed field its wordings. */
+const keyOf = (entry: MappingEntry) => `${entry.kind === "field" ? "f" : "p"}:${entry.key}`;
+
 /**
  * An entity's fields as a list: each printed field with the fields that read
  * it under it, then the fields with no printed field, then the printed fields
- * no field reads. The right of the tab is left for the mapping's graph.
+ * no field reads; and, beside it, the graph of the wordings, fields and values
+ * read. The list and the graph share one selection, which a click sets, and
+ * one pointed item, which hover or focus sets.
  */
-export function MappingTab({ frame, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
+export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
   const mapping = useMemo(() => mappingOf(frame, table.name), [frame, table.name]);
+  const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds), [frame, table.name, paperIds]);
   const [selected, setSelected] = useState<string | null>(null);
-  const pick = (key: string) => setSelected(key === selected ? null : key);
-  const item = (entry: MappingEntry, nested = false) => (
-    <Entry entry={entry} key={entry.key} nested={nested} selected={selected === entry.key} onSelect={() => pick(entry.key)} />
-  );
+  const [pointed, setPointed] = useState<string | null>(null);
+  // Leaving clears the point only where it still names the item left.
+  const point = (key: string, on: boolean) => setPointed((now) => (on ? key : now === key ? null : now));
+  const pick = (key: string) => setSelected((now) => (key === now ? null : key));
+  const item = (entry: MappingEntry, nested = false) => {
+    const key = keyOf(entry);
+    return <Entry entry={entry} key={entry.key} nested={nested} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
+  };
 
   if (mapping.printed.length + mapping.unprinted.length + mapping.unread.length === 0)
     return <p className="text-sm text-muted-foreground">This table holds no fields.</p>;
 
   return (
-    <div className="grid grid-cols-1" data-testid="mapping-list">
+    <div className="grid grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)] items-start gap-6">
       <ul className="grid content-start gap-0.5">
         {mapping.printed.map((printed) => (
           <li key={printed.key}>
@@ -65,6 +81,15 @@ export function MappingTab({ frame, table }: { frame: FrameRead; paperIds: Reado
         {mapping.unprinted.map((entry) => item(entry))}
         {mapping.unread.map((entry) => item(entry))}
       </ul>
+      <div className="overflow-x-auto">
+        {graph.links.length === 0 ? (
+          <p className="text-sm text-muted-foreground" data-testid="mapping-graph-empty">
+            No printed wording was read into a field in the shown papers.
+          </p>
+        ) : (
+          <MappingGraph graph={graph} pointed={pointed} selected={selected} onPoint={point} onSelect={pick} />
+        )}
+      </div>
     </div>
   );
 }
