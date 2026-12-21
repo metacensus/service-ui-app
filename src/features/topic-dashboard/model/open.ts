@@ -4,7 +4,7 @@ import {
   type PropSigned,
   type VoteSigned,
 } from "@metacensus/library-api";
-import type { ExtractionSummary } from "./index";
+import type { ReviewProgress } from "./index";
 import { pagesOf } from "./pages";
 import { standingStatements } from "./tally";
 import { plural } from "./text";
@@ -19,7 +19,7 @@ export type OpenEntry = {
 
 /** What waits on the reader, as a count of `unit` that leads to `page`, and the entries it counts. */
 export type OpenLine = {
-  key: string;
+  key: LineKey;
   count: number;
   /** What `count` counts, as a phrase that follows the number. */
   unit: string;
@@ -36,15 +36,33 @@ export type OpenRecords = {
   papers: readonly PaperRow[];
   /** The screening props, each naming its paper. */
   screening: readonly PropSigned[];
-  /** The latest run's review progress; null with no run, or until it is read. */
-  review: ExtractionSummary | null;
+  /** The latest run's review progress; null with no run, or while it is unread. */
+  review: ReviewProgress | null;
 };
 
-/** The reader's open items in the topic, in the order they are done; a line with nothing open is left out. */
-export function openLines(
-  topicId: string,
-  { props, myVotes, papers, screening, review }: OpenRecords,
-): OpenLine[] {
+/** What each line is built from, so a line whose reads have not arrived is left out, and one whose read failed can say so. */
+export const LINE_NEEDS = {
+  unscreened: ["papers", "screening"],
+  screening: ["papers", "screening", "myVotes"],
+  statements: ["props", "myVotes"],
+  members: ["props", "myVotes"],
+  review: ["review"],
+} as const satisfies Record<string, readonly (keyof OpenRecords)[]>;
+
+export type LineKey = keyof typeof LINE_NEEDS;
+
+/** Each line as a noun phrase, for saying it could not be read. */
+export const LINE_NAMES: Record<LineKey, string> = {
+  unscreened: "the papers with no screening proposed",
+  screening: "the screening proposals without your vote",
+  statements: "the statements without your vote",
+  members: "the admissions and expulsions without your vote",
+  review: "the review items no member has judged",
+};
+
+/** The reader's open items in the topic, in the order they are done; a line with nothing open, or whose reads have not all arrived, is left out. */
+export function openLines(topicId: string, records: Partial<OpenRecords>): OpenLine[] {
+  const { props = [], myVotes = [], papers = [], screening = [], review = null } = records;
   const pages = pagesOf(topicId);
   const voted = new Set(
     myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId),
@@ -165,5 +183,5 @@ export function openLines(
       entries: reviewEntries,
     },
   ];
-  return lines.filter((line) => line.count > 0);
+  return lines.filter((line) => line.count > 0 && LINE_NEEDS[line.key].every((read) => records[read] !== undefined));
 }

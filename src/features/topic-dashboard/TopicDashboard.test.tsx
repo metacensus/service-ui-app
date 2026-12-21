@@ -42,22 +42,15 @@ vi.mock("./data/reads", async () => {
   const { loaded } = await import("./queryFixtures");
   return {
     // A run with one extracted paper, three of its four selected items unjudged.
-    useExtraction: () => ({
-      run: null,
-      runId: "r1",
-      hasRun: true,
-      summary: {
-        extracted: 1,
-        failed: 0,
-        rows: 0,
-        overall: { judged: 1, total: 4 },
-        papers: [{ paperId: "p2", overall: { judged: 1, total: 4 } }],
-        runWide: { judged: 0, total: 0 },
-      },
-      isPending: false,
-      isError: false,
-      refetch: async () => {},
-    }),
+    useExtraction: () => {
+      const part = (data: unknown) => ({ data, isPending: false, isError: false, refetch: async () => {} });
+      return {
+        run: { id: "r1", name: "first pass", recorded: "", papers: [{ paperId: "p2", outcome: "Extracted" }] },
+        read: part(undefined),
+        rows: part(0),
+        review: part({ overall: { judged: 1, total: 4 }, papers: [{ paperId: "p2", overall: { judged: 1, total: 4 } }], runWide: { judged: 0, total: 0 } }),
+      };
+    },
   };
 });
 

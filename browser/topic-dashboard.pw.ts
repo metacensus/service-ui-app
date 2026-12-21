@@ -211,11 +211,13 @@ test.describe("when a read behind the counts fails", () => {
     );
     await page.goto("/topics/t1/topic-dashboard");
 
-    await expect(page.getByText("Could not load what is new in this topic.")).toBeVisible({ timeout: 15_000 });
+    const band = page.getByRole("region", { name: "New in this topic" });
+    await expect(band.getByText("Could not load the runs.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Scientific question", level: 2 })).toBeVisible();
-    answers = true;
-    await page.getByRole("button", { name: "Try again" }).first().click();
     await expect(tile(page, "Papers")).toBeVisible();
+    answers = true;
+    await band.getByRole("button", { name: "Try again" }).click();
+    await expect(band.getByText("Could not load the runs.")).toBeHidden();
   });
 });
 

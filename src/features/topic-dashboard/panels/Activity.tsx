@@ -30,7 +30,7 @@ import {
   type Bin,
   type Kind,
 } from "../model/activity";
-import { PROP_KINDS } from "../model/counts";
+import { DATED_READS, PROP_KINDS, RECORD_NAMES } from "../model/counts";
 import { pagesOf } from "../model/pages";
 import { isNewer, longDate, shortDate, type Since } from "../model/since";
 import { counted } from "../model/text";
@@ -62,7 +62,7 @@ function fill(kind: Kind, pattern: string) {
 }
 
 /** The last weeks' events by kind, each bar stacked by kind, with a dashed line where the reader last acted. */
-const Chart = ({ bins, since }: { bins: Bin[]; since: Since }) => {
+const Chart = ({ bins, since }: { bins: Bin[]; since: Since | null }) => {
   const pattern = `hatch${useId().replace(/\W/g, "")}`;
   const parts = segments(bins);
   const peak = Math.max(...bins.map((bin) => KINDS.reduce((sum, kind) => sum + bin.counts[kind], 0)));
@@ -135,7 +135,7 @@ const Chart = ({ bins, since }: { bins: Bin[]; since: Since }) => {
                 </ChartMark>
               );
             })}
-            {since.at >= first && since.at <= end && <ReferenceLine x={x(since.at)} label="Since" />}
+            {since && since.at >= first && since.at <= end && <ReferenceLine x={x(since.at)} label="Since" />}
           </>
         );
       }}
@@ -193,7 +193,7 @@ const objectOf = (event: ActivityEvent) =>
   })[event.kind];
 
 /** The newest events, each the actor, what they did and how long ago, those since the reader last acted marked. */
-const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events: ActivityEvent[]; since: Since; now: Date; nameOf: (id: string | undefined) => string }) => {
+const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events: ActivityEvent[]; since: Since | null; now: Date; nameOf: (id: string | undefined) => string }) => {
   const routerLink = useRouterLink();
   return (
     <ol aria-label="Recent events" className="flex flex-col gap-3 text-sm">
@@ -214,7 +214,7 @@ const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events
             <time dateTime={event.at.toISOString()} title={longDate(event.at)} className="text-xs text-muted-foreground">
               {ago(event.at, now)}
             </time>
-            {isNewer(event.at.toISOString(), since) && <Chip family="purple">New</Chip>}
+            {since && isNewer(event.at.toISOString(), since) && <Chip family="purple">New</Chip>}
           </li>
         );
       })}
@@ -222,9 +222,9 @@ const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events
   );
 };
 
-/** The topic's activity by week and its newest events, both from the dates its records carry. */
+/** The topic's activity by week and its newest events, both from the dates its records carry; a read that failed leaves its events out and says so, with a retry. */
 const Activity = ({ topicId }: { topicId: string }) => {
-  const { records, since, userId, isPending, isError, refetch } = useTopicRecords(topicId);
+  const { records, since, userId, reads, retry } = useTopicRecords(topicId);
   const users = useUsers();
   const routerLink = useRouterLink();
   const [now] = useState(() => new Date());
@@ -233,35 +233,45 @@ const Activity = ({ topicId }: { topicId: string }) => {
   const nameOf = (id: string | undefined) =>
     id === undefined ? "Someone" : id === userId ? "You" : memberName({ id, user: users.data?.find((user) => user.id === id), userPending: users.isPending });
 
+  const lost = DATED_READS.filter((kind) => reads[kind].isError);
   let body: ReactNode;
-  if (isError) body = <ErrorState onRetry={() => void refetch()}>Could not load the topic&apos;s activity.</ErrorState>;
-  else if (isPending || !records || !since) body = <LoadingState label="Loading the topic's activity" />;
+  if (DATED_READS.some((kind) => reads[kind].isPending)) body = <LoadingState label="Loading the topic's activity" />;
   else {
     const events = activityEvents(topicId, records);
     const bins = weeklyBins(events, now);
-    body =
-      events.length === 0 ? (
-        <EmptyState
-          action={
-            <Button variant="secondary" href={papers.href} {...papers.linkProps}>
-              Go to papers
-            </Button>
-          }
-        >
-          Activity starts once papers are added to this topic.
-        </EmptyState>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-2">
-            {segments(bins).length > 0 ? (
-              <Chart bins={bins} since={since} />
-            ) : (
-              <EmptyState>{`Nothing was added, made, voted or recorded in the last ${WEEKS} weeks.`}</EmptyState>
-            )}
+    body = (
+      <div className="flex flex-col gap-4">
+        {lost.map((kind) => (
+          <ErrorState key={kind} onRetry={retry([kind])}>
+            Could not load the {RECORD_NAMES[kind]}, so their events are left out.
+          </ErrorState>
+        ))}
+        {events.length === 0 ? (
+          lost.length === 0 && (
+            <EmptyState
+              action={
+                <Button variant="secondary" href={papers.href} {...papers.linkProps}>
+                  Go to papers
+                </Button>
+              }
+            >
+              Activity starts once papers are added to this topic.
+            </EmptyState>
+          )
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="flex min-w-0 flex-col gap-2">
+              {segments(bins).length > 0 ? (
+                <Chart bins={bins} since={since} />
+              ) : (
+                <EmptyState>{`Nothing was added, made, voted or recorded in the last ${WEEKS} weeks.`}</EmptyState>
+              )}
+            </div>
+            <Feed topicId={topicId} events={events} since={since} now={now} nameOf={nameOf} />
           </div>
-          <Feed topicId={topicId} events={events} since={since} now={now} nameOf={nameOf} />
-        </div>
-      );
+        )}
+      </div>
+    );
   }
 
   return (

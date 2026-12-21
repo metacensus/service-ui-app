@@ -7,7 +7,9 @@ import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
-import { useExtraction, type Extraction } from "../data/reads";
+import { retryFailed } from "../data/read";
+import { useExtraction, type Extraction, type Part } from "../data/reads";
+import { runOutcomes } from "../model";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
 import { longDate } from "../model/since";
@@ -18,19 +20,23 @@ const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
 
+/** What a part of the run shows while its reads have not arrived: that they failed, with a retry, or that they are on their way. */
+const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; failed: string }) =>
+  part.isError ? <ErrorState onRetry={() => void part.refetch()}>{failed}</ErrorState> : <LoadingState label={label} lines={1} />;
+
+/** The run, its papers' outcomes from the run itself, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
   const pages = pagesOf(topicId);
   const extractionLink = routerLink(pages.extraction);
   const reviewLink = routerLink(pages.review);
-  const { summary } = extraction;
+  const { rows, review } = extraction;
+  const outcomes = runOutcomes(run);
   const link = (value: string) => (
     <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
       {value}
     </a>
   );
-  if (!summary) return <LoadingState label="Loading the latest run" />;
-  const { judged, total } = summary.overall;
   const engine = run.engine && `${run.engine.name} ${run.engine.version}`.trim();
   return (
     <div className="flex flex-col gap-4">
@@ -42,12 +48,29 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
       </div>
       <DescriptionList
         items={[
-          { label: "Papers extracted", value: link(count(summary.extracted)) },
-          { label: "Papers failed", value: link(count(summary.failed)) },
-          { label: "Result rows", value: link(count(summary.rows)) },
+          { label: "Papers extracted", value: link(count(outcomes.extracted)) },
+          { label: "Papers failed", value: link(count(outcomes.failed)) },
+          {
+            label: "Result rows",
+            value:
+              rows.data !== undefined ? (
+                link(count(rows.data))
+              ) : rows.isError ? (
+                <>
+                  Could not load the rows.
+                  <Button variant="text" onClick={() => void rows.refetch()}>
+                    Try again
+                  </Button>
+                </>
+              ) : (
+                "Loading"
+              ),
+          },
         ]}
       />
-      {total === 0 ? (
+      {review.data === undefined ? (
+        <Unread part={review} label="Loading the review" failed="Could not load how far the review has come." />
+      ) : review.data.overall.total === 0 ? (
         <p className="text-sm text-muted-foreground">No review items are selected in this run.</p>
       ) : (
         <Meter
@@ -56,9 +79,9 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
               Review items judged
             </a>
           }
-          value={judged}
-          max={total}
-          valueText={`${count(judged)} of ${count(total)} review ${plural(total, "item", "items")} judged`}
+          value={review.data.overall.judged}
+          max={review.data.overall.total}
+          valueText={`${count(review.data.overall.judged)} of ${count(review.data.overall.total)} review ${plural(review.data.overall.total, "item", "items")} judged`}
         />
       )}
     </div>
@@ -69,16 +92,9 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
 const LatestRun = ({ topicId }: { topicId: string }) => {
   const workbench = useRouterLink()(pagesOf(topicId).workbench);
   const extraction = useExtraction(topicId);
-  const run = extraction.run;
+  const { run, read } = extraction;
   const body = () => {
-    if (extraction.isError)
-      return (
-        <ErrorState
-          onRetry={() => void extraction.refetch()}
-        >
-          Could not load the latest run.
-        </ErrorState>
-      );
+    if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the latest run.</ErrorState>;
     if (run === undefined) return <LoadingState label="Loading the latest run" />;
     if (!run) return <EmptyState>No run yet. A run appears here once the topic&apos;s papers are extracted.</EmptyState>;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
@@ -105,26 +121,26 @@ const Members = ({ topicId }: { topicId: string }) => {
   const members = useTopicMembers(topicId);
   const [papers, props, votes] = useQueries({ queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId)] });
   const users = useUsers();
-  const reads = [members, papers, props, votes];
   const to = { href: contributors.href, ...contributors.linkProps };
 
+  // The member list serves the panel; when each member last acted, and who is asking to join, serve their own parts.
+  const actReads = [papers, props, votes];
+  const askReads = [props, votes];
+  const lostActs = actReads.filter((read) => read.isError);
+  const lostAsks = askReads.filter((read) => read.isError);
+
   const body = () => {
-    if (reads.some((read) => read.isError))
-      return (
-        <ErrorState onRetry={() => void Promise.all(reads.filter((read) => read.isError).map((read) => read.refetch()))}>
-          Could not load the members.
-        </ErrorState>
-      );
-    if (reads.some((read) => read.isPending) || !members.members || !papers.data || !props.data || !votes.data)
-      return <LoadingState label="Loading the members" />;
+    if (members.isError) return <ErrorState onRetry={() => void members.refetch()}>Could not load the members.</ErrorState>;
+    if (!members.members) return <LoadingState label="Loading the members" />;
     const joined = members.members;
-    const rows = memberRows(joined, papers.data, props.data, votes.data);
-    const asking = askingToJoin(props.data, votes.data, joined);
+    const acted = papers.data && props.data && votes.data;
+    const rows = memberRows(joined, papers.data ?? [], props.data ?? [], votes.data ?? []);
+    const asking = props.data && votes.data ? askingToJoin(props.data, votes.data, joined) : [];
     const nameOf = (userId: string) => {
       const member = joined.find((m) => m.id === userId);
       return member ? memberName(member) : taggedName((users.data ?? []).find((user) => user.id === userId)?.name ?? "", userId);
     };
-    if (rows.length === 0 && asking.length === 0)
+    if (rows.length === 0 && asking.length === 0 && askReads.every((read) => read.data))
       return (
         <EmptyState
           action={
@@ -148,17 +164,23 @@ const Members = ({ topicId }: { topicId: string }) => {
                 {row.id === self && <span className="ml-2 text-xs font-semibold text-muted-foreground">You</span>}
               </span>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {row.joined && `joined ${longDate(new Date(row.joined))} · `}
-                {row.lastActed ? `last acted ${longDate(new Date(row.lastActed))}` : "no acts yet"}
+                {[
+                  row.joined && `joined ${longDate(new Date(row.joined))}`,
+                  acted && (row.lastActed ? `last acted ${longDate(new Date(row.lastActed))}` : "no acts yet"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </li>
           ))}
         </ul>
+        {lostActs.length > 0 && <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>}
         {rows.length > MEMBER_LIMIT && (
           <a {...to} className="text-sm underline">
             All {count(rows.length)} members
           </a>
         )}
+        {lostAsks.length > 0 && <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>}
         {asking.length > 0 && (
           <div className="flex flex-col gap-1">
             <h3 className="text-sm font-semibold">

@@ -1,9 +1,8 @@
 import TopicTabHeading from "@/components/partials/TopicTabHeading";
-import { ErrorState, LoadingState } from "@metacensus/library-ui";
 import CountRow from "./components/CountRow";
 import SinceBand from "./components/SinceBand";
 import { useTopicRecords } from "./data/frame";
-import { bandItems, tiles } from "./model/counts";
+import { DATED_READS, SINCE_READS, bandItems, tiles, type RecordKind } from "./model/counts";
 import Activity from "./panels/Activity";
 import OpenForYou from "./panels/OpenForYou";
 import Pipeline from "./panels/Pipeline";
@@ -11,15 +10,20 @@ import RunAndMembers from "./panels/RunAndMembers";
 import StatementsAndQuestions from "./panels/StatementsAndQuestions";
 import Topic from "./panels/Topic";
 
-/** What is new since the reader last acted and a count for each of the topic's pages, above the panels that survey the topic. */
+/** What is new since the reader last acted and a count for each of the topic's pages, above the panels that survey the topic. Each count waits on, and fails with, only the reads it uses. */
 const Frame = ({ topicId }: { topicId: string }) => {
-  const { records, since, userId, isPending, isError, refetch } = useTopicRecords(topicId);
-  if (isError) return <ErrorState onRetry={() => void refetch()}>Could not load what is new in this topic.</ErrorState>;
-  if (isPending || !records || !since) return <LoadingState label="Loading what is new in this topic" />;
+  const { records, since, userId, reads, retry } = useTopicRecords(topicId);
+  const failed = (kind: RecordKind) => reads[kind].isError;
+  const unread = (since ? DATED_READS : SINCE_READS).filter((kind) => !records[kind]).map((kind) => ({ kind, failed: failed(kind) }));
   return (
     <>
-      <SinceBand label={since.label} items={bandItems(topicId, records, since, userId)} />
-      <CountRow tiles={tiles(topicId, records, since)} />
+      <SinceBand
+        label={since?.label}
+        items={since ? bandItems(topicId, records, since, userId) : []}
+        unread={unread}
+        retry={(kind) => retry([kind])}
+      />
+      <CountRow tiles={tiles(topicId, records, since)} failed={failed} retry={retry} />
     </>
   );
 };

@@ -129,7 +129,7 @@ test.describe("when a read behind the activity fails", () => {
     await page.goto("/topics/t1/topic-dashboard");
 
     const card = activity(page);
-    await expect(card.getByText("Could not load the topic's activity.")).toBeVisible({ timeout: 15_000 });
+    await expect(card.getByText("Could not load the runs, so their events are left out.")).toBeVisible({ timeout: 15_000 });
     answers = true;
     await card.getByRole("button", { name: "Try again" }).click();
     await expect(card.getByRole("group", { name: "Events per week, last 16 weeks" })).toBeVisible();

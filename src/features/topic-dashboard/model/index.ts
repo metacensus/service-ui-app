@@ -12,7 +12,6 @@ import {
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
-import { timeOf } from "./since";
 import { counted } from "./text";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
@@ -48,22 +47,13 @@ export function voteMeters(votes: readonly VoteSigned[]) {
       });
 }
 
-const recordedAt = (run: Run) => (Number.isNaN(timeOf(run.recorded)) ? -Infinity : timeOf(run.recorded));
-
-/** The topic's latest run: the one most recently `recorded`, the first listed of a tie; null with none. */
-export const latestRun = (runs: readonly Run[]): Run | null =>
-  runs.reduce<Run | null>((latest, run) => (latest === null || recordedAt(run) > recordedAt(latest) ? run : latest), null);
-
 /** Items judged of the items a count covers. */
 export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress };
 
-/** What the dashboard shows of the topic's latest run. */
-export type ExtractionSummary = {
-  extracted: number;
-  failed: number;
-  rows: number;
+/** How far the review of the topic's latest run has come. */
+export type ReviewProgress = {
   /** Every selected item, the run-wide set's included. */
   overall: Progress;
   /** The extracted papers, in the run's order. */
@@ -79,16 +69,20 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 
 const none: Progress = { judged: 0, total: 0 };
 
+/** The papers of `run` that were extracted and that failed. */
+export const runOutcomes = (run: Run) => ({
+  extracted: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Extracted).length,
+  failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
+});
+
+/** The rows the run's results hold. */
+export const resultRows = (results: readonly ResultSummary[]) => results.reduce((sum, result) => sum + result.rows, 0);
+
 /**
- * The run's extraction progress: the items counted are each review set's selected items, the run-wide set's included
+ * The run's review progress: the items counted are each review set's selected items, the run-wide set's included
  * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
  */
-export function extractionSummary(
-  run: Run,
-  results: readonly ResultSummary[],
-  reviewSets: readonly ReviewSet[],
-  judgments: readonly Judgment[]
-): ExtractionSummary {
+export function reviewProgress(run: Run, reviewSets: readonly ReviewSet[], judgments: readonly Judgment[]): ReviewProgress {
   const judgedKeys = new Set(judgments.map((judgment) => judgment.itemKey));
   const perPaper = new Map<string, Progress>();
   let overall = none;
@@ -111,12 +105,5 @@ export function extractionSummary(
     .filter((paper) => paper.outcome === RunPaper_Outcome.Extracted)
     .map(({ paperId }) => ({ paperId, overall: perPaper.get(paperId) ?? none }));
 
-  return {
-    extracted: papers.length,
-    failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
-    rows: results.reduce((sum, result) => sum + result.rows, 0),
-    overall,
-    papers,
-    runWide,
-  };
+  return { overall, papers, runWide };
 }

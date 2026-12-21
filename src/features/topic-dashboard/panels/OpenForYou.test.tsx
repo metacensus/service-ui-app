@@ -24,7 +24,9 @@ vi.mock("@/features/members", async (importOriginal) => {
 });
 vi.mock("../data/reads", () => ({ useExtraction: () => state.extraction }));
 
-const settled = { summary: null, isPending: false, isError: false, refetch: async () => {} };
+const part = (state: object = {}) => ({ data: undefined, isPending: false, isError: false, refetch: async () => {}, ...state });
+// A topic with no run: its review is settled with nothing to judge.
+const settled = { run: null, review: part() };
 const prop = (id: string, type: Prop_Type, description: string) => ({ id, authorId: "u1", recorded: "", content: { topicId: "t1", type, description } });
 
 const render = (props: ReturnType<typeof prop>[], extraction: object = settled) => {
@@ -57,9 +59,9 @@ describe("OpenForYou", () => {
   });
 
   it("is not caught up while the review items are read, and offers a retry when they fail", () => {
-    expect(render([], { ...settled, isPending: true })).not.toContain("Nothing waits on you.");
-    const failed = render([prop("s1", Prop_Type.Statement, "a")], { ...settled, isError: true });
-    expect(failed).toContain("Could not check the extraction for items to review.");
+    expect(render([], { run: undefined, review: part({ isPending: true }) })).not.toContain("Nothing waits on you.");
+    const failed = render([prop("s1", Prop_Type.Statement, "a")], { run: { id: "r1" }, review: part({ isError: true }) });
+    expect(failed).toContain("Could not load the review items no member has judged.");
     expect(failed).toContain("Try again");
     expect(failed).toContain("statement without your vote");
   });
