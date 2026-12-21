@@ -26,7 +26,6 @@ import type {
   SchemaSummary,
   TopValue,
 } from "@/features/reviewer-workspace/types";
-import { labelKey } from "@/features/reviewer-workspace/model/schemaDiagram";
 import { cellKey, fieldNames } from "@/features/reviewer-workspace/model/fieldNames";
 
 /** How many of a field's most frequent values the summary keeps. */
@@ -44,6 +43,9 @@ export const vocabulariesQuery = (topicId: string, runId: string) =>
     staleTime: 10 * 60_000,
     refetchOnWindowFocus: false,
   });
+
+/** A label's key, and the key its reported forms are held under. */
+export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
 /** One printed spelling of a label, with the cells that carry it and the papers they are in. */
 export type ReportedForm = {
@@ -64,6 +66,8 @@ export type FrameRead = {
   forms: Map<string, ReportedForm[]>;
   /** The papers whose results name the schema, sorted. */
   paperIds: string[];
+  /** The results read so far that name the schema, each with its paper's id and its rows. */
+  results: Result[];
 };
 
 /** What a run's results hold that no schema of the run accounts for. */
@@ -344,6 +348,7 @@ export function schemaFramesOf(
         summary: frameSummaryOf(frame, named, vocabularies, vocabulariesFailed),
         groups: frameGroupsOf(frame, vocabularies),
         forms: reportedFormsOf(named, vocabularies),
+        results: named,
         paperIds: [...new Set(summaries.filter((summary) => summary.schemaVersion === frame.version).map((summary) => summary.paperId))].sort(),
       };
     }),

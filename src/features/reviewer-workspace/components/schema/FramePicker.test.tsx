@@ -13,6 +13,7 @@ const frame = (version: string, sha256: string, paperIds: string[]): FrameRead =
   groups: [],
   forms: new Map(),
   paperIds,
+  results: [],
 });
 
 const render = (frames: FrameRead[], shown: FrameRead) =>
