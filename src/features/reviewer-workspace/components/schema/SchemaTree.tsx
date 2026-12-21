@@ -8,12 +8,15 @@ import { CARD_HEIGHT, CARD_WIDTH, TableCard } from "./TableCard";
 import { TableDrawer } from "./TableDrawer";
 
 const ROW_GAP = 16;
-/** The room between two levels: the arrow, its count, and the lines. */
+/** The room between two levels: the tab, its count, and the lines. */
 const GUTTER = 144;
-/** Where a parent's lines begin, past its arrow. */
-const LINES_FROM = 60;
+/** The tab's width, point included; it stands against its card's right edge. */
+const TAB_WIDTH = 52;
 /** How far a folded parent's stubs reach before they fade out. */
 const STUB_LENGTH = 56;
+
+/** A pentagon pointing right: the tab's body to 76% of its width, then its point. */
+const TAB_SHAPE = "polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)";
 
 type Place = { x: number; y: number };
 
@@ -33,8 +36,8 @@ export function placesOf(tree: RecordTree, levels: string[][]): Map<string, Plac
   return places;
 }
 
-/** Where a parent's lines and stubs begin: past its arrow, level with the middle of its card. */
-const origin = (from: Place) => ({ x0: from.x + CARD_WIDTH + LINES_FROM, y0: from.y + CARD_HEIGHT / 2 });
+/** Where a parent's lines and stubs begin: at its tab's point, level with the middle of its card. */
+const origin = (from: Place) => ({ x0: from.x + CARD_WIDTH + TAB_WIDTH, y0: from.y + CARD_HEIGHT / 2 });
 
 /** A curve from a parent's lines to the middle of a child's left edge. */
 function curve(from: Place, to: Place): string {
@@ -45,7 +48,7 @@ function curve(from: Place, to: Place): string {
   return `M${x0} ${y0} C${mid} ${y0} ${mid} ${y1} ${x1} ${y1}`;
 }
 
-/** A short curve leaving a folded parent's arrow, fanned out by its place among `count` children. */
+/** A short curve leaving a folded parent's tab, fanned out by its place among `count` children. */
 function stub(from: Place, index: number, count: number): string {
   const { x0, y0 } = origin(from);
   const y1 = y0 + (index - (count - 1) / 2) * 10;
@@ -197,20 +200,24 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
                   <button
                     aria-expanded={isOpened}
                     aria-label={`${isOpened ? "Fold" : "Open"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}
-                    className={cn(
-                      "absolute top-1/2 flex h-7 -translate-y-1/2 cursor-pointer items-center gap-1 rounded-md bg-transparent px-1 text-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mc-ink-accent",
-                      isOpened ? "text-mc-blue-mid" : "text-[var(--mc-grey-mid)]"
-                    )}
-                    data-arrow={name}
+                    className={cn("group absolute top-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:bg-current focus-visible:outline-hidden", isOpened ? "text-mc-ink-accent" : "text-mc-ink-secondary")}
+                    data-tab={name}
                     data-opened={isOpened}
-                    style={{ left: CARD_WIDTH + 8 }}
+                    style={{ left: CARD_WIDTH, width: TAB_WIDTH, height: CARD_HEIGHT, clipPath: TAB_SHAPE }}
                     type="button"
                     onClick={() => toggle(name)}
                   >
-                    <svg aria-hidden="true" fill="none" height="16" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" viewBox="0 0 16 16" width="16">
-                      <path d="M2 8h11M9 4l4 4-4 4" />
-                    </svg>
-                    <span className={cn("tabular-nums", isOpened ? "text-mc-tint-blue-ink" : "text-mc-ink-secondary")}>{count}</span>
+                    {/* The fill is a chevron of its own, so focus shows the button's colour as a ring around it inside the clip. */}
+                    <span
+                      className={cn(
+                        "absolute inset-0 flex items-center justify-center pr-2.5 text-sm font-semibold tabular-nums group-hover:brightness-95 group-focus-visible:inset-[2px]",
+                        isOpened ? "bg-mc-tint-blue-fill" : "bg-mc-tint-grey-fill"
+                      )}
+                      data-tab-fill
+                      style={{ clipPath: TAB_SHAPE }}
+                    >
+                      {count}
+                    </span>
                   </button>
                 )}
               </div>
