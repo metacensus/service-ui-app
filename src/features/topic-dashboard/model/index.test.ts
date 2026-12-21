@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./model";
+import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
