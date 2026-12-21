@@ -107,6 +107,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       advance: ${{ steps.advance.outputs.advance }}
+      move: ${{ steps.advance.outputs.move }}
     permissions:
       contents: read
       id-token: write
@@ -135,40 +136,36 @@ jobs:
         id: ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
 
-      # The `main` tag only moves forward along main's history, so staging never
-      # rolls back: this run advances it when the commit the tag's image holds is
-      # this run's commit or an ancestor of it, which holds for every run while
-      # merges land faster than a build, and fails for a re-run of an older run.
-      # Where the tag, its revision label or that commit is not found, it advances
-      # only when this commit is main's head.
+      # Decides whether main's tag may move, so staging never rolls back, and
+      # whether this run moves it: a push re-run of the commit the tag already holds
+      # does not, so it never swaps in an older image. A missing tag, label or
+      # commit falls back to this commit being main's head.
       - name: Decide whether this run advances main
         id: advance
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
+          set -euo pipefail
           image="$REGISTRY/$ECR_REPOSITORY:main"
           tagrev=""
-          if out=$(docker buildx imagetools inspect "$image" --format '{{json .Image}}' 2>&1); then
-            tagrev=$(jq -r '
-              (if has("config") then .config.Labels
-               else ([.[].config.Labels | select(. != null)] | first)
-               end // {})["org.opencontainers.image.revision"] // ""' <<<"$out")
-          elif ! grep -qi 'not found' <<<"$out"; then
-            echo "$out" >&2
+          err=$(mktemp)
+          if out=$(docker buildx imagetools inspect "$image" --format '{{json .Image}}' 2>"$err"); then
+            tagrev=$(jq -r 'first(.. | objects | select(has("org.opencontainers.image.revision")) | ."org.opencontainers.image.revision") // ""' <<<"$out")
+          elif ! grep -qi 'not found' "$err"; then
+            cat "$err" >&2
             exit 1
           fi
           if [ -n "$tagrev" ] && git merge-base --is-ancestor "$tagrev" "$GITHUB_SHA" 2>/dev/null; then
-            verdict=true
-            reason="the tag's commit is this commit or its ancestor"
+            advance=true
           else
             head=$(git ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" {print $1}')
-            reason="the tag's commit is missing or not in this commit's history; advancing only on main's head"
-            [ "$head" = "$GITHUB_SHA" ] && verdict=true || verdict=false
+            [ "$head" = "$GITHUB_SHA" ] && advance=true || advance=false
           fi
-          echo "main tag commit: ${tagrev:-none}"
-          echo "this run's commit: $GITHUB_SHA"
-          echo "advance main: $verdict ($reason)"
-          echo "advance=$verdict" >> "$GITHUB_OUTPUT"
+          move=$advance
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$tagrev" = "$GITHUB_SHA" ]; then move=false; fi
+          echo "main tag ${tagrev:-none}, this commit $GITHUB_SHA, advance=$advance move=$move"
+          echo "advance=$advance" >> "$GITHUB_OUTPUT"
+          echo "move=$move" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -193,7 +190,7 @@ jobs:
           fi
 
       - name: Point main at the existing image
-        if: steps.existing.outputs.image != '' && steps.advance.outputs.advance == 'true'
+        if: steps.existing.outputs.image != '' && steps.advance.outputs.move == 'true'
         env:
           IMAGE: ${{ steps.existing.outputs.image }}
         run: docker buildx imagetools create --prefer-index=false --tag "${IMAGE%:*}:main" "$IMAGE"
@@ -207,7 +204,7 @@ jobs:
           flavor: latest=false
           tags: |
             type=raw,value=${{ steps.existing.outputs.tag }},enable=${{ github.event_name == 'push' }}
-            type=ref,event=branch,enable=${{ steps.advance.outputs.advance == 'true' }}
+            type=ref,event=branch,enable=${{ steps.advance.outputs.move == 'true' }}
 
       # One platform, the nodes', and no attestations: the push is a single
       # manifest rather than an index, so the repository's untagged-image expiry
@@ -226,13 +223,12 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
 
   # The rollout role may only restart this app's Deployment in its environment; with
-  # pull Always, the restart runs the image publish just moved main to. A run
-  # that did not advance main moved nothing, so it skips this; one that did runs
-  # inside the concurrency group, so no other run moves the tag before it restarts.
+  # pull Always, the restart runs the image `main` holds. A run that did not
+  # advance main skips it.
   restart-staging:
     name: Restart staging
     needs: publish
-    if: github.event_name == 'push' && needs.publish.outputs.advance == 'true'
+    if: needs.publish.outputs.advance == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
