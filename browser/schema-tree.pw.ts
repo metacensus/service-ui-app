@@ -91,6 +91,12 @@ test("a folded parent shows its child count and stubs; opening it runs lines to 
   await expect(arrow(page, "batch")).toHaveAccessibleName("Open the 2 child tables of Batch");
   await expect(arrow(page, "batch")).toContainText("2");
   await expect(arrow(page, "batch")).toHaveAttribute("aria-expanded", "false");
+  // The tab is as tall as the card, clipped to a chevron, and stands against its right edge.
+  const tab = (await arrow(page, "batch").boundingBox())!;
+  const box = await cardBox(page, "batch");
+  expect(tab.height).toBeGreaterThanOrEqual(box.height - 2);
+  expect(Math.abs(tab.x - (box.x + box.width))).toBeLessThan(4);
+  expect(await arrow(page, "batch").evaluate((el) => getComputedStyle(el).clipPath)).toContain("polygon");
   await expect(arrow(page, "site")).toHaveCount(0);
   await expect(page.locator("[data-stub]")).toHaveCount(2);
   await expect(page.locator("[data-line]")).toHaveCount(0);
