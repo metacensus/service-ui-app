@@ -1,0 +1,243 @@
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+import { axe, expect, test } from "./app";
+
+test.use({ signedIn: true });
+
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const field = (name: string, over: Record<string, string> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
+const reader = (name: string, printedField: string, vocabulary: string) => field(name, { mode: "read", printedField, vocabulary });
+const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
+const vocabulary = (name: string, entries: unknown[], retired: unknown[] = []) => ({
+  id: name, topicId: "t1", runId: "r1", name, version: "v001", sha256: "", closed: true, authority: "", entries, retired,
+});
+
+const sample = {
+  name: "sample", parent: "", key: ["sample_id"],
+  fields: [
+    field("sample_id"),
+    field("label_printed"),
+    reader("label", "label_printed", "labels"),
+    reader("label_alt", "label_printed", "labels"),
+    field("size_printed"),
+    reader("size", "size_printed", "sizes"),
+  ],
+};
+const run = {
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+  papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
+  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample] }],
+};
+const vocabularies = [
+  // "old" was retired in favour of "a", so its printed wording is read into Alpha.
+  vocabulary("labels", [entry("a", "Alpha"), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
+  vocabulary("sizes", [entry("s", "Small")]),
+];
+
+const text = (value: string) => ({ kind: "Text", text: value, number: "", flag: false, missing: "" });
+const term = (vocabularyName: string, id: string, printed: string) => ({ ...text(""), kind: "Term", term: { vocabulary: vocabularyName, id, printed } });
+const missing = { ...text(""), kind: "Missing", missing: "not_reported" };
+const cell = (name: string, ...values: unknown[]) => ({ field: name, values, evidenceKeys: [], derivations: [] });
+const row = (key: string, ...cells: unknown[]) => ({ entity: "sample", key, parentKey: "", cells });
+const result = (id: string, paperId: string, ...rows: unknown[]) => ({ id, paperId, topicId: "t1", runId: "r1", schemaVersion: "s001", evidence: [], rows });
+
+// Two fields read "grade 3" in one row; a retired id folds into Alpha; a wording is read from the printed field where the reader holds no term; a request is still waiting.
+const results = [
+  result(
+    "res1", "p1",
+    row("r1", cell("label_printed", text("grade 3")), cell("label", term("labels", "a", "grade 3")), cell("label_alt", term("labels", "b", "grade 3"))),
+    row("r2", cell("label", term("labels", "old", "old alpha")))
+  ),
+  result(
+    "res2", "p2",
+    row("r3", cell("label_printed", text("grade 4")), cell("label", missing)),
+    row("r4", cell("size_printed", text("tiny")), cell("size", term("sizes", "", "tiny")))
+  ),
+];
+// Three hundred distinct wordings, each read into the one field.
+const many = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label", term("labels", "a", `wording ${i}`)))))];
+
+const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
+  await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: vocabularies })));
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: served.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: r.schemaVersion, rows: r.rows.length })) })),
+  );
+  for (const one of served) await page.route(`**${api}/topic/t1/run/r1/result/${one.id}`, (route) => route.fulfill(json(one)));
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: { id: `pub-${id}`, title: `Paper ${id}`, published: "", authors: [] } })) })),
+  );
+};
+
+const open = async (page: Page, served = results) => {
+  await serve(page, served);
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.locator('button[data-table="sample"]').click();
+  await expect(page.getByTestId("mapping-graph")).toBeVisible();
+};
+const graph = (page: Page) => page.getByTestId("mapping-graph");
+const node = (page: Page, key: string) => graph(page).locator(`[data-node="${key}"]`);
+const entryOf = (page: Page, name: string) => page.getByTestId("table-drawer").locator(`[data-entry="${name}"]`);
+const states = (page: Page) => graph(page).locator("[data-node]").evaluateAll((els) => Object.fromEntries(els.map((el) => [el.getAttribute("data-node"), el.getAttribute("data-state")])));
+const pointedKeys = (page: Page) => graph(page).locator('[data-pointed="true"]').evaluateAll((els) => els.map((el) => el.getAttribute("data-node")).sort());
+/** Every box's place within the graph, which never changes with a selection or a point. */
+const places = (page: Page) =>
+  graph(page).evaluate((root) => {
+    const origin = root.getBoundingClientRect();
+    return Object.fromEntries([...root.querySelectorAll("[data-node]")].map((el) => {
+      const box = el.getBoundingClientRect();
+      return [el.getAttribute("data-node"), [box.x - origin.x, box.y - origin.y, box.width, box.height]];
+    }));
+  });
+const away = (page: Page) => page.getByTestId("table-drawer").getByRole("heading", { level: 2 }).hover();
+
+test("the graph holds three columns with one-word heads and counts, a diamond on a field, a quoted wording and a value in a box", async ({ page }) => {
+  await open(page);
+  await expect(graph(page).locator("h3")).toHaveText(["Printed · 4 wordings", "Field · 3 fields", "Value · 3 values"]);
+  await expect(graph(page).getByText("read from", { exact: true })).toHaveCount(2);
+
+  await expect(node(page, "f:label")).toContainText("◆");
+  await expect(node(page, "f:label")).toHaveAccessibleName(/label/);
+  await expect(node(page, "w:grade 3")).toContainText("“grade 3”");
+  // The retired id folds into Alpha, read in two rows, with no diamond and a box of its own.
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha\s*2 rows$/);
+  await expect(node(page, "v:labels:a")).not.toContainText("◆");
+  expect(await node(page, "v:labels:a").evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
+  await expect(node(page, "v:sizes:?tiny")).toContainText("tiny");
+  await expect(node(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" })).toBeVisible();
+
+  // Two fields read "grade 3" in one row, and the wording says so and runs a line to each.
+  await expect(node(page, "w:grade 3")).toContainText("2 fields at once");
+  await expect(graph(page).locator('[data-link="w:grade 3>f:label"], [data-link="w:grade 3>f:label_alt"]')).toHaveCount(2);
+  await expect(graph(page).locator('[data-link="w:grade 3>f:label_alt"]')).toHaveAttribute("data-rows", "1");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a click selects: the box is marked, its path keeps its look, the rest dims, and nothing moves", async ({ page }) => {
+  await open(page);
+  const before = await places(page);
+
+  await node(page, "f:label_alt").click();
+  await away(page);
+  expect(await states(page)).toEqual({
+    "w:grade 3": "path", "w:old alpha": "dim", "w:grade 4": "dim", "w:tiny": "dim",
+    "f:label": "dim", "f:label_alt": "selected", "f:size": "dim",
+    "v:labels:a": "dim", "v:labels:b": "path", "v:sizes:?tiny": "dim",
+  });
+  await expect(node(page, "f:label_alt")).toHaveAttribute("aria-pressed", "true");
+  await expect(entryOf(page, "label_alt")).toHaveAttribute("aria-pressed", "true");
+  const lines = await graph(page).locator("[data-link]").evaluateAll((els) => Object.fromEntries(els.map((el) => [el.getAttribute("data-link"), el.getAttribute("data-state")])));
+  expect(lines).toMatchObject({ "w:grade 3>f:label_alt": "path", "f:label_alt>v:labels:b": "path", "w:grade 3>f:label": "dim", "f:label>v:labels:a": "dim" });
+  // A path keeps the normal look, and the rest steps back.
+  const opacity = (key: string) => graph(page).locator(`[data-link="${key}"]`).evaluate((el) => getComputedStyle(el).opacity);
+  expect(await opacity("w:grade 3>f:label_alt")).toBe("1");
+  expect(Number(await opacity("w:grade 3>f:label"))).toBeLessThan(0.5);
+  expect(await places(page)).toEqual(before);
+
+  // The same item clicked again lets go.
+  await node(page, "f:label_alt").click();
+  await away(page);
+  expect(Object.values(await states(page)).every((state) => state === "normal")).toBe(true);
+});
+
+test("a click on a field in the list does what a click on it in the graph does, and the graph holds still", async ({ page }) => {
+  await open(page);
+  const before = await places(page);
+
+  await node(page, "f:label").click();
+  await away(page);
+  const fromGraph = await states(page);
+  await node(page, "f:label").click();
+  await away(page);
+
+  await entryOf(page, "label").click();
+  await away(page);
+  expect(await states(page)).toEqual(fromGraph);
+  expect(fromGraph["f:label"]).toBe("selected");
+  await expect(node(page, "f:label")).toHaveAttribute("aria-pressed", "true");
+  expect(await places(page)).toEqual(before);
+
+  // A graph box marks its line in the list.
+  await node(page, "f:label_alt").click();
+  await expect(entryOf(page, "label_alt")).toHaveAttribute("aria-pressed", "true");
+  await expect(entryOf(page, "label")).toHaveAttribute("aria-pressed", "false");
+
+  // A printed field in the list selects the wordings read from it.
+  await entryOf(page, "label_printed").click();
+  await away(page);
+  const printed = await states(page);
+  expect([printed["w:grade 3"], printed["w:old alpha"], printed["w:grade 4"]]).toEqual(["selected", "selected", "selected"]);
+  expect(printed["w:tiny"]).toBe("dim");
+});
+
+test("pointing traces a path in a second colour through dimmed boxes, and moving away returns to the selection", async ({ page }) => {
+  await open(page);
+  const before = await places(page);
+  await node(page, "f:label_alt").click();
+  await away(page);
+  expect(await pointedKeys(page)).toEqual([]);
+
+  // "grade 4" lies off the selection's path: its own path lights up all the same, and no further than what was read from it.
+  await node(page, "w:grade 4").hover();
+  expect(await pointedKeys(page)).toEqual(["f:label", "w:grade 4"]);
+  await expect(node(page, "f:label")).toHaveAttribute("data-state", "dim");
+  await expect(node(page, "f:label_alt")).toHaveAttribute("data-state", "selected");
+  const traced = graph(page).locator("[data-pointed-link]");
+  await expect(traced).toHaveCount(1);
+  const stroke = (locator: ReturnType<typeof traced.first>) => locator.evaluate((el) => getComputedStyle(el).stroke);
+  const normal = await stroke(graph(page).locator('[data-link="w:grade 3>f:label_alt"]'));
+  expect(await stroke(traced.first())).not.toBe(normal);
+  // The pointed colour is not the selection's mark.
+  const border = (key: string) => node(page, key).evaluate((el) => getComputedStyle(el).borderTopColor);
+  expect(await border("w:grade 4")).not.toBe(await border("f:label_alt"));
+  expect(await places(page)).toEqual(before);
+
+  // Moving away returns to the selection alone.
+  await away(page);
+  expect(await pointedKeys(page)).toEqual([]);
+  await expect(traced).toHaveCount(0);
+  expect((await states(page))["f:label_alt"]).toBe("selected");
+
+  // Pointing at the selected item adds nothing.
+  await node(page, "f:label_alt").hover();
+  expect(await pointedKeys(page)).toEqual([]);
+  await expect(traced).toHaveCount(0);
+
+  // A field in the list traces its path in the graph; keyboard focus does the same as the pointer.
+  await entryOf(page, "label").hover();
+  expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 3", "w:grade 4", "w:old alpha"]);
+  await away(page);
+  await node(page, "v:sizes:?tiny").focus();
+  expect(await pointedKeys(page)).toEqual(["f:size", "v:sizes:?tiny", "w:tiny"]);
+  await node(page, "v:sizes:?tiny").blur();
+  expect(await pointedKeys(page)).toEqual([]);
+  // Tab walks on from one box to the next, tracing each as it arrives.
+  await node(page, "w:tiny").focus();
+  await page.keyboard.press("Tab");
+  await expect(node(page, "f:label")).toBeFocused();
+  expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 3", "w:grade 4", "w:old alpha"]);
+  await page.keyboard.press("Tab");
+  await expect(node(page, "f:label_alt")).toBeFocused();
+  // It is part of the selection, so it adds nothing.
+  expect(await pointedKeys(page)).toEqual([]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {
+  await open(page, many);
+  const wordings = graph(page).locator('[data-column="wording"]');
+  await expect(wordings.locator("h3")).toHaveText("Printed · 300 wordings");
+  await expect(wordings.locator("[data-node]")).toHaveCount(12);
+  await expect(wordings.locator("[data-more]")).toHaveText("+288 more");
+  // The fields and values are few: no search and no more.
+  await expect(graph(page).getByLabel("Search fields")).toHaveCount(0);
+  await expect(graph(page).locator('[data-column="value"] [data-more]')).toHaveCount(0);
+
+  await graph(page).getByLabel("Search wordings").fill("wording 29");
+  // "wording 29" and "wording 290" to "wording 299".
+  await expect(wordings.locator("[data-node]")).toHaveCount(11);
+  await expect(wordings.locator("[data-more]")).toHaveCount(0);
+  await expect(wordings.locator("h3")).toHaveText("Printed · 300 wordings");
+  await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
