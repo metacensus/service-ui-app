@@ -1,5 +1,6 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
+import { questionOf } from "@/features/topic-dashboard";
 import { RecordMark } from "@/features/protection";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
@@ -7,7 +8,6 @@ import { useMembers, useTopicSigned } from "@/hooks/useTopics";
 import { DescriptionList, ErrorState, LoadingState } from "@metacensus/library-ui";
 import type { TopicSigned } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
-import { topicQuestion } from "../data/topicQuestion";
 
 export function TopicDetailsPage({ topicId }: { topicId: string }) {
   const topic = useTopicSigned(topicId);
@@ -23,7 +23,7 @@ export function TopicDetailsPage({ topicId }: { topicId: string }) {
       <AskToJoin topicId={topicId} />
       <TopicDetails
         topic={topic.data}
-        question={props.data && topicQuestion(props.data)}
+        question={(props.data && questionOf(props.data)) ?? undefined}
         memberCount={members.data?.length}
         membersFailed={members.isError}
       />
