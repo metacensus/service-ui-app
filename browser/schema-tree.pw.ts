@@ -10,7 +10,7 @@ const field = (name: string) => ({ name, type: "string", description: "", mode: 
 const entity = (name: string, parent: string) => ({ name, parent, key: [`${name}_id`], fields: [field(`${name}_id`)] });
 
 // The child is listed before its parent, and a second root follows both.
-// Batch has four columns: a printed field folds into "label", and "notes" is never filled.
+// Batch has four fields but three columns: "printed_label" folds into "label", and "notes" is never filled.
 const batch = { ...entity("batch", ""), fields: [field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes")] };
 const trial = entity("trial", "batch");
 const reading = entity("reading", "batch");
@@ -173,8 +173,8 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   await expect(strip.locator("[data-filled=true]")).toHaveCount(2);
   await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
   // A table whose rows hold no cell is hollow throughout; sixty ticks keep 2px and the strip clips inside the card.
-  await expect(page.locator("article").nth(1).locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
   const wide = page.locator("article").nth(1);
+  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
   const wideBox = (await wide.boundingBox())!;
   const wideStrip = (await wide.locator("[data-strip]").boundingBox())!;
   expect(wideStrip.x + wideStrip.width).toBeLessThanOrEqual(wideBox.x + wideBox.width);
@@ -188,6 +188,7 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   expect(tick.x + tick.width).toBeLessThanOrEqual(box.x + box.width);
   await expect(strip.locator("[data-filled=true]").first()).toBeVisible();
   const count = batchCard.getByText("2 rows");
-  expect((await count.boundingBox())!.y + (await count.boundingBox())!.height).toBeLessThanOrEqual(tick.y + 1);
+  const countBox = (await count.boundingBox())!;
+  expect(countBox.y + countBox.height).toBeLessThanOrEqual(tick.y + 1);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
