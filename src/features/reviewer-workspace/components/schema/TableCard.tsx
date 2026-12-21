@@ -53,10 +53,10 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
       }
     >
       {table.columns.length > 0 && (
-        <div aria-label={columnsLabel(table.columns)} className={cn("flex h-2 gap-px", KINDS.field.className)} data-strip role="img">
+        <div aria-label={columnsLabel(table.columns)} className={cn("flex h-2 gap-px overflow-hidden", KINDS.field.className)} data-strip role="img">
           {table.columns.map((column) => (
             <span
-              className={column.filled ? "min-w-0 flex-1 bg-current" : "min-w-0 flex-1 border-y border-current bg-current/10"}
+              className={column.filled ? "min-w-[2px] flex-1 bg-current" : "min-w-[2px] flex-1 border-y border-current bg-current/10"}
               data-filled={column.filled}
               key={column.field}
             />

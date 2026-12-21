@@ -15,7 +15,8 @@ const batch = { ...entity("batch", ""), fields: [field("batch_id"), field("print
 const trial = entity("trial", "batch");
 const reading = entity("reading", "batch");
 const sample = entity("sample", "trial");
-const site = entity("site", "");
+// Site has 60 columns, more than the card holds at 2px a tick.
+const site = { ...entity("site", ""), fields: Array.from({ length: 60 }, (_, i) => field(`site_${i}`)) };
 const frameOne = { version: "s001", sha256: "sha256:11fa67f990", entities: [batch] };
 const frameTwo = { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [sample, trial, reading, batch, site] };
 const run = {
@@ -171,8 +172,13 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   await expect(strip).toHaveAccessibleName("3 fields, 1 never filled");
   await expect(strip.locator("[data-filled=true]")).toHaveCount(2);
   await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
-  // A table whose rows hold no cell is hollow throughout.
-  await expect(page.locator("article").nth(1).locator("[data-strip]")).toHaveAccessibleName("1 field, 1 never filled");
+  // A table whose rows hold no cell is hollow throughout; sixty ticks keep 2px and the strip clips inside the card.
+  await expect(page.locator("article").nth(1).locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
+  const wide = page.locator("article").nth(1);
+  const wideBox = (await wide.boundingBox())!;
+  const wideStrip = (await wide.locator("[data-strip]").boundingBox())!;
+  expect(wideStrip.x + wideStrip.width).toBeLessThanOrEqual(wideBox.x + wideBox.width);
+  expect(await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(2);
 
   // The strip sits inside the card's box beside the name and the count.
   const box = (await batchCard.boundingBox())!;

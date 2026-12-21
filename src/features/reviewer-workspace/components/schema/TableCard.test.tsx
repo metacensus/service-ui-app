@@ -1,6 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { KINDS } from "./kinds";
 import { columnsLabel, TableCard } from "./TableCard";
 
 const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [] };
@@ -41,7 +42,7 @@ describe("TableCard", () => {
     expect(html).toContain('aria-label="4 fields, 2 never filled"');
     expect(html.match(/data-filled="true"/g)).toHaveLength(2);
     expect(html.match(/data-filled="false"/g)).toHaveLength(2);
-    expect(html).toContain("text-mc-ink");
+    expect(html).toContain(KINDS.field.className);
   });
 
   it("says one field in the singular, and all filled when none is hollow", () => {
