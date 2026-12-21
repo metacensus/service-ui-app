@@ -2,14 +2,17 @@ import { Card } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
-import { rowsLabel, TICK_GAP, type RecordTable } from "../../model/schemaRecords";
+import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
+import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
 import { COLUMN_KINDS } from "./kinds";
 
-/** A card's size, which no content changes. */
-export const CARD_WIDTH = 200;
+export { CARD_WIDTH };
+/** A card's height, which no content changes. */
 export const CARD_HEIGHT = 64;
-/** The width a card's strip has: the card less its padding (12px a side) and border (1px a side). */
-export const STRIP_WIDTH = CARD_WIDTH - 2 * 12 - 2;
+
+/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
+const tickClass = (kind: ColumnKind, filled: boolean) =>
+  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");
 
 /** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
 export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
@@ -65,11 +68,7 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
         <div aria-label={columnsLabel(table.columns)} className="flex h-3 items-end overflow-hidden" data-strip role="img" style={{ gap: TICK_GAP }}>
           {table.columns.map((column) => (
             <span
-              className={cn(
-                "shrink-0",
-                COLUMN_KINDS[column.kind].className,
-                column.filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]"
-              )}
+              className={tickClass(column.kind, column.filled)}
               data-filled={column.filled}
               data-kind={column.kind}
               key={column.field}
@@ -79,5 +78,24 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
         </div>
       )}
     </Card>
+  );
+}
+
+/** The key to every strip: a swatch tick and a word for each column kind, and a hollow one for a column no shown paper filled. */
+export function StripLegend() {
+  const swatch = "inline-block w-[3px] align-bottom";
+  return (
+    <ul aria-label="Strip key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-mc-ink-secondary" data-strip-legend>
+      {(Object.keys(COLUMN_KINDS) as ColumnKind[]).map((kind) => (
+        <li className="flex items-end gap-1.5" key={kind}>
+          <span aria-hidden className={cn(swatch, tickClass(kind, true))} />
+          {COLUMN_KINDS[kind].label}
+        </li>
+      ))}
+      <li className="flex items-end gap-1.5">
+        <span aria-hidden className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
+        never filled
+      </li>
+    </ul>
   );
 }

@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { COLUMN_KINDS } from "./kinds";
-import { columnsLabel, TableCard } from "./TableCard";
+import { columnsLabel, StripLegend, TableCard } from "./TableCard";
 
 const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [], tickWidth: 3 };
 const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ field, name: field, printed: undefined, filled, kind });
@@ -56,5 +56,14 @@ describe("TableCard", () => {
   it("names the strip with its counts and the kinds present, in a fixed order", () => {
     expect(columnsLabel([column("a", true, "text"), column("b", false, "key"), column("c", false, "text")])).toBe("3 fields, 2 never filled; 1 key field, 2 text");
     expect(columnsLabel([column("a", true, "number")])).toBe("1 field, all filled; 1 number");
+  });
+
+  it("keys every column kind and the hollow tick in words", () => {
+    const html = renderToString(<StripLegend />);
+    for (const { label, className } of Object.values(COLUMN_KINDS)) {
+      expect(html).toContain(label);
+      expect(html).toContain(className);
+    }
+    expect(html).toContain("never filled");
   });
 });

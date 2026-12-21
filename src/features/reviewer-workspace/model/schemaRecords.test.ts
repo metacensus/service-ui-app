@@ -3,7 +3,8 @@ import type { Result } from "@metacensus/library-api";
 import type { FrameRead } from "../data/api-schema";
 import { describe, expect, it } from "vitest";
 
-import { levelsOf, recordTreeOf, rowsLabel, tickWidthOf } from "./schemaRecords";
+import { levelsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
+import { tickWidthOf } from "./strip";
 import type { SchemaGroup } from "../types";
 
 const group = (name: string, depth: number): SchemaGroup => ({
