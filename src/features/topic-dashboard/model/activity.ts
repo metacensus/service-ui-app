@@ -50,9 +50,9 @@ const pageOfProp = (type: Prop_Type | undefined, pages: Pages) => {
 };
 
 /**
- * Every dated thing the dashboard has read, newest first; a kind whose read has not arrived has no events: a paper added, a standing proposition made, a run recorded, a
- * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest voter. A record with no timestamp has
- * no place in time and is left out.
+ * Every dated thing the dashboard has read, newest first: a paper added, a standing proposition made, a run recorded, a
+ * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest
+ * voter. A record with no timestamp, or of a kind whose read has not arrived, is left out.
  */
 export function activityEvents(topicId: string, records: Loaded): ActivityEvent[] {
   const pages = pagesOf(topicId);

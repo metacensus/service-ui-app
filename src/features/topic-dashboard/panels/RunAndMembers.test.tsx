@@ -166,6 +166,22 @@ describe("the run and members panel's states", () => {
     expect(html).toContain("Try again");
   });
 
+  it("lists the members by when they joined and notes that last acts and asks are on their way", () => {
+    const client = new QueryClient();
+    client.setQueryData(papersQuery("t1").queryKey, [{ id: "p1", authorId: "ben", recorded: "2026-03-01T00:00:00Z" } as PaperRow]);
+    const people = [member("ada", "Ada Late", "2025-12-01T00:00:00Z"), member("ben", "Ben Early", "2025-11-01T00:00:00Z")];
+    reads.members = { ...loaded(people), members: people };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <RunAndMembers topicId="t1" />
+      </QueryClientProvider>
+    );
+    expect(html.indexOf("Ben Early")).toBeLessThan(html.indexOf("Ada Late"));
+    expect(html).not.toMatch(/last acted \d/);
+    expect(html).toContain("Loading when members last acted");
+    expect(html).toContain("Loading who is asking to join");
+  });
+
   it("loads the members while the member list is pending", () => {
     const client = new QueryClient();
     reads.members = { ...pending(), members: undefined };

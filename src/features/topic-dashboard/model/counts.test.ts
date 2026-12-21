@@ -186,7 +186,7 @@ describe("the count row over reads that have not all arrived", () => {
     expect(byName("Papers")).toMatchObject({ count: 0, missing: [] });
     expect(byName("Extraction")).toMatchObject({ count: null, missing: ["runs"] });
     expect(byName("Analysis")).toMatchObject({ count: null, missing: ["questions"] });
-    expect(byName("Statements")).toMatchObject({ count: null, missing: ["props"] });
+    expect(byName("Statements")).toMatchObject({ count: null, missing: ["props", "votes"] });
   });
 
   it("counts without a since, and says only what its dates say", () => {

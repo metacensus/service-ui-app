@@ -111,7 +111,7 @@ export function bandItems(topicId: string, records: Loaded, since: Since, userId
   return items;
 }
 
-type Counted = { read: RecordKind; timestamps: (string | undefined)[]; unit: string; one: string; line?: string };
+type Counted = { reads: RecordKind[]; timestamps: (string | undefined)[]; unit: string; one: string; line?: string };
 
 /** `+n since <date>` when something is new, else `latest <date>`, else that nothing is there yet; without `since`, the last two. */
 function subline({ timestamps }: Counted, since: Since | null): string {
@@ -133,27 +133,29 @@ export function tiles(
 ): Tile[] {
   const pages = pagesOf(topicId);
   const statements = standingStatements(records.props ?? []);
-  const noMajority = records.votes && records.members ? statements.filter((statement) => tally(statement, records.votes!, records.members!).majority === "open").length : 0;
+  const noMajority =
+    records.votes && records.members ? statements.filter((statement) => tally(statement, records.votes!, records.members!).majority === "open").length : 0;
 
   const counted: Record<string, Counted | undefined> = {
-    [pages.papers]: { read: "papers", timestamps: (records.papers ?? []).map((paper) => paper.recorded), unit: "papers", one: "paper" },
-    [pages.extraction]: { read: "runs", timestamps: (records.runs ?? []).map((run) => run.recorded), unit: "runs", one: "run" },
-    [pages.analysis]: { read: "questions", timestamps: (records.questions ?? []).map((question) => question.recorded), unit: "evidence questions", one: "evidence question" },
+    [pages.papers]: { reads: ["papers"], timestamps: (records.papers ?? []).map((paper) => paper.recorded), unit: "papers", one: "paper" },
+    [pages.extraction]: { reads: ["runs"], timestamps: (records.runs ?? []).map((run) => run.recorded), unit: "runs", one: "run" },
+    [pages.analysis]: { reads: ["questions"], timestamps: (records.questions ?? []).map((question) => question.recorded), unit: "evidence questions", one: "evidence question" },
     [pages.statements]: {
-      read: "props",
+      reads: ["props", "votes", "members"],
       timestamps: statements.map((statement) => statement.recorded),
       unit: "statements",
       one: "statement",
       line: noMajority > 0 ? `${noMajority} with no majority yet` : undefined,
     },
-    [pages.contributors]: { read: "members", timestamps: (records.members ?? []).map((member) => member.joined), unit: "members", one: "member" },
+    [pages.contributors]: { reads: ["members"], timestamps: (records.members ?? []).map((member) => member.joined), unit: "members", one: "member" },
   };
 
   const tile = (name: string, to: string): Tile => {
     if (to === pages.workbench) return { name, to, count: null, missing: [], unit: "", subline: "Open the workbench" };
     const source = counted[to];
     if (!source) return { name, to, count: null, missing: [], unit: "", subline: "" };
-    if (!records[source.read]) return { name, to, count: null, missing: [source.read], unit: "", subline: "" };
+    const missing = source.reads.filter((read) => !records[read]);
+    if (missing.length > 0) return { name, to, count: null, missing, unit: "", subline: "" };
     const n = source.timestamps.length;
     return { name, to, count: n, missing: [], unit: plural(n, source.one, source.unit), subline: source.line ?? subline(source, since) };
   };

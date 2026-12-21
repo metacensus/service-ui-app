@@ -128,13 +128,14 @@ const Members = ({ topicId }: { topicId: string }) => {
   const askReads = [props, votes];
   const lostActs = actReads.filter((read) => read.isError);
   const lostAsks = askReads.filter((read) => read.isError);
+  const arriving = (reads: typeof actReads) => reads.some((read) => read.isPending);
 
   const body = () => {
     if (members.isError) return <ErrorState onRetry={() => void members.refetch()}>Could not load the members.</ErrorState>;
     if (!members.members) return <LoadingState label="Loading the members" />;
     const joined = members.members;
     const acted = papers.data && props.data && votes.data;
-    const rows = memberRows(joined, papers.data ?? [], props.data ?? [], votes.data ?? []);
+    const rows = acted ? memberRows(joined, papers.data, props.data, votes.data) : memberRows(joined, [], [], []);
     const asking = props.data && votes.data ? askingToJoin(props.data, votes.data, joined) : [];
     const nameOf = (userId: string) => {
       const member = joined.find((m) => m.id === userId);
@@ -174,13 +175,21 @@ const Members = ({ topicId }: { topicId: string }) => {
             </li>
           ))}
         </ul>
-        {lostActs.length > 0 && <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>}
+        {lostActs.length > 0 ? (
+          <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>
+        ) : (
+          arriving(actReads) && <LoadingState label="Loading when members last acted" lines={1} />
+        )}
         {rows.length > MEMBER_LIMIT && (
           <a {...to} className="text-sm underline">
             All {count(rows.length)} members
           </a>
         )}
-        {lostAsks.length > 0 && <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>}
+        {lostAsks.length > 0 ? (
+          <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>
+        ) : (
+          arriving(askReads) && <LoadingState label="Loading who is asking to join" lines={1} />
+        )}
         {asking.length > 0 && (
           <div className="flex flex-col gap-1">
             <h3 className="text-sm font-semibold">

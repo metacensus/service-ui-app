@@ -36,7 +36,7 @@ type Panel = (typeof PANELS)[number]["panel"];
 const FAILING: Record<string, Panel[]> = {
   papers: ["band", "counts", "open", "papers", "activity", "members"],
   props: ["band", "counts", "open", "question", "statements", "activity", "members"],
-  votes: ["band", "papers", "statements", "activity", "members"],
+  votes: ["band", "counts", "papers", "statements", "activity", "members"],
   screening: ["open", "papers"],
   myVotes: ["open"],
   runs: ["band", "counts", "open", "papers", "activity", "run"],
