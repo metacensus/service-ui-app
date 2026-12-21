@@ -24,5 +24,7 @@ export function usePaperPdf(paper: Pick<PaperMeta, "pdf" | "publication_id"> | u
   if (files.isPending) return "loading";
   if (files.isError && !files.data) return "failed";
   const file = files.data?.[0];
-  return file ? { url: apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }) } : "missing";
+  return file
+    ? { url: apiClient.getPublicationFile({ publicationId, publicationFileId: file.id }), fromPublication: true }
+    : "missing";
 }

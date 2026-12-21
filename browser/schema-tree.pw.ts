@@ -10,11 +10,13 @@ const field = (name: string) => ({ name, type: "string", description: "", mode: 
 const entity = (name: string, parent: string) => ({ name, parent, key: [`${name}_id`], fields: [field(`${name}_id`)] });
 
 // The child is listed before its parent, and a second root follows both.
-const batch = entity("batch", "");
+// Batch has four fields but three columns: "printed_label" folds into "label", and "notes" is never filled.
+const batch = { ...entity("batch", ""), fields: [field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes")] };
 const trial = entity("trial", "batch");
 const reading = entity("reading", "batch");
 const sample = entity("sample", "trial");
-const site = entity("site", "");
+// Site has 60 columns, more than the card holds at 2px a tick.
+const site = { ...entity("site", ""), fields: Array.from({ length: 60 }, (_, i) => field(`site_${i}`)) };
 const frameOne = { version: "s001", sha256: "sha256:11fa67f990", entities: [batch] };
 const frameTwo = { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [sample, trial, reading, batch, site] };
 const run = {
@@ -23,7 +25,13 @@ const run = {
   frames: [frameOne, frameTwo],
 };
 
-const row = (entityName: string, key: string) => ({ entity: entityName, key, parentKey: "", cells: [] });
+const cell = (name: string, kind: string) => ({ field: name, values: [{ kind, text: "x", number: "", flag: false, missing: kind === "Missing" ? "not_reported" : "" }] });
+const row = (entityName: string, key: string) => ({
+  entity: entityName,
+  key,
+  parentKey: "",
+  cells: entityName === "batch" ? [cell("batch_id", "Text"), cell("printed_label", "Text"), cell("notes", "Missing")] : [],
+});
 const rows = (entityName: string, count: number) => Array.from({ length: count }, (_, i) => row(entityName, `${entityName}${i}`));
 const results = [
   { id: "res1", paperId: "p1", schemaVersion: "s001", rows: rows("batch", 3) },
@@ -164,6 +172,37 @@ test("a run with several frames keeps its picker, and each frame shows its own t
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
   await expect(page.locator("button[data-arrow]")).toHaveCount(0);
+});
+
+test("a card's strip has a tick per column, filled or hollow, and the card keeps its size", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  const batchCard = card(page, "batch").locator("xpath=ancestor::article");
+  const strip = batchCard.locator("[data-strip]");
+
+  // The printed field folds into "label", so three columns remain; "notes" holds only Missing.
+  await expect(strip).toHaveAccessibleName("3 fields, 1 never filled");
+  await expect(strip.locator("[data-filled=true]")).toHaveCount(2);
+  await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
+  // A table whose rows hold no cell is hollow throughout; sixty ticks keep 2px and the strip clips inside the card.
+  const wide = page.locator("article").nth(1);
+  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
+  const wideBox = (await wide.boundingBox())!;
+  const wideStrip = (await wide.locator("[data-strip]").boundingBox())!;
+  expect(wideStrip.x + wideStrip.width).toBeLessThanOrEqual(wideBox.x + wideBox.width);
+  expect(await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(2);
+
+  // The strip sits inside the card's box beside the name and the count.
+  const box = (await batchCard.boundingBox())!;
+  const tick = (await strip.boundingBox())!;
+  expect(tick.y).toBeGreaterThan(box.y);
+  expect(tick.y + tick.height).toBeLessThanOrEqual(box.y + box.height);
+  expect(tick.x + tick.width).toBeLessThanOrEqual(box.x + box.width);
+  await expect(strip.locator("[data-filled=true]").first()).toBeVisible();
+  const count = batchCard.getByText("2 rows");
+  const countBox = (await count.boundingBox())!;
+  expect(countBox.y + countBox.height).toBeLessThanOrEqual(tick.y + 1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
 test.describe("a table's drawer", () => {
