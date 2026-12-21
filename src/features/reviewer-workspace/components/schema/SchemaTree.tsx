@@ -17,14 +17,14 @@ const STUB_LENGTH = 56;
 type Place = { x: number; y: number };
 
 /** Each shown table's place: its level to the right of its parent's, level with it unless a sibling above holds the space. */
-function placesOf(tree: RecordTree, levels: string[][]): Map<string, Place> {
+export function placesOf(tree: RecordTree, levels: string[][]): Map<string, Place> {
   const places = new Map<string, Place>();
   levels.forEach((level, i) => {
     let next = 0;
     for (const name of level) {
       const parent = tree.tables.get(name)!.parent;
-      const level = parent === undefined ? 0 : places.get(parent)!.y;
-      const y = Math.max(next, level);
+      const parentY = parent === undefined ? 0 : places.get(parent)!.y;
+      const y = Math.max(next, parentY);
       places.set(name, { x: i * (CARD_WIDTH + GUTTER), y });
       next = y + CARD_HEIGHT + ROW_GAP;
     }
@@ -32,10 +32,12 @@ function placesOf(tree: RecordTree, levels: string[][]): Map<string, Place> {
   return places;
 }
 
+/** Where a parent's lines and stubs begin: past its arrow, level with the middle of its card. */
+const origin = (from: Place) => ({ x0: from.x + CARD_WIDTH + LINES_FROM, y0: from.y + CARD_HEIGHT / 2 });
+
 /** A curve from a parent's lines to the middle of a child's left edge. */
 function curve(from: Place, to: Place): string {
-  const x0 = from.x + CARD_WIDTH + LINES_FROM;
-  const y0 = from.y + CARD_HEIGHT / 2;
+  const { x0, y0 } = origin(from);
   const x1 = to.x;
   const y1 = to.y + CARD_HEIGHT / 2;
   const mid = (x0 + x1) / 2;
@@ -44,8 +46,7 @@ function curve(from: Place, to: Place): string {
 
 /** A short curve leaving a folded parent's arrow, fanned out by its place among `count` children. */
 function stub(from: Place, index: number, count: number): string {
-  const x0 = from.x + CARD_WIDTH + LINES_FROM;
-  const y0 = from.y + CARD_HEIGHT / 2;
+  const { x0, y0 } = origin(from);
   const y1 = y0 + (index - (count - 1) / 2) * 10;
   return `M${x0} ${y0} C${x0 + STUB_LENGTH / 2} ${y0} ${x0 + STUB_LENGTH / 2} ${y1} ${x0 + STUB_LENGTH} ${y1}`;
 }
@@ -56,24 +57,16 @@ const key = (kind: "table" | "line", name: string) => `${kind}:${name}`;
 const inView = (selection: string | null, levels: string[][]) =>
   selection !== null && levels.some((level) => level.some((name) => selection === key("table", name) || selection === key("line", name)));
 
-/**
- * A frame's tables, over the shown papers, as a record tree drilled left to right. The roots stand in
- * the first level; a folded parent shows an arrow with its count of child
- * tables and dim, fading stubs, and opening it adds its child tables in the
- * next level, with a line to each. Opened siblings stay open. A card or a
- * line is selected by a click: both share one style, which opening does not
- * borrow.
- */
+/** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. */
 export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: ReadonlySet<string> }) {
   const tree = useMemo(() => recordTreeOf(frame, paperIds), [frame, paperIds]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const [picked, setPicked] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
 
   const levels = levelsOf(tree, opened);
   const places = placesOf(tree, levels);
   const shown = [...places.keys()];
-  const selected = inView(picked, levels) ? picked : null;
 
   if (tree.roots.length === 0)
     return <p className="mt-6 text-sm text-muted-foreground">This schema has no tables.</p>;
@@ -82,10 +75,11 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
     const next = new Set(opened);
     if (!next.delete(name)) next.add(name);
     setOpened(next);
-    // Folding a table over the selection lets the selection go.
-    if (!inView(picked, levelsOf(tree, next))) setPicked(null);
+    // Folding a table over the selection or the pointed line lets them go.
+    if (!inView(selected, levelsOf(tree, next))) setSelected(null);
+    setHovered(null);
   };
-  const pick = (next: string) => setPicked(next === selected ? null : next);
+  const pick = (next: string) => setSelected(next === selected ? null : next);
 
   const last = levels.at(-1)!;
   const width = (levels.length - 1) * (CARD_WIDTH + GUTTER) + CARD_WIDTH + (last.some((name) => tree.tables.get(name)!.children.length > 0) ? GUTTER : 0);
@@ -103,19 +97,19 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
       <div className="overflow-x-auto pb-2">
         <div className="relative" style={{ width, height }}>
           <svg className="pointer-events-none absolute inset-0" height={height} width={width}>
-            {shown.map((name) => {
+            {shown.map((name, index) => {
               const table = tree.tables.get(name)!;
               if (opened.has(name) || table.children.length === 0) return null;
               const from = places.get(name)!;
-              const x0 = from.x + CARD_WIDTH + LINES_FROM;
+              const { x0 } = origin(from);
               return (
                 <g aria-hidden="true" key={name}>
-                  <linearGradient gradientUnits="userSpaceOnUse" id={`fade-${name}`} x1={x0} x2={x0 + STUB_LENGTH} y1="0" y2="0">
+                  <linearGradient gradientUnits="userSpaceOnUse" id={`fade-${index}`} x1={x0} x2={x0 + STUB_LENGTH} y1="0" y2="0">
                     <stop offset="0" style={{ stopColor: "var(--mc-grey-mid)", stopOpacity: 0.7 }} />
                     <stop offset="1" style={{ stopColor: "var(--mc-grey-mid)", stopOpacity: 0 }} />
                   </linearGradient>
                   {table.children.map((child, i) => (
-                    <path d={stub(from, i, table.children.length)} data-stub={child} fill="none" key={child} stroke={`url(#fade-${name})`} strokeWidth={1.5} />
+                    <path d={stub(from, i, table.children.length)} data-stub={child} fill="none" key={child} stroke={`url(#fade-${index})`} strokeWidth={1.5} />
                   ))}
                 </g>
               );

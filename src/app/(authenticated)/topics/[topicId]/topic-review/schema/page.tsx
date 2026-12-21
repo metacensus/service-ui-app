@@ -27,8 +27,6 @@ const TopicReviewSchema = ({ params }: Props) => {
   const paperIds = useMemo(() => new Set(frame?.paperIds), [frame?.paperIds]);
   const stray = strayLine(schema.stray);
 
-  const isLoading = schema.isLoading;
-  const hasError = schema.isError;
   const counting =
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
@@ -38,9 +36,9 @@ const TopicReviewSchema = ({ params }: Props) => {
       <RunName topicId={topicId} />
       {!runId && <NoExtraction topicId={topicId} />}
 
-      {isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
+      {schema.isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
 
-      {hasError && (
+      {schema.isError && (
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           No extraction schema is available for this topic yet.
         </div>

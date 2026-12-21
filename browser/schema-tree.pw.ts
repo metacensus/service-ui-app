@@ -85,7 +85,7 @@ test("a folded parent shows its child count and stubs; opening it runs lines to 
   await expect(page.locator("button[data-table]")).toHaveText(["Batch", "Site", "Trial", "Reading"]);
   await expect(arrow(page, "batch")).toHaveAttribute("aria-expanded", "true");
   // Only the second level's folded parent, trial, keeps a stub.
-    await expect(page.locator("[data-stub]")).toHaveCount(1);
+  await expect(page.locator("[data-stub]")).toHaveCount(1);
   await expect(page.locator("[data-line]")).toHaveCount(2);
   // A card never grows or moves when its children open.
   expect(await cardBox(page, "batch")).toEqual(before);

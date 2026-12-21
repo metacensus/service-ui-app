@@ -45,7 +45,7 @@ export const vocabulariesQuery = (topicId: string, runId: string) =>
   });
 
 /** A label's key, and the key its reported forms are held under. */
-export const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
+const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
 
 /** One printed spelling of a label, with the cells that carry it and the papers they are in. */
 export type ReportedForm = {
