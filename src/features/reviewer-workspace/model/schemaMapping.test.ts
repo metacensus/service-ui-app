@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { FrameRead } from "../data/api-schema";
 import { mappingOf } from "./schemaMapping";
 
-const field = (name: string, over: { printedField?: string; mode?: string } = {}) => ({
+const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string } = {}) => ({
   name,
   type: "string",
   description: "",
@@ -30,6 +30,8 @@ const entities: FrameRead["entities"] = [
       field("batch_printed", { mode: "stated" }),
       field("size", { printedField: "size_printed" }),
       field("caption", { mode: "stated" }),
+      field("count", { mode: "stated", type: "number" }),
+      field("unit", { mode: "stated", vocabulary: "units" }),
     ],
   },
   { name: "site", parent: "", key: ["id"], fields: [field("id"), field("note")] },
@@ -47,10 +49,10 @@ describe("mappingOf", () => {
   });
 
   it("lists fields with no printed field, leaving out printed and stated ones", () => {
-    expect(mapping.unprinted.map((e) => e.key)).toEqual(["id", "note"]);
+    expect(mapping.unprinted.map((e) => e.key)).toEqual(["id", "note", "count", "unit"]);
   });
 
-  it("lists stated fields that no field reads", () => {
+  it("lists stated string fields with no vocabulary that no field reads; a stated number or vocabulary field is a plain field", () => {
     expect(mapping.unread.map((e) => [e.key, e.kind])).toEqual([
       ["batch_printed", "wording"],
       ["caption", "wording"],
@@ -58,7 +60,7 @@ describe("mappingOf", () => {
   });
 
   it("names a field qualified by its entity where two entities share the name", () => {
-    expect(mapping.unprinted.map((e) => e.name)).toEqual(["sample.id", "sample.note"]);
+    expect(mapping.unprinted.map((e) => e.name)).toEqual(["sample.id", "sample.note", "count", "unit"]);
     expect(mapping.printed[0]!.name).toBe("label_printed");
   });
 

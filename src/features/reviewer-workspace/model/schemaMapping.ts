@@ -16,9 +16,9 @@ export type PrintedEntry = MappingEntry & { readers: MappingEntry[] };
 export type Mapping = {
   /** Fields some field names as its `printed_field`, each with its readers, in the entity's order. */
   printed: PrintedEntry[];
-  /** Fields with no printed field, other than the printed fields themselves and the stated ones. */
+  /** Fields with no printed field, other than the printed fields and the unread wording. */
   unprinted: MappingEntry[];
-  /** Fields printed in the paper that no field reads: `mode` "stated", named by no `printed_field`. */
+  /** Wording the paper printed that no field reads: stated string fields with no vocabulary, named by no `printed_field`. */
   unread: MappingEntry[];
 };
 
@@ -39,13 +39,15 @@ export function mappingOf(frame: FrameRead, entityName: string): Mapping {
   for (const field of entity.fields)
     if (field.printedField) readers.set(field.printedField, [...(readers.get(field.printedField) ?? []), entry(field.name, "field")]);
 
+  // A stated field of another type, or with a vocabulary, holds a value and is no wording.
+  const isWording = (field: { mode: string; type: string; vocabulary: string }) => field.mode === "stated" && field.type === "string" && !field.vocabulary;
   const held = new Set(entity.fields.map((field) => field.name));
   const printedNames = [...entity.fields.map((field) => field.name).filter((name) => readers.has(name)), ...[...readers.keys()].filter((name) => !held.has(name))];
   return {
     printed: printedNames.map((name) => ({ ...entry(name, "wording"), readers: readers.get(name)! })),
     unprinted: entity.fields
-      .filter((field) => !field.printedField && !readers.has(field.name) && field.mode !== "stated")
+      .filter((field) => !field.printedField && !readers.has(field.name) && !isWording(field))
       .map((field) => entry(field.name, "field")),
-    unread: entity.fields.filter((field) => field.mode === "stated" && !readers.has(field.name)).map((field) => entry(field.name, "wording")),
+    unread: entity.fields.filter((field) => isWording(field) && !readers.has(field.name)).map((field) => entry(field.name, "wording")),
   };
 }

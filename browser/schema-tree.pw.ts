@@ -192,7 +192,6 @@ test.describe("a table's drawer", () => {
     });
     expect(style.radius).toBe("0px");
     expect(style.background).toBe(style.panel);
-    await page.screenshot({ path: "/private/tmp/claude-502/s/667199913114/scratchpad/f591/d595-tabs.png" });
 
     await drawer(page).getByRole("tab", { name: "Rows" }).click();
     await expect(drawer(page).getByRole("tabpanel")).toHaveText("2 rows");
@@ -209,11 +208,20 @@ test.describe("a table's drawer", () => {
     await drawer(page).getByRole("button", { name: "Close Batch" }).click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
+    // Closing returns focus to the card that opened the drawer.
+    await expect(card(page, "batch")).toBeFocused();
 
     await card(page, "batch").click();
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
     await page.keyboard.press("Escape");
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
+    await expect(card(page, "batch")).toBeFocused();
+
+    await card(page, "site").click();
+    await card(page, "site").click();
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "site")).toBeFocused();
   });
 
   test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {

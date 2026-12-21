@@ -72,10 +72,15 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   useEffect(() => {
     if (drawerOpen) section.current?.scrollIntoView({ block: "start" });
   }, [drawerOpen]);
+  /** Gives focus back to a table's card, where the drawer opened from. */
+  const focusCard = useCallback((name: string) => {
+    window.setTimeout(() => section.current?.querySelector<HTMLElement>(`button[data-table="${CSS.escape(name)}"]`)?.focus());
+  }, []);
   const closeDrawer = useCallback(() => {
+    if (drawn !== null) focusCard(drawn);
     setDrawn(null);
     setSelected((was) => (was !== null && was.startsWith("table:") ? null : was));
-  }, []);
+  }, [drawn, focusCard]);
 
   const levels = levelsOf(tree, opened);
   const places = placesOf(tree, levels);
@@ -97,7 +102,9 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   const pick = (next: string) => setSelected(next === selected ? null : next);
   const pickTable = (name: string) => {
     pick(key("table", name));
-    setDrawn(key("table", name) === selected ? null : name);
+    const closing = key("table", name) === selected;
+    setDrawn(closing ? null : name);
+    if (closing) focusCard(name);
   };
 
   const last = levels.at(-1)!;

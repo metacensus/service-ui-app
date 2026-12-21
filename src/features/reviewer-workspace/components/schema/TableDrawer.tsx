@@ -14,7 +14,8 @@ import { RowsTab } from "./RowsTab";
 export function TableDrawer({ frame, table, onClose }: { frame: FrameRead; table: RecordTable; onClose: () => void }) {
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // An Escape a tooltip or dialog already handled is theirs.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
@@ -36,7 +37,7 @@ export function TableDrawer({ frame, table, onClose }: { frame: FrameRead; table
           type="button"
           onClick={onClose}
         >
-          ×
+          <span aria-hidden="true">×</span>
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
