@@ -45,7 +45,7 @@ const publication = (id: string, title: string, family = "Smith"): Publication =
   ],
   title,
   journal: "J Sleep",
-  published: "2021 Mar 4",
+  published: { year: "2021", month: "Mar", day: "4", season: "", medlineDate: "" },
   abstract: "What the trial found.",
   authors: [{ family, given: "Jane", literal: "", orcid: "" }],
 });

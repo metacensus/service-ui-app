@@ -70,7 +70,7 @@ describe("TopicDashboard", () => {
     publicationId: `pub-${id}`,
     authorId: "u1",
     recorded: "",
-    publication: { id: `pub-${id}`, identifiers: [], title, journal: "", published: "", abstract: "", authors: [] },
+    publication: { id: `pub-${id}`, identifiers: [], title, journal: "", published: { year: "", month: "", day: "", season: "", medlineDate: "" }, abstract: "", authors: [] },
   });
   const screen = (id: string, paperId: string) =>
     ({ id, authorId: "u1", recorded: "", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "", subject: { paperId } } });

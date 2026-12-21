@@ -19,7 +19,7 @@ import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
 import { useTopicPapers } from "../data/names";
 import { screeningQuery } from "../data/screening";
-import { authorsLine, identifiersLine } from "../model/publication";
+import { authorsLine, identifiersLine, publishedText } from "../model/publication";
 import { byPaper, latestScreening, proposalLine, tallyLine } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";
 import { PaperLink, paperPath } from "./PaperLink";
@@ -42,7 +42,7 @@ const columns = (
   },
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
   { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
-  { key: "published", header: "Published", value: (row) => row.publication.published },
+  { key: "published", header: "Published", value: (row) => publishedText(row.publication.published) },
   { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers) },
   {
     key: "screening",

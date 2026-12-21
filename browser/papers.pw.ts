@@ -22,7 +22,7 @@ const publication: Publication = {
   identifiers: [{ scheme: Identifier_Scheme.Pmid, value: "12345" }],
   title: "Sleep and memory",
   journal: "Journal of Sleep",
-  published: "2021 Mar 4",
+  published: { year: "2021", month: "Mar", day: "4", season: "", medlineDate: "" },
   abstract: "Sleep helps memory.",
   authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 };

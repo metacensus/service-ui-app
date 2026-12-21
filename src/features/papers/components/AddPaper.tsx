@@ -26,7 +26,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
 import { pdfError } from "../model/pdf";
-import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
+import { authorsLine, identifiersLine, publishedText, requestOf, resolveError } from "../model/publication";
 
 type AddPaperDialogProps = {
   open: boolean;
@@ -74,7 +74,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const lookUp = useMutation({ mutationFn: lookUpPublication });
   const upload = useMutation({
     mutationFn: ({ publication, file }: { publication: Publication; file: File }) =>
-      uploadFile(publication.id, { stage, published: publication.published }, file),
+      uploadFile(publication.id, { stage, published: publishedText(publication.published) }, file),
     onSuccess: async (_, { publication }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: filesQuery(publication.id).queryKey }),
@@ -130,7 +130,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
         { label: "Identifiers", value: identifiersLine(publication.identifiers) },
         { label: "Authors", value: authorsLine(publication.authors, Infinity) },
         { label: "Journal", value: publication.journal },
-        { label: "Published", value: publication.published },
+        { label: "Published", value: publishedText(publication.published) },
         { label: "Abstract", value: publication.abstract },
       ].filter((item) => item.value) satisfies ComponentProps<typeof DescriptionList>["items"])
     : [];

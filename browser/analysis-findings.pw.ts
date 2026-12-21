@@ -21,7 +21,7 @@ const paper = (id: string, family: string): Paper => ({
   id,
   recorded: "2026-01-01T00:00:00Z",
   topicId: "t1", publicationId: `pub-${id}`, authorId: "u1",
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title: `${family} trial`, journal: "", published: "2021", abstract: "", authors: [{ family, given: "A", literal: "", orcid: "" }] },
+  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title: `${family} trial`, journal: "", published: { year: "2021", month: "", day: "", season: "", medlineDate: "" }, abstract: "", authors: [{ family, given: "A", literal: "", orcid: "" }] },
 });
 
 const file: PublicationFile = {

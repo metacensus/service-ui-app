@@ -17,8 +17,8 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useState } from "react";
 import { papersQuery } from "../../data/papers";
-import { publicationsOf } from "../../model/names";
-import { authorsLine, identifiersLine } from "../../model/publication";
+import { paperRefOf, publicationsOf } from "../../model/names";
+import { authorsLine, identifiersLine, publishedText } from "../../model/publication";
 import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
   dateClause,
@@ -34,7 +34,7 @@ import {
 const MAX_TERM = 2000;
 
 const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
-  ...hit.publication,
+  ...paperRefOf(hit.publication),
   id: hit.publication.id || hitKey(hit) || `hit ${at}`,
 });
 
@@ -69,7 +69,7 @@ const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
     {
       key: "published",
       header: "Published",
-      value: (hit) => hit.publication.published,
+      value: (hit) => publishedText(hit.publication.published),
     },
     {
       key: "identifiers",
@@ -306,7 +306,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             <Card
               level={3}
               title={name(opened)}
-              meta={[opened.publication.title, opened.publication.journal, opened.publication.published]
+              meta={[opened.publication.title, opened.publication.journal, publishedText(opened.publication.published)]
                 .filter(Boolean)
                 .join(" · ")}
               actions={

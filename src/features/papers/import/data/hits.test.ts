@@ -12,7 +12,7 @@ const publication = (id: string): Publication => ({
   ],
   title: "Sleep",
   journal: "",
-  published: "2021",
+  published: { year: "2021", month: "", day: "", season: "", medlineDate: "" },
   abstract: "",
   authors: [],
 });

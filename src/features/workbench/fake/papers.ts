@@ -1,6 +1,7 @@
 import { apiPrefix, type Paper, type Publication, type PublicationFile } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { paperNamer } from "@metacensus/library-ui";
+import { paperRefOf } from "@/features/papers/model/names";
 
 /** A paper the fake serves: its title, and the lines its one-page PDF prints. */
 export type FakePaper = { id: string; title: string; lines?: readonly string[] };
@@ -44,7 +45,7 @@ const publicationFor = ({ id, title }: FakePaper): Publication => ({
   identifiers: [],
   title,
   journal: "",
-  published: "2021",
+  published: { year: "2021", month: "", day: "", season: "", medlineDate: "" },
   abstract: "",
   authors: [],
 });
@@ -64,8 +65,8 @@ export const papersOf = (titles: Record<string, string>): Paper[] => Object.entr
 /** Each of a fixture's papers named as the app names it, by library-ui's namer over the publications `papersOf` serves. */
 export function namesOf<K extends string>(titles: Record<K, string>): Record<K, string> {
   const papers = Object.entries<string>(titles).map(([id, title]) => ({ id, publication: publicationFor({ id, title }) }));
-  const name = paperNamer(papers.map((paper) => paper.publication));
-  return Object.fromEntries(papers.map((paper) => [paper.id, name(paper.publication)])) as Record<K, string>;
+  const name = paperNamer(papers.map((paper) => paperRefOf(paper.publication)));
+  return Object.fromEntries(papers.map((paper) => [paper.id, name(paperRefOf(paper.publication))])) as Record<K, string>;
 }
 
 /** Serves topic `t1`'s papers to a browser page, and each one's file as its PDF. */

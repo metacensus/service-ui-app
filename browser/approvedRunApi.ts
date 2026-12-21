@@ -52,7 +52,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     identifiers: [],
     title: `Synthetic study ${i + 1}`,
     journal: "Journal of Examples",
-    published: "2021",
+    published: { year: "2021", month: "", day: "", season: "", medlineDate: "" },
     abstract: "",
     authors: options.surname ? [{ family: options.surname, given: "A", literal: "", orcid: "" }] : [],
   });

@@ -50,7 +50,7 @@ const papers: PaperList = {
       id: "p1",
       recorded,
       topicId: "t1", publicationId: "pub1", authorId: "u1",
-      publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: "2021", abstract: "", authors: [{ family: "Smith", given: "A", literal: "", orcid: "" }] },
+      publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: { year: "2021", month: "", day: "", season: "", medlineDate: "" }, abstract: "", authors: [{ family: "Smith", given: "A", literal: "", orcid: "" }] },
     },
   ],
 };
