@@ -43,7 +43,9 @@ describe("SchemaTree", () => {
     const tab = html.slice(html.lastIndexOf("<button", start), html.indexOf("</button>", start));
     expect(tab).toContain("clip-path:polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)");
     expect(tab).toContain("bg-mc-tint-grey-fill");
-    expect(tab).toContain(">1");
+    expect(tab).toContain("text-mc-ink-secondary");
+    expect(tab).toContain('aria-expanded="false"');
+    expect(tab).toContain(">1<");
     expect(tab).not.toContain("<svg");
     for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(tab).not.toContain(glyph);
   });

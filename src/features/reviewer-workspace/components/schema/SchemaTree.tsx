@@ -202,17 +202,24 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
                   <button
                     aria-expanded={isOpened}
                     aria-label={`${isOpened ? "Fold" : "Open"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}
-                    className={cn(
-                      "absolute top-0 flex cursor-pointer items-center justify-center border-0 pr-2.5 text-sm font-semibold tabular-nums hover:brightness-95 focus-visible:outline-hidden focus-visible:shadow-[inset_0_0_0_2px_currentColor]",
-                      isOpened ? "bg-mc-tint-blue-fill text-mc-ink-accent" : "bg-mc-tint-grey-fill text-mc-ink-secondary"
-                    )}
+                    className={cn("group absolute top-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:bg-current focus-visible:outline-hidden", isOpened ? "text-mc-ink-accent" : "text-mc-ink-secondary")}
                     data-arrow={name}
                     data-opened={isOpened}
                     style={{ left: CARD_WIDTH, width: TAB_WIDTH, height: CARD_HEIGHT, clipPath: TAB_SHAPE }}
                     type="button"
                     onClick={() => toggle(name)}
                   >
-                    {count}
+                    {/* The fill is a chevron of its own, so focus shows the button's colour as a ring around it inside the clip. */}
+                    <span
+                      className={cn(
+                        "absolute inset-0 flex items-center justify-center pr-2.5 text-sm font-semibold tabular-nums group-hover:brightness-95 group-focus-visible:inset-[2px]",
+                        isOpened ? "bg-mc-tint-blue-fill" : "bg-mc-tint-grey-fill"
+                      )}
+                      data-tab-fill
+                      style={{ clipPath: TAB_SHAPE }}
+                    >
+                      {count}
+                    </span>
                   </button>
                 )}
               </div>

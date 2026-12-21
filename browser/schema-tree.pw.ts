@@ -122,6 +122,28 @@ test("a folded parent shows its child count and stubs; opening it runs lines to 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("the tab is blue and accent-inked when opened, and keyboard focus draws a ring inside its chevron", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  const fill = arrow(page, "batch").locator("[data-tab-fill]");
+  const paint = () => fill.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el.parentElement!).color }));
+  const folded = await paint();
+  await arrow(page, "batch").focus();
+  await page.keyboard.press("Enter");
+  await expect(arrow(page, "batch")).toHaveAttribute("aria-expanded", "true");
+  const opened = await paint();
+  expect(opened.bg).not.toBe(folded.bg);
+  expect(opened.ink).not.toBe(folded.ink);
+  // Focus shows the button's colour around the fill, which is drawn 2px inside the clip.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(arrow(page, "batch")).toBeFocused();
+  const ring = await arrow(page, "batch").evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, inset: getComputedStyle(el.firstElementChild!).top }));
+  expect(ring.inset).toBe("2px");
+  expect(ring.bg).not.toBe("rgba(0, 0, 0, 0)");
+  await arrow(page, "batch").screenshot({ path: "test-results/tab-focus.png" });
+});
+
 test("a line and a card share one selection style, and a line says each child row belongs to one parent row", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
