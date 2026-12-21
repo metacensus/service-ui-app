@@ -14,8 +14,10 @@ on:
   schedule:
     - cron: "43 4 * * 1"
 
-# A newer run on a pull request cancels an older one. On main a newer run
-# waits instead, so it never stops a rollout midway.
+# A newer run on a pull request cancels an older one. On main runs are
+# serialised: a newer one waits instead, so it never stops a rollout midway, and
+# the publish job's read of the `main` tag, its move and the staging restart
+# never race another run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -104,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      current: ${{ steps.head.outputs.current }}
+      advance: ${{ steps.advance.outputs.advance }}
     permissions:
       contents: read
       id-token: write
@@ -121,13 +123,8 @@ jobs:
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # A re-run of an older main run must not move main back to its commit.
-      - name: Check this commit is main's head
-        id: head
-        run: |
-          head=$(git ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" {print $1}')
-          echo "current=$([ "$head" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        with:
+          fetch-depth: 0
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -137,6 +134,41 @@ jobs:
       - name: Log in to ECR
         id: ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+
+      # The `main` tag only moves forward along main's history, so staging never
+      # rolls back: this run advances it when the commit the tag's image holds is
+      # this run's commit or an ancestor of it, which holds for every run while
+      # merges land faster than a build, and fails for a re-run of an older run.
+      # Where the tag, its revision label or that commit is not found, it advances
+      # only when this commit is main's head.
+      - name: Decide whether this run advances main
+        id: advance
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          image="$REGISTRY/$ECR_REPOSITORY:main"
+          tagrev=""
+          if out=$(docker buildx imagetools inspect "$image" --format '{{json .Image}}' 2>&1); then
+            tagrev=$(jq -r '
+              (if has("config") then .config.Labels
+               else ([.[].config.Labels | select(. != null)] | first)
+               end // {})["org.opencontainers.image.revision"] // ""' <<<"$out")
+          elif ! grep -qi 'not found' <<<"$out"; then
+            echo "$out" >&2
+            exit 1
+          fi
+          if [ -n "$tagrev" ] && git merge-base --is-ancestor "$tagrev" "$GITHUB_SHA" 2>/dev/null; then
+            verdict=true
+            reason="the tag's commit is this commit or its ancestor"
+          else
+            head=$(git ls-remote origin refs/heads/main | awk '$2 == "refs/heads/main" {print $1}')
+            reason="the tag's commit is missing or not in this commit's history; advancing only on main's head"
+            [ "$head" = "$GITHUB_SHA" ] && verdict=true || verdict=false
+          fi
+          echo "main tag commit: ${tagrev:-none}"
+          echo "this run's commit: $GITHUB_SHA"
+          echo "advance main: $verdict ($reason)"
+          echo "advance=$verdict" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -161,7 +193,7 @@ jobs:
           fi
 
       - name: Point main at the existing image
-        if: steps.existing.outputs.image != '' && steps.head.outputs.current == 'true'
+        if: steps.existing.outputs.image != '' && steps.advance.outputs.advance == 'true'
         env:
           IMAGE: ${{ steps.existing.outputs.image }}
         run: docker buildx imagetools create --prefer-index=false --tag "${IMAGE%:*}:main" "$IMAGE"
@@ -175,7 +207,7 @@ jobs:
           flavor: latest=false
           tags: |
             type=raw,value=${{ steps.existing.outputs.tag }},enable=${{ github.event_name == 'push' }}
-            type=ref,event=branch,enable=${{ steps.head.outputs.current == 'true' }}
+            type=ref,event=branch,enable=${{ steps.advance.outputs.advance == 'true' }}
 
       # One platform, the nodes', and no attestations: the push is a single
       # manifest rather than an index, so the repository's untagged-image expiry
@@ -195,11 +227,12 @@ jobs:
 
   # The rollout role may only restart this app's Deployment in its environment; with
   # pull Always, the restart runs the image publish just moved main to. A run
-  # for a commit that is no longer main's head moved nothing, so it skips this.
+  # that did not advance main moved nothing, so it skips this; one that did runs
+  # inside the concurrency group, so no other run moves the tag before it restarts.
   restart-staging:
     name: Restart staging
     needs: publish
-    if: github.event_name == 'push' && needs.publish.outputs.current == 'true'
+    if: github.event_name == 'push' && needs.publish.outputs.advance == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
