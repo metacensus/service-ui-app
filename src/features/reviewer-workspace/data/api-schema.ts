@@ -66,6 +66,8 @@ export type FrameRead = {
   forms: Map<string, ReportedForm[]>;
   /** The papers whose results name the schema, sorted. */
   paperIds: string[];
+  /** The schema's entities as the contract gives them, each field with its `printedField`, `vocabulary` and `missingReasons`. */
+  entities: RunFrame["entities"];
   /** The results read so far that name the schema, each with its paper's id and its rows. */
   results: Result[];
 };
@@ -348,6 +350,7 @@ export function schemaFramesOf(
         summary: frameSummaryOf(frame, named, vocabularies, vocabulariesFailed),
         groups: frameGroupsOf(frame, vocabularies),
         forms: reportedFormsOf(named, vocabularies),
+        entities: frame.entities,
         results: named,
         paperIds: [...new Set(summaries.filter((summary) => summary.schemaVersion === frame.version).map((summary) => summary.paperId))].sort(),
       };

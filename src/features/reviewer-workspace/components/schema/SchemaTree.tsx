@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
-import { columnsOf, type RecordTree } from "../../model/schemaRecords";
+import type { FrameRead } from "../../data/api-schema";
+import { levelsOf, recordTreeOf, type RecordTree } from "../../model/schemaRecords";
 import { CARD_HEIGHT, CARD_WIDTH, TableCard } from "./TableCard";
 
 const ROW_GAP = 16;
-/** The room between two columns: the arrow, its count, and the lines. */
+/** The room between two levels: the arrow, its count, and the lines. */
 const GUTTER = 144;
 /** Where a parent's lines begin, past its arrow. */
 const LINES_FROM = 60;
@@ -15,12 +16,12 @@ const STUB_LENGTH = 56;
 
 type Place = { x: number; y: number };
 
-/** Each shown table's place: its column to the right of its parent's, level with it unless a sibling above holds the space. */
-function placesOf(tree: RecordTree, columns: string[][]): Map<string, Place> {
+/** Each shown table's place: its level to the right of its parent's, level with it unless a sibling above holds the space. */
+function placesOf(tree: RecordTree, levels: string[][]): Map<string, Place> {
   const places = new Map<string, Place>();
-  columns.forEach((column, i) => {
+  levels.forEach((level, i) => {
     let next = 0;
-    for (const name of column) {
+    for (const name of level) {
       const parent = tree.tables.get(name)!.parent;
       const level = parent === undefined ? 0 : places.get(parent)!.y;
       const y = Math.max(next, level);
@@ -51,27 +52,28 @@ function stub(from: Place, index: number, count: number): string {
 
 const key = (kind: "table" | "line", name: string) => `${kind}:${name}`;
 
-/** Whether the table, or the line to it, is in `columns`. */
-const inView = (selection: string | null, columns: string[][]) =>
-  selection !== null && columns.some((column) => column.some((name) => selection === key("table", name) || selection === key("line", name)));
+/** Whether the table, or the line to it, is in `levels`. */
+const inView = (selection: string | null, levels: string[][]) =>
+  selection !== null && levels.some((level) => level.some((name) => selection === key("table", name) || selection === key("line", name)));
 
 /**
- * A frame's tables as a record tree drilled left to right. The roots stand in
- * the first column; a folded parent shows an arrow with its count of child
+ * A frame's tables, over the shown papers, as a record tree drilled left to right. The roots stand in
+ * the first level; a folded parent shows an arrow with its count of child
  * tables and dim, fading stubs, and opening it adds its child tables in the
- * next column, with a line to each. Opened siblings stay open. A card or a
+ * next level, with a line to each. Opened siblings stay open. A card or a
  * line is selected by a click: both share one style, which opening does not
  * borrow.
  */
-export function SchemaTree({ tree }: { tree: RecordTree }) {
+export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: ReadonlySet<string> }) {
+  const tree = useMemo(() => recordTreeOf(frame, paperIds), [frame, paperIds]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [picked, setPicked] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
 
-  const columns = columnsOf(tree, opened);
-  const places = placesOf(tree, columns);
+  const levels = levelsOf(tree, opened);
+  const places = placesOf(tree, levels);
   const shown = [...places.keys()];
-  const selected = inView(picked, columns) ? picked : null;
+  const selected = inView(picked, levels) ? picked : null;
 
   if (tree.roots.length === 0)
     return <p className="mt-6 text-sm text-muted-foreground">This schema has no tables.</p>;
@@ -81,12 +83,12 @@ export function SchemaTree({ tree }: { tree: RecordTree }) {
     if (!next.delete(name)) next.add(name);
     setOpened(next);
     // Folding a table over the selection lets the selection go.
-    if (!inView(picked, columnsOf(tree, next))) setPicked(null);
+    if (!inView(picked, levelsOf(tree, next))) setPicked(null);
   };
   const pick = (next: string) => setPicked(next === selected ? null : next);
 
-  const last = columns.at(-1)!;
-  const width = (columns.length - 1) * (CARD_WIDTH + GUTTER) + CARD_WIDTH + (last.some((name) => tree.tables.get(name)!.children.length > 0) ? GUTTER : 0);
+  const last = levels.at(-1)!;
+  const width = (levels.length - 1) * (CARD_WIDTH + GUTTER) + CARD_WIDTH + (last.some((name) => tree.tables.get(name)!.children.length > 0) ? GUTTER : 0);
   const height = Math.max(...[...places.values()].map((place) => place.y)) + CARD_HEIGHT;
 
   const lines = shown.flatMap((name) => {

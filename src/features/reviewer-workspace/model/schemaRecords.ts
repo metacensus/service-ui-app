@@ -1,6 +1,4 @@
-import type { Result } from "@metacensus/library-api";
-
-import type { SchemaGroup } from "../types";
+import type { FrameRead } from "../data/api-schema";
 
 /** One table of a frame's record tree: an entity, with the tables whose rows belong to its rows. */
 export type RecordTable = {
@@ -24,11 +22,11 @@ export type RecordTree = {
 /**
  * A frame's tables as a record tree. Each table's parent and order come from
  * the frame's groups, which place an entity in a parent cycle as a root. Its
- * row count is the rows of its entity among the results of the shown papers:
- * `results` are the frame's results read so far, and `paperIds` the papers
- * shown.
+ * row count is the rows of its entity among the frame's results read so far
+ * that belong to the shown papers, `paperIds`.
  */
-export function recordTreeOf(groups: SchemaGroup[], results: Result[], paperIds: ReadonlySet<string>): RecordTree {
+export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): RecordTree {
+  const { groups, results } = frame;
   const rows = new Map<string, number>();
   for (const result of results)
     if (paperIds.has(result.paperId)) for (const row of result.rows) rows.set(row.entity, (rows.get(row.entity) ?? 0) + 1);
@@ -52,16 +50,16 @@ export function recordTreeOf(groups: SchemaGroup[], results: Result[], paperIds:
 export const rowsLabel = (rows: number) => `${rows.toLocaleString("en-US")} ${rows === 1 ? "row" : "rows"}`;
 
 /**
- * The columns the tree shows left to right: the roots, then the children of
- * each opened table in the column before it, in that column's order. A table
+ * The levels the tree shows left to right: the roots, then the children of
+ * each opened table in the level before it, in that level's order. A table
  * is opened by its name, and one whose parent is folded or not shown is not
  * reached.
  */
-export function columnsOf(tree: RecordTree, opened: ReadonlySet<string>): string[][] {
-  const columns: string[][] = [];
-  for (let column = tree.roots; column.length > 0; ) {
-    columns.push(column);
-    column = column.filter((name) => opened.has(name)).flatMap((name) => tree.tables.get(name)!.children);
+export function levelsOf(tree: RecordTree, opened: ReadonlySet<string>): string[][] {
+  const levels: string[][] = [];
+  for (let level = tree.roots; level.length > 0; ) {
+    levels.push(level);
+    level = level.filter((name) => opened.has(name)).flatMap((name) => tree.tables.get(name)!.children);
   }
-  return columns;
+  return levels;
 }

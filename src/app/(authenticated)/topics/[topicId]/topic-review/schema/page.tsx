@@ -10,7 +10,6 @@ import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { strayLine } from "@/features/reviewer-workspace/model/schemaFrames";
-import { recordTreeOf } from "@/features/reviewer-workspace/model/schemaRecords";
 
 interface Props {
   params: { topicId: string };
@@ -25,10 +24,7 @@ const TopicReviewSchema = ({ params }: Props) => {
   const frame = schema.frames?.find((entry) => entry.sha256 === picked) ?? schema.frames?.at(-1);
 
   // Every paper of the frame is shown.
-  const tree = useMemo(
-    () => frame && recordTreeOf(frame.groups, frame.results, new Set(frame.paperIds)),
-    [frame]
-  );
+  const paperIds = useMemo(() => new Set(frame?.paperIds), [frame?.paperIds]);
   const stray = strayLine(schema.stray);
 
   const isLoading = schema.isLoading;
@@ -68,7 +64,7 @@ const TopicReviewSchema = ({ params }: Props) => {
         <FramePicker frames={schema.frames} frame={frame} topicId={topicId} onSelect={setPicked} />
       )}
 
-      {runId && frame && tree && <SchemaTree key={`${runId}:${frame.sha256}`} tree={tree} />}
+      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} paperIds={paperIds} />}
     </div>
   );
 };

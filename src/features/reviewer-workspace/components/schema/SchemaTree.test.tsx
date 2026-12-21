@@ -1,12 +1,22 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { recordTreeOf } from "../../model/schemaRecords";
+import type { FrameRead } from "../../data/api-schema";
 import type { SchemaGroup } from "../../types";
 import { SchemaTree } from "./SchemaTree";
 
 const group = (name: string, depth: number): SchemaGroup => ({ name, title: name, depth, fields: [], vocabularies: [], labels: [] });
-const render = (groups: SchemaGroup[]) => renderToString(<SchemaTree tree={recordTreeOf(groups, [], new Set())} />);
+const frameOf = (groups: SchemaGroup[]): FrameRead => ({
+  sha256: "sha256:a1",
+  version: "v1",
+  summary: { field_count: 0, top_n: 10, fields: [] },
+  groups,
+  forms: new Map(),
+  paperIds: [],
+  entities: [],
+  results: [],
+});
+const render = (groups: SchemaGroup[]) => renderToString(<SchemaTree frame={frameOf(groups)} paperIds={new Set()} />);
 
 describe("SchemaTree", () => {
   const html = render([group("batch", 0), group("trial", 1), group("sample", 2), group("site", 0)]);

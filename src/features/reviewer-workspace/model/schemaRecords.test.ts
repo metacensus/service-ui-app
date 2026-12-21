@@ -1,7 +1,9 @@
 import type { Result } from "@metacensus/library-api";
+
+import type { FrameRead } from "../data/api-schema";
 import { describe, expect, it } from "vitest";
 
-import { columnsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
+import { levelsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
 import type { SchemaGroup } from "../types";
 
 const group = (name: string, depth: number): SchemaGroup => ({
@@ -15,6 +17,17 @@ const group = (name: string, depth: number): SchemaGroup => ({
 
 // Two roots; "batch" has two children, the first with a child of its own.
 const groups = [group("batch", 0), group("trial", 1), group("sample", 2), group("reading", 1), group("site", 0)];
+
+const frameOf = (groups: SchemaGroup[], results: Result[] = []): FrameRead => ({
+  sha256: "sha256:a1",
+  version: "v1",
+  summary: { field_count: 0, top_n: 10, fields: [] },
+  groups,
+  forms: new Map(),
+  paperIds: [],
+  entities: [],
+  results,
+});
 
 const result = (paperId: string, ...entities: string[]) =>
   ({
@@ -32,7 +45,7 @@ describe("recordTreeOf", () => {
   const all = new Set(["p1", "p2"]);
 
   it("places each table under its parent, in the frame's order", () => {
-    const tree = recordTreeOf(groups, results, all);
+    const tree = recordTreeOf(frameOf(groups, results), all);
     expect(tree.roots).toEqual(["batch", "site"]);
     expect(tree.tables.get("batch")!.children).toEqual(["trial", "reading"]);
     expect(tree.tables.get("trial")).toMatchObject({ parent: "batch", children: ["sample"], title: "Trial" });
@@ -40,31 +53,31 @@ describe("recordTreeOf", () => {
   });
 
   it("counts each table's rows over the shown papers' results", () => {
-    const rows = (papers: string[]) => [...recordTreeOf(groups, results, new Set(papers)).tables.values()].map((t) => t.rows);
+    const rows = (papers: string[]) => [...recordTreeOf(frameOf(groups, results), new Set(papers)).tables.values()].map((t) => t.rows);
     expect(rows(["p1", "p2"])).toEqual([2, 3, 1, 0, 1]);
     expect(rows(["p2"])).toEqual([1, 1, 0, 0, 1]);
     expect(rows([])).toEqual([0, 0, 0, 0, 0]);
   });
 
   it("holds an empty tree for a frame with no entities", () => {
-    expect(recordTreeOf([], results, all)).toEqual({ tables: new Map(), roots: [] });
+    expect(recordTreeOf(frameOf([], results), all)).toEqual({ tables: new Map(), roots: [] });
   });
 });
 
-describe("columnsOf", () => {
-  const tree = recordTreeOf(groups, [], new Set());
+describe("levelsOf", () => {
+  const tree = recordTreeOf(frameOf(groups), new Set());
 
   it("shows the roots until a table is opened", () => {
-    expect(columnsOf(tree, new Set())).toEqual([["batch", "site"]]);
+    expect(levelsOf(tree, new Set())).toEqual([["batch", "site"]]);
   });
 
   it("adds the children of each opened table, and keeps opened siblings open", () => {
-    expect(columnsOf(tree, new Set(["batch"]))).toEqual([["batch", "site"], ["trial", "reading"]]);
-    expect(columnsOf(tree, new Set(["batch", "trial", "reading"]))).toEqual([["batch", "site"], ["trial", "reading"], ["sample"]]);
+    expect(levelsOf(tree, new Set(["batch"]))).toEqual([["batch", "site"], ["trial", "reading"]]);
+    expect(levelsOf(tree, new Set(["batch", "trial", "reading"]))).toEqual([["batch", "site"], ["trial", "reading"], ["sample"]]);
   });
 
   it("does not reach a table under a folded parent", () => {
-    expect(columnsOf(tree, new Set(["trial"]))).toEqual([["batch", "site"]]);
+    expect(levelsOf(tree, new Set(["trial"]))).toEqual([["batch", "site"]]);
   });
 });
 
