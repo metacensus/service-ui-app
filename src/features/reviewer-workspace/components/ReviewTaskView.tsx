@@ -42,6 +42,7 @@ import { reviewState, stateTone } from "../model/rowStatus";
 import { kindHeading } from "../model/unitMeta";
 import type { NewReviewComment, ReviewComment } from "../types";
 import ActionControls from "./ActionControls";
+import PublicationFileNotice from "./PublicationFileNotice";
 import ReviewTaskQuestionList, {
   QuestionRowsToggle,
 } from "./ReviewTaskQuestionList";
@@ -118,7 +119,7 @@ const ReviewTaskView = ({
     if (question !== null) setFocus(question);
   };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
-  const { evidence, paper } = useReviewEvidence(
+  const { evidence, paper, fromPublication } = useReviewEvidence(
     topicId,
     runId,
     doc,
@@ -337,6 +338,8 @@ const ReviewTaskView = ({
           </div>
         )}
       </div>
+
+      {fromPublication && <PublicationFileNotice />}
 
       <ReviewLayout
         evidence={evidence}

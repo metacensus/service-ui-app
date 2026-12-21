@@ -1,8 +1,10 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { axe, expect, test } from "./app";
 import { pdfSaying } from "./pdf";
 import { mapFrame } from "./mapFrame";
+
+const notice = (page: Page) => page.getByText("The run did not record which file it read");
 
 test.use({ signedIn: true });
 
@@ -63,6 +65,7 @@ test("a finding's evidence opens its paper's PDF, read with the session's token"
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+  await expect(notice(page)).toHaveCount(0);
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
 
@@ -72,6 +75,8 @@ test("a finding's evidence falls back to its publication's file when the run nam
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+  await expect(notice(page)).toBeVisible();
+  expect((await axe(page).include("[role=note]").analyze()).violations).toEqual([]);
   expect(authorization[0]).toMatch(/^Bearer .+/);
 });
 
@@ -152,5 +157,6 @@ for (const [name, served] of [["", run], [" from its publication's file when the
     await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
     await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
     await expect(page.getByText("A synthetic page.").first()).toBeVisible();
+    await expect(notice(page)).toHaveCount(name ? 1 : 0);
     expect(authorization[0]).toMatch(/^Bearer .+/);
   });

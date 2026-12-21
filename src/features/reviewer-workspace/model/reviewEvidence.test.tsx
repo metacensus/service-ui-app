@@ -6,7 +6,7 @@ import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
-import { paperState, placeSource, questionSubject,
+import { paperState, placeSource, questionSubject, tookPublicationFile,
   passageSubject, reviewEvidence, subjectQuestion, useReviewEvidence } from "./reviewEvidence";
 
 vi.mock("../data/api", () => ({ fetchManifest: vi.fn(async () => Promise.reject(new Error("manifest refused"))) }));
@@ -159,5 +159,22 @@ describe("useReviewEvidence", () => {
     );
 
     expect(markup).toBe("<p>failed</p>");
+  });
+});
+
+describe("tookPublicationFile", () => {
+  const found = { url: "/f.pdf", fromPublication: true as const };
+  const source = (pdf?: string) => ({ quote: "q", ...(pdf ? { pdf } : {}) }) as ReviewSource;
+
+  it("is set when a cited source has no file of its own", () => {
+    expect(tookPublicationFile(found, [source("/own.pdf"), source()])).toBe(true);
+  });
+
+  it("is not set when every cited source carries its own file", () => {
+    expect(tookPublicationFile(found, [source("/a.pdf"), source("/b.pdf")])).toBe(false);
+  });
+
+  it("is not set for the run's file", () => {
+    expect(tookPublicationFile({ url: "/f.pdf" }, [source()])).toBe(false);
   });
 });

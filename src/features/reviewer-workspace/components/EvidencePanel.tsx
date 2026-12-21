@@ -13,6 +13,7 @@ import {
   type Located,
 } from "../model/pdfEvidence";
 import type { ProvSource } from "../types";
+import PublicationFileNotice from "./PublicationFileNotice";
 import SourceText from "./SourceText";
 
 type EvidencePanelProps = {
@@ -106,6 +107,7 @@ const EvidencePanel = ({
       */}
       {tab === "pdf" && (
         <div className="flex h-[80vh] min-h-0 grow flex-col">
+          {typeof pdfUrl === "object" && pdfUrl.fromPublication && <PublicationFileNotice />}
           {measured && evidence?.resolution === "page" && (
             <div className="border-b bg-secondary px-3 py-2 text-xs text-foreground">
               {source?.resolution === "not_resolved_for_demo"
