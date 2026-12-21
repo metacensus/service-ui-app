@@ -9,10 +9,9 @@ import {
   type ReviewSet,
   type VoteSigned,
 } from "@metacensus/library-api";
-import type { Meter } from "@metacensus/library-ui";
+import { counted, type Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
-import { counted } from "./text";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {

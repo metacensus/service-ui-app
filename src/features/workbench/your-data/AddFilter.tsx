@@ -1,7 +1,7 @@
 import { useId, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { AnalysisFilter_Operator, type AnalysisCounts, type AnalysisFilter } from "@metacensus/library-api";
-import { Button, Checkbox, Dialog, Meter, SearchInput } from "@metacensus/library-ui";
+import { Button, Checkbox, Dialog, Meter, SearchInput, counted } from "@metacensus/library-ui";
 import {
   computedChange,
   computedReason,
@@ -11,7 +11,6 @@ import {
   keeps,
   keepsText,
   leftOutByCounts,
-  plural,
   statsOf,
   toggled,
   unlistedText,
@@ -101,7 +100,7 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
                         <span className="text-sm font-medium">{field.name}</span>
                         {field.description && <span className="text-xs">{field.description}</span>}
                         <span className="text-xs">
-                          {plural(values.length, "value", "values")}{field.derived ? " · derived" : ""}
+                          {counted(values.length, "value", "values")}{field.derived ? " · derived" : ""}
                         </span>
                         {fill !== undefined && (
                           <Meter aria-label={`${field.name} fill`} value={fill} valueText={filledText(fill)} />
@@ -125,7 +124,7 @@ export const FilterPicker = ({ data, filters, pairedWith, heldIn, includeDerived
                 {values?.map((value) => (
                   <li key={value.id}>
                     <Checkbox
-                      label={`${value.label} · ${plural(value.rows, "row", "rows")} · ${plural(value.studies, "study", "studies")}`}
+                      label={`${value.label} · ${counted(value.rows, "row", "rows")} · ${counted(value.studies, "study", "studies")}`}
                       checked={ticked.includes(value.id)}
                       onChange={() => setTicked(toggled(ticked, value.id))}
                     />

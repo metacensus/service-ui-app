@@ -78,6 +78,12 @@ describe("selectRun", () => {
     expect(selectRun([older, run], older.id)?.id).toBe(older.id);
   });
 
+  it("ranks a run with no recorded time last, however early it is listed", () => {
+    const unrecorded = { ...run, id: "run-unrecorded", recorded: undefined };
+    expect(selectRun([unrecorded, older])?.id).toBe(older.id);
+    expect(selectRun([older, unrecorded])?.id).toBe(older.id);
+  });
+
   it("is null for a topic with no run, or an id the topic has no run by", () => {
     expect(selectRun([])).toBeNull();
     expect(selectRun([run], "elsewhere")).toBeNull();

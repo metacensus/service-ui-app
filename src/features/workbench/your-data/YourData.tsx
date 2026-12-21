@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Checkbox, Notice, RadioGroup } from "@metacensus/library-ui";
+import { Checkbox, Notice, RadioGroup, counted } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
@@ -13,7 +13,6 @@ import {
   fieldOf,
   filterText,
   filtersOf,
-  plural,
   readingOf,
   refusedAlert,
   refusedOf,
@@ -65,7 +64,7 @@ export const ValueList = ({ data, includeDerived, filter, held = [], onChange, o
     ...refused.map(({ id }) => ({ id, label: `${id} · not in the list` })),
     ...all
       .filter((value) => !held.includes(value.id) || filter.values.includes(value.id))
-      .map((value) => ({ id: value.id, label: value.rows === undefined ? value.label : `${value.label} · ${plural(value.rows, "row", "rows")}` })),
+      .map((value) => ({ id: value.id, label: value.rows === undefined ? value.label : `${value.label} · ${counted(value.rows, "row", "rows")}` })),
   ];
   return (
     <div className="flex flex-col gap-2 p-2">

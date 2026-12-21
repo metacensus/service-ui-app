@@ -2,9 +2,9 @@ import { topicFlowStages, type TopicFlowStage } from "@/components/partials/topi
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, type Member, type PropSigned, type Question, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf, type PageName } from "./pages";
-import { isNewer, shortDate, timeOf, type Since } from "./since";
+import { counted, plural, shortDate } from "@metacensus/library-ui";
+import { isNewer, timeOf, type Since } from "./since";
 import { standingStatements, standingVotes, tally } from "./tally";
-import { counted, plural } from "./text";
 
 /** Everything the band and the count row read, each as the API served it. */
 export type TopicRecords = {

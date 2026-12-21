@@ -1,3 +1,4 @@
+import { shortDate } from "@metacensus/library-ui";
 import type { Member, VoteSigned } from "@metacensus/library-api";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -10,12 +11,6 @@ export const timeOf = (timestamp: string | undefined) => Date.parse(timestamp ??
 
 /** Whether a record's `recorded` (or a member's `joined`) falls after `since`; one with no timestamp is not new. */
 export const isNewer = (timestamp: string | undefined, since: Since) => timeOf(timestamp) > since.at.getTime();
-
-/** A day and month, in UTC so that every reader of a record sees the same date. */
-export const shortDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-
-/** A day, month and year, in UTC so that every reader of a record sees the same date. */
-export const longDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /**
  * When the reader last acted in the topic: their latest standing vote's `recorded`, else when they joined. A reader who

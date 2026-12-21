@@ -3,14 +3,13 @@
 // An agent's proposal against the approved version now held, with the one click that saves it.
 
 import { useRef, useState } from "react";
-import { Button, ChatBlock, Notice } from "@metacensus/library-ui";
+import { Button, ChatBlock, Notice, counted } from "@metacensus/library-ui";
 import type { RunChatMessage_Proposal } from "@metacensus/library-api";
 import type { ApprovedRunControls } from "../../hooks/useApprovedRun";
 import { proposalChanges, proposalState } from "../../model/runChat";
 import { UNSEALED_MESSAGE } from "@/features/extraction";
 import { removedBy } from "../approved/RemovedPaper";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function ProposalBlock({
   proposal,
@@ -51,7 +50,7 @@ export function ProposalBlock({
     <ChatBlock edge="agent" title="Proposed change to the approved version">
       {state !== "stale" && changes.removed.length > 0 && (
         <section aria-label="Papers to remove">
-          <h4 className="font-semibold">Remove {plural(changes.removed.length, "paper")}</h4>
+          <h4 className="font-semibold">Remove {counted(changes.removed.length, "paper")}</h4>
           <ul className="mt-1 list-disc pl-5">
             {changes.removed.map((removal) => (
               <li key={removal.paperId}>
@@ -64,7 +63,7 @@ export function ProposalBlock({
       )}
       {state !== "stale" && changes.putBack.length > 0 && (
         <section aria-label="Papers to put back" className="mt-2">
-          <h4 className="font-semibold">Put back {plural(changes.putBack.length, "paper")}</h4>
+          <h4 className="font-semibold">Put back {counted(changes.putBack.length, "paper")}</h4>
           <ul className="mt-1 list-disc pl-5">
             {changes.putBack.map((removal) => (
               <li key={removal.paperId}>

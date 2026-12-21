@@ -1,4 +1,5 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery, selectRun } from "@/features/extraction";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
+import { latestRecorded } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
@@ -11,7 +12,7 @@ export type Part<T> = Read & { data: T | undefined };
  * review progress. Each part waits on, and fails with, only its own reads and the run's.
  */
 export const useExtraction = (topicId: string) => {
-  const runs = useQuery({ ...runsQuery(topicId), select: (all) => selectRun(all) });
+  const runs = useQuery({ ...runsQuery(topicId), select: latestRecorded });
   const run = runs.data;
   const runId = run?.id ?? "";
   const enabled = runId !== "";

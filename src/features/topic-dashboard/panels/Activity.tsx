@@ -12,8 +12,11 @@ import {
   ErrorState,
   LoadingState,
   ReferenceLine,
+  counted,
+  longDate,
   scaleLinear,
   scaleTime,
+  shortDate,
 } from "@metacensus/library-ui";
 import { useId, useState, type ReactNode } from "react";
 import { useTopicRecords } from "../data/frame";
@@ -32,8 +35,7 @@ import {
 } from "../model/activity";
 import { DATED_READS, PROP_KINDS, RECORD_NAMES } from "../model/counts";
 import { pagesOf } from "../model/pages";
-import { isNewer, longDate, shortDate, type Since } from "../model/since";
-import { counted } from "../model/text";
+import { isNewer, type Since } from "../model/since";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const count = (n: number, kind: Kind) => counted(n, UNITS[kind].one, UNITS[kind].many);

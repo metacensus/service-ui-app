@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { AnalysisSpec_Change } from "@metacensus/library-api";
-import { Button, Checkbox, Notice } from "@metacensus/library-ui";
+import { Button, Checkbox, Notice, counted } from "@metacensus/library-ui";
 import { ChatBlock } from "../shell/ChatPane";
-import { plural } from "../your-data/model";
 import { idOf, lineText, type Status } from "./model";
 
 export type ProposalBlockProps = {
@@ -31,7 +30,7 @@ export type ProposalBlockProps = {
   onRestore: () => void;
 };
 
-export const titleOf = (lines: readonly unknown[]) => `Proposal · ${plural(lines.length, "change", "changes")}`;
+export const titleOf = (lines: readonly unknown[]) => `Proposal · ${counted(lines.length, "change", "changes")}`;
 
 /** A folded block: what became of the proposal, and the way back while there is one. */
 const Folded = ({ text, action, onAction, disabled, note, failure }: {
@@ -66,7 +65,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
   if (status === "applied")
     return (
       <Folded
-        text={`Applied ${plural(applied, "change", "changes")}`}
+        text={`Applied ${counted(applied, "change", "changes")}`}
         action="Undo"
         onAction={onUndo}
         disabled={busy || saving}

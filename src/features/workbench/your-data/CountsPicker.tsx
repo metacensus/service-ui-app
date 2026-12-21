@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import type { AnalysisComparability, AnalysisCounts } from "@metacensus/library-api";
-import { Field, Label, Notice, Select } from "@metacensus/library-ui";
+import { Field, Label, Notice, Select, counted } from "@metacensus/library-ui";
 import { PaperLink } from "@/features/papers";
 import { countsMisfits, type MisfitReason } from "../spec/counts";
-import { plural, type RunData } from "./model";
+import type { RunData } from "./model";
 
 const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
@@ -88,7 +88,7 @@ export const CountsPicker = ({
       </Select>
     </Field>
   );
-  const studies = plural(misfits.length, "study", "studies");
+  const studies = counted(misfits.length, "study", "studies");
   return (
     <div className="flex flex-col gap-2 p-2">
       {pick("events", "Events")}
