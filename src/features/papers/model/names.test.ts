@@ -46,7 +46,6 @@ describe("paperOf", () => {
   it("answers an unknown id with a stand-in titled by the id, so two never read alike", () => {
     expect(paperOf([row("papr:1")], "papr:9")).toEqual({
       id: "papr:9",
-      published: "",
       authors: [],
       title: "papr:9",
     });
