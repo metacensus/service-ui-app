@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { actionItems, extractionSummary, questionOf, voteMeters, type ExtractionSummary } from "./index";
+import { extractionSummary, questionOf, voteMeters, type ExtractionSummary } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
@@ -45,67 +45,6 @@ describe("questionOf", () => {
 
   it("is null for a topic with no question", () => {
     expect(questionOf([prop("s1", Prop_Type.Statement)])).toBeNull();
-  });
-});
-
-describe("actionItems", () => {
-  const props = [prop("q", Prop_Type.TopicQuestion), prop("s1", Prop_Type.Statement), prop("s2", Prop_Type.Statement)];
-  const papers = [paper("p1"), paper("p2")];
-  const screening = [
-    prop("ta1", Prop_Type.PaperScreen, "2026-01-01", "p1"),
-    prop("ft1", Prop_Type.PaperEligible, "2026-01-01", "p1"),
-    prop("ta2", Prop_Type.PaperScreen, "2026-01-01", "p2"),
-    prop("stray", Prop_Type.PaperScreen, "2026-01-01", "gone"),
-  ];
-
-  it("lists statements and screenings without my vote, each screening linking to its paper", () => {
-    expect(actionItems("t1", props, [vote("s1"), vote("ta2")], papers, screening)).toEqual([
-      {
-        category: "Vote on consensus statements",
-        items: [{ kind: "Statement", id: "s2", label: "s2 text", to: "/topics/t1/topic-consensus-statements" }],
-      },
-      {
-        category: "Screen papers",
-        items: [
-          { kind: "Paper", id: "ta1", label: "Title and abstract:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
-          { kind: "Paper", id: "ft1", label: "Full text:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
-        ],
-      },
-    ]);
-  });
-
-  it("counts a removed vote as no vote", () => {
-    const [statements] = actionItems("t1", props, [vote("s1", "2026-01-02"), vote("s2")], [], []);
-    expect(statements.items.map((item) => item.id)).toEqual(["s1"]);
-  });
-
-  it("leaves out a category with nothing in it", () => {
-    expect(actionItems("t1", props, [vote("s1"), vote("s2")], [], [])).toEqual([]);
-  });
-
-  const progress = (judged: number, total: number) => ({ judged, total });
-  const review = (runWide: ReturnType<typeof progress>, perPaper: [string, ReturnType<typeof progress>][]) =>
-    ({ runWide, papers: perPaper.map(([paperId, p]) => ({ paperId, overall: p, byKind: {} })) }) as unknown as ExtractionSummary;
-
-  it("lists each extracted paper with unjudged review items, and the run-wide set's, leading to review", () => {
-    const groups = actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(0, 3), [
-      ["p1", progress(1, 4)],
-      ["p2", progress(2, 2)],
-    ]));
-    expect(groups).toEqual([
-      {
-        category: "Review data extractions",
-        items: [
-          { kind: "Paper", id: "p1", label: "3 of 4 items unjudged in", paperId: "p1", to: "/topics/t1/topic-review" },
-          { kind: "Run", id: "run-wide", label: "Items spanning papers: 3 of 3 items unjudged", to: "/topics/t1/topic-review" },
-        ],
-      },
-    ]);
-  });
-
-  it("lists no review item with no run, or with every selected item judged", () => {
-    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], null)).toEqual([]);
-    expect(actionItems("t1", props, [vote("s1"), vote("s2")], papers, [], review(progress(2, 2), [["p1", progress(3, 3)]]))).toEqual([]);
   });
 });
 

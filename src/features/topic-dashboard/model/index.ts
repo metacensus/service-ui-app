@@ -1,4 +1,3 @@
-import { byPaper, screeningOf, type PaperRow } from "@/features/papers";
 import {
   Prop_Type,
   RunPaper_Outcome,
@@ -45,80 +44,6 @@ export function voteMeters(votes: readonly VoteSigned[]) {
           tone,
         } satisfies ComponentProps<typeof Meter>;
       });
-}
-
-export type ActionItem = {
-  kind: "Statement" | "Paper" | "Run";
-  /** The prop the item asks a vote on, or the paper or run whose review items wait on a judgment. */
-  id: string;
-  /** What the item asks, in words: the verb or the count, leading into `paperId`'s name when it has one. */
-  label: string;
-  /** The topic paper the item concerns, named as a link to `to`. */
-  paperId?: string;
-  to: string;
-};
-
-export type ActionGroup = {
-  category: string;
-  items: ActionItem[];
-};
-
-/** What the user can act on in the topic, given the user's own votes, by category, in the order the card lists them; a category with nothing in it is left out. */
-export function actionItems(
-  topicId: string,
-  props: readonly PropSigned[],
-  myVotes: readonly VoteSigned[],
-  papers: readonly PaperRow[],
-  screening: readonly PropSigned[],
-  review: ExtractionSummary | null = null
-): ActionGroup[] {
-  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId));
-  const open = (prop: PropSigned) => !prop.removal && !voted.has(prop.id);
-  const screenings = byPaper(screening);
-
-  const groups: ActionGroup[] = [
-    {
-      category: "Vote on consensus statements",
-      items: props
-        .filter((p): p is Prop => p.content?.type === Prop_Type.Statement && open(p))
-        .map((p) => ({ kind: "Statement", id: p.id, label: p.content.description, to: `/topics/${topicId}/topic-consensus-statements` })),
-    },
-    {
-      category: "Screen papers",
-      items: papers.flatMap((paper) =>
-        (screenings.get(paper.id) ?? []).filter(open).flatMap((prop): ActionItem[] => {
-          const screened = prop.content && screeningOf(prop.content.type);
-          return screened
-            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}:`, paperId: paper.id, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
-            : [];
-        })
-      ),
-    },
-    { category: "Review data extractions", items: reviewItems(topicId, review) },
-  ];
-  return groups.filter((group) => group.items.length > 0);
-}
-
-const unjudged = ({ judged, total }: Progress) => `${total - judged} of ${total} items unjudged`;
-
-/**
- * The latest run's selected review items no member has judged: one item per extracted paper with any, and one for the
- * run-wide set's, each leading to the review workspace.
- */
-function reviewItems(topicId: string, review: ExtractionSummary | null): ActionItem[] {
-  if (!review) return [];
-  const to = `/topics/${topicId}/topic-review`;
-  const open = review.papers.filter(({ overall }) => overall.judged < overall.total);
-  const items: ActionItem[] = open.map(({ paperId, overall }) => ({
-    kind: "Paper",
-    id: paperId,
-    label: `${unjudged(overall)} in`,
-    paperId,
-    to,
-  }));
-  const { runWide } = review;
-  if (runWide.judged < runWide.total) items.push({ kind: "Run", id: "run-wide", label: `Items spanning papers: ${unjudged(runWide)}`, to });
-  return items;
 }
 
 /** Items judged of the items a count covers. */

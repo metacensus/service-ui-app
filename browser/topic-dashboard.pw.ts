@@ -56,7 +56,7 @@ const papers: PaperList = {
 };
 
 const cards = [
-  "Action items",
+  "Open for you",
   "Scientific question",
   "Protocol",
   "Papers",
@@ -89,11 +89,13 @@ async function stubTopic(page: Page, origin: string) {
   await respond("/topic/t1/vote", { items: [] });
 }
 
-test("the topic dashboard leads with action items and passes axe", async ({ page, baseURL }) => {
+test("the topic dashboard leads with what is open for the reader and passes axe", async ({ page, baseURL }) => {
   await stubTopic(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-dashboard");
 
-  await expect(page.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
+  const open = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Open for you", level: 2 }) });
+  await open.getByText("screening proposal without your vote").click();
+  await expect(open.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
   // The shell's header has an h2 of its own, so the order is read among the cards' titles.
   const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
@@ -217,21 +219,20 @@ test.describe("when a read behind the counts fails", () => {
   });
 });
 
-test("with nothing to act on and no extraction run, the action items are caught up", async ({ page, baseURL }) => {
+test("with nothing to act on and no extraction run, nothing waits on the reader", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
   const fulfil = (path: string, body: unknown) =>
     page.route(`${origin}${api}${path}`, (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) })
     );
-  await fulfil(`/topic/t1/prop?type=${Prop_Type.PaperScreen}`, { items: [] });
   await fulfil("/topic/t1/vote?userId=u1", {
-    items: [{ recorded, content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } }],
+    items: ["s1", "ta1"].map((propId) => ({ recorded, content: { topicId: "t1", propId, userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } })),
   });
   await page.goto("/topics/t1/topic-dashboard");
 
-  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Action items", level: 2 }) });
-  await expect(card.getByText("You're all caught up")).toBeVisible();
+  const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Open for you", level: 2 }) });
+  await expect(card.getByText("Nothing waits on you.")).toBeVisible();
 });
 
 test.describe("a non-member on a topic with no protocol", () => {
@@ -260,7 +261,7 @@ test.describe("a non-member on a topic with no protocol", () => {
 test.describe("when the user's own read fails", () => {
   test.use({ tolerated: [`${api}/self`] });
 
-  test("action items offer a retry that reads the user again", async ({ page, baseURL }) => {
+  test("open items offer a retry that reads the user again", async ({ page, baseURL }) => {
     const origin = new URL(baseURL!).origin;
     await stubTopic(page, origin);
     let selfAnswers = false;
@@ -269,10 +270,11 @@ test.describe("when the user's own read fails", () => {
     );
     await page.goto("/topics/t1/topic-dashboard");
 
-    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Action items", level: 2 }) });
-    await expect(card.getByText("Could not load your action items.")).toBeVisible({ timeout: 15_000 });
+    const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Open for you", level: 2 }) });
+    await expect(card.getByText("Could not load what is open for you.")).toBeVisible({ timeout: 15_000 });
     selfAnswers = true;
     await card.getByRole("button", { name: "Try again" }).click();
+    await card.getByText("screening proposal without your vote").click();
     await expect(card.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toBeVisible();
   });
 });
