@@ -59,6 +59,16 @@ describe("recordTreeOf", () => {
     expect(rows([])).toEqual([0, 0, 0, 0, 0]);
   });
 
+  it("gives each table its columns, filled over the shown papers' results", () => {
+    const field = (name: string) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", missingReasons: [] });
+    const entities = [{ name: "batch", parent: "", key: [], fields: [field("a"), field("b")] }] as FrameRead["entities"];
+    const filled = (papers: string[]) =>
+      recordTreeOf({ ...frameOf(groups, [{ ...result("p1", "batch"), rows: [{ entity: "batch", key: "k", parentKey: "", cells: [{ field: "a", values: [{ kind: "Text", text: "x" }] }] }] } as unknown as Result]), entities }, new Set(papers));
+    expect(filled(["p1"]).tables.get("batch")!.columns.map((c) => [c.field, c.filled])).toEqual([["a", true], ["b", false]]);
+    expect(filled([]).tables.get("batch")!.columns.map((c) => c.filled)).toEqual([false, false]);
+    expect(filled(["p1"]).tables.get("site")!.columns).toEqual([]);
+  });
+
   it("holds an empty tree for a frame with no entities", () => {
     expect(recordTreeOf(frameOf([], results), all)).toEqual({ tables: new Map(), roots: [] });
   });
