@@ -1,11 +1,7 @@
 import type { PaperRow } from "@/features/papers";
-import { Prop_Type, type Member, type PropSigned, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Member, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { timeOf } from "./since";
-import { tally } from "./tally";
-
-/** A date with its year, in UTC so that every reader of a record sees the same date. */
-export const fullDate = (timestamp: string) =>
-  new Date(timestamp).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+import { membersAt, standingVotes } from "./tally";
 
 /** A member and the `recorded` of their latest act among the dashboard's reads; `lastActed` is absent for a member who has none. */
 export type MemberRow = { id: string; joined?: string; lastActed?: string };
@@ -44,18 +40,31 @@ export type Asking = { userId: string; asked: PropSigned; for: number };
 
 /**
  * The people with a standing `UserAdmit` prop who are not yet members, newest ask first. One person asking more than once
- * is one entry, counted on their newest prop.
+ * is one entry led by their newest ask; the members voting for any of their asks count once each.
  */
 export function askingToJoin(props: readonly PropSigned[], votes: readonly VoteSigned[], members: readonly Member[]): Asking[] {
   const joined = new Set(members.map((member) => member.id));
-  const newest = new Map<string, PropSigned>();
+  const asks = new Map<string, PropSigned[]>();
   for (const prop of props) {
     const userId = prop.content?.target?.userId;
     if (prop.removal || prop.content?.type !== Prop_Type.UserAdmit || !userId || joined.has(userId)) continue;
-    const held = newest.get(userId);
-    if (!held || timeOf(prop.recorded) >= timeOf(held.recorded)) newest.set(userId, prop);
+    asks.set(userId, [...(asks.get(userId) ?? []), prop]);
   }
-  return [...newest]
-    .map(([userId, asked]) => ({ userId, asked, for: tally(asked, votes, members).for }))
+  const standing = standingVotes(votes);
+  const supporters = (own: readonly PropSigned[]) => {
+    const voters = new Set<string>();
+    for (const ask of own) {
+      const eligible = new Set(membersAt(ask, members).map((member) => member.id));
+      for (const vote of standing)
+        if (vote.content?.propId === ask.id && vote.content.position === Vote_Position.For && eligible.has(vote.content.userId)) voters.add(vote.content.userId);
+    }
+    return voters.size;
+  };
+  return [...asks]
+    .map(([userId, own]) => ({
+      userId,
+      asked: own.reduce((newest, prop) => (timeOf(prop.recorded) >= timeOf(newest.recorded) ? prop : newest)),
+      for: supporters(own),
+    }))
     .sort((a, b) => timeOf(b.asked.recorded) - timeOf(a.asked.recorded));
 }

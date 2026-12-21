@@ -1,4 +1,3 @@
-import { runsQuery } from "@/features/extraction";
 import { memberName, useTopicMembers, useUsers } from "@/features/members";
 import { papersQuery } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
@@ -7,23 +6,23 @@ import { taggedName } from "@/lib/accountTag";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useExtraction, type Extraction } from "../data/reads";
-import { askingToJoin, fullDate, memberRows } from "../model/members";
+import { askingToJoin, memberRows } from "../model/members";
+import { pagesOf } from "../model/pages";
+import { longDate } from "../model/since";
+import { counted, plural } from "../model/text";
 
 /** The members the panel lists before it points to the Contributors page for the rest. */
 const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** The run `useExtraction` reads, so the name and date come from the same run as the counts. */
-const useReadRun = (topicId: string, runId: string | null) =>
-  useQuery({ ...runsQuery(topicId), select: (runs) => runs.find((run) => run.id === runId) ?? null });
-
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
-  const extractionLink = routerLink(`/topics/${topicId}/topic-review/schema`);
-  const reviewLink = routerLink(`/topics/${topicId}/topic-review`);
+  const pages = pagesOf(topicId);
+  const extractionLink = routerLink(pages.extraction);
+  const reviewLink = routerLink(pages.review);
   const { summary } = extraction;
   const link = (value: string) => (
     <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
@@ -39,7 +38,7 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
         <a href={extractionLink.href} {...extractionLink.linkProps} className="text-sm font-semibold underline">
           {run.name}
         </a>
-        <span className="text-xs text-muted-foreground">{[run.recorded && fullDate(run.recorded), engine].filter(Boolean).join(" · ")}</span>
+        <span className="text-xs text-muted-foreground">{[run.recorded && longDate(new Date(run.recorded)), engine].filter(Boolean).join(" · ")}</span>
       </div>
       <DescriptionList
         items={[
@@ -59,7 +58,7 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
           }
           value={judged}
           max={total}
-          valueText={`${count(judged)} of ${count(total)} review ${total === 1 ? "item" : "items"} judged`}
+          valueText={`${count(judged)} of ${count(total)} review ${plural(total, "item", "items")} judged`}
         />
       )}
     </div>
@@ -68,23 +67,19 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
 
 /** The topic's latest run, how far its review has come, and the way to the Workbench. */
 const LatestRun = ({ topicId }: { topicId: string }) => {
-  const workbench = useRouterLink()(`/topics/${topicId}/topic-workbench`);
+  const workbench = useRouterLink()(pagesOf(topicId).workbench);
   const extraction = useExtraction(topicId);
-  const latest = useReadRun(topicId, extraction.runId);
-  const run = latest.data;
+  const run = extraction.run;
   const body = () => {
-    if (latest.isError || extraction.isError)
+    if (extraction.isError)
       return (
         <ErrorState
-          onRetry={() => {
-            void latest.refetch();
-            void extraction.refetch();
-          }}
+          onRetry={() => void extraction.refetch()}
         >
           Could not load the latest run.
         </ErrorState>
       );
-    if (latest.isPending) return <LoadingState label="Loading the latest run" />;
+    if (run === undefined) return <LoadingState label="Loading the latest run" />;
     if (!run) return <EmptyState>No run yet. A run appears here once the topic&apos;s papers are extracted.</EmptyState>;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
   };
@@ -105,7 +100,7 @@ const LatestRun = ({ topicId }: { topicId: string }) => {
 
 /** Each member with their join date and latest act, and the people asking to join. */
 const Members = ({ topicId }: { topicId: string }) => {
-  const contributors = useRouterLink()(`/topics/${topicId}/topic-contributors`);
+  const contributors = useRouterLink()(pagesOf(topicId).contributors);
   const self = useSelf().data?.id;
   const members = useTopicMembers(topicId);
   const [papers, props, votes] = useQueries({ queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId)] });
@@ -153,8 +148,8 @@ const Members = ({ topicId }: { topicId: string }) => {
                 {row.id === self && <span className="ml-2 text-xs font-semibold text-muted-foreground">You</span>}
               </span>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {row.joined && `joined ${fullDate(row.joined)} · `}
-                {row.lastActed ? `last acted ${fullDate(row.lastActed)}` : "no acts yet"}
+                {row.joined && `joined ${longDate(new Date(row.joined))} · `}
+                {row.lastActed ? `last acted ${longDate(new Date(row.lastActed))}` : "no acts yet"}
               </span>
             </li>
           ))}
@@ -175,7 +170,7 @@ const Members = ({ topicId }: { topicId: string }) => {
               {asking.map((ask) => (
                 <li key={ask.userId} className="flex flex-wrap items-baseline justify-between gap-x-4">
                   <span>{nameOf(ask.userId)}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{count(ask.for)} for</span>
+                  <span className="text-xs tabular-nums text-muted-foreground">{counted(ask.for, "member", "members")} for</span>
                 </li>
               ))}
             </ul>
@@ -189,7 +184,7 @@ const Members = ({ topicId }: { topicId: string }) => {
     <Card
       title="Members"
       level={2}
-      meta={members.members && `${count(members.members.length)} ${members.members.length === 1 ? "member" : "members"}`}
+      meta={members.members && counted(members.members.length, "member", "members")}
       actions={
         <Button variant="text" {...to}>
           Contributors

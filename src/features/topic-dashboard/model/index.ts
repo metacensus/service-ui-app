@@ -12,6 +12,8 @@ import {
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
+import { timeOf } from "./since";
+import { counted } from "./text";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
@@ -40,35 +42,34 @@ export function voteMeters(votes: readonly VoteSigned[]) {
           label,
           value,
           max: standing.length,
-          valueText: `${value} of ${standing.length} ${standing.length === 1 ? "vote" : "votes"}`,
+          valueText: `${value} of ${counted(standing.length, "vote", "votes")}`,
           tone,
         } satisfies ComponentProps<typeof Meter>;
       });
 }
 
+const recordedAt = (run: Run) => (Number.isNaN(timeOf(run.recorded)) ? -Infinity : timeOf(run.recorded));
+
+/** The topic's latest run: the one most recently `recorded`, the first listed of a tie; null with none. */
+export const latestRun = (runs: readonly Run[]): Run | null =>
+  runs.reduce<Run | null>((latest, run) => (latest === null || recordedAt(run) > recordedAt(latest) ? run : latest), null);
+
 /** Items judged of the items a count covers. */
 export type Progress = { judged: number; total: number };
 
-export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
+export type PaperProgress = { paperId: string; overall: Progress };
 
 /** What the dashboard shows of the topic's latest run. */
 export type ExtractionSummary = {
   extracted: number;
   failed: number;
   rows: number;
+  /** Every selected item, the run-wide set's included. */
   overall: Progress;
-  /** Progress per item kind, as the engine names them, over every selected item, the run-wide set's included. */
-  byKind: Readonly<Record<string, Progress>>;
-  /** The kinds in `byKind`, sorted. */
-  kinds: string[];
   /** The extracted papers, in the run's order. */
   papers: PaperProgress[];
-  /** Papers whose selected items are all judged; one with none selected has nothing to review. */
-  papersJudged: number;
   /** The run-wide set's selected items: those spanning papers, such as rules and vocabulary entries. */
   runWide: Progress;
-  /** Mandatory items judged of all of them, selected or not; a total of 0 means no item is mandatory. */
-  mandatory: Progress;
 };
 
 const count = (progress: Progress, judged: boolean): Progress => ({
@@ -79,8 +80,8 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 const none: Progress = { judged: 0, total: 0 };
 
 /**
- * The run's extraction progress. Apart from `mandatory`, the items counted are each review set's selected items, the
- * run-wide set's included (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
+ * The run's extraction progress: the items counted are each review set's selected items, the run-wide set's included
+ * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
  */
 export function extractionSummary(
   run: Run,
@@ -89,44 +90,33 @@ export function extractionSummary(
   judgments: readonly Judgment[]
 ): ExtractionSummary {
   const judgedKeys = new Set(judgments.map((judgment) => judgment.itemKey));
-  const perPaper = new Map<string, { overall: Progress; byKind: Record<string, Progress> }>();
-  const byKind: Record<string, Progress> = {};
+  const perPaper = new Map<string, Progress>();
   let overall = none;
   let runWide = none;
-  let mandatory = none;
 
   for (const set of reviewSets) {
     for (const item of set.reviewItems) {
       const judged = judgedKeys.has(item.key);
-      if (item.mandatory) mandatory = count(mandatory, judged);
       if (!item.selected) continue;
       overall = count(overall, judged);
-      byKind[item.kind] = count(byKind[item.kind] ?? none, judged);
       if (set.paperId === "") {
         runWide = count(runWide, judged);
         continue;
       }
-      const paper = perPaper.get(set.paperId) ?? { overall: none, byKind: {} };
-      paper.overall = count(paper.overall, judged);
-      paper.byKind[item.kind] = count(paper.byKind[item.kind] ?? none, judged);
-      perPaper.set(set.paperId, paper);
+      perPaper.set(set.paperId, count(perPaper.get(set.paperId) ?? none, judged));
     }
   }
 
   const papers = run.papers
     .filter((paper) => paper.outcome === RunPaper_Outcome.Extracted)
-    .map(({ paperId }) => ({ paperId, ...(perPaper.get(paperId) ?? { overall: none, byKind: {} }) }));
+    .map(({ paperId }) => ({ paperId, overall: perPaper.get(paperId) ?? none }));
 
   return {
     extracted: papers.length,
     failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
     rows: results.reduce((sum, result) => sum + result.rows, 0),
     overall,
-    byKind,
-    kinds: Object.keys(byKind).sort(),
     papers,
-    papersJudged: papers.filter(({ overall }) => overall.judged === overall.total).length,
     runWide,
-    mandatory,
   };
 }

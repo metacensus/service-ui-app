@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { extractionSummary, questionOf, voteMeters, type ExtractionSummary } from "./index";
+import { extractionSummary, latestRun, questionOf, voteMeters, type ExtractionSummary } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
@@ -108,39 +108,35 @@ describe("extractionSummary", () => {
     expect([summary.extracted, summary.failed, summary.rows]).toEqual([2, 1, 7]);
   });
 
-  it("counts selected items judged, overall, per paper and per kind, the run-wide set included", () => {
+  it("counts selected items judged, overall and per paper, the run-wide set included", () => {
     const summary = extractionSummary(run, results, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
     expect(summary.overall).toEqual({ judged: 2, total: 4 });
     expect(summary.runWide).toEqual({ judged: 1, total: 1 });
-    expect(summary.kinds).toEqual(["alpha", "beta", "wide"]);
-    expect(summary.byKind).toEqual({
-      alpha: { judged: 1, total: 2 },
-      beta: { judged: 0, total: 1 },
-      wide: { judged: 1, total: 1 },
-    });
     expect(summary.papers).toEqual([
-      { paperId: "p1", overall: { judged: 1, total: 2 }, byKind: { alpha: { judged: 1, total: 1 }, beta: { judged: 0, total: 1 } } },
-      { paperId: "p2", overall: { judged: 0, total: 1 }, byKind: { alpha: { judged: 0, total: 1 } } },
+      { paperId: "p1", overall: { judged: 1, total: 2 } },
+      { paperId: "p2", overall: { judged: 0, total: 1 } },
     ]);
-    expect(summary.papersJudged).toBe(0);
   });
 
-  it("counts a paper judged once all its selected items are", () => {
-    const summary = extractionSummary(run, results, sets, [judgment("c")]);
-    expect(summary.papersJudged).toBe(1);
-  });
-
-  it("counts an extracted paper with no selected items as judged", () => {
+  it("gives an extracted paper with no selected items a progress of nothing", () => {
     const summary = extractionSummary(run, results, [set("p1", [item("a", "alpha", { selected: false })])], []);
-    expect(summary.papersJudged).toBe(2);
+    expect(summary.papers).toEqual([
+      { paperId: "p1", overall: { judged: 0, total: 0 } },
+      { paperId: "p2", overall: { judged: 0, total: 0 } },
+    ]);
+  });
+});
+
+describe("latestRun", () => {
+  const recorded = (id: string, at: string | undefined) => ({ id, recorded: at }) as unknown as Run;
+
+  it("is the run most recently recorded, the first listed of a tie, and null with none", () => {
+    expect(latestRun([recorded("old", "2026-01-01T00:00:00Z"), recorded("new", "2026-03-01T00:00:00Z"), recorded("mid", "2026-02-01T00:00:00Z")])?.id).toBe("new");
+    expect(latestRun([recorded("first", "2026-01-01T00:00:00Z"), recorded("second", "2026-01-01T00:00:00Z")])?.id).toBe("first");
+    expect(latestRun([])).toBeNull();
   });
 
-  it("counts mandatory items judged of all of them, selected or not", () => {
-    expect(extractionSummary(run, results, sets, [judgment("b")]).mandatory).toEqual({ judged: 1, total: 3 });
-    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).mandatory).toEqual({ judged: 3, total: 3 });
-  });
-
-  it("counts no mandatory item as a total of 0", () => {
-    expect(extractionSummary(run, results, [set("p1", [item("a", "alpha")])], [judgment("a")]).mandatory).toEqual({ judged: 0, total: 0 });
+  it("passes over a run with no timestamp", () => {
+    expect(latestRun([recorded("undated", undefined), recorded("dated", "2026-01-01T00:00:00Z")])?.id).toBe("dated");
   });
 });

@@ -10,6 +10,7 @@ import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, Drawer, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { pagesOf } from "../model/pages";
 import { pipeline, type Pipeline as PipelineData, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
 import { useMember } from "./useMember";
@@ -43,13 +44,13 @@ const PipelineRow = ({ row, total }: { row: Row; total: number }) => {
               title={segment.title}
               aria-label={segment.title}
               style={{ width: `${(segment.count / total) * 100}%` }}
-              className={`${TONES[segment.tone]} h-full border-r border-background last:border-r-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2`}
+              className={`${TONES[segment.tone]} h-full min-w-6 border-r border-background last:border-r-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2`}
             />
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground" aria-hidden="true">
-        {row.segments.length > 0 ? row.segments.map((segment) => `${segment.count} ${segment.state}`).join(" · ") : "none"}
+      <p className="text-xs text-muted-foreground" aria-hidden={row.segments.length > 0 ? true : undefined}>
+        {row.segments.length > 0 ? row.segments.map((segment) => segment.text).join(" · ") : row.empty}
       </p>
     </li>
   );
@@ -92,7 +93,7 @@ export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }:
       </Button>
     </>
   );
-  const proposing = routerLink(`/topics/${topicId}/topic-papers`);
+  const proposing = routerLink(pagesOf(topicId).papers);
   return (
     <Card title="Papers" level={2} actions={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
       {state.kind === "loading" ? (

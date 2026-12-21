@@ -14,6 +14,9 @@ export const isNewer = (timestamp: string | undefined, since: Since) => timeOf(t
 /** A day and month, in UTC so that every reader of a record sees the same date. */
 export const shortDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** A day, month and year, in UTC so that every reader of a record sees the same date. */
+export const longDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+
 /**
  * When the reader last acted in the topic: their latest standing vote's `recorded`, else when they joined. A reader who
  * is not a member, or has no id yet, reads the last 7 days.

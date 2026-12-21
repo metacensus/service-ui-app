@@ -1,7 +1,10 @@
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
+import { latestRun } from "./index";
+import { pagesOf } from "./pages";
 import { isNewer, timeOf, type Since } from "./since";
 import { tally, type Majority } from "./tally";
+import { plural } from "./text";
 
 /** Everything the pipeline reads, each as the API served it. */
 export type PipelineRecords = {
@@ -17,9 +20,11 @@ export type PipelineRecords = {
 export type Segment = {
   key: string;
   count: number;
-  /** The state: "for", "against", "no majority yet", "extracted"; the unit comes after the count. */
+  /** The state: "for", "against", "no majority yet", "extracted". */
   state: string;
-  /** What the segment says on hover and to assistive technology: the row, the state, the count and its unit. */
+  /** What the segment says beside its row: the count, its unit and the state. */
+  text: string;
+  /** What the segment says on hover and to assistive technology: the row, then `text`. */
   title: string;
   /** How the segment is drawn. */
   tone: "positive" | "problem" | "neutral" | "progress";
@@ -31,6 +36,8 @@ export type Row = {
   name: string;
   /** What the row says beyond its segments, such as which run it reads. */
   note?: string;
+  /** What the row says when it has no segments. */
+  empty: string;
   segments: Segment[];
 };
 
@@ -47,7 +54,7 @@ export type Pipeline = {
 
 const NEWEST = 6;
 
-const unit = (n: number) => (n === 1 ? "paper" : "papers");
+const unit = (n: number) => plural(n, "paper", "papers");
 
 const byRecorded = <T extends { recorded?: string }>(a: T, b: T) => (timeOf(b.recorded) || 0) - (timeOf(a.recorded) || 0);
 
@@ -75,13 +82,14 @@ const MAJORITY: Record<Majority, { state: string; tone: Segment["tone"] }> = {
  * made, a tally and not a decision; the run row splits the latest run's papers by outcome.
  */
 export function pipeline(topicId: string, records: PipelineRecords, since: Since): Pipeline {
-  const base = `/topics/${topicId}`;
-  const papersPage = `${base}/topic-papers`;
+  const pages = pagesOf(topicId);
+  const papersPage = pages.papers;
   const ids = new Set(records.papers.map((paper) => paper.id));
   const segment = (row: string, key: string, count: number, state: string, tone: Segment["tone"], to: string): Segment => ({
     key,
     count,
     state,
+    text: `${count} ${unit(count)} ${state}`,
     title: `${row}: ${count} ${unit(count)}, ${state}`,
     tone,
     to,
@@ -93,19 +101,20 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     return {
       key,
       name,
+      empty: "no papers",
       segments: (Object.keys(MAJORITY) as Majority[])
         .filter((majority) => counts[majority] > 0)
         .map((majority) => segment(name, majority, counts[majority], MAJORITY[majority].state, MAJORITY[majority].tone, papersPage)),
     };
   };
 
-  const latestRun = [...records.runs].sort(byRecorded)[0];
+  const latest = latestRun(records.runs);
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
-      (latestRun?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
+      (latest?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
     const extracted = count(RunPaper_Outcome.Extracted);
     const failed = count(RunPaper_Outcome.Failed);
-    const to = `${base}/topic-review/results`;
+    const to = pages.extraction;
     return [
       ...(extracted > 0 ? [segment(name, "extracted", extracted, "extracted", "positive", to)] : []),
       ...(failed > 0 ? [segment(name, "failed", failed, "failed", "problem", to)] : []),
@@ -118,11 +127,12 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     {
       key: "topic",
       name: "In the topic",
+      empty: "no papers",
       segments: records.papers.length > 0 ? [segment("In the topic", "all", records.papers.length, "in the topic", "progress", papersPage)] : [],
     },
     screen,
     eligible,
-    { key: "run", name: "Read by the latest run", note: latestRun?.name, segments: outcomes("Read by the latest run") },
+    { key: "run", name: "Read by the latest run", note: latest?.name, empty: "no papers read", segments: outcomes("Read by the latest run") },
   ];
 
   const newest = [...records.papers]

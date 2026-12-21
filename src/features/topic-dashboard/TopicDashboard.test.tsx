@@ -43,6 +43,7 @@ vi.mock("./data/reads", async () => {
   return {
     // A run with one extracted paper, three of its four selected items unjudged.
     useExtraction: () => ({
+      run: null,
       runId: "r1",
       hasRun: true,
       summary: {
@@ -50,12 +51,8 @@ vi.mock("./data/reads", async () => {
         failed: 0,
         rows: 0,
         overall: { judged: 1, total: 4 },
-        byKind: { alpha: { judged: 1, total: 4 } },
-        kinds: ["alpha"],
-        papers: [{ paperId: "p2", overall: { judged: 1, total: 4 }, byKind: { alpha: { judged: 1, total: 4 } } }],
-        papersJudged: 0,
+        papers: [{ paperId: "p2", overall: { judged: 1, total: 4 } }],
         runWide: { judged: 0, total: 0 },
-        mandatory: { judged: 0, total: 0 },
       },
       isPending: false,
       isError: false,

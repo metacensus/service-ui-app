@@ -1,5 +1,6 @@
 import { Prop_Type } from "@metacensus/library-api";
 import { PROP_KINDS, type TopicRecords } from "./counts";
+import { pagesOf, type Pages } from "./pages";
 import { timeOf } from "./since";
 import { standingVotes } from "./tally";
 
@@ -43,9 +44,9 @@ export type ActivityEvent = {
 };
 
 /** The page holding a kind of proposition; none for one whose page is the dashboard itself. */
-const pageOfProp = (type: Prop_Type | undefined, base: string) => {
-  const page = type && type !== Prop_Type.Unspecified ? PROP_KINDS[type].page : "topic-consensus-statements";
-  return page ? `${base}/${page}` : undefined;
+const pageOfProp = (type: Prop_Type | undefined, pages: Pages) => {
+  const page = type && type !== Prop_Type.Unspecified ? PROP_KINDS[type].page : "statements";
+  return page ? pages[page] : undefined;
 };
 
 /**
@@ -54,7 +55,7 @@ const pageOfProp = (type: Prop_Type | undefined, base: string) => {
  * no place in time and is left out.
  */
 export function activityEvents(topicId: string, records: TopicRecords): ActivityEvent[] {
-  const base = `/topics/${topicId}`;
+  const pages = pagesOf(topicId);
   const events: ActivityEvent[] = [];
   const add = (event: Omit<ActivityEvent, "at" | "count" | "people"> & { time: number; count?: number; people?: number }) => {
     if (Number.isNaN(event.time)) return;
@@ -63,12 +64,12 @@ export function activityEvents(topicId: string, records: TopicRecords): Activity
   };
 
   for (const paper of records.papers)
-    add({ key: `paper-${paper.id}`, kind: "paper", time: timeOf(paper.recorded), actorId: paper.authorId, to: `${base}/topic-papers`, paperId: paper.id });
+    add({ key: `paper-${paper.id}`, kind: "paper", time: timeOf(paper.recorded), actorId: paper.authorId, to: pages.papers, paperId: paper.id });
 
   for (const prop of records.props) {
     const type = prop.content?.type;
     if (prop.removal || !type || type === Prop_Type.Unspecified) continue;
-    add({ key: `prop-${prop.id}`, kind: "proposition", time: timeOf(prop.recorded), actorId: prop.authorId, to: pageOfProp(type, base), propType: type });
+    add({ key: `prop-${prop.id}`, kind: "proposition", time: timeOf(prop.recorded), actorId: prop.authorId, to: pageOfProp(type, pages), propType: type });
   }
 
   const typeOf = new Map(records.props.map((prop) => [prop.id, prop.content?.type]));
@@ -91,14 +92,14 @@ export function activityEvents(topicId: string, records: TopicRecords): Activity
       actorId: held.actorId,
       count: held.count,
       people: held.voters.size,
-      to: pageOfProp(held.propId ? typeOf.get(held.propId) : undefined, base),
+      to: pageOfProp(held.propId ? typeOf.get(held.propId) : undefined, pages),
     });
 
   for (const run of records.runs)
-    add({ key: `run-${run.id}`, kind: "run", time: timeOf(run.recorded), actorId: run.userId, to: `${base}/topic-review/schema` });
+    add({ key: `run-${run.id}`, kind: "run", time: timeOf(run.recorded), actorId: run.userId, to: pages.extraction });
 
   for (const member of records.members)
-    add({ key: `member-${member.id}`, kind: "member", time: timeOf(member.joined), actorId: member.id, to: `${base}/topic-contributors` });
+    add({ key: `member-${member.id}`, kind: "member", time: timeOf(member.joined), actorId: member.id, to: pages.contributors });
 
   return events.sort((a, b) => b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key));
 }

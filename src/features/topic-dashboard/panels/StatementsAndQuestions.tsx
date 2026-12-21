@@ -4,13 +4,13 @@ import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { pagesOf } from "../model/pages";
+import { counted } from "../model/text";
 import { questionRows, statementRows, type QuestionRow, type StatementRow } from "../model/statements";
 import { useMember } from "./useMember";
 
 /** How many of each the panel lists before the page that holds them all. */
 const LIMIT = 5;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The positions a statement's members are in, each with the ink its share of the bar is drawn in. */
 const SEGMENTS = [
@@ -24,7 +24,7 @@ const SEGMENTS = [
 const VoteBar = ({ row }: { row: StatementRow }) => (
   <div
     role="img"
-    aria-label={`${SEGMENTS.map(({ key, label }) => `${row[key]} ${label}`).join(", ")}, of ${plural(row.members, "member", "members")}`}
+    aria-label={`${SEGMENTS.map(({ key, label }) => `${row[key]} ${label}`).join(", ")}, of ${counted(row.members, "member", "members")}`}
     className="flex h-2 w-full gap-px overflow-hidden rounded-full border border-border bg-[var(--mc-ground)]"
   >
     {SEGMENTS.filter(({ key }) => row[key] > 0).map(({ key, ink }) => (
@@ -34,7 +34,7 @@ const VoteBar = ({ row }: { row: StatementRow }) => (
 );
 
 const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => {
-  const page = useRouterLink()(`/topics/${topicId}/topic-consensus-statements`);
+  const page = useRouterLink()(pagesOf(topicId).statements);
   const { statement } = row;
   return (
     <li className="flex flex-col gap-1.5">
@@ -54,7 +54,7 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
         ) : (
           <>
             <b className="font-semibold">
-              {row.for} of {plural(row.members, "member", "members")} for
+              {row.for} of {counted(row.members, "member", "members")} for
             </b>
             {` · ${row.against} against · ${row.abstain} abstained · ${row.notVoted} not voted`}
           </>
@@ -65,7 +65,7 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
 };
 
 const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow; people: readonly TopicMember[] }) => {
-  const page = useRouterLink()(`/topics/${topicId}/topic-analysis/questions/${row.id}`);
+  const page = useRouterLink()(pagesOf(topicId).question(row.id));
   const name = (userId: string) => {
     const person = people.find((member) => member.id === userId);
     return person ? memberName(person) : userId;
@@ -79,10 +79,10 @@ const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow;
       <p className="text-xs text-muted-foreground">
         {[
           row.category,
-          plural(row.papers, "paper", "papers"),
+          counted(row.papers, "paper", "papers"),
           row.holders.length === 0
             ? "Unclaimed"
-            : `Held by ${row.holders.map((holder) => name(holder.userId)).join(", ")} · ${submitted} of ${plural(row.holders.length, "holder", "holders")} submitted`,
+            : `Held by ${row.holders.map((holder) => name(holder.userId)).join(", ")} · ${submitted} of ${counted(row.holders.length, "holder", "holders")} submitted`,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -99,8 +99,8 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
   const members = useTopicMembers(topicId);
   const questions = useQuery(evidenceQuestionsQuery(topicId));
   const routerLink = useRouterLink();
-  const statementsPage = routerLink(`/topics/${topicId}/topic-consensus-statements`);
-  const analysisPage = routerLink(`/topics/${topicId}/topic-analysis`);
+  const statementsPage = routerLink(pagesOf(topicId).statements);
+  const analysisPage = routerLink(pagesOf(topicId).analysis);
 
   const statementReads = [props, votes, members];
   const retry = (reads: readonly { isError: boolean; refetch: () => unknown }[]) => () =>
@@ -118,7 +118,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
           statements &&
           statements.length > 0 && (
             <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
-              All {plural(statements.length, "statement", "statements")}
+              All {counted(statements.length, "statement", "statements")}
             </Button>
           )
         }
@@ -152,7 +152,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
           evidence &&
           evidence.length > 0 && (
             <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
-              All {plural(evidence.length, "evidence question", "evidence questions")}
+              All {counted(evidence.length, "evidence question", "evidence questions")}
             </Button>
           )
         }

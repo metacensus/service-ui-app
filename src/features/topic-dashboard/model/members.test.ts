@@ -1,7 +1,7 @@
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, Vote_Position, type Member, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { askingToJoin, fullDate, memberRows } from "./members";
+import { askingToJoin, memberRows } from "./members";
 
 const paper = (id: string, authorId: string, recorded: string) => ({ id, authorId, recorded }) as PaperRow;
 const prop = (id: string, authorId: string, type: Prop_Type, recorded: string, text: string, userId?: string, removal = false): PropSigned =>
@@ -80,20 +80,30 @@ describe.each([
     ]);
   });
 
-  it("counts a person who asks twice once, on their newest ask", () => {
+  it("lists a person who asks twice once, led by their newest ask, with the votes on both asks counted", () => {
     const asks = [
       prop("a1", "voter", Prop_Type.UserAdmit, "2025-07-01T00:00:00Z", "asks", "hopeful"),
       prop("a2", "voter", Prop_Type.UserAdmit, "2025-08-01T00:00:00Z", "asks again", "hopeful"),
     ];
-    const result = askingToJoin(asks, [vote("a1", "quiet", Vote_Position.For, "2025-07-02T00:00:00Z")], members);
+    const result = askingToJoin(
+      asks,
+      [
+        vote("a1", "quiet", Vote_Position.For, "2025-07-02T00:00:00Z"),
+        vote("a1", "voter", Vote_Position.For, "2025-07-02T00:00:00Z"),
+        vote("a2", "voter", Vote_Position.For, "2025-08-02T00:00:00Z"),
+        vote("a2", "author", Vote_Position.For, "2025-08-02T00:00:00Z"),
+        vote("a2", "quiet", Vote_Position.Against, "2025-08-03T00:00:00Z"),
+      ],
+      members
+    );
     expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ userId: "hopeful", for: 0 });
+    expect(result[0]).toMatchObject({ userId: "hopeful", for: 3 });
     expect(result[0]!.asked.id).toBe("a2");
   });
-});
 
-describe("fullDate", () => {
-  it("reads the date in UTC with its year", () => {
-    expect(fullDate("2025-12-31T23:30:00Z")).toBe("31 Dec 2025");
+  it("counts a member who voted for an ask once, and not one who joined after it", () => {
+    const asks = [prop("a1", "voter", Prop_Type.UserAdmit, "2025-05-01T00:00:00Z", "asks", "hopeful")];
+    const result = askingToJoin(asks, [vote("a1", "late", Vote_Position.For, "2025-07-02T00:00:00Z"), vote("a1", "quiet", Vote_Position.For, "2025-07-02T00:00:00Z")], members);
+    expect(result[0]).toMatchObject({ for: 1 });
   });
 });
