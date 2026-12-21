@@ -47,12 +47,12 @@ const fields: Record<string, Field> = {
       item("members", "1 member joined", "topic-contributors"),
     ],
     tiles: [
-      { name: "Papers", to: `${base}/topic-papers`, count: 3, unit: "papers", subline: "+2 since 10 Dec" },
-      { name: "Extraction", to: `${base}/topic-review/schema`, count: 1, unit: "run", subline: "+1 since 10 Dec" },
-      { name: "Analysis", to: `${base}/topic-analysis`, count: 1, unit: "evidence question", subline: "latest 5 Dec" },
-      { name: "Workbench", to: `${base}/topic-workbench`, count: null, unit: "", subline: "Open the workbench" },
-      { name: "Statements", to: `${base}/${statements}`, count: 2, unit: "statements", subline: "1 with no majority yet" },
-      { name: "Contributors", to: `${base}/topic-contributors`, count: 2, unit: "members", subline: "+1 since 10 Dec" },
+      { name: "Papers", to: `${base}/topic-papers`, count: 3, missing: [], unit: "papers", subline: "+2 since 10 Dec" },
+      { name: "Extraction", to: `${base}/topic-review/schema`, count: 1, missing: [], unit: "run", subline: "+1 since 10 Dec" },
+      { name: "Analysis", to: `${base}/topic-analysis`, count: 1, missing: [], unit: "evidence question", subline: "latest 5 Dec" },
+      { name: "Workbench", to: `${base}/topic-workbench`, count: null, missing: [], unit: "", subline: "Open the workbench" },
+      { name: "Statements", to: `${base}/${statements}`, count: 2, missing: [], unit: "statements", subline: "1 with no majority yet" },
+      { name: "Contributors", to: `${base}/topic-contributors`, count: 2, missing: [], unit: "members", subline: "+1 since 10 Dec" },
     ],
   },
   orbits: {
@@ -84,12 +84,12 @@ const fields: Record<string, Field> = {
       item("members", "3 members joined", "topic-contributors"),
     ],
     tiles: [
-      { name: "Papers", to: `${base}/topic-papers`, count: 1, unit: "paper", subline: "+1 since 10 Dec" },
-      { name: "Extraction", to: `${base}/topic-review/schema`, count: 3, unit: "runs", subline: "+3 since 10 Dec" },
-      { name: "Analysis", to: `${base}/topic-analysis`, count: 2, unit: "evidence questions", subline: "latest 6 Dec" },
-      { name: "Workbench", to: `${base}/topic-workbench`, count: null, unit: "", subline: "Open the workbench" },
-      { name: "Statements", to: `${base}/${statements}`, count: 4, unit: "statements", subline: "1 with no majority yet" },
-      { name: "Contributors", to: `${base}/topic-contributors`, count: 5, unit: "members", subline: "+3 since 10 Dec" },
+      { name: "Papers", to: `${base}/topic-papers`, count: 1, missing: [], unit: "paper", subline: "+1 since 10 Dec" },
+      { name: "Extraction", to: `${base}/topic-review/schema`, count: 3, missing: [], unit: "runs", subline: "+3 since 10 Dec" },
+      { name: "Analysis", to: `${base}/topic-analysis`, count: 2, missing: [], unit: "evidence questions", subline: "latest 6 Dec" },
+      { name: "Workbench", to: `${base}/topic-workbench`, count: null, missing: [], unit: "", subline: "Open the workbench" },
+      { name: "Statements", to: `${base}/${statements}`, count: 4, missing: [], unit: "statements", subline: "1 with no majority yet" },
+      { name: "Contributors", to: `${base}/topic-contributors`, count: 5, missing: [], unit: "members", subline: "+3 since 10 Dec" },
     ],
   },
 };
@@ -174,5 +174,26 @@ describe("a new topic", () => {
     expect(bandItems("t1", empty, since, undefined)).toEqual([]);
     const row = tiles("t1", empty, since);
     expect(row.filter((tile) => tile.count !== null).map((tile) => [tile.count, tile.subline])).toEqual(Array(5).fill([0, "none yet"]));
+  });
+});
+
+describe("the count row over reads that have not all arrived", () => {
+  const since = sinceOf("me", [], [], now);
+  const partial = tiles("t1", { papers: [], members: [] }, since);
+
+  it("leaves the count of a page whose read is missing out, and names the read", () => {
+    const byName = (name: string) => partial.find((tile) => tile.name === name)!;
+    expect(byName("Papers")).toMatchObject({ count: 0, missing: [] });
+    expect(byName("Extraction")).toMatchObject({ count: null, missing: ["runs"] });
+    expect(byName("Analysis")).toMatchObject({ count: null, missing: ["questions"] });
+    expect(byName("Statements")).toMatchObject({ count: null, missing: ["props", "votes"] });
+  });
+
+  it("counts without a since, and says only what its dates say", () => {
+    expect(tiles("t1", { papers: [{ recorded: "2026-01-01T00:00:00Z" } as never] }, null).find((tile) => tile.name === "Papers")).toMatchObject({ count: 1, subline: "latest 1 Jan" });
+  });
+
+  it("leaves out each band count whose read is missing", () => {
+    expect(bandItems("t1", { runs: [{ recorded: "2999-01-01T00:00:00Z" } as never] }, since, undefined).map((item) => item.key)).toEqual(["runs"]);
   });
 });

@@ -1,10 +1,10 @@
+import { selectRun } from "@/features/extraction";
 import { papersQuery, type PaperRow } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { latestRun } from "../model";
 import { failed, loaded, pending } from "../queryFixtures";
 import RunAndMembers from "./RunAndMembers";
 
@@ -22,23 +22,30 @@ vi.mock("@/features/members", async (importOriginal) => ({
 }));
 vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
 
-const summary = {
-  extracted: 5,
-  failed: 2,
-  rows: 1234,
-  overall: { judged: 3, total: 12 },
-  papers: [],
-  runWide: { judged: 0, total: 0 },
-};
-const extraction = (state: object = {}) => ({ runId: "r2", hasRun: true, summary, isPending: false, isError: false, refetch: async () => {}, ...state });
+const progress = { overall: { judged: 3, total: 12 }, papers: [], runWide: { judged: 0, total: 0 } };
+const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isError: false, refetch: async () => {}, ...state });
+const extraction = (state: object = {}) => ({
+  run: null,
+  read: part(undefined),
+  rows: part(1234),
+  review: part(progress),
+  ...state,
+});
 const run = (id: string, name: string, recorded: string) =>
-  ({ id, name, recorded, topicId: "t1", engine: { name: "any-engine", version: "9.1" }, papers: [] }) as unknown as Run;
+  ({
+    id,
+    name,
+    recorded,
+    topicId: "t1",
+    engine: { name: "any-engine", version: "9.1" },
+    papers: [...Array(5).fill("Extracted"), ...Array(2).fill("Failed")].map((outcome, i) => ({ paperId: `p${i}`, outcome })),
+  }) as unknown as Run;
 const member = (id: string, name: string, joined: string) => ({ id, joined, user: { id, name } });
 
-const render = ({ runs = [] as Run[], members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
+const render = ({ runs = undefined as Run[] | undefined, members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
   const client = new QueryClient();
   // The panel reads the latest run from the extraction, as the shared pick gives it.
-  reads.extraction = { ...(reads.extraction as object), run: latestRun(runs) };
+  reads.extraction = { ...(reads.extraction as object), ...(runs && { run: selectRun(runs) }) };
   client.setQueryData(papersQuery("t1").queryKey, papers);
   client.setQueryData(propsQuery("t1").queryKey, props);
   client.setQueryData(topicVotesQuery("t1").queryKey, votes);
@@ -122,23 +129,57 @@ describe.each([
 });
 
 describe("the run and members panel's states", () => {
+  const runs = [run("r1", "pass-1", "2026-01-01T00:00:00Z")];
+
   it("says no review item is selected rather than drawing an empty meter", () => {
-    reads.extraction = extraction({ runId: "r1", summary: { ...summary, overall: { judged: 0, total: 0 } } });
-    const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
+    reads.extraction = extraction({ review: part({ ...progress, overall: { judged: 0, total: 0 } }) });
+    const html = render({ runs });
     expect(html).toContain("No review items are selected in this run.");
     expect(html).not.toContain('role="meter"');
   });
 
-  it("loads the run while its reads are pending", () => {
-    reads.extraction = extraction({ runId: "r1", summary: null, isPending: true });
-    expect(render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] })).toContain("Loading the latest run");
-  });
-
-  it("offers a retry when the run's reads fail", () => {
-    reads.extraction = extraction({ runId: "r1", summary: null, isError: true });
-    const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
+  it("loads the run while it is pending, and offers a retry when its read fails", () => {
+    reads.extraction = extraction({ run: undefined, read: part(undefined, { isPending: true }) });
+    expect(render({})).toContain("Loading the latest run");
+    reads.extraction = extraction({ run: undefined, read: part(undefined, { isError: true }) });
+    const html = render({});
     expect(html).toContain("Could not load the latest run.");
     expect(html).toContain("Try again");
+  });
+
+  it("draws the run and what its own reads gave when the result rows fail, and says so in their place", () => {
+    reads.extraction = extraction({ rows: part(undefined, { isError: true }) });
+    const html = render({ runs });
+    expect(html).toContain("pass-1");
+    expect(html).toContain("3 of 12 review items judged");
+    expect(html).toContain("Could not load the rows.");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("Could not load the latest run.");
+  });
+
+  it("draws the run and its rows when the review fails, and offers a retry for the review", () => {
+    reads.extraction = extraction({ review: part(undefined, { isError: true }) });
+    const html = render({ runs });
+    expect(html).toContain("Result rows");
+    expect(html).toContain("1,234");
+    expect(html).toContain("Could not load how far the review has come.");
+    expect(html).toContain("Try again");
+  });
+
+  it("lists the members by when they joined and notes that last acts and asks are on their way", () => {
+    const client = new QueryClient();
+    client.setQueryData(papersQuery("t1").queryKey, [{ id: "p1", authorId: "ben", recorded: "2026-03-01T00:00:00Z" } as PaperRow]);
+    const people = [member("ada", "Ada Late", "2025-12-01T00:00:00Z"), member("ben", "Ben Early", "2025-11-01T00:00:00Z")];
+    reads.members = { ...loaded(people), members: people };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <RunAndMembers topicId="t1" />
+      </QueryClientProvider>
+    );
+    expect(html.indexOf("Ben Early")).toBeLessThan(html.indexOf("Ada Late"));
+    expect(html).not.toMatch(/last acted \d/);
+    expect(html).toContain("Loading when members last acted");
+    expect(html).toContain("Loading who is asking to join");
   });
 
   it("loads the members while the member list is pending", () => {

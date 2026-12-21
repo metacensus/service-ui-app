@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { extractionSummary, latestRun, questionOf, voteMeters, type ExtractionSummary } from "./index";
+import { questionOf, resultRows, reviewProgress, runOutcomes, voteMeters } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
@@ -67,7 +67,7 @@ describe("voteMeters", () => {
   });
 });
 
-describe("extractionSummary", () => {
+describe("the run's extraction", () => {
   const runPaper = (paperId: string, outcome: RunPaper_Outcome): RunPaper => ({
     paperId,
     publicationFileId: "",
@@ -104,12 +104,12 @@ describe("extractionSummary", () => {
   ];
 
   it("counts papers by outcome and sums the result rows", () => {
-    const summary = extractionSummary(run, results, [], []);
-    expect([summary.extracted, summary.failed, summary.rows]).toEqual([2, 1, 7]);
+    expect(runOutcomes(run)).toEqual({ extracted: 2, failed: 1 });
+    expect(resultRows(results)).toBe(7);
   });
 
   it("counts selected items judged, overall and per paper, the run-wide set included", () => {
-    const summary = extractionSummary(run, results, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
+    const summary = reviewProgress(run, sets, [judgment("a"), judgment("w", "u2"), judgment("d")]);
     expect(summary.overall).toEqual({ judged: 2, total: 4 });
     expect(summary.runWide).toEqual({ judged: 1, total: 1 });
     expect(summary.papers).toEqual([
@@ -119,24 +119,10 @@ describe("extractionSummary", () => {
   });
 
   it("gives an extracted paper with no selected items a progress of nothing", () => {
-    const summary = extractionSummary(run, results, [set("p1", [item("a", "alpha", { selected: false })])], []);
+    const summary = reviewProgress(run, [set("p1", [item("a", "alpha", { selected: false })])], []);
     expect(summary.papers).toEqual([
       { paperId: "p1", overall: { judged: 0, total: 0 } },
       { paperId: "p2", overall: { judged: 0, total: 0 } },
     ]);
-  });
-});
-
-describe("latestRun", () => {
-  const recorded = (id: string, at: string | undefined) => ({ id, recorded: at }) as unknown as Run;
-
-  it("is the run most recently recorded, the first listed of a tie, and null with none", () => {
-    expect(latestRun([recorded("old", "2026-01-01T00:00:00Z"), recorded("new", "2026-03-01T00:00:00Z"), recorded("mid", "2026-02-01T00:00:00Z")])?.id).toBe("new");
-    expect(latestRun([recorded("first", "2026-01-01T00:00:00Z"), recorded("second", "2026-01-01T00:00:00Z")])?.id).toBe("first");
-    expect(latestRun([])).toBeNull();
-  });
-
-  it("passes over a run with no timestamp", () => {
-    expect(latestRun([recorded("undated", undefined), recorded("dated", "2026-01-01T00:00:00Z")])?.id).toBe("dated");
   });
 });

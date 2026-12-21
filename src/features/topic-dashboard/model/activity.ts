@@ -1,5 +1,5 @@
 import { Prop_Type } from "@metacensus/library-api";
-import { PROP_KINDS, type TopicRecords } from "./counts";
+import { PROP_KINDS, type Loaded } from "./counts";
 import { pagesOf, type Pages } from "./pages";
 import { timeOf } from "./since";
 import { standingVotes } from "./tally";
@@ -50,11 +50,11 @@ const pageOfProp = (type: Prop_Type | undefined, pages: Pages) => {
 };
 
 /**
- * Every dated thing the dashboard reads, newest first: a paper added, a standing proposition made, a run recorded, a
- * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest voter. A record with no timestamp has
- * no place in time and is left out.
+ * Every dated thing the dashboard has read, newest first: a paper added, a standing proposition made, a run recorded, a
+ * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest
+ * voter. A record with no timestamp, or of a kind whose read has not arrived, is left out.
  */
-export function activityEvents(topicId: string, records: TopicRecords): ActivityEvent[] {
+export function activityEvents(topicId: string, records: Loaded): ActivityEvent[] {
   const pages = pagesOf(topicId);
   const events: ActivityEvent[] = [];
   const add = (event: Omit<ActivityEvent, "at" | "count" | "people"> & { time: number; count?: number; people?: number }) => {
@@ -63,18 +63,18 @@ export function activityEvents(topicId: string, records: TopicRecords): Activity
     events.push({ ...rest, at: new Date(time), count, people });
   };
 
-  for (const paper of records.papers)
+  for (const paper of records.papers ?? [])
     add({ key: `paper-${paper.id}`, kind: "paper", time: timeOf(paper.recorded), actorId: paper.authorId, to: pages.papers, paperId: paper.id });
 
-  for (const prop of records.props) {
+  for (const prop of records.props ?? []) {
     const type = prop.content?.type;
     if (prop.removal || !type || type === Prop_Type.Unspecified) continue;
     add({ key: `prop-${prop.id}`, kind: "proposition", time: timeOf(prop.recorded), actorId: prop.authorId, to: pageOfProp(type, pages), propType: type });
   }
 
-  const typeOf = new Map(records.props.map((prop) => [prop.id, prop.content?.type]));
+  const typeOf = new Map((records.props ?? []).map((prop) => [prop.id, prop.content?.type]));
   const days = new Map<string, { time: number; actorId: string | undefined; propId: string | undefined; count: number; voters: Set<string | undefined> }>();
-  for (const vote of standingVotes(records.votes)) {
+  for (const vote of standingVotes(records.votes ?? [])) {
     const time = timeOf(vote.recorded);
     if (Number.isNaN(time)) continue;
     const day = new Date(time).toISOString().slice(0, 10);
@@ -95,10 +95,10 @@ export function activityEvents(topicId: string, records: TopicRecords): Activity
       to: pageOfProp(held.propId ? typeOf.get(held.propId) : undefined, pages),
     });
 
-  for (const run of records.runs)
+  for (const run of records.runs ?? [])
     add({ key: `run-${run.id}`, kind: "run", time: timeOf(run.recorded), actorId: run.userId, to: pages.extraction });
 
-  for (const member of records.members)
+  for (const member of records.members ?? [])
     add({ key: `member-${member.id}`, kind: "member", time: timeOf(member.joined), actorId: member.id, to: pages.contributors });
 
   return events.sort((a, b) => b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key));

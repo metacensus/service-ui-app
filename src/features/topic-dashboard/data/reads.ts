@@ -1,11 +1,19 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery, selectRun } from "@/features/extraction";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { extractionSummary, latestRun } from "../model";
+import { resultRows, reviewProgress } from "../model";
+import { retryFailed, type Read } from "./read";
 
-/** The topic's latest run through the Client: its papers' outcomes, result summaries, review sets and judgments. */
+/** One part of what the dashboard shows of the run, with the reads it waits on and nothing more. */
+export type Part<T> = Read & { data: T | undefined };
+
+/**
+ * The topic's latest run, and the parts shown of it: its papers' outcomes from the run itself, its result rows, and its
+ * review progress. Each part waits on, and fails with, only its own reads and the run's.
+ */
 export const useExtraction = (topicId: string) => {
-  const run = useQuery({ ...runsQuery(topicId), select: latestRun });
-  const runId = run.data?.id ?? "";
+  const runs = useQuery({ ...runsQuery(topicId), select: (all) => selectRun(all) });
+  const run = runs.data;
+  const runId = run?.id ?? "";
   const enabled = runId !== "";
   const [results, reviewSets, judgments] = useQueries({
     queries: [
@@ -14,23 +22,23 @@ export const useExtraction = (topicId: string) => {
       { ...judgmentsQuery(topicId, runId), enabled },
     ],
   });
-  const reads = [results, reviewSets, judgments];
-  const hasRun = run.isSuccess && run.data !== null;
-  const summary =
-    run.data && results.data && reviewSets.data && judgments.data
-      ? extractionSummary(run.data, results.data, reviewSets.data, judgments.data)
-      : null;
+  const part = <T,>(reads: readonly Read[], data: T | undefined): Part<T> => {
+    const all = [runs, ...reads];
+    return {
+      data,
+      // A topic with no run has nothing to wait on.
+      isPending: run !== null && all.some((read) => read.isPending),
+      isError: all.some((read) => read.isError),
+      refetch: retryFailed(all),
+    };
+  };
   return {
     /** The latest run: undefined until read, null for a topic with none. */
-    run: run.data,
-    runId: run.data?.id ?? null,
-    hasRun,
-    summary,
-    isPending: run.isPending || (enabled && reads.some((read) => read.isPending)),
-    isError: run.isError || reads.some((read) => read.isError),
-    refetch: async () => {
-      await Promise.all([run, ...(enabled ? reads : [])].map((read) => read.refetch()));
-    },
+    run,
+    /** The read of the runs, which every part waits on. */
+    read: runs,
+    rows: part([results], results.data && resultRows(results.data)),
+    review: part([reviewSets, judgments], run && reviewSets.data && judgments.data ? reviewProgress(run, reviewSets.data, judgments.data) : undefined),
   };
 };
 

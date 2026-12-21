@@ -6,10 +6,10 @@ import { sinceOf } from "./since";
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T00:00:00Z`;
 const paper = (id: string, day: number) => ({ id, recorded: at(day) }) as unknown as PaperRow;
-const proposal = (id: string, type: Prop_Type, paperId: string, day: number, removal = false): PipelineRecords["props"][number] =>
+const proposal = (id: string, type: Prop_Type, paperId: string, day: number, removal = false): NonNullable<PipelineRecords["props"]>[number] =>
   ({ id, recorded: at(day), removal: removal ? { recorded: at(day) } : undefined, content: { topicId: "t", type, description: "", subject: { paperId } } }) as never;
 const vote = (propId: string, userId: string, position: Vote_Position, day = 10) =>
-  ({ recorded: at(day), content: { topicId: "t", propId, userId, position } }) as PipelineRecords["votes"][number];
+  ({ recorded: at(day), content: { topicId: "t", propId, userId, position } }) as NonNullable<PipelineRecords["votes"]>[number];
 const run = (id: string, day: number, papers: [string, RunPaper_Outcome][]): Run =>
   ({ id, name: `run ${id}`, recorded: at(day), papers: papers.map(([paperId, outcome]) => ({ paperId, outcome })) }) as unknown as Run;
 const everyone = (...ids: string[]) => ids.map((id) => ({ id, joined: at(1) }));
@@ -94,7 +94,7 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
   const topic = topics[field]!();
   const { records } = topic;
   // The reader last voted on day 10.
-  const result = pipeline("t1", records, sinceOf(topic.reader, records.votes, records.members));
+  const result = pipeline("t1", records, sinceOf(topic.reader, records.votes!, records.members!));
   const row = (key: string) => result.rows.find((r) => r.key === key)!;
 
   it("shares one scale, the topic's paper count, across four rows", () => {
@@ -111,6 +111,14 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
   it("splits the newest run's papers of this topic by outcome", () => {
     expect(row("run").note).toBe(topic.note);
     expect(counts(row("run"))).toEqual(topic.run);
+  });
+
+  it("names the reads a row lacks and draws the rows that have theirs", () => {
+    const { votes: _votes, runs: _runs, ...partial } = records;
+    const lacking = pipeline("t1", partial, null);
+    expect(lacking.rows.map((r) => [r.key, r.missing])).toEqual([["topic", []], ["screen", ["votes"]], ["eligible", ["votes"]], ["run", ["runs"]]]);
+    expect(counts(lacking.rows.find((r) => r.key === "topic")!)).toEqual({ all: topic.total });
+    expect(lacking.newest.every((paper) => !paper.isNew)).toBe(true);
   });
 
   it("gives every segment its count, unit and state in its text, and the page holding its papers", () => {

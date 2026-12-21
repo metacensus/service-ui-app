@@ -1,7 +1,7 @@
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import type { ExtractionSummary } from "./index";
+import type { ReviewProgress } from "./index";
 import { openLines, type OpenRecords } from "./open";
 
 const prop = (id: string, type: Prop_Type, description: string, paperId?: string, removed = false): PropSigned => ({
@@ -17,11 +17,11 @@ const vote = (propId: string, removed = false): VoteSigned => ({
   ...(removed && { removal: { userId: "7", recorded: "2026-01-02" } }),
 });
 const paper = (id: string) => ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01" }) as PaperRow;
-const review = (perPaper: [string, number, number][], runWide: [number, number]): ExtractionSummary =>
+const review = (perPaper: [string, number, number][], runWide: [number, number]): ReviewProgress =>
   ({
     runWide: { judged: runWide[0], total: runWide[1] },
     papers: perPaper.map(([paperId, judged, total]) => ({ paperId, overall: { judged, total } })),
-  }) as unknown as ExtractionSummary;
+  }) as unknown as ReviewProgress;
 
 const empty: OpenRecords = { props: [], myVotes: [], papers: [], screening: [], review: null };
 const summary = (records: OpenRecords) => openLines("t1", records).map(({ key, count, unit, to }) => ({ key, count, unit, to }));
@@ -138,6 +138,25 @@ describe("openLines of other shapes", () => {
   it("reads a stated label for an entry whose record has no text", () => {
     const lines = openLines("t1", { ...empty, props: [prop("s1", Prop_Type.Statement, ""), prop("a1", Prop_Type.UserAdmit, "")] });
     expect(lines.flatMap((line) => line.entries.map((entry) => entry.label))).toEqual(["Statement with no text", "Proposal with no text"]);
+  });
+});
+
+describe("openLines over reads that have not all arrived", () => {
+  const topic = topics[Object.keys(topics)[0]!]!;
+  const keys = (records: Partial<typeof topic.records>) => openLines("t1", records).map((line) => line.key);
+
+  it("leaves out each line that needs a read it lacks, and no other", () => {
+    const { papers: _papers, ...withoutPapers } = topic.records;
+    expect(keys(topic.records)).toEqual(expect.arrayContaining(["unscreened", "statements"]));
+    expect(keys(withoutPapers)).not.toContain("unscreened");
+    expect(keys(withoutPapers)).not.toContain("screening");
+    expect(keys(withoutPapers)).toEqual(expect.arrayContaining(keys(topic.records).filter((key) => key !== "unscreened" && key !== "screening")));
+  });
+
+  it("reads a topic with no run as settled, and a run not yet read as not", () => {
+    expect(keys({ ...topic.records, review: null })).not.toContain("review");
+    const { review: _review, ...unread } = topic.records;
+    expect(keys(unread)).not.toContain("review");
   });
 });
 
