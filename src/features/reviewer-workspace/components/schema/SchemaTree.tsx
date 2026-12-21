@@ -4,7 +4,8 @@ import { Tooltip } from "@metacensus/library-ui";
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import { levelsOf, recordTreeOf, type RecordTree } from "../../model/schemaRecords";
-import { CARD_HEIGHT, CARD_WIDTH, TableCard } from "./TableCard";
+import { CARD_WIDTH } from "../../model/strip";
+import { CARD_HEIGHT, StripLegend, TableCard } from "./TableCard";
 import { TableDrawer } from "./TableDrawer";
 
 const ROW_GAP = 16;
@@ -123,6 +124,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
 
   return (
     <section aria-label="Tables" className={cn("mt-6 scroll-mt-24", drawerOpen && "pb-[45vh]")} ref={section} data-testid="schema-tree">
+      <StripLegend />
       <div className="overflow-x-auto pb-2">
         <div className="relative" style={{ width, height }}>
           <svg className="pointer-events-none absolute inset-0" height={height} width={width}>

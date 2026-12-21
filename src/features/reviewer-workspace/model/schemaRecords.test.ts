@@ -4,6 +4,7 @@ import type { FrameRead } from "../data/api-schema";
 import { describe, expect, it } from "vitest";
 
 import { levelsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
+import { tickWidthOf } from "./strip";
 import type { SchemaGroup } from "../types";
 
 const group = (name: string, depth: number): SchemaGroup => ({
@@ -68,6 +69,22 @@ describe("recordTreeOf", () => {
     expect(filled(["p1"]).tables.get("batch")!.columns.map((c) => [c.field, c.filled])).toEqual([["a", true], ["b", false]]);
     expect(filled([]).tables.get("batch")!.columns.map((c) => c.filled)).toEqual([false, false]);
     expect(filled(["p1"]).tables.get("site")!.columns).toEqual([]);
+  });
+
+  it("gives every table the one tick width the frame's largest table allows", () => {
+    const field = (name: string) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", missingReasons: [] });
+    const fields = (count: number) => Array.from({ length: count }, (_, i) => field(`f${i}`));
+    const entities = [{ name: "batch", parent: "", key: [], fields: fields(6) }, { name: "site", parent: "", key: [], fields: fields(60) }] as FrameRead["entities"];
+    const widths = [...recordTreeOf({ ...frameOf(groups), entities }, all).tables.values()].map((t) => t.tickWidth);
+    expect(new Set(widths).size).toBe(1);
+    expect(widths[0]).toBeCloseTo((174 - 59) / 60, 5);
+  });
+
+  it("draws a tick 3px wide where the largest table fits, and never under 1px", () => {
+    expect(tickWidthOf(20, 174)).toBe(3);
+    expect(tickWidthOf(0, 174)).toBe(3);
+    expect(tickWidthOf(60, 174)).toBeCloseTo(115 / 60, 5);
+    expect(tickWidthOf(500, 174)).toBe(1);
   });
 
   it("holds an empty tree for a frame with no entities", () => {

@@ -11,7 +11,7 @@ const frame = {
   groups: [],
   entities: [{ name: "sample", parent: "", key: ["id"], fields: [field("id"), field("label_printed"), field("label", "label_printed")] }],
 } as unknown as FrameRead;
-const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200, columns: [] };
+const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200, columns: [], tickWidth: 3 };
 
 describe("TableDrawer", () => {
   const html = renderToString(<TableDrawer frame={frame} paperIds={new Set()} table={table} onClose={() => {}} />);
