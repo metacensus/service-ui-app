@@ -6,35 +6,7 @@ export type Kind = "field" | "wording" | "value";
 /** What a rows grid's cell holds. */
 export type Mark = "read" | "printed" | "waiting" | "gap" | "number" | "text";
 
-/** The words a reader meets for each kind and mark. */
-export const KIND_LABEL: Record<Kind, string> = { field: "field", wording: "printed wording", value: "value" };
-export const MARK_LABEL: Record<Mark, string> = {
-  read: "read into a value",
-  printed: "printed, not read",
-  waiting: "waiting for a value",
-  gap: "gap with a reason",
-  number: "number",
-  text: "text",
-};
-
-/** Library-ui roles as Tailwind classes; `--mc-series-3` is the sticky note's ochre and only ever colours a glyph. */
-export const KIND_CLASS: Record<Kind, string> = {
-  field: "text-mc-ink",
-  wording: "text-mc-code",
-  value: "text-mc-ink-accent",
-};
-export const MARK_CLASS: Record<Mark, string> = {
-  read: "text-mc-ink-accent",
-  printed: "text-mc-code",
-  waiting: "text-mc-series-2",
-  gap: "text-mc-series-3",
-  number: "text-mc-ink",
-  text: "text-mc-ink",
-};
-/** A value's box, as a tag chip sits in a card. */
-export const VALUE_BOX_CLASS = "bg-mc-tint-purple-fill";
-
-/** The drawing grid is 16 with a 1.5 stroke, which library-ui's own icon base cannot be handed since the package does not export it; the markup and `label` semantics are the same. */
+/** Same markup as library-ui's icon, on a 16 grid. */
 function glyph(name: string, paths: ReactNode) {
   function Glyph({ label, className, ...props }: IconProps) {
     return (
@@ -69,7 +41,7 @@ const quote = (
 );
 
 /** A ruled table with one head cell filled in. */
-export const FieldIcon = glyph(
+const FieldIcon = glyph(
   "FieldIcon",
   <>
     <rect x="1.75" y="2.25" width="12.5" height="11.5" rx="1.5" />
@@ -81,9 +53,9 @@ export const FieldIcon = glyph(
   </>,
 );
 /** The printed opening quotation mark. */
-export const WordingIcon = glyph("WordingIcon", quote);
+const WordingIcon = glyph("WordingIcon", quote);
 /** A luggage tag: a label with a hole. */
-export const ValueIcon = glyph(
+const ValueIcon = glyph(
   "ValueIcon",
   <>
     <path d={TAG} />
@@ -91,7 +63,7 @@ export const ValueIcon = glyph(
   </>,
 );
 /** The tag filled, its hole cut clear. */
-export const ReadIcon = glyph(
+const ReadIcon = glyph(
   "ReadIcon",
   <path
     fill="currentColor"
@@ -99,10 +71,8 @@ export const ReadIcon = glyph(
     d={`${TAG}M10.25 5.75a2.25 2.25 0 1 0 0 4.5a2.25 2.25 0 1 0 0-4.5z`}
   />,
 );
-/** The quotation mark with no tag. */
-export const PrintedIcon = glyph("PrintedIcon", quote);
 /** An hourglass with its sand running. */
-export const WaitingIcon = glyph(
+const WaitingIcon = glyph(
   "WaitingIcon",
   <>
     <path d="M3.5 1.75h9" />
@@ -113,7 +83,7 @@ export const WaitingIcon = glyph(
   </>,
 );
 /** An empty dashed slot with a sticky note left in it. */
-export const GapIcon = glyph(
+const GapIcon = glyph(
   "GapIcon",
   <>
     <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="1.5" strokeDasharray="2 2.25" />
@@ -121,7 +91,7 @@ export const GapIcon = glyph(
   </>,
 );
 /** The number sign. */
-export const NumberIcon = glyph(
+const NumberIcon = glyph(
   "NumberIcon",
   <>
     <path d="M6.5 2.25 5 13.75" />
@@ -131,7 +101,7 @@ export const NumberIcon = glyph(
   </>,
 );
 /** A page of running type, its last line short. */
-export const TextIcon = glyph(
+const TextIcon = glyph(
   "TextIcon",
   <>
     <path d="M2.25 3.75h11.5" />
@@ -140,24 +110,23 @@ export const TextIcon = glyph(
   </>,
 );
 
-export const KIND_ICON: Record<Kind, typeof FieldIcon> = { field: FieldIcon, wording: WordingIcon, value: ValueIcon };
-export const MARK_ICON: Record<Mark, typeof FieldIcon> = {
-  read: ReadIcon,
-  printed: PrintedIcon,
-  waiting: WaitingIcon,
-  gap: GapIcon,
-  number: NumberIcon,
-  text: TextIcon,
+type Entry = { label: string; className: string; Icon: ReturnType<typeof glyph>; box?: string };
+
+/** Each kind and mark: its words, its library-ui role as a Tailwind class, its icon, and a box where it sits in one. */
+export const KINDS: Record<Kind | Mark, Entry> = {
+  field: { label: "field", className: "text-mc-ink", Icon: FieldIcon },
+  wording: { label: "printed wording", className: "text-mc-code", Icon: WordingIcon },
+  value: { label: "value", className: "text-mc-ink-accent", Icon: ValueIcon, box: "bg-mc-tint-purple-fill" },
+  read: { label: "read into a value", className: "text-mc-ink-accent", Icon: ReadIcon },
+  printed: { label: "printed, not read", className: "text-mc-code", Icon: WordingIcon },
+  waiting: { label: "waiting for a value", className: "text-mc-series-2", Icon: WaitingIcon },
+  gap: { label: "gap with a reason", className: "text-mc-series-3", Icon: GapIcon },
+  number: { label: "number", className: "text-mc-ink", Icon: NumberIcon },
+  text: { label: "text", className: "text-mc-ink", Icon: TextIcon },
 };
 
-/** A kind's icon, named and coloured. */
-export function KindIcon({ kind, ...props }: { kind: Kind } & Omit<IconProps, "label">) {
-  const Icon = KIND_ICON[kind];
-  return <Icon {...props} label={KIND_LABEL[kind]} className={`${KIND_CLASS[kind]} ${props.className ?? ""}`.trim()} />;
-}
-
-/** A mark's icon, named and coloured. */
-export function MarkIcon({ mark, ...props }: { mark: Mark } & Omit<IconProps, "label">) {
-  const Icon = MARK_ICON[mark];
-  return <Icon {...props} label={MARK_LABEL[mark]} className={`${MARK_CLASS[mark]} ${props.className ?? ""}`.trim()} />;
+/** A kind's or mark's icon, named and coloured. */
+export function KindIcon({ of, ...props }: { of: Kind | Mark } & Omit<IconProps, "label">) {
+  const { label, className, Icon } = KINDS[of];
+  return <Icon {...props} label={label} className={`${className} ${props.className ?? ""}`.trim()} />;
 }
