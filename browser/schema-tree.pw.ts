@@ -221,7 +221,7 @@ test.describe("a table's drawer", () => {
     await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
-    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["batch_id"]);
+    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "batch_id", "notes"]);
 
     // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });

@@ -223,7 +223,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
           {explains(line)}
         </p>
       )}
-      {drawn !== null && <TableDrawer frame={frame} key={drawn} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
     </section>
   );
 }

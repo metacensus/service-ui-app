@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
+import type { RecordTable } from "../../model/schemaRecords";
 import { mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { KindIcon } from "./kinds";
 
@@ -39,8 +40,8 @@ function Entry({ entry, selected, onSelect, nested }: EntryProps) {
  * it under it, then the fields with no printed field, then the printed fields
  * no field reads. The right of the tab is left for the mapping's graph.
  */
-export function MappingTab({ frame, entity }: { frame: FrameRead; entity: string }) {
-  const mapping = useMemo(() => mappingOf(frame, entity), [frame, entity]);
+export function MappingTab({ frame, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
+  const mapping = useMemo(() => mappingOf(frame, table.name), [frame, table.name]);
   const [selected, setSelected] = useState<string | null>(null);
   const pick = (key: string) => setSelected(key === selected ? null : key);
   const item = (entry: MappingEntry, nested = false) => (

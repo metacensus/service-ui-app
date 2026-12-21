@@ -25,6 +25,7 @@ const entities: FrameRead["entities"] = [
       field("id"),
       field("label_printed", { mode: "stated" }),
       field("label", { printedField: "label_printed", mode: "read" }),
+      field("label_stated", { printedField: "label_printed", mode: "stated" }),
       field("label_code", { printedField: "label_printed", mode: "read" }),
       field("note"),
       field("batch_printed", { mode: "stated" }),
@@ -42,7 +43,7 @@ describe("mappingOf", () => {
 
   it("lists each printed field with the fields that read it, in the entity's order", () => {
     expect(mapping.printed.map((p) => [p.key, p.kind, p.readers.map((r) => r.key)])).toEqual([
-      ["label_printed", "wording", ["label", "label_code"]],
+      ["label_printed", "wording", ["label", "label_stated", "label_code"]],
       ["size_printed", "wording", ["size"]],
     ]);
     expect(mapping.printed[0]!.readers.every((r) => r.kind === "field")).toBe(true);

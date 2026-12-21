@@ -48,6 +48,6 @@ export function mappingOf(frame: FrameRead, entityName: string): Mapping {
     unprinted: entity.fields
       .filter((field) => !field.printedField && !readers.has(field.name) && !isWording(field))
       .map((field) => entry(field.name, "field")),
-    unread: entity.fields.filter((field) => isWording(field) && !readers.has(field.name)).map((field) => entry(field.name, "wording")),
+    unread: entity.fields.filter((field) => isWording(field) && !field.printedField && !readers.has(field.name)).map((field) => entry(field.name, "wording")),
   };
 }
