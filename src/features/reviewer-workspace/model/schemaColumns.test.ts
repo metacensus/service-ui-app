@@ -2,7 +2,7 @@ import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 
 import type { FrameRead } from "../data/api-schema";
-import { columnsOf } from "./schemaColumns";
+import { columnsOf, kindOf } from "./schemaColumns";
 
 const field = (name: string, printedField = "") => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField, missingReasons: [] });
 const entities = [
@@ -52,5 +52,24 @@ describe("columnsOf", () => {
     expect(columns.filter((c) => c.filled).map((c) => c.field)).toEqual(["note"]);
     expect(columnsOf(entities, results, shown("p1")).get("other")![0].filled).toBe(true);
     expect(sample(results, shown()).some((c) => c.filled)).toBe(false);
+  });
+});
+
+describe("kindOf", () => {
+  const entity = { name: "e", parent: "", key: ["id"], fields: [] } as unknown as FrameRead["entities"][number];
+  const kind = (over: Partial<ReturnType<typeof field>> & { computed?: { fromField: string; via: string } }) => kindOf(entity, { ...field("x"), ...over } as unknown as FrameRead["entities"][number]["fields"][number]);
+
+  it("takes the first kind that holds, in order: key, computed, term, number, text", () => {
+    expect(kind({ name: "id", vocabulary: "v", type: "number", computed: { fromField: "a", via: "b" } })).toBe("key");
+    expect(kind({ vocabulary: "v", type: "number", computed: { fromField: "a", via: "b" } })).toBe("computed");
+    expect(kind({ vocabulary: "v", type: "number" })).toBe("term");
+    for (const type of ["number", "integer", "quantity"]) expect(kind({ type })).toBe("number");
+    for (const type of ["string", "boolean", "list"]) expect(kind({ type })).toBe("text");
+  });
+
+  it("gives each column its field's kind, a folded one included", () => {
+    expect(sample([]).map((c) => [c.field, c.kind])).toEqual([
+      ["id", "key"], ["label", "text"], ["alias", "text"], ["orphan_printed", "text"], ["note", "text"], ["empty", "text"],
+    ]);
   });
 });

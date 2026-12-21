@@ -1,0 +1,186 @@
+import { evidenceQuestionsQuery } from "@/features/analysis";
+import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
+import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { useRouterLink } from "@/lib/routerLink";
+import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip } from "@metacensus/library-ui";
+import { useQuery } from "@tanstack/react-query";
+import { questionRows, statementRows, type QuestionRow, type StatementRow } from "../model/statements";
+import { useMember } from "./useMember";
+
+/** How many of each the panel lists before the page that holds them all. */
+const LIMIT = 5;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The positions a statement's members are in, each with the ink its share of the bar is drawn in. */
+const SEGMENTS = [
+  { key: "for", label: "for", ink: "bg-[var(--mc-tone-positive-ink)]" },
+  { key: "against", label: "against", ink: "bg-[var(--mc-tone-problem-ink)]" },
+  { key: "abstain", label: "abstained", ink: "bg-[var(--mc-tone-neutral-ink)]" },
+  { key: "notVoted", label: "not voted", ink: "bg-[var(--mc-surface)]" },
+] as const;
+
+/** A bar over a statement's members, each position's share in its own tone; the counts beneath say the same in words. */
+const VoteBar = ({ row }: { row: StatementRow }) => (
+  <div
+    role="img"
+    aria-label={`${SEGMENTS.map(({ key, label }) => `${row[key]} ${label}`).join(", ")}, of ${plural(row.members, "member", "members")}`}
+    className="flex h-2 w-full gap-px overflow-hidden rounded-full border border-border bg-[var(--mc-ground)]"
+  >
+    {SEGMENTS.filter(({ key }) => row[key] > 0).map(({ key, ink }) => (
+      <span key={key} className={ink} style={{ flex: `${row[key]} 1 0` }} />
+    ))}
+  </div>
+);
+
+const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => {
+  const page = useRouterLink()(`/topics/${topicId}/topic-consensus-statements`);
+  const { statement } = row;
+  return (
+    <li className="flex flex-col gap-1.5">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <a href={page.href} {...page.linkProps} title={statement.content.description} className="min-w-0 truncate text-sm">
+          {statement.content.description}
+        </a>
+        <span className="flex shrink-0 items-baseline">
+          {row.level && <StatusChip tone="neutral">{row.level}</StatusChip>}
+          <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
+        </span>
+      </div>
+      <VoteBar row={row} />
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {row.members === 0 ? (
+          "No members to count yet"
+        ) : (
+          <>
+            <b className="font-semibold">
+              {row.for} of {plural(row.members, "member", "members")} for
+            </b>
+            {` · ${row.against} against · ${row.abstain} abstained · ${row.notVoted} not voted`}
+          </>
+        )}
+      </p>
+    </li>
+  );
+};
+
+const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow; people: readonly TopicMember[] }) => {
+  const page = useRouterLink()(`/topics/${topicId}/topic-analysis/questions/${row.id}`);
+  const name = (userId: string) => {
+    const person = people.find((member) => member.id === userId);
+    return person ? memberName(person) : userId;
+  };
+  const submitted = row.holders.filter((holder) => holder.submitted).length;
+  return (
+    <li className="flex flex-col gap-0.5">
+      <a href={page.href} {...page.linkProps} title={row.text} className="min-w-0 truncate text-sm">
+        {row.text}
+      </a>
+      <p className="text-xs text-muted-foreground">
+        {[
+          row.category,
+          plural(row.papers, "paper", "papers"),
+          row.holders.length === 0
+            ? "Unclaimed"
+            : `Held by ${row.holders.map((holder) => name(holder.userId)).join(", ")} · ${submitted} of ${plural(row.holders.length, "holder", "holders")} submitted`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+    </li>
+  );
+};
+
+/** The topic's statements with how its members' votes stand, and its evidence questions with how far they are answered. */
+const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
+  const { member } = useMember(topicId);
+  const props = useQuery(propsQuery(topicId));
+  const votes = useQuery(topicVotesQuery(topicId));
+  const members = useTopicMembers(topicId);
+  const questions = useQuery(evidenceQuestionsQuery(topicId));
+  const routerLink = useRouterLink();
+  const statementsPage = routerLink(`/topics/${topicId}/topic-consensus-statements`);
+  const analysisPage = routerLink(`/topics/${topicId}/topic-analysis`);
+
+  const statementReads = [props, votes, members];
+  const retry = (reads: readonly { isError: boolean; refetch: () => unknown }[]) => () =>
+    void Promise.all(reads.filter((read) => read.isError).map((read) => read.refetch()));
+
+  const statements = props.data && votes.data && members.members ? statementRows(props.data, votes.data, members.members) : null;
+  const evidence = questions.data ? questionRows(questions.data) : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card
+        title="Consensus statements"
+        level={2}
+        actions={
+          statements &&
+          statements.length > 0 && (
+            <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
+              All {plural(statements.length, "statement", "statements")}
+            </Button>
+          )
+        }
+      >
+        {statementReads.some((read) => read.isError) ? (
+          <ErrorState onRetry={retry(statementReads)}>Could not load the statements.</ErrorState>
+        ) : !statements ? (
+          <LoadingState label="Loading the statements" />
+        ) : statements.length === 0 ? (
+          <EmptyState
+            action={
+              <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
+                {member ? "Propose a statement" : "Open Statements"}
+              </Button>
+            }
+          >
+            No statements yet.
+          </EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-4">
+            {statements.slice(0, LIMIT).map((row) => (
+              <Statement key={row.statement.id} topicId={topicId} row={row} />
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card
+        title="Evidence questions"
+        level={2}
+        actions={
+          evidence &&
+          evidence.length > 0 && (
+            <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
+              All {plural(evidence.length, "evidence question", "evidence questions")}
+            </Button>
+          )
+        }
+      >
+        {questions.isError ? (
+          <ErrorState onRetry={retry([questions])}>Could not load the evidence questions.</ErrorState>
+        ) : !evidence || members.isPending ? (
+          <LoadingState label="Loading the evidence questions" />
+        ) : evidence.length === 0 ? (
+          <EmptyState
+            action={
+              <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
+                Open Analysis
+              </Button>
+            }
+          >
+            No evidence questions yet. The topic can hold papers without one.
+          </EmptyState>
+        ) : (
+          <ul className="flex flex-col gap-3">
+            {evidence.slice(0, LIMIT).map((row) => (
+              <Question key={row.id} topicId={topicId} row={row} people={members.members ?? []} />
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+};
+
+export default StatementsAndQuestions;

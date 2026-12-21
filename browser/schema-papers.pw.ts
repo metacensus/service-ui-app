@@ -67,7 +67,7 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   await expect(group.getByRole("checkbox", { name: "2023 Aaron" })).toBeChecked();
   await expect(batchCard(page)).toContainText("6 rows");
   const strip = batchCard(page).locator("[data-strip]");
-  await expect(strip).toHaveAccessibleName("3 fields, all filled");
+  await expect(strip).toHaveAccessibleName("3 fields, all filled; 1 key field, 2 text");
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.locator("button[data-table=batch]").click();
@@ -81,7 +81,7 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   // Baker alone filled notes, so leaving Baker out leaves its tick hollow.
   await filter.getByRole("checkbox", { name: "2023 Baker" }).uncheck();
   await expect(batchCard(page)).toContainText("2 rows");
-  await expect(strip).toHaveAccessibleName("3 fields, 1 never filled");
+  await expect(strip).toHaveAccessibleName("3 fields, 1 never filled; 1 key field, 2 text");
   await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
   await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 2 rows");
 
@@ -93,7 +93,7 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   await filter.getByRole("button", { name: "All" }).click();
   await expect(batchCard(page)).toContainText("6 rows");
   await expect(page.getByRole("status").filter({ hasText: "No paper is shown" })).toHaveCount(0);
-  await expect(strip).toHaveAccessibleName("3 fields, all filled");
+  await expect(strip).toHaveAccessibleName("3 fields, all filled; 1 key field, 2 text");
 });
 
 test("forty papers fold into a popover, and a search finds the ones to show", async ({ page }) => {

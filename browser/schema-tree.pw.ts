@@ -10,12 +10,19 @@ const field = (name: string) => ({ name, type: "string", description: "", mode: 
 const entity = (name: string, parent: string) => ({ name, parent, key: [`${name}_id`], fields: [field(`${name}_id`)] });
 
 // The child is listed before its parent, and a second root follows both.
-// Batch has four fields but three columns: "printed_label" folds into "label", and "notes" is never filled.
-const batch = { ...entity("batch", ""), fields: [field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes")] };
-const trial = entity("trial", "batch");
+// Batch has nine fields but six columns: "printed_label" folds into "label", and only "batch_id" and "label" are ever filled.
+const batch = {
+  ...entity("batch", ""),
+  fields: [
+    field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes"),
+    { ...field("count"), type: "integer" }, { ...field("score"), type: "number", computed: { fromField: "label", via: "weight" } }, field("tag"),
+  ],
+};
+// Trial has twenty columns.
+const trial = { ...entity("trial", "batch"), fields: Array.from({ length: 20 }, (_, i) => field(i === 0 ? "trial_id" : `trial_${i}`)) };
 const reading = entity("reading", "batch");
 const sample = entity("sample", "trial");
-// Site has 60 columns, more than the card holds at 2px a tick.
+// Site has 60 columns, more than the card holds at 3px a tick.
 const site = { ...entity("site", ""), fields: Array.from({ length: 60 }, (_, i) => field(`site_${i}`)) };
 const frameOne = { version: "s001", sha256: "sha256:11fa67f990", entities: [batch] };
 const frameTwo = { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [sample, trial, reading, batch, site] };
@@ -52,7 +59,7 @@ const serve = async (page: Page) => {
 };
 
 const card = (page: Page, name: string) => page.locator(`button[data-table="${name}"]`);
-const arrow = (page: Page, name: string) => page.locator(`button[data-arrow="${name}"]`);
+const tab = (page: Page, name: string) => page.locator(`button[data-tab="${name}"]`);
 const line = (page: Page, child: string) => page.locator(`[data-line-target="${child}"]`);
 /** A line may lie flat, with no box to scroll to, so it is pointed at where it is. */
 const pointAt = async (page: Page, child: string) => {
@@ -67,7 +74,11 @@ const pointAt = async (page: Page, child: string) => {
   const box = (await line(page, child).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 };
-const cardBox = async (page: Page, name: string) => (await card(page, name).locator("xpath=ancestor::article").boundingBox())!;
+/** The card's box on the page, so a scroll of the window does not move it. */
+const cardBox = async (page: Page, name: string) => {
+  const box = (await card(page, name).locator("xpath=ancestor::article").boundingBox())!;
+  return { ...box, y: box.y + (await page.evaluate(() => window.scrollY)) };
+};
 
 test("the page names its run, has one h1, and lands on the root tables with their rows and unit", async ({ page }) => {
   await serve(page);
@@ -88,18 +99,24 @@ test("a folded parent shows its child count and stubs; opening it runs lines to 
   await page.goto("/topics/t1/topic-review/schema");
   await expect(card(page, "batch")).toBeVisible();
 
-  await expect(arrow(page, "batch")).toHaveAccessibleName("Open the 2 child tables of Batch");
-  await expect(arrow(page, "batch")).toContainText("2");
-  await expect(arrow(page, "batch")).toHaveAttribute("aria-expanded", "false");
-  await expect(arrow(page, "site")).toHaveCount(0);
+  await expect(tab(page, "batch")).toHaveAccessibleName("Open the 2 child tables of Batch");
+  await expect(tab(page, "batch")).toContainText("2");
+  await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "false");
+  // The tab is as tall as the card, clipped to a chevron, and stands against its right edge.
+  const tabBox = (await tab(page, "batch").boundingBox())!;
+  const box = await cardBox(page, "batch");
+  expect(tabBox.height).toBeGreaterThanOrEqual(box.height - 2);
+  expect(Math.abs(tabBox.x - (box.x + box.width))).toBeLessThan(4);
+  expect(await tab(page, "batch").evaluate((el) => getComputedStyle(el).clipPath)).toContain("polygon");
+  await expect(tab(page, "site")).toHaveCount(0);
   await expect(page.locator("[data-stub]")).toHaveCount(2);
   await expect(page.locator("[data-line]")).toHaveCount(0);
   await expect(card(page, "trial")).toHaveCount(0);
 
   const before = await cardBox(page, "batch");
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
   await expect(page.locator("button[data-table]")).toHaveText(["Batch", "Site", "Trial", "Reading"]);
-  await expect(arrow(page, "batch")).toHaveAttribute("aria-expanded", "true");
+  await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "true");
   // Only the second level's folded parent, trial, keeps a stub.
   await expect(page.locator("[data-stub]")).toHaveCount(1);
   await expect(page.locator("[data-line]")).toHaveCount(2);
@@ -108,18 +125,39 @@ test("a folded parent shows its child count and stubs; opening it runs lines to 
   const trial = await cardBox(page, "trial");
   expect(trial.x).toBeGreaterThan(before.x + before.width);
 
-  await arrow(page, "trial").click();
-  await arrow(page, "batch").click();
-  await arrow(page, "batch").click();
+  await tab(page, "trial").click();
+  await tab(page, "batch").click();
+  await tab(page, "batch").click();
   await expect(card(page, "sample")).toBeVisible();
   await expect(page.locator("[data-line]")).toHaveCount(3);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("the tab is blue and accent-inked when opened, and keyboard focus draws a ring inside its chevron", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  const fill = tab(page, "batch").locator("[data-tab-fill]");
+  const paint = () => fill.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el.parentElement!).color }));
+  const folded = await paint();
+  await tab(page, "batch").focus();
+  await page.keyboard.press("Enter");
+  await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "true");
+  const opened = await paint();
+  expect(opened.bg).not.toBe(folded.bg);
+  expect(opened.ink).not.toBe(folded.ink);
+  // Focus shows the button's colour around the fill, which is drawn 2px inside the clip.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(tab(page, "batch")).toBeFocused();
+  const ring = await tab(page, "batch").evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, inset: getComputedStyle(el.firstElementChild!).top }));
+  expect(ring.inset).toBe("2px");
+  expect(ring.bg).not.toBe("rgba(0, 0, 0, 0)");
+});
+
 test("a line and a card share one selection style, and a line says each child row belongs to one parent row", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
 
   const stroke = (child: string) => page.locator(`path[data-line="${child}"]`).evaluate((el) => getComputedStyle(el).stroke);
   const opened = await stroke("trial");
@@ -152,9 +190,9 @@ test("a line and a card share one selection style, and a line says each child ro
   await expect(page.locator(".mc-tooltip")).toHaveText("Each Reading row belongs to one Batch row.");
 
   // Folding the parent takes a selected child out of the selection.
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
   await expect(card(page, "trial")).toHaveCount(0);
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
   await expect(card(page, "trial")).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -164,14 +202,14 @@ test("a run with several frames keeps its picker, and each frame shows its own t
   const frames = page.getByRole("group", { name: "Schema" });
   await expect(frames.getByRole("radio")).toHaveCount(2);
   await expect(frames.getByRole("radio", { name: "s002 · 3f9a1c7e · 2" })).toBeChecked();
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
   await expect(card(page, "trial")).toBeVisible();
 
   await frames.getByText("s001 · 11fa67f9 · 1").click();
   await expect(frames.getByRole("radio", { name: "s001 · 11fa67f9 · 1" })).toBeChecked();
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
-  await expect(page.locator("button[data-arrow]")).toHaveCount(0);
+  await expect(page.locator("button[data-tab]")).toHaveCount(0);
 });
 
 test("a card's strip has a tick per column, filled or hollow, and the card keeps its size", async ({ page }) => {
@@ -179,19 +217,39 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   await page.goto("/topics/t1/topic-review/schema");
   const batchCard = card(page, "batch").locator("xpath=ancestor::article");
   const strip = batchCard.locator("[data-strip]");
+  // The key above the tree names each kind and the hollow tick.
+  await expect(page.locator("[data-strip-legend] li")).toHaveText(["key field", "vocabulary field", "computed field", "number", "text", "never filled"]);
 
-  // The printed field folds into "label", so three columns remain; "notes" holds only Missing.
-  await expect(strip).toHaveAccessibleName("3 fields, 1 never filled");
+  // The printed field folds into "label", so six columns remain; the key, the computed field, the number and three texts.
+  await expect(strip).toHaveAccessibleName("6 fields, 4 never filled; 1 key field, 1 computed field, 1 number, 3 text");
   await expect(strip.locator("[data-filled=true]")).toHaveCount(2);
-  await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
-  // A table whose rows hold no cell is hollow throughout; sixty ticks keep 2px and the strip clips inside the card.
+  await expect(strip.locator("[data-filled=false]")).toHaveCount(4);
+  await expect(strip.locator("[data-kind=key]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=computed]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=number]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=text]")).toHaveCount(3);
+  // A filled tick is 12px tall and a hollow one 8px, both at the one width the largest table sets.
+  const heights = await strip.locator("> span").evaluateAll((ticks) => ticks.map((tick) => [tick.getBoundingClientRect().width, tick.getBoundingClientRect().height]));
+  expect(new Set(heights.map(([width]) => width)).size).toBe(1);
+  expect(heights.map(([, height]) => height)).toEqual([12, 12, 8, 8, 8, 8]);
+  // A table whose rows hold no cell is hollow throughout; sixty ticks share the one width, and the strip fits inside the card.
   const wide = page.locator("article").nth(1);
-  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
+  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled; 60 text");
   const wideBox = (await wide.boundingBox())!;
   const wideStrip = (await wide.locator("[data-strip]").boundingBox())!;
   expect(wideStrip.x + wideStrip.width).toBeLessThanOrEqual(wideBox.x + wideBox.width);
-  expect(await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(2);
+  const tickWidth = await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width);
+  expect(tickWidth).toBeGreaterThanOrEqual(1);
+  expect(heights[0][0]).toBeCloseTo(tickWidth, 3);
+  const spans = await wide.locator("[data-strip] > span").evaluateAll((ticks) => ticks.map((tick) => tick.getBoundingClientRect().right));
+  expect(Math.max(...spans)).toBeLessThanOrEqual(wideBox.x + wideBox.width);
 
+  // A strip's length shows its column count: six columns are shorter than twenty.
+  await tab(page, "batch").click();
+  const trialStrip = card(page, "trial").locator("xpath=ancestor::article").locator("[data-strip]");
+  await expect(trialStrip).toHaveAccessibleName("20 fields, 20 never filled; 1 key field, 19 text");
+  const lastRight = (locator: typeof strip) => locator.locator("> span").last().evaluate((el) => el.getBoundingClientRect().right - el.parentElement!.getBoundingClientRect().left);
+  expect(await lastRight(strip)).toBeLessThan(await lastRight(trialStrip));
   // The strip sits inside the card's box beside the name and the count.
   const box = (await batchCard.boundingBox())!;
   const tick = (await strip.boundingBox())!;
@@ -221,7 +279,7 @@ test.describe("a table's drawer", () => {
     await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
-    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "batch_id", "notes"]);
+    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "count", "score", "batch_id", "notes", "tag"]);
 
     // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
@@ -266,7 +324,7 @@ test.describe("a table's drawer", () => {
   test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {
     await serve(page);
     await page.goto("/topics/t1/topic-review/schema");
-    await arrow(page, "batch").click();
+    await tab(page, "batch").click();
     await card(page, "batch").click();
     await expect(drawer(page)).toBeVisible();
 
@@ -287,7 +345,7 @@ test.describe("a table's drawer", () => {
     const box = (await drawer(page).boundingBox())!;
     expect(box.height).toBeGreaterThan(viewport.height * 0.4);
     expect(box.height).toBeLessThan(viewport.height * 0.5);
-    await arrow(page, "batch").click();
+    await tab(page, "batch").click();
     await expect(card(page, "trial")).toHaveCount(0);
     await expect(drawer(page)).toHaveCount(0);
     expect((await axe(page).analyze()).violations).toEqual([]);

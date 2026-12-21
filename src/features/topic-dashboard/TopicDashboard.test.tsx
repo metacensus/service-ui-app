@@ -1,5 +1,7 @@
+import { evidenceQuestionsQuery } from "@/features/analysis";
+import { runsQuery } from "@/features/extraction";
 import { papersQuery, screeningQuery } from "@/features/papers";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -17,7 +19,7 @@ vi.mock("@/hooks/useTopics", async () => {
 });
 vi.mock("@/features/members", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
-  const member = { id: "7", user: { name: "Sophia Taylor" } };
+  const member = { id: "7", joined: "2025-12-01T00:00:00Z", user: { name: "Sophia Taylor" } };
   return {
     ...(await importOriginal<typeof import("@/features/members")>()),
     useTopicMembers: () => ({ ...loaded([member]), members: [member] }),
@@ -83,13 +85,30 @@ describe("TopicDashboard", () => {
   queryClient.setQueryData(topicVotesQuery("t1", "7").queryKey, [
     { content: { topicId: "t1", propId: "ta3", userId: "7", position: Vote_Position.For, explanation: "", citations: [] } },
   ]);
+  queryClient.setQueryData(propsQuery("t1").queryKey, [
+    { id: "q", authorId: "u1", recorded: "2026-01-02T00:00:00Z", content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "q text" } },
+    { id: "s1", authorId: "u1", recorded: "2026-01-03T00:00:00Z", content: { topicId: "t1", type: Prop_Type.Statement, description: "s1 text" } },
+  ]);
+  queryClient.setQueryData(topicVotesQuery("t1").queryKey, []);
+  queryClient.setQueryData(runsQuery("t1").queryKey, []);
+  queryClient.setQueryData(evidenceQuestionsQuery("t1").queryKey, []);
   const html = renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <TopicDashboard topicId="t1" />
     </QueryClientProvider>
   );
 
-  it("puts the action items first", () => {
+  it("opens on the band and the count row, above the panels", () => {
+    expect(html).toContain("Since you joined · 1 Dec");
+    expect(html.indexOf("Since you joined")).toBeLessThan(html.indexOf("Action items"));
+    expect(html.indexOf("The topic&#x27;s pages")).toBeLessThan(html.indexOf("Action items"));
+    expect(html).toMatch(/href="\/topics\/t1\/topic-papers"[^>]*>.*?3.*?papers/);
+    expect(html).toMatch(/href="\/topics\/t1\/topic-workbench"/);
+    expect(html).toContain("1 with no majority yet");
+    expect(html).toContain("1 statement proposed");
+  });
+
+  it("puts the action items first among the panels", () => {
     expect(html.indexOf("Action items")).toBeGreaterThan(-1);
     expect(html.indexOf("Action items")).toBeLessThan(html.indexOf("Scientific question"));
   });

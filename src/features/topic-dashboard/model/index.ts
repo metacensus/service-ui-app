@@ -12,7 +12,7 @@ import {
 } from "@metacensus/library-api";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
-import type { Prop } from "../../../types/Prop";
+import type { Prop } from "../../../../types/Prop";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
@@ -45,17 +45,6 @@ export function voteMeters(votes: readonly VoteSigned[]) {
           tone,
         } satisfies ComponentProps<typeof Meter>;
       });
-}
-
-/** How many statements the dashboard previews. */
-const STATEMENT_LIMIT = 3;
-
-/** The statements the dashboard previews, oldest first so the order matches the seeded order. */
-export function dashboardStatements(props: readonly PropSigned[], limit = STATEMENT_LIMIT): Prop[] {
-  return props
-    .filter((p): p is Prop => p.content?.type === Prop_Type.Statement)
-    .sort((a, b) => new Date(a.recorded ?? 0).getTime() - new Date(b.recorded ?? 0).getTime())
-    .slice(0, limit);
 }
 
 export type ActionItem = {
