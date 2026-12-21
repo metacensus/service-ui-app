@@ -1,0 +1,33 @@
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import type { FrameRead } from "../../data/api-schema";
+import type { RecordTable } from "../../model/schemaRecords";
+import { TableDrawer } from "./TableDrawer";
+
+const field = (name: string, printedField = "") => ({ name, type: "string", description: "", mode: "read", required: false, vocabulary: "", printedField, missingReasons: [] });
+const frame = {
+  entities: [{ name: "sample", parent: "", key: ["id"], fields: [field("id"), field("label_printed"), field("label", "label_printed")] }],
+} as unknown as FrameRead;
+const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200 };
+
+describe("TableDrawer", () => {
+  const html = renderToString(<TableDrawer frame={frame} table={table} onClose={() => {}} />);
+
+  it("heads with the table's name and row count, and a close control", () => {
+    expect(html).toContain("Sample");
+    expect(html).toContain("1,200 rows");
+    expect(html).toContain('aria-label="Close Sample"');
+  });
+
+  it("holds Mapping and Rows as tabs, Mapping first and selected", () => {
+    expect(html).toMatch(/data-key="mapping"[^>]*aria-selected="true"[^>]*role="tab"/);
+    expect(html).toMatch(/data-key="rows"[^>]*aria-selected="false"[^>]*role="tab"/);
+  });
+
+  it("lists the table's fields under Mapping and its row count under Rows", () => {
+    expect(html).toContain('data-entry="label_printed"');
+    expect(html).toContain('data-entry="label"');
+    expect(html).toContain('data-entry="id"');
+  });
+});

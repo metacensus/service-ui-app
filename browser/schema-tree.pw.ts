@@ -48,6 +48,14 @@ const arrow = (page: Page, name: string) => page.locator(`button[data-arrow="${n
 const line = (page: Page, child: string) => page.locator(`[data-line-target="${child}"]`);
 /** A line may lie flat, with no box to scroll to, so it is pointed at where it is. */
 const pointAt = async (page: Page, child: string) => {
+  // The page may still be scrolling to its new height, so the line is pointed at once it holds still.
+  let last = "";
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await line(page, child).boundingBox());
+      return now === last || ((last = now), false);
+    })
+    .toBe(true);
   const box = (await line(page, child).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 };
@@ -125,6 +133,10 @@ test("a line and a card share one selection style, and a line says each child ro
   const border = await card(page, "trial").locator("xpath=ancestor::article/div").evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(border).toBe(selectedStroke);
   expect(await stroke("trial")).toBe(opened);
+  // The card's drawer docks over the lower viewport, so it is closed to point at the tree.
+  await page.getByRole("button", { name: "Close Trial" }).click();
+  await expect(page.getByTestId("table-drawer")).toHaveCount(0);
+  await expect(line(page, "reading")).toBeInViewport();
 
   // The explanation is also the line's name, read on hover and focus.
   await expect(line(page, "reading")).toHaveAccessibleName("Each Reading row belongs to one Batch row.");
@@ -152,4 +164,85 @@ test("a run with several frames keeps its picker, and each frame shows its own t
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
   await expect(page.locator("button[data-arrow]")).toHaveCount(0);
+});
+
+test.describe("a table's drawer", () => {
+  const drawer = (page: Page) => page.getByTestId("table-drawer");
+  /** The drawer docks over the viewport's lower part, so the tree is scrolled to above it. */
+  const clearOfDrawer = (page: Page) =>
+    page.getByTestId("schema-tree").evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 100));
+
+  test("opens from a card with its fields under underlined tabs, and closes by its button or Escape, clearing the card", async ({ page }) => {
+    await serve(page);
+    await page.goto("/topics/t1/topic-review/schema");
+    await expect(drawer(page)).toHaveCount(0);
+
+    await card(page, "batch").click();
+    await expect(drawer(page)).toBeVisible();
+    await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
+    await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
+    await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
+    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["batch_id"]);
+
+    // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
+    const tab = drawer(page).getByRole("tab", { name: "Mapping" });
+    const style = await tab.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { background: s.backgroundColor, radius: s.borderTopLeftRadius, panel: getComputedStyle(el.closest("aside")!).backgroundColor };
+    });
+    expect(style.radius).toBe("0px");
+    expect(style.background).toBe(style.panel);
+    await page.screenshot({ path: "/private/tmp/claude-502/s/667199913114/scratchpad/f591/d595-tabs.png" });
+
+    await drawer(page).getByRole("tab", { name: "Rows" }).click();
+    await expect(drawer(page).getByRole("tabpanel")).toHaveText("2 rows");
+
+    // Another card switches the drawer; the same card, or its close button, closes it.
+    await card(page, "site").click();
+    await expect(drawer(page).getByRole("heading")).toHaveText("Site · 1 row");
+    await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
+    await card(page, "site").click();
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "site")).toHaveAttribute("aria-pressed", "false");
+
+    await card(page, "batch").click();
+    await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
+
+    await card(page, "batch").click();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {
+    await serve(page);
+    await page.goto("/topics/t1/topic-review/schema");
+    await arrow(page, "batch").click();
+    await card(page, "batch").click();
+    await expect(drawer(page)).toBeVisible();
+
+    await clearOfDrawer(page);
+    await pointAt(page, "trial");
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
+    await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
+
+    // Closing the drawer leaves the selected line alone.
+    await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+    await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
+
+    // The drawer is about 45% of the viewport and the tree above it takes clicks.
+    await card(page, "trial").click();
+    const viewport = page.viewportSize()!;
+    const box = (await drawer(page).boundingBox())!;
+    expect(box.height).toBeGreaterThan(viewport.height * 0.4);
+    expect(box.height).toBeLessThan(viewport.height * 0.5);
+    await arrow(page, "batch").click();
+    await expect(card(page, "trial")).toHaveCount(0);
+    await expect(drawer(page)).toHaveCount(0);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
 });
