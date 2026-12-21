@@ -100,17 +100,17 @@ describe("TopicDashboard", () => {
 
   it("opens on the band and the count row, above the panels", () => {
     expect(html).toContain("Since you joined · 1 Dec");
-    expect(html.indexOf("Since you joined")).toBeLessThan(html.indexOf("Action items"));
-    expect(html.indexOf("The topic&#x27;s pages")).toBeLessThan(html.indexOf("Action items"));
+    expect(html.indexOf("Since you joined")).toBeLessThan(html.indexOf("Open for you"));
+    expect(html.indexOf("The topic&#x27;s pages")).toBeLessThan(html.indexOf("Open for you"));
     expect(html).toMatch(/href="\/topics\/t1\/topic-papers"[^>]*>.*?3.*?papers/);
     expect(html).toMatch(/href="\/topics\/t1\/topic-workbench"/);
     expect(html).toContain("1 with no majority yet");
     expect(html).toContain("1 statement made");
   });
 
-  it("puts the action items first among the panels", () => {
-    expect(html.indexOf("Action items")).toBeGreaterThan(-1);
-    expect(html.indexOf("Action items")).toBeLessThan(html.indexOf("Scientific question"));
+  it("puts what is open for the reader first among the panels", () => {
+    expect(html.indexOf("Open for you")).toBeGreaterThan(-1);
+    expect(html.indexOf("Open for you")).toBeLessThan(html.indexOf("Scientific question"));
   });
 
   it("shows every card", () => {
@@ -119,7 +119,7 @@ describe("TopicDashboard", () => {
     expect(html).toContain("Sophia Taylor");
   });
 
-  it("reads the papers and their screening into the action items and the papers count, a vote moving no paper on", () => {
+  it("reads the papers and their screening into what is open and the papers count, a vote moving no paper on", () => {
     expect(html).toMatch(/Title and abstract: .*n\.d\.\sA trial of/);
     expect(html).not.toContain("A review of");
     expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
@@ -128,8 +128,8 @@ describe("TopicDashboard", () => {
   });
 
   it("asks for review of the latest run's unjudged items, leading to the review workspace", () => {
-    expect(html).toContain("Review data extractions");
-    expect(html).toMatch(/3 of 4 items unjudged in .*n\.d\.\sA cohort of/);
+    expect(html).toMatch(/3<\/span> review items no member has judged/);
+    expect(html).toMatch(/3 of 4 unjudged in .*n\.d\.\sA cohort of/);
     expect(html).toContain('href="/topics/t1/topic-review"');
   });
 
