@@ -37,9 +37,9 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
   const page = useRouterLink()(pagesOf(topicId).statements);
   const { statement } = row;
   return (
-    <li className="flex flex-col gap-1.5">
+    <li className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 items-baseline gap-2">
-        <a href={page.href} {...page.linkProps} title={statement.content.description} className="min-w-0 truncate text-sm">
+        <a href={page.href} {...page.linkProps} title={statement.content.description} className="line-clamp-3 min-w-0 text-sm [overflow-wrap:anywhere]">
           {statement.content.description}
         </a>
         <span className="flex shrink-0 items-baseline">
@@ -48,7 +48,7 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
         </span>
       </div>
       <VoteBar row={row} />
-      <p className="text-xs text-muted-foreground tabular-nums">
+      <p className="text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
         {row.members === 0 ? (
           "No members to count yet"
         ) : (
@@ -72,11 +72,11 @@ const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow;
   };
   const submitted = row.holders.filter((holder) => holder.submitted).length;
   return (
-    <li className="flex flex-col gap-0.5">
-      <a href={page.href} {...page.linkProps} title={row.text} className="min-w-0 truncate text-sm">
+    <li className="flex min-w-0 flex-col gap-0.5">
+      <a href={page.href} {...page.linkProps} title={row.text} className="line-clamp-3 min-w-0 text-sm [overflow-wrap:anywhere]">
         {row.text}
       </a>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
         {[
           row.category,
           counted(row.papers, "paper", "papers"),
@@ -110,7 +110,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
   const evidence = questions.data ? questionRows(questions.data) : null;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <Card
         title="Consensus statements"
         level={2}
@@ -138,7 +138,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
             No statements yet.
           </EmptyState>
         ) : (
-          <ul className="flex flex-col gap-4">
+          <ul className="flex min-w-0 flex-col gap-4">
             {statements.slice(0, LIMIT).map((row) => (
               <Statement key={row.statement.id} topicId={topicId} row={row} />
             ))}
@@ -172,7 +172,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
             No evidence questions yet. The topic can hold papers without one.
           </EmptyState>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex min-w-0 flex-col gap-3">
             {evidence.slice(0, LIMIT).map((row) => (
               <Question key={row.id} topicId={topicId} row={row} people={members.members ?? []} />
             ))}
