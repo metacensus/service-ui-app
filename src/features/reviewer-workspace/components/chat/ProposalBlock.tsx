@@ -10,7 +10,6 @@ import { proposalChanges, proposalState } from "../../model/runChat";
 import { UNSEALED_MESSAGE } from "@/features/extraction";
 import { removedBy } from "../approved/RemovedPaper";
 
-
 export function ProposalBlock({
   proposal,
   approved,
