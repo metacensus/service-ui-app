@@ -141,7 +141,7 @@ export function RowsTab({ frame, paperIds, table }: { frame: FrameRead; paperIds
         </div>
       </div>
       <section aria-label="Row values" aria-live="polite" className="min-h-0 w-72 shrink-0 overflow-auto" data-testid="row-panel" tabIndex={0}>
-        <RowPanel columns={columns} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active]} />
+        <RowPanel columns={columns} currentId={frame.currentId} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active]} />
       </section>
     </div>
   );

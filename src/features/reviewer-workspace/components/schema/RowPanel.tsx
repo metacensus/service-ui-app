@@ -5,7 +5,7 @@ import { shownOf } from "../../model/schemaMarks";
 import { KindIcon, KINDS } from "./kinds";
 
 /** One row's values beside the grid, a line per column with a mark: its name, then its value as shown. */
-export function RowPanel({ row, number, columns, labels }: { row: Result["rows"][number] | undefined; number: number; columns: Column[]; labels: Map<string, string> }) {
+export function RowPanel({ row, number, columns, labels, currentId }: { row: Result["rows"][number] | undefined; number: number; columns: Column[]; labels: Map<string, string>; currentId: (vocabulary: string, id: string) => string }) {
   if (!row) return <p className="text-sm text-muted-foreground">Point at a row to see its values.</p>;
   return (
     <div>
@@ -14,7 +14,7 @@ export function RowPanel({ row, number, columns, labels }: { row: Result["rows"]
       </h3>
       <dl className="mt-2 flex flex-col gap-1.5 text-sm">
         {columns.flatMap((column) => {
-          const shown = shownOf(row, column, labels);
+          const shown = shownOf(row, column, labels, currentId);
           if (!shown) return [];
           return [
             <div className="flex flex-col" data-column={column.field} key={column.field}>

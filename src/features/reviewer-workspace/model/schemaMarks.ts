@@ -53,10 +53,10 @@ export function labelsOf(groups: readonly SchemaGroup[]): Map<string, string> {
 }
 
 /** What the side panel shows for one cell, by the rule that marks it; undefined where no mark is drawn. */
-export function shownOf(row: Row, column: Column, labels: Map<string, string>): CellShown | undefined {
+export function shownOf(row: Row, column: Column, labels: Map<string, string>, currentId: (vocabulary: string, id: string) => string): CellShown | undefined {
   const marked = markOf(row, column);
   if (!marked) return undefined;
-  const show = (value: Value) => display(value, labels, (_vocabulary, id) => id, false);
+  const show = (value: Value) => display(value, labels, currentId, false);
   const { field, printed } = valuesOf(row, column);
   const values = [...field, ...printed];
   const joined = (list: Value[]) => present(list).map(show).join(", ");

@@ -145,3 +145,15 @@ test("5,000 rows draw under 100 row elements, and the grid scrolls to the last",
   await expect(page.getByTestId("row-panel")).toContainText("Row 5,000");
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test("Mapping keeps its list and graph side by side in the drawer's flex panel, and only its own panel is shown", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.locator('button[data-table="sample"]').click();
+  const panel = drawer(page).getByRole("tabpanel");
+  await expect(panel).toHaveCount(1);
+  const list = (await panel.locator("[data-entry]").first().boundingBox())!;
+  const right = (await panel.locator('[data-testid="mapping-graph"], [data-testid="mapping-graph-empty"]').first().boundingBox())!;
+  expect(right.x).toBeGreaterThan(list.x + list.width);
+  expect(Math.abs(right.y - list.y)).toBeLessThan(40);
+});
