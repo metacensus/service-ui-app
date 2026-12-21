@@ -1,11 +1,10 @@
 import type { ReactNode } from "react";
-import { Button, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
+import { Button, ErrorState, LoadingState, PageHeader, SignedRecordMark } from "@metacensus/library-ui";
 import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
-import { RecordMark } from "@/features/protection";
 import { questionOf } from "@/features/topic-dashboard";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { isRefusal, refusal } from "../model/refusal";
@@ -85,7 +84,7 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         ) : question ? (
           <p className="mt-2">
             {question.content.description}
-            <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
+            <SignedRecordMark record={question} readAs="metacensus.v1.Prop" className="ms-1.5" />
           </p>
         ) : (
           <div className="mt-2 max-w-xl">

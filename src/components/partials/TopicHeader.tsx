@@ -1,9 +1,8 @@
 "use client";
 
-import { RecordMark } from "@/features/protection";
 import { useTopicSigned } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
-import { PageHeader } from "@metacensus/library-ui";
+import { PageHeader, SignedRecordMark } from "@metacensus/library-ui";
 
 const TopicHeader = ({ topicId }: { topicId: string }) => {
   const { data: topic } = useTopicSigned(topicId);
@@ -15,7 +14,7 @@ const TopicHeader = ({ topicId }: { topicId: string }) => {
       title={
         <>
           {topic?.content?.name}
-          {topic && <RecordMark record={topic} contentType="metacensus.v1.Topic" signerId={topic.authorId} />}
+          {topic && <SignedRecordMark record={topic} readAs="metacensus.v1.Topic" className="ms-1.5" />}
         </>
       }
       breadcrumb={[{ label: "Topics", ...link("/topics") }]}
