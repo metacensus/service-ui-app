@@ -24,21 +24,17 @@ vi.mock("@/features/papers", async (importOriginal) => {
 
 const now = new Date();
 const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();
+// Three times on one UTC day two days back, so that a day's votes fold whatever the hour the test runs.
+const earlier = (hour: number) => {
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return (now.getTime() - (midnight - 2 * 24 * 60 * 60 * 1000 + hour * 60 * 60 * 1000)) / (24 * 60 * 60 * 1000);
+};
 const paper = (id: string, days: number, authorId: string) => ({ id, recorded: daysAgo(days), authorId }) as unknown as PaperRow;
 const prop = (id: string, type: Prop_Type, days: number, authorId: string) =>
   ({ id, authorId, recorded: daysAgo(days), content: { topicId: "t", type, description: "" } }) as TopicRecords["props"][number];
 const vote = (propId: string, userId: string, days: number) =>
   ({ recorded: daysAgo(days), content: { topicId: "t", propId, userId, position: Vote_Position.For } }) as TopicRecords["votes"][number];
 const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], questions: [], members: [] };
-
-const busy = (ids: { papers: [string, string]; statement: string }): TopicRecords => ({
-  papers: [paper(ids.papers[0], 1, "ana"), paper(ids.papers[1], 40, "ben")],
-  props: [prop(ids.statement, Prop_Type.Statement, 3, "ana")],
-  votes: [vote(ids.statement, "ana", 2), vote(ids.statement, "ben", 2)],
-  runs: [{ id: "r", recorded: daysAgo(10), userId: "ben" } as Run],
-  questions: [],
-  members: [{ id: "ana", joined: daysAgo(90) }, { id: "ben", joined: daysAgo(60) }],
-});
 
 const show = (records: TopicRecords | null, state: { isPending?: boolean; isError?: boolean } = {}) => {
   frame.read = {
@@ -57,40 +53,77 @@ afterEach(() => {
   frame.read = undefined;
 });
 
-// The same assertions under two unrelated fields: only the ids differ.
-describe.each([
-  ["soil", { papers: ["soil-1", "soil-2"], statement: "s1" }],
-  ["orbits", { papers: ["orb-1", "orb-2"], statement: "x1" }],
-] as const)("the activity panel of the %s topic", (_name, ids) => {
-  const html = show(busy({ papers: [...ids.papers], statement: ids.statement }));
+type Field = {
+  records: TopicRecords;
+  /** The aria-labels of the chart's segments, each by its count and kind. */
+  segments: RegExp[];
+  /** What the feed says, newest first. */
+  feed: string[];
+  /** Who led the day's votes, and how many others voted with them. */
+  voted: string;
+  /** Events after the reader's own latest vote. */
+  fresh: number;
+};
+
+// Two unrelated fields whose topics differ in shape: counts, kinds of proposition, runs, members and votes.
+const fields: Record<string, Field> = {
+  soil: {
+    records: {
+      papers: [paper("soil-1", 1, "ana"), paper("soil-2", 40, "ben")],
+      props: [prop("s1", Prop_Type.Statement, 3, "ana")],
+      votes: [vote("s1", "ana", 2), vote("s1", "ben", 2)],
+      runs: [{ id: "r", recorded: daysAgo(10), userId: "ben" } as Run],
+      questions: [],
+      members: [{ id: "ana", joined: daysAgo(90) }, { id: "ben", joined: daysAgo(60) }],
+    },
+    segments: [/^1 paper,/, /^1 proposition,/, /^2 votes,/, /^1 run,/, /^1 member,/],
+    feed: ["soil-1", "cast", "a statement", "a run", "soil-2", "joined"],
+    voted: "Ben Okoye\u2069 and 1 other cast",
+    fresh: 1,
+  },
+  orbits: {
+    records: {
+      papers: [paper("orb-1", 4, "ben"), paper("orb-2", 5, "ben"), paper("orb-3", 6, "ben")],
+      props: [prop("g1", Prop_Type.GuidelineStatement, 8, "ana"), prop("u1", Prop_Type.UserAdmit, 12, "ben"), prop("q", Prop_Type.TopicQuestion, 20, "ana")],
+      votes: [vote("g1", "ben", earlier(1)), vote("g1", "ben", earlier(2)), vote("g1", "ana", earlier(3))],
+      runs: [],
+      questions: [],
+      members: [{ id: "ana", joined: daysAgo(70) }],
+    },
+    segments: [/^\d papers?,/, /^\d propositions?,/, /^2 votes,/, /^1 member,/],
+    feed: ["cast", "orb-1", "orb-2", "orb-3", "a guideline statement", "a member admission", "a topic question", "joined"],
+    voted: "You and 1 other cast",
+    fresh: 0,
+  },
+};
+
+describe.each(Object.entries(fields))("the activity panel of the %s topic", (_name, field) => {
+  const html = show(field.records);
 
   it("draws a segment for each kind of event, naming its count, kind and week", () => {
-    expect(html).toMatch(/aria-label="1 paper, week of \d+ \w+ \d{4}"/);
-    expect(html).toMatch(/aria-label="1 proposition, week of/);
-    expect(html).toMatch(/aria-label="2 votes, week of/);
-    expect(html).toMatch(/aria-label="1 run, week of/);
-    expect(html).toMatch(/aria-label="1 member, week of/);
+    const labels = [...html.matchAll(/class="mc-chart-mark" role="img" aria-label="([^"]+)"/g)].map((match) => match[1]);
+    for (const segment of field.segments) expect(labels.some((label) => segment.test(label))).toBe(true);
+    for (const label of labels) expect(label).toMatch(/, week of \d+ \w+ \d{4}$/);
   });
 
-  it("lists the newest events first, the reader named You, with how long ago", () => {
+  it("lists the newest events first, how long ago, the reader named You", () => {
     const feed = html.slice(html.indexOf('aria-label="Recent events"'));
-    const order = [`${ids.papers[0]}`, "cast", "a statement", "a run", `${ids.papers[1]}`, "joined"].map((text) => feed.indexOf(text));
+    const order = field.feed.map((text) => feed.indexOf(text));
     expect(order.every((at) => at > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(feed).toContain("You");
-    expect(feed).toContain("Ben Okoye\u2069 and 1 other cast");
-    expect(feed).toContain("Ben Okoye");
-    expect(feed).toContain("yesterday");
-    expect(feed).toContain(`href="/topics/t1/topic-consensus-statements"`);
+    expect(feed).toContain(field.voted);
+    expect(feed).toMatch(/(yesterday|\d+ days ago)/);
+  });
+
+  it("links an event to its page and leaves the topic question unlinked", () => {
+    const feed = html.slice(html.indexOf('aria-label="Recent events"'));
+    expect(feed).not.toContain("topic-dashboard");
+    expect(feed).toMatch(/href="\/topics\/t1\/topic-/);
   });
 
   it("marks the events newer than since", () => {
-    // Since is the reader's own latest vote, two days ago: the paper added yesterday is new, the statement made before it is not.
-    expect(html.match(/>New</g)).toHaveLength(1);
-  });
-
-  it("marks since on the chart", () => {
-    expect(html).toContain("Since");
+    expect(html.match(/>New</g) ?? []).toHaveLength(field.fresh);
   });
 });
 

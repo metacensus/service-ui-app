@@ -26,11 +26,11 @@ import {
   UNITS,
   WEEKS,
   weeklyBins,
-  words,
   type ActivityEvent,
   type Bin,
   type Kind,
 } from "../model/activity";
+import { PROP_KINDS } from "../model/counts";
 import { isNewer, shortDate, type Since } from "../model/since";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -185,7 +185,7 @@ function Sentence({ topicId, event, who, to }: { topicId: string; event: Activit
 const objectOf = (event: ActivityEvent) =>
   ({
     paper: "",
-    proposition: `a ${words(event.propType ?? "proposition")}`,
+    proposition: `a ${event.propType ? PROP_KINDS[event.propType as keyof typeof PROP_KINDS].one : "proposition"}`,
     vote: count(event.count, "vote"),
     run: "a run",
     member: "group",
@@ -197,11 +197,13 @@ const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events
   return (
     <ol aria-label="Recent events" className="flex flex-col gap-3 text-sm">
       {events.slice(0, FEED).map((event) => {
-        const { href, linkProps } = routerLink(event.to);
-        const to = (
-          <a href={href} {...linkProps} className="underline underline-offset-2">
+        const link = event.to ? routerLink(event.to) : undefined;
+        const to = link ? (
+          <a href={link.href} {...link.linkProps} className="underline underline-offset-2">
             {objectOf(event)}
           </a>
+        ) : (
+          objectOf(event)
         );
         return (
           <li key={event.key} className="flex flex-wrap items-baseline gap-x-2">

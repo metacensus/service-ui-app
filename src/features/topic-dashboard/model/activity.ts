@@ -1,6 +1,7 @@
 import { Prop_Type } from "@metacensus/library-api";
-import type { TopicRecords } from "./counts";
+import { PROP_KINDS, type TopicRecords } from "./counts";
 import { timeOf } from "./since";
+import { standingVotes } from "./tally";
 
 const DAY = 24 * 60 * 60 * 1000;
 const WEEK = 7 * DAY;
@@ -35,38 +36,21 @@ export type ActivityEvent = {
   count: number;
   /** How many different people acted; more than one only for a day's votes. */
   people: number;
-  /** The page that holds what happened. */
-  to: string;
+  /** The page that holds what happened; none where that is the dashboard itself. */
+  to: string | undefined;
   paperId?: string;
   propType?: Prop_Type;
 };
 
-/** An enum value's name as lower-case words: `PaperScreen` reads "paper screen". */
-export const words = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-
-/** The page that holds each kind of proposition. */
-function pageOfProp(type: Prop_Type | undefined, base: string) {
-  switch (type) {
-    case Prop_Type.Statement:
-    case Prop_Type.GuidelineStatement:
-      return `${base}/topic-consensus-statements`;
-    case Prop_Type.UserAdmit:
-    case Prop_Type.UserExpulse:
-      return `${base}/topic-contributors`;
-    case Prop_Type.TopicChange:
-      return `${base}/topic-details`;
-    case Prop_Type.TopicQuestion:
-      return `${base}/topic-dashboard`;
-    case undefined:
-      return `${base}/topic-consensus-statements`;
-    default:
-      return `${base}/topic-papers`;
-  }
-}
+/** The page holding a kind of proposition; none for one whose page is the dashboard itself. */
+const pageOfProp = (type: Prop_Type | undefined, base: string) => {
+  const page = type && type !== Prop_Type.Unspecified ? PROP_KINDS[type].page : "topic-consensus-statements";
+  return page ? `${base}/${page}` : undefined;
+};
 
 /**
  * Every dated thing the dashboard reads, newest first: a paper added, a standing proposition made, a run recorded, a
- * member joined, and a day's standing votes folded into one event led by its latest voter. A record with no timestamp has
+ * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest voter. A record with no timestamp has
  * no place in time and is left out.
  */
 export function activityEvents(topicId: string, records: TopicRecords): ActivityEvent[] {
@@ -89,9 +73,9 @@ export function activityEvents(topicId: string, records: TopicRecords): Activity
 
   const typeOf = new Map(records.props.map((prop) => [prop.id, prop.content?.type]));
   const days = new Map<string, { time: number; actorId: string | undefined; propId: string | undefined; count: number; voters: Set<string | undefined> }>();
-  for (const vote of records.votes) {
+  for (const vote of standingVotes(records.votes)) {
     const time = timeOf(vote.recorded);
-    if (vote.removal || Number.isNaN(time)) continue;
+    if (Number.isNaN(time)) continue;
     const day = new Date(time).toISOString().slice(0, 10);
     const held = days.get(day) ?? { time: -Infinity, actorId: undefined, propId: undefined, count: 0, voters: new Set() };
     held.count += 1;
