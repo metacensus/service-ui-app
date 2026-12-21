@@ -12,24 +12,30 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeFocused();
 }
 
+declare global {
+  interface Window {
+    panelSeen: number;
+    watching?: boolean;
+  }
+}
+
 /** Counts every frame from here that shows a badge panel, since a flash between two checks would pass them; a call starts the count again. */
 const watchPanel = (page: Page) =>
   page.evaluate(() => {
-    const seen = window as unknown as { panelSeen: number; watching?: boolean };
-    seen.panelSeen = 0;
-    if (seen.watching) return;
-    seen.watching = true;
+    window.panelSeen = 0;
+    if (window.watching) return;
+    window.watching = true;
     const look = () => {
       for (const panel of document.querySelectorAll(".mc-badge-panel")) {
         const box = panel.getBoundingClientRect();
-        if (getComputedStyle(panel).visibility !== "hidden" && getComputedStyle(panel).display !== "none" && box.width > 0 && box.height > 0)
-          seen.panelSeen++;
+        const style = getComputedStyle(panel);
+        if (style.visibility !== "hidden" && style.display !== "none" && box.width > 0 && box.height > 0) window.panelSeen++;
       }
       requestAnimationFrame(look);
     };
     look();
   });
-const panelFrames = (page: Page) => page.evaluate(() => (window as unknown as { panelSeen: number }).panelSeen);
+const panelFrames = (page: Page) => page.evaluate(() => window.panelSeen);
 
 test("a keyboard press on a signing button keeps its badge panel closed, the first explanation included", async ({ context, page }) => {
   await registerPasskey(context, page, { firstPress: true });
@@ -47,7 +53,7 @@ test("a keyboard press on a signing button keeps its badge panel closed, the fir
   const dialog = page.getByRole("dialog");
   const propose = dialog.getByRole("button", { name: "Propose", exact: true });
   const panel = dialog.locator(".mc-badge-panel");
-  const saidSo = dialog.getByText("Your signature was made, but the statement was not saved.");
+  const refusal = dialog.getByText("Your signature was made, but the statement was not saved.");
   await dialog.getByLabel("Statement", { exact: true }).fill("Creatine helps short-term memory.");
   await settled(page);
 
@@ -64,7 +70,7 @@ test("a keyboard press on a signing button keeps its badge panel closed, the fir
   await expect(propose).toHaveAttribute("aria-busy", "true");
   await expect(propose).toBeFocused();
   await device.answer();
-  await expect(saidSo).toBeVisible();
+  await expect(refusal).toBeVisible();
   await expect(propose).not.toHaveAttribute("aria-busy", "true");
   await expect(propose).toBeFocused();
   expect(saved).toBe(1);
@@ -74,8 +80,10 @@ test("a keyboard press on a signing button keeps its badge panel closed, the fir
   await watchPanel(page);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(propose).toHaveAttribute("aria-busy", "true");
+  await expect(refusal).toBeHidden();
   await device.answer();
-  await expect.poll(() => saved).toBe(2);
+  await expect(refusal).toBeVisible();
+  expect(saved).toBe(2);
   await expect(propose).not.toHaveAttribute("aria-busy", "true");
   expect(await panelFrames(page)).toBe(0);
 });
