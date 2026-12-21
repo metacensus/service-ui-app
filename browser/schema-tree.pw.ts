@@ -233,7 +233,7 @@ test.describe("a table's drawer", () => {
     expect(style.background).toBe(style.panel);
 
     await drawer(page).getByRole("tab", { name: "Rows" }).click();
-    await expect(drawer(page).getByRole("tabpanel")).toHaveText("2 rows");
+    await expect(drawer(page).getByTestId("rows-grid")).toBeVisible();
 
     // Another card switches the drawer; the same card, or its close button, closes it.
     await card(page, "site").click();

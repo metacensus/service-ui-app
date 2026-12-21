@@ -7,6 +7,8 @@ import { TableDrawer } from "./TableDrawer";
 
 const field = (name: string, printedField = "") => ({ name, type: "string", description: "", mode: "read", required: false, vocabulary: "", printedField, missingReasons: [] });
 const frame = {
+  results: [],
+  groups: [],
   entities: [{ name: "sample", parent: "", key: ["id"], fields: [field("id"), field("label_printed"), field("label", "label_printed")] }],
 } as unknown as FrameRead;
 const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200, columns: [] };
