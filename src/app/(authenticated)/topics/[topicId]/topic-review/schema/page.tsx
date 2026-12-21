@@ -1,15 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { FramePicker } from "@/features/reviewer-workspace/components/schema/FramePicker";
+import { PapersFilter, useShownPapers } from "@/features/reviewer-workspace/components/schema/PapersFilter";
 import { SchemaTree } from "@/features/reviewer-workspace/components/schema/SchemaTree";
 import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { strayLine } from "@/features/reviewer-workspace/model/schemaFrames";
+
+const NO_PAPERS: string[] = [];
 
 interface Props {
   params: { topicId: string };
@@ -23,8 +26,9 @@ const TopicReviewSchema = ({ params }: Props) => {
   const [picked, setPicked] = useState<string | null>(null);
   const frame = schema.frames?.find((entry) => entry.sha256 === picked) ?? schema.frames?.at(-1);
 
-  // Every paper of the frame is shown.
-  const paperIds = useMemo(() => new Set(frame?.paperIds), [frame?.paperIds]);
+  // Every paper of the frame is shown until the filter leaves some out.
+  const framePapers = frame?.paperIds ?? NO_PAPERS;
+  const [paperIds, setPaperIds] = useShownPapers(frame?.sha256, framePapers);
   const stray = strayLine(schema.stray);
 
   const counting =
@@ -60,6 +64,16 @@ const TopicReviewSchema = ({ params }: Props) => {
 
       {frame && schema.frames && (
         <FramePicker frames={schema.frames} frame={frame} topicId={topicId} onSelect={setPicked} />
+      )}
+
+      {frame && (
+        <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />
+      )}
+
+      {frame && framePapers.length > 0 && paperIds.size === 0 && (
+        <p className="mt-4 text-sm font-medium text-foreground" role="status">
+          No paper is shown, so every count reads 0. Tick a paper above to count over it.
+        </p>
       )}
 
       {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} paperIds={paperIds} />}
