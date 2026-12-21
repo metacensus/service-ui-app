@@ -15,7 +15,7 @@ const publication = (id: string, title: string): Publication => ({
   identifiers: [],
   title,
   journal: "Journal of Sleep",
-  published: "2023 Mar 4",
+  published: { year: "2023", month: "Mar", day: "4", season: "", medlineDate: "" },
   abstract: "",
   authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 });

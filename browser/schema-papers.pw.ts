@@ -43,7 +43,7 @@ const serve = async (page: Page, papers: Paper[]) => {
       json({
         items: papers.map((paper) => ({
           id: paper.id, topicId: "t1", publicationId: `pub-${paper.id}`, authorId: "u1",
-          publication: { id: `pub-${paper.id}`, title: `Study ${paper.id}`, published: "2023 Mar 4", authors: [{ family: paper.family, given: "A", literal: "", orcid: "" }] },
+          publication: { id: `pub-${paper.id}`, title: `Study ${paper.id}`, published: { year: "2023", month: "Mar", day: "4" }, authors: [{ family: paper.family, given: "A", literal: "", orcid: "" }] },
         })),
       }),
     ),

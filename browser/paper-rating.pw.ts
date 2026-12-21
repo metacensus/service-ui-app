@@ -22,7 +22,7 @@ test("a rating saves in place and Next advances the criterion", async ({ page })
       json: {
         id: "p1",
         topicId: "t1", publicationId: "pub1", authorId: "u1",
-        publication: { title: "Sleep", authors: [], published: "2021" },
+        publication: { title: "Sleep", authors: [], published: { year: "2021", month: "", day: "", season: "", medlineDate: "" } },
       },
     }),
   );

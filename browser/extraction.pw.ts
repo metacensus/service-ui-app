@@ -30,7 +30,7 @@ const publication: Publication = {
   ],
   title: "Sleep and memory",
   journal: "Journal of Sleep",
-  published: "2021 Mar 4",
+  published: { year: "2021", month: "Mar", day: "4", season: "", medlineDate: "" },
   abstract: "Sleep helps memory.",
   authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 };
@@ -154,7 +154,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   ];
   const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
   const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
-  const second: Publication = { ...publication, id: "pub2", published: "2020 Jan 1", authors: [{ family: "Jones", given: "Bo", literal: "", orcid: "" }], title: `Dreams and recall: ${"a title longer than any viewport ".repeat(12)}` };
+  const second: Publication = { ...publication, id: "pub2", published: { year: "2020", month: "Jan", day: "1", season: "", medlineDate: "" }, authors: [{ family: "Jones", given: "Bo", literal: "", orcid: "" }], title: `Dreams and recall: ${"a title longer than any viewport ".repeat(12)}` };
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
   await page.route(`**${api}/topic/t1/run/*/result*`, (route) => {
     const url = new URL(route.request().url());

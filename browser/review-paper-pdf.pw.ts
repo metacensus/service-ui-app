@@ -20,7 +20,7 @@ const paper: Paper = {
     identifiers: [],
     title: "Clopidogrel and CYP2C19",
     journal: "",
-    published: "2021",
+    published: { year: "2021", month: "", day: "", season: "", medlineDate: "" },
     abstract: "",
     authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
   },

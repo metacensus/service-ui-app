@@ -155,6 +155,6 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: [{ id: "p1", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: { id: "pub1", title: "A synthetic paper", published: "", authors: [] } }] })),
+    route.fulfill(json({ items: [{ id: "p1", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: { id: "pub1", title: "A synthetic paper", published: { year: "", month: "", day: "", season: "", medlineDate: "" }, authors: [] } }] })),
   );
 };

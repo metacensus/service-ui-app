@@ -186,7 +186,7 @@ async function servePaper(page: Page, origin: string) {
     id: "p1",
     recorded,
     topicId: "t1", publicationId: "pub1", authorId: "u1",
-    publication: { id: "pub1", recorded, identifiers: [], title: "Creatine and memory", journal: "", published: "", abstract: "", authors: [] },
+    publication: { id: "pub1", recorded, identifiers: [], title: "Creatine and memory", journal: "", published: { year: "", month: "", day: "", season: "", medlineDate: "" }, abstract: "", authors: [] },
   };
   const version = { id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "2024" };
   const users: UserList = { items: [grace, { id: "u1", recorded, content: { name: "Test User", email: "", country: "US" } }] };

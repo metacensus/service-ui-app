@@ -28,7 +28,7 @@ const resultOf = (id: string, paperId: string, routes: string[]) => ({
 const results = [resultOf("res1", "p1", ["oral", "oral"]), resultOf("res2", "p2", ["iv"])];
 
 /** Serves the run; p2's result waits on `held` when given. */
-const serve = async (page: Page, held?: Promise<void>, publicationOf = (id: string) => ({ id: `pub-${id}`, title: `Paper ${id}`, published: "", authors: [] as unknown[] })) => {
+const serve = async (page: Page, held?: Promise<void>, publicationOf = (id: string) => ({ id: `pub-${id}`, title: `Paper ${id}`, published: { year: "", month: "", day: "", season: "", medlineDate: "" }, authors: [] as unknown[] })) => {
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [vocabulary] })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
@@ -66,7 +66,7 @@ test("two papers of one year and surname read 2023a Smith and 2023b Smith in the
   await serve(page, undefined, (id) => ({
     id: `pub-${id}`,
     title: `Trial ${id}`,
-    published: "2023",
+    published: { year: "2023", month: "", day: "", season: "", medlineDate: "" },
     authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
   }));
   await page.goto("/topics/t1/topic-review/data?mode=table");

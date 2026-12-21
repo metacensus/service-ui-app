@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@metacensus/library-api";
-import type { PaperRow } from "@/features/papers";
+import { paperRefOf, type PaperRow } from "@/features/papers";
 import TopicLayout from "./TopicLayout";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, error: undefined as unknown }));
@@ -29,7 +29,7 @@ const row = (id: string, recorded: string, family: string): PaperRow =>
     publication: {
       id: `pub:${id}`,
       title: "Dose",
-      published: "2023 Mar 4",
+      published: { year: "2023", month: "Mar", day: "4", season: "", medlineDate: "" },
       authors: [{ family, given: "A", literal: "" }],
       identifiers: [],
     },
@@ -42,7 +42,7 @@ const Named = () => {
   return (
     <ul>
       {papers.map((paper) => (
-        <li key={paper.id}>{name(paper.publication)}</li>
+        <li key={paper.id}>{name(paperRefOf(paper.publication))}</li>
       ))}
     </ul>
   );

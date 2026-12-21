@@ -14,7 +14,7 @@ const row = (id: string, recorded: string, title: string): PaperRow =>
     publication: {
       id: `pub:${id}`,
       title,
-      published: "2023 Mar 4",
+      published: { year: "2023", month: "Mar", day: "4", season: "", medlineDate: "" },
       authors: [{ family: "Smith", given: "A", literal: "" }],
       identifiers: [],
     },

@@ -19,7 +19,7 @@ const publication: Publication = {
   identifiers: [],
   title: "Synthetic sleep study",
   journal: "Journal of Examples",
-  published: "2021",
+  published: { year: "2021", month: "", day: "", season: "", medlineDate: "" },
   abstract: "",
   authors: [],
 };
@@ -118,7 +118,7 @@ const smith = (id: string, n: number): Paper =>
     ...paper,
     id,
     publicationId: `pub${n}`,
-    publication: { ...publication, id: `pub${n}`, title: `Trial ${n}`, published: "2023", authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }] },
+    publication: { ...publication, id: `pub${n}`, title: `Trial ${n}`, published: { year: "2023", month: "", day: "", season: "", medlineDate: "" }, authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }] },
   }) as Paper;
 
 test("a clash pair reads 2023a Smith and 2023b Smith on the Review list and the task page", async ({ page }) => {

@@ -4,6 +4,7 @@ import {
   type Identifier,
   Identifier_Scheme,
   type Publication,
+  type PublicationDate,
   type PublicationCreateRequest,
 } from "@metacensus/library-api";
 
@@ -13,6 +14,13 @@ const authorName = ({ literal, given, family }: Author): string =>
 export function authorsLine(authors: Author[], max = 3): string {
   const names = authors.map(authorName).filter(Boolean);
   return names.length > max ? `${names.slice(0, max).join(", ")}, et al.` : names.join(", ");
+}
+
+/** A publication's date as printed: its parts in order ("2021 Mar 4", "2020 Spring"), its free-text date when it holds no parts, else empty. */
+export function publishedText(date: PublicationDate | undefined): string {
+  if (!date) return "";
+  const parts = [date.year, date.month, date.day, date.season].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : date.medlineDate;
 }
 
 /** Each scheme as a reader knows it. */
