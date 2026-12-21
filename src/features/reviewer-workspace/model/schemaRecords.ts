@@ -1,5 +1,22 @@
 import type { FrameRead } from "../data/api-schema";
+import { STRIP_WIDTH } from "../components/schema/TableCard";
 import { columnsOf, type Column } from "./schemaColumns";
+
+/** The widest a tick is drawn, in px. */
+export const TICK_MAX = 3;
+/** The gap between ticks, in px. */
+export const TICK_GAP = 1;
+
+/**
+ * The width of one tick in every strip of a frame: the widest a tick goes,
+ * or less where the frame's largest table would not fit `stripWidth`, and
+ * never under 1px (a strip past that clips). A strip's length then shows its
+ * column count.
+ */
+export function tickWidthOf(maxColumns: number, stripWidth: number) {
+  if (maxColumns <= 0) return TICK_MAX;
+  return Math.max(1, Math.min(TICK_MAX, (stripWidth - (maxColumns - 1) * TICK_GAP) / maxColumns));
+}
 
 /** One table of a frame's record tree: an entity, with the tables whose rows belong to its rows. */
 export type RecordTable = {
@@ -14,6 +31,8 @@ export type RecordTable = {
   rows: number;
   /** The entity's columns, each with whether the shown papers filled it. */
   columns: Column[];
+  /** The width in px of each tick of the card's strip, the same in every table of the frame. */
+  tickWidth: number;
 };
 
 export type RecordTree = {
@@ -32,6 +51,7 @@ export type RecordTree = {
 export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): RecordTree {
   const { groups, results, entities } = frame;
   const columns = columnsOf(entities, results, paperIds);
+  const tickWidth = tickWidthOf(Math.max(0, ...[...columns.values()].map((list) => list.length)), STRIP_WIDTH);
   const rows = new Map<string, number>();
   for (const result of results)
     if (paperIds.has(result.paperId)) for (const row of result.rows) rows.set(row.entity, (rows.get(row.entity) ?? 0) + 1);
@@ -43,7 +63,7 @@ export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): R
   for (const group of groups) {
     ancestors.length = group.depth;
     const parent = ancestors[group.depth - 1];
-    tables.set(group.name, { name: group.name, title: group.title, parent, children: [], rows: rows.get(group.name) ?? 0, columns: columns.get(group.name) ?? [] });
+    tables.set(group.name, { name: group.name, title: group.title, parent, children: [], rows: rows.get(group.name) ?? 0, columns: columns.get(group.name) ?? [], tickWidth });
     if (parent === undefined) roots.push(group.name);
     else tables.get(parent)!.children.push(group.name);
     ancestors.push(group.name);

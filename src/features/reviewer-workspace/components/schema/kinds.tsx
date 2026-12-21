@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { IconProps } from "@metacensus/library-ui";
 
+import type { ColumnKind } from "../../model/schemaColumns";
+
 /** What a schema's fields, wordings and values are, drawn from the objects they stand for. */
 export type Kind = "field" | "wording" | "value";
 /** What a rows grid's cell holds. */
@@ -130,3 +132,17 @@ export function KindIcon({ of, ...props }: { of: Kind | Mark } & Omit<IconProps,
   const { label, className, Icon } = KINDS[of];
   return <Icon {...props} label={label} className={`${className} ${props.className ?? ""}`.trim()} />;
 }
+
+/**
+ * What a column of a table card's strip holds: its words, for the strip's
+ * legend, and its library-ui role as a Tailwind class. Number takes the
+ * lightest blue that clears 3:1 on the light card, `--mc-blue-mid` (3.08:1),
+ * which is also the dark series colour; the others clear 3:1 as roles.
+ */
+export const COLUMN_KINDS: Record<ColumnKind, { label: string; className: string }> = {
+  key: { label: "key field", className: "text-mc-ink" },
+  term: { label: "vocabulary field", className: "text-mc-line-accent" },
+  computed: { label: "computed field", className: "text-mc-series-3" },
+  number: { label: "number", className: "text-mc-blue-mid" },
+  text: { label: "text", className: "text-mc-line-input" },
+};

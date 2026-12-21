@@ -10,12 +10,19 @@ const field = (name: string) => ({ name, type: "string", description: "", mode: 
 const entity = (name: string, parent: string) => ({ name, parent, key: [`${name}_id`], fields: [field(`${name}_id`)] });
 
 // The child is listed before its parent, and a second root follows both.
-// Batch has four fields but three columns: "printed_label" folds into "label", and "notes" is never filled.
-const batch = { ...entity("batch", ""), fields: [field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes")] };
-const trial = entity("trial", "batch");
+// Batch has nine fields but six columns: "printed_label" folds into "label", and only "batch_id" and "label" are ever filled.
+const batch = {
+  ...entity("batch", ""),
+  fields: [
+    field("batch_id"), field("printed_label"), { ...field("label"), printedField: "printed_label" }, field("notes"),
+    { ...field("count"), type: "integer" }, { ...field("score"), type: "number", computed: { fromField: "label", via: "weight" } }, field("tag"),
+  ],
+};
+// Trial has twenty columns.
+const trial = { ...entity("trial", "batch"), fields: Array.from({ length: 20 }, (_, i) => field(i === 0 ? "trial_id" : `trial_${i}`)) };
 const reading = entity("reading", "batch");
 const sample = entity("sample", "trial");
-// Site has 60 columns, more than the card holds at 2px a tick.
+// Site has 60 columns, more than the card holds at 3px a tick.
 const site = { ...entity("site", ""), fields: Array.from({ length: 60 }, (_, i) => field(`site_${i}`)) };
 const frameOne = { version: "s001", sha256: "sha256:11fa67f990", entities: [batch] };
 const frameTwo = { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [sample, trial, reading, batch, site] };
@@ -180,18 +187,36 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   const batchCard = card(page, "batch").locator("xpath=ancestor::article");
   const strip = batchCard.locator("[data-strip]");
 
-  // The printed field folds into "label", so three columns remain; "notes" holds only Missing.
-  await expect(strip).toHaveAccessibleName("3 fields, 1 never filled");
+  // The printed field folds into "label", so six columns remain; the key, the computed field, the number and three texts.
+  await expect(strip).toHaveAccessibleName("6 fields, 4 never filled; 1 key field, 1 computed field, 1 number, 3 text");
   await expect(strip.locator("[data-filled=true]")).toHaveCount(2);
-  await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
-  // A table whose rows hold no cell is hollow throughout; sixty ticks keep 2px and the strip clips inside the card.
+  await expect(strip.locator("[data-filled=false]")).toHaveCount(4);
+  await expect(strip.locator("[data-kind=key]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=computed]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=number]")).toHaveCount(1);
+  await expect(strip.locator("[data-kind=text]")).toHaveCount(3);
+  // A filled tick is 12px tall and a hollow one 8px, both at the one width the largest table sets.
+  const heights = await strip.locator("> span").evaluateAll((ticks) => ticks.map((tick) => [tick.getBoundingClientRect().width, tick.getBoundingClientRect().height]));
+  expect(new Set(heights.map(([width]) => width)).size).toBe(1);
+  expect(heights.map(([, height]) => height)).toEqual([12, 12, 8, 8, 8, 8]);
+  // A table whose rows hold no cell is hollow throughout; sixty ticks share the one width, and the strip fits inside the card.
   const wide = page.locator("article").nth(1);
-  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled");
+  await expect(wide.locator("[data-strip]")).toHaveAccessibleName("60 fields, 60 never filled; 60 text");
   const wideBox = (await wide.boundingBox())!;
   const wideStrip = (await wide.locator("[data-strip]").boundingBox())!;
   expect(wideStrip.x + wideStrip.width).toBeLessThanOrEqual(wideBox.x + wideBox.width);
-  expect(await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(2);
+  const tickWidth = await wide.locator("[data-strip] > span").first().evaluate((el) => el.getBoundingClientRect().width);
+  expect(tickWidth).toBeGreaterThanOrEqual(1);
+  expect(heights[0][0]).toBeCloseTo(tickWidth, 3);
+  const spans = await wide.locator("[data-strip] > span").evaluateAll((ticks) => ticks.map((tick) => tick.getBoundingClientRect().right));
+  expect(Math.max(...spans)).toBeLessThanOrEqual(wideBox.x + wideBox.width);
 
+  // A strip's length shows its column count: six columns are shorter than twenty.
+  await arrow(page, "batch").click();
+  const trialStrip = card(page, "trial").locator("xpath=ancestor::article").locator("[data-strip]");
+  await expect(trialStrip).toHaveAccessibleName("20 fields, 20 never filled; 1 key field, 19 text");
+  const lastRight = (locator: typeof strip) => locator.locator("> span").last().evaluate((el) => el.getBoundingClientRect().right - el.parentElement!.getBoundingClientRect().left);
+  expect(await lastRight(strip)).toBeLessThan(await lastRight(trialStrip));
   // The strip sits inside the card's box beside the name and the count.
   const box = (await batchCard.boundingBox())!;
   const tick = (await strip.boundingBox())!;
@@ -221,7 +246,7 @@ test.describe("a table's drawer", () => {
     await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
-    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "batch_id", "notes"]);
+    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "count", "score", "batch_id", "notes", "tag"]);
 
     // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });

@@ -1,17 +1,24 @@
 import { Card } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
-import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
-import { KINDS } from "./kinds";
+import type { ColumnKind } from "../../model/schemaColumns";
+import { rowsLabel, TICK_GAP, type RecordTable } from "../../model/schemaRecords";
+import { COLUMN_KINDS } from "./kinds";
 
 /** A card's size, which no content changes. */
 export const CARD_WIDTH = 200;
 export const CARD_HEIGHT = 64;
+/** The width a card's strip has: the card less its padding (12px a side) and border (1px a side). */
+export const STRIP_WIDTH = CARD_WIDTH - 2 * 12 - 2;
 
-/** The strip's accessible name: the columns with their unit, and how many the shown papers never filled. */
-export function columnsLabel(columns: { filled: boolean }[]) {
+/** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
+export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
   const never = columns.filter((column) => !column.filled).length;
-  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}`;
+  const kinds = (Object.keys(COLUMN_KINDS) as ColumnKind[])
+    .map((kind) => [kind, columns.filter((column) => column.kind === kind).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => `${count} ${COLUMN_KINDS[kind].label}`);
+  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}; ${kinds.join(", ")}`;
 }
 
 type TableCardProps = {
@@ -24,8 +31,10 @@ type TableCardProps = {
 
 /**
  * One table of the tree: its name, its row count with the unit, and a strip
- * of one tick per column, solid where the shown papers filled it and hollow
- * where they never did. The ticks narrow to the card's width. The name
+ * of one tick per column, coloured by the column's kind: solid and tall where
+ * the shown papers filled it, hollow and short where they never did. Every
+ * tick has the frame's one width, so the strip's length shows the column
+ * count, and a strip past the card clips. The name
  * is the card's one button, stretched over it, and selecting is its only
  * action; opening child tables belongs to the arrow beside the card.
  */
@@ -53,12 +62,18 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
       }
     >
       {table.columns.length > 0 && (
-        <div aria-label={columnsLabel(table.columns)} className={cn("flex h-2 gap-px overflow-hidden", KINDS.field.className)} data-strip role="img">
+        <div aria-label={columnsLabel(table.columns)} className="flex h-3 items-end overflow-hidden" data-strip role="img" style={{ gap: TICK_GAP }}>
           {table.columns.map((column) => (
             <span
-              className={column.filled ? "min-w-[2px] flex-1 bg-current" : "min-w-[2px] flex-1 border-y border-current bg-current/10"}
+              className={cn(
+                "shrink-0",
+                COLUMN_KINDS[column.kind].className,
+                column.filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]"
+              )}
               data-filled={column.filled}
+              data-kind={column.kind}
               key={column.field}
+              style={{ width: table.tickWidth }}
             />
           ))}
         </div>

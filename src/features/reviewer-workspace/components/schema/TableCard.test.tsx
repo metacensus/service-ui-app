@@ -1,14 +1,15 @@
+import type { ColumnKind } from "../../model/schemaColumns";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { KINDS } from "./kinds";
+import { COLUMN_KINDS } from "./kinds";
 import { columnsLabel, TableCard } from "./TableCard";
 
-const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [] };
-const column = (field: string, filled: boolean) => ({ field, name: field, printed: undefined, filled });
-const render = (over: { opened?: boolean; selected?: boolean; rows?: number; columns?: ReturnType<typeof column>[] } = {}) =>
+const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [], tickWidth: 3 };
+const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ field, name: field, printed: undefined, filled, kind });
+const render = (over: { opened?: boolean; selected?: boolean; rows?: number; columns?: ReturnType<typeof column>[]; tickWidth?: number } = {}) =>
   renderToString(
-    <TableCard opened={over.opened ?? false} selected={over.selected ?? false} table={{ ...table, rows: over.rows ?? table.rows, columns: over.columns ?? table.columns }} onSelect={() => undefined} />
+    <TableCard opened={over.opened ?? false} selected={over.selected ?? false} table={{ ...table, rows: over.rows ?? table.rows, columns: over.columns ?? table.columns, tickWidth: over.tickWidth ?? table.tickWidth }} onSelect={() => undefined} />
   );
 
 describe("TableCard", () => {
@@ -37,16 +38,23 @@ describe("TableCard", () => {
     expect(selected).not.toContain("border-mc-blue-mid");
   });
 
-  it("draws one tick per column, solid where filled, and names the strip with its counts", () => {
-    const html = render({ columns: [column("a", true), column("b", false), column("c", true), column("d", false)] });
-    expect(html).toContain('aria-label="4 fields, 2 never filled"');
+  it("draws one tick per column at the table's tick width, tall and solid where filled, short and hollow where not", () => {
+    const html = render({ columns: [column("a", true), column("b", false), column("c", true), column("d", false)], tickWidth: 2.5 });
     expect(html.match(/data-filled="true"/g)).toHaveLength(2);
     expect(html.match(/data-filled="false"/g)).toHaveLength(2);
-    expect(html).toContain(KINDS.field.className);
+    expect(html.match(/width:2\.5px/g)).toHaveLength(4);
+    expect(html.match(/h-3 bg-current/g)).toHaveLength(2);
+    expect(html.match(/h-2 bg-current\/25 shadow-\[inset_0_0_0_1px_currentColor\]/g)).toHaveLength(2);
   });
 
-  it("says one field in the singular, and all filled when none is hollow", () => {
-    expect(columnsLabel([{ filled: false }])).toBe("1 field, 1 never filled");
-    expect(columnsLabel([{ filled: true }, { filled: true }])).toBe("2 fields, all filled");
+  it("colours each tick by its column's kind", () => {
+    const kinds = Object.keys(COLUMN_KINDS) as ColumnKind[];
+    const html = render({ columns: kinds.map((kind) => column(kind, true, kind)) });
+    for (const kind of kinds) expect(html).toMatch(new RegExp(`${COLUMN_KINDS[kind].className}[^"]*"[^>]*data-kind="${kind}"`));
+  });
+
+  it("names the strip with its counts and the kinds present, in a fixed order", () => {
+    expect(columnsLabel([column("a", true, "text"), column("b", false, "key"), column("c", false, "text")])).toBe("3 fields, 2 never filled; 1 key field, 2 text");
+    expect(columnsLabel([column("a", true, "number")])).toBe("1 field, all filled; 1 number");
   });
 });
