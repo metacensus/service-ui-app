@@ -47,17 +47,6 @@ export function voteMeters(votes: readonly VoteSigned[]) {
       });
 }
 
-/** How many statements the dashboard previews. */
-const STATEMENT_LIMIT = 3;
-
-/** The statements the dashboard previews, oldest first so the order matches the seeded order. */
-export function dashboardStatements(props: readonly PropSigned[], limit = STATEMENT_LIMIT): Prop[] {
-  return props
-    .filter((p): p is Prop => p.content?.type === Prop_Type.Statement)
-    .sort((a, b) => new Date(a.recorded ?? 0).getTime() - new Date(b.recorded ?? 0).getTime())
-    .slice(0, limit);
-}
-
 export type ActionItem = {
   kind: "Statement" | "Paper" | "Run";
   /** The prop the item asks a vote on, or the paper or run whose review items wait on a judgment. */
