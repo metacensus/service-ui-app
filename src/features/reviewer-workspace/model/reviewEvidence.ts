@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
-import { pdfFileQuery, pdfFileState, type PdfFileState } from "../hooks/usePdfFile";
+import { pdfFileQuery, pdfFileState, type PaperPdf, type PdfFileState } from "../hooks/usePdfFile";
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
@@ -121,6 +121,9 @@ export function reviewEvidence(
   };
 }
 
+export const tookPublicationFile = (paperPdf: PaperPdf, sources: readonly ReviewSource[]) =>
+  typeof paperPdf === "object" && !!paperPdf.fromPublication && sources.some((s) => !s.pdf);
+
 export type PaperState = "loading" | "missing" | "failed" | "ready";
 
 /** Whether the paper's files are still loading, failed to load, known missing, or ready: a failed manifest fails them all. */
@@ -142,7 +145,7 @@ export function useReviewEvidence(
   task: ReviewTasksDocument,
   detail: ReviewTaskDetail,
   cite: string
-): { evidence: Evidence; paper: PaperState } {
+): { evidence: Evidence; paper: PaperState; fromPublication: boolean } {
   const queryClient = useQueryClient();
   const manifest = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
@@ -220,5 +223,5 @@ export function useReviewEvidence(
     !!meta && paperPdf === "loading",
     paperPdf === "failed" || paperPdf === "missing" ? [...states, paperPdf] : states
   );
-  return { evidence, paper };
+  return { evidence, paper, fromPublication: tookPublicationFile(paperPdf, task.evidence.sources) };
 }
