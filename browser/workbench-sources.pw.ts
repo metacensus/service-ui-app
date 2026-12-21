@@ -36,6 +36,7 @@ test("the headline opens its source: pooled from the studies, printed nowhere, a
   await expect(popover.getByText("No paper prints it: the runner computed it from the studies.")).toBeVisible();
   await expect(popover.getByRole("button", { name: "Open passage" })).toHaveCount(0);
   await expect(popover.getByRole("button", { name: "Explain this" })).toBeVisible();
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
