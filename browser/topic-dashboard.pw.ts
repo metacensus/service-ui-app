@@ -121,7 +121,7 @@ test("the dashboard opens on what is new since the reader joined and a count lin
   const band = page.getByRole("region", { name: "New in this topic" });
   await expect(band.getByRole("heading", { name: "Since you joined · 1 Dec" })).toBeVisible();
   await expect(band.getByRole("link", { name: "1 paper added" })).toHaveAttribute("href", "/topics/t1/topic-papers");
-  await expect(band.getByRole("link", { name: "1 statement made" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
+  await expect(band.getByRole("link", { name: "1 statement proposed" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
   await expect(tile(page, "Papers")).toContainText("1 paper");
   await expect(tile(page, "Papers")).toHaveAttribute("href", "/topics/t1/topic-papers");
   await expect(tile(page, "Statements")).toContainText("1 statement");

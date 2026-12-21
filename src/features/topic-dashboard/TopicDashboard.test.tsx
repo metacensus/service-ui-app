@@ -105,7 +105,7 @@ describe("TopicDashboard", () => {
     expect(html).toMatch(/href="\/topics\/t1\/topic-papers"[^>]*>.*?3.*?papers/);
     expect(html).toMatch(/href="\/topics\/t1\/topic-workbench"/);
     expect(html).toContain("1 with no majority yet");
-    expect(html).toContain("1 statement made");
+    expect(html).toContain("1 statement proposed");
   });
 
   it("puts what is open for the reader first among the panels", () => {
