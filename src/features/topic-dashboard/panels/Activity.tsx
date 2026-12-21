@@ -196,7 +196,7 @@ const objectOf = (event: ActivityEvent) =>
 const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events: ActivityEvent[]; since: Since | null; now: Date; nameOf: (id: string | undefined) => string }) => {
   const routerLink = useRouterLink();
   return (
-    <ol aria-label="Recent events" className="flex flex-col gap-3 text-sm">
+    <ol aria-label="Recent events" className="flex min-w-0 flex-col gap-3 text-sm [overflow-wrap:anywhere]">
       {events.slice(0, FEED).map((event) => {
         const link = event.to ? routerLink(event.to) : undefined;
         const to = link ? (
@@ -259,7 +259,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
             </EmptyState>
           )
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <div className="flex min-w-0 flex-col gap-2">
               {segments(bins).length > 0 ? (
                 <Chart bins={bins} since={since} />

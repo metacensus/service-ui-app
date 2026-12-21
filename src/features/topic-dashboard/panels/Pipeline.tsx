@@ -44,8 +44,8 @@ const PipelineRow = ({ row, total, reads }: { row: Row; total: number; reads: Re
   return (
     <li className="flex flex-col gap-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
-        <span className="font-medium">{row.name}</span>
-        {row.note && <span className="text-xs text-muted-foreground">{row.note}</span>}
+        <span className="font-medium [overflow-wrap:anywhere]">{row.name}</span>
+        {row.note && <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.note}</span>}
       </div>
       {row.missing.length > 0 ? (
         <Unread row={row} reads={reads} />
@@ -67,7 +67,7 @@ const PipelineRow = ({ row, total, reads }: { row: Row; total: number; reads: Re
               );
             })}
           </div>
-          <p className="text-xs text-muted-foreground" aria-hidden={row.segments.length > 0 ? true : undefined}>
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" aria-hidden={row.segments.length > 0 ? true : undefined}>
             {row.segments.length > 0 ? row.segments.map((segment) => segment.text).join(" · ") : row.empty}
           </p>
         </>
@@ -82,7 +82,7 @@ const Newest = ({ topicId, newest }: { topicId: string; newest: PipelineData["ne
     <h3 className="text-sm font-semibold">Newest papers</h3>
     <ul className="flex flex-col gap-1 text-sm">
       {newest.map(({ paperId, isNew }) => (
-        <li key={paperId} className="flex items-baseline gap-2">
+        <li key={paperId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 [overflow-wrap:anywhere]">
           <PaperLink topicId={topicId} paperId={paperId} />
           {isNew && <span className="rounded-sm border border-border px-1 text-xs text-muted-foreground">New</span>}
         </li>

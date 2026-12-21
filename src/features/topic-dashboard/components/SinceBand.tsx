@@ -22,7 +22,7 @@ const SinceBand = ({ label, items, unread, retry }: Props) => {
       {label !== undefined && items.length === 0 && unread.length === 0 && (
         <p className="text-sm text-muted-foreground">No papers, propositions, votes, runs or members were added.</p>
       )}
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm [overflow-wrap:anywhere]">
         {items.map((item) => {
           const { href, linkProps } = routerLink(item.to);
           return (

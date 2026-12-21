@@ -39,8 +39,8 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }
           const question = questionOf(props);
           return (
             question && (
-              <div className="flex flex-col gap-4">
-                <p className="text-xl font-semibold leading-snug">
+              <div className="flex min-w-0 flex-col gap-4">
+                <p className="text-xl font-semibold leading-snug [overflow-wrap:anywhere]">
                   {question.content.description}
                   <SignedRecordMark record={question} readAs="metacensus.v1.Prop" className="ms-1.5" />
                 </p>

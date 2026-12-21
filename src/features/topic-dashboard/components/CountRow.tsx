@@ -25,7 +25,7 @@ const CountRow = ({ tiles, failed, retry }: Props) => {
               {...linkProps}
               className="flex h-full flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3 hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              <span className="text-sm font-semibold">{tile.name}</span>
+              <span className="text-sm font-semibold [overflow-wrap:anywhere]">{tile.name}</span>
               {tile.count !== null && (
                 <span className="text-2xl font-semibold tabular-nums leading-tight">
                   {tile.count} <span className="text-sm font-normal text-muted-foreground">{tile.unit}</span>

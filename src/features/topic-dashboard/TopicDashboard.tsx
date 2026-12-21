@@ -30,24 +30,24 @@ const Frame = ({ topicId }: { topicId: string }) => {
 
 /** A topic's dashboard: the band and counts, then the slots for each part of the work. */
 const TopicDashboard = ({ topicId }: { topicId: string }) => (
-  <div className="mt-6 flex w-full flex-col gap-4">
+  <div className="mt-6 flex w-full min-w-0 flex-col gap-4">
     <TopicTabHeading>Dashboard</TopicTabHeading>
     <Frame topicId={topicId} />
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="lg:col-span-2">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="min-w-0 lg:col-span-2">
         <OpenForYou topicId={topicId} />
       </div>
-      <div className="lg:col-span-2">
+      <div className="min-w-0 lg:col-span-2">
         <Topic topicId={topicId} />
       </div>
-      <div>
+      <div className="min-w-0">
         <Pipeline topicId={topicId} />
       </div>
-      <div>
+      <div className="min-w-0">
         <StatementsAndQuestions topicId={topicId} />
       </div>
       <Activity topicId={topicId} />
-      <div className="lg:col-span-2">
+      <div className="min-w-0 lg:col-span-2">
         <RunAndMembers topicId={topicId} />
       </div>
     </div>
