@@ -1,7 +1,6 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
-import { RecordMark } from "@/features/protection";
-import { DataTable, EmptyState, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, EmptyState, type DataTableColumn, SignedRecordMark } from "@metacensus/library-ui";
 import type { TopicSigned } from "@metacensus/library-api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { SyntheticEvent } from "react";
@@ -31,7 +30,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
           <Link className="font-semibold" to="/topics/$topicId/topic-dashboard" params={{ topicId: topic.id }}>
             {topic.content?.name}
           </Link>
-          <RecordMark record={topic} contentType="metacensus.v1.Topic" signerId={topic.authorId} />
+          <SignedRecordMark record={topic} readAs="metacensus.v1.Topic" className="ms-1.5" />
           <p className="text-sm text-muted-foreground line-clamp-2">{topic.content?.description}</p>
         </>
       ),

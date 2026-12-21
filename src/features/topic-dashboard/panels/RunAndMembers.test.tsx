@@ -1,0 +1,169 @@
+import { runsQuery } from "@/features/extraction";
+import { papersQuery, type PaperRow } from "@/features/papers";
+import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { failed, loaded, pending } from "../queryFixtures";
+import RunAndMembers from "./RunAndMembers";
+
+const reads = vi.hoisted(() => ({ members: undefined as unknown, extraction: undefined as unknown }));
+
+vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
+vi.mock("@/hooks/useGetUserId", async () => {
+  const { loaded } = await import("../queryFixtures");
+  return { useSelf: () => loaded({ id: "ada" }) };
+});
+vi.mock("@/features/members", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useTopicMembers: () => reads.members,
+  useUsers: () => ({ data: [{ id: "hopeful", name: "Hope Ful" }] }),
+}));
+vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
+
+const summary = {
+  extracted: 5,
+  failed: 2,
+  rows: 1234,
+  overall: { judged: 3, total: 12 },
+  byKind: {},
+  kinds: [],
+  papers: [],
+  papersJudged: 0,
+  runWide: { judged: 0, total: 0 },
+  mandatory: { judged: 0, total: 0 },
+};
+const extraction = (state: object = {}) => ({ runId: "r2", hasRun: true, summary, isPending: false, isError: false, refetch: async () => {}, ...state });
+const run = (id: string, name: string, recorded: string) =>
+  ({ id, name, recorded, topicId: "t1", engine: { name: "any-engine", version: "9.1" }, papers: [] }) as unknown as Run;
+const member = (id: string, name: string, joined: string) => ({ id, joined, user: { id, name } });
+
+const render = ({ runs = [] as Run[], members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
+  const client = new QueryClient();
+  client.setQueryData(runsQuery("t1").queryKey, runs);
+  client.setQueryData(papersQuery("t1").queryKey, papers);
+  client.setQueryData(propsQuery("t1").queryKey, props);
+  client.setQueryData(topicVotesQuery("t1").queryKey, votes);
+  reads.members = { ...loaded(members), members };
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <RunAndMembers topicId="t1" />
+    </QueryClientProvider>
+  );
+};
+
+beforeEach(() => {
+  reads.extraction = extraction();
+  reads.members = undefined;
+});
+
+// The same shape of topic in two unrelated fields: only the text the API carries differs.
+describe.each([
+  { field: "a shoreline survey", text: "Tide pools hold more species at the low mark.", runName: "tidepool-pass-3", people: ["Ada Shore", "Ben Reef"] },
+  { field: "a cathedral restoration", text: "Lime mortar outlasts cement on old stone.", runName: "mortar-pass-3", people: ["Ada Mason", "Ben Vault"] },
+])("the run and members panel for $field", ({ text, runName, people: [ada, ben] }) => {
+  const runs = [run("r1", "older-pass", "2026-01-01T00:00:00Z"), run("r2", runName, "2026-02-03T00:00:00Z")];
+  const members = [member("ada", ada!, "2025-12-01T00:00:00Z"), member("ben", ben!, "2025-11-01T00:00:00Z")];
+  const props = [
+    { id: "s1", authorId: "ben", recorded: "2026-01-10T00:00:00Z", content: { topicId: "t1", type: Prop_Type.Statement, description: text } },
+    { id: "a1", authorId: "ada", recorded: "2026-01-12T00:00:00Z", content: { topicId: "t1", type: Prop_Type.UserAdmit, description: "asks to join", target: { userId: "hopeful" } } },
+  ];
+  const votes = [
+    { recorded: "2026-01-15T00:00:00Z", content: { topicId: "t1", propId: "a1", userId: "ada", position: Vote_Position.For, explanation: "", citations: [] } },
+  ];
+
+  it("names the newest run with its date, engine, counts and review progress, linking to Extraction and the Workbench", () => {
+    const html = render({ runs, members, props, votes });
+    expect(html).toContain(runName);
+    expect(html).not.toContain("older-pass");
+    expect(html).toContain("3 Feb 2026 · any-engine 9.1");
+    expect(html).toMatch(/Papers extracted<\/dt><dd[^>]*><a[^>]*>5</);
+    expect(html).toMatch(/Papers failed<\/dt><dd[^>]*><a[^>]*>2</);
+    expect(html).toMatch(/Result rows<\/dt><dd[^>]*><a[^>]*>1,234</);
+    expect(html).toContain("3 of 12 review items judged");
+    expect(html).toContain('href="/topics/t1/topic-review/schema"');
+    expect(html).toContain('href="/topics/t1/topic-review"');
+    expect(html).toContain('href="/topics/t1/topic-workbench"');
+  });
+
+  it("lists each member with when they joined and last acted, the reader marked, and who asks to join", () => {
+    const html = render({ runs, members, props, votes });
+    expect(html).toContain("2 members");
+    expect(html.indexOf(ada!)).toBeLessThan(html.indexOf(ben!));
+    expect(html).toContain("joined 1 Dec 2025 · last acted 15 Jan 2026");
+    expect(html).toContain("joined 1 Nov 2025 · last acted 10 Jan 2026");
+    expect(html).toMatch(new RegExp(`${ada}[^<]*</a><span[^>]*>You<`));
+    expect(html).not.toMatch(new RegExp(`${ben}[^<]*</a><span[^>]*>You<`));
+    expect(html).toContain("1 asking to join");
+    expect(html).toContain("Hope Ful");
+    expect(html).toContain("1 for");
+    expect(html).toContain('href="/topics/t1/topic-contributors"');
+  });
+
+  it("says a member has no acts yet", () => {
+    expect(render({ members })).toContain("no acts yet");
+  });
+
+  it("says there is no run yet, and still links to the Workbench", () => {
+    const html = render({ members });
+    expect(html).toContain("No run yet.");
+    expect(html).toContain('href="/topics/t1/topic-workbench"');
+  });
+
+  it("says when a topic has no members and names the next step", () => {
+    const html = render({ runs });
+    expect(html).toContain("No one has joined this topic yet.");
+    expect(html).toContain("Contributors page");
+  });
+
+  it("reads a topic that is only papers: no run and no members", () => {
+    const html = render({ papers: [{ id: "p1", authorId: "ada", recorded: "2026-01-01T00:00:00Z" } as PaperRow] });
+    expect(html).toContain("No run yet.");
+    expect(html).toContain("No one has joined this topic yet.");
+  });
+});
+
+describe("the run and members panel's states", () => {
+  it("says no review item is selected rather than drawing an empty meter", () => {
+    reads.extraction = extraction({ runId: "r1", summary: { ...summary, overall: { judged: 0, total: 0 } } });
+    const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
+    expect(html).toContain("No review items are selected in this run.");
+    expect(html).not.toContain('role="meter"');
+  });
+
+  it("loads the run while its reads are pending", () => {
+    reads.extraction = extraction({ runId: "r1", summary: null, isPending: true });
+    expect(render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] })).toContain("Loading the latest run");
+  });
+
+  it("offers a retry when the run's reads fail", () => {
+    reads.extraction = extraction({ runId: "r1", summary: null, isError: true });
+    const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
+    expect(html).toContain("Could not load the latest run.");
+    expect(html).toContain("Try again");
+  });
+
+  it("loads the members while the member list is pending", () => {
+    const client = new QueryClient();
+    reads.members = { ...pending(), members: undefined };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <RunAndMembers topicId="t1" />
+      </QueryClientProvider>
+    );
+    expect(html).toContain("Loading the members");
+  });
+
+  it("offers a retry when the member list fails", () => {
+    const client = new QueryClient();
+    reads.members = { ...failed(), members: undefined };
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <RunAndMembers topicId="t1" />
+      </QueryClientProvider>
+    );
+    expect(html).toContain("Could not load the members.");
+    expect(html).toContain("Try again");
+  });
+});

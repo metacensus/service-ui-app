@@ -1,7 +1,6 @@
 import "@/features/pdf-reader";
 import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
-import { SealMark } from "@/features/protection";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
@@ -14,6 +13,7 @@ import {
   ErrorState,
   LoadingState,
   Notice,
+  SignedRecordMark,
 } from "@metacensus/library-ui";
 import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
@@ -38,7 +38,7 @@ function FileLabel({ file, users }: { file: PublicationFile; users: { data?: rea
           {memberName({ id: authorId, user, userPending: users.isPending })}
         </>
       )}
-      <SealMark record={file} contentType="metacensus.v1.PublicationFile" />
+      <SignedRecordMark record={file} readAs="metacensus.v1.PublicationFile" className="ms-1.5" />
       {recorded && ` · ${formatDateTime(recorded)}`}
     </>
   );

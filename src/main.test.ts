@@ -4,6 +4,8 @@ const { del, render } = vi.hoisted(() => ({ del: vi.fn(), render: vi.fn() }));
 vi.mock("@/lib/indexdb", () => ({ del }));
 vi.mock("react-dom/client", () => ({ default: { createRoot: () => ({ render }) } }));
 vi.mock("./router", () => ({ router: {} }));
+vi.mock("@/features/protection", () => ({ verifyRecord: vi.fn() }));
+vi.mock("@metacensus/library-ui", () => ({ ProtectionVerifierProvider: () => null }));
 
 const store = new Map<string, unknown>();
 
