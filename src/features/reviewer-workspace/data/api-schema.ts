@@ -435,7 +435,7 @@ const termLabels = (vocabularies: Vocabulary[]): Map<string, string> =>
   );
 
 /** A value as a reviewer reads it: a term by its entry's label, a retired id by its replacement's, or by its id when the vocabularies could not be read. */
-function display(
+export function display(
   value: Value,
   labels: Map<string, string>,
   current: (vocabulary: string, id: string) => string,

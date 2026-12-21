@@ -1,0 +1,81 @@
+import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
+import { describe, expect, it } from "vitest";
+
+import type { SchemaGroup } from "../types";
+import type { Column } from "./schemaColumns";
+import { labelsOf, markOf, rowsOfEntity, shownOf } from "./schemaMarks";
+
+type Row = Result["rows"][number];
+
+const value = (kind: Value_Kind, rest: Partial<Value> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest }) as Value;
+const term = (id: string, printed = "") => value(Value_Kind.Term, { term: { vocabulary: "v", id, printed } });
+const missing = (reason: string) => value(Value_Kind.Missing, { missing: reason });
+const row = (cells: Record<string, Value[]>, entity = "e", key = "k"): Row =>
+  ({ entity, key, parentKey: "", cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
+
+const column: Column = { field: "f", name: "f", printed: "p", filled: true };
+const plainColumn: Column = { field: "f", name: "f", printed: undefined, filled: true };
+const labels = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha", aliases: [], fields: [] }] }] as unknown as SchemaGroup[]);
+
+describe("markOf", () => {
+  it("1: a Term with an id is read into a value, ahead of every other rule", () => {
+    expect(markOf(row({ f: [term("a"), missing("x"), value(Value_Kind.Text, { text: "t" })] }), column)).toEqual({ mark: "read" });
+  });
+  it("2: a Term with no id is waiting for a value", () => {
+    expect(markOf(row({ f: [term("", "wording")] }), column)).toEqual({ mark: "waiting" });
+  });
+  it("3: a Missing field with a value in its printed field is printed, not read", () => {
+    expect(markOf(row({ f: [missing("not_reported")], p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
+  });
+  it("3: a printed field that is itself Missing, or a column with none, leaves the gap", () => {
+    expect(markOf(row({ f: [missing("r1")], p: [missing("r2")] }), column)).toEqual({ mark: "gap", reason: "r1" });
+    expect(markOf(row({ f: [missing("r1")], p: [value(Value_Kind.Text, { text: "w" })] }), plainColumn)).toEqual({ mark: "gap", reason: "r1" });
+  });
+  it("4: a Missing value is a gap with its reason", () => {
+    expect(markOf(row({ f: [missing("not_reported")] }), column)).toEqual({ mark: "gap", reason: "not_reported" });
+  });
+  it("5: a Number or Quantity is a number", () => {
+    expect(markOf(row({ f: [value(Value_Kind.Number, { number: "2" })] }), column)?.mark).toBe("number");
+    expect(markOf(row({ f: [value(Value_Kind.Quantity)] }), column)?.mark).toBe("number");
+  });
+  it("6: Text or a Flag is text", () => {
+    expect(markOf(row({ f: [value(Value_Kind.Text, { text: "t" })] }), column)?.mark).toBe("text");
+    expect(markOf(row({ f: [value(Value_Kind.Flag, { flag: true })] }), column)?.mark).toBe("text");
+  });
+  it("3: an absent or empty field cell with a value in the printed field is printed, not read", () => {
+    expect(markOf(row({ p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
+    expect(markOf(row({ f: [], p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
+  });
+  it("7: an absent cell, or one empty in both fields, has no mark", () => {
+    expect(markOf(row({}), column)).toBeUndefined();
+    expect(markOf(row({ f: [], p: [] }), column)).toBeUndefined();
+  });
+});
+
+describe("shownOf", () => {
+  it("shows a value by its label, with a differing printed wording", () => {
+    expect(shownOf(row({ f: [term("a", "alpha-ish")] }), column, labels)).toEqual({ mark: "read", label: "Alpha", wording: "alpha-ish" });
+    expect(shownOf(row({ f: [term("a", "Alpha")] }), column, labels)?.wording).toBeUndefined();
+  });
+  it("falls back to the printed wording, then the id, for an entry the groups do not hold", () => {
+    expect(shownOf(row({ f: [term("zz", "kept")] }), column, labels)?.label).toBe("kept");
+    expect(shownOf(row({ f: [term("zz")] }), column, labels)?.label).toBe("zz");
+  });
+  it("shows a waiting request's wording and a printed field's wording", () => {
+    expect(shownOf(row({ f: [term("", "asked")] }), column, labels)).toEqual({ mark: "waiting", wording: "asked" });
+    expect(shownOf(row({ f: [missing("m")], p: [value(Value_Kind.Text, { text: "w" })] }), column, labels)).toEqual({ mark: "printed", wording: "w" });
+  });
+  it("shows a gap's reason and a number or text as printed", () => {
+    expect(shownOf(row({ f: [missing("not_reported")] }), column, labels)).toEqual({ mark: "gap", reason: "not_reported" });
+    expect(shownOf(row({ f: [value(Value_Kind.Quantity, { quantity: { asPrinted: "33.3%", scale: "", value: "33.3" } as never })] }), column, labels)?.text).toBe("33.3%");
+    expect(shownOf(row({ f: [value(Value_Kind.Text, { text: "t" })] }), column, labels)).toEqual({ mark: "text", text: "t" });
+  });
+});
+
+describe("rowsOfEntity", () => {
+  const result = (paperId: string, rows: Row[]) => ({ paperId, rows }) as Result;
+  const results = [result("p1", [row({}, "e", "a"), row({}, "x", "b")]), result("p2", [row({}, "e", "c")]), result("p3", [row({}, "e", "d")])];
+  it("takes the entity's rows of the shown papers, in result then row order", () => {
+    expect(rowsOfEntity(results, new Set(["p3", "p1"]), "e").map((r) => r.key)).toEqual(["a", "d"]);
+  });
+});
