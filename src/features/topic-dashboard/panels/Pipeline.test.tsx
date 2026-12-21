@@ -19,14 +19,16 @@ const busy: Pipeline = {
   total: 4,
   proposed: true,
   rows: [
-    { key: "topic", name: "In the topic", empty: "no papers", segments: [segment("all", 4, "in the topic", "progress", "/papers")] },
-    { key: "screen", name: "Title and abstract", empty: "no papers", segments: [segment("for", 1, "for", "positive", "/papers"), segment("open", 2, "no majority yet", "neutral", "/papers")] },
-    { key: "eligible", name: "Full text", empty: "no papers", segments: [] },
-    { key: "run", name: "Read by the latest run", note: "run 7", empty: "no papers read", segments: [segment("failed", 1, "failed", "problem", "/results")] },
+    { key: "topic", name: "In the topic", empty: "no papers", missing: [], segments: [segment("all", 4, "in the topic", "progress", "/papers")] },
+    { key: "screen", name: "Title and abstract", empty: "no papers", missing: [], segments: [segment("for", 1, "for", "positive", "/papers"), segment("open", 2, "no majority yet", "neutral", "/papers")] },
+    { key: "eligible", name: "Full text", empty: "no papers", missing: [], segments: [] },
+    { key: "run", name: "Read by the latest run", note: "run 7", empty: "no papers read", missing: [], segments: [segment("failed", 1, "failed", "problem", "/results")] },
   ],
   newest: [{ paperId: "p9", isNew: true }, { paperId: "p8", isNew: false }],
 };
 const empty: Pipeline = { total: 0, proposed: false, rows: [], newest: [] };
+
+const done = (pipeline: Pipeline) => ({ kind: "done" as const, pipeline, reads: { failed: () => false, retry: () => () => {} } });
 
 const render = (state: Parameters<typeof PipelineCard>[0]["state"], member = true) =>
   renderToStaticMarkup(<PipelineCard topicId="t1" state={state} member={member} onBulkImport={() => {}} onSubmit={() => {}} />);
@@ -40,7 +42,7 @@ describe("PipelineCard", () => {
   });
 
   it("draws each row's segments as links naming their count and unit, and the newest papers by name", () => {
-    const html = render({ kind: "done", pipeline: busy });
+    const html = render(done(busy));
     for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the latest run", "run 7"]) expect(html).toContain(name);
     expect(html).toMatch(/<a href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
     expect(html).toMatch(/<a href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
@@ -54,25 +56,25 @@ describe("PipelineCard", () => {
   });
 
   it("says in words, to assistive technology too, when a row holds no papers", () => {
-    const html = render({ kind: "done", pipeline: busy });
+    const html = render(done(busy));
     expect(html).toMatch(/<p class="[^"]*">no papers<\/p>/);
   });
 
   it("says when no screening is proposed and the way to propose one", () => {
-    const html = render({ kind: "done", pipeline: { ...busy, proposed: false } });
+    const html = render(done({ ...busy, proposed: false }));
     expect(html).toContain("No screening proposed yet");
     expect(html).toContain('href="/topics/t1/topic-papers"');
   });
 
   it("offers adding papers to members only, in the head and in the empty state", () => {
-    const full = render({ kind: "done", pipeline: busy });
+    const full = render(done(busy));
     expect(full).toContain("Import from PubMed");
     expect(full).toContain("Add paper");
-    expect(render({ kind: "done", pipeline: busy }, false)).not.toContain("Add paper");
-    const none = render({ kind: "done", pipeline: empty });
+    expect(render(done(busy), false)).not.toContain("Add paper");
+    const none = render(done(empty));
     expect(none).toContain("Import them from PubMed or add one");
     expect(none).toContain("Add paper");
-    const stranger = render({ kind: "done", pipeline: empty }, false);
+    const stranger = render(done(empty), false);
     expect(stranger).toContain("The topic&#x27;s members add its papers.");
     expect(stranger).not.toContain("Add paper");
   });

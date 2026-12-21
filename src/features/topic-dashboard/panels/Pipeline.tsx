@@ -11,8 +11,9 @@ import { Button, Card, Drawer, EmptyState, ErrorState, LoadingState } from "@met
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { pagesOf } from "../model/pages";
-import { pipeline, type Pipeline as PipelineData, type Row, type Segment } from "../model/pipeline";
+import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineRead, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
+import { retryFailed, type Read } from "../data/read";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";
@@ -24,8 +25,21 @@ const TONES: Record<Segment["tone"], string> = {
   neutral: "bg-[var(--mc-tone-neutral-ink)]",
 };
 
+/** The reads of the rows beyond the papers: which failed, and how to ask again for them. */
+type Reads = { failed: (read: PipelineRead) => boolean; retry: (reads: readonly PipelineRead[]) => () => void };
+
+/** What a row shows in place of its bar while its reads have not arrived: that they failed, with a retry, or that they are on their way. */
+const Unread = ({ row, reads }: { row: Row; reads: Reads }) => {
+  const lost = row.missing.filter(reads.failed);
+  return lost.length > 0 ? (
+    <ErrorState onRetry={reads.retry(lost)}>Could not load the {lost.map((read) => PIPELINE_READS[read]).join(" or ")}.</ErrorState>
+  ) : (
+    <LoadingState label={`Loading ${row.name}`} lines={1} />
+  );
+};
+
 /** One row: its name, then its papers as links side by side on the scale every row shares. */
-const PipelineRow = ({ row, total }: { row: Row; total: number }) => {
+const PipelineRow = ({ row, total, reads }: { row: Row; total: number; reads: Reads }) => {
   const routerLink = useRouterLink();
   return (
     <li className="flex flex-col gap-1">
@@ -33,25 +47,31 @@ const PipelineRow = ({ row, total }: { row: Row; total: number }) => {
         <span className="font-medium [overflow-wrap:anywhere]">{row.name}</span>
         {row.note && <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.note}</span>}
       </div>
-      <div className="flex h-3 overflow-hidden rounded-md border border-input bg-background">
-        {row.segments.map((segment) => {
-          const { href, linkProps } = routerLink(segment.to);
-          return (
-            <a
-              key={segment.key}
-              href={href}
-              {...linkProps}
-              title={segment.title}
-              aria-label={segment.title}
-              style={{ width: `${(segment.count / total) * 100}%` }}
-              className={`${TONES[segment.tone]} h-full min-w-6 border-r border-background last:border-r-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2`}
-            />
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" aria-hidden={row.segments.length > 0 ? true : undefined}>
-        {row.segments.length > 0 ? row.segments.map((segment) => segment.text).join(" · ") : row.empty}
-      </p>
+      {row.missing.length > 0 ? (
+        <Unread row={row} reads={reads} />
+      ) : (
+        <>
+          <div className="flex h-3 overflow-hidden rounded-md border border-input bg-background">
+            {row.segments.map((segment) => {
+              const { href, linkProps } = routerLink(segment.to);
+              return (
+                <a
+                  key={segment.key}
+                  href={href}
+                  {...linkProps}
+                  title={segment.title}
+                  aria-label={segment.title}
+                  style={{ width: `${(segment.count / total) * 100}%` }}
+                  className={`${TONES[segment.tone]} h-full min-w-6 border-r border-background last:border-r-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2`}
+                />
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]" aria-hidden={row.segments.length > 0 ? true : undefined}>
+            {row.segments.length > 0 ? row.segments.map((segment) => segment.text).join(" · ") : row.empty}
+          </p>
+        </>
+      )}
     </li>
   );
 };
@@ -74,7 +94,7 @@ const Newest = ({ topicId, newest }: { topicId: string; newest: PipelineData["ne
 type CardProps = {
   topicId: string;
   /** The pipeline, or why there is none yet. */
-  state: { kind: "loading" } | { kind: "failed"; retry: () => void } | { kind: "done"; pipeline: PipelineData };
+  state: { kind: "loading" } | { kind: "failed"; retry: () => void } | { kind: "done"; pipeline: PipelineData; reads: Reads };
   member: boolean;
   onBulkImport: () => void;
   onSubmit: () => void;
@@ -108,12 +128,12 @@ export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }:
         <div className="flex flex-col gap-4">
           <ul aria-label="Where the papers stand" className="flex flex-col gap-3">
             {state.pipeline.rows.map((row) => (
-              <PipelineRow key={row.key} row={row} total={state.pipeline.total} />
+              <PipelineRow key={row.key} row={row} total={state.pipeline.total} reads={state.reads} />
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">
             Each split tallies the members at the time of each proposal. It is not a decision.
-            {!state.pipeline.proposed && (
+            {!state.pipeline.proposed && state.pipeline.rows.every((row) => row.missing.length === 0) && (
               <>
                 {" "}
                 No screening proposed yet:{" "}
@@ -145,18 +165,20 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
   const close = () => setForm(null);
   const forTopic = topic ? ` for ${topic.name}` : "";
 
-  const reads = [papers, screening, votes, runs, members];
-  const state: CardProps["state"] = reads.some((read) => read.isError)
-    ? { kind: "failed", retry: () => void Promise.all(reads.filter((read) => read.isError).map((read) => read.refetch())) }
-    : self.isPending || !papers.data || !screening.data || !votes.data || !runs.data || !members.data
+  // The papers are the scale every row shares; each other read serves its own rows.
+  const others: Record<PipelineRead, Read> = { props: screening, votes, runs, members };
+  const state: CardProps["state"] = papers.isError
+    ? { kind: "failed", retry: retryFailed([papers]) }
+    : self.isPending || !papers.data
       ? { kind: "loading" }
       : {
           kind: "done",
           pipeline: pipeline(
             topicId,
             { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, members: members.data },
-            sinceOf(self.data?.id, votes.data, members.data)
+            votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null
           ),
+          reads: { failed: (read) => others[read].isError, retry: (reads) => retryFailed(reads.map((read) => others[read])) },
         };
 
   return (

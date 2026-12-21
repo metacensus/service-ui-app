@@ -10,8 +10,9 @@ import {
   LoadingState,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { retryFailed, type Read } from "../data/read";
 import { useExtraction } from "../data/reads";
-import { openLines, type OpenLine } from "../model/open";
+import { LINE_NAMES, LINE_NEEDS, openLines, type LineKey, type OpenLine, type OpenRecords } from "../model/open";
 
 /** A line's count and unit open the entries it counts; its page's name leads to where they are done. */
 const Line = ({ topicId, line }: { topicId: string; line: OpenLine }) => {
@@ -59,7 +60,7 @@ const Line = ({ topicId, line }: { topicId: string; line: OpenLine }) => {
   );
 };
 
-/** What waits on the reader in this topic, each count leading to the page where it is done. */
+/** What waits on the reader in this topic, each count leading to the page where it is done. Each line waits on, and fails with, only the reads it is built from. */
 const OpenForYou = ({ topicId }: { topicId: string }) => {
   const self = useSelf();
   const userId = self.data?.id;
@@ -71,18 +72,22 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
     ...topicVotesQuery(topicId, userId),
     enabled: userId !== undefined,
   });
-  const review = useExtraction(topicId);
+  const extraction = useExtraction(topicId);
 
   const title = "Open for you";
-  const reads = [self, members, props, papers, screening, myVotes];
-  const retry = () =>
-    void Promise.all(
-      reads.filter((read) => read.isError).map((read) => read.refetch()),
-    );
+  const reads: Record<keyof OpenRecords, Read> = { props, myVotes, papers, screening, review: extraction.review };
+  // A topic with no run has nothing to review: its review is settled, with no progress.
+  const records: Partial<OpenRecords> = {
+    props: props.data,
+    myVotes: myVotes.data,
+    papers: papers.data,
+    screening: screening.data,
+    review: extraction.run === null ? null : extraction.review.data,
+  };
   if (self.isError || members.isError)
     return (
       <Card title={title} level={2}>
-        <ErrorState onRetry={retry}>
+        <ErrorState onRetry={retryFailed([self, members])}>
           Could not load what is open for you.
         </ErrorState>
       </Card>
@@ -106,35 +111,12 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
       </Card>
     );
 
-  if (reads.some((read) => read.isError))
-    return (
-      <Card title={title} level={2}>
-        <ErrorState onRetry={retry}>
-          Could not load what is open for you.
-        </ErrorState>
-      </Card>
-    );
-  if (
-    reads.some((read) => read.isPending) ||
-    !props.data ||
-    !papers.data ||
-    !screening.data ||
-    !myVotes.data
-  )
-    return (
-      <Card title={title} level={2}>
-        <LoadingState label="Loading what is open for you" />
-      </Card>
-    );
-
-  const lines = openLines(topicId, {
-    props: props.data,
-    myVotes: myVotes.data,
-    papers: papers.data,
-    screening: screening.data,
-    review: review.summary,
-  });
-  const settled = !review.isPending && !review.isError;
+  const lacking = (Object.keys(LINE_NEEDS) as LineKey[])
+    .map((key) => ({ key, reads: LINE_NEEDS[key].filter((read) => records[read] === undefined) }))
+    .filter(({ reads }) => reads.length > 0);
+  const lost = lacking.filter(({ reads: lacked }) => lacked.some((read) => reads[read].isError));
+  const arriving = lacking.length > lost.length;
+  const lines = openLines(topicId, records);
   return (
     <Card title={title} level={2}>
       <div className="flex flex-col gap-3">
@@ -145,13 +127,13 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
             ))}
           </ul>
         )}
-        {review.isPending && <LoadingState label="Loading the review items" />}
-        {review.isError && (
-          <ErrorState onRetry={() => void review.refetch()}>
-            Could not check the extraction for items to review.
+        {lost.map(({ key, reads: lacked }) => (
+          <ErrorState key={key} onRetry={retryFailed(lacked.map((read) => reads[read]))}>
+            Could not load {LINE_NAMES[key]}.
           </ErrorState>
-        )}
-        {lines.length === 0 && settled && (
+        ))}
+        {arriving && <LoadingState label="Loading what is open for you" />}
+        {lines.length === 0 && lacking.length === 0 && (
           <EmptyState title="Nothing waits on you.">
             New proposals and review items appear here as they are made.
           </EmptyState>

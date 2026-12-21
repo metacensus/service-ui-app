@@ -4,6 +4,7 @@ import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { retryFailed } from "../data/read";
 import { pagesOf } from "../model/pages";
 import { counted } from "../model/text";
 import { questionRows, statementRows, type QuestionRow, type StatementRow } from "../model/statements";
@@ -64,10 +65,11 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
   );
 };
 
-const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow; people: readonly TopicMember[] }) => {
+/** An evidence question; `people` is absent while the members' read has not arrived, and the holders are then counted, not named. */
+const Question = ({ topicId, row, people, namesLost }: { topicId: string; row: QuestionRow; people: readonly TopicMember[] | undefined; namesLost: boolean }) => {
   const page = useRouterLink()(pagesOf(topicId).question(row.id));
   const name = (userId: string) => {
-    const person = people.find((member) => member.id === userId);
+    const person = people?.find((member) => member.id === userId);
     return person ? memberName(person) : userId;
   };
   const submitted = row.holders.filter((holder) => holder.submitted).length;
@@ -82,7 +84,7 @@ const Question = ({ topicId, row, people }: { topicId: string; row: QuestionRow;
           counted(row.papers, "paper", "papers"),
           row.holders.length === 0
             ? "Unclaimed"
-            : `Held by ${row.holders.map((holder) => name(holder.userId)).join(", ")} · ${submitted} of ${counted(row.holders.length, "holder", "holders")} submitted`,
+            : `Held by ${people ? row.holders.map((holder) => name(holder.userId)).join(", ") : counted(row.holders.length, "holder", "holders")}${namesLost ? " (names could not load)" : ""} · ${submitted} of ${counted(row.holders.length, "holder", "holders")} submitted`,
         ]
           .filter(Boolean)
           .join(" · ")}
@@ -103,8 +105,6 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
   const analysisPage = routerLink(pagesOf(topicId).analysis);
 
   const statementReads = [props, votes, members];
-  const retry = (reads: readonly { isError: boolean; refetch: () => unknown }[]) => () =>
-    void Promise.all(reads.filter((read) => read.isError).map((read) => read.refetch()));
 
   const statements = props.data && votes.data && members.members ? statementRows(props.data, votes.data, members.members) : null;
   const evidence = questions.data ? questionRows(questions.data) : null;
@@ -124,7 +124,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
         }
       >
         {statementReads.some((read) => read.isError) ? (
-          <ErrorState onRetry={retry(statementReads)}>Could not load the statements.</ErrorState>
+          <ErrorState onRetry={retryFailed(statementReads)}>Could not load the statements.</ErrorState>
         ) : !statements ? (
           <LoadingState label="Loading the statements" />
         ) : statements.length === 0 ? (
@@ -158,8 +158,8 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
         }
       >
         {questions.isError ? (
-          <ErrorState onRetry={retry([questions])}>Could not load the evidence questions.</ErrorState>
-        ) : !evidence || members.isPending ? (
+          <ErrorState onRetry={retryFailed([questions])}>Could not load the evidence questions.</ErrorState>
+        ) : !evidence ? (
           <LoadingState label="Loading the evidence questions" />
         ) : evidence.length === 0 ? (
           <EmptyState
@@ -174,7 +174,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
         ) : (
           <ul className="flex min-w-0 flex-col gap-3">
             {evidence.slice(0, LIMIT).map((row) => (
-              <Question key={row.id} topicId={topicId} row={row} people={members.members ?? []} />
+              <Question key={row.id} topicId={topicId} row={row} people={members.members} namesLost={members.isError} />
             ))}
           </ul>
         )}

@@ -1,20 +1,24 @@
+import { selectRun } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
-import { latestRun } from "./index";
 import { pagesOf } from "./pages";
 import { isNewer, timeOf, type Since } from "./since";
 import { tally, type Majority } from "./tally";
 import { plural } from "./text";
 
-/** Everything the pipeline reads, each as the API served it. */
+/** Everything the pipeline reads, each as the API served it; a row whose reads have not arrived says so. The papers are the scale every row shares, so the pipeline waits on them. */
 export type PipelineRecords = {
   papers: readonly PaperRow[];
   /** The screening and eligibility proposals. */
-  props: readonly PropSigned[];
-  votes: readonly VoteSigned[];
-  runs: readonly Run[];
-  members: readonly Member[];
+  props?: readonly PropSigned[];
+  votes?: readonly VoteSigned[];
+  runs?: Run[];
+  members?: readonly Member[];
 };
+
+/** The reads a row can lack, as a reader names them. */
+export const PIPELINE_READS = { props: "screening proposals", votes: "votes", runs: "runs", members: "members" } as const;
+export type PipelineRead = keyof typeof PIPELINE_READS;
 
 /** How many papers stand in one state of a row; it links to the page holding them. */
 export type Segment = {
@@ -38,6 +42,8 @@ export type Row = {
   note?: string;
   /** What the row says when it has no segments. */
   empty: string;
+  /** The reads the row needs that have not arrived; it has no segments until they do. */
+  missing: PipelineRead[];
   segments: Segment[];
 };
 
@@ -81,7 +87,7 @@ const MAJORITY: Record<Majority, { state: string; tone: Segment["tone"] }> = {
  * latest run read. Each proposal row splits its papers by the majority of those who were members when the proposal was
  * made, a tally and not a decision; the run row splits the latest run's papers by outcome.
  */
-export function pipeline(topicId: string, records: PipelineRecords, since: Since): Pipeline {
+export function pipeline(topicId: string, records: PipelineRecords, since: Since | null): Pipeline {
   const pages = pagesOf(topicId);
   const papersPage = pages.papers;
   const ids = new Set(records.papers.map((paper) => paper.id));
@@ -95,20 +101,25 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     to,
   });
 
+  const lacking = (...reads: PipelineRead[]) => reads.filter((read) => !records[read]);
+
   const proposals = (key: string, name: string, type: Prop_Type): Row => {
+    const { props, votes, members } = records;
+    const missing = lacking("props", "votes", "members");
     const counts: Record<Majority, number> = { for: 0, against: 0, open: 0 };
-    for (const prop of latestPerPaper(records.props, type, ids)) counts[tally(prop, records.votes, records.members).majority] += 1;
+    if (props && votes && members) for (const prop of latestPerPaper(props, type, ids)) counts[tally(prop, votes, members).majority] += 1;
     return {
       key,
       name,
       empty: "no papers",
+      missing,
       segments: (Object.keys(MAJORITY) as Majority[])
         .filter((majority) => counts[majority] > 0)
         .map((majority) => segment(name, majority, counts[majority], MAJORITY[majority].state, MAJORITY[majority].tone, papersPage)),
     };
   };
 
-  const latest = latestRun(records.runs);
+  const latest = records.runs && selectRun(records.runs);
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
       (latest?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
@@ -128,17 +139,18 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
       key: "topic",
       name: "In the topic",
       empty: "no papers",
+      missing: [],
       segments: records.papers.length > 0 ? [segment("In the topic", "all", records.papers.length, "in the topic", "progress", papersPage)] : [],
     },
     screen,
     eligible,
-    { key: "run", name: "Read by the latest run", note: latest?.name, empty: "no papers read", segments: outcomes("Read by the latest run") },
+    { key: "run", name: "Read by the latest run", note: latest?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the latest run") },
   ];
 
   const newest = [...records.papers]
     .sort((a, b) => byRecorded(a, b) || a.id.localeCompare(b.id, undefined, { numeric: true }))
     .slice(0, NEWEST)
-    .map((paper) => ({ paperId: paper.id, isNew: isNewer(paper.recorded, since) }));
+    .map((paper) => ({ paperId: paper.id, isNew: since !== null && isNewer(paper.recorded, since) }));
 
   return { total: records.papers.length, rows, proposed: screen.segments.length + eligible.segments.length > 0, newest };
 }
