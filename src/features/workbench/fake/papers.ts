@@ -65,8 +65,9 @@ export const papersOf = (titles: Record<string, string>): Paper[] => Object.entr
 /** Each of a fixture's papers named as the app names it, by library-ui's namer over the publications `papersOf` serves. */
 export function namesOf<K extends string>(titles: Record<K, string>): Record<K, string> {
   const papers = Object.entries<string>(titles).map(([id, title]) => ({ id, publication: publicationFor({ id, title }) }));
-  const name = paperNamer(papers.map((paper) => paperRefOf(paper.publication)));
-  return Object.fromEntries(papers.map((paper) => [paper.id, name(paperRefOf(paper.publication))])) as Record<K, string>;
+  const refs = papers.map((paper) => ({ id: paper.id, ref: paperRefOf(paper.publication) }));
+  const name = paperNamer(refs.map(({ ref }) => ref));
+  return Object.fromEntries(refs.map(({ id, ref }) => [id, name(ref)])) as Record<K, string>;
 }
 
 /** Serves topic `t1`'s papers to a browser page, and each one's file as its PDF. */

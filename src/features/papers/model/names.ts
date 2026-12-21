@@ -3,7 +3,7 @@ import type { Publication } from "@metacensus/library-api";
 import type { PaperRow } from "../data/papers";
 import { publishedText } from "./publication";
 
-/** A publication as library-ui's PaperRef reads it: that element takes the date as one string, so this is the one place the app adapts to it. */
+/** library-ui's PaperRef takes the date as one string. */
 export const paperRefOf = (publication: Publication): PaperRefPaper => ({
   ...publication,
   published: publishedText(publication.published),
