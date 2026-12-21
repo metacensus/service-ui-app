@@ -46,6 +46,11 @@ describe("markOf", () => {
     expect(markOf(row({ p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
     expect(markOf(row({ f: [], p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
   });
+  it("an empty Text or Number is no value: it draws no mark and gives way to a printed value", () => {
+    expect(markOf(row({ f: [value(Value_Kind.Text, { text: "" })] }), column)).toBeUndefined();
+    expect(markOf(row({ f: [value(Value_Kind.Number, { number: "" })] }), column)).toBeUndefined();
+    expect(markOf(row({ f: [value(Value_Kind.Text, { text: "" })], p: [value(Value_Kind.Text, { text: "w" })] }), column)).toEqual({ mark: "printed" });
+  });
   it("7: an absent cell, or one empty in both fields, has no mark", () => {
     expect(markOf(row({}), column)).toBeUndefined();
     expect(markOf(row({ f: [], p: [] }), column)).toBeUndefined();

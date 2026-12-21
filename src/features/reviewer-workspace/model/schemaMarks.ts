@@ -18,7 +18,10 @@ function valuesOf(row: Row, column: Column) {
 }
 
 const isMissing = (value: Value) => value.kind === Value_Kind.Missing;
-const present = (values: Value[]) => values.filter((value) => !isMissing(value) && value.kind !== Value_Kind.Unspecified);
+/** Whether a value is one: not `Missing`, and not an empty Text or Number. */
+const hasValue = (value: Value) =>
+  !isMissing(value) && value.kind !== Value_Kind.Unspecified && !(value.kind === Value_Kind.Text && value.text === "") && !(value.kind === Value_Kind.Number && value.number === "");
+const present = (values: Value[]) => values.filter(hasValue);
 
 /**
  * The mark of one cell, the first rule that holds: a Term with an id is read
@@ -36,8 +39,8 @@ export function markOf(row: Row, column: Column): CellMark | undefined {
   if (present(field).length === 0 && present(printed).length > 0) return { mark: "printed" };
   const missing = field.find(isMissing) ?? printed.find(isMissing);
   if (missing) return { mark: "gap", reason: missing.missing };
-  if (values.some((value) => value.kind === Value_Kind.Number || value.kind === Value_Kind.Quantity)) return { mark: "number" };
-  if (values.some((value) => value.kind === Value_Kind.Text || value.kind === Value_Kind.Flag)) return { mark: "text" };
+  if (present(values).some((value) => value.kind === Value_Kind.Number || value.kind === Value_Kind.Quantity)) return { mark: "number" };
+  if (present(values).some((value) => value.kind === Value_Kind.Text || value.kind === Value_Kind.Flag)) return { mark: "text" };
   return undefined;
 }
 

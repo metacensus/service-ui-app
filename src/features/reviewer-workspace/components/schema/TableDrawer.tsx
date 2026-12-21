@@ -26,6 +26,7 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
       aria-label={`${table.title} fields`}
       className="fixed inset-x-0 bottom-0 z-30 flex h-[45vh] flex-col overflow-hidden border-t border-mc-line bg-background shadow-lg"
       data-testid="table-drawer"
+      style={{ paddingBottom: "var(--key-strip, 0px)" }}
     >
       <header className="flex items-center justify-between gap-4 border-b border-mc-line px-4 py-2">
         <h2 className="truncate text-base font-medium">
@@ -40,7 +41,8 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
+      {/* The tabs and the open panel fill the drawer's height, so a panel fits it and scrolls inside. */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3 [&>.mc-tabs]:flex [&>.mc-tabs]:min-h-0 [&>.mc-tabs]:flex-1 [&>.mc-tabs]:flex-col [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-1 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0">
         <Tabs
           label={`${table.title} views`}
           panels={[

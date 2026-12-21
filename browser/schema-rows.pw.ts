@@ -81,6 +81,11 @@ test("a row is one mark per cell, a column per field with its printed field fold
   expect(await marks(page, 4)).toEqual(["number"]);
   expect(await marks(page, 5)).toEqual(["text"]);
   expect(await marks(page, 6)).toEqual([]);
+  // The grid ends above the key strip, which the drawer leaves room for.
+  const grid = (await page.getByTestId("rows-grid").boundingBox())!;
+  const strip = (await page.locator("[data-key-strip]").boundingBox())!;
+  expect(grid.y + grid.height).toBeLessThanOrEqual(strip.y);
+  expect(grid.height).toBeGreaterThan(150);
   // A mark is drawn at 14px and the cell carries no text.
   const box = (await gridRow(page, 0).getByRole("img").first().boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual([14, 14]);
@@ -113,10 +118,16 @@ test("pointing at a row shows its values beside the grid, and a click keeps them
   await expect(gridRow(page, 4)).toHaveAttribute("data-pinned", "false");
   await expect(panel.locator('[data-column="note"]')).toHaveText("notefree words");
 
-  // The grid takes the arrow keys from its focus.
+  // The grid takes the arrow keys from its focus, even with the mouse resting over a row, and names the kept row.
+  await expect(panel).toHaveAttribute("aria-live", "polite");
   await page.getByTestId("rows-grid").focus();
+  await gridRow(page, 0).hover();
   await page.keyboard.press("ArrowUp");
   await expect(gridRow(page, 4)).toHaveAttribute("data-pinned", "true");
+  await expect(gridRow(page, 4)).toHaveAttribute("aria-selected", "true");
+  const id = await gridRow(page, 4).getAttribute("id");
+  await expect(page.getByTestId("rows-grid")).toHaveAttribute("aria-activedescendant", id!);
+  await expect(panel.locator('[data-column="amount"]')).toHaveText("amount12");
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
