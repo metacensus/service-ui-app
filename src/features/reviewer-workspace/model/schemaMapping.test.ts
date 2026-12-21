@@ -181,6 +181,13 @@ describe("mappingGraphOf", () => {
     expect(keys("f:label")).toEqual(["f:label", "v:labels:a", "v:labels:b", "w:F", "w:M"]);
   });
 
+  it("holds a wording that has a '>' in it", () => {
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label_printed", text(">5 mm")), cell("label", term("labels", "a", ">5 mm"))))]), "sample", shown);
+    expect(g.links).toContainEqual({ from: "w:>5 mm", to: "f:label", rows: 1 });
+    expect(g.links).toContainEqual({ from: "f:label", to: "v:labels:a", rows: 1 });
+    expect([...traceOf(g, "w:>5 mm")!.links].sort()).toEqual(["f:label>v:labels:a", "w:>5 mm>f:label"]);
+  });
+
   it("keeps a retired id with no replacement as a box of its own, never folded onto another entry", () => {
     const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "gone", "lost wording"))))]), "sample", shown);
     expect(g.values.map((n) => [n.key, n.name])).toEqual([["v:labels:gone", "lost wording"]]);

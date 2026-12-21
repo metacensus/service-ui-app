@@ -9,10 +9,10 @@ const HEAD = 32;
 const SEARCH = 48;
 const ROW = 32;
 /** Each column's left edge and width, in percent of the graph; the lines run through the gaps. */
-const COLUMNS: Record<GraphKind, { left: number; width: number; head: string; unit: [string, string]; label: string }> = {
-  wording: { left: 0, width: 27, head: "Printed", unit: ["wording", "wordings"], label: "wordings" },
-  field: { left: 37, width: 26, head: "Field", unit: ["field", "fields"], label: "fields" },
-  value: { left: 73, width: 27, head: "Value", unit: ["value", "values"], label: "values" },
+const COLUMNS: Record<GraphKind, { left: number; width: number; head: string; unit: [string, string] }> = {
+  wording: { left: 0, width: 27, head: "Printed", unit: ["wording", "wordings"] },
+  field: { left: 37, width: 26, head: "Field", unit: ["field", "fields"] },
+  value: { left: 73, width: 27, head: "Value", unit: ["value", "values"] },
 };
 
 /** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
@@ -152,7 +152,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
             </h3>
             {column.searchable && (
               <div className="flex h-12 items-center">
-                <SearchInput aria-label={`Search ${spec.label}`} value={queries[column.kind]} onChange={(value) => setQueries({ ...queries, [column.kind]: value })} />
+                <SearchInput aria-label={`Search ${spec.unit[1]}`} value={queries[column.kind]} onChange={(value) => setQueries({ ...queries, [column.kind]: value })} />
               </div>
             )}
             {column.shown.map((node) => (

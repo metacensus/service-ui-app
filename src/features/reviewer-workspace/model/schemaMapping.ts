@@ -81,8 +81,9 @@ export type GraphRead = { wording?: string; field: string; value?: string };
 /** An entity's printed wordings, the fields that read them and the values those read, most rows first, with each reading the rows held. */
 export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values: GraphNode[]; links: GraphLink[]; reads: GraphRead[] };
 
-/** A link's identity. */
-export const linkId = (link: GraphLink) => `${link.from}>${link.to}`;
+const linkKey = (from: string, to: string) => `${from}>${to}`;
+export const linkId = (link: GraphLink) => linkKey(link.from, link.to);
+const readId = (read: GraphRead) => `${read.wording ?? ""}|${read.field}|${read.value ?? ""}`;
 
 /** How many of a column's entries show before "+n more". */
 export const COLUMN_SHOWN = 12;
@@ -109,7 +110,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   for (const group of frame.groups ?? []) for (const label of group.labels) labels.set(`${label.vocabulary}:${label.id}`, label.label);
   const valueOf = (term: { vocabulary: string; id: string; printed: string }) => {
     if (!term.id) return { key: `v:${term.vocabulary}:?${term.printed}`, name: term.printed, waiting: true };
-    const id = frame.currentId?.(term.vocabulary, term.id) ?? term.id;
+    const id = frame.currentId(term.vocabulary, term.id);
     const label = labels.get(`${term.vocabulary}:${id}`);
     return { key: `v:${term.vocabulary}:${id}`, name: label ?? (term.printed || term.id), waiting: false };
   };
@@ -136,7 +137,10 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
         const fieldKey = `f:${field.name}`;
         const stated = distinct((cells.get(field.printedField) ?? []).flatMap((value) => (value.kind === Value_Kind.Text ? [value.text] : [])));
         const held = terms(cells.get(field.name));
-        const add = (wording: string | undefined, value: string | undefined) => here.set(`${wording ?? ""}|${fieldKey}|${value ?? ""}`, { wording: wording === undefined ? undefined : `w:${wording}`, field: fieldKey, value });
+        const add = (wording: string | undefined, value: string | undefined) => {
+          const read = { wording: wording === undefined ? undefined : `w:${wording}`, field: fieldKey, value };
+          here.set(readId(read), read);
+        };
         for (const term of held) {
           const value = valueOf(term);
           node(value.key, "value", value.name, value.waiting);
@@ -145,7 +149,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
         }
         if (held.length === 0) for (const text of stated) add(text, undefined);
       }
-      const inRow = { nodes: new Set<string>(), links: new Set<string>() };
+      const inRow = { nodes: new Set<string>(), links: new Map<string, GraphLink>() };
       const readBy = new Map<string, Set<string>>();
       for (const read of here.values()) {
         inRow.nodes.add(read.field);
@@ -156,18 +160,16 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
           if (!printed.includes(source)) printed.push(source);
           inRow.nodes.add(read.wording);
           readBy.set(read.wording, (readBy.get(read.wording) ?? new Set()).add(read.field));
-          inRow.links.add(`${read.wording}>${read.field}`);
+          inRow.links.set(linkKey(read.wording, read.field), { from: read.wording, to: read.field, rows: 0 });
         }
         if (read.value) {
           inRow.nodes.add(read.value);
-          inRow.links.add(`${read.field}>${read.value}`);
+          inRow.links.set(linkKey(read.field, read.value), { from: read.field, to: read.value, rows: 0 });
         }
-        const id = `${read.wording ?? ""}|${read.field}|${read.value ?? ""}`;
-        if (!reads.has(id)) reads.set(id, read);
+        if (!reads.has(readId(read))) reads.set(readId(read), read);
       }
       for (const key of inRow.nodes) nodes.get(key)!.rows += 1;
-      for (const id of inRow.links) {
-        const [from, to] = id.split(">") as [string, string];
+      for (const [id, { from, to }] of inRow.links) {
         const found = links.get(id) ?? { from, to, rows: 0 };
         found.rows += 1;
         links.set(id, found);
@@ -202,11 +204,11 @@ export function traceOf(graph: MappingGraph, key: string): Trace | undefined {
     nodes.add(read.field);
     if (read.wording) {
       nodes.add(read.wording);
-      links.add(`${read.wording}>${read.field}`);
+      links.add(linkKey(read.wording, read.field));
     }
     if (read.value) {
       nodes.add(read.value);
-      links.add(`${read.field}>${read.value}`);
+      links.add(linkKey(read.field, read.value));
     }
   }
   return { nodes, links };
