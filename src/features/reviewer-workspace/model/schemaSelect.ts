@@ -7,13 +7,12 @@ export const PAPER = "Paper";
 
 export type PaperIndex = {
   paper_id: string;
-  title: string;
   row_count: number;
   author?: string;
   year?: number;
   journal?: string;
-  /** group → category key → findings */
-  categories: Record<string, Record<string, number>>;
+  /** group → category key → findings; absent until the paper's result is counted. */
+  categories?: Record<string, Record<string, number>>;
 };
 
 export type SchemaIndex = {
@@ -22,7 +21,7 @@ export type SchemaIndex = {
 };
 
 /** A category chip: one entry of a vocabulary. A row falls in it when any of `fields` holds `id`. */
-export type CategoryDef = { key: string; label: string; fields: string[]; id: string };
+export type CategoryDef = { key: string; label: string; aliases: string[]; fields: string[]; id: string };
 
 /** The run's groups as the Data table offers them, each with a category per entry of its labels. */
 export type Catalog = { name: string; title: string; categories: CategoryDef[] }[];
@@ -31,9 +30,10 @@ export const catalogOf = (groups: SchemaGroup[]): Catalog =>
   groups.map(({ name, title, labels }) => ({
     name,
     title,
-    categories: labels.map(({ vocabulary, id, label, fields }) => ({
+    categories: labels.map(({ vocabulary, id, label, aliases, fields }) => ({
       key: encodeURIComponent(`${vocabulary}/${id}`),
       label,
+      aliases,
       fields,
       id,
     })),
@@ -41,6 +41,22 @@ export const catalogOf = (groups: SchemaGroup[]): Catalog =>
 
 export const categoriesFor = (catalog: Catalog, group: string): CategoryDef[] =>
   catalog.find((entry) => entry.name === group)?.categories ?? [];
+
+/**
+ * A category over the papers in scope. `papers` holds it, and is undefined while none
+ * counted holds it and one in scope is not counted; `elsewhere` holds it outside scope.
+ */
+export type CategoryCount = { papers: number | undefined; elsewhere: number };
+
+export function categoryCountOf(all: PaperIndex[], scoped: PaperIndex[], group: string, key: string): CategoryCount {
+  const holds = (paper: PaperIndex) => (paper.categories?.[group]?.[key] ?? 0) > 0;
+  const inScope = new Set(scoped);
+  const papers = scoped.filter(holds).length;
+  return {
+    papers: papers === 0 && scoped.some((paper) => !paper.categories) ? undefined : papers,
+    elsewhere: all.filter((paper) => !inScope.has(paper) && holds(paper)).length,
+  };
+}
 
 /* ------------------------------------------------------------- selection */
 
@@ -90,7 +106,7 @@ export function termsOf(
     ...(selection[PAPER] ?? []).map((id) => ({
       key: `${PAPER}|${id}`,
       group: PAPER,
-      category: { key: id, label: paperName(id), fields: [], id },
+      category: { key: id, label: paperName(id), aliases: [], fields: [], id },
       label: paperName(id),
     })),
   ];
@@ -98,7 +114,7 @@ export function termsOf(
 
 export function termCount(paper: PaperIndex, term: Term): number {
   if (term.group === PAPER) return paper.paper_id === term.category.id ? paper.row_count : 0;
-  return paper.categories[term.group]?.[term.category.key] ?? 0;
+  return paper.categories?.[term.group]?.[term.category.key] ?? 0;
 }
 
 export type Combine = "any" | "all";

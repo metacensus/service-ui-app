@@ -29,24 +29,6 @@ export interface GateInfo {
   by_tier: Record<string, number>;
 }
 
-export type SchemaSemanticRole =
-  | "citation"
-  | "study"
-  | "population"
-  | "exposure"
-  | "comparator"
-  | "outcome"
-  | "subgroup"
-  | "count"
-  | "percentage"
-  | "continuous_result"
-  | "effect_estimate"
-  | "uncertainty"
-  | "reported_value"
-  | "standardized_value"
-  | "provenance"
-  | "technical";
-
 export interface RectStats {
   exact?: number;
   table_region?: number;
@@ -70,7 +52,7 @@ export interface RunLabels {
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
-export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; fields: string[] };
+export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; aliases: string[]; fields: string[] };
 
 /** One entity of the run's latest frame, placed under its parent. */
 export type SchemaGroup = {
@@ -126,7 +108,6 @@ export type ResolutionKind =
 export interface ProvSource {
   quote: string;
   location: string;
-  page: number;
   cell?: { row: string; column: string };
   resolution?: ResolutionKind;
   highlight?: SourceLocation;
@@ -137,28 +118,44 @@ export interface ReviewHistoryEntry {
   [k: string]: unknown;
 }
 
-export interface SourceComponent {
-  label: string;
-  value: unknown;
-  sources: ProvSource[];
-}
-
 export interface ProvenanceEntry {
   type: "paper" | "derived";
   derivation?: string;
   derivation_kind?: "verbatim" | "derived" | "inferred";
   extraction_certainty?: "clean" | "ambiguous" | "abstained";
   reasoning?: string;
-  source_components?: SourceComponent[];
   review_history?: ReviewHistoryEntry[];
   sources: ProvSource[];
+}
+
+/** One row of a finding's lineage, a top-level row first and the finding last. */
+export interface RowLevel {
+  entity: string;
+  key: string;
+  /** The names, in `Row.fields`, of the fields whose values identify the row within its parent. */
+  keyFields: string[];
+  /** The names, in `Row.fields`, of the entity's fields in the schema's order. */
+  fields: string[];
+}
+
+/** A quantity as the run read it: its printed form, its scale and its bounds. */
+export interface QuantityValue {
+  asPrinted: string;
+  scale: string;
+  /** A decimal; empty when the quantity is a range. */
+  value: string;
+  lower?: { asPrinted: string; value: string };
+  upper?: { asPrinted: string; value: string };
 }
 
 export interface Row {
   row_index: number;
   identity: Identity;
+  /** By field name: bare, or qualified by its entity (`entity.field`) where two entities of the run share it. */
   fields: Record<string, unknown>;
   provenance: Record<string, ProvenanceEntry>;
+  /** The rows the finding is read from, from the run's schema; unset for a finding that comes from elsewhere. */
+  lineage?: RowLevel[];
 }
 
 export type UnitKind =
@@ -238,7 +235,6 @@ export interface SchemaField {
 }
 
 export interface SchemaSummary {
-  schema_version: string;
   field_count: number;
   top_n: number;
   fields: SchemaField[];

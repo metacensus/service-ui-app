@@ -1,9 +1,10 @@
-import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { NAMES, SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -17,17 +18,10 @@ const PROPOSAL: AgentMessage = {
   }),
 };
 
-const paper = (id: string, title: string): PaperSigned => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  content: { topicId: "t1", publicationId: `pub-${id}` },
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
-
 /** Opens the studies fixture's spec with the agent scripted to answer with the proposal, and asks for it. */
 async function open(page: Page) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }),
   );
   await serveFake(page, createFake({ fixture: studiesFixture(), replies: [[PROPOSAL]] }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
@@ -41,7 +35,7 @@ async function open(page: Page) {
   await expect(block).toBeVisible();
   await page.getByRole("heading", { level: 1 }).click();
   await page.mouse.move(1400, 880);
-  return { block, steps, studies, row: studies.getByRole("row").filter({ hasText: TITLES.p3! }) };
+  return { block, steps, studies, row: studies.getByRole("row").filter({ hasText: NAMES.p3 }) };
 }
 
 test("at rest, the step and the study a live proposal touches carry only the agent dot", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { apiPrefix as api, type PaperSigned, type PublicationFileSigned } from "@metacensus/library-api";
+import { apiPrefix as api, type Paper, type PublicationFile } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { methodology, question } from "../src/features/analysis/model/fixtures";
@@ -10,10 +10,10 @@ test.use({ signedIn: true });
 const pdf = pdfSaying("Clopidogrel response by genotype.");
 const sha256 = createHash("sha256").update(pdf).digest("hex");
 
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
   publication: {
     id: "pub1",
     recorded: "2026-01-01T00:00:00Z",
@@ -26,16 +26,18 @@ const paper: PaperSigned = {
   },
 };
 
-const file = (id: string, more: Partial<PublicationFileSigned> = {}): PublicationFileSigned => ({
+const file = (id: string, more: Partial<PublicationFile> = {}): PublicationFile => ({
   id,
   recorded: "2026-01-02T00:00:00Z",
   authorId: "u1",
-  content: { publicationVersionId: "v1", sha256, name: `${id}.pdf` },
+  publicationVersionId: "v1",
+  sha256,
+  name: `${id}.pdf`,
   ...more,
 });
 
 /** The walk's question, its methodology, no answers or grades yet, the paper, and its publication's `files`. */
-async function answerWalk(page: Page, files: PublicationFileSigned[]) {
+async function answerWalk(page: Page, files: PublicationFile[]) {
   const json = (body: unknown) => ({ contentType: "application/json", body: JSON.stringify(body) });
   await page.route(`**${api}/topic/t1/question/q1`, (route) =>
     route.fulfill(
@@ -54,12 +56,12 @@ async function answerWalk(page: Page, files: PublicationFileSigned[]) {
 
 const walk = "/topics/t1/topic-analysis/questions/q1/papers/p1";
 
-test("the walk's PDF pane opens the publication's first file not removed, with the session's token", async ({ page }) => {
-  await answerWalk(page, [file("gone", { removal: { recorded: "2026-01-03T00:00:00Z", userId: "u1" } }), file("f1")]);
+test("the walk's PDF pane opens the publication's first file, with the session's token", async ({ page }) => {
+  await answerWalk(page, [file("f1"), file("f2")]);
   const fetched = page.waitForRequest(`**${api}/publication/pub1/file/f1`);
   await page.goto(walk);
 
-  await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+  await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
   expect((await fetched).headers().authorization).toBe("Bearer t");
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   await expect(page.getByText("This paper’s PDF is not served yet.")).toHaveCount(0);
@@ -70,7 +72,7 @@ test("the walk's PDF pane says the PDF is not served while the publication lists
   await answerWalk(page, []);
   await page.goto(walk);
 
-  await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+  await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
   await expect(page.getByText("This paper’s PDF is not served yet.")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -83,7 +85,7 @@ test.describe("when the publication's file list fails", () => {
     await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill({ status: 403, body: "forbidden" }));
     await page.goto(walk);
 
-    await expect(page.getByRole("heading", { name: "Clopidogrel and CYP2C19" })).toBeVisible();
+    await expect(page.getByText("Clopidogrel and CYP2C19", { exact: true })).toBeVisible();
     await expect(page.getByText("The paper’s files could not be loaded.")).toBeVisible();
     await expect(page.getByText("This paper’s PDF is not served yet.")).toHaveCount(0);
   });

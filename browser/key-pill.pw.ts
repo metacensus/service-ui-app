@@ -7,6 +7,7 @@ const long: TopicList = {
   items: Array.from({ length: 40 }, (_, i) => ({
     id: `t${i}`,
     recorded: "2026-01-01T00:00:00Z",
+    authorId: "u1",
     content: { name: `Topic ${i}`, description: "A long page's row." },
   })),
 };

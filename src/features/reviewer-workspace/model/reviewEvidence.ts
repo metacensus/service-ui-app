@@ -9,7 +9,8 @@ import { pdfFileQuery, pdfFileState, type PdfFileState } from "../hooks/usePdfFi
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { displayValue } from "./display";
-import { citedAnchor, citedPage, declaredResolution } from "./pdfEvidence";
+import type { Located } from "./pdfEvidence";
+import { citedPage, declaredResolution, isQuote, locatedSentence, locateCited } from "./pdfEvidence";
 
 export const questionSubject = (i: number) => `q-${i}`;
 
@@ -19,6 +20,9 @@ export const subjectQuestion = (subject: string | undefined) => {
 };
 
 const sourcePlace = (i: number) => `src-${i}`;
+
+/** The subject that says one cited source alone, for the passages a value's rules used. */
+export const passageSubject = (i: number) => `passage-${i}`;
 
 export function placeSource(doc: ReviewTasksDocument, place: string | undefined): ReviewSource | null {
   const i = Number(place?.match(/^src-(\d+)$/)?.[1] ?? NaN);
@@ -41,7 +45,10 @@ type ReviewEvidenceInputs = {
   files: Readonly<Record<string, PdfFile>>;
   /** Each cited source's anchor on its file, by `evidence.sources` index. */
   anchors: Readonly<Record<number, PdfAnchor>>;
+  /** Each cited source the search left unmarked, by `evidence.sources` index. */
+  unmarked?: Readonly<Record<number, Located>>;
   title: string;
+  /** The paper's name, which each cited source carries. */
   cite: string;
 };
 
@@ -54,7 +61,7 @@ type ReviewEvidenceInputs = {
 export function reviewEvidence(
   doc: ReviewTasksDocument,
   detail: ReviewTaskDetail,
-  { files, anchors, title, cite }: ReviewEvidenceInputs
+  { files, anchors, unmarked = {}, title, cite }: ReviewEvidenceInputs
 ): Evidence {
   const cited = taskSources(detail);
   const keyOf = (path: string) => files[path]?.sha256 ?? path;
@@ -70,6 +77,20 @@ export function reviewEvidence(
     const source = doc.evidence.sources[i];
     const page = citedPage(source);
     const anchor = anchors[i];
+    if (!isQuote(source))
+      return {
+        id: sourcePlace(i),
+        source: keyOf(source.pdf ?? ""),
+        describes: locatedSentence(source, { how: "unsearched" }),
+        resolution: "approximate",
+      };
+    if (unmarked[i])
+      return {
+        id: sourcePlace(i),
+        source: keyOf(source.pdf ?? ""),
+        describes: `“${source.quote}” ${locatedSentence(source, unmarked[i])}`,
+        resolution: "approximate",
+      };
     return {
       id: sourcePlace(i),
       source: keyOf(source.pdf ?? ""),
@@ -83,14 +104,20 @@ export function reviewEvidence(
   return {
     sources,
     places,
-    subjects: detail.questions.map((question, i) => ({
-      id: questionSubject(i),
-      text: displayValue(question.values[0]?.value),
-      label: question.field,
-    })),
-    links: detail.questions.flatMap((_, i) =>
-      questionSources(detail, i).map((s) => ({ subject: questionSubject(i), place: sourcePlace(s) }))
-    ),
+    subjects: [
+      ...detail.questions.map((question, i) => ({
+        id: questionSubject(i),
+        text: displayValue(question.values[0]?.value),
+        label: question.field,
+      })),
+      ...cited.map((i) => ({ id: passageSubject(i), text: doc.evidence.sources[i].quote, label: "passage" })),
+    ],
+    links: [
+      ...detail.questions.flatMap((_, i) =>
+        questionSources(detail, i).map((s) => ({ subject: questionSubject(i), place: sourcePlace(s) }))
+      ),
+      ...cited.map((i) => ({ subject: passageSubject(i), place: sourcePlace(i) })),
+    ],
   };
 }
 
@@ -126,7 +153,7 @@ export function useReviewEvidence(
   // Every source a run's result cites is in the paper's file: the one the
   // manifest routes, or else the publication's.
   const paperPdf = usePaperPdf(meta);
-  const pdf = paperPdf || undefined;
+  const pdf = typeof paperPdf === "object" ? paperPdf.url : undefined;
   const doc = useMemo(
     () =>
       pdf
@@ -147,44 +174,51 @@ export function useReviewEvidence(
     [paths, states]
   );
 
-  // A measurement counts only for the source and file it was taken on.
+  // A measurement counts only for the source and file it was taken on; each lands as it arrives, and a task left stops the rest.
   const [measured, setMeasured] = useState<
-    { index: number; source: ReviewSource; file: PdfFile; anchor: PdfAnchor | undefined }[]
-  >([]);
+    Record<number, { source: ReviewSource; file: PdfFile; located: Located }>
+  >({});
   useEffect(() => {
-    let alive = true;
-    const jobs = taskSources(detail).flatMap((index) => {
+    const abort = new AbortController();
+    setMeasured({});
+    for (const index of taskSources(detail)) {
       const source = doc.evidence.sources[index];
       const file = source.pdf ? files[source.pdf] : undefined;
-      return file ? [{ index, source, file }] : [];
-    });
-    void Promise.all(
-      jobs.map(async (job) => ({ ...job, anchor: await citedAnchor(job.source, job.file) }))
-    ).then((done) => alive && setMeasured(done));
-    return () => {
-      alive = false;
-    };
+      if (!file) continue;
+      locateCited(source, file, abort.signal).then(
+        (located) => {
+          if (!abort.signal.aborted) setMeasured((all) => ({ ...all, [index]: { source, file, located } }));
+        },
+        () => undefined,
+      );
+    }
+    return () => abort.abort();
   }, [doc, detail, files]);
-  const anchors = useMemo(
+  // A measurement counts only while its source and file are still the task's.
+  const current = useMemo(
     () =>
-      Object.fromEntries(
-        measured.flatMap(({ index, source, file, anchor }) =>
-          anchor && doc.evidence.sources[index] === source && source.pdf && files[source.pdf] === file
-            ? [[index, anchor]]
-            : []
-        )
-      ) as Record<number, PdfAnchor>,
+      Object.entries(measured).flatMap(([index, { source, file, located }]) =>
+        doc.evidence.sources[Number(index)] === source && source.pdf && files[source.pdf] === file ? [{ index, located }] : []
+      ),
     [measured, doc, files]
+  );
+  const anchors = useMemo(
+    () => Object.fromEntries(current.flatMap(({ index, located }) => (located.how === "marked" ? [[index, located.anchor]] : []))) as Record<number, PdfAnchor>,
+    [current]
+  );
+  const unmarked = useMemo(
+    () => Object.fromEntries(current.flatMap(({ index, located }) => (located.how === "several" || located.how === "unread" ? [[index, located]] : []))) as Record<number, Located>,
+    [current]
   );
 
   const evidence = useMemo(
-    () => reviewEvidence(doc, detail, { files, anchors, title, cite }),
-    [doc, detail, files, anchors, title, cite]
+    () => reviewEvidence(doc, detail, { files, anchors, unmarked, title, cite }),
+    [doc, detail, files, anchors, unmarked, title, cite]
   );
   const paper = paperState(
     manifest.isPending ? "pending" : manifest.isError ? "error" : "ready",
-    !!meta && paperPdf === undefined,
-    states
+    !!meta && paperPdf === "loading",
+    paperPdf === "failed" || paperPdf === "missing" ? [...states, paperPdf] : states
   );
   return { evidence, paper };
 }

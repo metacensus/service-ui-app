@@ -3,7 +3,7 @@ import {
   Provenance_Act,
   type Judgment,
   type JudgmentCreateRequest,
-  type PaperSigned,
+  type Paper,
   type Publication,
   type UserSigned,
 } from "@metacensus/library-api";
@@ -23,10 +23,10 @@ const publication: Publication = {
   abstract: "",
   authors: [],
 };
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
 };
 const reviewer: UserSigned = {
   id: "u2",
@@ -57,7 +57,7 @@ const rejected: Judgment = {
 };
 
 /** A run whose one paper has one item over its sample size, of `kind`, and the run's `judgments`. */
-async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value") {
+async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value", papers: Paper[] = [{ ...paper, publication } as Paper]) {
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
   );
@@ -82,7 +82,7 @@ async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value")
     ),
   );
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: [] })));
-  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [{ ...paper, publication }] })));
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: papers })));
   await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) =>
     route.fulfill(
@@ -112,6 +112,25 @@ async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value")
   await page.route(`**${api}/user/u2`, (route) => route.fulfill(json(reviewer)));
   await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) => route.fulfill(json({ items: judgments })));
 }
+
+const smith = (id: string, n: number): Paper =>
+  ({
+    ...paper,
+    id,
+    publicationId: `pub${n}`,
+    publication: { ...publication, id: `pub${n}`, title: `Trial ${n}`, published: "2023", authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }] },
+  }) as Paper;
+
+test("a clash pair reads 2023a Smith and 2023b Smith on the Review list and the task page", async ({ page }) => {
+  await serveTask(page, [], "value", [smith("p1", 1), smith("p2", 2)]);
+  await page.goto("/topics/t1/topic-review");
+  const row = page.locator("[data-task-id]").first();
+  await expect(row).toContainText(/2023a\sSmith/);
+  await expect(page.getByLabel("Paper", { exact: true })).toContainText(/2023a\sSmith/);
+
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 k1")}`);
+  await expect(page.getByTestId("task-header-title").getByRole("link", { name: /2023a\sSmith/ })).toBeVisible();
+});
 
 const task = `/topics/t1/topic-review/units/${encodeURIComponent("p1 k1")}`;
 

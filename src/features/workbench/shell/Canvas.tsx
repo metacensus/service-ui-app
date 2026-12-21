@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Analysis_Status, ApiError } from "@metacensus/library-api";
 import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
@@ -6,6 +7,7 @@ import Compare from "../compare/Compare";
 import ModelSteps from "../model-steps/ModelSteps";
 import { PlanFold } from "../result/PlanFold";
 import Result from "../result/Result";
+import { heldOf } from "../run/model";
 import { RunButton } from "../run/RunButton";
 import Shelf from "../shelf/Shelf";
 import type { ShelfState } from "../shelf/useShelf";
@@ -17,7 +19,7 @@ import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 import { UnusableRun, type SpecHandle } from "../spec/useSpec";
 import type { Proposed, SectionChat } from "./section";
-import YourData from "../your-data/YourData";
+import YourData, { COUNTS_CONTROL } from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
 
@@ -60,6 +62,11 @@ const Canvas = ({
   // The result the plan was opened beside; another result in view folds it again.
   const [planShownFor, setPlanShownFor] = useState<string>();
   const folded = shelf.selected?.status === Analysis_Status.Complete && planShownFor !== shelf.selected.id;
+  // Your data is not mounted while the plan is folded, so it is shown before its Counts trigger takes focus.
+  const goToCounts = () => {
+    if (folded) flushSync(() => setPlanShownFor(shelf.selected?.id));
+    document.getElementById(COUNTS_CONTROL)?.querySelector("button")?.focus();
+  };
   const source = useSources({ topicId, runId: view?.content.selection?.runId, schemaVersion: latest?.selection?.schemaVersion }, chat);
   return (
     <section
@@ -89,7 +96,12 @@ const Canvas = ({
             proposed={proposed}
             source={source}
             marks={marks}
-            footer={(confirmation) => confirmation && <RunButton topicId={topicId} confirmation={confirmation} steps={latest?.plan.length ?? 0} onStarted={shelf.add} />}
+            footer={(confirmation) =>
+              confirmation &&
+              latest && (
+                <RunButton topicId={topicId} confirmation={confirmation} held={heldOf(latest)} onStarted={shelf.add} onGoToCounts={goToCounts} />
+              )
+            }
           />
           {shelf.comparing ? (
             <Compare topicId={topicId} shelf={shelf} />

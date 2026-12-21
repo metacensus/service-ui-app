@@ -1,4 +1,4 @@
-import type { Methodology, MethodologyOption, PropRecord, Question, VoteRecord } from "@metacensus/library-api";
+import type { Methodology, MethodologyOption, Question, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
+import { RecordMark } from "@/features/protection";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
@@ -38,6 +39,7 @@ import {
 import { isRefusal, refusal } from "../model/refusal";
 import { gradeOptions } from "../model/review";
 import { personName, type Person } from "./shared";
+import type { Prop } from "../../../../types/Prop";
 
 type Props = {
   topicId: string;
@@ -71,7 +73,7 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
             questions={questions}
             people={people}
             methodologyOf={methodologyOf}
-            votes={votes.data?.filter((vote) => vote.propId === statement.id)}
+            votes={votes.data?.filter((vote) => vote.content?.propId === statement.id)}
             votesFailed={votes.isError}
             userId={userId}
             member={member}
@@ -85,11 +87,11 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
 
 type CardProps = {
   topicId: string;
-  statement: PropRecord;
+  statement: Prop;
   questions: readonly Question[];
   people: readonly Person[];
   methodologyOf: (methodologyId: string) => Methodology | undefined;
-  votes: readonly VoteRecord[] | undefined;
+  votes: readonly VoteSigned[] | undefined;
   votesFailed: boolean;
   userId: string | undefined;
   member: boolean;
@@ -97,17 +99,22 @@ type CardProps = {
 
 const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
-  const guideline = statement.guideline ?? blankGuideline;
+  const guideline = statement.content.guideline ?? blankGuideline;
   const rests = guideline.questionIds.map((id) => ({ id, question: questions.find((q) => q.id === id) }));
   const methodology = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = methodology ? scalesOf(methodology) : noScales;
-  const mine = findVoteForUser(votes ? [...votes] : undefined, userId);
+  const mine = findVoteForUser(votes, userId);
 
   return (
     <>
       <Card
         level={3}
-        title={statement.description}
+        title={
+          <>
+            {statement.content.description}
+            <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+          </>
+        }
         meta={statement.recorded && `Proposed ${formatDate(statement.recorded)}`}
         tags={
           <>
@@ -317,7 +324,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button signs type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the guideline statement" })}>
+          <Button type="submit" {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the guideline statement" })}>
             Propose
           </Button>
         </div>

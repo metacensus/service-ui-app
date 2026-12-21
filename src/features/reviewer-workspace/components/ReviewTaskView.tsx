@@ -14,6 +14,7 @@ import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { useRunParam, type JudgmentDecision } from "@/features/extraction";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
@@ -100,6 +101,7 @@ const ReviewTaskView = ({
   const router = useRouter();
   const runParam = useRunParam();
   const paperId = doc.paper_id;
+  const { name } = useTopicPapers(topicId);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;
@@ -108,16 +110,22 @@ const ReviewTaskView = ({
     [detail],
   );
   const [open, openSubject] = useState(questionSubject(0));
+  // The question in focus changes only by a question: a passage the paper opens for a rule is no question.
+  const [focus, setFocus] = useState(0);
+  const openQuestion = (subject: string | undefined) => {
+    openSubject(subject as string);
+    const question = subjectQuestion(subject);
+    if (question !== null) setFocus(question);
+  };
   const [singleRowsOpen, setSingleRowsOpen] = useState(false);
   const { evidence, paper } = useReviewEvidence(
     topicId,
     runId,
     doc,
     detail,
-    task.paperLabel,
+    name(task.paperId),
   );
 
-  const focus = subjectQuestion(open) ?? 0;
   const focusDetail = questionDetail(doc, detail, focus);
   const focusValue = displayValue(detail.questions[focus].values[0].value);
 
@@ -165,7 +173,7 @@ const ReviewTaskView = ({
           doc={doc}
           task={detail}
           focus={focus}
-          onFocus={(i) => openSubject(questionSubject(i))}
+          onFocus={(i) => openQuestion(questionSubject(i))}
         />
       )}
 
@@ -195,8 +203,8 @@ const ReviewTaskView = ({
           evidence={evidence}
           subject={questionSubject(focus)}
           value={focusValue}
-          derivation={focusDetail.derivation}
-          reasoning={focusDetail.reasoning}
+          rules={focusDetail.rules}
+          sources={doc.evidence.sources}
         />
       )}
 
@@ -269,7 +277,7 @@ const ReviewTaskView = ({
         <PageHeader
           title={
             <span data-testid="task-header-title">
-              {task.paperLabel} · {detail.title}
+              <PaperLink topicId={topicId} paperId={task.paperId} /> · {detail.title}
             </span>
           }
           breadcrumb={[
@@ -336,7 +344,7 @@ const ReviewTaskView = ({
         storageKey="review-task"
         className="h-[80vh] min-h-[32rem]"
         open={open}
-        onOpenChange={openSubject}
+        onOpenChange={openQuestion}
         noPaperLabel={
           paper === "loading"
             ? "Loading the paper"

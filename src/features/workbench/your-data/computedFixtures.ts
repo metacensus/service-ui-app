@@ -1,11 +1,15 @@
 import { AnalysisFilter_Operator, AnalysisSandbox_Kind, Value_Kind, type AnalysisFilter, type Result, type ResultRow, type Run, type Value } from "@metacensus/library-api";
 import { FixtureBuilder, RUN, type Fixture } from "../fake/fixtures";
+import { namesOf } from "../fake/papers";
 import { MEMBER, TITLES } from "../studies/fixtures";
 
 export const SPEC = "as-counts";
 
 /** The papers' titles: the studies fixture's, and a paper whose arm rows sit in an entity that holds no count field. */
-export const COUNT_TITLES: Record<string, string> = { ...TITLES, p6: "A cohort report" };
+export const COUNT_TITLES = { ...TITLES, p6: "A cohort report" };
+
+/** Each paper's name as the app reads it. */
+export const COUNT_NAMES = namesOf(COUNT_TITLES);
 
 type Options = {
   /** The `mode` of the events field; the total field is stated. */
@@ -31,12 +35,12 @@ const rowOf = (paperId: string, arm: "exposed" | "unexposed", entity: string, ou
   key: armKey(paperId, arm),
   parentKey: "",
   cells: [
-    { field: "outcome", values: [term("arm.outcome", outcome)], evidenceKeys: [] },
-    { field: "arm", values: [term("arm.arm", arm)], evidenceKeys: [] },
+    { field: "outcome", values: [term("arm.outcome", outcome)], evidenceKeys: [], derivations: [] },
+    { field: "arm", values: [term("arm.arm", arm)], evidenceKeys: [], derivations: [] },
     ...(entity === "arm"
       ? [
-          { field: "n_events", values: [number(arm === "exposed" ? "12" : "7")], evidenceKeys: evidence },
-          { field: "n_total", values: [number("80")], evidenceKeys: evidence },
+          { field: "n_events", values: [number(arm === "exposed" ? "12" : "7")], evidenceKeys: evidence, derivations: [] },
+          { field: "n_total", values: [number("80")], evidenceKeys: evidence, derivations: [] },
         ]
       : []),
   ],

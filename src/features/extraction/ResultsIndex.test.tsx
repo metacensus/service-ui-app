@@ -13,19 +13,22 @@ vi.mock("./runQueries", async (importOriginal) => ({
   useSortParam,
 }));
 vi.mock("@/lib/next-navigation-compat", () => ({
-  usePathname: () => "/topics/t1/topic-extraction",
+  usePathname: () => "/topics/t1/topic-review/results",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
-vi.mock("@/features/papers", () => ({ papersQuery: () => ({}) }));
+vi.mock("@/features/papers", () => ({
+  papersQuery: () => ({}),
+  PaperLink: ({ paperId, href }: { paperId: string; href: string }) => <a href={href}>{`Name of ${paperId}`}</a>,
+}));
 
 import { ResultsIndex, ResultsPager } from "./ResultsIndex";
 
 const entries = [
-  { paperId: "p1", title: "A trial" },
-  { paperId: "p2", title: "B cohort" },
-  { paperId: "p3", title: "C review" },
+  { paperId: "p1", name: "2021 Trial" },
+  { paperId: "p2", name: "2022 Cohort" },
+  { paperId: "p3", name: "2023 Review" },
 ];
 const read = (data: unknown, extra = {}) =>
   useResultsIndex.mockReturnValue({ data, error: null, isPending: false, refetch: vi.fn(), ...extra });
@@ -33,15 +36,15 @@ const read = (data: unknown, extra = {}) =>
 describe("ResultsIndex", () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it("links each paper by its title to its results, keeping the chosen run", () => {
+  it("links each paper by its name to its results, keeping the chosen run", () => {
     read(entries);
     useRunParam.mockReturnValue("r2");
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
-    expect(html).toContain('href="/topics/t1/topic-extraction/p2?run=r2"');
-    expect(html).toContain("B cohort");
+    expect(html).toContain('href="/topics/t1/topic-review/results/p2?run=r2"');
+    expect(html).toContain("Name of p2");
   });
 
-  it("lets the Title header sort, unsorted by default", () => {
+  it("lets the Paper header sort, unsorted by default", () => {
     read(entries);
     useRunParam.mockReturnValue(undefined);
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
@@ -53,7 +56,7 @@ describe("ResultsIndex", () => {
     useSortParam.mockReturnValue("descending");
     const html = renderToStaticMarkup(<ResultsIndex topicId="t1" />);
     expect(html).toContain('aria-sort="descending"');
-    expect(html).toContain('href="/topics/t1/topic-extraction/p2?sort=descending"');
+    expect(html).toContain('href="/topics/t1/topic-review/results/p2?sort=descending"');
   });
 
   it("says the run holds no results", () => {
@@ -73,19 +76,19 @@ describe("ResultsPager", () => {
   it("links the previous and next paper in the index's order", () => {
     read(entries);
     const html = renderToStaticMarkup(<ResultsPager topicId="t1" paperId="p2" />);
-    expect(html).toContain('href="/topics/t1/topic-extraction/p1"');
-    expect(html).toContain("Previous: A trial");
-    expect(html).toContain('href="/topics/t1/topic-extraction/p3"');
-    expect(html).toContain("Next: C review");
+    expect(html).toContain('href="/topics/t1/topic-review/results/p1"');
+    expect(html).toContain("Previous: 2021 Trial");
+    expect(html).toContain('href="/topics/t1/topic-review/results/p3"');
+    expect(html).toContain("Next: 2023 Review");
   });
 
   it("steps in the order the member chose, and carries it", () => {
     read(entries);
     useSortParam.mockReturnValue("descending");
     const html = renderToStaticMarkup(<ResultsPager topicId="t1" paperId="p2" />);
-    expect(html).toContain("Previous: C review");
-    expect(html).toContain('href="/topics/t1/topic-extraction/p3?sort=descending"');
-    expect(html).toContain("Next: A trial");
+    expect(html).toContain("Previous: 2023 Review");
+    expect(html).toContain('href="/topics/t1/topic-review/results/p3?sort=descending"');
+    expect(html).toContain("Next: 2021 Trial");
   });
 
   it("offers no previous link on the first paper, and nothing for a paper the index does not hold", () => {

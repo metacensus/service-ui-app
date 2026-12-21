@@ -4,7 +4,7 @@ import type { AnalysisSandbox_Kind, AnalysisSpec } from "@metacensus/library-api
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused, runsQuery } from "@/features/extraction";
 import { defaultCounts } from "./counts";
-import { draftFor, type SpecContent, type SpecPatch, type SpecView } from "./model";
+import { draftFor, type SpecChange, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteBase, WriteOutcome } from "./write";
 
@@ -32,12 +32,14 @@ export type SpecHandle = {
   /** Writes a patch over the spec without its preview, after any write still
    *  in flight, over what that one left: a new exploration is created once and
    *  then updated. Resolves once saved, held, or reread after a stale
-   *  revision; throws any other failure. */
-  write: (patch: SpecPatch) => Promise<WriteOutcome>;
+   *  revision, or skipped when the revision it would apply to is neither the
+   *  one in view when it was made nor one this tab wrote; throws any other
+   *  failure. A patch that leaves the spec as it is sends nothing. */
+  write: (patch: SpecChange) => Promise<WriteOutcome>;
   /** Shows a proposal applied over the spec, or, with undefined, the spec alone. */
   preview: (patch: SpecPatch | undefined) => void;
   saving: boolean;
-  /** Set when the last write met a newer revision and reread it; cleared by the next saved write. */
+  /** Set when a write met a newer revision and reread it, or was skipped over one; cleared by the next saved write. */
   notice: string | undefined;
   isPending: boolean;
   error: unknown;

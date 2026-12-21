@@ -1,10 +1,11 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
+import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
-import { papersQuery } from "@/features/papers/data/papers";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
+import { memberLabel } from "../memberLabel";
 import { retryUnlessRefused } from "@/features/extraction";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
@@ -21,7 +22,9 @@ import {
   estimateName,
   findingsOf,
   formatNumber,
+  keptByAll,
   leftOutOf,
+  narrativeAbout,
   modelOf,
   notPoolableOnly,
   reading,
@@ -40,7 +43,10 @@ export type ResultViewProps = {
   /** The revision it ran from, once read: its plan names the model, and its exclusions the studies left out. */
   revision: AnalysisSpec | undefined;
   member: string;
+  topicId: string;
   name: (paperId: string) => string;
+  /** Whether reading the revision's plan failed, as it has not while it loads. */
+  planUnread?: boolean;
   /** Draws each sourced value so it opens its source, when given. */
   source?: SourceSlot;
 };
@@ -147,7 +153,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
         render: (row) => (row.refs[key] ? shown(values, row.refs[key], view) : "—"),
       });
       const columns: DataTableColumn<DataRow>[] = [
-        { key: "study", header: "Study" },
+        { key: "study", header: "Study", value: (row) => row.study, render: (row) => <PaperLink topicId={view.topicId} paperId={row.key} /> },
         column("estimate", MEASURES[tab.pooled.measure].name),
         column("lower", "Lower"),
         column("upper", "Upper"),
@@ -158,24 +164,27 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
   }
 };
 
-/** The set-aside notice: for each not-poolable finding the studies each estimate left out and its reasons, claiming a study left out only of an estimate whose studies lack it. */
+/** The set-aside notice: for each not-poolable finding a line per estimate and set of reasons the plan gives for what it left out, the papers it names that every estimate pooled, and the finding's reasons no line shows. */
 const SetAside = ({ findings, view }: { findings: Findings; view: ResultViewProps }) => {
   const plan = view.revision?.plan;
-  const entries = findings.notPoolables.map((notPoolable) => ({
-    notPoolable,
-    omissions: leftOutOf(notPoolable, findings.estimates),
-  }));
-  if (entries.every(({ notPoolable, omissions }) => omissions.length === 0 && notPoolable.reasons.length === 0 && !notPoolable.unblock)) return null;
+  const entries = findings.notPoolables.map((notPoolable) => {
+    const omissions = leftOutOf(notPoolable, findings.estimates, plan);
+    const shown = new Set(omissions.flatMap(({ reasons }) => reasons));
+    return { notPoolable, omissions, kept: keptByAll(notPoolable, findings.estimates), rest: notPoolable.reasons.filter((reason) => !shown.has(reason)) };
+  });
+  if (entries.every(({ notPoolable, omissions, kept, rest }) => omissions.length === 0 && kept.length === 0 && rest.length === 0 && !notPoolable.unblock)) return null;
+  const said = (reasons: readonly AnalysisNotPoolable_Reason[]) => reasons.map((reason) => NOT_POOLABLE[reason]).join(" ");
   return (
     <Notice tone="info" title="Set aside">
-      {entries.map(({ notPoolable, omissions }, i) => (
+      {entries.map(({ notPoolable, omissions, kept, rest }, i) => (
         <div key={i}>
-          {omissions.map(({ pooled, paperIds }) => (
-            <p key={pooled.step}>
-              Left out of {estimateName(plan, pooled)}: {paperIds.map(view.name).join(", ")}.
+          {omissions.map(({ pooled, paperIds, reasons }) => (
+            <p key={`${pooled.step}/${reasons.join()}`}>
+              {[`Left out of ${estimateName(plan, pooled)}: ${paperIds.map(view.name).join(", ")}.`, said(reasons)].filter(Boolean).join(" ")}
             </p>
           ))}
-          {notPoolable.reasons.length > 0 && <p>{notPoolable.reasons.map((reason) => NOT_POOLABLE[reason]).join(" ")}</p>}
+          {kept.length > 0 && <p>Set aside, though every estimate pooled it: {kept.map(view.name).join(", ")}.</p>}
+          {rest.length > 0 && <p>{said(rest)}</p>}
           {notPoolable.unblock && <p>To pool them: {notPoolable.unblock}</p>}
         </div>
       ))}
@@ -187,15 +196,18 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   const values = valuesOf(analysis);
   const plan = view.revision?.plan;
   const findings = findingsOf(analysis.findings, plan);
-  const { pooled, estimates, notPoolables, narrative, cautions } = findings;
+  const { pooled, estimates, notPoolables, narrative, cautions, named } = findings;
   const [picked, setPicked] = useState<string>();
   const chosen = estimates.find((e) => e.pooled.step === picked) ?? estimates[0];
   const several = estimates.length > 1;
   // With several estimates the model and k are each estimate's own, said beside it.
   const title = [`Result ${view.number}`, !several && modelOf(plan, pooled?.step), !several && pooled && `k = ${pooled.rows.length}`, `rev ${analysis.specRevision}`, view.member].filter(Boolean);
   const tabs = tabsOf(findings, chosen?.pooled.step);
+  const about = narrative ? narrativeAbout(narrative, estimates) : [];
   const warnings = [
-    ...cautions.map((caution) => CAUTIONS[caution]),
+    ...(several
+      ? named.map(({ about, caution }) => [about, CAUTIONS[caution]].filter(Boolean).join(": "))
+      : cautions.map((caution) => CAUTIONS[caution])),
     ...(analysis.receipt?.fits.at(-1)?.afterResultSeen ? [PLAN_AFTER_EARLIER_RESULT] : []),
   ];
   return (
@@ -240,8 +252,12 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
       {notPoolables.length > 0 && !notPoolableOnly(findings) && <SetAside findings={findings} view={view} />}
       {narrative && (
         <Prose size="compact">
+          {several && about.length > 0 && <p className="font-medium">About {about.map((e) => estimateName(plan, e.pooled)).join(" and ")}</p>}
           <p>{narrated(narrative, values, view)}</p>
         </Prose>
+      )}
+      {view.planUnread && estimates.length > 0 && (
+        <Notice tone="info">The plan could not be read, so the model and the heterogeneity are not shown.</Notice>
       )}
       {warnings.length > 0 && (
         <Notice tone="alert" title="Cautions">
@@ -293,8 +309,7 @@ export function ResultView(view: ResultViewProps) {
   );
 }
 
-/** The analysis in view on the shelf, with the revision it ran from, the member who ran it and the papers' titles. */
-/** The result's values open their sources in the run its revision read, not the run of the spec in view. */
+/** The analysis in view on the shelf, with the revision it ran from and the member who ran it. Its values open their sources in the run that revision read, not the run of the spec in view. */
 const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({
@@ -304,19 +319,19 @@ const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) 
     enabled: analysis !== undefined,
     retry: retryUnlessRefused,
   });
-  const pooled = analysis !== undefined && findingsOf(analysis.findings).estimates.length > 0;
-  const papers = useQuery({ ...papersQuery(topicId), enabled: pooled });
+  const { name } = useTopicPapers(topicId);
   const users = useUsers();
   const source = useSources(sourceReads(topicId, analysis, revision.data), chat);
-  const titles = new Map((papers.data ?? []).map((paper) => [paper.id, paper.publication.title]));
-  const member = analysis && (users.data?.find((user) => user.id === analysis.userId)?.name || analysis.userId);
+  const member = analysis && memberLabel(users, analysis.userId).label;
   return (
     <ResultView
       analysis={analysis}
       number={analysis ? shelf.analyses.indexOf(analysis) + 1 : 0}
       revision={revision.data}
+      planUnread={revision.isError}
       member={member ?? ""}
-      name={(paperId) => titles.get(paperId) ?? paperId}
+      topicId={topicId}
+      name={name}
       source={source}
     />
   );

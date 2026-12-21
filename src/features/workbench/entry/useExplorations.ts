@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
 import { useUsers } from "@/features/members";
+import { memberLabel } from "../memberLabel";
 import { explorations } from "./model";
 import { retryUnlessRefused } from "@/features/extraction";
 
@@ -29,14 +30,10 @@ export function useExplorations(topicId: string) {
     () => (specs.data && analyses.data ? explorations(specs.data, analyses.data) : undefined),
     [specs.data, analyses.data],
   );
-  const names = useMemo(
-    () => new Map((users.data ?? []).map((user) => [user.id, user.name])),
-    [users.data],
-  );
   const failed = specs.isError ? specs : analyses.isError ? analyses : undefined;
   return {
     rows,
-    ownerName: (id: string) => names.get(id) || id,
+    ownerName: (id: string) => memberLabel(users, id).label,
     isPending: specs.isPending || analyses.isPending,
     error: failed?.error,
     refetch: () => void Promise.all([specs.refetch(), analyses.refetch()]),

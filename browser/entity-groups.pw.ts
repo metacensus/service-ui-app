@@ -51,37 +51,10 @@ const serve = async (page: Page) => {
   );
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) => route.fulfill(json(result)));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: [{ id: "p1", content: { topicId: "t1", publicationId: "pub1" }, publication: { title: "A synthetic paper" } }] })),
+    route.fulfill(json({ items: [{ id: "p1", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: { id: "pub1", title: "A synthetic paper", published: "", authors: [] } }] })),
   );
   return reads;
 };
-
-test.describe("Schema", () => {
-  test("lists the run's entities by title in tree order, a child indented, and reads the run and its vocabularies once", async ({ page }) => {
-    const reads = await serve(page);
-    await page.goto("/topics/t1/topic-review/schema");
-    const groups = page.locator("button[data-group]");
-    await expect(groups).toHaveText(["Study Arm", "Dose", "Site"]);
-    expect(await groups.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("data-group")))).toEqual(["study_arm", "dose", "site"]);
-    await expect(page.locator('button[data-group="study_arm"]')).toHaveCSS("margin-left", "0px");
-    await expect(page.locator('button[data-group="dose"]')).toHaveCSS("margin-left", "16px");
-
-    await page.locator('button[data-group="dose"]').click();
-    await expect(page.locator("button[data-label]")).toHaveText(["Oral", "Intravenous"]);
-    expect(reads).toEqual({ runs: 1, vocabularies: 1 });
-    expect((await axe(page).analyze()).violations).toEqual([]);
-  });
-
-  test("a group whose fields hold no vocabulary shows its schema fields and no labels", async ({ page }) => {
-    await serve(page);
-    await page.goto("/topics/t1/topic-review/schema");
-    await page.locator('button[data-group="site"]').click();
-    const diagram = page.getByTestId("schema-diagram");
-    await expect(diagram.getByRole("heading", { level: 2 })).toHaveText(["Schema fields"]);
-    await expect(page.locator("button[data-label]")).toHaveCount(0);
-    await expect(page.locator("button[data-field]")).toHaveCount(1);
-  });
-});
 
 test.describe("Data", () => {
   test("offers the run's entities by title in tree order, then Paper, and a group's entries as its categories", async ({ page }) => {
@@ -103,8 +76,8 @@ test.describe("Data", () => {
 
     await groups.getByText("Paper", { exact: true }).click();
     await page.getByRole("combobox", { name: "Add a paper" }).click();
-    await page.getByRole("option", { name: "A synthetic paper" }).click();
-    await expect(page.getByText("A synthetic paper", { exact: true }).first()).toBeVisible();
+    await page.getByRole("option", { name: /n\.d\.\sA synthetic paper/ }).click();
+    await expect(page.getByText(/n\.d\.\sA synthetic paper/).first()).toBeVisible();
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });
   });
 

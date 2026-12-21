@@ -1,14 +1,15 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
+import { RecordMark } from "@/features/protection";
 import { DataTable, EmptyState, type DataTableColumn } from "@metacensus/library-ui";
-import type { TopicRecord } from "@metacensus/library-api";
+import type { TopicSigned } from "@metacensus/library-api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { SyntheticEvent } from "react";
 
 const own = (event: SyntheticEvent) => event.stopPropagation();
 
 export type TopicListProps = {
-  topics: TopicRecord[];
+  topics: TopicSigned[];
   /** Each topic's member count by its id; a topic absent here is still counting. */
   memberCounts: Record<string, number>;
   loading: boolean;
@@ -19,18 +20,19 @@ export type TopicListProps = {
 export function TopicList({ topics, memberCounts, loading, filter, onFilterChange }: TopicListProps) {
   const navigate = useNavigate();
 
-  const columns: DataTableColumn<TopicRecord>[] = [
+  const columns: DataTableColumn<TopicSigned>[] = [
     {
       key: "name",
       header: "Topic",
-      value: (topic) => `${topic.name} ${topic.description}`,
+      value: (topic) => `${topic.content?.name} ${topic.content?.description}`,
       sortable: true,
       render: (topic) => (
         <>
           <Link className="font-semibold" to="/topics/$topicId/topic-dashboard" params={{ topicId: topic.id }}>
-            {topic.name}
+            {topic.content?.name}
           </Link>
-          <p className="text-sm text-muted-foreground line-clamp-2">{topic.description}</p>
+          <RecordMark record={topic} contentType="metacensus.v1.Topic" signerId={topic.authorId} />
+          <p className="text-sm text-muted-foreground line-clamp-2">{topic.content?.description}</p>
         </>
       ),
     },

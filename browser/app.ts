@@ -10,10 +10,16 @@ import {
 } from "@metacensus/library-api";
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
-const json = (body: unknown) => ({
+export const json = (body: unknown) => ({
   contentType: "application/json",
   body: JSON.stringify(body),
 });
+
+/** An account as every screen names it: its tag, then its name isolated. */
+export const tagged = (id: string, name: string) => `${id} · \u2068${name}\u2069`;
+
+/** The time every record of a spec's doubles was recorded. */
+export const recorded = "2026-01-01T00:00:00Z";
 
 const session: Session = { token: "t", expiresIn: 900, refreshToken: "" };
 const self: UserSigned = {
@@ -54,6 +60,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     const topic: TopicSigned = {
       id,
       recorded: "2026-01-01T00:00:00Z",
+      authorId: "u1",
       content: { name: "Sleep", description: "How sleep shapes memory." },
     };
     return route.fulfill({ status: 200, ...json(topic) });
@@ -62,6 +69,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
+  // Every topic page reads the topic's papers to name them; a topic has none unless a spec serves them.
+  await respond("/topic/*/paper", 200, { items: [] });
   // No run has an approved version, nor a conversation, unless a spec serves one.
   await page.route(new RegExp(`${origin}${api}/topic/[^/]+/run/[^/]+/approved-run(\\?.*)?$`), (route) =>
     route.request().method() === "GET"
@@ -164,6 +173,16 @@ export async function registerPasskey(context: BrowserContext, page: Page, { fir
     },
   });
   return { cdp, authenticatorId };
+}
+
+/** The API as a member of topic t1 sees it, with no statements and no votes. */
+export async function asMember(page: Page) {
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded, content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
 }
 
 /** Signs up through the form, ending on the dashboard with the session refreshing across document loads. */

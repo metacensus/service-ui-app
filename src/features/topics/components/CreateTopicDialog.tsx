@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { createTopicMutation, type NewTopic } from "../data/createTopic";
+import { createTopicMutation, type NewTopic, topicAsks } from "../data/createTopic";
 
 const REQUIRED = "This field is required";
 const EMPTY: NewTopic = { name: "", description: "", question: "" };
@@ -34,6 +34,8 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
     create.reset();
     onClose();
   }
+
+  const asks = topicAsks(created);
 
   return (
     // The dialog shrinks to its content, so it sets a width its fields read at.
@@ -65,10 +67,10 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
         <div className={signRow}>
           <div>
             <Button
-              signs
               type="submit"
               {...signsProps(canSign, undefined, {
                 busy: create.isPending,
+                asks,
                 signing: created ? "its question" : "the topic and its question",
               })}
             >
@@ -79,7 +81,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
             signing={created ? "its question" : "the topic"}
             pending={create.isPending}
             error={create.error}
-            asks={created ? undefined : ["the topic", "its question"]}
+            asks={asks}
             choice={
               created
                 ? "Not signed. The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once."

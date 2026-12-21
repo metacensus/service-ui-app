@@ -3,6 +3,7 @@ import type { SchemaGroup } from "../types";
 import {
   catalogOf,
   categoriesFor,
+  categoryCountOf,
   rowMatcher,
   selectionOfTermKeys,
   termCount,
@@ -22,16 +23,15 @@ const group = (name: string, labels: SchemaGroup["labels"]): SchemaGroup => ({
 const catalog = catalogOf([
   group("batch", []),
   group("sample", [
-    { vocabulary: "sample.material", id: "clay", label: "Clay", fields: ["material", "alt_material"] },
-    { vocabulary: "sample.material", id: "glass", label: "Glass", fields: ["material", "alt_material"] },
-    { vocabulary: "sample.grade", id: "low", label: "Low", fields: ["grade"] },
+    { vocabulary: "sample.material", id: "clay", label: "Clay", aliases: [], fields: ["material", "alt_material"] },
+    { vocabulary: "sample.material", id: "glass", label: "Glass", aliases: [], fields: ["material", "alt_material"] },
+    { vocabulary: "sample.grade", id: "low", label: "Low", aliases: [], fields: ["grade"] },
   ]),
 ]);
 const [clay, glass, low] = categoriesFor(catalog, "sample");
 
 const paperIndex = (over: Partial<PaperIndex> = {}): PaperIndex => ({
   paper_id: "p1",
-  title: "P1",
   row_count: 10,
   categories: { sample: { [clay.key]: 4 } },
   ...over,
@@ -48,13 +48,14 @@ describe("catalogOf", () => {
     expect(clay).toEqual({
       key: "sample.material%2Fclay",
       label: "Clay",
+      aliases: [],
       fields: ["material", "alt_material"],
       id: "clay",
     });
   });
 
   it("keeps the separators of term keys and of the URL list out of a category key", () => {
-    const [odd] = catalogOf([group("sample", [{ vocabulary: "a|b", id: "c,d", label: "Odd", fields: [] }])])[0].categories;
+    const [odd] = catalogOf([group("sample", [{ vocabulary: "a|b", id: "c,d", label: "Odd", aliases: [], fields: [] }])])[0].categories;
     expect(odd.key).not.toMatch(/[|,]/);
   });
 
@@ -84,6 +85,7 @@ describe("termCount", () => {
     const [term] = termsOf({ sample: [clay.key] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(4);
     expect(termCount(paperIndex({ categories: {} }), term)).toBe(0);
+    expect(termCount(paperIndex({ categories: undefined }), term)).toBe(0);
   });
 
   it("a Paper term matches every finding of its paper and none of another", () => {
@@ -91,6 +93,23 @@ describe("termCount", () => {
     const [other] = termsOf({ Paper: ["p2"] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(10);
     expect(termCount(paperIndex(), other)).toBe(0);
+  });
+});
+
+describe("categoryCountOf", () => {
+  const holding = paperIndex({ paper_id: "p1" });
+  const lacking = paperIndex({ paper_id: "p2", categories: { sample: { [clay.key]: 0 } } });
+  const unread = paperIndex({ paper_id: "p3", categories: undefined });
+
+  it.each([
+    ["held", [holding, lacking], [holding, lacking], { papers: 1, elsewhere: 0 }],
+    ["not counted", [lacking, unread], [lacking, unread], { papers: undefined, elsewhere: 0 }],
+    ["held while another paper is unread", [holding, unread], [holding, unread], { papers: 1, elsewhere: 0 }],
+    ["none", [lacking], [lacking], { papers: 0, elsewhere: 0 }],
+    ["elsewhere under One paper", [holding, lacking], [lacking], { papers: 0, elsewhere: 1 }],
+    ["One paper whose own result is unread", [holding, unread], [unread], { papers: undefined, elsewhere: 1 }],
+  ])("%s", (_, all, scoped, count) => {
+    expect(categoryCountOf(all, scoped, "sample", clay.key)).toEqual(count);
   });
 });
 

@@ -1,39 +1,41 @@
-import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
-import type { Page } from "@playwright/test";
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Locator, Page } from "@playwright/test";
 import { createFake, type Fake } from "../src/features/workbench/fake/fake";
+import { papersOf } from "../src/features/workbench/fake/papers";
+import { FixtureBuilder } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { SPEC, TITLES, studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { SPEC as STUDIES, studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { NO_STUDY } from "../src/features/workbench/studies/model";
+import { COUNT_NAMES as NAMES, COUNT_TITLES as TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
 import { axe, expect, stubApi, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const paper = (id: string, title: string): PaperSigned => ({
-  id,
-  recorded: "2026-01-02T00:00:00Z",
-  content: { topicId: "t1", publicationId: `pub-${id}` },
-  publication: { id: `pub-${id}`, recorded: "2026-01-01T00:00:00Z", identifiers: [], title, journal: "", published: "2021", abstract: "", authors: [] } satisfies Publication,
-});
-
 /** Opens the fake's exploration in Python. */
-async function open(page: Page, fake: Fake) {
+async function open(page: Page, fake: Fake, spec = SPEC) {
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: Object.entries(TITLES).map(([id, title]) => paper(id, title)) }) }),
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }),
   );
   await serveFake(page, fake);
-  await page.goto(`/topics/t1/topic-workbench/${SPEC}?sandbox=python`);
+  await page.goto(`/topics/t1/topic-workbench/${spec}?sandbox=python`);
 }
 
 /** The thread's entries, each block or message one item. */
 const entries = (page: Page) => page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" }).locator(":scope > li");
 
+/** The exploration pooling from stated counts, which Run can run. */
+const counted = () => computedCountsFixture({ mode: "stated" });
+
 /** Opens the fixture's exploration in Python and confirms its studies. */
-async function confirmed(page: Page, fixture = studiesFixture()) {
+async function confirmed(page: Page, fixture = counted()) {
   const fake = createFake({ fixture });
   await open(page, fake);
   const canvas = page.getByRole("region", { name: "Canvas" });
   await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
   return { fake, canvas };
 }
+
+const NO_COUNTS = "Counts are not set, and the run pools from counts. Choose the events and the total under Your data.";
 
 /** Confirms the studies and runs them. */
 async function run(page: Page) {
@@ -73,7 +75,7 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await expect(result.getByText("Result 1 · Random effects (REML) · k = 3 · rev 1 · u1")).toBeVisible();
   await expect(result.getByText("Fewer than five studies were pooled.")).toBeVisible();
   await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
-  await expect(result.getByRole("img", { name: `${TITLES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
+  await expect(result.getByRole("img", { name: `${NAMES.p1}: 1.80 (95% CI 1.10 to 2.90)` })).toBeVisible();
   await expect(result.getByRole("tab")).toHaveText(["Forest", "Heterogeneity", "Leave one out", "Data"]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
@@ -87,10 +89,81 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
 });
 
 test("Run stays unavailable, and says why, while the plan has no steps", async ({ page }) => {
-  const fixture = studiesFixture();
+  const fixture = counted();
   const { canvas } = await confirmed(page, { ...fixture, specs: fixture.specs.map((spec) => ({ ...spec, plan: [] })) });
   await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
   await expect(canvas.getByText("The plan has no steps yet.")).toBeVisible();
+});
+
+test("Run stays unavailable, and asks for studies, while the spec names none", async ({ page }) => {
+  const fixture = counted();
+  const specs = fixture.specs.map((spec) => ({ ...spec, comparability: { ...spec.comparability!, studies: [], exclusions: [] } }));
+  await open(page, createFake({ fixture: { ...fixture, specs }, uncounted: true }));
+  const canvas = page.getByRole("region", { name: "Canvas" });
+  await canvas.getByRole("button", { name: "Confirm these rows as inputs" }).click();
+  await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
+  await expect(canvas.getByText(NO_STUDY)).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test.describe("while counts are not set", () => {
+  /** Opens the studies' exploration, which sets no counts, and confirms its studies. */
+  const withoutCounts = async (page: Page, fixture = studiesFixture()) => {
+    const fake = createFake({ fixture });
+    await open(page, fake, STUDIES);
+    const canvas = page.getByRole("region", { name: "Canvas" });
+    await canvas.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
+    await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeDisabled();
+    await expect(canvas.getByText(NO_COUNTS)).toBeVisible();
+    return { fake, canvas };
+  };
+
+  /** Presses Go to Counts by keyboard, and opens the Counts control it focuses. */
+  const goToCounts = async (page: Page, canvas: Locator) => {
+    await canvas.getByRole("button", { name: "Go to Counts" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(canvas.getByRole("region", { name: "Your data" }).getByRole("button", { name: /Counts Not set/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Events", { exact: true })).toBeVisible();
+  };
+
+  test("Run says why, and Go to Counts takes focus to the Counts control, which Enter opens", async ({ page }) => {
+    const { canvas } = await withoutCounts(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    await goToCounts(page, canvas);
+  });
+
+  test("Go to Counts first shows the plan a finished result folds", async ({ page }) => {
+    const fixture = studiesFixture();
+    const analyses = new FixtureBuilder().spec(STUDIES).analysis("a1", STUDIES, "Complete").build().analyses;
+    const { canvas } = await withoutCounts(page, { ...fixture, analyses });
+    await expect(canvas.getByRole("heading", { name: "Your data" })).toHaveCount(0);
+    await goToCounts(page, canvas);
+  });
+
+  test("Go to Counts leaves the plan to fold once a running result finishes", async ({ page }) => {
+    const fixture = studiesFixture();
+    const analyses = new FixtureBuilder().spec(STUDIES).analysis("a1", STUDIES, "Running").build().analyses;
+    const { fake, canvas } = await withoutCounts(page, { ...fixture, analyses });
+    await goToCounts(page, canvas);
+    fake.finish("Complete");
+    await expect(canvas.getByRole("heading", { name: "Your data" })).toHaveCount(0);
+  });
+});
+
+test.describe("when the server refuses the run", () => {
+  test.use({ tolerated: [`${api}/topic/t1/analysis`] });
+
+  test("Run's notice says the refusal's reason", async ({ page }) => {
+    const { canvas } = await confirmed(page);
+    await page.route(`**${api}/topic/t1/analysis`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "analysis_invalid", error: "the revision's plan has no steps" }) })
+        : route.fallback(),
+    );
+    await canvas.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(canvas.getByText("The run could not start: the revision's plan has no steps.")).toBeVisible();
+  });
 });
 
 test("a failed run says its error on the canvas, and its tab says it failed", async ({ page }) => {

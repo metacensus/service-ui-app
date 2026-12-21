@@ -9,6 +9,7 @@ import {
   nText,
   obtained,
   putBack,
+  remaining,
   reportedOrDerived,
   standing,
   studyRows,
@@ -128,5 +129,22 @@ describe("leaving out and putting back", () => {
     expect(out[1]!.acts[0]).toMatchObject({ producer: { userId: "u1" }, time: "2026-05-01T00:00:00.000Z" });
     expect(leaveOut(out, "p5", "u1")).toHaveLength(2);
     expect(putBack(out, "p5").map((e) => e.paperId)).toEqual(["p3"]);
+  });
+});
+
+describe("the studies that remain", () => {
+  const comparability = spec.comparability!;
+  const papers = (over: Partial<typeof comparability>) => remaining({ ...comparability, ...over }).map((study) => study.paperId);
+
+  it("are those the spec names, without one left out or dropped for an overlap", () => {
+    expect(papers({})).toEqual(["p1", "p2", "p5"]);
+    expect(papers({ exclusions: [] })).toEqual(["p1", "p2", "p5"]);
+    expect(papers({ overlaps: [] })).toEqual(["p1", "p2", "p5"]);
+    expect(papers({ exclusions: [], overlaps: [] })).toEqual(["p1", "p2", "p3", "p5"]);
+  });
+
+  it("are none when the spec names none, or leaves every one out", () => {
+    expect(papers({ studies: [] })).toEqual([]);
+    expect(papers({ exclusions: comparability.studies.map(({ paperId }) => ({ paperId, why: "", acts: [] })) })).toEqual([]);
   });
 });

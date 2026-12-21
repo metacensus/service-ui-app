@@ -96,18 +96,11 @@ const signed = {
       propId: "p",
       content: { topicId: "t", propId: "p", userId: "u", position: Vote_Position.For, explanation: "", citations: [] },
     }),
-  createPaper: () => apiClient.createPaper({ topicId: "t", content: { topicId: "t", publicationId: "pub" } }),
   createProtocolRegistration: () =>
     apiClient.createProtocolRegistration({
       topicId: "t",
       protocolId: "p",
       content: { topicId: "t", protocolId: "p", protocolSha256: "sha256:00" },
-    }),
-  createPublicationFile: () =>
-    apiClient.createPublicationFile({
-      publicationVersionId: "v",
-      content: { publicationVersionId: "v", sha256: "00" },
-      bytes: new Uint8Array([1, 2, 3]),
     }),
 };
 
@@ -122,6 +115,9 @@ const unsigned = {
 /** The UnsignedClient's reads, and the device-link calls: none signs, since the link's proofs are the possession and CreateKey's own. */
 const unsignedCalls = {
   listResults: () => apiClient.unsigned.listResults({ topicId: "t", runId: "r" }),
+  listPapers: () => apiClient.unsigned.listPapers({ topicId: "t" }),
+  getPaper: () => apiClient.unsigned.getPaper({ topicId: "t", paperId: "p" }),
+  listPublicationFiles: () => apiClient.unsigned.listPublicationFiles({ publicationId: "pub" }),
   createDeviceLink: () => apiClient.unsigned.createDeviceLink({ publicKey: "k", credentialId: "c", deviceLabel: "l" }),
   getDeviceLink: () => apiClient.unsigned.getDeviceLink({ deviceLinkId: "link:1" }),
   lookupDeviceLink: () => apiClient.unsigned.lookupDeviceLink({ code: "BCDFGHJK" }),
@@ -131,6 +127,9 @@ const unsignedCalls = {
 
 /** The UnsignedClient's records a member writes. */
 const unsignedRecords = {
+  createPaper: () => apiClient.unsigned.createPaper({ topicId: "t", publicationId: "pub" }),
+  createPublicationFile: () =>
+    apiClient.unsigned.createPublicationFile({ publicationVersionId: "v", bytes: new Uint8Array([1, 2, 3]) }),
   createProtocol: () => apiClient.unsigned.createProtocol({ topicId: "t", sections: newProtocol("t").sections }),
   updateProtocol: () =>
     apiClient.unsigned.updateProtocol({ topicId: "t", protocolId: "p", sections: newProtocol("t").sections }),
@@ -138,10 +137,6 @@ const unsignedRecords = {
 
 const reads = {
   healthcheck: () => apiClient.healthcheck({}),
-  listPapers: () => apiClient.listPapers({ topicId: "t" }),
-  listPapersSigned: () => apiClient.listPapersSigned({ topicId: "t" }),
-  getPaper: () => apiClient.getPaper({ topicId: "t", paperId: "p" }),
-  getPaperSigned: () => apiClient.getPaperSigned({ topicId: "t", paperId: "p" }),
   listProps: () => apiClient.listProps({ topicId: "t" }),
   listPropsSigned: () => apiClient.listPropsSigned({ topicId: "t" }),
   getProp: () => apiClient.getProp({ topicId: "t", propId: "p" }),
@@ -150,8 +145,6 @@ const reads = {
   listVotesSigned: () => apiClient.listVotesSigned({ topicId: "t", propId: "p" }),
   listTopicVotes: () => apiClient.listTopicVotes({ topicId: "t" }),
   listTopicVotesSigned: () => apiClient.listTopicVotesSigned({ topicId: "t" }),
-  listPublicationFiles: () => apiClient.listPublicationFiles({ publicationId: "pub" }),
-  listPublicationFilesSigned: () => apiClient.listPublicationFilesSigned({ publicationId: "pub" }),
   getPublicationFile: () => apiClient.getPublicationFile({ publicationId: "pub", publicationFileId: "f" }),
   listTopics: () => apiClient.listTopics({}),
   listTopicsSigned: () => apiClient.listTopicsSigned({}),

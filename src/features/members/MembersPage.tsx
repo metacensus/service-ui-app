@@ -1,3 +1,5 @@
+import { RecordMark } from "@/features/protection";
+import { taggedName } from "@/lib/accountTag";
 import { formatDate } from "@/lib/date";
 import { useTopicVotes } from "@/hooks/useProps";
 import { Vote_Position } from "@metacensus/library-api";
@@ -12,7 +14,8 @@ import { memberName, type Contributor, type TopicMember } from "./queries";
 const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
 const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
-  { key: "name", header: "Name", value: memberName, sortable: true },
+  // Sorted and searched by the self-chosen name, shown with its tag.
+  { key: "name", header: "Name", value: (person) => person.user?.name || person.id, render: memberName, sortable: true },
   {
     key: "member",
     header: "Member",
@@ -66,18 +69,29 @@ function Admissions({ topicId }: { topicId: string }) {
   const isMember = standing === "member";
 
   const names = new Map((users.data ?? []).map((user) => [user.id, user.name]));
-  const nameOf = (userId: string | undefined) => (userId ? names.get(userId) || userId : "");
-  const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.propId === admission.id);
-  const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.userId === self);
+  const nameOf = (userId: string | undefined) => (userId ? taggedName(names.get(userId) ?? "", userId) : "");
+  const votesOf = (admission: Admission) => (votes.data ?? []).filter((vote) => vote.content?.propId === admission.id);
+  const mineOf = (admission: Admission) => votesOf(admission).find((vote) => vote.content?.userId === self);
   const tally = (admission: Admission, position: Vote_Position) =>
-    votesOf(admission).filter((vote) => vote.position === position).length;
+    votesOf(admission).filter((vote) => vote.content?.position === position).length;
   const candidates =
     users.data && members && pending ? admissionCandidates(users.data, members, pending) : undefined;
 
   const columns: DataTableColumn<Admission>[] = [
-    { key: "name", header: "Person", value: (a) => nameOf(a.target.userId), sortable: true },
-    { key: "reason", header: "Why", value: (a) => a.description },
-    { key: "author", header: "Proposed by", value: (a) => nameOf(a.authorId), sortable: true },
+    { key: "name", header: "Person", value: (a) => nameOf(a.content.target.userId), sortable: true },
+    { key: "reason", header: "Why", value: (a) => a.content.description },
+    {
+      key: "author",
+      header: "Proposed by",
+      value: (a) => nameOf(a.authorId),
+      render: (a) => (
+        <>
+          {nameOf(a.authorId)}
+          <RecordMark record={a} contentType="metacensus.v1.Prop" signerId={a.authorId} signer={nameOf(a.authorId)} />
+        </>
+      ),
+      sortable: true,
+    },
     {
       key: "proposed",
       header: "Proposed",
@@ -101,10 +115,10 @@ function Admissions({ topicId }: { topicId: string }) {
           {
             key: "vote",
             header: "Your vote",
-            value: (a: Admission) => positionLabel(mineOf(a)?.position) ?? "",
+            value: (a: Admission) => positionLabel(mineOf(a)?.content?.position) ?? "",
             render: (a: Admission) => (
               <Button variant="text" onClick={() => setVoting(a)}>
-                {positionLabel(mineOf(a)?.position) ?? "Vote"}
+                {positionLabel(mineOf(a)?.content?.position) ?? "Vote"}
               </Button>
             ),
           },
@@ -152,7 +166,7 @@ function Admissions({ topicId }: { topicId: string }) {
           onClose={() => setVoting(undefined)}
           topicId={topicId}
           admission={voting}
-          name={nameOf(voting.target.userId)}
+          name={nameOf(voting.content.target.userId)}
           self={self}
           mine={mineOf(voting)}
         />

@@ -1,30 +1,30 @@
-// One paper's study tree (By variant / By outcome), shown inline under its row;
+// One paper's study tree (in either order of variant and outcome), shown inline under its row;
 // a selected value or finding opens beside it.
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { Result } from "@metacensus/library-api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Combobox, Field, Label, LoadingState, Select, SplitView } from "@metacensus/library-ui";
+import { LoadingState, SplitView } from "@metacensus/library-ui";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
-import { judgmentsQuery, resultQuery, resultsQuery } from "@/features/extraction";
+import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
+import { useTopicPapers } from "@/features/papers";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
-  DATA_WORKSPACE_STATUS_FILTERS,
   buildDataWorkspaceFieldOptionGroups,
-  type DataWorkspaceFieldOption,
   type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
-  buildPaperTree,
   matchedRowIndexes,
   treeLeaves,
   type TreeNode,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { buildFindingsTree, readerOf } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { orderByHighlight } from "@/features/reviewer-workspace/model/drilldown/highlightOrder";
 import {
   hiddenResultFields,
@@ -45,6 +45,7 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import CleanEvidence from "./drilldown/CleanEvidence";
 import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/CleanTree";
+import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
 import useNarrow from "./drilldown/useNarrow";
@@ -68,6 +69,7 @@ const hasHighlight = (row: Row) =>
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
   const { runId } = useRunSnapshot(topicId);
+  const { name } = useTopicPapers(topicId);
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   // A cell is in the state of the latest judgment on the items covering it; open until both are read.
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
@@ -96,15 +98,23 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const [selectedNode, setSelectedNode] = useState<string | null>(() =>
     selection?.kind === "row" ? findingKey(selection.rowIndex) : null
   );
-  const select = (next: Selection | null, node: string | null = null) => {
+  const select = useCallback((next: Selection | null, node: string | null = null) => {
     setSelection(next);
     setSelectedNode(node);
-  };
+  }, []);
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
 
   const resultsListQuery = useQuery({ ...resultsQuery(topicId, runId ?? ""), enabled: Boolean(runId) });
-  const resultId = resultsListQuery.data?.find((result) => result.paperId === paperId)?.id;
-  const rowsQuery = useQuery({ ...resultQuery(topicId, runId ?? "", resultId ?? ""), enabled: Boolean(resultId), select: rowsOf });
+  const summary = resultsListQuery.data?.find((result) => result.paperId === paperId);
+  const resultId = summary?.id;
+  // The run's frames say which fields the paper prints, so which of a value's rules confirm it.
+  const run = useQuery({ ...runsQuery(topicId), select: (runs) => runs.find((r) => r.id === runId) }).data;
+  const rowsQuery = useQuery({
+    ...resultQuery(topicId, runId ?? "", resultId ?? ""),
+    enabled: Boolean(resultId) && run !== undefined,
+    select: useCallback((result: Result) => (run ? rowsOf(result, run) : []), [run]),
+  });
+  const reader = run && summary ? readerOf(run, summary.schemaVersion) : "schema";
   // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
   const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
   const rows = useMemo(
@@ -143,9 +153,9 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const tree = useMemo(
     () =>
       rows.length > 0
-        ? orderByHighlight(buildPaperTree(labels, rows, treeOrder))
+        ? orderByHighlight(buildFindingsTree(labels, rows, treeOrder, reader))
         : null,
-    [labels, rows, treeOrder]
+    [labels, rows, treeOrder, reader]
   );
 
   const matchedIndexes = useMemo(
@@ -159,7 +169,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   // Auto-expansion only reacts to a changed scope (order / filters),
   // never to a re-render, so manual expand/collapse is not fought over.
-  // Switching By variant / By outcome is not a new scope unless a search is
+  // Switching the order is not a new scope unless a search is
   // active: the open levels carry over instead.
   const rowFilterKey = rowFilter ? "sel" : "";
   const autoKey = `${paperId}|study|${query.trim()}|${fieldFilter}|${statusFilter}|${rowFilterKey}|${filtersActive ? treeOrder : ""}`;
@@ -291,7 +301,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selectedKey={selectedKeyText}
         onSelect={(next) => select(next)}
       />
-      {(resultsListQuery.isError || rowsQuery.isError) && (
+      {((resultsListQuery.isError && !resultsListQuery.data) || (rowsQuery.isError && !rowsQuery.data)) && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load rows for the selected paper.
         </div>
@@ -299,6 +309,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
       {tree && (
         <CleanTree
           paper={paper}
+          paperName={name(paper.paper_id)}
           tree={tree}
           expanded={expanded}
           onExpandedChange={setExpanded}
@@ -336,16 +347,19 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
             onSelect={(next) => select(next, selectedNode)}
             groupVaryingCount={findingGroup?.projection?.varyingCount ?? 0}
             labels={labels}
+            reader={reader}
             compact
             hiddenFields={hiddenFieldsOf(finding.row_index)}
           />
         </div>
       )}
       <CleanEvidence
+        key={selectedKeyText}
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
         labels={labels}
+        reader={reader}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={() => select(null)}
@@ -366,18 +380,21 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <CleanControls
           query={query}
           onQueryChange={setQuery}
+          filters={
+            <PaperFilters
+              fieldGroups={fieldGroups}
+              fieldFilter={fieldFilter}
+              statusFilter={statusFilter}
+              onFieldFilterChange={setFieldFilter}
+              onStatusFilterChange={setStatusFilter}
+            />
+          }
+          orders={reader === "fieldMap"}
           order={treeOrder}
           onOrderChange={setTreeOrder}
         />
       </div>
       {(resultsListQuery.isLoading || rowsQuery.isLoading) && <LoadingState label="Loading findings" className="mt-6" />}
-      <PaperTreeMoreFilters
-        fieldGroups={fieldGroups}
-        fieldFilter={fieldFilter}
-        statusFilter={statusFilter}
-        onFieldFilterChange={setFieldFilter}
-        onStatusFilterChange={setStatusFilter}
-      />
       {sideBySide && aside ? (
         <div className="mt-3 h-[calc(100vh-4rem)]">
           <SplitView
@@ -400,59 +417,5 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </>
       )}
     </div>
-  );
-}
-
-function PaperTreeMoreFilters({
-  fieldGroups,
-  fieldFilter,
-  statusFilter,
-  onFieldFilterChange,
-  onStatusFilterChange,
-}: {
-  fieldGroups: DataWorkspaceFieldOptionGroup[];
-  fieldFilter: string;
-  statusFilter: DataWorkspaceStatusFilter;
-  onFieldFilterChange: (field: string) => void;
-  onStatusFilterChange: (status: DataWorkspaceStatusFilter) => void;
-}) {
-  return (
-    <details className="mt-3 border-t pt-3">
-      <summary className="cursor-pointer text-sm font-bold text-foreground">
-        More filters
-        {(fieldFilter !== "all" || statusFilter !== "all") && (
-          <span className="ml-2 text-xs font-normal text-mc-ink-accent">
-            Filters applied
-          </span>
-        )}
-      </summary>
-      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:max-w-2xl">
-        <Field>
-          <Label>Field</Label>
-          <Combobox<DataWorkspaceFieldOption>
-            sections={fieldGroups.map((group) => ({ title: group.label, items: group.options }))}
-            itemKey={(option) => option.value}
-            itemLabel={(option) => option.label}
-            value={fieldFilter === "all" ? null : fieldFilter}
-            onChange={(value) => onFieldFilterChange(value ?? "all")}
-            placeholder="All populated fields"
-            openOn="focus"
-          />
-        </Field>
-        <Field>
-          <Label>Review status</Label>
-          <Select
-            value={statusFilter}
-            onChange={(event) => onStatusFilterChange(event.target.value as DataWorkspaceStatusFilter)}
-          >
-            {DATA_WORKSPACE_STATUS_FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {status === "all" ? "All statuses" : `${status.charAt(0).toUpperCase()}${status.slice(1)}`}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-    </details>
   );
 }

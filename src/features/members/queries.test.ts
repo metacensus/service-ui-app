@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ getUser: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import type { PropRecord, VoteRecord } from "@metacensus/library-api";
+import type { PropSigned, VoteSigned } from "@metacensus/library-api";
 import { contributors, joinMembers, memberName, userQuery } from "./queries";
 
 const ada = { id: "u1", name: "Ada", email: "ada@example.org", country: "GB" };
@@ -15,15 +15,15 @@ describe("joinMembers", () => {
       [{ id: "u1" }, { id: "u2" }],
       [{ data: ada }, { data: { ...ada, id: "u2", name: "Bo" } }]
     );
-    expect(joined.map(memberName)).toEqual(["Ada", "Bo"]);
+    expect(joined.map(memberName)).toEqual(["u1 · \u2068Ada\u2069", "u2 · \u2068Bo\u2069"]);
   });
 
-  it("keeps a member whose user has not loaded, named by its id", () => {
+  it("keeps a member whose user has not loaded, named by its tag", () => {
     const joined = joinMembers([{ id: "u1" }, { id: "u2" }], [{ data: ada }, {}]);
-    expect(joined.map(memberName)).toEqual(["Ada", "u2"]);
+    expect(joined.map(memberName)).toEqual(["u1 · \u2068Ada\u2069", "u2"]);
   });
 
-  it("names a member whose user has no name by its id", () => {
+  it("names a member whose user has no name by its tag", () => {
     const joined = joinMembers([{ id: "u1" }], [{ data: { ...ada, name: "" } }]);
     expect(joined.map(memberName)).toEqual(["u1"]);
   });
@@ -35,8 +35,8 @@ describe("joinMembers", () => {
 });
 
 describe("contributors", () => {
-  const prop = (authorId: string) => ({ id: `p-${authorId}`, authorId }) as PropRecord;
-  const vote = (userId: string) => ({ propId: "p1", userId }) as VoteRecord;
+  const prop = (authorId: string): PropSigned => ({ id: `p-${authorId}`, authorId });
+  const vote = (userId: string) => ({ content: { propId: "p1", userId } }) as VoteSigned;
 
   it("lists the members, then each other author of a prop or a vote once, marking who is a member", () => {
     const people = contributors(

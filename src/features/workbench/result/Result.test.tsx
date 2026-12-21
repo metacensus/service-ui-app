@@ -1,10 +1,19 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
+import { describe, expect, it, vi } from "vitest";
+import { AnalysisNotPoolable_Reason, type AnalysisStudyEstimate } from "@metacensus/library-api";
+import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { countedTo } from "./Headline";
 import { forestScale, ForestPlot } from "./ForestPlot";
 import { planLines } from "./PlanFold";
-import { ResultView, type ResultViewProps } from "./Result";
+import { usersQuery } from "@/features/members/queries";
+import type { SectionProps } from "../shell/section";
+import { shelfOf } from "../shelf/fixtures";
+import Result, { ResultView, type ResultViewProps } from "./Result";
+
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),
+);
 
 const fixture = new FixtureBuilder()
   .spec("s", { revision: 2 })
@@ -15,14 +24,17 @@ const fixture = new FixtureBuilder()
   .analysis("a5", "s", "TwoEstimates")
   .analysis("a6", "s", "SetAside")
   .analysis("a7", "s", "LeftOutOfOne")
+  .analysis("a8", "s", "LeftOutTwice")
   .build();
-const [complete, failed, running, notPoolable, two, aside, leftOut] = fixture.analyses;
+const [complete, failed, running, notPoolable, two, aside, leftOut, leftTwice] = fixture.analyses;
 const revision = fixture.specs.at(-1)!;
 
 const markup = (over: Partial<ResultViewProps>) =>
   renderToStaticMarkup(
-    <ResultView analysis={complete} number={2} revision={revision} member="Ada" name={(id) => `Paper ${id}`} {...over} />,
+    <ResultView analysis={complete} number={2} revision={revision} member="Ada" topicId="t1" name={(id) => `Paper ${id}`} {...over} />,
   );
+
+const count = (html: string, text: string) => html.split(text).length - 1;
 
 describe("the result", () => {
   it("names itself, its model, k, revision and member, with its gates, and heads with the pooled estimate", () => {
@@ -93,20 +105,68 @@ describe("the result", () => {
     expect(html).not.toContain("Not poolable");
   });
 
-  it("names only the estimate that left a study out, never one that pooled it", () => {
-    const html = markup({ analysis: leftOut, revision: { ...revision, plan: LEFT_OUT_PLAN }, name: (id) => `Paper ${id}` });
-    expect(html).toContain(`Left out of Fixed effect · step s4: Paper ${LEFT_OUT_PAPER}.`);
+  it("names only the estimate that left a study out, never one that pooled it, and gives its reason once, on its line", () => {
+    const html = markup({ analysis: leftOut, revision: { ...revision, plan: LEFT_OUT_PLAN } });
+    expect(html).toContain(`Left out of Fixed effect · step s5: Paper ${LEFT_OUT_PAPER}. The agent declined to pool.`);
     expect(html).not.toContain("Left out of Random effects");
+    expect(count(html, "The agent declined to pool.")).toBe(1);
   });
 
-  it("claims no study left out where the finding names none or every estimate pooled it, and still gives its reasons", () => {
+  it("gives a study set aside twice each reason only beside its own estimate", () => {
+    const html = markup({ analysis: leftTwice, revision: { ...revision, plan: LEFT_OUT_TWICE_PLAN } });
+    expect(html).toContain(`<p>Left out of Random effects (REML) · step s2: Paper ${LEFT_OUT_PAPER}. Adjusted and unadjusted ratios are mixed.</p>`);
+    expect(html).toContain(`<p>Left out of Fixed effect · step s6: Paper ${LEFT_OUT_PAPER}. The agent declined to pool.</p>`);
+    expect([count(html, "Adjusted and unadjusted"), count(html, "The agent declined")]).toEqual([1, 1]);
+  });
+
+  it("prints beneath the lines only the finding's reasons no line shows", () => {
+    const named = leftOut!.findings.at(-1)!.notPoolable!;
+    const elsewhere = { ...named.studies[0]!, paperId: "paper-9", rowId: "paper-9-0" };
+    const finding = { ...named, studies: [...named.studies, elsewhere], reasons: [AnalysisNotPoolable_Reason.Declined, AnalysisNotPoolable_Reason.MixedAdjustment] };
+    const analysis = { ...leftOut!, findings: [...leftOut!.findings.slice(0, -1), { ...leftOut!.findings.at(-1)!, notPoolable: finding }] };
+    const html = markup({ analysis, revision: { ...revision, plan: LEFT_OUT_PLAN } });
+    expect(html).toContain("<p>Left out of Random effects (REML) · step s1: Paper paper-9.</p>");
+    expect(html).toContain(`<p>Left out of Fixed effect · step s5: Paper ${LEFT_OUT_PAPER}. The agent declined to pool.</p>`);
+    expect(html).toContain("<p>Left out of Fixed effect · step s5: Paper paper-9.</p>");
+    expect(html).toContain("<p>Adjusted and unadjusted ratios are mixed.</p>");
+    expect(count(html, "The agent declined to pool.")).toBe(1);
+  });
+
+  it("claims no study left out where the finding names none, still gives its reasons, and names a study every estimate pooled as set aside", () => {
     const named = aside!.findings.at(-1)!;
-    const without = { ...aside!, findings: [...aside!.findings.slice(0, -1), { ...named, notPoolable: { ...named.notPoolable!, studies: [] } }] };
-    const html = markup({ analysis: without });
+    const naming = (studies: AnalysisStudyEstimate[]) => ({
+      ...aside!,
+      findings: [...aside!.findings.slice(0, -1), { ...named, notPoolable: { ...named.notPoolable!, studies } }],
+    });
+    const html = markup({ analysis: naming([]) });
     expect(html).toContain("Set aside");
     expect(html).toContain("Adjusted and unadjusted ratios are mixed.");
     expect(html).not.toContain("Left out of");
+    const pooled = markup({ analysis: naming([{ ...named.notPoolable!.studies[0]!, paperId: "paper-1" }]) });
+    expect(pooled).toContain("Set aside, though every estimate pooled it: Paper paper-1.");
+    expect(pooled).not.toContain("Left out of");
     expect(markup({ analysis: aside, name: (id) => id, revision: { ...revision, plan: [] } })).toContain(`Left out of step s1: ${SET_ASIDE_PAPER}.`);
+  });
+
+  it("heads the summary of a result of several estimates with the estimate it is about, and an ordinary one's with nothing", () => {
+    expect(markup({ analysis: two, revision: { ...revision, plan: TWO_ESTIMATES_PLAN } })).toContain('<p class="font-medium">About Random effects (REML) · step s1</p>');
+    expect(markup({})).not.toContain("About ");
+  });
+
+  it("names the estimate each caution of a result of several is about, and leaves an ordinary result's unnamed", () => {
+    const html = markup({ analysis: two, revision: { ...revision, plan: TWO_ESTIMATES_PLAN } });
+    expect(html.match(/<li>[^<]*<\/li>/g)).toEqual([
+      "<li>Random effects (REML) · step s1: Fewer than five studies were pooled.</li>",
+      "<li>Random effects (REML) · step s1: Too few studies to measure how much they disagree.</li>",
+      "<li>Fixed effect · step s3: Fewer than five studies were pooled.</li>",
+      "<li>Fixed effect · step s3: Too few studies to measure how much they disagree.</li>",
+    ]);
+    expect(markup({})).toContain("<li>Fewer than five studies were pooled.</li>");
+  });
+
+  it("says the plan could not be read when its read fails, and not while it loads", () => {
+    expect(markup({ revision: undefined, planUnread: true })).toContain("The plan could not be read, so the model and the heterogeneity are not shown.");
+    expect(markup({ revision: undefined })).not.toContain("could not be read");
   });
 
   it("draws an ordinary result with no step caption and no set-aside notice", () => {
@@ -157,5 +217,29 @@ describe("the folded plan", () => {
       data: "outcome toxicity · exposure variant · comparator wild type · Odds ratio",
       model: "pool(method=random_effects, tau_squared=reml)",
     });
+  });
+});
+
+const users = (...rows: [string, string][]) => rows.map(([id, name]) => ({ id, name, email: "", country: "" }));
+const client = (seed?: ReturnType<typeof users>) => {
+  const queries = new QueryClient();
+  if (seed) queries.setQueryData(usersQuery().queryKey, seed);
+  return queries;
+};
+
+const result = (queries: QueryClient) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queries}>
+      <Result topicId="t1" view={{} as SectionProps["view"]} spec={{} as SectionProps["spec"]} chat={{ fill: () => undefined, explain: () => undefined }} shelf={{ ...shelfOf([complete!]), selected: complete }} />
+    </QueryClientProvider>,
+  );
+
+describe("the result's member", () => {
+  it("is the member's tagged name", () => {
+    expect(result(client(users(["u7", "Ada"])))).toContain("u7 · \u2068Ada\u2069");
+  });
+
+  it("reads Loading… while the users load", () => {
+    expect(result(client())).toContain("Loading…");
   });
 });

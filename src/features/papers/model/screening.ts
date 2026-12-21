@@ -1,16 +1,17 @@
-import { ApiError, type PropRecord, Prop_Type, Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { ApiError, type PropSigned, Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import type { Prop } from "../../../../types/Prop";
 
 /** The screening props, in the order a paper passes them. */
 export const SCREENINGS = [
   {
     type: Prop_Type.PaperScreen,
     label: "Title and abstract",
-    motion: (title: string) => `"${title}" meets the topic's criteria on its title and abstract.`,
+    motion: (name: string) => `${name} meets the topic's criteria on its title and abstract.`,
   },
   {
     type: Prop_Type.PaperEligible,
     label: "Full text",
-    motion: (title: string) => `"${title}" meets the topic's eligibility criteria on its full text.`,
+    motion: (name: string) => `${name} meets the topic's eligibility criteria on its full text.`,
   },
 ] as const;
 
@@ -19,10 +20,10 @@ export type ScreeningType = (typeof SCREENINGS)[number]["type"];
 export const screeningOf = (type: Prop_Type) => SCREENINGS.find((screening) => screening.type === type);
 
 /** A paper's latest screening prop, by when it was recorded, the later listed of a tie, or none. */
-export const latestScreening = (props: readonly PropRecord[]): PropRecord | undefined =>
+export const latestScreening = (props: readonly PropSigned[]): Prop | undefined =>
   props
-    .filter((prop) => screeningOf(prop.type))
-    .reduce<PropRecord | undefined>(
+    .filter((prop): prop is Prop => !!prop.content && !!screeningOf(prop.content.type))
+    .reduce<Prop | undefined>(
       (latest, prop) => (!latest || (prop.recorded ?? "") >= (latest.recorded ?? "") ? prop : latest),
       undefined
     );
@@ -30,7 +31,7 @@ export const latestScreening = (props: readonly PropRecord[]): PropRecord | unde
 const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
   screening ? `${screening.label} proposed` : "No screening proposed";
 
-export const proposalLine = (prop: PropRecord | undefined): string => lineOf(prop && screeningOf(prop.type));
+export const proposalLine = (prop: Prop | undefined): string => lineOf(prop && screeningOf(prop.content.type));
 
 export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
 
@@ -39,20 +40,20 @@ export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
  * unchecked, so a reader looks a paper up by its own id, and a subject naming
  * any other paper reaches nothing.
  */
-export const byPaper = (props: readonly PropRecord[]): Map<string, PropRecord[]> => {
-  const papers = new Map<string, PropRecord[]>();
+export const byPaper = (props: readonly PropSigned[]): Map<string, PropSigned[]> => {
+  const papers = new Map<string, PropSigned[]>();
   for (const prop of props) {
-    const paperId = prop.subject?.paperId;
+    const paperId = prop.content?.subject?.paperId;
     if (paperId) papers.set(paperId, [...(papers.get(paperId) ?? []), prop]);
   }
   return papers;
 };
 
 /** A prop's votes, each position taken counted: "2 for · 1 abstain", or "no votes". */
-export const tallyLine = (votes: readonly VoteRecord[], propId: string): string => {
-  const of = votes.filter((vote) => vote.propId === propId);
+export const tallyLine = (votes: readonly VoteSigned[], propId: string): string => {
+  const of = votes.filter((vote) => vote.content?.propId === propId);
   const taken = [Vote_Position.For, Vote_Position.Against, Vote_Position.Abstain].flatMap((position) => {
-    const count = of.filter((vote) => vote.position === position).length;
+    const count = of.filter((vote) => vote.content?.position === position).length;
     return count ? [`${count} ${position.toLowerCase()}`] : [];
   });
   return taken.length ? taken.join(" · ") : "no votes";

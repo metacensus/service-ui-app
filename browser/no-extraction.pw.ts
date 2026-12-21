@@ -10,7 +10,7 @@ const pages = [
   ["Data, table", "/topics/t1/topic-review/data?mode=table"],
   ["Review", "/topics/t1/topic-review"],
   ["a review unit", "/topics/t1/topic-review/units/u1"],
-  ["the results index", "/topics/t1/topic-extraction"],
+  ["the results index", "/topics/t1/topic-review/results"],
 ] as const;
 
 for (const [name, path] of pages) {
@@ -27,7 +27,7 @@ for (const [name, path] of pages) {
 }
 
 test("the results index marks its Results tab current", async ({ page }) => {
-  await page.goto("/topics/t1/topic-extraction");
+  await page.goto("/topics/t1/topic-review/results");
   await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
@@ -45,7 +45,7 @@ test("a topic with no runs says it has no extraction on the results index", asyn
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }),
   );
-  await page.goto("/topics/t1/topic-extraction");
+  await page.goto("/topics/t1/topic-review/results");
   await expect(page.getByText("No extraction yet")).toBeVisible();
   await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
 });

@@ -1,11 +1,7 @@
 import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/library-api";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "@/lib/date";
 import { apiClient } from "@/lib/apiClient";
-import { PasskeyError } from "@/lib/passkey";
-import { markSigned, nextWrite, setSigningPhase, useSigningPhase } from "@/lib/signingActivity";
 import { type HitRow, hitKey, hitsQuery, hitsSummary, importHit, importRun } from "./hits";
 
 const publication = (id: string): Publication => ({
@@ -30,7 +26,7 @@ const writes = (
   paper: () => Promise<unknown> = () => Promise.resolve({}),
   resolve: () => Promise<Publication> = () => Promise.resolve(publication("pub-new")),
 ) => ({
-  unsigned: { createPublication: vi.fn(resolve) },
+  createPublication: vi.fn(resolve),
   createPaper: vi.fn(paper),
 });
 
@@ -39,10 +35,10 @@ describe("importHit", () => {
     const client = writes();
 
     expect(await importHit("t1", hit("pub-1"), client as never)).toBe("added");
-    expect(client.unsigned.createPublication).not.toHaveBeenCalled();
+    expect(client.createPublication).not.toHaveBeenCalled();
     expect(client.createPaper).toHaveBeenCalledWith({
       topicId: "t1",
-      content: { topicId: "t1", publicationId: "pub-1" },
+      publicationId: "pub-1",
     });
   });
 
@@ -50,12 +46,12 @@ describe("importHit", () => {
     const client = writes();
 
     expect(await importHit("t1", hit(""), client as never)).toBe("added");
-    expect(client.unsigned.createPublication).toHaveBeenCalledWith({
+    expect(client.createPublication).toHaveBeenCalledWith({
       identifier: { scheme: Identifier_Scheme.Pmid, value: "12345678" },
     });
     expect(client.createPaper).toHaveBeenCalledWith({
       topicId: "t1",
-      content: { topicId: "t1", publicationId: "pub-new" },
+      publicationId: "pub-new",
     });
   });
 
@@ -132,8 +128,6 @@ describe("importRun", () => {
     return writes(async () => {
       const outcome = outcomes[next++];
       if (outcome === "already") throw new ApiError("POST", "/paper", 409, "");
-      // The device signed the paper; what the topic answers comes after.
-      markSigned();
       if (outcome instanceof Error) throw outcome;
       return {};
     });
@@ -154,43 +148,29 @@ describe("importRun", () => {
       "t1",
       hits,
       () => {},
-      taken([new ApiError("POST", "/paper", 500, "first"), "added", new PasskeyError("failed")]) as never
+      taken([new ApiError("POST", "/paper", 500, "first"), "added", new ApiError("POST", "/paper", 503, "")]) as never
     );
 
     expect(progress).toMatchObject({ done: 3, added: 1, failed: 2 });
-    expect(progress.error).toBe("Your signature was made, but the paper was not saved. Check your details and try again.");
+    expect(progress.error).toBe("The paper was not saved. Check your details and try again.");
     expect(left).toEqual([hitKey(hits[0]), hitKey(hits[2])]);
-  });
-
-  it("ends the run at a dismissed prompt, saying how many were added and leaving that paper and the rest", async () => {
-    const { progress, left } = await importRun(
-      "t1",
-      hits,
-      () => {},
-      taken(["added", new PasskeyError("cancelled"), "added"]) as never
-    );
-
-    expect(progress).toMatchObject({ done: 1, of: 3, added: 1, failed: 0 });
-    expect(progress.choice).toBeInstanceOf(PasskeyError);
-    expect(left).toEqual([hitKey(hits[1]), hitKey(hits[2])]);
   });
 });
 
 describe("importRun's failure words", () => {
   const hit1 = hit("pub-1");
 
-  it("says a signature was made when the topic refused the paper after it", async () => {
+  it("says the topic refused the paper", async () => {
     const client = writes(async () => {
-      markSigned();
       throw new ApiError("POST", "/paper", 500, "");
     });
 
     const { progress } = await importRun("t1", [hit1], () => {}, client as never);
 
-    expect(progress.error).toBe("Your signature was made, but the paper was not saved. Check your details and try again.");
+    expect(progress.error).toBe("The paper was not saved. Check your details and try again.");
   });
 
-  it("says no signature was made when the paper failed before the device was asked, like a publication that does not resolve", async () => {
+  it("says why the publication did not resolve, and adds no paper", async () => {
     const client = writes(
       async () => ({}),
       () => Promise.reject(new ApiError("POST", "/publication", 404, ""))
@@ -200,21 +180,5 @@ describe("importRun's failure words", () => {
 
     expect(client.createPaper).not.toHaveBeenCalled();
     expect(progress.error).toBe("The paper was not saved. No paper with that identifier.");
-  });
-
-  it("goes back to waiting for each paper's prompt, and not signed, as the one before left it", async () => {
-    const phases: string[] = [];
-    const phase = () =>
-      renderToStaticMarkup(createElement(() => createElement("i", null, useSigningPhase()))).replace(/<\/?i>/g, "");
-    const client = writes(async () => {
-      phases.push(phase());
-      markSigned();
-      setSigningPhase("signed");
-      return {};
-    });
-
-    await importRun("t1", [1, 2, 3].map((n) => ({ ...hit1, publication: { ...hit1.publication, identifiers: [{ scheme: Identifier_Scheme.Pmid, value: String(n) }] } })), () => {}, client as never);
-
-    expect(phases).toEqual(["idle", "idle", "idle"]);
   });
 });

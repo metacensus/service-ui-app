@@ -25,11 +25,11 @@ vi.mock("@/features/members", async (importOriginal) => {
 });
 vi.mock("@/hooks/useProps", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
-  const prop = (id: string, type: Prop_Type) => ({ id, type, recorded: "", topicId: "t1", description: `${id} text` });
+  const prop = (id: string, type: Prop_Type) => ({ id, recorded: "", content: { topicId: "t1", type, description: `${id} text` } });
   return {
     ...(await importOriginal<typeof import("@/hooks/useProps")>()),
     useProps: () => loaded([prop("q", Prop_Type.TopicQuestion), prop("s1", Prop_Type.Statement)]),
-    useVotes: () => loaded([{ position: "For" }]),
+    useVotes: () => loaded([{ content: { position: "For" } }]),
   };
 });
 vi.mock("@/features/protocol", async (importOriginal) => {
@@ -53,7 +53,7 @@ vi.mock("./data/reads", async () => {
         papers: [{ paperId: "p2", overall: { judged: 1, total: 4 }, byKind: { alpha: { judged: 1, total: 4 } } }],
         papersJudged: 0,
         runWide: { judged: 0, total: 0 },
-        unjudgedMandatory: 0,
+        mandatory: { judged: 0, total: 0 },
       },
       isPending: false,
       isError: false,
@@ -68,11 +68,12 @@ describe("TopicDashboard", () => {
     id,
     topicId: "t1",
     publicationId: `pub-${id}`,
+    authorId: "u1",
     recorded: "",
     publication: { id: `pub-${id}`, identifiers: [], title, journal: "", published: "", abstract: "", authors: [] },
   });
   const screen = (id: string, paperId: string) =>
-    ({ id, authorId: "u1", type: Prop_Type.PaperScreen, recorded: "", topicId: "t1", description: "", subject: { paperId } });
+    ({ id, authorId: "u1", recorded: "", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "", subject: { paperId } } });
   queryClient.setQueryData(papersQuery("t1").queryKey, [
     paper("p1", "A trial of creatine"),
     paper("p2", "A cohort of sleepers"),
@@ -80,7 +81,7 @@ describe("TopicDashboard", () => {
   ]);
   queryClient.setQueryData(screeningQuery("t1").queryKey, [screen("ta1", "p1"), screen("ta3", "p3")]);
   queryClient.setQueryData(topicVotesQuery("t1", "7").queryKey, [
-    { topicId: "t1", propId: "ta3", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
+    { content: { topicId: "t1", propId: "ta3", userId: "7", position: Vote_Position.For, explanation: "", citations: [] } },
   ]);
   const html = renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
@@ -100,8 +101,8 @@ describe("TopicDashboard", () => {
   });
 
   it("reads the papers and their screening into the action items and the papers count, a vote moving no paper on", () => {
-    expect(html).toContain("Title and abstract: A trial of creatine");
-    expect(html).not.toContain("Title and abstract: A review of doses");
+    expect(html).toMatch(/Title and abstract: .*n\.d\.\sA trial of/);
+    expect(html).not.toContain("A review of");
     expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
     expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>2</);
     expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
@@ -109,7 +110,7 @@ describe("TopicDashboard", () => {
 
   it("asks for review of the latest run's unjudged items, leading to the review workspace", () => {
     expect(html).toContain("Review data extractions");
-    expect(html).toContain("A cohort of sleepers: 3 of 4 items unjudged");
+    expect(html).toMatch(/3 of 4 items unjudged in .*n\.d\.\sA cohort of/);
     expect(html).toContain('href="/topics/t1/topic-review"');
   });
 

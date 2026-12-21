@@ -26,10 +26,10 @@ import {
   type Term,
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
+import { useTopicPapers } from "@/features/papers";
 import PaperTree, { type PaperTreeState } from "./PaperTree";
 import SchemaSelect, {
   INITIAL_SELECT_STATE,
-  paperName,
   type SelectState,
 } from "./SchemaSelect";
 
@@ -63,14 +63,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   // The table lists the papers at once; each paper's category counts follow as its result is read.
   const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
   const index = useMemo(
-    () => indexQuery.data && withCategoryCounts(indexQuery.data, catalog, read.results),
-    [indexQuery.data, catalog, read.results]
+    () => indexQuery.data && groupsRead.run && withCategoryCounts(indexQuery.data, catalog, read.results, groupsRead.run),
+    [indexQuery.data, catalog, read.results, groupsRead.run]
   );
-  const counted = read.results.filter(Boolean).length;
-  const countsNote =
-    index && counted < index.papers.length
-      ? `Category counts cover ${counted} of ${index.papers.length} papers.`
-      : undefined;
 
   const [state, setState] = useState<SelectState>(() => {
     if (!seed) return INITIAL_SELECT_STATE;
@@ -122,11 +117,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       : null
   );
 
+  const { name } = useTopicPapers(topicId);
   const terms: Term[] = useMemo(() => {
     if (!index) return [];
-    const names = new Map(index.papers.map((paper) => [paper.paper_id, paperName(paper)]));
-    return termsOf(state.selection, catalog, (id) => names.get(id) ?? id);
-  }, [catalog, index, state.selection]);
+    return termsOf(state.selection, catalog, name);
+  }, [catalog, index, name, state.selection]);
 
   const colorOf = useMemo(() => {
     const live = new Set(terms.map((term) => term.key));
@@ -215,7 +210,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
       {!runDataError && !indexPending && index && (
         <SchemaSelect
           index={index}
-          countsNote={countsNote}
+          readFailed={read.failed}
           catalog={catalog}
           state={state}
           setState={setState}
@@ -223,6 +218,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
           colorOf={colorOf}
           approved={approved}
           nameOf={nameOf}
+          topicId={topicId}
           renderPaper={(paperId) => {
             const paper = paperById.get(paperId);
             if (!paper) return null;

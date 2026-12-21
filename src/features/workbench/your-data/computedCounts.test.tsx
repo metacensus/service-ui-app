@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, type AnalysisFilter } from "@metacensus/library-api";
+import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { studyRows } from "../studies/model";
@@ -14,6 +15,10 @@ const setup = (options?: Setup) => {
   const data = dataOf(fixture.runs[0]!, "s001", [], fixture.results);
   return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
 };
+
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => COUNT_TITLES[id as keyof typeof COUNT_TITLES] ?? id),
+);
 
 describe("the rows a selection with counts reads", () => {
   it("keeps a row when the outcome and either arm keep it, though the arms share a field", () => {
@@ -96,6 +101,7 @@ describe("where the counts sit", () => {
       row("site", "s1", "", "p2", {}),
     ],
     vocabularies: {},
+    retired: {},
   });
   const counts = { events: "n_events", total: "n_total" };
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
@@ -162,12 +168,14 @@ describe("the studies list under a computed count", () => {
         confirmation={undefined}
         rows={studyRows(spec.comparability, known, results, undefined, checked.refused)}
         choices={0}
-        name={(id) => COUNT_TITLES[id] ?? id}
+        topicId="t1"
+        name={titled(COUNT_TITLES)}
         run={fixture.runs[0]}
         results={results}
         folded={false}
         onReopen={vi.fn()}
         onLeaveOut={vi.fn()}
+        onLeaveOutAll={vi.fn()}
         onPutBack={vi.fn()}
         onConfirm={vi.fn()}
         busy={false}

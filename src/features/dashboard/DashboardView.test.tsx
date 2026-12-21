@@ -47,19 +47,19 @@ describe("dashboard model", () => {
   const statement = Prop_Type.Statement;
   it("counts the live statements the member has not voted on", () => {
     const props = [
-      { id: "p1", type: statement },
-      { id: "p2", type: statement },
-      { id: "p3", type: statement, removal: {} },
-      { id: "p4", type: statement },
+      { id: "p1", content: { type: statement } },
+      { id: "p2", content: { type: statement } },
+      { id: "p3", removal: {} },
+      { id: "p4", content: { type: statement } },
     ];
-    expect(awaitingVote(props, [{ propId: "p2" }])).toBe(2);
-    expect(awaitingVote(props, [{ propId: "p2", removal: {} }])).toBe(3);
+    expect(awaitingVote(props, [{ content: { propId: "p2" } }])).toBe(2);
+    expect(awaitingVote(props, [{ removal: {} }])).toBe(3);
   });
 
   it("ignores the topic's question and other props", () => {
     const props = [
-      { id: "q", type: Prop_Type.TopicQuestion },
-      { id: "s", type: Prop_Type.Unspecified },
+      { id: "q", content: { type: Prop_Type.TopicQuestion } },
+      { id: "s", content: { type: Prop_Type.Unspecified } },
     ];
     expect(awaitingVote(props, [])).toBe(0);
   });

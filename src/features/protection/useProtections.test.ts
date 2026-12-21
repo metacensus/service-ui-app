@@ -1,0 +1,137 @@
+import { ApiError, Prop_Type, type InstitutionKey, type KeyRecord, type PropSigned, type UserSigned } from "@metacensus/library-api";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  listUserKeys: vi.fn<(request: { userId: string }) => Promise<KeyRecord[]>>(),
+  getUserSigned: vi.fn<(request: { userId: string }) => Promise<UserSigned>>(),
+  listInstitutionKeys: vi.fn<() => Promise<InstitutionKey[]>>(),
+}));
+vi.mock("@/lib/apiClient", () => ({
+  apiClient: { listUserKeys: api.listUserKeys, getUserSigned: api.getUserSigned, unsigned: { listInstitutionKeys: api.listInstitutionKeys } },
+  is4xx: () => true,
+}));
+
+import queryClient from "@/lib/queryClient";
+import { countersigned, signed, signer, type Signer } from "./fixtures";
+import { protect } from "./useProtections";
+
+const origin = "http://localhost:4173";
+const user = { name: "Ada Lovelace", email: "", country: "GB" };
+
+let signUp: Signer;
+let enrolled: Signer;
+let org: Signer;
+let account: UserSigned;
+
+beforeAll(async () => {
+  [signUp, enrolled, org] = await Promise.all([signer(), signer(), signer()]);
+  account = { id: "u1", ...(await signed(signUp, user, "metacensus.v1.User", { origin })) };
+});
+
+const listed = (by: Signer, extra: Partial<KeyRecord> = {}): KeyRecord => ({
+  id: `key:${by.keyId}`,
+  publicKey: by.publicKey,
+  credentialId: "c",
+  userId: "u1",
+  ...extra,
+});
+
+const statement = async (by: Signer, description = "Creatine improves short-term memory."): Promise<PropSigned> => ({
+  id: "s1",
+  authorId: "u1",
+  ...(await signed(by, { topicId: "t1", type: Prop_Type.Statement, description }, "metacensus.v1.Prop", { origin })),
+});
+
+beforeEach(() => {
+  queryClient.clear();
+  vi.clearAllMocks();
+  api.listUserKeys.mockResolvedValue([listed(enrolled)]);
+  api.getUserSigned.mockResolvedValue(account);
+  api.listInstitutionKeys.mockResolvedValue([{ keyId: org.keyId, publicKey: org.publicKey }]);
+});
+
+describe("protect", () => {
+  it("checks a record against a key the signer enrolled, reading the signer's keys once for every record", async () => {
+    const records = await Promise.all([statement(enrolled, "One"), statement(enrolled, "Two"), statement(enrolled, "Three")]);
+    expect(await Promise.all(records.map((record) => protect(record, "metacensus.v1.Prop", "u1", origin)))).toEqual([
+      ["user-signature"],
+      ["user-signature"],
+      ["user-signature"],
+    ]);
+    expect(await protect(records[0], "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature"]);
+    expect(api.listUserKeys).toHaveBeenCalledOnce();
+    expect(api.listUserKeys).toHaveBeenCalledWith({ userId: "u1" });
+    expect(api.listInstitutionKeys).not.toHaveBeenCalled();
+  });
+
+  it("recovers the sign-up key, which the key list leaves out, from the signature on the member's own record", async () => {
+    api.listUserKeys.mockResolvedValue([]);
+    expect(await protect(await statement(signUp), "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature"]);
+    expect(api.getUserSigned).toHaveBeenCalledWith({ userId: "u1" });
+  });
+
+  it("checks the record against its named signer's keys alone", async () => {
+    api.listUserKeys.mockImplementation(async ({ userId }) => (userId === "u1" ? [listed(enrolled)] : []));
+    api.getUserSigned.mockImplementation(async ({ userId }) => (userId === "u1" ? account : { id: userId }));
+    expect(await protect(await statement(enrolled), "metacensus.v1.Prop", "u2", origin)).toEqual([]);
+    expect(api.listUserKeys).toHaveBeenCalledWith({ userId: "u2" });
+  });
+
+  it("drops a removed key", async () => {
+    api.listUserKeys.mockResolvedValue([{ id: "key:1", removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } } as KeyRecord]);
+    expect(await protect(await statement(enrolled), "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+  });
+
+  it("reads the keys again once for a key they lack, then counts it unverified", async () => {
+    const record = await statement(enrolled);
+    api.listUserKeys.mockResolvedValueOnce([]);
+    expect(await protect(record, "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature"]);
+
+    queryClient.clear();
+    api.listUserKeys.mockClear().mockResolvedValue([]);
+    expect(await protect(record, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+    expect(api.listUserKeys).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the sign-up key when the key list fails, and the listed keys when the member's record does", async () => {
+    api.listUserKeys.mockRejectedValue(new ApiError("GET", "/user/u1/key", 500, ""));
+    expect(await protect(await statement(signUp), "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature"]);
+
+    queryClient.clear();
+    api.listUserKeys.mockResolvedValue([listed(enrolled)]);
+    api.getUserSigned.mockRejectedValue(new ApiError("GET", "/user/u1", 500, ""));
+    expect(await protect(await statement(enrolled), "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature"]);
+  });
+
+  it("counts a key read that fails as unverified", async () => {
+    api.listUserKeys.mockRejectedValue(new ApiError("GET", "/user/u1/key", 500, ""));
+    api.getUserSigned.mockRejectedValue(new ApiError("GET", "/user/u1", 500, ""));
+    expect(await protect(await statement(enrolled), "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+  });
+
+  it("reads no keys for an unsigned record, or one with no signer", async () => {
+    const { userSignature: _, ...unsigned } = await statement(enrolled);
+    expect(await protect(unsigned, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+    expect(await protect(await statement(enrolled), "metacensus.v1.Prop", undefined, origin)).toEqual([]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
+  });
+
+  it("reads no keys for a removed record, or one signed as another type", async () => {
+    const record = await statement(enrolled);
+    expect(await protect({ ...record, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } }, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+    expect(await protect(record, "metacensus.v1.Vote", "u1", origin)).toEqual([]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
+    expect(api.getUserSigned).not.toHaveBeenCalled();
+  });
+
+  it("checks a countersignature against the organization's keys, each under the keyId its key thumbprints to", async () => {
+    const record = await statement(enrolled);
+    const countersignedRecord = { ...record, institutionalSignature: await countersigned(org, record.userSignature!, record.interpretation!) };
+    api.listInstitutionKeys.mockResolvedValue([{ keyId: "not-its-own", publicKey: org.publicKey }]);
+    expect(await protect(countersignedRecord, "metacensus.v1.Prop", "u1", origin)).toEqual(["user-signature", "org-signature"]);
+
+    queryClient.clear();
+    api.listInstitutionKeys.mockResolvedValue([{ keyId: org.keyId, publicKey: enrolled.publicKey }]);
+    expect(await protect(countersignedRecord, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+  });
+});

@@ -1,5 +1,7 @@
 # Working in this repo
 
+Before designing, building or reviewing how a page presents information, read [`PRESENTATION.md`](PRESENTATION.md).
+
 ## Markdown is never hard-wrapped
 
 One line per paragraph. No manual line breaks, no wrapping at 80 or 100 or any other column — the renderer wraps, and every viewer wraps to its own width.

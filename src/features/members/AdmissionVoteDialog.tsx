@@ -3,7 +3,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
-import { Vote_Position, type VoteRecord } from "@metacensus/library-api";
+import { Vote_Position, type VoteSigned } from "@metacensus/library-api";
 import { Button, ChoiceCards, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +32,7 @@ type AdmissionVoteDialogProps = {
   admission: Admission;
   name: string;
   self: string;
-  mine: VoteRecord | undefined;
+  mine: VoteSigned | undefined;
 };
 
 /** A vote on an admission: a second vote replaces the first, so the submit is the confirmation. */
@@ -56,9 +56,9 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
   const { toast } = useToast();
   const canSign = useCanSign();
   const [position, setPosition] = useState<Position | null>(
-    mine && mine.position !== Vote_Position.Unspecified ? mine.position : null
+    mine?.content && mine.content.position !== Vote_Position.Unspecified ? mine.content.position : null
   );
-  const [explanation, setExplanation] = useState(mine?.explanation ?? "");
+  const [explanation, setExplanation] = useState(mine?.content?.explanation ?? "");
 
   const cast = useMutation({
     mutationFn: (chosen: Position) =>
@@ -84,7 +84,7 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
         if (position) cast.mutate(position);
       }}
     >
-      <p className="rounded-md border border-dashed border-mc-ink-secondary px-4 py-3">{admission.description}</p>
+      <p className="rounded-md border border-dashed border-mc-ink-secondary px-4 py-3">{admission.content.description}</p>
       <ChoiceCards
         label="Your position"
         options={POSITIONS}
@@ -103,13 +103,13 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
       <StatusLine state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}>
         {cast.isError && !isChoice(cast.error)
           ? saveFailure(cast.error, "your vote", { kept: "your choice" })
-          : mine
-              ? `You voted ${positionLabel(mine.position)}. A new vote replaces it.`
+          : mine?.content
+              ? `You voted ${positionLabel(mine.content.position)}. A new vote replaces it.`
               : "You have not voted."}
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button signs type="submit" disabled={!position} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
+          <Button type="submit" disabled={!position} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
             Cast vote
           </Button>
         </div>

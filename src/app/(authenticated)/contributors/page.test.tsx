@@ -18,7 +18,7 @@ describe("Contributors", () => {
     const markup = renderToStaticMarkup(<Contributors />);
     expect(markup).toContain("Contributors");
     expect(markup).toContain("Search contributors.");
-    for (const text of ["Ada", "GB", "u2", "FR"]) expect(markup).toContain(text);
+    for (const text of ["u1 · \u2068Ada\u2069", "GB", ">u2<", "FR"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 

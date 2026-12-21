@@ -7,6 +7,11 @@ import { SourceCard } from "./SourceCard";
 
 const fixture = sourcedFixture();
 const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], results: new Map(fixture.results.map((r) => [r.paperId, r])) };
+
+vi.mock("@/features/papers", async (importOriginal) =>
+  (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),
+);
+
 const name = (paperId: string) => `Paper ${paperId}`;
 const card = (reference: string) =>
   renderToStaticMarkup(<SourceCard source={sourceOf(reference, context)!} name={name} onOpenPassage={vi.fn()} onExplain={vi.fn()} />);
@@ -30,6 +35,25 @@ describe("the source popover", () => {
   });
 });
 
+describe("a value that only rests on passages", () => {
+  const rest = sourceOf("s0/estimate/p1", context)!.printed[0]!;
+  const rests = { label: "Odds ratio", value: "1.80", how: "Rebuilt by step s0", printed: [], rests: [rest], sought: ["1.80"] };
+  const html = (source: Parameters<typeof SourceCard>[0]["source"]) => renderToStaticMarkup(<SourceCard source={source} name={name} onOpenPassage={vi.fn()} onExplain={vi.fn()} />);
+
+  it("says no paper prints it, draws what it rests on, and still opens the first passage", () => {
+    const out = html(rests);
+    expect(out).toContain("No paper prints it.");
+    expect(out).not.toContain("the runner computed it");
+    expect(out).toContain("What the value rests on");
+    expect(out).toContain(PASSAGE);
+    expect(out).toContain("Open passage");
+  });
+
+  it("says the runner computed a value with neither", () => {
+    expect(html({ ...rests, rests: [], sought: [] })).toContain("No paper prints it: the runner computed it from the studies.");
+  });
+});
+
 describe("the result's sourced values", () => {
   const sourced = renderToStaticMarkup(
     <ResultView
@@ -37,6 +61,7 @@ describe("the result's sourced values", () => {
       number={1}
       revision={fixture.specs[0]}
       member="Ada"
+      topicId="t1"
       name={name}
       source={({ reference, children }) => <span data-ref={reference}>{children}</span>}
     />,
@@ -54,7 +79,7 @@ describe("the result's sourced values", () => {
     const analysis = fixture.analyses[0]!;
     const lacking = { ...analysis, receipt: { ...analysis.receipt!, values: analysis.receipt!.values.filter((v) => v.ref !== "s1/i_squared") } };
     const html = renderToStaticMarkup(
-      <ResultView analysis={lacking} number={1} revision={fixture.specs[0]} member="Ada" name={name} source={({ reference, children }) => <span data-ref={reference}>{children}</span>} />,
+      <ResultView analysis={lacking} number={1} revision={fixture.specs[0]} member="Ada" topicId="t1" name={name} source={({ reference, children }) => <span data-ref={reference}>{children}</span>} />,
     );
     expect(sourced).toContain('data-ref="s1/i_squared"');
     expect(html).not.toContain('data-ref="s1/i_squared"');
@@ -62,7 +87,7 @@ describe("the result's sourced values", () => {
   });
 
   it("are drawn as their words without a slot", () => {
-    const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" name={name} />);
+    const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" topicId="t1" name={name} />);
     expect(plain).not.toContain("data-ref");
     expect(plain).toContain("1.80 (1.10 to 2.90)");
   });

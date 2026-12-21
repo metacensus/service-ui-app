@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Button, Card, Timeline, type TimelineEvent } from "@metacensus/library-ui";
+import { useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import { fmt } from "../model/display";
 import { Of } from "./Of";
 import type { DecidedTaskEntry, ReviewTaskRow } from "../model/reviewTasks";
 
 type ReviewDecidedHistoryProps = {
+  topicId: string;
   entries: DecidedTaskEntry[];
   taskHref: (row: ReviewTaskRow) => string;
   /** A member's name, by user id. */
@@ -21,7 +23,8 @@ const PAGE = 100;
 const newest = (events: TimelineEvent[], n: number) =>
   events.length <= n ? events : [...events].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, n);
 
-const ReviewDecidedHistory = ({ entries, taskHref, nameOf }: ReviewDecidedHistoryProps) => {
+const ReviewDecidedHistory = ({ topicId, entries, taskHref, nameOf }: ReviewDecidedHistoryProps) => {
+  const { name } = useTopicPapers(topicId);
   const routerLink = useRouterLink();
   const [shown, setShown] = useState(PAGE);
   const events: TimelineEvent[] = entries.map(
@@ -33,7 +36,7 @@ const ReviewDecidedHistory = ({ entries, taskHref, nameOf }: ReviewDecidedHistor
         actor: { kind: "person", name: nameOf(userId) },
         act: (
           <a {...link.linkProps} href={link.href} data-task-id={row.task.id}>
-            {row.task.paperLabel} · {row.task.title} → <strong>{state}</strong>
+            {name(row.task.paperId)} · {row.task.title} → <strong>{state}</strong>
           </a>
         ),
       };

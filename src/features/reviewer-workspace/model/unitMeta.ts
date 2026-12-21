@@ -37,10 +37,3 @@ export function compareKinds(a: ReviewTaskKind, b: ReviewTaskKind): number {
 /** The kinds `tasks` hold, in section order. */
 export const kindsOf = (tasks: Iterable<{ kind: ReviewTaskKind }>): ReviewTaskKind[] =>
   [...new Set([...tasks].map((t) => t.kind))].sort(compareKinds);
-
-export function shortPaperId(paperId: string): string {
-  // "Northfield_2024_100001" -> "Northfield 2024"
-  const parts = paperId.split("_");
-  if (parts.length >= 2) return `${parts[0]} ${parts[1]}`;
-  return paperId;
-}

@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
-import { openReads, reportedFormsOf, RESULT_READS, schemaGroupsOf, schemaSummaryOf, TOP_N } from "./api-schema";
+import { frameSummaryOf, openReads, reportedFormsOf, RESULT_READS, schemaFramesOf, schemaGroupsOf, TOP_N } from "./api-schema";
 
 const field = (name: string, over: Partial<RunFrame_Field> = {}): RunFrame_Field => ({
   name,
@@ -43,10 +43,10 @@ const run: Run = {
   })),
   pins: [],
   frames: [
-    { version: "s001", sha256: "", entities: [] },
+    { version: "s001", sha256: "sha256:a1", entities: [] },
     {
       version: "s002",
-      sha256: "",
+      sha256: "sha256:b2",
       entities: [
         {
           name: "arm",
@@ -63,6 +63,8 @@ const run: Run = {
     },
   ],
 };
+
+const latest = run.frames[1]!;
 
 const vocabularies: Vocabulary[] = [
   {
@@ -104,7 +106,7 @@ const number = (n: string) => value(Value_Kind.Number, { number: n });
 const term = (id: string, printed = "") =>
   value(Value_Kind.Term, { term: { vocabulary: "arm.colour", id, printed } });
 const missing = value(Value_Kind.Missing, { missing: "not_reported" });
-const cell = (f: string, ...values: Value[]): ResultCell => ({ field: f, values, evidenceKeys: [] });
+const cell = (f: string, ...values: Value[]): ResultCell => ({ field: f, values, evidenceKeys: [], derivations: [] });
 
 const result = (paperId: string, rows: Result["rows"]): Result => ({
   id: `result-${paperId}`,
@@ -132,13 +134,12 @@ const results = [
   ]),
 ];
 
-const byName = (summary: ReturnType<typeof schemaSummaryOf>) =>
+const byName = (summary: ReturnType<typeof frameSummaryOf>) =>
   Object.fromEntries(summary.fields.map((f) => [f.name, f]));
 
-describe("schemaSummaryOf", () => {
+describe("frameSummaryOf", () => {
   it("reads the latest frame's fields, qualifying a name two entities share", () => {
-    const summary = schemaSummaryOf(run, [], []);
-    expect(summary.schema_version).toBe("s002");
+    const summary = frameSummaryOf(latest, [], []);
     expect(summary.top_n).toBe(TOP_N);
     expect(summary.fields.map((f) => f.name)).toEqual(["arm.label", "colour", "size", "dose.label", "amount"]);
     expect(summary.field_count).toBe(5);
@@ -152,12 +153,12 @@ describe("schemaSummaryOf", () => {
   });
 
   it("gives every field empty counts before any result is read", () => {
-    for (const f of schemaSummaryOf(run, [], []).fields)
+    for (const f of frameSummaryOf(latest, [], []).fields)
       expect(f).toMatchObject({ total_count: 0, non_null_count: 0, fill_rate: 0, distinct_values: 0, top_values: [] });
   });
 
   it("counts fill over each entity's rows, a missing value as unfilled", () => {
-    const size = byName(schemaSummaryOf(run, results, vocabularies)).size;
+    const size = byName(frameSummaryOf(latest, results, vocabularies)).size;
     expect(size).toMatchObject({ total_count: 3, non_null_count: 2, papers_populating: 2, distinct_values: 2 });
     expect(size.fill_rate).toBeCloseTo(2 / 3);
     expect(size.numeric).toEqual({ min: 4, max: 10, count_non_null: 2 });
@@ -167,7 +168,7 @@ describe("schemaSummaryOf", () => {
     const rows = [
       { entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c1", "red"), term("c1", "Red"), term("", "Blue"))] },
     ];
-    expect(byName(schemaSummaryOf(run, [result("p1", rows)], [], true)).colour).toMatchObject({
+    expect(byName(frameSummaryOf(latest, [result("p1", rows)], [], true)).colour).toMatchObject({
       distinct_values: 2,
       top_values: [
         { value: "c1", count: 2 },
@@ -177,7 +178,7 @@ describe("schemaSummaryOf", () => {
   });
 
   it("shows a term by its entry's label, or as printed when pending", () => {
-    expect(byName(schemaSummaryOf(run, results, vocabularies)).colour.top_values).toEqual([
+    expect(byName(frameSummaryOf(latest, results, vocabularies)).colour.top_values).toEqual([
       { value: "Red", count: 2 },
       { value: "Blue", count: 1 },
     ]);
@@ -186,14 +187,14 @@ describe("schemaSummaryOf", () => {
   it("counts a retired id under its replacement's label", () => {
     const retired = [{ ...vocabularies[0], retired: [{ oldId: "c0", reason: "duplicate", version: "v001", replacedBy: "c1", consider: [], targetField: "", migrationRule: "" }] }];
     const rows = [{ entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c0", "scarlet"), term("c1", "red"))] }];
-    expect(byName(schemaSummaryOf(run, [result("p1", rows)], retired)).colour).toMatchObject({
+    expect(byName(frameSummaryOf(latest, [result("p1", rows)], retired)).colour).toMatchObject({
       distinct_values: 1,
       top_values: [{ value: "Red", count: 2 }],
     });
   });
 
   it("shows a quantity as printed and counts its value", () => {
-    expect(byName(schemaSummaryOf(run, results, vocabularies)).amount).toMatchObject({
+    expect(byName(frameSummaryOf(latest, results, vocabularies)).amount).toMatchObject({
       top_values: [{ value: "2.5 mg", count: 1 }],
       numeric: { min: 2.5, max: 2.5, count_non_null: 1 },
     });
@@ -206,10 +207,80 @@ describe("schemaSummaryOf", () => {
       parentKey: "",
       cells: [cell("label", text(i < 2 ? "zz" : `v${String(i).padStart(2, "0")}`))],
     }));
-    const top = byName(schemaSummaryOf(run, [result("p1", rows)], []))["arm.label"].top_values!;
+    const top = byName(frameSummaryOf(latest, [result("p1", rows)], []))["arm.label"].top_values!;
     expect(top).toHaveLength(TOP_N);
     expect(top[0]).toEqual({ value: "zz", count: 2 });
     expect(top[1]).toEqual({ value: "v02", count: 1 });
+  });
+});
+
+describe("schemaFramesOf", () => {
+  const arm = { name: "arm", parent: "", key: ["label"], fields: [field("label"), field("size", { type: "number" })] };
+  const dose = { name: "dose", parent: "arm", key: [], fields: [field("amount", { type: "quantity" })] };
+  const adopted: Run = {
+    ...run,
+    papers: ["p1", "p2", "p3"].map((paperId) => ({ ...run.papers[0]!, paperId })),
+    frames: [
+      { version: "s001", sha256: "sha256:11fa67f9aa", entities: [arm] },
+      { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [arm, dose] },
+    ],
+  };
+  const under = (version: string, paperId: string, rows: Result["rows"]): Result => ({ ...result(paperId, rows), schemaVersion: version });
+  const armRow = (key: string) => ({ entity: "arm", key, parentKey: "", cells: [cell("label", text(key)), cell("size", number("4"))] });
+  const doseRow = (key: string) => ({ entity: "dose", key, parentKey: "a1", cells: [cell("amount", value(Value_Kind.Quantity, { quantity: { asPrinted: "1 mg", scale: "", value: "1" } }))] });
+  const summaries = [
+    { id: "r1", paperId: "p1", schemaVersion: "s001", rows: 2 },
+    { id: "r2", paperId: "p2", schemaVersion: "s002", rows: 3 },
+    { id: "r3", paperId: "p3", schemaVersion: "s002", rows: 2 },
+  ].map((summary) => ({ ...summary, recorded: "" }));
+  const results = [
+    under("s001", "p1", [armRow("a1"), armRow("a2")]),
+    under("s002", "p2", [armRow("a1"), doseRow("d1"), doseRow("d2")]),
+    under("s002", "p3", [armRow("a1"), doseRow("d1")]),
+  ];
+  const read = schemaFramesOf(adopted, summaries, results, []);
+  const sizeOf = (index: number) => byName(read.frames[index]!.summary).size!;
+
+  it("keeps a frame for each schema the run adopted, by digest, in the order adopted", () => {
+    expect(read.frames.map((f) => [f.sha256, f.version])).toEqual([
+      ["sha256:11fa67f9aa", "s001"],
+      ["sha256:3f9a1c7e55", "s002"],
+    ]);
+  });
+
+  it("counts each result's rows under the frame its version names", () => {
+    expect(sizeOf(0)).toMatchObject({ total_count: 2, non_null_count: 2, papers_populating: 1 });
+    expect(sizeOf(1)).toMatchObject({ total_count: 2, non_null_count: 2, papers_populating: 2 });
+    expect(byName(read.frames[0]!.summary).amount).toBeUndefined();
+    expect(byName(read.frames[1]!.summary).amount).toMatchObject({ total_count: 3, non_null_count: 3, papers_populating: 2 });
+  });
+
+  it("keeps each frame's entities as the contract gives them", () => {
+    expect(read.frames.map((f) => f.entities)).toEqual(adopted.frames.map((f) => f.entities));
+  });
+
+  it("keeps each frame's results read so far, those naming its version", () => {
+    expect(read.frames.map((f) => f.results.map((r) => r.paperId))).toEqual([["p1"], ["p2", "p3"]]);
+    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.results)).toEqual([[], []]);
+  });
+
+  it("lists the papers each frame holds from the result list, before any result is read", () => {
+    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
+  });
+
+  it("groups each frame by its own entities", () => {
+    expect(read.frames.map((f) => f.groups.map((g) => g.name))).toEqual([["arm"], ["arm", "dose"]]);
+  });
+
+  it("counts what no schema of the run accounts for", () => {
+    const stray = schemaFramesOf(
+      adopted,
+      [...summaries, { id: "r4", paperId: "p4", schemaVersion: "s009", recorded: "", rows: 1 }],
+      [...results, under("s001", "p5", [doseRow("d9")]), under("s009", "p4", [armRow("a1")])],
+      []
+    ).stray;
+    expect(stray).toEqual({ results: 1, rows: 1 });
+    expect(read.stray).toEqual({ results: 0, rows: 0 });
   });
 });
 
@@ -222,7 +293,7 @@ describe("schemaGroupsOf", () => {
         depth: 0,
         fields: ["arm.label", "colour", "size"],
         vocabularies: ["arm.colour"],
-        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour"] }],
+        labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour"] }],
       },
       { name: "dose", title: "Dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
     ]);
@@ -288,7 +359,7 @@ describe("schemaGroupsOf", () => {
       fields: [field("colour", { vocabulary: "arm.colour" }), field("tint", { vocabulary: "arm.colour" }), field("size")],
     });
     expect(schemaGroupsOf(held, vocabularies)[0].labels).toEqual([
-      { vocabulary: "arm.colour", id: "c1", label: "Red", fields: ["colour", "tint"] },
+      { vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour", "tint"] },
     ]);
   });
 });

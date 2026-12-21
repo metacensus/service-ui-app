@@ -1,4 +1,4 @@
-import { apiPrefix as api, type PaperSigned, type Publication } from "@metacensus/library-api";
+import { apiPrefix as api, type Paper, type Publication } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
@@ -15,10 +15,10 @@ const publication: Publication = {
   abstract: "",
   authors: [],
 };
-const paper: PaperSigned = {
+const paper: Paper = {
   id: "p1",
   recorded: "2026-01-01T00:00:00Z",
-  content: { topicId: "t1", publicationId: "pub1" },
+  topicId: "t1", publicationId: "pub1", authorId: "u1",
 };
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });

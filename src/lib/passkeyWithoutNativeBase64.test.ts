@@ -1,4 +1,4 @@
-import { Client } from "@metacensus/library-api";
+import { Client, UnsignedClient } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -110,21 +110,14 @@ describe("without Uint8Array's base64 codec", () => {
     expect(await passkeyKeyId((await getPasskey())!)).toBe(await keyId(keys.publicKey));
   });
 
-  it("signs an upload the library verifies, and encodes its bytes", async () => {
-    vi.stubGlobal("navigator", { credentials: { get: holding(keys) } });
+  it("encodes an upload's bytes", async () => {
     fetchMock.mockImplementation(async () => new Response(JSON.stringify({ id: "f" })));
-    const passkey = { credentialId: rawId, publicKey: await encodePublicKey(keys.publicKey) };
-    const client = new Client({ baseUrl: "", fetch: fetchMock, signer: signWith(passkey) });
+    const client = new UnsignedClient({ baseUrl: "", fetch: fetchMock });
     const bytes = Uint8Array.from({ length: 300 }, (_, i) => i % 256);
-    const content = { publicationVersionId: "v1", sha256: "00" };
 
-    await client.createPublicationFile({ publicationVersionId: "v1", content, bytes });
+    await client.createPublicationFile({ publicationVersionId: "v1", bytes });
 
     const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
     expect(sent.bytes).toBe(Buffer.from(bytes).toString("base64"));
-    const publicKey = await decodePublicKey(passkey.publicKey);
-    expect(
-      await verifyUser(publicKey, sent.content, sent.interpretation, sent.userSignature, participantPolicy(ORIGIN))
-    ).toBe(true);
   });
 });

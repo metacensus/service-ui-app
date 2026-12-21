@@ -279,5 +279,16 @@ export async function checkWrites(browser, origin, api) {
       citations: [{ start, end }],
     },
   });
+
+  // The member signed both with their sign-up key, so each mark proves the browser recovered that key from the
+  // member's own record and verified the record as the API serves it.
+  const mark = { name: "Protected: signed by its author", exact: true };
+  const card = page.getByRole("listitem").filter({ hasText: statement });
+  await card.getByRole("img", mark).waitFor();
+  await card.getByRole("button", { name: "View votes", exact: true }).click();
+  await dialog.getByRole("img", mark).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  console.log("The statement and the vote show the mark the browser verified.");
   await logInWithSecondKey(page, origin, cdp, internal, account);
 }

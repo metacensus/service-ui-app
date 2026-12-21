@@ -14,35 +14,30 @@ import {
   LoadingState,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
+import { useTopicPapers } from "../data/names";
 import { screeningQuery } from "../data/screening";
 import { authorsLine, identifiersLine } from "../model/publication";
 import { byPaper, latestScreening, proposalLine, tallyLine } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";
+import { PaperLink, paperPath } from "./PaperLink";
 import { Screening } from "./Screening";
 
 /** `proposal` and `tally` are empty until the screening loads, and `tally` until the votes do. */
 const columns = (
   topicId: string,
+  name: (paperId: string) => string,
   proposal: (row: PaperRow) => string,
   tally: (row: PaperRow) => string | undefined,
   screen: ((row: PaperRow) => void) | undefined
 ): DataTableColumn<PaperRow>[] => [
   {
-    key: "title",
-    header: "Title",
-    value: (row) => row.publication.title,
-    render: (row) => (
-      <Link
-        className="block min-w-80 font-semibold text-mc-ink-accent underline decoration-mc-line-accent underline-offset-2 hover:decoration-mc-ink-accent"
-        to="/topics/$topicId/topic-papers/$paperId"
-        params={{ topicId, paperId: row.id }}
-      >
-        {row.publication.title}
-      </Link>
-    ),
+    key: "paper",
+    header: "Paper",
+    value: (row) => name(row.id),
+    render: (row) => <PaperLink topicId={topicId} paperId={row.id} />,
     sortable: true,
   },
   { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
@@ -70,7 +65,7 @@ const columns = (
           header: "Screen",
           value: () => "",
           render: (row: PaperRow) => (
-            <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${row.publication.title}`}>
+            <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${name(row.id)}`}>
               Screen
             </Button>
           ),
@@ -82,6 +77,7 @@ const columns = (
 /** A topic's papers: listed, opened, added one by DOI or PMID, or imported from PubMed. */
 export function Papers({ topicId }: { topicId: string }) {
   const papers = useQuery(papersQuery(topicId));
+  const { name } = useTopicPapers(topicId);
   const screening = useQuery(screeningQuery(topicId));
   const votes = useQuery(topicVotesQuery(topicId));
   const propsOf = byPaper(screening.data ?? []);
@@ -132,15 +128,10 @@ export function Papers({ topicId }: { topicId: string }) {
             label="Papers"
             filterLabel="Search papers"
             rows={papers.data}
-            columns={columns(topicId, proposal, tally, member ? setScreened : undefined)}
+            columns={columns(topicId, name, proposal, tally, member ? setScreened : undefined)}
             rowKey={(row) => row.id}
             defaultSort={{ column: "added", direction: "descending" }}
-            onOpen={(row) =>
-              void navigate({
-                to: "/topics/$topicId/topic-papers/$paperId",
-                params: { topicId, paperId: row.id },
-              })
-            }
+            onOpen={(row) => void navigate({ to: paperPath(topicId, row.id) })}
           />
         </div>
       )}
@@ -155,7 +146,7 @@ export function Papers({ topicId }: { topicId: string }) {
         open={screened !== undefined}
         onClose={() => setScreened(undefined)}
         side="end"
-        title={screened ? `Screen ${screened.publication.title}` : "Screen"}
+        title={screened ? `Screen ${name(screened.id)}` : "Screen"}
         className="w-[min(40rem,calc(100vw-3rem))]"
       >
         {screened && <Screening topicId={topicId} paper={screened} />}

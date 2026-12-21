@@ -11,17 +11,21 @@ import {
 } from "@metacensus/library-api";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { FixtureBuilder, RECORDED, RUN, type Fixture } from "../fake/fixtures";
+import { namesOf } from "../fake/papers";
 
 export const SPEC = "as-studies";
 
 /** The papers of the fixture, each with the title the papers read gives it. */
-export const TITLES: Record<string, string> = {
+export const TITLES = {
   p1: "Nadir toxicity after fluorouracil",
   p2: "Dose-limiting events in a cohort",
   p3: "A second report of one cohort",
   p4: "A trial without an effect",
   p5: "Registry follow-up",
 };
+
+/** Each paper's name as the app reads it. */
+export const NAMES = namesOf(TITLES);
 
 const act = (producer: Provenance["producer"]): Provenance => ({ producer, act: Provenance_Act.Produced, method: "", note: "", time: RECORDED });
 export const MEMBER = act({ userId: "u1", runId: "", role: "", tool: "" });
@@ -34,7 +38,7 @@ export const AGENT = act({
 });
 
 const number = (value: string) => ({ kind: Value_Kind.Number, text: "", number: value, flag: false, missing: "" });
-const cell = (field: string, value: string, evidenceKeys: string[] = []) => ({ field, values: [number(value)], evidenceKeys });
+const cell = (field: string, value: string, evidenceKeys: string[] = []) => ({ field, values: [number(value)], evidenceKeys, derivations: [] });
 
 const row = (key: string, cells: ResultRow["cells"]): ResultRow => ({ entity: "finding", key, parentKey: "", cells });
 
@@ -59,7 +63,7 @@ const result = (paperId: string, rows: ResultRow[]): Result => ({
 
 const FIELDS = [RESULT_FIELDS.measureType, RESULT_FIELDS.estimate, RESULT_FIELDS.ciLower, RESULT_FIELDS.ciUpper, RESULT_FIELDS.total];
 
-const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [] });
+const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [], derivations: [] });
 const effect = (estimate: string, lower: string, upper: string, n: string, evidence: string[] = []): ResultRow["cells"] => [
   type(),
   cell(RESULT_FIELDS.estimate, estimate, evidence),
@@ -138,6 +142,7 @@ export const uncountedFixture = (): Fixture => {
     field: "outcome",
     values: [{ kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "finding.outcome", id: OUTCOMES[paperId]!, printed: "" }, missing: "" }],
     evidenceKeys: [],
+    derivations: [],
   });
   return {
     ...base,

@@ -5,7 +5,7 @@ import { apiClient, is4xx } from "@/lib/apiClient";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
-import { papersQuery } from "@/features/papers";
+import { papersQuery, useTopicPapers } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
@@ -53,7 +53,7 @@ export const reviewSetsQuery = (topicId: string, runId: string) =>
 /** The PDF a run read for a paper, from its publication's live files: the one the run names, else the first; none without a publication or a file. */
 export function usePaperPdf({ publicationId, publicationFileId }: { publicationId?: string; publicationFileId: string }): PdfSource | undefined {
   const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
-  const live = files.data?.filter((f) => !f.removal) ?? [];
+  const live = files.data ?? [];
   const file = live.find((f) => f.id === publicationFileId) ?? live[0];
   return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
 }
@@ -107,12 +107,13 @@ export function useResultsPapers(topicId: string) {
   return afterRun(run, papers, []);
 }
 
-/** The papers with results, titled; pending until both the results and the topic's papers are read. */
+/** The papers with results, named; pending until both the results and the topic's papers are read. */
 export function useResultsIndex(topicId: string) {
   const ids = useResultsPapers(topicId);
   const papers = useQuery(papersQuery(topicId));
+  const { name } = useTopicPapers(topicId);
   return {
-    data: ids.data && papers.data && resultsIndex(ids.data, papers.data),
+    data: ids.data && papers.data && resultsIndex(ids.data, name),
     error: ids.error ?? papers.error,
     isPending: ids.isPending || papers.isPending,
     refetch: () => {

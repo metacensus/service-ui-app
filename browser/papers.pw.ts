@@ -2,11 +2,11 @@ import {
   apiPrefix as api,
   Identifier_Scheme,
   PublicationVersion_Stage as Stage,
-  type PaperSigned,
+  type Paper,
   Prop_Type,
   type PropSigned,
   type Publication,
-  type PublicationFileSigned,
+  type PublicationFile,
   type PublicationVersion,
   type VoteSigned,
 } from "@metacensus/library-api";
@@ -24,7 +24,7 @@ const publication: Publication = {
   journal: "Journal of Sleep",
   published: "2021 Mar 4",
   abstract: "Sleep helps memory.",
-  authors: [],
+  authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }],
 };
 
 const version: PublicationVersion = {
@@ -57,10 +57,11 @@ async function answerPapers(page: Page, fileStatus: () => number) {
   await page.route(`**${api}/topic/t1/paper`, (route) => {
     if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
     writes.push("paper");
-    const paper: PaperSigned = {
+    const paper: Paper = {
       id: "p1",
       recorded: "2026-01-02T00:00:00Z",
-      content: route.request().postDataJSON().content,
+      authorId: "u1",
+      ...route.request().postDataJSON(),
     };
     return route.fulfill(json(paper));
   });
@@ -73,11 +74,12 @@ async function answerPapers(page: Page, fileStatus: () => number) {
     writes.push("file");
     const status = fileStatus();
     if (status !== 200) return route.fulfill({ status, contentType: "text/plain", body: "failed" });
-    const file: PublicationFileSigned = {
+    const file: PublicationFile = {
       id: "f1",
       recorded: "2026-01-02T00:00:00Z",
       authorId: "u1",
-      content: route.request().postDataJSON().content,
+      sha256: "ab".repeat(32),
+      ...route.request().postDataJSON(),
     };
     return route.fulfill(json(file));
   });
@@ -100,21 +102,21 @@ test.describe("signed in", () => {
   test("a wide papers table leaves both actions and Columns on the phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await answerPapers(page, () => 200);
-    const paper: PaperSigned = {
+    const paper: Paper = {
       id: "p1",
       recorded: "2026-01-02T00:00:00Z",
-      content: { topicId: "t1", publicationId: "pub1" },
+      topicId: "t1", publicationId: "pub1", authorId: "u1",
       publication: { ...publication, title: "Sleep and memory across the lifespan ".repeat(4) },
     };
     await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
     await page.goto("/topics/t1/topic-papers");
-    await expect(page.getByRole("link", { name: /^Sleep and memory/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: /2021\sSmith/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     for (const name of ["Import from PubMed", "Add paper", "Columns"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-    const screen = page.getByRole("button", { name: /^Screen Sleep and memory/ });
+    const screen = page.getByRole("button", { name: /^Screen 2021\sSmith/ });
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
@@ -122,17 +124,17 @@ test.describe("signed in", () => {
 
   test("inside the Screen drawer a keyless Propose gives its reason, and the key strip is hidden", async ({ page }) => {
     await answerPapers(page, () => 200);
-    const paper: PaperSigned = {
+    const paper: Paper = {
       id: "p1",
       recorded: "2026-01-02T00:00:00Z",
-      content: { topicId: "t1", publicationId: "pub1" },
+      topicId: "t1", publicationId: "pub1", authorId: "u1",
       publication,
     };
     await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
     await page.goto("/topics/t1/topic-papers");
     await expect(page.locator("[data-key-strip]")).toBeVisible();
-    await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-    const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+    await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+    const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
     await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
     await expect(page.locator("[data-key-strip]")).toBeHidden();
   });
@@ -161,7 +163,7 @@ test.describe("signed in", () => {
   });
 });
 
-test("a paper is added, then its PDF uploaded, and a failed upload is offered again", async ({
+test("a paper is added, then its PDF uploaded, and a failed upload is offered again, with no prompt for a passkey", async ({
   context,
   page,
 }) => {
@@ -175,13 +177,14 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
   });
 
   await signUp(page);
+  const device = await holdDevice(page);
 
   const dialog = await lookUp(page);
   await dialog.getByLabel("PDF").setInputFiles(pdf("sleep.pdf"));
   await expect(dialog.getByLabel("Version")).toHaveValue(Stage.VersionOfRecord);
   await dialog.getByRole("button", { name: "Add to topic" }).click();
 
-  await expect(dialog.getByText("The paper was added. Your signature was made, but its PDF was not saved.", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("The paper was added. Its PDF was not saved.", { exact: false })).toBeVisible();
   expect(writes).toEqual(["paper", "version", "file"]);
 
   fileStatus = 200;
@@ -189,53 +192,32 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(writes).toEqual(["paper", "version", "file", "version", "file"]);
   expect(multipart).toEqual([]);
+  expect(await device.gets()).toBe(0);
 });
 
-/** A paper added with a PDF, whose PDF's version is named by `version` once the paper is signed and saved. */
-async function addWithPdf(context: BrowserContext, page: Page, version: (route: Route) => Promise<void>) {
+test("a PDF whose version cannot be named says the paper was added and the PDF was not", async ({ context, page }) => {
   await registerPasskey(context, page);
   await answerPapers(page, () => 200);
-  await page.route(`**${api}/publication/pub1/version`, (route) => version(route));
+  await page.route(`**${api}/publication/pub1/version`, (route) =>
+    route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
+  );
   await signUp(page);
-  const device = await holdDevice(page);
   const dialog = await lookUp(page);
   await dialog.getByLabel("PDF").setInputFiles(pdf("sleep.pdf"));
   await dialog.getByRole("button", { name: "Add to topic" }).click();
-  await device.answer();
-  return { dialog, device };
-}
-
-test("between a paper's signature and its PDF's, the line is preparing, not signed", async ({ context, page }) => {
-  const { dialog } = await addWithPdf(context, page, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 2500));
-    await route.fulfill(json(version));
-  });
-
-  await expect(dialog.getByText("Preparing the PDF…")).toBeVisible();
-  await expect(dialog.getByText(/^Signed\./)).toHaveCount(0);
-});
-
-test("a PDF whose version cannot be named says the paper was added and that no signature was made for the PDF", async ({
-  context,
-  page,
-}) => {
-  const { dialog, device } = await addWithPdf(context, page, (route) =>
-    route.fulfill({ status: 404, contentType: "text/plain", body: "gone" })
-  );
 
   await expect(dialog.getByRole("alert").filter({ hasText: /./ })).toHaveText(
     "The paper was added. Its PDF was not saved. The file is kept. This publication is no longer there."
   );
-  expect(await device.gets()).toBe(1);
 });
 
 test("a member votes on a paper's screening, and its counts refresh", async ({ context, page }) => {
   await registerPasskey(context, page);
   await asMember(page);
-  const paper: PaperSigned = {
+  const paper: Paper = {
     id: "p1",
     recorded: "2026-01-02T00:00:00Z",
-    content: { topicId: "t1", publicationId: "pub1" },
+    topicId: "t1", publicationId: "pub1", authorId: "u1",
     publication,
   };
   const screen: PropSigned = {
@@ -270,8 +252,8 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await expect(drawer.getByText("It fits the topic's criteria.")).toBeVisible();
   await expect(drawer.getByText("About another paper.")).toHaveCount(0);
   await expect(drawer.getByText(/· no votes$/)).toBeVisible();
@@ -289,16 +271,16 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("row", { name: /Sleep and memory/ })).toContainText("Title and abstract proposed · 1 for");
+  await expect(page.getByRole("row", { name: /2021\sSmith/ })).toContainText("Title and abstract proposed · 1 for");
 });
 
 test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
   await registerPasskey(context, page);
   await asMember(page);
-  const paper: PaperSigned = {
+  const paper: Paper = {
     id: "p1",
     recorded: "2026-01-02T00:00:00Z",
-    content: { topicId: "t1", publicationId: "pub1" },
+    topicId: "t1", publicationId: "pub1", authorId: "u1",
     publication,
   };
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
@@ -312,8 +294,8 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await drawer.getByRole("button", { name: "Propose" }).click();
 
   await expect(drawer.getByText("This paper isn't part of this topic.")).toBeVisible();
@@ -323,10 +305,10 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
 test("a proposed screening folds the form behind Propose another screening", async ({ context, page }) => {
   await registerPasskey(context, page);
   await asMember(page);
-  const paper: PaperSigned = {
+  const paper: Paper = {
     id: "p1",
     recorded: "2026-01-02T00:00:00Z",
-    content: { topicId: "t1", publicationId: "pub1" },
+    topicId: "t1", publicationId: "pub1", authorId: "u1",
     publication,
   };
   const props: PropSigned[] = [];
@@ -341,8 +323,8 @@ test("a proposed screening folds the form behind Propose another screening", asy
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Screen Sleep and memory" }).click();
-  const drawer = page.getByRole("dialog", { name: "Screen Sleep and memory" });
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
   await drawer.getByRole("button", { name: "Propose", exact: true }).click();
 
   await expect(drawer.getByRole("button", { name: "Propose another screening" })).toBeVisible();

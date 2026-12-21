@@ -72,7 +72,6 @@ export function fixtureP1Tasks(): ReviewTasksDocument {
     value: 1,
     extraction_certainty: "ambiguous",
     sources: [0],
-    reasoning: 0,
     rows,
   });
   const detail = (
@@ -109,9 +108,7 @@ export function fixtureP1Tasks(): ReviewTasksDocument {
       "4": null,
     },
     evidence: {
-      sources: [{ quote: "q", location: "tables/table_1.md", page: 3 }],
-      reasoning: ["r"],
-      derivation: [],
+      sources: [{ quote: "q", location: "tables/table_1.md" }],
     },
     tasks: [
       detail(T1, [

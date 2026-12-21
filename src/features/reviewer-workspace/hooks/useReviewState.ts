@@ -69,7 +69,7 @@ export function useReviewState(topicId: string, runId: string | null) {
   return {
     judgments: judgments.data ?? [],
     /** Pending until the judgments are read; failed only where the review can't be shown read-only. */
-    judgmentsStatus: { isPending: enabled && judgments.isPending, isError: judgments.isError && !readOnly },
+    judgmentsStatus: { isPending: enabled && judgments.isPending, isError: judgments.isError && !judgments.data && !readOnly },
     /** Why no member decides here, shown in place of the controls; null where they can. */
     readOnly,
     /** The signed-in member, whose decisions the task page shows as theirs. */

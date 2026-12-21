@@ -88,7 +88,6 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
       <div className={signRow}>
         <div>
           <Button
-            signs
             type="submit"
             {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the statement" })}
           >

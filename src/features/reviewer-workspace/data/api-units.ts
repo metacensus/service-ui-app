@@ -1,5 +1,7 @@
-import type { Result, ResultRow, ReviewItem, ReviewSet, Value } from "@metacensus/library-api";
+import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
+import { isStated, passageFrom, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -50,6 +52,8 @@ function leavesOf(result: Result) {
     under: (rowKey: string) => under.get(rowKey) ?? [],
     cell: (leaf: number, field: string) =>
       lineages[leaf]?.flatMap((row) => row.cells).find((c) => c.field === field),
+    entity: (leaf: number, field: string) =>
+      lineages[leaf]?.find((row) => row.cells.some((c) => c.field === field))?.entity,
   };
 }
 
@@ -58,6 +62,7 @@ function paperTasks(paperId: string, sets: readonly ReviewSet[], result: Result)
   const citing = new Map<string, Member[]>();
   for (const row of result.rows)
     for (const cell of row.cells)
+      // A rule's passages are shown with a value, and never spread a decision to it.
       for (const key of cell.evidenceKeys)
         citing.set(key, [
           ...(citing.get(key) ?? []),
@@ -135,33 +140,59 @@ export function reviewIndexFromSets(
   };
 }
 
+/** A value's rules over the findings it covers; absent where none names a rule. */
+function ruleSetOf(
+  found: { row_index: number; rules: ValueRule[] }[],
+  { stated, cell, held }: { stated: boolean | undefined; cell: ResultCell | undefined; held: (field: string) => ResultCell | undefined }
+): ValueRuleSet | undefined {
+  const { groups, withoutRules } = ruleGroupsOf(found);
+  const migration = cell && showsMigration(cell.migration?.version, cell.evidenceKeys.length) ? cell.migration?.version : undefined;
+  if (groups.length === 0 && !migration) return undefined;
+  const columns: Record<string, string> = {};
+  for (const field of new Set(groups.flatMap((g) => g.rules.flatMap((r) => r.fields)))) {
+    const column = held(field);
+    if (column && !column.values.some((v) => v.kind === Value_Kind.Missing)) columns[field] = cellText(column);
+  }
+  return {
+    groups,
+    withoutRules,
+    stated,
+    missing: cell?.values.some((v) => v.kind === Value_Kind.Missing),
+    several: (cell?.values.length ?? 0) > 1,
+    columns,
+    migration,
+  };
+}
+
 /** One paper's tasks, with the values and evidence each question shows. */
 export function reviewTasksFromSets(
   paperId: string,
   sets: readonly ReviewSet[],
-  result: Result
+  result: Result,
+  run?: Run
 ): ReviewTasksDocument {
   const sourceIndex = new Map(result.evidence.map((e, i) => [e.key, i]));
-  const sources: ReviewSource[] = result.evidence.map((e) => ({
-    quote: e.text,
-    location: [e.ref, e.at].filter(Boolean).join(", "),
-    page: 0,
-  }));
+  const sources: ReviewSource[] = result.evidence.map(passageFrom);
   const sourcesOf = (keys: readonly string[]) =>
     keys.flatMap((key) => sourceIndex.get(key) ?? []);
+  const passageOf = (key: string) => {
+    const i = sourceIndex.get(key);
+    return i === undefined ? undefined : sources[i];
+  };
   const leaves = leavesOf(result);
 
   const detail = (task: PaperTask): ReviewTaskDetail => {
     const byField = new Map<string, number[]>();
     for (const [row, field] of task.members) byField.set(field, [...(byField.get(field) ?? []), row]);
     const questions = [...byField].map(([field, rows]): ReviewTaskQuestion => {
-      const byText = new Map<string, { rows: number[]; sources: number[]; cell?: Value }>();
+      const byText = new Map<string, { rows: number[]; sources: number[]; cell?: Value; found: { row_index: number; rules: ValueRule[] }[] }>();
       for (const row of rows) {
         const cell = leaves.cell(row, field);
         const text = cell ? cellText(cell) : "";
-        const value = byText.get(text) ?? { rows: [], sources: [], cell: cell?.values[0] };
+        const value = byText.get(text) ?? { rows: [], sources: [], cell: cell?.values[0], found: [] };
         value.rows.push(row);
-        value.sources.push(...sourcesOf(cell?.evidenceKeys ?? []));
+        value.found.push({ row_index: row, rules: cell ? rulesOf(cell, passageOf) : [] });
+        value.sources.push(...sourcesOf(cell ? cellEvidenceKeys(cell) : []));
         byText.set(text, value);
       }
       return {
@@ -173,6 +204,11 @@ export function reviewTasksFromSets(
           sources: [...new Set(v.sources)],
           rows: v.rows,
           cell: v.cell,
+          rules: ruleSetOf(v.found, {
+            stated: isStated(run, result.schemaVersion, leaves.entity(v.rows[0], field) ?? "", field),
+            cell: leaves.cell(v.rows[0], field),
+            held: (column) => leaves.cell(v.rows[0]!, column),
+          }),
         })),
       };
     });
@@ -204,7 +240,7 @@ export function reviewTasksFromSets(
     rows: Object.fromEntries(
       Array.from({ length: leaves.count }, (_, i) => [String(i), { document_id: paperId }])
     ),
-    evidence: { sources, reasoning: [], derivation: [] },
+    evidence: { sources },
     tasks: paperTasks(paperId, sets, result).map(detail),
   };
 }

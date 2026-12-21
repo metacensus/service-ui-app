@@ -1,5 +1,6 @@
 import "@/features/pdf-reader";
 import { fileSource, filesQuery } from "@/features/paper";
+import { PaperLink } from "@/features/papers";
 import { isUnserved } from "@/lib/apiClient";
 import {
   Button,
@@ -92,6 +93,7 @@ function DataElements({
 }
 
 type PaperStepProps = {
+  topicId: string;
   question: WalkQuestion;
   paperId: string;
   heading?: PaperHeading;
@@ -119,6 +121,7 @@ type PaperStepProps = {
 /** One question on one paper: its criteria one at a time on the left, Next
  *  the form's default; the paper's PDF on the right. */
 export function PaperStep({
+  topicId,
   question,
   paperId,
   heading,
@@ -158,10 +161,10 @@ export function PaperStep({
             Paper {at + 1} of {paperIds.length}
           </p>
         )}
-        <h2 className="text-lg font-bold">{heading?.title ?? "Loading the paper"}</h2>
-        {heading && (
-          <p className="text-sm">{[heading.authors, heading.year].filter(Boolean).join(" · ")}</p>
-        )}
+        <h2 className="text-lg font-bold">
+          <PaperLink topicId={topicId} paperId={paperId} />
+        </h2>
+        <p className="text-sm">{heading?.title ?? "Loading the paper"}</p>
       </header>
       <p className="font-semibold">{question.text}</p>
       <Submitted submitted={submitted} />
@@ -231,11 +234,11 @@ export function PaperStep({
   );
 }
 
-/** The paper's PDF: the first file its publication lists that is not removed,
+/** The paper's PDF: the first file its publication lists,
  *  and what the pane shows while the list is read or when it fails. */
 function usePaperSource(publicationId: string | undefined, headingPending: boolean) {
   const files = useQuery({ ...filesQuery(publicationId ?? ""), enabled: !!publicationId });
-  const file = files.data?.find((f) => !f.removal);
+  const file = files.data?.[0];
   const source = useMemo(
     () => (publicationId && file ? fileSource(publicationId, file.id, file.sha256) : null),
     [publicationId, file],
@@ -269,6 +272,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
 
   return (
     <PaperStep
+      topicId={topicId}
       question={walk.question}
       paperId={paperId}
       heading={heading.data}

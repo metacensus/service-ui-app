@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { badgesOf } from "@/components/shared/SignedWrite";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
@@ -59,6 +60,9 @@ export async function enrolSecondKey(
   }
   await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
 }
+
+/** The signatures `enrolSecondKey` asks for, on every try: the new key's possession, then `CreateKey` from this session's key. Creating the passkey signs nothing. */
+export const ENROL_SIGNATURES = 2;
 
 /** What a failed prompt or write says, naming the device it was asking. */
 export function secondKeyNotice(error: unknown, stage: Stage, held = false): string {
@@ -122,7 +126,7 @@ export default function SecondKey() {
         {unread ? (
           <Button onClick={() => void keys.refetch()}>Check again</Button>
         ) : (
-          <Button onClick={add} disabled={!self || !!stage} aria-busy={!!stage}>
+          <Button onClick={add} disabled={!self || !!stage} aria-busy={!!stage} badges={badgesOf(ENROL_SIGNATURES)}>
             {stage ? "Adding…" : failed ? "Try again" : "Add a key on another device"}
           </Button>
         )}

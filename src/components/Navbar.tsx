@@ -1,7 +1,7 @@
 import { Header, Menu, Nav } from "@metacensus/library-ui";
-import { ToastAction } from "@radix-ui/react-toast";
 import { FC } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { toast } from "@/hooks/use-toast";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { del } from "@/lib/indexdb";
@@ -17,10 +17,40 @@ export const APP_LINKS = [
   { href: "/contributors", label: "Contributors" },
 ];
 
+// Clearing local state after an accepted logout is best effort; a refused logout offers a retry.
+export const logOut = async (toLogIn: () => void): Promise<void> => {
+  try {
+    await apiClient.logout();
+  } catch (error) {
+    console.error(error);
+    toast({
+      variant: "destructive",
+      title: "Failed to log out.",
+      description: "You are still signed in. Try again in a moment.",
+      action: (
+        <ToastAction altText="Try again" onClick={() => void logOut(toLogIn)}>
+          Try again
+        </ToastAction>
+      ),
+    });
+    return;
+  }
+  try {
+    queryClient.clear();
+  } catch (error) {
+    console.error(error);
+  }
+  try {
+    await del("recentlyViewedTopics");
+  } catch (error) {
+    console.error(error);
+  }
+  toLogIn();
+};
+
 const Navbar: FC = () => {
   const pathName = usePathname();
   const router = useRouter();
-  const { toast } = useToast();
 
   const routerLink = useRouterLink();
   const userName = useSelf().data?.name;
@@ -29,26 +59,6 @@ const Navbar: FC = () => {
     ...APP_LINKS.map((link) => ({ ...link, linkProps: routerLink(link.href).linkProps })),
     { href: publicUrl("/stewards"), label: "About" },
   ];
-
-  const logOut = async () => {
-    try {
-      await apiClient.logout();
-      queryClient.clear();
-      await del("recentlyViewedTopics");
-      router.push(LOGIN_PATH);
-    } catch (error) {
-      console.error(error);
-      toast({
-        variant: "destructive",
-        title: "Failed to log out.",
-        description:
-          error instanceof Error
-            ? error.message
-            : "There was a problem with your request.",
-        action: <ToastAction altText="Try again">Try again</ToastAction>,
-      });
-    }
-  };
 
   return (
     <Header
@@ -67,7 +77,7 @@ const Navbar: FC = () => {
           trigger={userName ?? "Account"}
           align="end"
           items={[{ id: "log-out", label: "Log out" }]}
-          onAction={logOut}
+          onAction={() => void logOut(() => router.push(LOGIN_PATH))}
         />
       }
     />

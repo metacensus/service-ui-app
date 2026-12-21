@@ -2,12 +2,13 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./app";
 import { pdfSaying } from "./pdf";
+import { mapFrame } from "./mapFrame";
 
 test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }], frames: [] };
+const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }], frames: [mapFrame([{ name: "n_events" }])] };
 const summary = { id: "res1", paperId: "p1", schemaVersion: "s1", rows: 2 };
 const result = {
   id: "res1",
@@ -29,7 +30,7 @@ const unread = { ...run, papers: [{ paperId: "p1", publicationFileId: "", inputS
 const stubRun = async (page: Page, served = run): Promise<string[]> => {
   const authorization: string[] = [];
   await page.route(`**${api}/publication/pub1/file`, (route) =>
-    route.fulfill(json({ items: [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", content: { publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" } }] })),
+    route.fulfill(json({ items: [{ id: "f1", recorded: "2026-12-01T00:00:00Z", authorId: "u1", publicationVersionId: "v1", sha256: "", name: "synthetic.pdf" }] })),
   );
   await page.route(`**${api}/publication/pub1/file/f1`, (route) => {
     authorization.push(route.request().headers().authorization ?? "");
@@ -42,7 +43,7 @@ const stubRun = async (page: Page, served = run): Promise<string[]> => {
   // A cell's review state reads the run's review sets.
   await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: [{ id: "p1", content: { topicId: "t1", publicationId: "pub1" }, publication: { title: "A synthetic paper" } }] })),
+    route.fulfill(json({ items: [{ id: "p1", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: { id: "pub1", title: "A synthetic paper", published: "", authors: [] } }] })),
   );
   return authorization;
 };
@@ -51,7 +52,7 @@ test("Data's table lists the run's papers from the API and opens a paper's findi
   await stubRun(page);
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await expect(page.getByText("No extraction yet")).toHaveCount(0);
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("Twelve of forty had the outcome.").first()).toBeVisible();
 });
@@ -59,7 +60,7 @@ test("Data's table lists the run's papers from the API and opens a paper's findi
 test("a finding's evidence opens its paper's PDF, read with the session's token", async ({ page }) => {
   const authorization = await stubRun(page);
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
   expect(authorization[0]).toMatch(/^Bearer .+/);
@@ -68,7 +69,7 @@ test("a finding's evidence opens its paper's PDF, read with the session's token"
 test("a finding's evidence falls back to its publication's file when the run names none", async ({ page }) => {
   const authorization = await stubRun(page, unread);
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
   await expect(page.getByText("A synthetic page.").first()).toBeVisible();
   expect(authorization[0]).toMatch(/^Bearer .+/);
@@ -80,7 +81,7 @@ const file = (id: string, sha256: string) => ({ id, recorded: "2026-12-01T00:00:
 /** Opens the first paper's first finding from Data's table. */
 const openFinding = async (page: Page) => {
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await page.getByText("outcome-a").click();
 };
 
@@ -101,7 +102,7 @@ test("the file list is read once a finding is open, and once across two opens", 
     return route.fulfill(listed([file("f1", "")]));
   });
   await page.goto("/topics/t1/topic-review/data?mode=table");
-  await page.getByText("A synthetic paper").first().click();
+  await page.getByRole("button", { name: /A synthetic paper/ }).click();
   await expect(page.getByRole("treeitem", { name: /outcome-a/ })).toBeVisible();
   expect(reads).toBe(0);
   await page.getByText("outcome-a").click();
@@ -121,7 +122,7 @@ test.describe("when the paper's file route fails", () => {
     await stubRun(page);
     await page.route(`**${api}/publication/pub1/file/f1`, (route) => route.fulfill({ status: 500, body: "boom" }));
     await page.goto("/topics/t1/topic-review/data?mode=table");
-    await page.getByText("A synthetic paper").first().click();
+    await page.getByRole("button", { name: /A synthetic paper/ }).click();
     await page.getByText("outcome-a").click();
     await expect(page.getByText("The PDF could not be loaded.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("PDF is not available for this paper.")).toHaveCount(0);

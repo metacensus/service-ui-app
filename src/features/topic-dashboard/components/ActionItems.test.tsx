@@ -1,16 +1,27 @@
 import type { PaperRow } from "@/features/papers";
-import { Prop_Type, Vote_Position, type Member, type PropRecord, type UserRecord, type VoteRecord } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Member, type PropSigned, type UserRecord, type VoteSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
 import ActionItems from "./ActionItems";
 
+vi.mock("@/features/papers", async (importOriginal) => (await import("../queryFixtures")).paperNamesStub(await importOriginal<object>()));
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 
-const statement: PropRecord = { id: "s1", authorId: "u1", type: Prop_Type.Statement, recorded: "", topicId: "t1", description: "Dose matters" };
-const screen: PropRecord = { id: "ta1", authorId: "u1", type: Prop_Type.PaperScreen, recorded: "", topicId: "t1", description: "", subject: { paperId: "p1" } };
+const statement: PropSigned = {
+  id: "s1",
+  authorId: "u1",
+  recorded: "",
+  content: { topicId: "t1", type: Prop_Type.Statement, description: "Dose matters" },
+};
+const screen: PropSigned = {
+  id: "ta1",
+  authorId: "u1",
+  recorded: "",
+  content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "", subject: { paperId: "p1" } },
+};
 const paper = { id: "p1", topicId: "t1", publicationId: "pub1", recorded: "", publication: { id: "pub1", title: "A trial of creatine" } } as PaperRow;
-const voteOn = (propId: string) => ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For }) as VoteRecord;
+const voteOn = (propId: string) => ({ content: { propId, topicId: "t1", userId: "7", position: Vote_Position.For } }) as VoteSigned;
 
 const self = { id: "7" } as UserRecord;
 type Review = Parameters<typeof ActionItems>[0]["extraction"];
@@ -18,9 +29,9 @@ const read: Review = { summary: null, isPending: false, isError: false, refetch:
 
 const render = (
   props = loaded([statement]),
-  myVotes = loaded<VoteRecord[]>([]),
+  myVotes = loaded<VoteSigned[]>([]),
   papers = loaded<PaperRow[]>([]),
-  screening = loaded<PropRecord[]>([]),
+  screening = loaded<PropSigned[]>([]),
   selfQuery = loaded(self),
   membersQuery = loaded([{ id: "7" } as Member]),
   extraction: Review = read
@@ -93,6 +104,7 @@ describe("ActionItems", () => {
     expect(html).toContain("Dose matters");
     expect(html).toContain("Screen papers (1)");
     expect(html).toContain('href="/topics/t1/topic-papers/p1"');
-    expect(html).toContain("Title and abstract: A trial of creatine");
+    expect(html).toContain("Title and abstract:");
+    expect(html).toContain("Name of p1");
   });
 });

@@ -13,15 +13,19 @@ import { Button, Chip, Notice, StatusChip, type DataTableColumn } from "@metacen
 import { useSelf } from "@/hooks/useGetUserId";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { apiClient } from "@/lib/apiClient";
+import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
-import { checkCounts, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
+import { writeFailure } from "../spec/write";
+import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
+  NO_STUDY,
   agentChoices,
   estimateText,
   leaveOut,
@@ -45,7 +49,7 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
       ? every
         ? "Every study is left out by its count."
         : "No row matches these filters. Change them under Your data to keep some."
-      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters. The run decides which studies it pools.`;
+      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
 const UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
@@ -87,6 +91,7 @@ export type StudiesViewProps = {
   rows: StudyRow[];
   /** Every agent choice inside the list: study rows, overlaps and variants. */
   choices: number;
+  topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
   results: ReadonlyMap<string, Result>;
@@ -97,6 +102,8 @@ export type StudiesViewProps = {
   folded: boolean;
   onReopen: () => void;
   onLeaveOut: (paperId: string) => void;
+  /** Leaves out each of the studies, in one write. */
+  onLeaveOutAll: (paperIds: string[]) => void;
   onPutBack: (paperId: string) => void;
   onConfirm: () => void;
   /** A write or a confirmation is in flight, or a proposal is previewed. */
@@ -127,7 +134,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
                 const how = obtained(view.run, cell.field, result?.schemaVersion);
-                const quotes = cell.evidenceKeys.flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
+                const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
                     <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>
@@ -167,13 +174,43 @@ const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: str
   return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
 };
 
+/** Each field in which a study holds no value: how many studies, and where the others record it. */
+const valuelessFields = (used: StudyRow[]) => {
+  const byField = new Map<string, { papers: Set<string>; under: Map<string, Set<string>> }>();
+  for (const row of used)
+    for (const { field, under } of row.fit?.unsaid ?? []) {
+      const entry = byField.get(field) ?? { papers: new Set<string>(), under: new Map<string, Set<string>>() };
+      entry.papers.add(row.paperId);
+      for (const other of under) entry.under.set(other, (entry.under.get(other) ?? new Set<string>()).add(row.paperId));
+      byField.set(field, entry);
+    }
+  return [...byField].map(([field, entry]) => ({
+    field,
+    studies: entry.papers.size,
+    under: [...entry.under].map(([other, papers]): [string, number] => [other, papers.size]),
+  }));
+};
+
+/** What a study's fit shows in one chip each, for a screen too narrow to show the column of reasons. */
+const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
+  <span className="flex flex-wrap gap-1 whitespace-nowrap md:hidden">
+    {fit?.unchecked && <StatusChip tone="neutral">Not checked</StatusChip>}
+    {fit && fit.fails.length > 0 && <StatusChip tone="caution">{"Doesn't fit"}</StatusChip>}
+    {fit && fit.unsaid.length > 0 && <StatusChip tone="neutral">No value in this field</StatusChip>}
+    {fit && fit.unread.length > 0 && <StatusChip tone="neutral">{"Can't tell"}</StatusChip>}
+  </span>
+);
+
 /** The list and its confirmation, from what has been read. With no `inclusion`
- *  the count is the rows the filters keep, and the run decides the studies. */
+ *  the count is the rows the filters keep. */
 export function StudiesView(view: StudiesViewProps) {
   const { inclusion, rows, name, confirmation, folded, choices } = view;
   const poolable = view.notPoolable.length === 0;
   const used = rows.filter((row) => row.state === "used");
   const left = rows.filter((row) => row.refused);
+  const unfit = rows.filter((row) => row.state === "used" && row.fit && row.fit.fails.length > 0);
+  const valueless = valuelessFields(used);
+  const unclear = used.filter((row) => row.fit && row.fit.fails.length === 0 && (row.fit.unchecked || row.fit.unread.length > 0));
 
   const columns: DataTableColumn<StudyRow>[] = [
     {
@@ -188,9 +225,10 @@ export function StudiesView(view: StudiesViewProps) {
         >
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
-            {name(row.paperId)}
+            <PaperLink topicId={view.topicId} paperId={row.paperId} />
             {!row.proposed && touches(view.marks?.pending, row.paperId) && <AgentDot label="A proposal is pending" />}
           </span>
+          <FitChips fit={row.state === "used" ? row.fit : undefined} />
           {row.agent && row.state === "used" && row.why && <span className="text-sm font-normal text-(--mc-ink-secondary)">{row.why}</span>}
           {row.proposed && (
             <Chip family="purple" className="w-fit">
@@ -226,6 +264,34 @@ export function StudiesView(view: StudiesViewProps) {
             {row.reason && <span className="text-sm">{row.reason}</span>}
           </span>
         ),
+    },
+    {
+      key: "fit",
+      header: "Fits the question",
+      value: (row) => (row.fit?.fails.length ? "Doesn't fit" : row.fit?.unchecked ? "Not checked" : row.fit?.unsaid.length ? "No value in this field" : row.fit?.unread.length ? "Can't tell" : "—"),
+      render: (row) => {
+        const fit = row.fit;
+        if (!fit) return "—";
+        const lines = (texts: string[], quiet = false) =>
+          texts.map((text) => (
+            <span key={text} className={quiet ? "text-sm text-(--mc-ink-secondary)" : "text-sm"}>
+              {text}
+            </span>
+          ));
+        if (!fit.unchecked && fit.fails.length + fit.unsaid.length + fit.unread.length === 0) return "—";
+        return (
+          <span className="flex flex-col gap-0.5">
+            {fit.unchecked && <StatusChip tone="neutral">Not checked</StatusChip>}
+            {fit.unchecked && <span className="text-sm text-(--mc-ink-secondary)">{fit.unchecked}</span>}
+            {fit.fails.length > 0 && <StatusChip tone="caution">{"Doesn't fit"}</StatusChip>}
+            {lines(fit.fails)}
+            {fit.unsaid.length > 0 && <StatusChip tone="neutral">No value in this field</StatusChip>}
+            {lines(fit.unsaid.map(({ text }) => text), true)}
+            {fit.unread.length > 0 && <StatusChip tone="neutral">{"Can't tell"}</StatusChip>}
+            {lines(fit.unread, true)}
+          </span>
+        );
+      },
     },
   ];
 
@@ -265,6 +331,31 @@ export function StudiesView(view: StudiesViewProps) {
           : {computedReason(view.computed)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {computedChange}
         </Notice>
       )}
+      {unfit.length > 0 && (
+        <Notice tone="alert">
+          <span className="flex flex-col items-start gap-2">
+            <span>
+              {plural(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+            </span>
+            <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
+              {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
+            </Button>
+          </span>
+        </Notice>
+      )}
+      {valueless.length > 0 && (
+        <Notice tone="info">
+          <span className="flex flex-col gap-1">
+            {valueless.map(({ field, studies, under }) => (
+              <span key={field}>
+                {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
+                {under.length > 0 ? `: the same printed words are coded under ${under.map(([other, n]) => `${other} for ${n}`).join(" and under ")}` : ""}.
+              </span>
+            ))}
+            <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
+          </span>
+        </Notice>
+      )}
       {folded ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
           <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
@@ -283,7 +374,7 @@ export function StudiesView(view: StudiesViewProps) {
             rowLabel={(row) => name(row.paperId)}
             detail={(row) => <Band row={row} view={view} />}
             defaultExpanded={view.defaultExpanded}
-            empty={inclusion ? "No study is in the selection." : "The spec names no study yet; the run picks them from these rows."}
+            empty={inclusion ? "No study is in the selection." : NO_STUDY}
             action={(row) =>
               row.state === "used" ? (
                 <Button
@@ -313,11 +404,12 @@ export function StudiesView(view: StudiesViewProps) {
               <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
                 {inclusion ? `Confirm ${plural(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
               </Button>
-              <p className="text-sm">
-                {inclusion
-                  ? `You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`
-                  : `You agree these rows are the run's inputs; the run decides which studies it pools. ${plural(choices, "agent choice", "agent choices")} inside.`}
-              </p>
+              <p className="text-sm">{`You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`}</p>
+              {unclear.length > 0 && (
+                <p className="text-sm">
+                  {`${unclear.length} of these couldn't be checked against the question.`}
+                </p>
+              )}
             </div>
           )}
         </>
@@ -348,6 +440,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const inclusion = latest.preview?.inclusion;
   const known = { comparability: latest.comparability, inclusion };
   const ids = studyRows(view.content.comparability, known, new Map(), proposed).map((row) => row.paperId);
+  const { name } = useTopicPapers(latest.topicId);
   const data = useStudyData(latest.topicId, view.content.selection?.runId, ids, latest.selection?.schemaVersion);
   // The run's rows are read always: the rows the filters keep are counted from them, and the spec's studies are checked against the selection's counts.
   const selection = view.content.selection;
@@ -365,13 +458,29 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         ? "The selection's counts could not be checked against these studies: the run or schema version it names is not there."
         : undefined;
 
-  const rows = studyRows(view.content.comparability, known, data.results, proposed, counting?.refused);
+  const fits = useMemo(
+    () =>
+      kept.data
+        ? fitOf(kept.data, selection, comparability)
+        : uncheckedFits(
+            comparability,
+            kept.error
+              ? "The run's rows could not be read."
+              : kept.unreadable
+                ? "The run or schema version the selection names is not there."
+                : "The run's rows are loading.",
+          ),
+    [kept.data, kept.error, kept.unreadable, selection, comparability],
+  );
+  const rows = studyRows(view.content.comparability, known, data.results, proposed, counting?.refused, fits);
   const confirmation = latest.confirmation;
-  const exclusions = latest.comparability?.exclusions ?? [];
-  const write = (next: AnalysisComparability_Exclusion[]) => {
+  /** Writes the exclusions `next` makes of those the write applies to, which are what the write before it left. */
+  const write = (next: (current: AnalysisComparability_Exclusion[]) => AnalysisComparability_Exclusion[]) => {
     setMessage(undefined);
-    void spec.write({ comparability: { exclusions: next } });
+    spec.write((content) => ({ comparability: { exclusions: next(content.comparability?.exclusions ?? []) } })).catch((cause: unknown) => setMessage({ tone: "alert", text: writeFailure(cause) }));
   };
+
+  const leaveOutAll = (paperIds: string[]) => self.data && write((current) => paperIds.reduce((next, id) => leaveOut(next, id, self.data!.id), current));
 
   const confirm = async () => {
     setConfirming(true);
@@ -407,15 +516,17 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       confirmation={confirmation}
       rows={rows}
       choices={agentChoices(rows, view.content.comparability)}
-      name={data.name}
+      topicId={latest.topicId}
+      name={name}
       run={data.run}
       results={data.results}
       source={source}
       marks={marks}
       folded={Boolean(confirmation) && !reopened}
       onReopen={() => setReopened(true)}
-      onLeaveOut={(paperId) => self.data && write(leaveOut(exclusions, paperId, self.data.id))}
-      onPutBack={(paperId) => write(putBack(exclusions, paperId))}
+      onLeaveOut={(paperId) => leaveOutAll([paperId])}
+      onLeaveOutAll={leaveOutAll}
+      onPutBack={(paperId) => write((current) => putBack(current, paperId))}
       onConfirm={() => void confirm()}
       busy={busy}
       message={message}

@@ -1,4 +1,4 @@
-import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type PaperSigned, type Publication, type RunChatMessage } from "@metacensus/library-api";
+import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type Paper, type Publication, type RunChatMessage } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 
 /** A synthetic run and its approved version, served as the API does, for the specs and for looking at the app. */
@@ -29,6 +29,8 @@ export type Options = {
   /** Review items per paper, of which `selectedPerPaper` are listed. */
   itemsPerPaper?: number;
   selectedPerPaper?: number | ((paper: number) => number);
+  /** Every paper is by this surname, so their names read alike and are lettered. */
+  surname?: string;
   revision?: number;
   removed?: Removal[];
   /** The run has no seal yet, as before it is complete. */
@@ -52,12 +54,12 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     journal: "Journal of Examples",
     published: "2021",
     abstract: "",
-    authors: [],
+    authors: options.surname ? [{ family: options.surname, given: "A", literal: "", orcid: "" }] : [],
   });
-  const paper = (i: number): PaperSigned & { publication: Publication } => ({
+  const paper = (i: number): Paper & { publication: Publication } => ({
     id: paperIdOf(i),
     recorded: "2026-01-01T00:00:00Z",
-    content: { topicId: "t1", publicationId: `pub${i + 1}` },
+    topicId: "t1", publicationId: `pub${i + 1}`, authorId: "u1",
     publication: publication(i),
   });
   const ids = Array.from({ length: papers }, (_, i) => i);

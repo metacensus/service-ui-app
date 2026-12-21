@@ -4,29 +4,29 @@ import {
   RunPaper_Outcome,
   Vote_Position,
   type Judgment,
-  type PropRecord,
+  type PropSigned,
   type ResultSummary,
   type ReviewItem,
   type ReviewSet,
   type Run,
   type RunPaper,
-  type VoteRecord,
+  type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { actionItems, dashboardStatements, extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./model";
 
-const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropRecord => ({
+const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
   authorId: "u1",
-  type,
   recorded,
-  topicId: "t1",
-  description: `${id} text`,
-  ...(paperId && { subject: { paperId } }),
+  content: { topicId: "t1", type, description: `${id} text`, ...(paperId && { subject: { paperId } }) },
 });
 
-const vote = (propId: string, removed?: string): VoteRecord =>
-  ({ propId, topicId: "t1", userId: "7", position: Vote_Position.For, recorded: "2026-01-01", ...(removed && { removal: { userId: "7", recorded: removed } }) }) as VoteRecord;
+const vote = (propId: string, removed?: string): VoteSigned => ({
+  recorded: "2026-01-01",
+  content: { propId, topicId: "t1", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
+  ...(removed && { removal: { userId: "7", recorded: removed } }),
+});
 
 const paper = (id: string) =>
   ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01", publication: { id: `pub-${id}`, title: `Paper ${id}` } }) as PaperRow;
@@ -60,8 +60,8 @@ describe("actionItems", () => {
       {
         category: "Screen papers",
         items: [
-          { kind: "Paper", id: "ta1", label: "Title and abstract: Paper p1", to: "/topics/t1/topic-papers/p1" },
-          { kind: "Paper", id: "ft1", label: "Full text: Paper p1", to: "/topics/t1/topic-papers/p1" },
+          { kind: "Paper", id: "ta1", label: "Title and abstract:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
+          { kind: "Paper", id: "ft1", label: "Full text:", paperId: "p1", to: "/topics/t1/topic-papers/p1" },
         ],
       },
     ]);
@@ -89,7 +89,7 @@ describe("actionItems", () => {
       {
         category: "Review data extractions",
         items: [
-          { kind: "Paper", id: "p1", label: "Paper p1: 3 of 4 items unjudged", to: "/topics/t1/topic-review" },
+          { kind: "Paper", id: "p1", label: "3 of 4 items unjudged in", paperId: "p1", to: "/topics/t1/topic-review" },
           { kind: "Run", id: "run-wide", label: "Items spanning papers: 3 of 3 items unjudged", to: "/topics/t1/topic-review" },
         ],
       },
@@ -121,7 +121,7 @@ describe("dashboardStatements", () => {
 
 describe("voteMeters", () => {
   const cast = (position: Vote_Position, n: number) =>
-    Array.from({ length: n }, () => ({ propId: "s1", position }) as VoteRecord);
+    Array.from({ length: n }, () => ({ content: { propId: "s1", position } }) as VoteSigned);
 
   it("gives one meter per position, each out of the standing votes, and leaves withdrawn votes out", () => {
     const withdrawn = { ...cast(Vote_Position.For, 1)[0], removal: { userId: "u9", recorded: "2026-01-02T00:00:00Z" } };
@@ -206,9 +206,13 @@ describe("extractionSummary", () => {
     expect(summary.papersJudged).toBe(2);
   });
 
-  it("counts mandatory items no member has judged, selected or not", () => {
-    expect(extractionSummary(run, results, sets, [judgment("b")]).unjudgedMandatory).toBe(2);
-    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).unjudgedMandatory).toBe(0);
+  it("counts mandatory items judged of all of them, selected or not", () => {
+    expect(extractionSummary(run, results, sets, [judgment("b")]).mandatory).toEqual({ judged: 1, total: 3 });
+    expect(extractionSummary(run, results, sets, ["b", "c", "d"].map((key) => judgment(key))).mandatory).toEqual({ judged: 3, total: 3 });
+  });
+
+  it("counts no mandatory item as a total of 0", () => {
+    expect(extractionSummary(run, results, [set("p1", [item("a", "alpha")])], [judgment("a")]).mandatory).toEqual({ judged: 0, total: 0 });
   });
 });
 

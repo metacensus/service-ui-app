@@ -1,4 +1,5 @@
 import { useUsers } from "@/features/members";
+import { taggedName } from "@/lib/accountTag";
 import {
   DataTable,
   ErrorState,
@@ -8,7 +9,13 @@ import {
 import type { UserRecord } from "@metacensus/library-api";
 
 const columns: DataTableColumn<UserRecord>[] = [
-  { key: "name", header: "Name", value: (user) => user.name || user.id, sortable: true },
+  {
+    key: "name",
+    header: "Name",
+    value: (user) => user.name || user.id,
+    render: (user) => taggedName(user.name, user.id),
+    sortable: true,
+  },
   { key: "country", header: "Country", sortable: true, facet: true },
 ];
 

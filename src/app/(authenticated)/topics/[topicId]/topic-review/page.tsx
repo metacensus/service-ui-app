@@ -10,6 +10,7 @@ import {
   PageHeader,
 } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
+import { taggedName } from "@/lib/accountTag";
 import ReviewDecidedHistory from "@/features/reviewer-workspace/components/ReviewDecidedHistory";
 import ReviewKindSection from "@/features/reviewer-workspace/components/ReviewKindSection";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
@@ -75,7 +76,7 @@ const TopicReview = ({ params }: Props) => {
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
-  const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, storageMode } =
+  const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, userId, storageMode } =
     useReviewState(topicId, runId);
 
   // A chosen paper that leaves the scope (approved papers only toggled) reads as
@@ -118,8 +119,9 @@ const TopicReview = ({ params }: Props) => {
 
   const filterBar = (
     <ReviewLandingFilters
+      topicId={topicId}
       filters={shownFilters}
-      paperOptions={landing?.paperOptions ?? []}
+      paperIds={landing?.scope.paperIds ?? []}
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
@@ -148,7 +150,7 @@ const TopicReview = ({ params }: Props) => {
             {reviewerName && (
               <>
                 {" "}
-                Reviewing as <strong>{reviewerName}</strong>.
+                Reviewing as <strong>{userId ? taggedName(reviewerName, userId) : reviewerName}</strong>.
               </>
             )}
           </>
@@ -236,6 +238,7 @@ const TopicReview = ({ params }: Props) => {
 
           {landing.sections.map((section) => (
             <ReviewKindSection
+              topicId={topicId}
               key={section.kind}
               section={section}
               taskHref={taskHref}
@@ -251,7 +254,7 @@ const TopicReview = ({ params }: Props) => {
             opens the next undecided one.
           </p>
 
-          <ReviewDecidedHistory entries={decided} taskHref={taskHref} nameOf={nameOf} />
+          <ReviewDecidedHistory topicId={topicId} entries={decided} taskHref={taskHref} nameOf={nameOf} />
         </div>
       )}
     </div>

@@ -1,6 +1,3 @@
-import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
-import { setSigningPhase } from "@/lib/signingActivity";
 import {
   Button,
   Card,
@@ -9,6 +6,8 @@ import {
   Field,
   Input,
   Label,
+  paperNamer,
+  type PaperRefPaper,
   SegmentedControl,
   Select,
   StatusLine,
@@ -16,7 +15,9 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
+import { papersQuery } from "../../data/papers";
+import { publicationsOf } from "../../model/names";
 import { authorsLine, identifiersLine } from "../../model/publication";
 import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
@@ -32,15 +33,20 @@ import {
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
 
-const columns = (open: (hit: HitRow) => void) =>
+const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
+  ...hit.publication,
+  id: hit.publication.id || hitKey(hit) || `hit ${at}`,
+});
+
+const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
   [
     {
-      key: "title",
-      header: "Title",
-      value: (hit) => hit.publication.title,
+      key: "paper",
+      header: "Paper",
+      value: name,
       render: (hit) => (
         <span>
-          {hit.publication.title}
+          {name(hit)}
           {hit.paperId && (
             <span className="block text-xs text-muted-foreground">
               Already in topic
@@ -78,7 +84,7 @@ const columns = (open: (hit: HitRow) => void) =>
         <Button
           variant="text"
           onClick={() => open(hit)}
-          aria-label={`Abstract of ${hit.publication.title}`}
+          aria-label={`Abstract of ${name(hit)}`}
         >
           Read
         </Button>
@@ -102,12 +108,11 @@ type ImportPapersProps = {
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
- * are added to the topic one after another, each paper a signed write.
+ * are added to the topic one after another.
  */
 export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const canSign = useCanSign();
 
   const [field, setField] = useState<TermField>("all");
   const [text, setText] = useState("");
@@ -123,8 +128,15 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const hits = useQuery(hitsQuery(topicId, submitted));
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
+  const topicPapers = useQuery(papersQuery(topicId)).data;
+  // The topic's publications lead, so a hit it already holds keeps the topic's name.
+  const namer = useMemo(
+    () => paperNamer([...publicationsOf(topicPapers ?? []), ...rows.map(paperOfHit)]),
+    [topicPapers, rows],
+  );
+  const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
   const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
-  const importing = progress !== undefined && progress.done < progress.of && !progress.choice;
+  const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
   const add = (clause: string | null) => {
@@ -280,7 +292,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             label="PubMed hits"
             filterLabel="Filter hits"
             rows={rows}
-            columns={columns(setOpened)}
+            columns={columns(name, setOpened)}
             rowKey={hitKey}
             selectable
             selected={selected}
@@ -293,8 +305,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
           {opened && (
             <Card
               level={3}
-              title={opened.publication.title}
-              meta={[opened.publication.journal, opened.publication.published]
+              title={name(opened)}
+              meta={[opened.publication.title, opened.publication.journal, opened.publication.published]
                 .filter(Boolean)
                 .join(" · ")}
               actions={
@@ -321,25 +333,16 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
                 {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
               </StatusLine>
             )}
-            <div className={signRow}>
-              <div>
-                <Button
-                  signs
-                  {...signsProps(canSign, () => void addSelected(), { busy: importing, signing: "each paper" })}
-                  disabled={selected.length === 0}
-                >
-                  {selected.length > 0
-                    ? `Add ${selected.length} selected`
-                    : "Add selected"}
-                </Button>
-              </div>
-              <SignPrompt
-                signing={progress ? `paper ${progress.done + 1} of ${progress.of}` : "the papers"}
-                pending={importing}
-                error={progress?.choice}
-                asks={selected.length > 1 ? { count: selected.length, each: "paper" } : undefined}
-                choice={`Not signed. ${progress?.added ?? 0} added, and the rest stay selected.`}
-              />
+            <div>
+              <Button
+                onClick={() => void addSelected()}
+                aria-busy={importing || undefined}
+                disabled={selected.length === 0 || importing}
+              >
+                {selected.length > 0
+                  ? `Add ${selected.length} selected`
+                  : "Add selected"}
+              </Button>
             </div>
           </div>
         </>

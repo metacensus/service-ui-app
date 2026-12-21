@@ -1,13 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { AnalysisMeasure_Kind } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
-import { CompareView } from "./Compare";
+import { usersQuery } from "@/features/members/queries";
+import Compare, { CompareView } from "./Compare";
+import { shelfOf } from "../shelf/fixtures";
 import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { compareFixture, TITLES } from "./fixtures";
 import { columnOf, rowsIn, shared, type Side } from "./model";
 
 const fixture = compareFixture();
-const name = (paperId: string) => TITLES[paperId] ?? paperId;
+const name = titled(TITLES);
 const sides: Side[] = fixture.analyses.map((analysis, i) => ({
   analysis,
   number: i + 1,
@@ -37,15 +41,19 @@ describe("the comparison's figures", () => {
     expect(columnOf(notPoolable, name).title).toBe("Result 3 · Fixed effect · rev 2 · Ada");
   });
 
-  it("head a result of several estimates with the first and say how many more, and keep an estimate beside studies set aside", () => {
+  it("head a result of several estimates with the first, named, give no one estimate's model, k or I² as the result's, and keep an estimate beside studies set aside", () => {
     const built = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").analysis("u", "s", "SetAside").build();
     const revision = { ...built.specs[0]!, plan: TWO_ESTIMATES_PLAN };
     const [two, aside] = built.analyses.map((analysis, i) => columnOf({ analysis, number: i + 1, revision, member: "Ada" }, name));
     expect(two!.title).toBe("Result 1 · rev 1 · Ada");
+    expect(two!.headlineOf).toBe("Random effects (REML) · step s1 · first of 2 estimates");
     expect(aside!.title).toBe("Result 2 · Random effects (REML) · k = 3 · rev 1 · Ada");
-    expect(two!.cells).toMatchObject({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
-    expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", k: "3" });
+    expect(aside!.headlineOf).toBeUndefined();
+    expect(two!.cells).toEqual({ estimate: "1.80 +1 more", interval: "1.30 to 2.40", iSquared: "—", k: "—", model: "2 estimates" });
+    expect(aside!.cells).toMatchObject({ estimate: "1.80", interval: "1.30 to 2.40", iSquared: "12.50%", k: "3" });
     expect(aside!.headline).toEqual({ estimate: "1.80", lower: "1.30", upper: "2.40" });
+    const html = renderToStaticMarkup(<CompareView sides={[{ analysis: built.analyses[0]!, number: 1, revision, member: "Ada" }, first]} name={name} onClose={vi.fn()} />);
+    expect(html).toContain("<p class=\"text-sm\">Random effects (REML) · step s1 · first of 2 estimates</p>");
   });
 
   it("give each plot its own scale when the measures differ, and say so", () => {
@@ -91,5 +99,34 @@ describe("the comparison", () => {
     expect(html).toContain("Result 3 against Result 1: ");
     expect(html).toMatch(/text-\[32px\][^>]*>Not poolable</);
     expect(html).not.toContain("each plot keeps a scale of its own");
+  });
+});
+
+const users = (...rows: [string, string][]) => rows.map(([id, name]) => ({ id, name, email: "", country: "" }));
+const client = (seed?: ReturnType<typeof users>) => {
+  const queries = new QueryClient();
+  if (seed) queries.setQueryData(usersQuery().queryKey, seed);
+  return queries;
+};
+
+const compared = fixture.analyses.slice(0, 2).map((a) => ({ ...a, userId: "user:aaaaaaaa" }));
+const compare = (queries: QueryClient) =>
+  renderToStaticMarkup(
+    <QueryClientProvider client={queries}>
+      <Compare topicId="t1" shelf={shelfOf(compared, compared)} />
+    </QueryClientProvider>,
+  );
+
+describe("the comparison's member", () => {
+  it("is the member's tagged name", () => {
+    expect(compare(client(users(["user:aaaaaaaa", "Ada"])))).toContain("aaaaaaaa · \u2068Ada\u2069");
+  });
+
+  it("reads Loading… while the users load", () => {
+    expect(compare(client())).toContain("Loading…");
+  });
+
+  it("is the bare tag for a member with no name", () => {
+    expect(compare(client(users(["user:aaaaaaaa", ""])))).toContain("aaaaaaaa");
   });
 });

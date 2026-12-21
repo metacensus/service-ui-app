@@ -74,6 +74,8 @@ export type HistoryRow = {
   k: string;
   iSquared: string;
   by: string;
+  /** The raw name `by` is sorted and searched on. */
+  byName: string;
   when: string;
 };
 
@@ -81,22 +83,26 @@ export type HistoryRow = {
 export function historyRows(
   numbered: readonly Numbered[],
   name: (paperId: string) => string,
-  member: (userId: string) => string,
+  member: (userId: string) => { label: string; name: string },
   when: (recorded: string) => string,
 ): HistoryRow[] {
   return numbered.map(({ analysis, number, revision }, i) => {
     const before = numbered[i - 1];
     const changes = before ? between(before.revision, revision) : [];
-    const { pooled, heterogeneity } = findingsOf(analysis.findings, revision?.plan);
+    const { pooled, heterogeneity, estimates } = findingsOf(analysis.findings, revision?.plan);
+    // With several estimates k and I² are each estimate's own, so no one stands for the result.
+    const one = estimates.length < 2;
     const values = valuesOf(analysis);
+    const who = member(analysis.userId);
     return {
       id: analysis.id,
       number: String(number),
       changed: !before ? "First result" : changes ? changeWords(changes, name) : "…",
       headline: valueLine(analysis),
-      k: pooled ? String(pooled.rows.length) : "—",
-      iSquared: heterogeneity ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
-      by: member(analysis.userId),
+      k: pooled && one ? String(pooled.rows.length) : "—",
+      iSquared: heterogeneity && one ? `${resolve(values, heterogeneity.iSquared)}%` : "—",
+      by: who.label,
+      byName: who.name,
       when: analysis.recorded ? when(analysis.recorded) : "",
     };
   });

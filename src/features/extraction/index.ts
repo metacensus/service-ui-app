@@ -1,3 +1,4 @@
+export { RunName } from "./RunName";
 export { RunResults } from "./RunResults";
 export { ResultsIndex, ResultsPager, RunPicker, resultsIndexPath } from "./ResultsIndex";
 export {
@@ -14,7 +15,7 @@ export {
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
-export { cellSubject, cellText, newestFirst, pickerRuns, runEvidence } from "./runModel";
+export { cellSubject, cellText, newestFirst, pickerRuns, runEvidence, runLabel } from "./runModel";
 export {
   judgedState,
   judgmentRequest,
@@ -33,6 +34,7 @@ export {
   hasApprovedVersion,
   removalDetail,
   removalsOf,
+  sameRemovals,
   saveApprovedRun,
   saveFailedMessage,
   isNotServed,

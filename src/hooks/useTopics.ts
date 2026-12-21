@@ -1,27 +1,46 @@
 import { apiClient } from "@/lib/apiClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import type { Member, TopicRecord } from "@metacensus/library-api";
+import type { Member, TopicRecord, TopicSigned } from "@metacensus/library-api";
 
-export const topicsQuery = queryOptions({
-  queryKey: ["topics"],
-  queryFn: (): Promise<TopicRecord[]> => apiClient.listTopics({}),
+/** A topic as the pages read it: its fields beside its id, with none once it is removed. */
+export const flatTopic = (topic: TopicSigned): TopicRecord => ({
+  name: "",
+  description: "",
+  ...topic.content,
+  id: topic.id,
+  recorded: topic.recorded,
+  authorId: topic.authorId,
+  ...(topic.removal && { removal: topic.removal }),
 });
 
-/** The topics `memberId` belongs to. */
+const flatTopics = (topics: TopicSigned[]) => topics.map(flatTopic);
+
+/** Every topic as signed: the one read the list, the dashboard and the pickers project from. */
+export const topicsQuery = queryOptions({
+  queryKey: ["topics"],
+  queryFn: (): Promise<TopicSigned[]> => apiClient.listTopicsSigned({}),
+});
+
+/** The topics `memberId` belongs to, as signed. */
 export const memberTopicsQuery = (memberId: string | undefined) =>
   queryOptions({
     queryKey: ["topics", "member", memberId],
-    queryFn: (): Promise<TopicRecord[]> => apiClient.listTopics({ memberId }),
+    queryFn: (): Promise<TopicSigned[]> => apiClient.listTopicsSigned({ memberId }),
     enabled: !!memberId,
   });
 
-export const useTopics = () => useQuery(topicsQuery);
+export const useTopics = () => useQuery({ ...topicsQuery, select: flatTopics });
 
-export const useTopic = (topicId: string) =>
-  useQuery({
-    queryKey: [`topic-details-${topicId}`],
-    queryFn: (): Promise<TopicRecord> => apiClient.getTopic({ topicId }),
+/** One topic as signed: the one read of it, whose projections are `useTopic` and the mark's record. */
+export const topicQuery = (topicId: string) =>
+  queryOptions({
+    queryKey: ["topic", topicId],
+    queryFn: (): Promise<TopicSigned> => apiClient.getTopicSigned({ topicId }),
   });
+
+export const useTopic = (topicId: string) => useQuery({ ...topicQuery(topicId), select: flatTopic });
+
+export const useTopicSigned = (topicId: string) => useQuery(topicQuery(topicId));
 
 export type NamedMember = Member & { name: string };
 

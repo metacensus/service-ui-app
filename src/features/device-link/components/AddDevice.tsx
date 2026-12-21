@@ -3,13 +3,15 @@ import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { badgesOf } from "@/components/shared/SignedWrite";
+import { taggedName } from "@/lib/accountTag";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, loginChallengeQuery } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { useRouter } from "@/lib/next-navigation-compat";
 import { deviceLinkQuery } from "../data/deviceLink";
-import { openDeviceLink, proveDevice, signInWithNewKey } from "../data/flow";
+import { JOIN_SIGNATURES, openDeviceLink, proveDevice, signInWithNewKey } from "../data/flow";
 import { approveLink, deviceLabel, formatCode } from "../model/code";
 import { type JoinStep, joinStep } from "../model/step";
 import { QrCode } from "./QrCode";
@@ -30,6 +32,34 @@ const said = (step: JoinStep, name?: string): string | undefined =>
     signIn: "Approved. Signing in with the new key.",
     expired: "The code expired before it was approved.",
   })[step];
+
+/** The step that asks whether to join: its one button signs the new key's possession. */
+export function JoinAsk({
+  name,
+  userId,
+  deviceLabel,
+  busy,
+  onJoin,
+}: {
+  name: string;
+  userId: string;
+  deviceLabel?: string;
+  busy: boolean;
+  onJoin: () => void;
+}) {
+  const who = taggedName(name, userId);
+  return (
+    <>
+      <h2 className="text-2xl font-medium">Join {who}&apos;s account?</h2>
+      <p className="mt-4">
+        {who} is approving {deviceLabel}. Only say yes if that is you.
+      </p>
+      <Button wrapperClassName="mt-6" onClick={onJoin} disabled={busy} aria-busy={busy} badges={badgesOf(JOIN_SIGNATURES)}>
+        {busy ? "Proving…" : "Yes, join"}
+      </Button>
+    </>
+  );
+}
 
 /** "Add this device": a device with no key of the account asks a device with one to approve it. The page's shell is the route's. */
 export default function AddDevice() {
@@ -108,7 +138,7 @@ export default function AddDevice() {
   };
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
-  const name = link?.claim?.userName;
+  const claim = link?.claim;
   const ready = fresh(challenge);
   // The press signs in over the held challenge, so it waits for one.
   const actions =
@@ -151,22 +181,14 @@ export default function AddDevice() {
           </div>
         </>
       )}
-      {step === "ask" && (
-        <>
-          <h2 className="text-2xl font-medium">Join {name}&apos;s account?</h2>
-          <p className="mt-4">
-            {name} is approving {link?.deviceLabel}. Only say yes if that is you.
-          </p>
-          <Button className="mt-6" onClick={join} disabled={busy} aria-busy={busy}>
-            {busy ? "Proving…" : "Yes, join"}
-          </Button>
-        </>
+      {step === "ask" && claim && (
+        <JoinAsk name={claim.userName} userId={claim.userId} deviceLabel={link.deviceLabel} busy={busy} onJoin={join} />
       )}
       <StatusLine
         className="mt-6"
         state={failed || step === "expired" ? "failed" : refused ? "idle" : busy || step === "wait" || step === "signIn" ? "busy" : "idle"}
       >
-        {failed ?? (refused ? "Approved. Sign in to finish." : said(step, name))}
+        {failed ?? (refused ? "Approved. Sign in to finish." : said(step, claim && taggedName(claim.userName, claim.userId)))}
       </StatusLine>
       {actions}
     </>

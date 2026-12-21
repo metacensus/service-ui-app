@@ -36,8 +36,8 @@ describe("TopicList", () => {
   it("rows each topic with its link, description, created date and member count", () => {
     const html = list({
       topics: [
-        { id: "topic:1", recorded: "2026-03-04T12:00:00Z", name: "Statins", description: "Do statins help?" },
-        { id: "topic:2", name: "Aspirin", description: "Does aspirin help?" },
+        { id: "topic:1", recorded: "2026-03-04T12:00:00Z", authorId: "u1", content: { name: "Statins", description: "Do statins help?" } },
+        { id: "topic:2", authorId: "u1", content: { name: "Aspirin", description: "Does aspirin help?" } },
       ],
       memberCounts: { "topic:1": 3 },
     });
@@ -55,14 +55,23 @@ describe("TopicList", () => {
   it("filters the rows by its filter", () => {
     const html = list({
       topics: [
-        { id: "topic:1", name: "Statins", description: "Do statins help?" },
-        { id: "topic:2", name: "Aspirin", description: "Does aspirin help?" },
+        { id: "topic:1", authorId: "u1", content: { name: "Statins", description: "Do statins help?" } },
+        { id: "topic:2", authorId: "u1", content: { name: "Aspirin", description: "Does aspirin help?" } },
       ],
       filter: "aspirin",
     });
 
     expect(html).toContain("Aspirin");
     expect(html).not.toContain("Statins");
+  });
+
+  it("names a removed topic by neither a name nor a description, and marks it with nothing", () => {
+    const html = list({
+      topics: [{ id: "topic:1", authorId: "u1", removal: { userId: "u1", recorded: "2026-03-05T00:00:00Z" } }],
+    });
+
+    expect(html).toContain('<a href="/topics/topic:1/topic-dashboard"></a>');
+    expect(html).not.toContain("Protected");
   });
 
   it("says there are no topics yet", () => {

@@ -1,10 +1,11 @@
 import "@/features/pdf-reader";
 import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
+import { SealMark } from "@/features/protection";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
-import type { PublicationFileRecord, UserRecord } from "@metacensus/library-api";
+import type { PublicationFile, UserRecord } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -25,19 +26,23 @@ import {
 } from "./files";
 import { Upload } from "./Upload";
 
-const fileLabel = (
-  { name, authorId, recorded }: PublicationFileRecord,
-  users: { data?: readonly UserRecord[]; isPending: boolean }
-) => {
+function FileLabel({ file, users }: { file: PublicationFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
+  const { authorId, recorded } = file;
   const user = users.data?.find((candidate) => candidate.id === authorId);
-  return [
-    name || "PDF",
-    authorId && memberName({ id: authorId, user, userPending: users.isPending }),
-    recorded && formatDateTime(recorded),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-};
+  return (
+    <>
+      {file.name || "PDF"}
+      {authorId && (
+        <>
+          {" · "}
+          {memberName({ id: authorId, user, userPending: users.isPending })}
+        </>
+      )}
+      <SealMark record={file} contentType="metacensus.v1.PublicationFile" />
+      {recorded && ` · ${formatDateTime(recorded)}`}
+    </>
+  );
+}
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
 export function Versions({ topicId, publicationId }: { topicId: string; publicationId: string }) {
@@ -48,7 +53,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
   const canUpload = !!self && !!members && isMember(members, self);
   const versions = useQuery(versionsQuery(publicationId));
   const files = useQuery(filesQuery(publicationId));
-  const [opened, setOpened] = useState<PublicationFileRecord>();
+  const [opened, setOpened] = useState<PublicationFile>();
   const source = useMemo(
     () => opened && fileSource(publicationId, opened.id, opened.sha256),
     [publicationId, opened]
@@ -96,20 +101,14 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
                     <ul className="flex flex-col gap-1">
                       {filesOf(version.id).map((file) => (
                         <li key={file.id}>
-                          {file.removal ? (
-                            <span className="text-sm text-muted-foreground">
-                              {fileLabel(file, users)}, since removed
-                            </span>
-                          ) : (
-                            <Button
-                              variant="text"
-                              className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
-                              aria-pressed={opened?.id === file.id}
-                              onClick={() => setOpened(file)}
-                            >
-                              {fileLabel(file, users)}
-                            </Button>
-                          )}
+                          <Button
+                            variant="text"
+                            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                            aria-pressed={opened?.id === file.id}
+                            onClick={() => setOpened(file)}
+                          >
+                            <FileLabel file={file} users={users} />
+                          </Button>
                         </li>
                       ))}
                     </ul>

@@ -4,12 +4,15 @@ import { createFake, type AgentMessage } from "../src/features/workbench/fake/fa
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { CONFIRM_THEN_RUN, CONFIRMED_AND_RUNNING } from "../src/features/workbench/proposals/useProposals";
-import { SPEC, studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { studiesFixture } from "../src/features/workbench/studies/fixtures";
+import { SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-const SPEC_1 = studiesFixture().specs.filter((s) => s.id === SPEC).at(-1)!;
+/** The exploration pooling from stated counts, which Run can run. */
+const counted = () => computedCountsFixture({ mode: "stated" });
+const SPEC_1 = counted().specs.filter((s) => s.id === SPEC).at(-1)!;
 const PLAN = [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }];
 const STEP: AgentMessage = { text: "Pools the same three studies; leaves none out.", proposal: proposalOver(SPEC_1, { plan: PLAN }) };
 const STEP_AND_MEASURE: AgentMessage = {
@@ -17,12 +20,13 @@ const STEP_AND_MEASURE: AgentMessage = {
   proposal: proposalOver(SPEC_1, { plan: PLAN, selection: { measure: AnalysisMeasure_Kind.RiskRatio } }),
 };
 
-/** Opens the studies' exploration in Python with the agent scripted to answer with `reply`; with `confirmed`, the member confirms the studies first. */
-async function open(page: Page, reply: AgentMessage, confirmed: boolean) {
+/** Opens the fixture's exploration in Python with the agent scripted to answer with `reply`; with `confirmed`, the member confirms the studies first. */
+async function open(page: Page, reply: AgentMessage, confirmed: boolean, fixture = counted()) {
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-  const fake = createFake({ fixture: studiesFixture(), replies: [[reply]] });
+  const fake = createFake({ fixture, replies: [[reply]] });
+  const id = fixture.specs.at(-1)!.id;
   await serveFake(page, fake);
-  await page.goto(`/topics/t1/topic-workbench/${SPEC}?sandbox=python`);
+  await page.goto(`/topics/t1/topic-workbench/${id}?sandbox=python`);
   const canvas = page.getByRole("region", { name: "Canvas" });
   const studies = canvas.getByRole("region", { name: "Studies" });
   if (confirmed) {
@@ -33,7 +37,7 @@ async function open(page: Page, reply: AgentMessage, confirmed: boolean) {
   await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
   const block = chat.getByRole("listitem", { name: "Proposal" });
   await expect(block).toBeVisible();
-  return { fake, canvas, studies, block, latest: () => fake.state().specs.filter((s) => s.id === SPEC).at(-1)! };
+  return { fake, canvas, studies, block, latest: () => fake.state().specs.filter((s) => s.id === id).at(-1)! };
 }
 
 test("a proposal to the model over a confirmed revision applies, confirms and runs in one click", async ({ page }) => {
@@ -89,6 +93,28 @@ test.describe("when the run does not start", () => {
     await expect(studies).toContainText("confirmed · rev 2");
     await expect(canvas.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   });
+
+  test("Apply and run says the refusal's reason", async ({ page }) => {
+    const { block } = await open(page, STEP, true);
+    await page.route(`**${api}/topic/t1/analysis`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ code: "analysis_invalid", error: "the revision's plan has no steps" }) })
+        : route.fallback(),
+    );
+    await block.getByRole("button", { name: "Apply and run" }).click();
+    await expect(block).toContainText("The run could not start: the revision's plan has no steps.");
+  });
+});
+
+test("over a confirmed revision Run would refuse, a proposal to the model applies alone", async ({ page }) => {
+  const fixture = studiesFixture();
+  const reply: AgentMessage = { ...STEP, proposal: proposalOver(fixture.specs.at(-1)!, { plan: PLAN }) };
+  const { fake, block } = await open(page, reply, true, fixture);
+  await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
+  await block.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(block).toContainText("Applied 1 change");
+  await expect(block).not.toContainText(CONFIRM_THEN_RUN);
+  expect(fake.state().analyses).toEqual([]);
 });
 
 test("over an unconfirmed revision a proposal to the model applies alone, and leaves Confirm and Run to the member", async ({ page }) => {
@@ -113,4 +139,35 @@ test("a proposal touching more than the model applies alone, until only its step
   expect(latest().confirmation).toBeUndefined();
   await expect(studies).toContainText("Not confirmed");
   expect(fake.state().analyses).toEqual([]);
+});
+
+test.describe("a measure changed at once after a proposal with a new step", () => {
+  test.use({ tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}`] });
+
+  test("saves the step the proposal added and the measure, the second write built over the first", async ({ page }) => {
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+    const added = { step: "s2", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "Adds the effect size." };
+    const reply: AgentMessage = { text: "Adds an effect size.", proposal: proposalOver(SPEC_1, { plan: [...SPEC_1.plan, added] }) };
+    const fake = createFake({ fixture: counted(), replies: [[reply]] });
+    await serveFake(page, fake);
+    await page.route(`**${api}/topic/t1/analysis-spec/${SPEC}`, async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return route.fallback();
+    });
+    await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
+    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
+    const block = chat.getByRole("listitem", { name: "Proposal" });
+    await block.getByRole("button", { name: "Apply", exact: true }).click();
+    const yourData = page.getByRole("region", { name: "Your data" });
+    await yourData.getByRole("button", { name: /Measure/ }).click();
+    await page.getByRole("radio", { name: "Risk ratio" }).click();
+    await expect(yourData).toContainText("Measure changed from");
+    await expect(page.getByRole("radio", { name: "Risk ratio" })).not.toHaveAttribute("disabled");
+    const saved = fake.state().specs.filter((s) => s.id === SPEC).at(-1)!;
+    expect(saved.plan.map((p) => p.step)).toContain("s2");
+    expect(saved.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
+    expect(saved.plan.find((p) => p.step === "s2")?.params[0]?.value).toBe("risk_ratio");
+  });
 });

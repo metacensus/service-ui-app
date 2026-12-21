@@ -20,6 +20,7 @@ describe("a sourced value", () => {
       value: "1.80 (95% CI 1.30 to 2.40)",
       how: "Pooled by step s1 from 3 studies",
       printed: [],
+      rests: [],
       sought: [],
     });
   });
@@ -28,6 +29,7 @@ describe("a sourced value", () => {
     const source = sourceOf("s0/ci95_upper/p1", context)!;
     expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s0 from the row's effect size" });
     expect(source.printed.map((p) => [p.paperId, whereOf(p.evidence)])).toEqual([["p1", "Table 2, Row 1, odds ratio"]]);
+    expect(source.rests).toEqual([]);
     // Focus mode searches for the cell as the paper prints it, not the receipt's two places.
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
     expect(sourceOf("s1/weight/p1", context)).toMatchObject({ label: "Weight", paperId: "p1", value: "0.41", printed: [] });
@@ -48,13 +50,14 @@ describe("a sourced value", () => {
   });
 
   it("any other value of the receipt says the step that recorded it", () => {
-    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], sought: [] });
+    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], rests: [], sought: [] });
   });
 
   it("a row's cell reads as printed, says how its field is obtained, and where it rests", () => {
     const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, context)!;
     expect(source).toMatchObject({ paperId: "p1", value: "1.8", how: "Printed in the paper" });
     expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.rests).toEqual([]);
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
   });
 
@@ -94,5 +97,80 @@ describe("what a result's values are read against", () => {
   it("reads only the papers its pooled studies rest on", () => {
     expect(sourceReads("t1", analysis, latest).paperIds).toEqual(["p1", "p2", "p5"]);
     expect(sourceReads("t1", undefined, undefined)).toMatchObject({ runId: undefined, paperIds: [] });
+  });
+});
+
+describe("a row's cell whose rules used the passages", () => {
+  /** Every cell's evidence moved into a rule's: its passages are rested on and printed by none. */
+  const ruled = {
+    ...context,
+    results: new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        {
+          ...result,
+          rows: result.rows.map((row) => ({
+            ...row,
+            cells: row.cells.map((cell) => ({ ...cell, evidenceKeys: [], derivations: [{ rule: "r", version: "1", fields: [], evidenceKeys: cell.evidenceKeys }] })),
+          })),
+        },
+      ]),
+    ),
+  };
+
+  it("rests on them, prints none of its own, and searches each by its own words alone", () => {
+    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, ruled)!;
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.sought.length).toBeGreaterThan(0);
+    expect(soughtOf(source, source.rests[0]!)).toEqual([PASSAGE]);
+  });
+
+  it("rests a study's rebuilt estimate on the passages its cells' rules used", () => {
+    const source = sourceOf("s0/ci95_upper/p1", ruled)!;
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  /** The context where each study's estimate is rebuilt from the cells `from` picks of its row: `own`, which prints the passage, and `second`, whose rule rests on it. */
+  const rebuilt = (from: (own: { rowId: string; field: string }, second: { rowId: string; field: string }) => { rowId: string; field: string }[]) => {
+    const results = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        {
+          ...result,
+          rows: result.rows.map((row) => {
+            const own = row.cells.find((c) => c.field === RESULT_FIELDS.estimate);
+            if (!own) return row;
+            const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", fields: [], evidenceKeys: own.evidenceKeys }] };
+            return { ...row, cells: [...row.cells, second] };
+          }),
+        },
+      ]),
+    );
+    const analysis = structuredClone(context.analysis!);
+    for (const finding of analysis.findings)
+      for (const row of finding.pooledEstimate?.rows ?? []) {
+        const own = { rowId: row.rowId, field: RESULT_FIELDS.estimate };
+        row.from = from(own, { ...own, field: "second" });
+      }
+    return { ...context, analysis, results };
+  };
+  const estimate = (from: Parameters<typeof rebuilt>[0]) => sourceOf("s0/ci95_upper/p1", rebuilt(from))!;
+
+  it("counts a passage once, though several cells rest on it", () => {
+    const source = estimate((_, second) => [second, second]);
+    expect(source.printed).toEqual([]);
+    expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  it("counts a passage once, though several cells print it", () => {
+    expect(estimate((own) => [own, own]).printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+  });
+
+  it("drops a rest the paper prints as it stands", () => {
+    const source = estimate((own, second) => [own, second]);
+    expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
+    expect(source.rests).toEqual([]);
   });
 });

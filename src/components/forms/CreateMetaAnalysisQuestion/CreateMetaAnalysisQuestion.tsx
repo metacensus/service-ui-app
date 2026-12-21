@@ -87,7 +87,6 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       <div className={signRow}>
         <div>
           <Button
-            signs
             type="submit"
             variant="primary"
             {...signsProps(canSign, undefined, { busy: isSubmitting, signing: "the question" })}

@@ -102,7 +102,7 @@ export const UNREAD: Record<Unread, string> = {
   unreadable: "Its results could not be loaded.",
 };
 
-export type PaperResult = { paperId: string; title: string; result: Result | undefined; unread?: Unread };
+export type PaperResult = { paperId: string; name: string; result: Result | undefined; unread?: Unread };
 
 export type LeftOut = { key: string; label: string; reason: Unread | "no-row" | Withheld; field?: string };
 
@@ -116,12 +116,12 @@ export function effects(
   keyFields: readonly string[],
 ): Effects {
   const out: Effects = { rows: [], leftOut: [] };
-  for (const { paperId, title, result, unread } of papers) {
+  for (const { paperId, name, result, unread } of papers) {
     const rows = (result?.rows ?? []).filter((r) => r.entity === fields.entity);
-    if (rows.length === 0) out.leftOut.push({ key: paperId, label: title, reason: unread ?? "no-row" });
+    if (rows.length === 0) out.leftOut.push({ key: paperId, label: name, reason: unread ?? "no-row" });
     rows.forEach((row, i) => {
       const keyed = keyFields.flatMap((k) => row.cells.filter((c) => c.field === k).map(cellText)).filter(Boolean);
-      const label = rows.length > 1 ? `${title}, ${keyed.length > 0 ? keyed.join(", ") : `row ${i + 1}`}` : title;
+      const label = rows.length > 1 ? `${name}, ${keyed.length > 0 ? keyed.join(", ") : `row ${i + 1}`}` : name;
       const read = (field: string, bound?: "lower" | "upper") => {
         const values = settled(agreed, row.key, field, row.cells.find((c) => c.field === field)?.values ?? []);
         if (typeof values === "string") return values;

@@ -17,7 +17,7 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true });
 
 const recorded = "2026-01-01T00:00:00Z";
-const topic: TopicSigned = { id: "t1", recorded, content: { name: "Creatine and cognition", description: "" } };
+const topic: TopicSigned = { id: "t1", recorded, authorId: "u1", content: { name: "Creatine and cognition", description: "" } };
 const props: PropList = {
   items: [
     { id: "q", recorded, authorId: "u1", content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does creatine improve memory?" } },
@@ -49,8 +49,8 @@ const papers: PaperList = {
     {
       id: "p1",
       recorded,
-      content: { topicId: "t1", publicationId: "pub1" },
-      publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: "", abstract: "", authors: [] },
+      topicId: "t1", publicationId: "pub1", authorId: "u1",
+      publication: { id: "pub1", recorded, identifiers: [], title: "A trial of creatine", journal: "", published: "2021", abstract: "", authors: [{ family: "Smith", given: "A", literal: "", orcid: "" }] },
     },
   ],
 };
@@ -91,7 +91,7 @@ test("the topic dashboard leads with action items and passes axe", async ({ page
   await stubTopic(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-dashboard");
 
-  await expect(page.getByRole("link", { name: /Title and abstract: A trial of creatine/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
+  await expect(page.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
   // The shell's header has an h2 of its own, so the order is read among the cards' titles.
   const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
@@ -163,7 +163,7 @@ test.describe("when the user's own read fails", () => {
     await expect(card.getByText("Could not load your action items.")).toBeVisible({ timeout: 15_000 });
     selfAnswers = true;
     await card.getByRole("button", { name: "Try again" }).click();
-    await expect(card.getByRole("link", { name: /Title and abstract: A trial of creatine/ })).toBeVisible();
+    await expect(card.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toBeVisible();
   });
 });
 

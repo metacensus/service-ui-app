@@ -1,6 +1,4 @@
-import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { nextWrite } from "@/lib/signingActivity";
-import { useCanSign } from "@/hooks/useCanSign";
+import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import {
   filesQuery,
@@ -60,11 +58,10 @@ type AddPaperFormProps = {
 const addRefusal = (error: unknown): string | undefined =>
   error instanceof ApiError && error.status === 409 ? "This paper is already in the topic." : undefined;
 
-/** One DOI or PMID, looked up, then added to the topic by a signed write, with an optional PDF uploaded after. */
+/** One DOI or PMID, looked up, then added to the topic, with an optional PDF uploaded after. */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const canSign = useCanSign();
   const [entry, setEntry] = useState("");
   const [invalid, setInvalid] = useState(false);
 
@@ -92,7 +89,6 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     onSuccess: async (_, publication) => {
       await queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey });
       if (pdf) {
-        nextWrite();
         upload.mutate({ publication, file: pdf });
       } else {
         toast({ title: "Paper added" });
@@ -139,17 +135,16 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       ].filter((item) => item.value) satisfies ComponentProps<typeof DescriptionList>["items"])
     : [];
 
-  const failed = (add.isError && !isChoice(add.error)) || (upload.isError && !isChoice(upload.error));
-  const status =
-    add.isError && !isChoice(add.error)
-      ? saveFailure(add.error, "the paper", { detail: addRefusal(add.error) })
-      : upload.isError && !isChoice(upload.error)
-        ? `The paper was added. ${saveFailure(upload.error, "its PDF", { kept: "the file", detail: uploadReason(upload.error) })}`
-        : add.isSuccess
-          ? pdf
-            ? "The paper was added. Its PDF is not uploaded yet."
-            : "The paper was added. Choose its PDF to upload it."
-          : "Adding it puts it in the topic for screening.";
+  const failed = add.isError || upload.isError;
+  const status = add.isError
+    ? saveFailure(add.error, "the paper", { detail: addRefusal(add.error), signed: false })
+    : upload.isError
+      ? `The paper was added. ${saveFailure(upload.error, "its PDF", { kept: "the file", detail: uploadReason(upload.error), signed: false })}`
+      : add.isSuccess
+        ? pdf
+          ? "The paper was added. Its PDF is not uploaded yet."
+          : "The paper was added. Choose its PDF to upload it."
+        : "Adding it puts it in the topic for screening.";
 
   return (
     <div className="grid gap-4">
@@ -216,44 +211,26 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
           <StatusLine state={failed ? "failed" : "idle"}>
             {status}
           </StatusLine>
-          <div className={signRow}>
-            <div>
-              {add.isSuccess ? (
-                <Button
-                  signs
-                  {...signsProps(canSign, () => pdf && upload.mutate({ publication, file: pdf }), {
-                    busy,
-                    signing: "the PDF",
-                  })}
-                  disabled={!pdf}
-                >
-                  Upload the PDF
-                </Button>
-              ) : (
-                <Button
-                  signs
-                  {...signsProps(canSign, () => add.mutate(publication), {
-                    busy,
-                    signing: pdf ? "the paper and its PDF" : "the paper",
-                  })}
-                  disabled={!!fileError}
-                >
-                  Add to topic
-                </Button>
-              )}
-            </div>
-            <SignPrompt
-              signing={add.isPending ? "the paper" : "the PDF"}
-              pending={busy}
-              error={add.error ?? upload.error}
-              asks={pdf && !add.isSuccess ? ["the paper", "its PDF"] : undefined}
-              preparing={upload.isPending ? "Preparing the PDF…" : "Getting ready…"}
-              choice={
-                add.isSuccess
-                  ? "Not signed. The paper was added; its PDF was not, and your file is kept."
-                  : undefined
-              }
-            />
+          <div>
+            {add.isSuccess ? (
+              <Button
+                onClick={() => pdf && upload.mutate({ publication, file: pdf })}
+                aria-busy={busy || undefined}
+                badges={sealedBadges}
+                disabled={!pdf || busy}
+              >
+                Upload the PDF
+              </Button>
+            ) : (
+              <Button
+                onClick={() => add.mutate(publication)}
+                aria-busy={busy || undefined}
+                badges={pdf ? sealedBadges : undefined}
+                disabled={!!fileError || busy}
+              >
+                Add to topic
+              </Button>
+            )}
           </div>
         </div>
       )}

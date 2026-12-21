@@ -6,6 +6,7 @@ import type { AnalysisCell } from "@metacensus/library-api";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { saveFailedMessage } from "@/features/extraction";
+import { useTopicPapers } from "@/features/papers";
 import { runMessages } from "../../data/runChat";
 import { useApprovedRun } from "../../hooks/useApprovedRun";
 import { useCiteLabels } from "../../hooks/useCiteLabels";
@@ -33,10 +34,7 @@ export default function DataChat({ topicId, runId, active = true }: { topicId: s
   const { userId } = useGetUserId();
   const nameOf = useMemberName(topicId);
   const manifest = useRunSnapshot(topicId).manifestQuery.data;
-  const titleFor = (paperId: string) => {
-    const paper = manifest?.papers.find((p) => p.paper_id === paperId);
-    return paper?.title || paperId;
-  };
+  const { name } = useTopicPapers(topicId);
   const hasCites = entries.some((entry) => entry.from === "agent" && entry.message.cites.length > 0);
   const citeLabel = useCiteLabels(topicId, runId, hasCites);
   const [cited, setCited] = useState<AnalysisCell | null>(null);
@@ -88,7 +86,7 @@ export default function DataChat({ topicId, runId, active = true }: { topicId: s
                   <ProposalBlock
                     proposal={entry.message.proposal}
                     approved={approved}
-                    titleFor={titleFor}
+                    titleFor={name}
                     nameOf={nameOf}
                     canApply={Boolean(userId)}
                     onApply={async () => {

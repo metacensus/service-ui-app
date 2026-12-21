@@ -4,18 +4,19 @@ import {
   RunPaper_Outcome,
   Vote_Position,
   type Judgment,
-  type PropRecord,
+  type PropSigned,
   type ResultSummary,
   type Run,
   type ReviewSet,
-  type VoteRecord,
+  type VoteSigned,
 } from "@metacensus/library-api";
 import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
+import type { Prop } from "../../../types/Prop";
 
 /** The topic's scientific question: the one prop that frames it. */
-export function questionOf(props: readonly PropRecord[]): PropRecord | null {
-  return props.find((p) => p.type === Prop_Type.TopicQuestion) ?? null;
+export function questionOf(props: readonly PropSigned[]): Prop | null {
+  return props.find((p): p is Prop => p.content?.type === Prop_Type.TopicQuestion) ?? null;
 }
 
 const positions = [
@@ -25,12 +26,12 @@ const positions = [
 ] as const;
 
 /** Withdrawn votes do not stand. */
-export function voteMeters(votes: readonly VoteRecord[]) {
+export function voteMeters(votes: readonly VoteSigned[]) {
   const standing = votes.filter((vote) => !vote.removal);
   return standing.length === 0
     ? []
     : positions.map(({ position, label, tone }) => {
-        const value = standing.filter((vote) => vote.position === position).length;
+        const value = standing.filter((vote) => vote.content?.position === position).length;
         return {
           label,
           value,
@@ -45,9 +46,9 @@ export function voteMeters(votes: readonly VoteRecord[]) {
 const STATEMENT_LIMIT = 3;
 
 /** The statements the dashboard previews, oldest first so the order matches the seeded order. */
-export function dashboardStatements(props: readonly PropRecord[], limit = STATEMENT_LIMIT): PropRecord[] {
+export function dashboardStatements(props: readonly PropSigned[], limit = STATEMENT_LIMIT): Prop[] {
   return props
-    .filter((p) => p.type === Prop_Type.Statement)
+    .filter((p): p is Prop => p.content?.type === Prop_Type.Statement)
     .sort((a, b) => new Date(a.recorded ?? 0).getTime() - new Date(b.recorded ?? 0).getTime())
     .slice(0, limit);
 }
@@ -56,7 +57,10 @@ export type ActionItem = {
   kind: "Statement" | "Paper" | "Run";
   /** The prop the item asks a vote on, or the paper or run whose review items wait on a judgment. */
   id: string;
+  /** What the item asks, in words: the verb or the count, leading into `paperId`'s name when it has one. */
   label: string;
+  /** The topic paper the item concerns, named as a link to `to`. */
+  paperId?: string;
   to: string;
 };
 
@@ -68,35 +72,35 @@ export type ActionGroup = {
 /** What the user can act on in the topic, given the user's own votes, by category, in the order the card lists them; a category with nothing in it is left out. */
 export function actionItems(
   topicId: string,
-  props: readonly PropRecord[],
-  myVotes: readonly VoteRecord[],
+  props: readonly PropSigned[],
+  myVotes: readonly VoteSigned[],
   papers: readonly PaperRow[],
-  screening: readonly PropRecord[],
+  screening: readonly PropSigned[],
   review: ExtractionSummary | null = null
 ): ActionGroup[] {
-  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.propId));
-  const open = (prop: PropRecord) => !prop.removal && !voted.has(prop.id);
+  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId));
+  const open = (prop: PropSigned) => !prop.removal && !voted.has(prop.id);
   const screenings = byPaper(screening);
 
   const groups: ActionGroup[] = [
     {
       category: "Vote on consensus statements",
       items: props
-        .filter((p) => p.type === Prop_Type.Statement && open(p))
-        .map((p) => ({ kind: "Statement", id: p.id, label: p.description, to: `/topics/${topicId}/topic-consensus-statements` })),
+        .filter((p): p is Prop => p.content?.type === Prop_Type.Statement && open(p))
+        .map((p) => ({ kind: "Statement", id: p.id, label: p.content.description, to: `/topics/${topicId}/topic-consensus-statements` })),
     },
     {
       category: "Screen papers",
       items: papers.flatMap((paper) =>
         (screenings.get(paper.id) ?? []).filter(open).flatMap((prop): ActionItem[] => {
-          const screened = screeningOf(prop.type);
+          const screened = prop.content && screeningOf(prop.content.type);
           return screened
-            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}: ${paper.publication.title}`, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
+            ? [{ kind: "Paper", id: prop.id, label: `${screened.label}:`, paperId: paper.id, to: `/topics/${topicId}/topic-papers/${paper.id}` }]
             : [];
         })
       ),
     },
-    { category: "Review data extractions", items: reviewItems(topicId, papers, review) },
+    { category: "Review data extractions", items: reviewItems(topicId, review) },
   ];
   return groups.filter((group) => group.items.length > 0);
 }
@@ -107,15 +111,15 @@ const unjudged = ({ judged, total }: Progress) => `${total - judged} of ${total}
  * The latest run's selected review items no member has judged: one item per extracted paper with any, and one for the
  * run-wide set's, each leading to the review workspace.
  */
-function reviewItems(topicId: string, papers: readonly PaperRow[], review: ExtractionSummary | null): ActionItem[] {
+function reviewItems(topicId: string, review: ExtractionSummary | null): ActionItem[] {
   if (!review) return [];
   const to = `/topics/${topicId}/topic-review`;
-  const titles = new Map(papers.map((paper) => [paper.id, paper.publication.title]));
   const open = review.papers.filter(({ overall }) => overall.judged < overall.total);
   const items: ActionItem[] = open.map(({ paperId, overall }) => ({
     kind: "Paper",
     id: paperId,
-    label: `${titles.get(paperId) ?? paperId}: ${unjudged(overall)}`,
+    label: `${unjudged(overall)} in`,
+    paperId,
     to,
   }));
   const { runWide } = review;
@@ -123,7 +127,7 @@ function reviewItems(topicId: string, papers: readonly PaperRow[], review: Extra
   return items;
 }
 
-/** Items judged of items selected for review. */
+/** Items judged of the items a count covers. */
 export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
@@ -144,8 +148,8 @@ export type ExtractionSummary = {
   papersJudged: number;
   /** The run-wide set's selected items: those spanning papers, such as rules and vocabulary entries. */
   runWide: Progress;
-  /** Mandatory items no member has judged. */
-  unjudgedMandatory: number;
+  /** Mandatory items judged of all of them, selected or not; a total of 0 means no item is mandatory. */
+  mandatory: Progress;
 };
 
 const count = (progress: Progress, judged: boolean): Progress => ({
@@ -156,8 +160,8 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 const none: Progress = { judged: 0, total: 0 };
 
 /**
- * The run's extraction progress. The items counted are each review set's selected items, the run-wide set's included
- * (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
+ * The run's extraction progress. Apart from `mandatory`, the items counted are each review set's selected items, the
+ * run-wide set's included (its `paperId` is empty); an item is judged when any member's judgment of the run holds its key.
  */
 export function extractionSummary(
   run: Run,
@@ -170,12 +174,12 @@ export function extractionSummary(
   const byKind: Record<string, Progress> = {};
   let overall = none;
   let runWide = none;
-  let unjudgedMandatory = 0;
+  let mandatory = none;
 
   for (const set of reviewSets) {
     for (const item of set.reviewItems) {
       const judged = judgedKeys.has(item.key);
-      if (item.mandatory && !judged) unjudgedMandatory += 1;
+      if (item.mandatory) mandatory = count(mandatory, judged);
       if (!item.selected) continue;
       overall = count(overall, judged);
       byKind[item.kind] = count(byKind[item.kind] ?? none, judged);
@@ -204,7 +208,7 @@ export function extractionSummary(
     papers,
     papersJudged: papers.filter(({ overall }) => overall.judged === overall.total).length,
     runWide,
-    unjudgedMandatory,
+    mandatory,
   };
 }
 
