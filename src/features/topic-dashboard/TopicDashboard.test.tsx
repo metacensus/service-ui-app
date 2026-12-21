@@ -114,7 +114,7 @@ describe("TopicDashboard", () => {
   });
 
   it("shows every card", () => {
-    for (const title of ["Protocol", "Papers", "Paper extraction", "Analysis and results", "Consensus statements", "Group members"])
+    for (const title of ["Protocol", "Papers", "Consensus statements", "Latest run", "Members"])
       expect(html).toContain(title);
     expect(html).toContain("Sophia Taylor");
   });
@@ -135,7 +135,7 @@ describe("TopicDashboard", () => {
 
   it("shows no scope and no vote outcome", () => {
     expect(html).not.toMatch(/Investigational approach|Systematic review|Meta-analysis|Targeted guideline revision/);
-    // The extraction card's "Papers failed" counts extractions, not a vote.
+    // The run panel's "Papers failed" counts extractions, not a vote.
     expect(html).not.toMatch(/passed|(?<!Papers )failed|locked/i);
   });
 });
