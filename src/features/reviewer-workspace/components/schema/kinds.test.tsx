@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 
-import { KINDS, KindIcon } from "./kinds";
+import { COLUMN_KINDS, KINDS, KindIcon } from "./kinds";
 
 const all = Object.keys(KINDS) as (keyof typeof KINDS)[];
 const marks = ["read", "printed", "waiting", "gap", "number", "text"] as const;
@@ -26,5 +26,11 @@ describe("schema kinds", () => {
   it("draws the six marks differently", () => {
     const drawn = marks.map((m) => renderToString(<KindIcon of={m} />).replace(/aria-label="[^"]*"|class="[^"]*"/g, ""));
     expect(new Set(drawn).size).toBe(marks.length);
+  });
+
+  it("words and colours each column kind apart", () => {
+    const entries = Object.values(COLUMN_KINDS);
+    expect(entries.map((e) => e.label)).toEqual(["key field", "vocabulary field", "computed field", "number", "text"]);
+    expect(new Set(entries.map((e) => e.className)).size).toBe(entries.length);
   });
 });

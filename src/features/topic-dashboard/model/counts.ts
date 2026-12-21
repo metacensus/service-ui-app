@@ -1,8 +1,8 @@
-import { topicFlowStages } from "@/components/partials/topics/topicFlow";
+import { topicFlowStages, type TopicFlowStage } from "@/components/partials/topics/topicFlow";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, type Member, type PropSigned, type Question, type Run, type VoteSigned } from "@metacensus/library-api";
 import { isNewer, shortDate, timeOf, type Since } from "./since";
-import { tally } from "./tally";
+import { standingVotes, tally } from "./tally";
 
 /** Everything the band and the count row read, each as the API served it. */
 export type TopicRecords = {
@@ -35,26 +35,29 @@ const standing = (props: readonly PropSigned[]) => props.filter((prop) => !prop.
 const isStatement = (prop: PropSigned) =>
   prop.content?.type === Prop_Type.Statement || prop.content?.type === Prop_Type.GuidelineStatement;
 
-/** An enum value's name as lower-case words: `PaperScreen` reads "paper screen". */
-const words = (value: string) => value.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+type PropKind = {
+  /** The proposition as a noun, singular and plural. */
+  one: string;
+  many: string;
+  /** The page that holds it, under the topic; null for a kind with no page of its own, which the band leaves out. */
+  page: string | null;
+};
 
-/** The page that holds each kind of proposition. */
-function pageOfProp(type: Prop_Type, base: string) {
-  switch (type) {
-    case Prop_Type.Statement:
-    case Prop_Type.GuidelineStatement:
-      return `${base}/topic-consensus-statements`;
-    case Prop_Type.UserAdmit:
-    case Prop_Type.UserExpulse:
-      return `${base}/topic-contributors`;
-    case Prop_Type.TopicChange:
-      return `${base}/topic-details`;
-    case Prop_Type.TopicQuestion:
-      return `${base}/topic-dashboard`;
-    default:
-      return `${base}/topic-papers`;
-  }
-}
+/** Each kind of proposition in plain words, and the page that holds it. */
+export const PROP_KINDS: Record<Exclude<Prop_Type, Prop_Type.Unspecified>, PropKind> = {
+  [Prop_Type.Statement]: { one: "statement", many: "statements", page: "topic-consensus-statements" },
+  [Prop_Type.GuidelineStatement]: { one: "guideline statement", many: "guideline statements", page: "topic-consensus-statements" },
+  [Prop_Type.TopicQuestion]: { one: "topic question", many: "topic questions", page: null },
+  [Prop_Type.TopicChange]: { one: "topic change", many: "topic changes", page: "topic-details" },
+  [Prop_Type.UserAdmit]: { one: "member admission", many: "member admissions", page: "topic-contributors" },
+  [Prop_Type.UserExpulse]: { one: "member expulsion", many: "member expulsions", page: "topic-contributors" },
+  [Prop_Type.PaperScreen]: { one: "paper screening", many: "paper screenings", page: "topic-papers" },
+  [Prop_Type.PaperEligible]: { one: "full-text eligibility assessment", many: "full-text eligibility assessments", page: "topic-papers" },
+  [Prop_Type.PaperExtractionComplete]: { one: "extraction completion", many: "extraction completions", page: "topic-papers" },
+  [Prop_Type.PaperIncludeMetaAnalysis]: { one: "meta-analysis inclusion", many: "meta-analysis inclusions", page: "topic-papers" },
+};
+
+const propKind = (type: Prop_Type) => (type === Prop_Type.Unspecified ? undefined : PROP_KINDS[type]);
 
 /** What is new since the reader last acted, one entry per kind of record; a kind with nothing new is left out. */
 export function bandItems(topicId: string, records: TopicRecords, since: Since, userId: string | undefined): BandItem[] {
@@ -68,11 +71,14 @@ export function bandItems(topicId: string, records: TopicRecords, since: Since, 
   const byKind = new Map<Prop_Type, number>();
   for (const prop of standing(records.props)) {
     const type = prop.content?.type;
-    if (type && type !== Prop_Type.Unspecified && isNewer(prop.recorded, since)) byKind.set(type, (byKind.get(type) ?? 0) + 1);
+    if (type && isNewer(prop.recorded, since)) byKind.set(type, (byKind.get(type) ?? 0) + 1);
   }
-  for (const [type, n] of byKind) add(`prop-${type}`, n, `${plural(n, words(type), `${words(type)}s`)} made`, pageOfProp(type, base));
+  for (const [type, n] of byKind) {
+    const kind = propKind(type);
+    if (kind?.page) add(`prop-${type}`, n, `${plural(n, kind.one, kind.many)} proposed`, `${base}/${kind.page}`);
+  }
 
-  const votes = records.votes.filter((vote) => !vote.removal && vote.content?.userId !== userId && isNewer(vote.recorded, since)).length;
+  const votes = standingVotes(records.votes).filter((vote) => vote.content?.userId !== userId && isNewer(vote.recorded, since)).length;
   add("votes", votes, `${plural(votes, "vote", "votes")} by others`, `${base}/topic-consensus-statements`);
 
   const runs = records.runs.filter((run) => isNewer(run.recorded, since)).length;
@@ -84,7 +90,7 @@ export function bandItems(topicId: string, records: TopicRecords, since: Since, 
   return items;
 }
 
-type Counted = { timestamps: (string | undefined)[]; unit: string; one: string };
+type Counted = { timestamps: (string | undefined)[]; unit: string; one: string; line?: string };
 
 /** `+n since <date>` when something is new, else `latest <date>`, else that nothing is there yet. */
 function subline({ timestamps }: Counted, since: Since): string {
@@ -94,37 +100,35 @@ function subline({ timestamps }: Counted, since: Since): string {
   return times.length > 0 ? `latest ${shortDate(new Date(Math.max(...times)))}` : "none yet";
 }
 
-/** One tile per page of the topic's flow, then the contributors'; the Workbench's is a link with no count. */
-export function tiles(topicId: string, records: TopicRecords, since: Since): Tile[] {
+/**
+ * One tile per page of the topic's flow, then the contributors'. A page is matched to what it counts by its `href`, never
+ * by its name, so a renamed step counts the same. The Workbench's tile is a link with no count; a step added without an entry here is a link too, and the test that every other step is counted fails.
+ */
+export function tiles(topicId: string, records: TopicRecords, since: Since, stages: readonly TopicFlowStage[] = topicFlowStages(topicId)): Tile[] {
+  const base = `/topics/${topicId}`;
   const statements = standing(records.props).filter(isStatement);
   const noMajority = statements.filter((statement) => tally(statement, records.votes, records.members).majority === "open").length;
 
-  const counted: Record<string, Counted & { line?: string }> = {
-    Papers: { timestamps: records.papers.map((paper) => paper.recorded), unit: "papers", one: "paper" },
-    Extraction: { timestamps: records.runs.map((run) => run.recorded), unit: "runs", one: "run" },
-    Analysis: { timestamps: records.questions.map((question) => question.recorded), unit: "evidence questions", one: "evidence question" },
-    Statements: {
+  const counted: Record<string, Counted> = {
+    [`${base}/topic-papers`]: { timestamps: records.papers.map((paper) => paper.recorded), unit: "papers", one: "paper" },
+    [`${base}/topic-review/schema`]: { timestamps: records.runs.map((run) => run.recorded), unit: "runs", one: "run" },
+    [`${base}/topic-analysis`]: { timestamps: records.questions.map((question) => question.recorded), unit: "evidence questions", one: "evidence question" },
+    [`${base}/topic-consensus-statements`]: {
       timestamps: statements.map((statement) => statement.recorded),
       unit: "statements",
       one: "statement",
       line: noMajority > 0 ? `${noMajority} with no majority yet` : undefined,
     },
+    [`${base}/topic-contributors`]: { timestamps: records.members.map((member) => member.joined), unit: "members", one: "member" },
   };
-  const members: Counted = { timestamps: records.members.map((member) => member.joined), unit: "members", one: "member" };
 
-  const tile = (name: string, to: string, source: (Counted & { line?: string }) | undefined): Tile =>
-    source
-      ? {
-          name,
-          to,
-          count: source.timestamps.length,
-          unit: source.timestamps.length === 1 ? source.one : source.unit,
-          subline: source.line ?? subline(source, since),
-        }
-      : { name, to, count: null, unit: "", subline: "Open the workbench" };
+  const tile = (name: string, to: string): Tile => {
+    if (to === `${base}/topic-workbench`) return { name, to, count: null, unit: "", subline: "Open the workbench" };
+    const source = counted[to];
+    if (!source) return { name, to, count: null, unit: "", subline: "" };
+    const n = source.timestamps.length;
+    return { name, to, count: n, unit: n === 1 ? source.one : source.unit, subline: source.line ?? subline(source, since) };
+  };
 
-  return [
-    ...topicFlowStages(topicId).map((stage) => tile(stage.name, stage.href, counted[stage.name])),
-    tile("Contributors", `/topics/${topicId}/topic-contributors`, members),
-  ];
+  return [...stages.map((stage) => tile(stage.name, stage.href)), tile("Contributors", `${base}/topic-contributors`)];
 }

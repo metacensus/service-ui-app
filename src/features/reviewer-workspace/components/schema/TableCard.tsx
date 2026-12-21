@@ -1,17 +1,26 @@
 import { Card } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
+import type { ColumnKind } from "../../model/schemaColumns";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
-import { KINDS } from "./kinds";
+import { TICK_GAP } from "../../model/strip";
+import { COLUMN_KINDS } from "./kinds";
 
-/** A card's size, which no content changes. */
-export const CARD_WIDTH = 200;
+/** A card's height, which no content changes. */
 export const CARD_HEIGHT = 64;
 
-/** The strip's accessible name: the columns with their unit, and how many the shown papers never filled. */
-export function columnsLabel(columns: { filled: boolean }[]) {
+/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
+const tickClass = (kind: ColumnKind, filled: boolean) =>
+  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");
+
+/** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
+export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
   const never = columns.filter((column) => !column.filled).length;
-  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}`;
+  const kinds = (Object.keys(COLUMN_KINDS) as ColumnKind[])
+    .map((kind) => [kind, columns.filter((column) => column.kind === kind).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => `${count} ${COLUMN_KINDS[kind].label}`);
+  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}; ${kinds.join(", ")}`;
 }
 
 type TableCardProps = {
@@ -24,8 +33,10 @@ type TableCardProps = {
 
 /**
  * One table of the tree: its name, its row count with the unit, and a strip
- * of one tick per column, solid where the shown papers filled it and hollow
- * where they never did. The ticks narrow to the card's width. The name
+ * of one tick per column, coloured by the column's kind: solid and tall where
+ * the shown papers filled it, hollow and short where they never did. Every
+ * tick has the frame's one width, so the strip's length shows the column
+ * count, and a strip past the card clips. The name
  * is the card's one button, stretched over it, and selecting is its only
  * action; opening child tables belongs to the arrow beside the card.
  */
@@ -53,16 +64,37 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
       }
     >
       {table.columns.length > 0 && (
-        <div aria-label={columnsLabel(table.columns)} className={cn("flex h-2 gap-px overflow-hidden", KINDS.field.className)} data-strip role="img">
+        <div aria-label={columnsLabel(table.columns)} className="flex h-3 items-end overflow-hidden" data-strip role="img" style={{ gap: TICK_GAP }}>
           {table.columns.map((column) => (
             <span
-              className={column.filled ? "min-w-[2px] flex-1 bg-current" : "min-w-[2px] flex-1 border-y border-current bg-current/10"}
+              className={tickClass(column.kind, column.filled)}
               data-filled={column.filled}
+              data-kind={column.kind}
               key={column.field}
+              style={{ width: table.tickWidth }}
             />
           ))}
         </div>
       )}
     </Card>
+  );
+}
+
+/** The key to every strip: a swatch tick and a word for each column kind, and a hollow one for a column no shown paper filled. */
+export function StripLegend() {
+  const swatch = "inline-block w-[3px] align-bottom";
+  return (
+    <ul aria-label="Strip key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-mc-ink-secondary" data-strip-legend>
+      {(Object.keys(COLUMN_KINDS) as ColumnKind[]).map((kind) => (
+        <li className="flex items-end gap-1.5" key={kind}>
+          <span aria-hidden className={cn(swatch, tickClass(kind, true))} />
+          {COLUMN_KINDS[kind].label}
+        </li>
+      ))}
+      <li className="flex items-end gap-1.5">
+        <span aria-hidden className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
+        never filled
+      </li>
+    </ul>
   );
 }
