@@ -13,8 +13,8 @@ const missing = (reason: string) => value(Value_Kind.Missing, { missing: reason 
 const row = (cells: Record<string, Value[]>, entity = "e", key = "k"): Row =>
   ({ entity, key, parentKey: "", cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
 
-const column: Column = { field: "f", name: "f", printed: "p", filled: true };
-const plainColumn: Column = { field: "f", name: "f", printed: undefined, filled: true };
+const column: Column = { field: "f", name: "f", printed: "p", filled: true, kind: "text" };
+const plainColumn: Column = { field: "f", name: "f", printed: undefined, filled: true, kind: "text" };
 const same = (_vocabulary: string, id: string) => id;
 const labels = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha", aliases: [], fields: [] }] }] as unknown as SchemaGroup[]);
 

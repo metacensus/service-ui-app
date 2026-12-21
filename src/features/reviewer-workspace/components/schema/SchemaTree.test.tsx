@@ -5,7 +5,8 @@ import type { FrameRead } from "../../data/api-schema";
 import type { SchemaGroup } from "../../types";
 import { levelsOf, recordTreeOf } from "../../model/schemaRecords";
 import { SchemaTree, placesOf } from "./SchemaTree";
-import { CARD_HEIGHT, CARD_WIDTH } from "./TableCard";
+import { CARD_WIDTH } from "../../model/strip";
+import { CARD_HEIGHT } from "./TableCard";
 
 const group = (name: string, depth: number): SchemaGroup => ({ name, title: name, depth, fields: [], vocabularies: [], labels: [] });
 const frameOf = (groups: SchemaGroup[]): FrameRead => ({
@@ -30,19 +31,24 @@ describe("SchemaTree", () => {
     expect(html).not.toContain('data-table="trial"');
   });
 
-  it("gives a folded parent an arrow with its count of child tables and a dim stub to each, and a childless table none", () => {
-    expect(html).toMatch(/aria-expanded="false"[^>]*data-arrow="batch"/);
+  it("gives a folded parent a tab with its count of child tables and a dim stub to each, and a childless table none", () => {
+    expect(html).toMatch(/aria-expanded="false"[^>]*data-tab="batch"/);
     expect(html).toContain("Open the 1 child table of batch");
     expect(html).toContain('data-stub="trial"');
-    expect(html).not.toContain('data-arrow="site"');
+    expect(html).not.toContain('data-tab="site"');
     expect(html).not.toContain("data-line=");
   });
 
-  it("marks a folded parent with an arrow and its count, with no plus, minus or caret", () => {
-    const arrow = html.slice(html.indexOf('data-arrow="batch"'), html.indexOf("</button>", html.indexOf('data-arrow="batch"')));
-    expect(arrow).toContain('d="M2 8h11M9 4l4 4-4 4"');
-    expect(arrow).toContain(">1</span>");
-    for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(arrow).not.toContain(glyph);
+  it("draws a folded parent's tab as a grey chevron holding the count, with no glyph", () => {
+    const start = html.indexOf('data-tab="batch"');
+    const tab = html.slice(html.lastIndexOf("<button", start), html.indexOf("</button>", start));
+    expect(tab).toContain("clip-path:polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)");
+    expect(tab).toContain("bg-mc-tint-grey-fill");
+    expect(tab).toContain("text-mc-ink-secondary");
+    expect(tab).toContain('aria-expanded="false"');
+    expect(tab).toContain(">1<");
+    expect(tab).not.toContain("<svg");
+    for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(tab).not.toContain(glyph);
   });
 
   it("says when the frame holds no table", () => {

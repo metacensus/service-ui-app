@@ -1,4 +1,4 @@
-import { newestFirst, runsQuery } from "@/features/extraction";
+import { runsQuery } from "@/features/extraction";
 import { memberName, useTopicMembers, useUsers } from "@/features/members";
 import { papersQuery } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
@@ -16,8 +16,9 @@ const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
 
-/** The topic's newest run by `recorded`. */
-const useLatestRun = (topicId: string) => useQuery({ ...runsQuery(topicId), select: (runs) => newestFirst(runs)[0] ?? null });
+/** The run `useExtraction` reads, so the name and date come from the same run as the counts. */
+const useReadRun = (topicId: string, runId: string | null) =>
+  useQuery({ ...runsQuery(topicId), select: (runs) => runs.find((run) => run.id === runId) ?? null });
 
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
@@ -68,8 +69,8 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
 /** The topic's latest run, how far its review has come, and the way to the Workbench. */
 const LatestRun = ({ topicId }: { topicId: string }) => {
   const workbench = useRouterLink()(`/topics/${topicId}/topic-workbench`);
-  const latest = useLatestRun(topicId);
   const extraction = useExtraction(topicId);
+  const latest = useReadRun(topicId, extraction.runId);
   const run = latest.data;
   const body = () => {
     if (latest.isError || extraction.isError)

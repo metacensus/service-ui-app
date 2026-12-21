@@ -126,19 +126,19 @@ describe.each([
 
 describe("the run and members panel's states", () => {
   it("says no review item is selected rather than drawing an empty meter", () => {
-    reads.extraction = extraction({ summary: { ...summary, overall: { judged: 0, total: 0 } } });
+    reads.extraction = extraction({ runId: "r1", summary: { ...summary, overall: { judged: 0, total: 0 } } });
     const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
     expect(html).toContain("No review items are selected in this run.");
     expect(html).not.toContain('role="meter"');
   });
 
   it("loads the run while its reads are pending", () => {
-    reads.extraction = extraction({ summary: null, isPending: true });
+    reads.extraction = extraction({ runId: "r1", summary: null, isPending: true });
     expect(render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] })).toContain("Loading the latest run");
   });
 
   it("offers a retry when the run's reads fail", () => {
-    reads.extraction = extraction({ summary: null, isError: true });
+    reads.extraction = extraction({ runId: "r1", summary: null, isError: true });
     const html = render({ runs: [run("r1", "pass-1", "2026-01-01T00:00:00Z")] });
     expect(html).toContain("Could not load the latest run.");
     expect(html).toContain("Try again");
