@@ -29,24 +29,6 @@ export interface GateInfo {
   by_tier: Record<string, number>;
 }
 
-export type SchemaSemanticRole =
-  | "citation"
-  | "study"
-  | "population"
-  | "exposure"
-  | "comparator"
-  | "outcome"
-  | "subgroup"
-  | "count"
-  | "percentage"
-  | "continuous_result"
-  | "effect_estimate"
-  | "uncertainty"
-  | "reported_value"
-  | "standardized_value"
-  | "provenance"
-  | "technical";
-
 export interface RectStats {
   exact?: number;
   table_region?: number;

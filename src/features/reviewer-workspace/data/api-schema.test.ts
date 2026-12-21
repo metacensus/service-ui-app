@@ -255,6 +255,15 @@ describe("schemaFramesOf", () => {
     expect(byName(read.frames[1]!.summary).amount).toMatchObject({ total_count: 3, non_null_count: 3, papers_populating: 2 });
   });
 
+  it("keeps each frame's entities as the contract gives them", () => {
+    expect(read.frames.map((f) => f.entities)).toEqual(adopted.frames.map((f) => f.entities));
+  });
+
+  it("keeps each frame's results read so far, those naming its version", () => {
+    expect(read.frames.map((f) => f.results.map((r) => r.paperId))).toEqual([["p1"], ["p2", "p3"]]);
+    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.results)).toEqual([[], []]);
+  });
+
   it("lists the papers each frame holds from the result list, before any result is read", () => {
     expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
   });
