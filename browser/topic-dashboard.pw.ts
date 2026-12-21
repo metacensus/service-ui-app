@@ -209,7 +209,8 @@ test.describe("a non-member on a topic with no protocol", () => {
 
     await expect(page.getByText("This topic has no protocol yet.")).toBeVisible();
     const papersCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Papers", level: 2 }) });
-    await expect(papersCard.getByRole("term")).toHaveCount(3);
+    await expect(papersCard.getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toHaveAttribute("href", "/topics/t1/topic-papers");
+    await expect(papersCard.getByRole("link", { name: "Title and abstract: 1 paper, no majority yet" })).toBeVisible();
     for (const name of ["Create protocol", "Import from PubMed", "Add paper", "Vote"])
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
   });
