@@ -4,6 +4,7 @@ import CountRow from "./components/CountRow";
 import SinceBand from "./components/SinceBand";
 import { useTopicRecords } from "./data/frame";
 import { bandItems, tiles } from "./model/counts";
+import Activity from "./panels/Activity";
 import OpenForYou from "./panels/OpenForYou";
 import Pipeline from "./panels/Pipeline";
 import RunAndMembers from "./panels/RunAndMembers";
@@ -41,6 +42,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => (
       <div>
         <StatementsAndQuestions topicId={topicId} />
       </div>
+      <Activity topicId={topicId} />
       <div className="lg:col-span-2">
         <RunAndMembers topicId={topicId} />
       </div>
