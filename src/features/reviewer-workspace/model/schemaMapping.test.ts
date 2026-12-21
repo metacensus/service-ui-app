@@ -102,8 +102,8 @@ const graphFrame = (results: unknown[]) =>
         ],
       },
     ],
-    // Alpha's reported forms: "old alpha" was printed against a retired id folded onto it.
-    forms: new Map([["labels:a", [{ printed: "Alpha", cells: 1, paperIds: ["p1"] }, { printed: "old alpha", cells: 1, paperIds: ["p1"] }]]]),
+    // "old" was retired in favour of "a"; "gone" was retired with no replacement.
+    currentId: (_vocabulary: string, id: string) => (id === "old" ? "a" : id),
     results,
   }) as unknown as FrameRead;
 
@@ -132,7 +132,7 @@ describe("mappingGraphOf", () => {
     expect(graph.values.map((n) => [n.name, n.rows, n.waiting])).toEqual([["Alpha", 3, false], ["Beta", 1, false], ["tiny", 1, true]]);
   });
 
-  it("folds a retired id onto the entry its printed text was reported under", () => {
+  it("folds a retired id onto the entry that replaced it, by id", () => {
     expect(graph.values.find((n) => n.key === "v:labels:a")!.rows).toBe(3);
     expect(graph.links).toContainEqual({ from: "f:label", to: "v:labels:a", rows: 3 });
   });
@@ -159,11 +159,31 @@ describe("mappingGraphOf", () => {
   it("traces a field both ways, a wording on to values, a value back to wordings, and a printed field's wordings", () => {
     const keys = (key: string) => [...traceOf(graph, key)!.nodes].sort();
     expect(keys("f:label_alt")).toEqual(["f:label_alt", "v:labels:b", "w:grade 3"]);
-    expect(keys("w:grade 4")).toEqual(["f:label", "v:labels:a", "w:grade 4"]);
+    expect(keys("w:grade 4")).toEqual(["f:label", "w:grade 4"]);
     expect(keys("v:labels:b")).toEqual(["f:label_alt", "v:labels:b", "w:grade 3"]);
     expect(keys("p:size_printed")).toEqual(["f:size", "v:sizes:?tiny", "w:tiny"]);
     expect(traceOf(graph, "f:id")).toBeUndefined();
     expect([...traceOf(graph, "f:label_alt")!.links].sort()).toEqual(["f:label_alt>v:labels:b", "w:grade 3>f:label_alt"]);
+  });
+
+  it("follows what was read: one field reading two wordings into different values lights only each wording's own value", () => {
+    const g = mappingGraphOf(
+      graphFrame([result("p1", row("1", cell("label_printed", text("M")), cell("label", term("labels", "a", "M"), term("labels", "b", "F"))), row("2", cell("label", term("labels", "b", "F"))))]),
+      "sample",
+      shown
+    );
+    const keys = (key: string) => [...traceOf(g, key)!.nodes].sort();
+    expect(keys("w:M")).toEqual(["f:label", "v:labels:a", "w:M"]);
+    expect(keys("w:F")).toEqual(["f:label", "v:labels:b", "w:F"]);
+    expect(keys("v:labels:a")).toEqual(["f:label", "v:labels:a", "w:M"]);
+    expect([...traceOf(g, "w:M")!.links].sort()).toEqual(["f:label>v:labels:a", "w:M>f:label"]);
+    // The field holds both paths.
+    expect(keys("f:label")).toEqual(["f:label", "v:labels:a", "v:labels:b", "w:F", "w:M"]);
+  });
+
+  it("keeps a retired id with no replacement as a box of its own, never folded onto another entry", () => {
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "gone", "lost wording"))))]), "sample", shown);
+    expect(g.values.map((n) => [n.key, n.name])).toEqual([["v:labels:gone", "lost wording"]]);
   });
 
   it("holds hundreds of wordings, each counted, for a column to cut", () => {

@@ -29,7 +29,8 @@ type NodeProps = {
 
 function Node({ node, state, pointed, onSelect, onPoint }: NodeProps) {
   const kind = KINDS[node.kind];
-  const note = node.shared > 1 ? `${node.rows} · ${node.shared} fields at once` : String(node.rows);
+  const rows = `${node.rows} ${node.rows === 1 ? "row" : "rows"}`;
+  const note = node.shared > 1 ? `${rows} · ${node.shared} fields at once` : rows;
   return (
     <button
       aria-pressed={state === "selected"}
@@ -66,7 +67,7 @@ type Props = {
   selected: string | null;
   pointed: string | null;
   onSelect: (key: string) => void;
-  onPoint: (key: string | null) => void;
+  onPoint: (key: string, on: boolean) => void;
 };
 
 /**
@@ -86,8 +87,8 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
     return { kind, total: all[kind].length, shown: matches.slice(0, COLUMN_SHOWN), more: Math.max(0, matches.length - COLUMN_SHOWN), searchable };
   });
   const selection = useMemo(() => (selected === null ? undefined : traceOf(graph, selected)), [graph, selected]);
-  // Pointing at the selected item adds nothing.
-  const tracing = useMemo(() => (pointed === null || pointed === selected ? undefined : traceOf(graph, pointed)), [graph, pointed, selected]);
+  // Pointing at an item of the selection adds nothing.
+  const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
   const top = (column: (typeof columns)[number]) => HEAD + (column.searchable ? SEARCH : 0);
   const height = Math.max(...columns.map((column) => top(column) + column.shown.length * ROW + (column.more > 0 ? ROW : 0)), HEAD + ROW);
@@ -160,7 +161,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
                 pointed={has(tracing, node.key)}
                 key={node.key}
                 state={stateOf(node)}
-                onPoint={(on) => onPoint(on ? node.key : null)}
+                onPoint={(on) => onPoint(node.key, on)}
                 onSelect={() => onSelect(node.key)}
               />
             ))}

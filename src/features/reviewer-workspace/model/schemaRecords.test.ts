@@ -24,6 +24,7 @@ const frameOf = (groups: SchemaGroup[], results: Result[] = []): FrameRead => ({
   summary: { field_count: 0, top_n: 10, fields: [] },
   groups,
   forms: new Map(),
+  currentId: (_vocabulary: string, id: string) => id,
   paperIds: [],
   entities: [],
   results,

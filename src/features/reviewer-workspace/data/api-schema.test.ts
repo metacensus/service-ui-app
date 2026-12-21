@@ -264,6 +264,15 @@ describe("schemaFramesOf", () => {
     expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.results)).toEqual([[], []]);
   });
 
+  it("carries the resolver of retired ids: the end of the replacement chain, an id with none its own", () => {
+    const retired = (oldId: string, replacedBy: string) => ({ oldId, reason: "duplicate", version: "v001", replacedBy, consider: [], targetField: "", migrationRule: "" });
+    const vocabulary = { ...vocabularies[0], name: "colour", retired: [retired("c0", "c1"), retired("c1", "c2"), retired("gone", "")] };
+    const { currentId } = schemaFramesOf(adopted, summaries, [], [vocabulary]).frames[0]!;
+    expect(currentId("colour", "c0")).toBe("c2");
+    expect(currentId("colour", "gone")).toBe("gone");
+    expect(currentId("colour", "c2")).toBe("c2");
+  });
+
   it("lists the papers each frame holds from the result list, before any result is read", () => {
     expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
   });

@@ -100,7 +100,7 @@ test("the graph holds three columns with one-word heads and counts, a diamond on
   await expect(node(page, "f:label")).toHaveAccessibleName(/label/);
   await expect(node(page, "w:grade 3")).toContainText("“grade 3”");
   // The retired id folds into Alpha, read in two rows, with no diamond and a box of its own.
-  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha\s*2$/);
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha\s*2 rows$/);
   await expect(node(page, "v:labels:a")).not.toContainText("◆");
   expect(await node(page, "v:labels:a").evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
   await expect(node(page, "v:sizes:?tiny")).toContainText("tiny");
@@ -177,13 +177,13 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   await away(page);
   expect(await pointedKeys(page)).toEqual([]);
 
-  // "grade 4" lies off the selection's path: its own path lights up all the same.
+  // "grade 4" lies off the selection's path: its own path lights up all the same, and no further than what was read from it.
   await node(page, "w:grade 4").hover();
-  expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 4"]);
+  expect(await pointedKeys(page)).toEqual(["f:label", "w:grade 4"]);
   await expect(node(page, "f:label")).toHaveAttribute("data-state", "dim");
   await expect(node(page, "f:label_alt")).toHaveAttribute("data-state", "selected");
   const traced = graph(page).locator("[data-pointed-link]");
-  await expect(traced).toHaveCount(2);
+  await expect(traced).toHaveCount(1);
   const stroke = (locator: ReturnType<typeof traced.first>) => locator.evaluate((el) => getComputedStyle(el).stroke);
   const normal = await stroke(graph(page).locator('[data-link="w:grade 3>f:label_alt"]'));
   expect(await stroke(traced.first())).not.toBe(normal);
@@ -210,6 +210,15 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   await node(page, "v:sizes:?tiny").focus();
   expect(await pointedKeys(page)).toEqual(["f:size", "v:sizes:?tiny", "w:tiny"]);
   await node(page, "v:sizes:?tiny").blur();
+  expect(await pointedKeys(page)).toEqual([]);
+  // Tab walks on from one box to the next, tracing each as it arrives.
+  await node(page, "w:tiny").focus();
+  await page.keyboard.press("Tab");
+  await expect(node(page, "f:label")).toBeFocused();
+  expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 3", "w:grade 4", "w:old alpha"]);
+  await page.keyboard.press("Tab");
+  await expect(node(page, "f:label_alt")).toBeFocused();
+  // It is part of the selection, so it adds nothing.
   expect(await pointedKeys(page)).toEqual([]);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

@@ -25,6 +25,11 @@ const graph: Graph = {
     { from: "f:label", to: "v:Alpha", rows: 4 },
     { from: "f:label_alt", to: "v:tiny", rows: 1 },
   ],
+  reads: [
+    { wording: "w:grade 3", field: "f:label", value: "v:Alpha" },
+    { wording: "w:grade 3", field: "f:label_alt", value: "v:tiny" },
+    { wording: "w:grade 4", field: "f:label", value: "v:Alpha" },
+  ],
 };
 const render = (selected: string | null, pointed: string | null, g = graph) =>
   renderToString(<MappingGraph graph={g} pointed={pointed} selected={selected} onPoint={() => {}} onSelect={() => {}} />);
@@ -47,7 +52,7 @@ describe("MappingGraph", () => {
     expect(html).toContain("“grade 3”");
     expect(html.match(/◆/g)).toHaveLength(2);
     expect(html).toContain("tiny: waiting for a value");
-    expect(html).toContain("4 · 2 fields at once");
+    expect(html).toContain("4 rows · 2 fields at once");
   });
 
   it("marks the selected box, keeps its path as it is and dims the rest", () => {
@@ -67,6 +72,9 @@ describe("MappingGraph", () => {
     expect(html).toMatch(/data-node="f:label"[^>]*data-pointed="true"[^>]*data-state="dim"/);
     expect(html).toContain('data-pointed-link="w:grade 4&gt;f:label"');
     expect(html).not.toContain("data-pointed-link=\"f:label_alt");
+
+    // Nor does pointing at another item of the selection.
+    expect(render("f:label_alt", "w:grade 3")).not.toContain("data-pointed-link");
 
     const same = render("f:label_alt", "f:label_alt");
     expect(same).not.toContain("data-pointed-link");

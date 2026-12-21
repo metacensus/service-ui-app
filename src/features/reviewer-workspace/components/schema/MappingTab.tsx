@@ -56,10 +56,12 @@ export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paper
   const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds), [frame, table.name, paperIds]);
   const [selected, setSelected] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
+  // Leaving clears the point only where it still names the item left.
+  const point = (key: string, on: boolean) => setPointed((now) => (on ? key : now === key ? null : now));
   const pick = (key: string) => setSelected((now) => (key === now ? null : key));
   const item = (entry: MappingEntry, nested = false) => {
     const key = keyOf(entry);
-    return <Entry entry={entry} key={entry.key} nested={nested} selected={selected === key} onPoint={(on) => setPointed(on ? key : null)} onSelect={() => pick(key)} />;
+    return <Entry entry={entry} key={entry.key} nested={nested} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
   };
 
   if (mapping.printed.length + mapping.unprinted.length + mapping.unread.length === 0)
@@ -85,7 +87,7 @@ export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paper
             No printed wording was read into a field in the shown papers.
           </p>
         ) : (
-          <MappingGraph graph={graph} pointed={pointed} selected={selected} onPoint={setPointed} onSelect={pick} />
+          <MappingGraph graph={graph} pointed={pointed} selected={selected} onPoint={point} onSelect={pick} />
         )}
       </div>
     </div>
