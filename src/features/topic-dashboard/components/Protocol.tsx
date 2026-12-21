@@ -50,7 +50,7 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit, member }: ProtocolP
     >
       {(protocol) => <ul className="text-sm">
           {protocol?.sections.map((section) => (
-            <li key={section.sectionId}>{section.title}</li>
+            <li key={section.sectionId} className="[overflow-wrap:anywhere]">{section.title}</li>
           ))}
         </ul>}
     </AsyncSection>

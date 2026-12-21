@@ -18,7 +18,7 @@ const Line = ({ topicId, line }: { topicId: string; line: OpenLine }) => {
   const routerLink = useRouterLink();
   const page = routerLink(line.to);
   return (
-    <li className="flex flex-col gap-1">
+    <li className="flex min-w-0 flex-col gap-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <details className="min-w-0 flex-1">
           <summary className="cursor-pointer">
@@ -27,7 +27,7 @@ const Line = ({ topicId, line }: { topicId: string; line: OpenLine }) => {
             </span>{" "}
             {line.unit}
           </summary>
-          <ul className="mt-1 flex flex-col gap-1 pl-4 text-sm">
+          <ul className="mt-1 flex flex-col gap-1 pl-4 text-sm [overflow-wrap:anywhere]">
             {line.entries.map((entry) => {
               const link = routerLink(entry.to);
               return (

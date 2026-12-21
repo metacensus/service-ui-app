@@ -35,10 +35,10 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5">
-        <a href={extractionLink.href} {...extractionLink.linkProps} className="text-sm font-semibold underline">
+        <a href={extractionLink.href} {...extractionLink.linkProps} className="text-sm font-semibold underline [overflow-wrap:anywhere]">
           {run.name}
         </a>
-        <span className="text-xs text-muted-foreground">{[run.recorded && longDate(new Date(run.recorded)), engine].filter(Boolean).join(" · ")}</span>
+        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{[run.recorded && longDate(new Date(run.recorded)), engine].filter(Boolean).join(" · ")}</span>
       </div>
       <DescriptionList
         items={[
@@ -141,7 +141,7 @@ const Members = ({ topicId }: { topicId: string }) => {
         <ul className="flex flex-col divide-y divide-border">
           {rows.slice(0, MEMBER_LIMIT).map((row) => (
             <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
-              <span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
                 <a {...to} className="font-medium underline">
                   {nameOf(row.id)}
                 </a>
@@ -169,7 +169,7 @@ const Members = ({ topicId }: { topicId: string }) => {
             <ul className="flex flex-col text-sm">
               {asking.map((ask) => (
                 <li key={ask.userId} className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <span>{nameOf(ask.userId)}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(ask.userId)}</span>
                   <span className="text-xs tabular-nums text-muted-foreground">{counted(ask.for, "member", "members")} for</span>
                 </li>
               ))}
@@ -198,7 +198,7 @@ const Members = ({ topicId }: { topicId: string }) => {
 
 /** The topic's latest run beside its members. */
 const RunAndMembers = ({ topicId }: { topicId: string }) => (
-  <div className="grid gap-4 lg:grid-cols-2">
+  <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
     <LatestRun topicId={topicId} />
     <Members topicId={topicId} />
   </div>
