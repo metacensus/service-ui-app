@@ -1,4 +1,5 @@
 import type { FrameRead } from "../data/api-schema";
+import { columnsOf, type Column } from "./schemaColumns";
 
 /** One table of a frame's record tree: an entity, with the tables whose rows belong to its rows. */
 export type RecordTable = {
@@ -11,6 +12,8 @@ export type RecordTable = {
   children: string[];
   /** The rows of this entity over the shown papers' results. */
   rows: number;
+  /** The entity's columns, each with whether the shown papers filled it. */
+  columns: Column[];
 };
 
 export type RecordTree = {
@@ -23,10 +26,12 @@ export type RecordTree = {
  * A frame's tables as a record tree. Each table's parent and order come from
  * the frame's groups, which place an entity in a parent cycle as a root. Its
  * row count is the rows of its entity among the frame's results read so far
- * that belong to the shown papers, `paperIds`.
+ * that belong to the shown papers, `paperIds`, and its columns are filled
+ * over the same rows.
  */
 export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): RecordTree {
-  const { groups, results } = frame;
+  const { groups, results, entities } = frame;
+  const columns = columnsOf(entities, results, paperIds);
   const rows = new Map<string, number>();
   for (const result of results)
     if (paperIds.has(result.paperId)) for (const row of result.rows) rows.set(row.entity, (rows.get(row.entity) ?? 0) + 1);
@@ -38,7 +43,7 @@ export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): R
   for (const group of groups) {
     ancestors.length = group.depth;
     const parent = ancestors[group.depth - 1];
-    tables.set(group.name, { name: group.name, title: group.title, parent, children: [], rows: rows.get(group.name) ?? 0 });
+    tables.set(group.name, { name: group.name, title: group.title, parent, children: [], rows: rows.get(group.name) ?? 0, columns: columns.get(group.name) ?? [] });
     if (parent === undefined) roots.push(group.name);
     else tables.get(parent)!.children.push(group.name);
     ancestors.push(group.name);
