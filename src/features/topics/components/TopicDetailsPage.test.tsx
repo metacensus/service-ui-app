@@ -1,7 +1,7 @@
 import { Prop_Type, type PropSigned, type TopicSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { topicQuestion } from "../data/topicQuestion";
+import { questionOf } from "@/features/topic-dashboard";
 import { TopicDetails } from "./TopicDetailsPage";
 
 const prop = (id: string, type: Prop_Type, description: string, recorded?: string): PropSigned => ({
@@ -13,22 +13,6 @@ const prop = (id: string, type: Prop_Type, description: string, recorded?: strin
 
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
-describe("topicQuestion", () => {
-  it("reads the newest TopicQuestion prop", () => {
-    expect(
-      topicQuestion([
-        prop("p1", Prop_Type.TopicQuestion, "Old question", "2026-01-01T00:00:00Z"),
-        prop("p2", Prop_Type.TopicQuestion, "New question", "2026-02-01T00:00:00Z"),
-        prop("p3", Prop_Type.TopicQuestion, "Middle question", "2026-01-15T00:00:00Z"),
-      ])?.content.description
-    ).toBe("New question");
-  });
-
-  it("has no question without a TopicQuestion prop", () => {
-    expect(topicQuestion([])).toBeUndefined();
-  });
-});
-
 describe("TopicDetails", () => {
   const topic: TopicSigned = { id: "topic:1", authorId: "u1", content: { name: "Statins", description: "Do statins help?" } };
 
@@ -36,12 +20,22 @@ describe("TopicDetails", () => {
     const html = renderToStaticMarkup(
       <TopicDetails
         topic={topic}
-        question={topicQuestion([prop("p1", Prop_Type.TopicQuestion, "Do statins cut cardiac events?")])}
+        question={questionOf([prop("p1", Prop_Type.TopicQuestion, "Do statins cut cardiac events?")]) ?? undefined}
         memberCount={2}
       />
     );
     expect(html).toContain("Question");
     expect(html).toContain("Do statins cut cardiac events?");
+  });
+
+  it("shows the same question as the dashboard when a topic holds two", () => {
+    const props = [
+      prop("p1", Prop_Type.TopicQuestion, "Old question", "2026-01-01T00:00:00Z"),
+      prop("p2", Prop_Type.TopicQuestion, "New question", "2026-02-01T00:00:00Z"),
+    ];
+    const html = renderToStaticMarkup(<TopicDetails topic={topic} question={questionOf(props) ?? undefined} memberCount={2} />);
+    expect(html).toContain("New question");
+    expect(html).not.toContain("Old question");
   });
 
   it("shows no question when the topic has none", () => {

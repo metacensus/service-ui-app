@@ -14,9 +14,14 @@ import type { Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../types/Prop";
 
-/** The topic's scientific question: the one prop that frames it. */
+/** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
-  return props.find((p): p is Prop => p.content?.type === Prop_Type.TopicQuestion) ?? null;
+  return props
+    .filter((prop): prop is Prop => prop.content?.type === Prop_Type.TopicQuestion)
+    .reduce<Prop | null>(
+      (newest, prop) => (!newest || (prop.recorded ?? "") > (newest.recorded ?? "") ? prop : newest),
+      null
+    );
 }
 
 const positions = [
