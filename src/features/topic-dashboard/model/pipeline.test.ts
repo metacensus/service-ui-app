@@ -149,6 +149,14 @@ describe("pipeline of a sparse topic", () => {
     expect(result.newest).toEqual([]);
   });
 
+  it("takes the dated run over a run with no recorded time, however it is listed", () => {
+    const unrecorded = { ...run("none", 0, [["x", RunPaper_Outcome.Failed]]), recorded: undefined } as Run;
+    const dated = run("dated", 5, [["x", RunPaper_Outcome.Extracted]]);
+    const result = pipeline("t1", { ...empty, papers: [paper("x", 2)], runs: [unrecorded, dated] }, sinceOf(undefined, [], []));
+    expect(result.rows.find((r) => r.key === "run")?.note).toBe("run dated");
+    expect(counts(result.rows.find((r) => r.key === "run")!)).toEqual({ extracted: 1 });
+  });
+
   it("reads a topic of only papers as unproposed", () => {
     const result = pipeline("t1", { ...empty, papers: [paper("x", 2)] }, sinceOf(undefined, [], []));
     expect(result.proposed).toBe(false);

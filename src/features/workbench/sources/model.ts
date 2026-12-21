@@ -2,6 +2,7 @@ import { type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type Res
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
 import type { Quote } from "../chat/seam";
+import { counted } from "@metacensus/library-ui";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
 
@@ -56,8 +57,6 @@ export const sourceReads = (topicId: string, analysis: Analysis | undefined, rev
 const interval = (values: ReturnType<typeof valuesOf>, estimate: string, lower: string, upper: string) =>
   `${resolve(values, estimate)} (95% CI ${resolve(values, lower)} to ${resolve(values, upper)})`;
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** A value of the analysis's receipt, by what the findings say of its reference. */
 function recorded(analysis: Analysis, reference: string, context: SourceContext): Source | undefined {
   const values = valuesOf(analysis);
@@ -74,7 +73,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
       return {
         label: `Pooled ${measure.toLowerCase()}`,
         value: interval(values, pooled.estimate, pooled.ci95Lower, pooled.ci95Upper),
-        how: `Pooled by step ${step} from ${plural(pooled.rows.length, "study", "studies")}`,
+        how: `Pooled by step ${step} from ${counted(pooled.rows.length, "study", "studies")}`,
         printed: [],
         rests: [],
         sought: [],

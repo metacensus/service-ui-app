@@ -9,7 +9,7 @@ import {
   type Result,
   type Run,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { apiClient } from "@/lib/apiClient";
@@ -18,7 +18,7 @@ import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
-import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, plural, type ComputedCount } from "../your-data/model";
+import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, type ComputedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
@@ -49,7 +49,7 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
       ? every
         ? "Every study is left out by its count."
         : "No row matches these filters. Change them under Your data to keep some."
-      : `${plural(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
+      : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
 const UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
@@ -301,8 +301,8 @@ export function StudiesView(view: StudiesViewProps) {
         {inclusion ? (
           <>
             <span>
-              <strong>{plural(inclusion.studies, "study", "studies")}</strong> found, from{" "}
-              {plural(inclusion.candidates, "candidate row", "candidate rows")} in {plural(inclusion.papers, "paper", "papers")}
+              <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
+              {counted(inclusion.candidates, "candidate row", "candidate rows")} in {counted(inclusion.papers, "paper", "papers")}
             </span>
             <StatusChip tone={poolable ? "positive" : "caution"}>
               {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
@@ -327,7 +327,7 @@ export function StudiesView(view: StudiesViewProps) {
             ? left.length === 1
               ? "The study is left out"
               : "Every study is left out"
-            : `${plural(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+            : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
           : {computedReason(view.computed)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {computedChange}
         </Notice>
       )}
@@ -335,7 +335,7 @@ export function StudiesView(view: StudiesViewProps) {
         <Notice tone="alert">
           <span className="flex flex-col items-start gap-2">
             <span>
-              {plural(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+              {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
             </span>
             <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
               {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
@@ -402,9 +402,9 @@ export function StudiesView(view: StudiesViewProps) {
           {!confirmation && (
             <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
               <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
-                {inclusion ? `Confirm ${plural(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
+                {inclusion ? `Confirm ${counted(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
               </Button>
-              <p className="text-sm">{`You agree these rows stand for each study. ${plural(choices, "agent choice", "agent choices")} inside.`}</p>
+              <p className="text-sm">{`You agree these rows stand for each study. ${counted(choices, "agent choice", "agent choices")} inside.`}</p>
               {unclear.length > 0 && (
                 <p className="text-sm">
                   {`${unclear.length} of these couldn't be checked against the question.`}

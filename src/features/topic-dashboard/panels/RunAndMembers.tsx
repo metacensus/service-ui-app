@@ -4,7 +4,7 @@ import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
 import { useRouterLink } from "@/lib/routerLink";
-import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter } from "@metacensus/library-ui";
+import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter, counted, longDate, plural } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
@@ -12,8 +12,6 @@ import { useExtraction, type Extraction, type Part } from "../data/reads";
 import { runOutcomes } from "../model";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
-import { longDate } from "../model/since";
-import { counted, plural } from "../model/text";
 
 /** The members the panel lists before it points to the Contributors page for the rest. */
 const MEMBER_LIMIT = 8;

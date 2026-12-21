@@ -1,7 +1,7 @@
 import type { VoteSigned } from "@metacensus/library-api";
 import { Vote_Position } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { isNewer, longDate, shortDate, sinceOf } from "./since";
+import { isNewer, sinceOf } from "./since";
 
 const now = new Date("2026-12-20T12:00:00Z");
 const vote = (userId: string, recorded: string, removal = false): VoteSigned =>
@@ -31,13 +31,5 @@ describe("sinceOf", () => {
     expect(isNewer("", since)).toBe(false);
     expect(isNewer(undefined, since)).toBe(false);
     expect(isNewer("2026-12-19T00:00:00Z", since)).toBe(true);
-  });
-});
-
-describe("dates", () => {
-  it("read in UTC, with the year only in the long form", () => {
-    const date = new Date("2025-12-31T23:30:00Z");
-    expect(shortDate(date)).toBe("31 Dec");
-    expect(longDate(date)).toBe("31 Dec 2025");
   });
 });

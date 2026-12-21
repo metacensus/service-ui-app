@@ -1,3 +1,4 @@
+import { counted } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   Value_Kind,
@@ -241,7 +242,7 @@ export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
     retired.length > 0 && never.length > 0
       ? "some were retired from the list, and some were never in it"
       : `${one ? "it was" : "they were"} ${retired.length > 0 ? "retired from the list" : "never in the list"}`;
-  return `${plural(rows, "row holds", "rows hold")} ${one ? "a value" : "values"} that can't be picked: ${why}.`;
+  return `${counted(rows, "row holds", "rows hold")} ${one ? "a value" : "values"} that can't be picked: ${why}.`;
 };
 
 const REASONS: Record<Refused["reason"], string> = { retired: "was retired from the list", never: "was never in the list" };
@@ -554,9 +555,6 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
 
 export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>
   `Keeps ${rows} of ${ofRows} rows · ${studies} of ${ofStudies} studies`;
-
-/** "1 study", "4 studies". */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The share as "98% filled". */
 export const filledText = (fill: number) => `${Math.round(fill * 100)}% filled`;

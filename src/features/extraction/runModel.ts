@@ -1,4 +1,4 @@
-import type { Evidence, Place } from "@metacensus/library-ui";
+import { latestRecorded, type Evidence, type Place } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
@@ -28,10 +28,7 @@ export type RunResultsData = {
 /** The run `runId` names, or without one the most recently recorded; `null` when there is no such run. */
 export function selectRun(runs: Run[], runId?: string): Run | null {
   if (runId) return runs.find((r) => r.id === runId) ?? null;
-  return runs.reduce<Run | null>(
-    (latest, r) => (latest === null || Date.parse(r.recorded ?? "") > Date.parse(latest.recorded ?? "") ? r : latest),
-    null,
-  );
+  return latestRecorded(runs);
 }
 
 export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);

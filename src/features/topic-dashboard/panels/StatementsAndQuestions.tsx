@@ -2,11 +2,10 @@ import { evidenceQuestionsQuery } from "@/features/analysis";
 import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
-import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip } from "@metacensus/library-ui";
+import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip, counted } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
 import { pagesOf } from "../model/pages";
-import { counted } from "../model/text";
 import { questionRows, statementRows, type QuestionRow, type StatementRow } from "../model/statements";
 import { useMember } from "./useMember";
 

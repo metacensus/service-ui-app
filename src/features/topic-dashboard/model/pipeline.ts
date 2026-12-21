@@ -1,10 +1,9 @@
-import { selectRun } from "@/features/extraction";
+import { latestRecorded, plural } from "@metacensus/library-ui";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf } from "./pages";
 import { isNewer, timeOf, type Since } from "./since";
 import { tally, type Majority } from "./tally";
-import { plural } from "./text";
 
 /** Everything the pipeline reads, each as the API served it; a row whose reads have not arrived says so. The papers are the scale every row shares, so the pipeline waits on them. */
 export type PipelineRecords = {
@@ -119,7 +118,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     };
   };
 
-  const latest = records.runs && selectRun(records.runs);
+  const latest = records.runs && latestRecorded(records.runs);
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
       (latest?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;

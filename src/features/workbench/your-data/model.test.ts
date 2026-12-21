@@ -19,7 +19,6 @@ import {
   dataOf,
   mapLimit,
   readRunResults,
-  plural,
   statsOf,
   toggled,
   type RunData,
@@ -91,8 +90,6 @@ describe("the run's data", () => {
       ["inpatient", 5, 2],
       ["outpatient", 3, 1],
     ]);
-    expect(plural(1, "study", "studies")).toBe("1 study");
-    expect(plural(3, "study", "studies")).toBe("3 studies");
     const region = statsOf(data, fieldOf(data, "region")!);
     expect(region.fill).toBe(1 / 8);
     expect(isSparse(region.fill)).toBe(true);
