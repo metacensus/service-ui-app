@@ -9,7 +9,7 @@ const CountRow = ({ tiles }: { tiles: Tile[] }) => {
       {tiles.map((tile) => {
         const { href, linkProps } = routerLink(tile.to);
         return (
-          <li key={tile.name}>
+          <li key={tile.to}>
             <a
               href={href}
               {...linkProps}
