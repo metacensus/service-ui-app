@@ -5,8 +5,9 @@ import {
   ErrorState,
   LoadingState,
   PageHeader,
+  publicationDateText,
 } from "@metacensus/library-ui";
-import { identifiersLine, publishedText, useTopicPapers } from "@/features/papers";
+import { identifiersLine, useTopicPapers } from "@/features/papers";
 import { useQuery } from "@tanstack/react-query";
 import { paperQuery } from "./queries";
 import { Versions } from "./Versions";
@@ -32,7 +33,7 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
     { label: "Authors", value: authors.map(authorName).filter(Boolean).join(", ") },
     { label: "Journal", value: journal },
     { label: "Identifiers", value: identifiersLine(identifiers) },
-    { label: "Published", value: publishedText(published) },
+    { label: "Published", value: publicationDateText(published) },
   ].filter((item) => item.value);
 
   return (
