@@ -12,12 +12,10 @@ const ROW_GAP = 16;
 const GUTTER = 144;
 /** The tab's width, point included; it stands against its card's right edge. */
 const TAB_WIDTH = 52;
-/** Where a parent's lines begin: the tab's point. */
-const LINES_FROM = TAB_WIDTH;
 /** How far a folded parent's stubs reach before they fade out. */
 const STUB_LENGTH = 56;
 
-/** A pentagon pointing right: the tab's body, then its point at three quarters of the way. */
+/** A pentagon pointing right: the tab's body to 76% of its width, then its point. */
 const TAB_SHAPE = "polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)";
 
 type Place = { x: number; y: number };
@@ -39,7 +37,7 @@ export function placesOf(tree: RecordTree, levels: string[][]): Map<string, Plac
 }
 
 /** Where a parent's lines and stubs begin: at its tab's point, level with the middle of its card. */
-const origin = (from: Place) => ({ x0: from.x + CARD_WIDTH + LINES_FROM, y0: from.y + CARD_HEIGHT / 2 });
+const origin = (from: Place) => ({ x0: from.x + CARD_WIDTH + TAB_WIDTH, y0: from.y + CARD_HEIGHT / 2 });
 
 /** A curve from a parent's lines to the middle of a child's left edge. */
 function curve(from: Place, to: Place): string {
@@ -203,7 +201,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
                     aria-expanded={isOpened}
                     aria-label={`${isOpened ? "Fold" : "Open"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}
                     className={cn("group absolute top-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:bg-current focus-visible:outline-hidden", isOpened ? "text-mc-ink-accent" : "text-mc-ink-secondary")}
-                    data-arrow={name}
+                    data-tab={name}
                     data-opened={isOpened}
                     style={{ left: CARD_WIDTH, width: TAB_WIDTH, height: CARD_HEIGHT, clipPath: TAB_SHAPE }}
                     type="button"

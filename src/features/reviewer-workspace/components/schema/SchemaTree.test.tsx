@@ -31,15 +31,15 @@ describe("SchemaTree", () => {
   });
 
   it("gives a folded parent a tab with its count of child tables and a dim stub to each, and a childless table none", () => {
-    expect(html).toMatch(/aria-expanded="false"[^>]*data-arrow="batch"/);
+    expect(html).toMatch(/aria-expanded="false"[^>]*data-tab="batch"/);
     expect(html).toContain("Open the 1 child table of batch");
     expect(html).toContain('data-stub="trial"');
-    expect(html).not.toContain('data-arrow="site"');
+    expect(html).not.toContain('data-tab="site"');
     expect(html).not.toContain("data-line=");
   });
 
   it("draws a folded parent's tab as a grey chevron holding the count, with no glyph", () => {
-    const start = html.indexOf('data-arrow="batch"');
+    const start = html.indexOf('data-tab="batch"');
     const tab = html.slice(html.lastIndexOf("<button", start), html.indexOf("</button>", start));
     expect(tab).toContain("clip-path:polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)");
     expect(tab).toContain("bg-mc-tint-grey-fill");
