@@ -126,7 +126,7 @@ export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress; byKind: Readonly<Record<string, Progress>> };
 
-/** What the extraction and analysis-readiness cards show of the topic's latest run. */
+/** What the dashboard shows of the topic's latest run. */
 export type ExtractionSummary = {
   extracted: number;
   failed: number;
@@ -204,14 +204,4 @@ export function extractionSummary(
     runWide,
     mandatory,
   };
-}
-
-export type HeatCellTone = "none" | "open" | "started" | "most" | "done";
-
-/** A heatmap cell's colour band from its share of judged items. */
-export function heatCellTone({ judged, total }: Progress): HeatCellTone {
-  if (total === 0) return "none";
-  if (judged === total) return "done";
-  if (judged === 0) return "open";
-  return judged / total >= 0.5 ? "most" : "started";
 }
