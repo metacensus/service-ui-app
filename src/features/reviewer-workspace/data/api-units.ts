@@ -1,8 +1,7 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
-import { placeOf } from "@/lib/evidencePlace";
-import { isStated, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
+import { isStated, passageFrom, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
   ReviewIndex,
   ReviewIndexTask,
@@ -173,13 +172,7 @@ export function reviewTasksFromSets(
   run?: Run
 ): ReviewTasksDocument {
   const sourceIndex = new Map(result.evidence.map((e, i) => [e.key, i]));
-  const sources: ReviewSource[] = result.evidence.map((e) => ({
-    key: e.key,
-    kind: e.kind,
-    quote: e.text,
-    location: placeOf(e),
-    page: 0,
-  }));
+  const sources: ReviewSource[] = result.evidence.map(passageFrom);
   const sourcesOf = (keys: readonly string[]) =>
     keys.flatMap((key) => sourceIndex.get(key) ?? []);
   const passageOf = (key: string) => {

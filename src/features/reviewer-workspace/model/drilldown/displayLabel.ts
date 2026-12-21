@@ -8,7 +8,7 @@ import { demoLabel } from "./demoLabels";
 export function prettyValue(labels: RunLabels, text: string, field?: string, stored?: unknown): string {
   if (field) {
     const values = Array.isArray(stored) ? stored : [stored ?? text];
-    const shown = values.map((value) => demoLabel(labels, field, String(value)));
+    const shown = values.map((value) => (typeof value === "object" ? undefined : demoLabel(labels, field, String(value))));
     if (values.length > 0 && shown.every(Boolean)) return shown.join(", ");
   }
   const dpyd = /^dpyd c(\S+)$/i.exec(text.replace(/_/g, " "));

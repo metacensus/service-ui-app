@@ -1,6 +1,7 @@
 // A passage of the paper as a button that opens it in the PDF: the source cards of a value and the passages of a rule.
 
 import { FileText } from "lucide-react";
+import { isQuote } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { type ProvSource } from "@/features/reviewer-workspace/types";
 
 /** Location quality, in words. */
@@ -58,20 +59,12 @@ export function SourceCard({
   note?: string;
   onSelect: (button: HTMLElement) => void;
 }) {
-  // Multi-source captions follow the Chat and Review page pattern
-  // (`Source i of N · {location} · article page {page}`); a single source
-  // keeps the mock-up's caption. The rest (resolution words, cell, note) is
-  // unchanged.
-  // A source the API gives has no page (0): its location stands for it.
-  const page = source.page ? `article page ${source.page}` : null;
   const where = [
     total > 1
-      ? [`Source ${index + 1} of ${total}`, source.location, page]
+      ? [`Source ${index + 1} of ${total}`, source.location]
           .filter(Boolean)
           .join(" · ")
-      : source.page
-        ? `Page ${source.page}`
-        : source.location,
+      : source.location,
     RESOLUTION_WORDS[source.resolution ?? ""] ?? source.resolution,
     source.cell ? `cell ${source.cell.row} × ${source.cell.column}` : null,
     note,
@@ -89,7 +82,7 @@ export function SourceCard({
           : "hover:border-mc-line-accent hover:bg-secondary/50"
       }`}
     >
-      <Quote text={source.quote ?? ""} />
+      {(source.quote.trim() || isQuote(source)) && <Quote text={source.quote} />}
       <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
         <span
           className={`text-xs leading-4 ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}

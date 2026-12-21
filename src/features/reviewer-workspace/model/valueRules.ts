@@ -2,12 +2,22 @@
 // and the passages it used, in the order the extraction applied them. Nothing here
 // says what a rule does; the app holds only the rule's own name.
 
-import type { Run } from "@metacensus/library-api";
-import type { ResultCell } from "@metacensus/library-api";
+import type { ResultCell, ResultEvidence, Run } from "@metacensus/library-api";
+import { placeOf } from "@/lib/evidencePlace";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
-/** A passage as the result holds it: the evidence's key, so two with the same words and place stay two, and its kind, so a table or figure is not searched for as a quote. */
-export type Passage = ProvSource & { key?: string; kind?: string };
+/** A passage as the result holds it: the evidence's key, so two with the same words and place stay two, its kind, so a table or figure is not searched for as a quote, and its ref and section. `location` is where they read together. */
+export type Passage = ProvSource & Partial<Pick<ResultEvidence, "key" | "ref" | "at">> & { kind?: string };
+
+/** The passage a result's evidence is: its text as the quote, its place as the paper numbers it, and no page. */
+export const passageFrom = (e: ResultEvidence): Passage => ({
+  key: e.key,
+  kind: e.kind,
+  ref: e.ref,
+  at: e.at,
+  quote: e.text,
+  location: placeOf(e),
+});
 
 /** One rule's part in a value: its id as the extraction gave it, its version (empty when none is given) and the passages it used. */
 export interface ValueRule {
@@ -57,12 +67,14 @@ export function isStated(
   return found ? found.mode === "stated" : undefined;
 }
 
-/** Whether two passages are one: the same evidence, or, where either has no key, the same place, page and words. */
-export const sameSource = (a: Passage | null, b: Passage) =>
+type Keyed = ProvSource & { key?: string };
+
+/** Whether two passages are one: the same evidence, or, where either has no key, the same place and words. */
+export const sameSource = (a: Keyed | null, b: Keyed) =>
   Boolean(a) &&
   (a!.key !== undefined && b.key !== undefined
     ? a!.key === b.key
-    : a!.location === b.location && a!.page === b.page && a!.quote === b.quote);
+    : a!.location === b.location && a!.quote === b.quote);
 
 /** A rule step's identity, so findings with the same steps group. */
 const signature = (rules: readonly ValueRule[]) =>
@@ -70,7 +82,7 @@ const signature = (rules: readonly ValueRule[]) =>
     rules.map((r) => [
       r.rule,
       r.version,
-      r.passages.map((p) => p.key ?? [p.location, p.page, p.quote]),
+      r.passages.map((p) => p.key ?? [p.location, p.quote]),
     ]),
   );
 

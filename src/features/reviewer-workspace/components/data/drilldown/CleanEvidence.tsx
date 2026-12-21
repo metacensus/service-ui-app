@@ -3,9 +3,9 @@
 //
 // Everything that explains provenance is shown, open, in labelled sections:
 // derivation kind, certainty, every source (with location quality and table
-// cell), the rules behind the value and the passages each used, the reasoning,
-// derivation inputs, and why a value is missing. For a shared value it also says
-// which findings cite which source and name which rules. Only page chrome is
+// cell), the rules behind the value and the passages each used, the reasoning, and
+// why a value is missing. For a shared value it also says which findings cite
+// which source and name which rules. Only page chrome is
 // dropped: the "Evidence inspection" kicker, field code, paper title (already
 // the page title), row_index, and "Show in evidence panel" links (the quote is
 // the button).
@@ -29,6 +29,7 @@ import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
 import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
+import { identityOf, leafLevel, valueText, type Reader } from "@/features/reviewer-workspace/model/drilldown/shape";
 
 /** How the value relates to the paper. Glosses are authored presentation text. */
 const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
@@ -114,6 +115,7 @@ export default function CleanEvidence({
   selection,
   rowsByIndex,
   labels,
+  reader,
   activeSource,
   onSourceSelect: select,
   onClose,
@@ -122,6 +124,7 @@ export default function CleanEvidence({
   selection: Selection;
   rowsByIndex: Map<number, Row>;
   labels: RunLabels;
+  reader: Reader;
   activeSource: ProvSource | null;
   onSourceSelect: (source: ProvSource) => void;
   onClose: () => void;
@@ -164,10 +167,15 @@ export default function CleanEvidence({
   // Which finding this is, in the tree's own words.
   const findingContext =
     selection.kind === "row" && anchor
-      ? ["entity_id", "outcome_id"]
-          .filter((name) => name !== field && isPopulated(anchor, name))
-          .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
-          .join(" · ")
+      ? reader === "fieldMap"
+        ? ["entity_id", "outcome_id"]
+            .filter((name) => name !== field && isPopulated(anchor, name))
+            .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
+            .join(" · ")
+        : identityOf(labels, anchor, leafLevel(anchor))
+            .filter((entry) => entry.field !== field)
+            .map((entry) => valueText(labels, anchor, entry.field))
+            .join(" · ")
       : null;
 
   const shared = selection.kind === "shared" ? sharedSourcesFor(scopeRows, field) : null;
@@ -271,7 +279,7 @@ export default function CleanEvidence({
             {shared
               ? shared.sources.map((entry, index) => (
                   <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
+                    key={`${entry.location}:${index}`}
                     source={entry.source}
                     index={index}
                     total={shared.sources.length}
@@ -282,7 +290,7 @@ export default function CleanEvidence({
                 ))
               : sources.map((entry, index) => (
                   <SourceCard
-                    key={`${entry.location}:${entry.page}:${index}`}
+                    key={`${entry.location}:${index}`}
                     source={entry}
                     index={index}
                     total={sources.length}
@@ -315,28 +323,6 @@ export default function CleanEvidence({
             </Prose>
           </Section>
         )}
-        {provenance?.source_components?.length ? (
-          <Section label="Derivation inputs">
-            <ul className="space-y-1">
-              {provenance.source_components.map((component, index) => (
-                <li key={`${component.label}:${index}`} className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-muted-foreground">{humanizeDataWorkspaceField(component.label)}</span>
-                  <span className="font-medium text-foreground">{dataWorkspaceValueText(component.value)}</span>
-                  {component.sources.map((entry, sourceIndex) => (
-                    <button
-                      key={`${entry.location}:${entry.page}:${sourceIndex}`}
-                      type="button"
-                      onClick={() => onSourceSelect(entry)}
-                      className="rounded-sm border border-transparent px-1 text-xs font-medium text-mc-ink-accent hover:border-mc-line-accent hover:bg-secondary"
-                    >
-                      p. {entry.page}
-                    </button>
-                  ))}
-                </li>
-              ))}
-            </ul>
-          </Section>
-        ) : null}
         {provenance?.missing_reason && <Section label="Why there is no value">{provenance.missing_reason}</Section>}
       </section>
 

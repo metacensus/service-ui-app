@@ -3,10 +3,11 @@ import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/ty
 import { DETAIL_GROUPS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import {
   allFieldNames,
-  fieldLabel,
   cellText,
+  humanizeDataWorkspaceField,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { levelFieldLabel, levelsOf, type Reader } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { ColumnHeading, ValueButton } from "./parts";
 import { selectionKey, type Selection } from "./selection";
 
@@ -20,6 +21,7 @@ export default function RowDetail({
   onSelect,
   groupVaryingCount,
   labels,
+  reader,
   compact = false,
   hiddenFields,
 }: {
@@ -30,6 +32,7 @@ export default function RowDetail({
   onSelect: SelectHandler;
   groupVaryingCount: number;
   labels: RunLabels;
+  reader: Reader;
   /** Narrow container (phone, or evidence pane open): one column, narrower labels. */
   compact?: boolean;
   /** Fields the text-highlight rule hid: left out of the list and of the empty-field count. */
@@ -37,6 +40,17 @@ export default function RowDetail({
 }) {
   const [showEmpty, setShowEmpty] = useState(false);
   const detail = useMemo(() => {
+    // A group per row of the finding's lineage, the finding's own first.
+    if (reader === "schema") {
+      const groups = [...levelsOf(row)].reverse().map((level) => ({
+        id: level.key,
+        label: level.entity ? humanizeDataWorkspaceField(level.entity) : "Extracted fields",
+        fields: level.fields,
+      }));
+      const listed = new Set(groups.flatMap((group) => group.fields));
+      const rest = allFieldNames([row]).filter((field) => !listed.has(field));
+      return rest.length > 0 ? [...groups, { id: "other", label: "Other extracted fields", fields: rest }] : groups;
+    }
     const consumed = new Set<string>();
     const groups = DETAIL_GROUPS.map((group) => ({
       id: group.id,
@@ -52,7 +66,7 @@ export default function RowDetail({
       groups.push({ id: "other", label: "Other extracted fields", fields: rest });
     }
     return groups;
-  }, [row]);
+  }, [row, reader]);
 
   const shownAsOwnLine = (field: string) => !hiddenFields?.includes(field);
   const present = (field: string) =>
@@ -95,7 +109,7 @@ export default function RowDetail({
                       className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
                       title={field}
                     >
-                      {fieldLabel(labels, field)}
+                      {levelFieldLabel(labels, field)}
                     </span>
                     <ValueButton
                       row={row}

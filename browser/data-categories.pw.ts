@@ -1,5 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { runLabel } from "../src/features/extraction/runModel";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
@@ -42,6 +43,12 @@ const serve = async (page: Page, held?: Promise<void>, publicationOf = (id: stri
     route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: publicationOf(id) })) })),
   );
 };
+
+test("the page names the run it reads, and when it was recorded", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/data");
+  await expect(page.getByText(`Run: ${runLabel(run)}`, { exact: true })).toBeVisible();
+});
 
 test("choosing a category lists the papers whose findings hold it, and the chip counts them", async ({ page }) => {
   await serve(page);
@@ -109,4 +116,35 @@ test.describe("when one paper's result is not served", () => {
     await expect(page.getByRole("heading", { name: "1 paper" })).toBeVisible();
     await expect(page.getByText(/n\.d\.\sPaper p1/).first()).toBeVisible();
   });
+});
+
+test("a long vocabulary leads with the categories papers hold, holds the rest behind a disclosure, and is searched", async ({ page }) => {
+  await serve(page);
+  const fillers = Array.from({ length: 12 }, (_, i) => ({ ...entry(`r${i}`, `Route ${i}`), aliases: i === 0 ? ["IO"] : [] }));
+  await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) =>
+    route.fulfill(json({ items: [{ ...vocabulary, entries: [...vocabulary.entries, ...fillers] }] })),
+  );
+  await page.goto("/topics/t1/topic-review/data?mode=table");
+  await expect(chip(page, "Oral")).toContainText("1");
+  await expect(page.getByRole("button", { name: /^Intravenous/ })).toContainText("1");
+  await expect(page.getByRole("button", { name: /^Route/ })).toHaveCount(0);
+  const rest = page.getByRole("button", { name: "Show 13 unused" });
+  await expect(rest).toHaveAttribute("aria-expanded", "false");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await rest.focus();
+  await page.keyboard.press("Enter");
+  await expect(rest).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: /^Route/ })).toHaveCount(12);
+  await expect(chip(page, "Intramuscular")).toHaveAccessibleName("Intramuscular, none");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await rest.click();
+  await page.getByRole("searchbox", { name: "Search categories" }).fill("io");
+  await expect(chip(page, "Route 0")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Route/ })).toHaveCount(1);
+  await chip(page, "Route 0").click();
+  await page.getByRole("searchbox", { name: "Search categories" }).fill("");
+  await expect(chip(page, "Route 0")).toHaveAttribute("aria-pressed", "true");
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });

@@ -13,7 +13,6 @@ const rect = { x: 0.1, y: 0.4, w: 0.5, h: 0.01 };
 const source = (over: Record<string, unknown> = {}) => ({
   quote: "q",
   location: "tables/table_1.md",
-  page: 3,
   resolution: "exact",
   highlight: [{ page: 3, rects: [rect] }],
   ...over,
@@ -60,9 +59,8 @@ describe("hasTextHighlight", () => {
     expect(hasTextHighlight(source({ highlight: [{ page: 2, rects: [] }, { page: 3, rects: [rect] }] }))).toBe(true);
   });
 
-  it("reads only highlight geometry: resolution and the source page do not decide", () => {
+  it("reads only highlight geometry: resolution does not decide", () => {
     expect(hasTextHighlight(source({ resolution: "page_only" }))).toBe(true);
-    expect(hasTextHighlight(source({ page: 0 }))).toBe(true);
     expect(hasTextHighlight(source({ resolution: "exact", highlight: [{ page: 3, rects: [] }] }))).toBe(false);
   });
 });

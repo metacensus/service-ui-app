@@ -15,7 +15,6 @@ const rect = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
 const source = (quote: string, overrides: Partial<ReviewSource> = {}): ReviewSource => ({
   quote,
   location: "sections/results.md",
-  page: 7,
   resolution: "partial_quote",
   highlight: [{ page: 2, rects: [rect] }],
   pdf: "pdfs/p9.pdf",

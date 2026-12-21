@@ -56,33 +56,6 @@ const serve = async (page: Page) => {
   return reads;
 };
 
-test.describe("Schema", () => {
-  test("lists the run's entities by title in tree order, a child indented, and reads the run and its vocabularies once", async ({ page }) => {
-    const reads = await serve(page);
-    await page.goto("/topics/t1/topic-review/schema");
-    const groups = page.locator("button[data-group]");
-    await expect(groups).toHaveText(["Study Arm", "Dose", "Site"]);
-    expect(await groups.evaluateAll((buttons) => buttons.map((b) => b.getAttribute("data-group")))).toEqual(["study_arm", "dose", "site"]);
-    await expect(page.locator('button[data-group="study_arm"]')).toHaveCSS("margin-left", "0px");
-    await expect(page.locator('button[data-group="dose"]')).toHaveCSS("margin-left", "16px");
-
-    await page.locator('button[data-group="dose"]').click();
-    await expect(page.locator("button[data-label]")).toHaveText(["Oral", "Intravenous"]);
-    expect(reads).toEqual({ runs: 1, vocabularies: 1 });
-    expect((await axe(page).analyze()).violations).toEqual([]);
-  });
-
-  test("a group whose fields hold no vocabulary shows its schema fields and no labels", async ({ page }) => {
-    await serve(page);
-    await page.goto("/topics/t1/topic-review/schema");
-    await page.locator('button[data-group="site"]').click();
-    const diagram = page.getByTestId("schema-diagram");
-    await expect(diagram.getByRole("heading", { level: 2 })).toHaveText(["Schema fields"]);
-    await expect(page.locator("button[data-label]")).toHaveCount(0);
-    await expect(page.locator("button[data-field]")).toHaveCount(1);
-  });
-});
-
 test.describe("Data", () => {
   test("offers the run's entities by title in tree order, then Paper, and a group's entries as its categories", async ({ page }) => {
     const reads = await serve(page);

@@ -13,6 +13,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
+import { formatDateTime } from "@/lib/date";
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
@@ -33,6 +34,8 @@ export function selectRun(runs: Run[], runId?: string): Run | null {
   );
 }
 
+export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);
+
 const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
 
 export const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
@@ -44,12 +47,10 @@ export function pickerRuns(runs: Run[]): { named: Run[]; earlier: Run[] } {
   return { named: newest.filter((r) => !r.name.includes("/")), earlier: newest.filter((r) => r.name.includes("/")) };
 }
 
-/** The papers a run holds results for, once each, in the order it lists them. */
 export const resultsPapers = (summaries: ResultSummary[]): string[] => [...new Set(summaries.map((r) => r.paperId))];
 
 export type ResultsEntry = { paperId: string; name: string };
 
-/** Each paper with results, with the name the topic gives it. */
 export const resultsIndex = (paperIds: string[], name: (paperId: string) => string): ResultsEntry[] =>
   paperIds.map((paperId) => ({ paperId, name: name(paperId) }));
 

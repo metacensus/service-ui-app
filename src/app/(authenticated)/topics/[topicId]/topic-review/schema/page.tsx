@@ -1,13 +1,15 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { SchemaDiagram } from "@/features/reviewer-workspace/components/schema/SchemaDiagram";
+import { FramePicker } from "@/features/reviewer-workspace/components/schema/FramePicker";
+import { SchemaTree } from "@/features/reviewer-workspace/components/schema/SchemaTree";
+import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
-import { buildSchemaExplorerModel } from "@/features/reviewer-workspace/model/schemaView";
+import { strayLine } from "@/features/reviewer-workspace/model/schemaFrames";
 
 interface Props {
   params: { topicId: string };
@@ -15,36 +17,34 @@ interface Props {
 
 const TopicReviewSchema = ({ params }: Props) => {
   const { topicId } = params;
-  const { runId, manifestQuery } = useRunSnapshot(topicId);
+  const { runId } = useRunSnapshot(topicId);
   const schema = useApiSchemaSummary(topicId, runId);
 
-  const manifest = manifestQuery.data;
-  const summary = schema.summary;
+  const [picked, setPicked] = useState<string | null>(null);
+  const frame = schema.frames?.find((entry) => entry.sha256 === picked) ?? schema.frames?.at(-1);
 
-  const model = useMemo(() => {
-    if (!manifest || !summary) return null;
-    return buildSchemaExplorerModel(summary, manifest);
-  }, [manifest, summary]);
+  // Every paper of the frame is shown.
+  const paperIds = useMemo(() => new Set(frame?.paperIds), [frame?.paperIds]);
+  const stray = strayLine(schema.stray);
 
-  const isLoading = manifestQuery.isLoading || schema.isLoading;
-  const hasError = (manifestQuery.isError && !manifestQuery.data) || schema.isError;
   const counting =
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
     <div>
       <ReviewSubNav topicId={topicId} />
+      <RunName topicId={topicId} />
       {!runId && <NoExtraction topicId={topicId} />}
 
-      {isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
+      {schema.isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
 
-      {hasError && (
+      {schema.isError && (
         <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           No extraction schema is available for this topic yet.
         </div>
       )}
 
-      {model && (counting || schema.failed > 0) && (
+      {frame && (counting || schema.failed > 0) && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
           {counting ? "Counting values: " : "Values counted over "}
           {schema.read} of {schema.total} papers read
@@ -52,16 +52,17 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {manifest && model && schema.groups && (
-        <SchemaDiagram
-          forms={schema.forms}
-          groups={schema.groups}
-          model={model}
-          runId={runId}
-          topicId={topicId}
-          vocabulariesFailed={schema.vocabulariesFailed}
-        />
+      {stray && (
+        <p className="mt-6 text-sm font-medium text-foreground" role="status">
+          {stray}
+        </p>
       )}
+
+      {frame && schema.frames && (
+        <FramePicker frames={schema.frames} frame={frame} topicId={topicId} onSelect={setPicked} />
+      )}
+
+      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} paperIds={paperIds} />}
     </div>
   );
 };

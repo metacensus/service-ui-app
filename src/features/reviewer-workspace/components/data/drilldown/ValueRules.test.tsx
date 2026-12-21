@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Passage, ValueRule } from "@/features/reviewer-workspace/model/valueRules";
 import { placements, RulesList } from "./ValueRules";
 
-const passage = (quote: string, key?: string): Passage => ({ quote, location: "Results", page: 0, key });
+const passage = (quote: string, key?: string): Passage => ({ quote, location: "Results", key });
 const step = (rule: string, ...passages: Passage[]): ValueRule => ({ rule, version: "1", fields: [], passages });
 
 const read = (stated: boolean | undefined, missing: boolean, noun: string, rules: number) =>

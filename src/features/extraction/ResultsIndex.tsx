@@ -10,12 +10,11 @@ import {
   type DataTableColumn,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { formatDate } from "@/lib/date";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import { PaperLink } from "@/features/papers";
 import type { Run } from "@metacensus/library-api";
-import { pickerRuns, selectRun, sortedEntries, type ResultsEntry } from "./runModel";
+import { pickerRuns, runLabel, selectRun, sortedEntries, type ResultsEntry } from "./runModel";
 import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
 
 /** The path of the topic's results index; `runId` keeps a chosen run and `sort` its order. */
@@ -38,7 +37,7 @@ export function RunPicker({ topicId }: { topicId: string }) {
   const options = (list: Run[]) =>
     list.map((run) => (
       <option key={run.id} value={run.id}>
-        {run.recorded ? `${run.name}, ${formatDate(run.recorded)}` : run.name}
+        {runLabel(run)}
       </option>
     ));
   return (

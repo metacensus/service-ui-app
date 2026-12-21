@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { Tree } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import { buildPaperTree } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { buildFindingsTree } from "@/features/reviewer-workspace/model/drilldown/shape";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
-import { CleanTree, findingKey } from "./CleanTree";
+import { samples } from "@/features/reviewer-workspace/model/drilldown/fixtures";
+import { CleanControls, CleanTree, findingKey } from "./CleanTree";
 
 const paper = { paper_id: "Paper_A", title: "Paper A" } as PaperMeta;
 
@@ -53,5 +55,58 @@ describe("CleanTree", () => {
       { kind: "row", paperId: "Paper_A", rowIndex: 1, field: "effect_size" },
       findingKey(1)
     );
+  });
+});
+
+describe("CleanTree over a run whose schema differs from the topic's", () => {
+  const html = () =>
+    renderToStaticMarkup(
+      <CleanTree
+        paper={paper}
+        paperName="2021 Smith"
+        tree={buildFindingsTree(NO_LABELS, samples, "variant_first", "schema")}
+        expanded={["tree:schema|b1"]}
+        onExpandedChange={vi.fn()}
+        matched={new Set()}
+        filtering={false}
+        query=""
+        selected={null}
+        onSelect={vi.fn()}
+        labels={NO_LABELS}
+      />
+    );
+  // The treeitem whose label starts with `label`.
+  const item = (out: string, label: string) => out.split('role="treeitem"').find((part) => part.includes(`aria-label="${label}`)) ?? "";
+
+  it("reads no finding as a dash, each by its entity's key", () => {
+    const out = html();
+    expect(out).toContain("S-1");
+    expect(out).toContain("S-2");
+    expect(out).not.toContain("—");
+  });
+
+  it("shows a group's count and a finding's count each beside its own row", () => {
+    const out = html();
+    expect(item(out, "Lot A")).toMatch(/N<\/span>[^]*40/);
+    expect(item(out, "S-1")).toMatch(/N<\/span>[^]*12/);
+    expect(item(out, "S-2")).toMatch(/N<\/span>[^]*9/);
+  });
+
+  it("shows a quantity's bounds and scale", () => {
+    expect(html()).toContain("1.2–3.4 (ratio)");
+  });
+
+  it("names the orderings by what nests in what, under a visible label", () => {
+    const out = renderToStaticMarkup(<CleanControls query="" onQueryChange={vi.fn()} orders order="variant_first" onOrderChange={vi.fn()} />);
+    expect(out).toContain("Order");
+    expect(out).toContain("Variant, then outcome");
+    expect(out).toContain("Outcome, then variant");
+  });
+
+  it("shows no ordering where the topic's field map does not apply", () => {
+    const out = renderToStaticMarkup(<CleanControls query="" onQueryChange={vi.fn()} orders={false} order="variant_first" onOrderChange={vi.fn()} />);
+    expect(out).toContain("Search findings");
+    expect(out).not.toContain("Order");
+    expect(out).not.toContain('type="radio"');
   });
 });
