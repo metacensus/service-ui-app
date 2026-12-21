@@ -1,9 +1,8 @@
 import { formatDateTime } from "@/lib/date";
 import { useUsers } from "@/features/members";
-import { RecordMark } from "@/features/protection";
 import { sameEntityId } from "@/lib/entityId";
 import type { UserRecord, VoteSigned } from "@metacensus/library-api";
-import { Chip, Drawer } from "@metacensus/library-ui";
+import { Chip, Drawer, SignedRecordMark } from "@metacensus/library-ui";
 import type { Prop } from "../../../types/Prop";
 import { positionOf } from "./positions";
 import { StatementHeatmap } from "./StatementHeatmap";
@@ -32,7 +31,7 @@ export function VoteList({ statement, votes, users }: VoteListProps) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold">
                 {name ?? "A member"}
-                <RecordMark record={vote} contentType="metacensus.v1.Vote" signerId={content.userId} />
+                <SignedRecordMark record={vote} readAs="metacensus.v1.Vote" className="ms-1.5" />
               </span>
               {position && <Chip family={position.chip}>{position.label}</Chip>}
             </div>

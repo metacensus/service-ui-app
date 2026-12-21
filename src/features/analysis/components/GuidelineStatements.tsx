@@ -12,12 +12,12 @@ import {
   Select,
   StatusLine,
   Textarea,
+  SignedRecordMark,
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
-import { RecordMark } from "@/features/protection";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
@@ -112,7 +112,7 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
         title={
           <>
             {statement.content.description}
-            <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+            <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
           </>
         }
         meta={statement.recorded && `Proposed ${formatDate(statement.recorded)}`}

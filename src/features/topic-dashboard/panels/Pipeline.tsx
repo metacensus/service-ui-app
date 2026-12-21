@@ -1,33 +1,171 @@
 import CreatePaper from "@/components/forms/CreatePaper/CreatePaper";
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
-import { papersQuery, screeningQuery } from "@/features/papers";
+import { runsQuery } from "@/features/extraction";
+import { useTopicMembers } from "@/features/members";
+import { PaperLink, papersQuery, screeningQuery } from "@/features/papers";
+import { useSelf } from "@/hooks/useGetUserId";
+import { topicVotesQuery } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
-import { Drawer } from "@metacensus/library-ui";
+import { useRouterLink } from "@/lib/routerLink";
+import { Button, Card, Drawer, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import Papers from "../components/Papers";
+import { pipeline, type Pipeline as PipelineData, type Row, type Segment } from "../model/pipeline";
+import { sinceOf } from "../model/since";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";
 
+const TONES: Record<Segment["tone"], string> = {
+  positive: "bg-[var(--mc-tone-positive-ink)]",
+  problem: "bg-[var(--mc-tone-problem-ink)]",
+  progress: "bg-[var(--mc-tone-progress-ink)]",
+  neutral: "bg-[var(--mc-tone-neutral-ink)]",
+};
+
+/** One row: its name, then its papers as links side by side on the scale every row shares. */
+const PipelineRow = ({ row, total }: { row: Row; total: number }) => {
+  const routerLink = useRouterLink();
+  return (
+    <li className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+        <span className="font-medium">{row.name}</span>
+        {row.note && <span className="text-xs text-muted-foreground">{row.note}</span>}
+      </div>
+      <div className="flex h-3 overflow-hidden rounded-md border border-input bg-background">
+        {row.segments.map((segment) => {
+          const { href, linkProps } = routerLink(segment.to);
+          return (
+            <a
+              key={segment.key}
+              href={href}
+              {...linkProps}
+              title={segment.title}
+              aria-label={segment.title}
+              style={{ width: `${(segment.count / total) * 100}%` }}
+              className={`${TONES[segment.tone]} h-full border-r border-background last:border-r-0 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2`}
+            />
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted-foreground" aria-hidden="true">
+        {row.segments.length > 0 ? row.segments.map((segment) => `${segment.count} ${segment.state}`).join(" · ") : "none"}
+      </p>
+    </li>
+  );
+};
+
+/** The topic's newest papers, each by its short cite and marked when it arrived after the reader last acted. */
+const Newest = ({ topicId, newest }: { topicId: string; newest: PipelineData["newest"] }) => (
+  <div className="flex flex-col gap-1">
+    <h3 className="text-sm font-semibold">Newest papers</h3>
+    <ul className="flex flex-col gap-1 text-sm">
+      {newest.map(({ paperId, isNew }) => (
+        <li key={paperId} className="flex items-baseline gap-2">
+          <PaperLink topicId={topicId} paperId={paperId} />
+          {isNew && <span className="rounded-sm border border-border px-1 text-xs text-muted-foreground">New</span>}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+type CardProps = {
+  topicId: string;
+  /** The pipeline, or why there is none yet. */
+  state: { kind: "loading" } | { kind: "failed"; retry: () => void } | { kind: "done"; pipeline: PipelineData };
+  member: boolean;
+  onBulkImport: () => void;
+  onSubmit: () => void;
+};
+
+/** Where the topic's papers stand, and how a member adds more. */
+export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }: CardProps) => {
+  const routerLink = useRouterLink();
+  const adding = (
+    <>
+      <Button variant="secondary" onClick={onBulkImport}>
+        Import from PubMed
+      </Button>
+      <Button variant="secondary" onClick={onSubmit}>
+        Add paper
+      </Button>
+    </>
+  );
+  const proposing = routerLink(`/topics/${topicId}/topic-papers`);
+  return (
+    <Card title="Papers" level={2} actions={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
+      {state.kind === "loading" ? (
+        <LoadingState label="Loading the papers" />
+      ) : state.kind === "failed" ? (
+        <ErrorState onRetry={state.retry}>Could not load where the papers stand.</ErrorState>
+      ) : state.pipeline.total === 0 ? (
+        <EmptyState action={member ? adding : undefined}>
+          {member ? "No papers have been added to this topic yet. Import them from PubMed or add one." : "The topic's members add its papers."}
+        </EmptyState>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <ul aria-label="Where the papers stand" className="flex flex-col gap-3">
+            {state.pipeline.rows.map((row) => (
+              <PipelineRow key={row.key} row={row} total={state.pipeline.total} />
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">
+            Each split tallies the members at the time of each proposal. It is not a decision.
+            {!state.pipeline.proposed && (
+              <>
+                {" "}
+                No screening proposed yet:{" "}
+                <a href={proposing.href} {...proposing.linkProps} className="underline underline-offset-2">
+                  propose one on Papers
+                </a>
+                .
+              </>
+            )}
+          </p>
+          <Newest topicId={topicId} newest={state.pipeline.newest} />
+        </div>
+      )}
+    </Card>
+  );
+};
+
 /** Where the topic's papers stand, and how a member adds more. */
 const Pipeline = ({ topicId }: { topicId: string }) => {
+  const self = useSelf();
   const { member } = useMember(topicId);
+  const members = useTopicMembers(topicId);
   const papers = useQuery(papersQuery(topicId));
   const screening = useQuery(screeningQuery(topicId));
+  const votes = useQuery(topicVotesQuery(topicId));
+  const runs = useQuery(runsQuery(topicId));
   const topic = useTopic(topicId).data;
   const [form, setForm] = useState<Form | null>(null);
   const close = () => setForm(null);
   const forTopic = topic ? ` for ${topic.name}` : "";
 
+  const reads = [papers, screening, votes, runs, members];
+  const state: CardProps["state"] = reads.some((read) => read.isError)
+    ? { kind: "failed", retry: () => void Promise.all(reads.filter((read) => read.isError).map((read) => read.refetch())) }
+    : self.isPending || !papers.data || !screening.data || !votes.data || !runs.data || !members.data
+      ? { kind: "loading" }
+      : {
+          kind: "done",
+          pipeline: pipeline(
+            topicId,
+            { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, members: members.data },
+            sinceOf(self.data?.id, votes.data, members.data)
+          ),
+        };
+
   return (
     <>
-      <Papers
-        papersQuery={papers}
-        screeningQuery={screening}
+      <PipelineCard
+        topicId={topicId}
+        state={state}
+        member={member}
         onBulkImport={() => setForm("bulkImport")}
         onSubmit={() => setForm("submitPaper")}
-        member={member}
       />
       <Drawer open={form !== null} onClose={close} title={form === "bulkImport" ? `Import from PubMed${forTopic}` : `Add a paper${forTopic}`}>
         {form === "bulkImport" && <BulkImportPapers topicId={topicId} onSuccess={close} />}

@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { extractionSummary, heatCellTone, questionOf, voteMeters, type ExtractionSummary } from "./index";
+import { extractionSummary, questionOf, voteMeters, type ExtractionSummary } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
@@ -142,15 +142,5 @@ describe("extractionSummary", () => {
 
   it("counts no mandatory item as a total of 0", () => {
     expect(extractionSummary(run, results, [set("p1", [item("a", "alpha")])], [judgment("a")]).mandatory).toEqual({ judged: 0, total: 0 });
-  });
-});
-
-describe("heatCellTone", () => {
-  it("bands a cell by its share judged", () => {
-    expect(heatCellTone({ judged: 0, total: 0 })).toBe("none");
-    expect(heatCellTone({ judged: 0, total: 4 })).toBe("open");
-    expect(heatCellTone({ judged: 1, total: 4 })).toBe("started");
-    expect(heatCellTone({ judged: 2, total: 4 })).toBe("most");
-    expect(heatCellTone({ judged: 4, total: 4 })).toBe("done");
   });
 });

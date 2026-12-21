@@ -114,17 +114,17 @@ describe("TopicDashboard", () => {
   });
 
   it("shows every card", () => {
-    for (const title of ["Protocol", "Papers", "Paper extraction", "Analysis and results", "Consensus statements", "Group members"])
+    for (const title of ["Protocol", "Papers", "Consensus statements", "Latest run", "Members"])
       expect(html).toContain(title);
     expect(html).toContain("Sophia Taylor");
   });
 
-  it("reads the papers and their screening into what is open and the papers count, a vote moving no paper on", () => {
+  it("reads the papers and their screening into what is open and the pipeline, a vote moving no paper on", () => {
     expect(html).toMatch(/Title and abstract: .*n\.d\.\sA trial of/);
-    expect(html).not.toContain("A review of");
-    expect(html).toMatch(/No screening proposed<\/dt><dd[^>]*>1</);
-    expect(html).toMatch(/Title and abstract proposed<\/dt><dd[^>]*>2</);
-    expect(html).toMatch(/Full text proposed<\/dt><dd[^>]*>0</);
+    expect(html.slice(html.indexOf("Open for you"), html.indexOf("Scientific question"))).not.toContain("A review of");
+    expect(html).toContain('aria-label="In the topic: 3 papers, in the topic"');
+    expect(html).toContain('aria-label="Title and abstract: 2 papers, no majority yet"');
+    expect(html).not.toContain("Full text: ");
   });
 
   it("asks for review of the latest run's unjudged items, leading to the review workspace", () => {
@@ -135,7 +135,7 @@ describe("TopicDashboard", () => {
 
   it("shows no scope and no vote outcome", () => {
     expect(html).not.toMatch(/Investigational approach|Systematic review|Meta-analysis|Targeted guideline revision/);
-    // The extraction card's "Papers failed" counts extractions, not a vote.
+    // The run panel's "Papers failed" counts extractions, not a vote.
     expect(html).not.toMatch(/passed|(?<!Papers )failed|locked/i);
   });
 });
