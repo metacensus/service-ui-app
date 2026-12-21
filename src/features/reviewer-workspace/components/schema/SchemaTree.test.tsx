@@ -5,7 +5,8 @@ import type { FrameRead } from "../../data/api-schema";
 import type { SchemaGroup } from "../../types";
 import { levelsOf, recordTreeOf } from "../../model/schemaRecords";
 import { SchemaTree, placesOf } from "./SchemaTree";
-import { CARD_HEIGHT, CARD_WIDTH } from "./TableCard";
+import { CARD_WIDTH } from "../../model/strip";
+import { CARD_HEIGHT } from "./TableCard";
 
 const group = (name: string, depth: number): SchemaGroup => ({ name, title: name, depth, fields: [], vocabularies: [], labels: [] });
 const frameOf = (groups: SchemaGroup[]): FrameRead => ({
