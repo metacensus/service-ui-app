@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import { levelsOf, recordTreeOf, type RecordTree } from "../../model/schemaRecords";
 import { CARD_HEIGHT, CARD_WIDTH, TableCard } from "./TableCard";
+import { TableDrawer } from "./TableDrawer";
 
 const ROW_GAP = 16;
 /** The room between two levels: the arrow, its count, and the lines. */
@@ -63,6 +64,23 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+  // The table whose fields the drawer shows: set by a card, left as it is by a line.
+  const [drawn, setDrawn] = useState<string | null>(null);
+  const section = useRef<HTMLElement>(null);
+  // A drawer opening docks over the lower viewport, so the tree is brought to the top above it.
+  const drawerOpen = drawn !== null;
+  useEffect(() => {
+    if (drawerOpen) section.current?.scrollIntoView({ block: "start" });
+  }, [drawerOpen]);
+  /** Gives focus back to a table's card, where the drawer opened from. */
+  const focusCard = useCallback((name: string) => {
+    window.setTimeout(() => section.current?.querySelector<HTMLElement>(`button[data-table="${CSS.escape(name)}"]`)?.focus());
+  }, []);
+  const closeDrawer = useCallback(() => {
+    if (drawn !== null) focusCard(drawn);
+    setDrawn(null);
+    setSelected((was) => (was !== null && was.startsWith("table:") ? null : was));
+  }, [drawn, focusCard]);
 
   const levels = levelsOf(tree, opened);
   const places = placesOf(tree, levels);
@@ -76,10 +94,18 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
     if (!next.delete(name)) next.add(name);
     setOpened(next);
     // Folding a table over the selection or the pointed line lets them go.
-    if (!inView(selected, levelsOf(tree, next))) setSelected(null);
+    const remaining = levelsOf(tree, next);
+    if (!inView(selected, remaining)) setSelected(null);
+    if (drawn !== null && !inView(key("table", drawn), remaining)) setDrawn(null);
     setHovered(null);
   };
   const pick = (next: string) => setSelected(next === selected ? null : next);
+  const pickTable = (name: string) => {
+    pick(key("table", name));
+    const closing = key("table", name) === selected;
+    setDrawn(closing ? null : name);
+    if (closing) focusCard(name);
+  };
 
   const last = levels.at(-1)!;
   const width = (levels.length - 1) * (CARD_WIDTH + GUTTER) + CARD_WIDTH + (last.some((name) => tree.tables.get(name)!.children.length > 0) ? GUTTER : 0);
@@ -93,7 +119,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   const line = lines.find((entry) => key("line", entry.child.name) === selected);
 
   return (
-    <section aria-label="Tables" className="mt-6" data-testid="schema-tree">
+    <section aria-label="Tables" className={cn("mt-6 scroll-mt-24", drawerOpen && "pb-[45vh]")} ref={section} data-testid="schema-tree">
       <div className="overflow-x-auto pb-2">
         <div className="relative" style={{ width, height }}>
           <svg className="pointer-events-none absolute inset-0" height={height} width={width}>
@@ -166,7 +192,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
             const count = table.children.length;
             return (
               <div className="absolute" key={name} style={{ left: place.x, top: place.y, width: CARD_WIDTH, height: CARD_HEIGHT }}>
-                <TableCard opened={isOpened} selected={selected === key("table", name)} table={table} onSelect={() => pick(key("table", name))} />
+                <TableCard opened={isOpened} selected={selected === key("table", name)} table={table} onSelect={() => pickTable(name)} />
                 {count > 0 && (
                   <button
                     aria-expanded={isOpened}
@@ -197,6 +223,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
           {explains(line)}
         </p>
       )}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
     </section>
   );
 }
