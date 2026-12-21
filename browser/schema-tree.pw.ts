@@ -74,7 +74,11 @@ const pointAt = async (page: Page, child: string) => {
   const box = (await line(page, child).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 };
-const cardBox = async (page: Page, name: string) => (await card(page, name).locator("xpath=ancestor::article").boundingBox())!;
+/** The card's box on the page, so a scroll of the window does not move it. */
+const cardBox = async (page: Page, name: string) => {
+  const box = (await card(page, name).locator("xpath=ancestor::article").boundingBox())!;
+  return { ...box, y: box.y + (await page.evaluate(() => window.scrollY)) };
+};
 
 test("the page names its run, has one h1, and lands on the root tables with their rows and unit", async ({ page }) => {
   await serve(page);
@@ -213,6 +217,8 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   await page.goto("/topics/t1/topic-review/schema");
   const batchCard = card(page, "batch").locator("xpath=ancestor::article");
   const strip = batchCard.locator("[data-strip]");
+  // The key above the tree names each kind and the hollow tick.
+  await expect(page.locator("[data-strip-legend] li")).toHaveText(["key field", "vocabulary field", "computed field", "number", "text", "never filled"]);
 
   // The printed field folds into "label", so six columns remain; the key, the computed field, the number and three texts.
   await expect(strip).toHaveAccessibleName("6 fields, 4 never filled; 1 key field, 1 computed field, 1 number, 3 text");
@@ -239,7 +245,7 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   expect(Math.max(...spans)).toBeLessThanOrEqual(wideBox.x + wideBox.width);
 
   // A strip's length shows its column count: six columns are shorter than twenty.
-  await arrow(page, "batch").click();
+  await tab(page, "batch").click();
   const trialStrip = card(page, "trial").locator("xpath=ancestor::article").locator("[data-strip]");
   await expect(trialStrip).toHaveAccessibleName("20 fields, 20 never filled; 1 key field, 19 text");
   const lastRight = (locator: typeof strip) => locator.locator("> span").last().evaluate((el) => el.getBoundingClientRect().right - el.parentElement!.getBoundingClientRect().left);

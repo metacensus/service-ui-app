@@ -12,7 +12,7 @@ export type Column = {
   field: string;
   /** The field's name in the summary, as `fieldNames` gives it. */
   name: string;
-  /** The field's kind: a field its entity's key names is `key`; else one filled by a rule is `computed`; else one with a vocabulary is `term`; else a number, integer or quantity is `number`; anything else is `text`. */
+  /** The field's kind. */
   kind: ColumnKind;
   /** The field it folds in: `Field.printed_field`; undefined for none. */
   printed: string | undefined;
@@ -22,7 +22,6 @@ export type Column = {
 
 type Entities = FrameRead["entities"];
 
-/** A field's column kind. */
 export function kindOf(entity: Entities[number], field: Entities[number]["fields"][number]): ColumnKind {
   if (entity.key.includes(field.name)) return "key";
   if (field.computed !== undefined) return "computed";

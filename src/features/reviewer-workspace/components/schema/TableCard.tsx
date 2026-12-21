@@ -3,10 +3,9 @@ import { Card } from "@metacensus/library-ui";
 import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
-import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
+import { TICK_GAP } from "../../model/strip";
 import { COLUMN_KINDS } from "./kinds";
 
-export { CARD_WIDTH };
 /** A card's height, which no content changes. */
 export const CARD_HEIGHT = 64;
 
