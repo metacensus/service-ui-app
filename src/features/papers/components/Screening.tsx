@@ -1,6 +1,5 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
-import { RecordMark } from "@/features/protection";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
@@ -17,6 +16,7 @@ import {
   StatusLine,
   Textarea,
   useToast,
+  SignedRecordMark,
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -78,7 +78,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
               >
                 <p>
                   {prop.content.description}
-                  <RecordMark record={prop} contentType="metacensus.v1.Prop" signerId={prop.authorId} />
+                  <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" className="ms-1.5" />
                 </p>
               </Card>
             );

@@ -1,9 +1,8 @@
-import { RecordMark } from "@/features/protection";
 import { taggedName } from "@/lib/accountTag";
 import { formatDate } from "@/lib/date";
 import { useTopicVotes } from "@/hooks/useProps";
 import { Vote_Position } from "@metacensus/library-api";
-import { Button, DataTable, ErrorState, PlusIcon, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, DataTable, ErrorState, PlusIcon, type DataTableColumn, SignedRecordMark } from "@metacensus/library-ui";
 import { useState } from "react";
 import { AdmissionVoteDialog, positionLabel } from "./AdmissionVoteDialog";
 import { admissionCandidates, type Admission } from "./admissions";
@@ -87,7 +86,7 @@ function Admissions({ topicId }: { topicId: string }) {
       render: (a) => (
         <>
           {nameOf(a.authorId)}
-          <RecordMark record={a} contentType="metacensus.v1.Prop" signerId={a.authorId} signer={nameOf(a.authorId)} />
+          <SignedRecordMark record={a} readAs="metacensus.v1.Prop" signer={nameOf(a.authorId)} className="ms-1.5" />
         </>
       ),
       sortable: true,

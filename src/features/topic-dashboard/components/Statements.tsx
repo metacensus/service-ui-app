@@ -1,8 +1,7 @@
 import AsyncSection from "@/components/shared/AsyncSection";
-import { RecordMark } from "@/features/protection";
 import { useVotes } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
-import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import type { PropSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Prop } from "../../../../types/Prop";
@@ -15,7 +14,7 @@ const Statement = ({ topicId, statement }: { topicId: string; statement: Prop })
     <li className="flex flex-col gap-2">
       <p className="text-sm leading-snug">
         {statement.content.description}
-        <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+        <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
       </p>
       <AsyncSection
         query={votesQuery}
