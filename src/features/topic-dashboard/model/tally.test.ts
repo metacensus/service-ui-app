@@ -1,6 +1,6 @@
 import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { standingVotes, tally } from "./tally";
+import { membersAt, standingStatements, standingVotes, tally } from "./tally";
 
 const prop = { id: "p", recorded: "2026-03-01T00:00:00Z", content: { topicId: "t", type: Prop_Type.Statement, description: "" } } as unknown as PropSigned;
 const vote = (userId: string, position: Vote_Position, recorded = "2026-03-02T00:00:00Z", removal = false, propId = "p"): VoteSigned =>
@@ -57,5 +57,29 @@ describe("standingVotes", () => {
       ["a", "other", Vote_Position.For],
       ["b", "p", Vote_Position.For],
     ]);
+  });
+});
+
+describe("membersAt", () => {
+  it("keeps the members who had joined by the time the prop was recorded, and one whose joined is unknown", () => {
+    const members = [early("a"), { id: "late", joined: "2026-04-01T00:00:00Z" }, { id: "unknown" }];
+    expect(membersAt(prop, members).map((member) => member.id)).toEqual(["a", "unknown"]);
+    expect(membersAt({ ...prop, recorded: "2026-05-01T00:00:00Z" }, members).map((member) => member.id)).toEqual(["a", "late", "unknown"]);
+  });
+});
+
+describe("standingStatements", () => {
+  const of = (id: string, type: Prop_Type, removal = false) =>
+    ({ id, recorded: "2026-03-01T00:00:00Z", removal: removal ? { recorded: "2026-03-02T00:00:00Z" } : undefined, content: { topicId: "t", type, description: id } }) as unknown as PropSigned;
+
+  it("keeps statements and guideline statements that are not withdrawn, and no other kind of prop", () => {
+    const props = [
+      of("s", Prop_Type.Statement),
+      of("g", Prop_Type.GuidelineStatement),
+      of("gone", Prop_Type.Statement, true),
+      of("q", Prop_Type.TopicQuestion),
+      of("a", Prop_Type.UserAdmit),
+    ];
+    expect(standingStatements(props).map((statement) => statement.id)).toEqual(["s", "g"]);
   });
 });

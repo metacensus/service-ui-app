@@ -5,6 +5,9 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import type { ExtractionSummary } from "./index";
+import { pagesOf } from "./pages";
+import { standingStatements } from "./tally";
+import { plural } from "./text";
 
 /** One thing a line counts. A `paperId` leads the entry with that paper's short cite; `label` is what is asked of it, or the record's own text. */
 export type OpenEntry = {
@@ -37,14 +40,12 @@ export type OpenRecords = {
   review: ExtractionSummary | null;
 };
 
-const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
-
 /** The reader's open items in the topic, in the order they are done; a line with nothing open is left out. */
 export function openLines(
   topicId: string,
   { props, myVotes, papers, screening, review }: OpenRecords,
 ): OpenLine[] {
-  const base = `/topics/${topicId}`;
+  const pages = pagesOf(topicId);
   const voted = new Set(
     myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId),
   );
@@ -57,7 +58,7 @@ export function openLines(
 
   const screenings = byPaper(screening.filter((prop) => !prop.removal));
   const unscreened = papers.filter((paper) => !screenings.has(paper.id));
-  const paperPage = `${base}/topic-papers`;
+  const paperPage = pages.papers;
   const toVote = papers.flatMap((paper) =>
     (screenings.get(paper.id) ?? [])
       .filter(awaiting)
@@ -69,7 +70,7 @@ export function openLines(
                 key: prop.id,
                 label: `${screened.label}:`,
                 paperId: paper.id,
-                to: `${paperPage}/${paper.id}`,
+                to: pages.paper(paper.id),
               },
             ]
           : [];
@@ -77,21 +78,18 @@ export function openLines(
   );
 
   const asEntry =
-    (to: string) =>
+    (to: string, untitled: string) =>
     (prop: PropSigned): OpenEntry => ({
       key: prop.id,
-      label: prop.content?.description ?? "",
+      label: prop.content?.description || untitled,
       to,
     });
-  const statements = propsOf(
-    Prop_Type.Statement,
-    Prop_Type.GuidelineStatement,
-  ).filter(awaiting);
+  const statements = standingStatements(props).filter(awaiting);
   const members = propsOf(Prop_Type.UserAdmit, Prop_Type.UserExpulse).filter(
     awaiting,
   );
 
-  const reviewPage = `${base}/topic-review`;
+  const reviewPage = pages.review;
   const unjudged = (progress: { judged: number; total: number }) =>
     progress.total - progress.judged;
   const reviewEntries: OpenEntry[] = review
@@ -131,7 +129,7 @@ export function openLines(
         key: paper.id,
         label: "",
         paperId: paper.id,
-        to: `${paperPage}/${paper.id}`,
+        to: pages.paper(paper.id),
       })),
     },
     {
@@ -147,16 +145,16 @@ export function openLines(
       count: statements.length,
       unit: `${plural(statements.length, "statement", "statements")} without your vote`,
       page: "Statements",
-      to: `${base}/topic-consensus-statements`,
-      entries: statements.map(asEntry(`${base}/topic-consensus-statements`)),
+      to: pages.statements,
+      entries: statements.map(asEntry(pages.statements, "Statement with no text")),
     },
     {
       key: "members",
       count: members.length,
       unit: `${plural(members.length, "admission or expulsion", "admissions and expulsions")} without your vote`,
       page: "Contributors",
-      to: `${base}/topic-contributors`,
-      entries: members.map(asEntry(`${base}/topic-contributors`)),
+      to: pages.contributors,
+      entries: members.map(asEntry(pages.contributors, "Proposal with no text")),
     },
     {
       key: "review",

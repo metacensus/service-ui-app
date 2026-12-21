@@ -1,10 +1,10 @@
-import { runsQuery } from "@/features/extraction";
 import { papersQuery, type PaperRow } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { latestRun } from "../model";
 import { failed, loaded, pending } from "../queryFixtures";
 import RunAndMembers from "./RunAndMembers";
 
@@ -27,12 +27,8 @@ const summary = {
   failed: 2,
   rows: 1234,
   overall: { judged: 3, total: 12 },
-  byKind: {},
-  kinds: [],
   papers: [],
-  papersJudged: 0,
   runWide: { judged: 0, total: 0 },
-  mandatory: { judged: 0, total: 0 },
 };
 const extraction = (state: object = {}) => ({ runId: "r2", hasRun: true, summary, isPending: false, isError: false, refetch: async () => {}, ...state });
 const run = (id: string, name: string, recorded: string) =>
@@ -41,7 +37,8 @@ const member = (id: string, name: string, joined: string) => ({ id, joined, user
 
 const render = ({ runs = [] as Run[], members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
   const client = new QueryClient();
-  client.setQueryData(runsQuery("t1").queryKey, runs);
+  // The panel reads the latest run from the extraction, as the shared pick gives it.
+  reads.extraction = { ...(reads.extraction as object), run: latestRun(runs) };
   client.setQueryData(papersQuery("t1").queryKey, papers);
   client.setQueryData(propsQuery("t1").queryKey, props);
   client.setQueryData(topicVotesQuery("t1").queryKey, votes);
@@ -97,7 +94,7 @@ describe.each([
     expect(html).not.toMatch(new RegExp(`${ben}[^<]*</a><span[^>]*>You<`));
     expect(html).toContain("1 asking to join");
     expect(html).toContain("Hope Ful");
-    expect(html).toContain("1 for");
+    expect(html).toContain("1 member for");
     expect(html).toContain('href="/topics/t1/topic-contributors"');
   });
 

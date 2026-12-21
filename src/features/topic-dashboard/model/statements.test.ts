@@ -8,33 +8,36 @@ const vote = (propId: string, userId: string, position: Vote_Position, recorded 
   ({ recorded, content: { topicId: "t", propId, userId, position } }) as unknown as VoteSigned;
 const member = (id: string, joined = "2026-01-01T00:00:00Z"): Member => ({ id, joined });
 
-// The same assertions hold for a topic in any field: only the record kinds, enum values, times and ids decide the rows.
+// Two topics in unrelated fields that differ in shape: how many members there are and how many joined late. The same assertions hold for both.
 const topics = {
-  "orchard pollination": ["u1", "u2", "u3", "u4"],
-  "bridge fatigue": ["alpha", "beta", "gamma", "delta"],
+  "orchard pollination": { ids: ["u1", "u2", "u3", "u4"], late: 1 },
+  "bridge fatigue": { ids: ["alpha", "beta", "gamma", "delta", "epsilon", "zeta"], late: 3 },
 };
 
-describe.each(Object.entries(topics))("statementRows, %s", (_field, [a, b, c, d]) => {
-  const members = [member(a), member(b), member(c), member(d, "2026-09-01T00:00:00Z")];
+describe.each(Object.entries(topics))("statementRows, %s", (_field, { ids, late }) => {
+  const early = ids.length - late;
+  const members = ids.map((id, index) => member(id, index < early ? undefined : "2026-09-01T00:00:00Z"));
+  const [a, b] = ids;
+  const last = ids[ids.length - 1]!;
 
   it("counts each position and the members who have not voted, summing to the members who could vote", () => {
     const rows = statementRows(
       [statement("s1", "2026-05-01T00:00:00Z")],
-      [vote("s1", a, Vote_Position.For), vote("s1", b, Vote_Position.Against), vote("s1", d, Vote_Position.For)],
+      [vote("s1", a!, Vote_Position.For), vote("s1", b!, Vote_Position.Against), vote("s1", last, Vote_Position.For)],
       members
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ members: 3, for: 1, against: 1, abstain: 0, notVoted: 1, level: undefined });
+    expect(rows[0]).toMatchObject({ members: early, for: 1, against: 1, abstain: 0, notVoted: early - 2, level: undefined });
     expect(rows[0].for + rows[0].against + rows[0].abstain + rows[0].notVoted).toBe(rows[0].members);
   });
 
   it("leaves out a member who joined after the statement was recorded, and counts them on one recorded later", () => {
-    const [row] = statementRows([statement("s1", "2026-10-01T00:00:00Z")], [vote("s1", d, Vote_Position.Abstain)], members);
-    expect(row).toMatchObject({ members: 4, abstain: 1, notVoted: 3 });
+    const [row] = statementRows([statement("s1", "2026-10-01T00:00:00Z")], [vote("s1", last, Vote_Position.Abstain)], members);
+    expect(row).toMatchObject({ members: ids.length, abstain: 1, notVoted: ids.length - 1 });
   });
 
   it("lists statements and guideline statements, newest first, and neither the question nor a removed statement", () => {
-    const removed = { ...statement("gone", "2026-08-01T00:00:00Z"), removal: { userId: a, recorded: "2026-08-02T00:00:00Z" } } as PropSigned;
+    const removed = { ...statement("gone", "2026-08-01T00:00:00Z"), removal: { userId: a!, recorded: "2026-08-02T00:00:00Z" } } as PropSigned;
     const rows = statementRows(
       [
         statement("old", "2026-02-01T00:00:00Z"),
@@ -53,7 +56,7 @@ describe.each(Object.entries(topics))("statementRows, %s", (_field, [a, b, c, d]
 
   it("has no rows for a topic with no statements, and every member not voted when nobody has", () => {
     expect(statementRows([], [], members)).toEqual([]);
-    expect(statementRows([statement("s1", "2026-05-01T00:00:00Z")], [], members)[0]).toMatchObject({ members: 3, notVoted: 3 });
+    expect(statementRows([statement("s1", "2026-05-01T00:00:00Z")], [], members)[0]).toMatchObject({ members: early, notVoted: early });
   });
 });
 

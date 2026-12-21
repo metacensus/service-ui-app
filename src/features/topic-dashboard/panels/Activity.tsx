@@ -31,11 +31,12 @@ import {
   type Kind,
 } from "../model/activity";
 import { PROP_KINDS } from "../model/counts";
-import { isNewer, shortDate, type Since } from "../model/since";
+import { pagesOf } from "../model/pages";
+import { isNewer, longDate, shortDate, type Since } from "../model/since";
+import { counted } from "../model/text";
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
-const longDate = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const count = (n: number, kind: Kind) => `${n} ${n === 1 ? UNITS[kind].one : UNITS[kind].many}`;
+const count = (n: number, kind: Kind) => counted(n, UNITS[kind].one, UNITS[kind].many);
 
 /** How each kind is drawn: a series colour, and the members' bars also hatched so five kinds read apart in four inks. */
 const DRAWN: Record<Kind, { series: 1 | 2 | 3 | "ink"; hatched?: boolean }> = {
@@ -162,7 +163,7 @@ function Sentence({ topicId, event, who, to }: { topicId: string; event: Activit
       return (
         <>
           {who}
-          {others > 0 && ` and ${others} ${others === 1 ? "other" : "others"}`} cast {to}
+          {others > 0 && ` and ${counted(others, "other", "others")}`} cast {to}
         </>
       );
     }
@@ -227,7 +228,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
   const users = useUsers();
   const routerLink = useRouterLink();
   const [now] = useState(() => new Date());
-  const papers = routerLink(`/topics/${topicId}/topic-papers`);
+  const papers = routerLink(pagesOf(topicId).papers);
 
   const nameOf = (id: string | undefined) =>
     id === undefined ? "Someone" : id === userId ? "You" : memberName({ id, user: users.data?.find((user) => user.id === id), userPending: users.isPending });

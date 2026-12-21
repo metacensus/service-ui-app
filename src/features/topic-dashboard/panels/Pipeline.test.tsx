@@ -12,16 +12,17 @@ const segment = (key: string, count: number, state: string, tone: "positive" | "
   state,
   tone,
   to,
+  text: `${count} ${count === 1 ? "paper" : "papers"} ${state}`,
   title: `row: ${count} ${count === 1 ? "paper" : "papers"}, ${state}`,
 });
 const busy: Pipeline = {
   total: 4,
   proposed: true,
   rows: [
-    { key: "topic", name: "In the topic", segments: [segment("all", 4, "in the topic", "progress", "/papers")] },
-    { key: "screen", name: "Title and abstract", segments: [segment("for", 1, "for", "positive", "/papers"), segment("open", 2, "no majority yet", "neutral", "/papers")] },
-    { key: "eligible", name: "Full text", segments: [] },
-    { key: "run", name: "Read by the latest run", note: "run 7", segments: [segment("failed", 1, "failed", "problem", "/results")] },
+    { key: "topic", name: "In the topic", empty: "no papers", segments: [segment("all", 4, "in the topic", "progress", "/papers")] },
+    { key: "screen", name: "Title and abstract", empty: "no papers", segments: [segment("for", 1, "for", "positive", "/papers"), segment("open", 2, "no majority yet", "neutral", "/papers")] },
+    { key: "eligible", name: "Full text", empty: "no papers", segments: [] },
+    { key: "run", name: "Read by the latest run", note: "run 7", empty: "no papers read", segments: [segment("failed", 1, "failed", "problem", "/results")] },
   ],
   newest: [{ paperId: "p9", isNew: true }, { paperId: "p8", isNew: false }],
 };
@@ -43,10 +44,18 @@ describe("PipelineCard", () => {
     for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the latest run", "run 7"]) expect(html).toContain(name);
     expect(html).toMatch(/<a href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
     expect(html).toMatch(/<a href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
+    expect(html).toContain("1 paper for · 2 papers no majority yet");
+    expect(html).toMatch(/<p class="[^"]*" aria-hidden="true">1 paper failed<\/p>/);
+    expect(html).toContain("min-w-6");
     expect(html.indexOf("Name of p9")).toBeLessThan(html.indexOf("Name of p8"));
     expect(html.match(/>New</g)).toHaveLength(1);
     expect(html).toContain("It is not a decision.");
     expect(html).not.toContain("No screening proposed yet");
+  });
+
+  it("says in words, to assistive technology too, when a row holds no papers", () => {
+    const html = render({ kind: "done", pipeline: busy });
+    expect(html).toMatch(/<p class="[^"]*">no papers<\/p>/);
   });
 
   it("says when no screening is proposed and the way to propose one", () => {
