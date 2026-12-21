@@ -1,5 +1,5 @@
 import { ApiError, Prop_Type, type InstitutionKey, type KeyRecord, type PropSigned, type UserSigned } from "@metacensus/library-api";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   listUserKeys: vi.fn<(request: { userId: string }) => Promise<KeyRecord[]>>(),
@@ -12,8 +12,8 @@ vi.mock("@/lib/apiClient", () => ({
 }));
 
 import queryClient from "@/lib/queryClient";
-import { countersigned, signed, signer, type Signer } from "./fixtures";
-import { protect } from "./useProtections";
+import { countersigned, sealed, signed, signer, type Signer } from "./fixtures";
+import { protect, verifyRecord } from "./verifyRecord";
 
 const origin = "http://localhost:4173";
 const user = { name: "Ada Lovelace", email: "", country: "GB" };
@@ -133,5 +133,44 @@ describe("protect", () => {
     queryClient.clear();
     api.listInstitutionKeys.mockResolvedValue([{ keyId: org.keyId, publicKey: enrolled.publicKey }]);
     expect(await protect(countersignedRecord, "metacensus.v1.Prop", "u1", origin)).toEqual([]);
+  });
+});
+
+describe("verifyRecord", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", { location: { origin } });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("checks a record against its author's keys, read as the type it is asked for", async () => {
+    const record = await statement(enrolled);
+    expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+    expect(api.listUserKeys).toHaveBeenCalledWith({ userId: "u1" });
+    expect(await verifyRecord(record, "metacensus.v1.Vote")).toEqual([]);
+    expect(await verifyRecord(record, "metacensus.v1.Unknown")).toEqual([]);
+  });
+
+  it("checks a vote against its voter's keys", async () => {
+    const content = { userId: "u1", topicId: "t1", propId: "s1", position: 1 };
+    const vote = { id: "v1", ...(await signed(enrolled, content, "metacensus.v1.Vote", { origin })) };
+    expect(await verifyRecord(vote, "metacensus.v1.Vote")).toEqual(["user-signature"]);
+    expect(api.listUserKeys).toHaveBeenCalledWith({ userId: "u1" });
+  });
+
+  it("reads no keys for a record with no signer or no signature", async () => {
+    const { authorId: _, ...anonymous } = await statement(enrolled);
+    const { userSignature: __, ...unsigned } = await statement(enrolled);
+    expect(await verifyRecord(anonymous, "metacensus.v1.Prop")).toEqual([]);
+    expect(await verifyRecord(unsigned, "metacensus.v1.Prop")).toEqual([]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
+  });
+
+  it("checks a sealed record against the organization's keys alone", async () => {
+    const file = { id: "f1", sha256: "ab".repeat(32), name: "a.pdf", publicationVersionId: "v1", authorId: "u1", recorded: "2026-12-01T09:00:00Z" };
+    const record = await sealed(org, file, "metacensus.v1.PublicationFile");
+    expect(await verifyRecord(record, "metacensus.v1.PublicationFile")).toEqual(["org-signature"]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
   });
 });

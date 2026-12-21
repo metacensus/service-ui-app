@@ -1,11 +1,10 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
-import { RecordMark } from "@/features/protection";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { useMembers, useTopicSigned } from "@/hooks/useTopics";
-import { DescriptionList, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { DescriptionList, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import type { TopicSigned } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
 
@@ -51,7 +50,7 @@ export function TopicDetails({
           value: (
             <>
               {topic.content?.name}
-              <RecordMark record={topic} contentType="metacensus.v1.Topic" signerId={topic.authorId} />
+              <SignedRecordMark record={topic} readAs="metacensus.v1.Topic" className="ms-1.5" />
             </>
           ),
         },
@@ -63,7 +62,7 @@ export function TopicDetails({
                 value: (
                   <>
                     {question.content.description}
-                    <RecordMark record={question} contentType="metacensus.v1.Prop" signerId={question.authorId} />
+                    <SignedRecordMark record={question} readAs="metacensus.v1.Prop" className="ms-1.5" />
                   </>
                 ),
               },

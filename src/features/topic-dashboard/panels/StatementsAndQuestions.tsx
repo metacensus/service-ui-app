@@ -1,9 +1,8 @@
 import { evidenceQuestionsQuery } from "@/features/analysis";
 import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
-import { RecordMark } from "@/features/protection";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
-import { Button, Card, EmptyState, ErrorState, LoadingState, StatusChip } from "@metacensus/library-ui";
+import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { questionRows, statementRows, type QuestionRow, type StatementRow } from "../model/statements";
 import { useMember } from "./useMember";
@@ -45,7 +44,7 @@ const Statement = ({ topicId, row }: { topicId: string; row: StatementRow }) => 
         </a>
         <span className="flex shrink-0 items-baseline">
           {row.level && <StatusChip tone="neutral">{row.level}</StatusChip>}
-          <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+          <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
         </span>
       </div>
       <VoteBar row={row} />

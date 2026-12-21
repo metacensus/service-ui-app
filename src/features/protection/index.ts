@@ -1,2 +1,1 @@
-export { RecordMark } from "./RecordMark";
-export { SealMark } from "./SealMark";
+export { verifyRecord } from "./verifyRecord";

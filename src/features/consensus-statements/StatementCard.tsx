@@ -1,9 +1,8 @@
-import { RecordMark } from "@/features/protection";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
 import type { VoteSigned } from "@metacensus/library-api";
-import { Button, Card, Chip, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { Button, Card, Chip, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Prop } from "../../../types/Prop";
@@ -44,7 +43,7 @@ export function StatementCardView({
         statement.recorded && (
           <>
             {`Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
-            <RecordMark record={statement} contentType="metacensus.v1.Prop" signerId={statement.authorId} />
+            <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
           </>
         )
       }
