@@ -16,8 +16,11 @@ export type PdfFileState = PdfFile | "loading" | "missing" | "failed";
 export const pdfFileState = (result: QueryObserverResult<PdfFile | null>): PdfFileState =>
   result.isPending ? "loading" : result.isError ? "failed" : (result.data ?? "missing");
 
-/** A paper's PDF as its caller has found it: the file's URL, or why there is none yet. */
-export type PaperPdf = { url: string } | Exclude<PdfFileState, PdfFile>;
+/**
+ * A paper's PDF as its caller has found it: the file's URL, or why there is none yet.
+ * `fromPublication` is set where the run recorded no file and the URL is the publication's first.
+ */
+export type PaperPdf = { url: string; fromPublication?: true } | Exclude<PdfFileState, PdfFile>;
 
 /** The state of the paper's PDF: fetched only where it has a URL. */
 export function usePdfFile(pdf: PaperPdf): PdfFileState {

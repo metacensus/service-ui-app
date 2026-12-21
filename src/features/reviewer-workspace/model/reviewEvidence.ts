@@ -142,7 +142,7 @@ export function useReviewEvidence(
   task: ReviewTasksDocument,
   detail: ReviewTaskDetail,
   cite: string
-): { evidence: Evidence; paper: PaperState } {
+): { evidence: Evidence; paper: PaperState; fromPublication: boolean } {
   const queryClient = useQueryClient();
   const manifest = useQuery({
     queryKey: reviewerWorkspaceQueryKeys.manifest(runId),
@@ -220,5 +220,8 @@ export function useReviewEvidence(
     !!meta && paperPdf === "loading",
     paperPdf === "failed" || paperPdf === "missing" ? [...states, paperPdf] : states
   );
-  return { evidence, paper };
+  // Only a cited source without a file of its own took the publication's.
+  const fromPublication =
+    typeof paperPdf === "object" && !!paperPdf.fromPublication && task.evidence.sources.some((s) => !s.pdf);
+  return { evidence, paper, fromPublication };
 }
