@@ -23,7 +23,7 @@ export function useOpenQuestion(
   return { at, open };
 }
 
-/** Once per mount that began with an `at`, when the questions have loaded: brings the `at` question's link into view and focuses it, the copy in a view before My queue's. */
+/** Once per mount that began with an `at`, when the questions have loaded: brings the `at` question's link into view at once, as Back restores a page, and focuses it, the copy in a view before My queue's. */
 export function useScrollToAt(at: string, ready: boolean) {
   // A mount that began with no `at` never scrolls: opening a question sets it on the way out.
   const done = useRef(at === "");
@@ -33,7 +33,7 @@ export function useScrollToAt(at: string, ready: boolean) {
       done.current = true;
       const link =
         document.querySelector<HTMLElement>('[data-question-at="view"]') ?? document.querySelector<HTMLElement>('[data-question-at="queue"]');
-      link?.scrollIntoView({ block: "center" });
+      link?.scrollIntoView({ block: "center", behavior: "instant" });
       link?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
