@@ -83,7 +83,7 @@ export function PapersFilter({
   );
 
   return (
-    <div className="mt-6 flex flex-wrap items-start gap-x-4 gap-y-2" data-testid="papers-filter">
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-2" data-testid="papers-filter">
       {folded ? (
         <Popover trigger={heading} align="start" className="w-96 max-w-[calc(100vw-2rem)]">
           <div className="flex flex-col gap-3">
