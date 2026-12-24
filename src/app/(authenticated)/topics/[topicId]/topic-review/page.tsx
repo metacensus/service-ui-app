@@ -27,7 +27,6 @@ import ReviewStorageNotice from "@/features/reviewer-workspace/components/Review
 import {
   readReviewExpansion,
   writeReviewExpansion,
-  type ReviewExpansion,
 } from "@/features/reviewer-workspace/model/reviewSession";
 import {
   buildReviewLanding,
@@ -57,18 +56,13 @@ const TopicReview = ({ params }: Props) => {
   const searchParams = useSearchParams();
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
-  const [includeNonAmbiguous, setIncludeNonAmbiguous] =
-    useReviewSessionFlag("includeNonAmbiguous");
   const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");
   const [expansion, setExpansionValue] = useSessionValue(
     readReviewExpansion,
     writeReviewExpansion
   );
-  const setExpansion = (
-    part: keyof ReviewExpansion,
-    kind: ReviewTaskKind,
-    open: boolean
-  ) => setExpansionValue({ ...expansion, [part]: { ...expansion[part], [kind]: open } });
+  const setExpansion = (kind: ReviewTaskKind, open: boolean) =>
+    setExpansionValue({ sections: { ...expansion.sections, [kind]: open } });
 
   const runParam = useRunParam();
   const run = useSelectedRun(topicId);
@@ -98,11 +92,10 @@ const TopicReview = ({ params }: Props) => {
             scope,
             judgments,
             filters: shownFilters,
-            includeNonAmbiguous,
             showCandidates,
           })
         : null,
-    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, includeNonAmbiguous, showCandidates]
+    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, showCandidates]
   );
 
   const loading =
@@ -110,7 +103,7 @@ const TopicReview = ({ params }: Props) => {
   const approvedFailed = !indexQuery.isError && approved.failed;
   const emptyApproved = landing?.scope.emptyApproved ?? false;
   const listedCount =
-    landing?.sections.reduce((n, s) => n + s.ambiguous.length + s.confident.length, 0) ?? 0;
+    landing?.sections.reduce((n, s) => n + s.rows.length, 0) ?? 0;
   const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
   const decided = useMemo(
     () => (landing ? decidedTaskHistory(landing.rows, judgments) : []),
@@ -221,7 +214,6 @@ const TopicReview = ({ params }: Props) => {
             panel={landing.panel}
             whole={landing.whole}
             toCheck={landing.toCheck}
-            onIncludeNonAmbiguous={setIncludeNonAmbiguous}
           />
 
           {filterBar}
@@ -243,9 +235,7 @@ const TopicReview = ({ params }: Props) => {
               section={section}
               taskHref={taskHref}
               open={expansion.sections[section.kind] ?? false}
-              onOpen={(open) => setExpansion("sections", section.kind, open)}
-              confidentOpen={expansion.confident[section.kind] ?? false}
-              onConfidentOpen={(open) => setExpansion("confident", section.kind, open)}
+              onOpen={(open) => setExpansion(section.kind, open)}
             />
           ))}
 

@@ -29,7 +29,6 @@ function sectionedDoc(): { doc: ReviewTasksDocument; task: ReviewTaskDetail } {
   const task: ReviewTaskDetail = {
     id: "src:P9:derived:sections/a.md:0000000001",
     kind: "derived",
-    certainty: "ambiguous",
     title: "t",
     source_line: "Section · A · page 2",
     headers: [

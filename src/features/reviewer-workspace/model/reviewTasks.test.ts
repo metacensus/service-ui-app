@@ -38,10 +38,9 @@ const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.
 function landing(
   scope: ReturnType<typeof resolveReviewScope>,
   judgments: Judgment[] = [],
-  filters: ReviewTaskFilters = REVIEW_TASK_DEFAULT_FILTERS,
-  includeNonAmbiguous = false
+  filters: ReviewTaskFilters = REVIEW_TASK_DEFAULT_FILTERS
 ) {
-  return buildReviewLanding({ tasks, scope, judgments, filters, includeNonAmbiguous });
+  return buildReviewLanding({ tasks, scope, judgments, filters });
 }
 
 const ids = (rows: { task: ReviewTask }[]) => rows.map((row) => row.task.id);
@@ -57,12 +56,7 @@ describe("tasks from the index", () => {
       { row_index: 2, field: "b" },
     ]);
     expect(t1.unit).toMatchObject({ id: T1.id, paper_id: "P1", member_count: 3 });
-    expect([t1.kind, t1.level, t1.questionCount, t1.fieldCount]).toEqual([
-      "inferred",
-      "ambiguous",
-      2,
-      2,
-    ]);
+    expect([t1.kind, t1.questionCount, t1.fieldCount]).toEqual(["inferred", 2, 2]);
   });
 });
 
@@ -74,12 +68,12 @@ describe("scope: only approved papers' tasks enter the queue, panel and sections
     const view = landing(scope);
     expect(papersOf(view.rows)).toEqual(["P1", "P3"]);
     expect(ids(view.rows)).toEqual([T1.id, T2.id, T3.id, T4.id, V1.id]);
-    expect(view.panel.total).toBe(2); // T1, T3: the ambiguous tasks in scope
-    expect(view.sections.flatMap((s) => [...s.ambiguous, ...s.confident]).every((r) => r.task.paperId !== "P2")).toBe(true);
+    expect(view.panel.total).toBe(5);
+    expect(view.sections.flatMap((s) => s.rows).every((r) => r.task.paperId !== "P2")).toBe(true);
     expect(view.next?.task.id).toBe(T1.id);
 
     // Filters narrow the listed tasks after scope; the queue and panel keep the scope.
-    const listedPerKind = (v: typeof view) => v.sections.map((s) => s.ambiguous.length + s.confident.length);
+    const listedPerKind = (v: typeof view) => v.sections.map((s) => s.rows.length);
     const filtered = landing(scope, [], { paperId: "P3", status: "all" });
     expect(listedPerKind(filtered)).toEqual([0, 0, 1]);
     expect(filtered.rows).toHaveLength(5);
@@ -104,7 +98,7 @@ describe("scope: turning approved papers only off and on changes no removal or d
     expect(off.scope).toEqual({ paperIds: ["P1", "P2", "P3"], emptyApproved: false });
     expect(off.rows).toHaveLength(7);
     // The status filter still applies with the toggle off: U1 is decided, so not listed.
-    const listed = (v: typeof off) => v.sections.flatMap((s) => [...s.ambiguous, ...s.confident]);
+    const listed = (v: typeof off) => v.sections.flatMap((s) => s.rows);
     expect(ids(listed(off))).not.toContain(U1.id);
     expect(listed(off)).toHaveLength(6);
     expect(onAgain).toEqual(on);
@@ -127,8 +121,6 @@ describe("scope: an empty or unread approved version never becomes all papers", 
     expect(view.next).toBeNull();
     expect(view.panel).toMatchObject({ made: 0, total: 0, allDecided: false });
     expect(view.sections.map((s) => s.total)).toEqual([0, 0, 0]);
-    // An empty scope is never "all decided", with the selector on either.
-    expect(landing(scope, [], REVIEW_TASK_DEFAULT_FILTERS, true).panel.allDecided).toBe(false);
     // "Approved papers only" off shows every paper.
     expect(landing(resolveReviewScope(fixtureIndex(), false, removedOf("P1", "P2", "P3"))).rows).toHaveLength(7);
   });
@@ -159,25 +151,16 @@ describe("tasks come only from the index task list", () => {
   });
 });
 
-describe("the panel counts ambiguous tasks unless non-ambiguous are included", () => {
+describe("the panel counts every task in scope", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("off counts ambiguous tasks only; on counts every task; Confident keeps its own counts", () => {
+  it("counts every task, by kind", () => {
     const actions = approve(T2.id, U1.id);
-    const off = landing(all, actions);
-    expect(off.panel).toMatchObject({
-      includeNonAmbiguous: false,
-      made: 1,
-      total: 3,
-      remaining: 2,
-      allDecided: false,
-      byKind: { inferred: { made: 0, total: 1 }, derived: { made: 1, total: 2 }, verbatim: { made: 0, total: 0 } },
-    });
-    const on = landing(all, actions, REVIEW_TASK_DEFAULT_FILTERS, true);
-    expect(on.panel).toMatchObject({
-      includeNonAmbiguous: true,
+    expect(landing(all, actions).panel).toMatchObject({
       made: 2,
       total: 7,
+      remaining: 5,
+      allDecided: false,
       byKind: { inferred: { made: 1, total: 2 }, derived: { made: 1, total: 3 }, verbatim: { made: 0, total: 2 } },
     });
   });
@@ -186,132 +169,84 @@ describe("the panel counts ambiguous tasks unless non-ambiguous are included", (
     const rows = reviewTaskRows(tasks, all, []);
     const listed = filterReviewTaskRows(rows, { paperId: "P1", status: "decided" });
     expect(listed).toEqual([]);
-    expect(computeReviewPanelStats(rows, all, false).total).toBe(3);
-    expect(reviewKindSections(listed, false, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
-    expect(reviewKindSections(listed, true, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
+    expect(computeReviewPanelStats(rows, all).total).toBe(7);
+    expect(reviewKindSections(listed, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
   });
 });
 
-describe("kind headers follow the selector; Confident keeps its own counts", () => {
+describe("kind headers count the listed tasks", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
   const header = (view: ReturnType<typeof landing>) =>
-    view.sections.map((s) => [s.heading, s.decided, s.total, s.ambiguous.length, s.confident.length]);
+    view.sections.map((s) => [s.heading, s.decided, s.total, s.rows.length]);
 
-  it("off counts the listed ambiguous tasks; on counts every listed task", () => {
+  it("count every listed task", () => {
     const actions = approve(T2.id, U1.id);
     expect(header(landing(all, actions))).toEqual([
-      ["Inferred", 0, 1, 1, 1],
-      ["Derived", 1, 2, 2, 1],
-      ["Verbatim", 0, 0, 0, 2],
-    ]);
-    expect(header(landing(all, actions, REVIEW_TASK_DEFAULT_FILTERS, true))).toEqual([
-      ["Inferred", 1, 2, 1, 1],
-      ["Derived", 1, 3, 2, 1],
-      ["Verbatim", 0, 2, 0, 2],
+      ["Inferred", 1, 2, 2],
+      ["Derived", 1, 3, 3],
+      ["Verbatim", 0, 2, 2],
     ]);
   });
 
-  it("headers count over the filtered rows in both states", () => {
+  it("count over the filtered rows", () => {
     const actions = approve(T2.id, U1.id);
     const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
     expect(header(landing(all, actions, filters))).toEqual([
-      ["Inferred", 0, 1, 1, 0],
-      ["Derived", 0, 1, 1, 1],
-      ["Verbatim", 0, 0, 0, 2],
-    ]);
-    expect(header(landing(all, actions, filters, true))).toEqual([
-      ["Inferred", 0, 1, 1, 0],
-      ["Derived", 0, 2, 1, 1],
-      ["Verbatim", 0, 2, 0, 2],
+      ["Inferred", 0, 1, 1],
+      ["Derived", 0, 2, 2],
+      ["Verbatim", 0, 2, 2],
     ]);
   });
 });
 
-describe("completion: every counted task decided", () => {
+describe("completion: every task decided", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("off: deciding every ambiguous task completes with clean tasks open; on: not until they are decided", () => {
+  it("is complete only when every task is decided", () => {
     const actions = approve(T1.id, T3.id, U1.id);
-    const off = landing(all, actions);
-    expect(off.panel).toMatchObject({ made: 3, total: 3, remaining: 0, allDecided: true });
-    expect(off.next).toBeNull();
-    expect(off.rows.filter((r) => !r.progress.cleared).map((r) => r.task.id)).toEqual([T2.id, U2.id, T4.id, V1.id]);
-
-    const on = landing(all, actions, REVIEW_TASK_DEFAULT_FILTERS, true);
-    expect(on.panel).toMatchObject({ made: 3, total: 7, remaining: 4, allDecided: false });
-    expect(on.next?.task.id).toBe(T2.id);
+    const partial = landing(all, actions);
+    expect(partial.panel).toMatchObject({ made: 3, total: 7, remaining: 4, allDecided: false });
+    expect(partial.next?.task.id).toBe(T2.id);
 
     const every = [...actions, ...approve(T2.id, U2.id, T4.id, V1.id)];
-    const onDone = landing(all, every, REVIEW_TASK_DEFAULT_FILTERS, true);
-    expect(onDone.panel).toMatchObject({ made: 7, total: 7, remaining: 0, allDecided: true });
-    expect(onDone.next).toBeNull();
-    expect(landing(all, every).panel).toMatchObject({ made: 3, total: 3, allDecided: true });
-    expect(landing(all, every).next).toBeNull();
+    const done = landing(all, every);
+    expect(done.panel).toMatchObject({ made: 7, total: 7, remaining: 0, allDecided: true });
+    expect(done.next).toBeNull();
   });
 
-  it("a non-empty scope with no counted task is all decided; an empty scope is not", () => {
-    const p3 = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2"));
-    const off = landing(p3);
-    expect(off.panel).toMatchObject({ made: 0, total: 0, allDecided: true });
-    expect(off.next).toBeNull();
-    const on = landing(p3, [], REVIEW_TASK_DEFAULT_FILTERS, true);
-    expect(on.panel).toMatchObject({ made: 0, total: 1, allDecided: false });
-    expect(on.next?.task.id).toBe(V1.id);
+  it("an empty scope is not all decided", () => {
     const empty = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2", "P3"));
     expect(landing(empty).panel).toMatchObject({ made: 0, total: 0, allDecided: false });
-    expect(landing(empty, [], REVIEW_TASK_DEFAULT_FILTERS, true).panel.allDecided).toBe(false);
   });
 
   it("a flag leaves the task open, so the scope is not complete", () => {
     const flagged = [...approve(T1.id, U1.id), judgment(T3.item_key, Provenance_Act.Rejected)];
     const view = landing(all, flagged);
-    expect(view.panel).toMatchObject({ made: 2, total: 3, allDecided: false });
-    expect(view.next?.task.id).toBe(T3.id);
+    expect(view.panel).toMatchObject({ made: 2, total: 7, allDecided: false });
+    expect(view.next?.task.id).toBe(T2.id);
   });
 });
 
-describe("the queue follows the selector, in display order", () => {
+describe("the queue, in display order", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("on: next-undecided walks display order across kinds and levels, clean included, skipping decided tasks", () => {
+  it("next-undecided walks display order across kinds, skipping decided tasks", () => {
     const rows = reviewTaskRows(tasks, all, approve(T1.id, T3.id));
-    expect(nextUndecidedTask(rows, true)?.task.id).toBe(T2.id); // clean, before the Derived tasks
-    expect(nextUndecidedTask(rows, true, T2.id)?.task.id).toBe(U1.id); // T3 is decided
-    expect(nextUndecidedTask(rows, true, U2.id)?.task.id).toBe(T4.id);
-    expect(nextUndecidedTask(rows, true, V1.id)).toBeNull(); // the last: no wrap-around
-    expect(nextUndecidedTask(rows, true, "not-in-scope")?.task.id).toBe(T2.id);
+    expect(nextUndecidedTask(rows)?.task.id).toBe(T2.id);
+    expect(nextUndecidedTask(rows, T2.id)?.task.id).toBe(U2.id);
+    expect(nextUndecidedTask(rows, U2.id)?.task.id).toBe(U1.id); // T3 is decided
+    expect(nextUndecidedTask(rows, U1.id)?.task.id).toBe(T4.id);
+    expect(nextUndecidedTask(rows, V1.id)).toBeNull(); // the last: no wrap-around
+    expect(nextUndecidedTask(rows, "not-in-scope")?.task.id).toBe(T2.id);
   });
 
-  it("off: next-undecided walks only the ambiguous tasks, skipping clean and decided ones", () => {
-    const rows = reviewTaskRows(tasks, all, approve(T1.id));
-    expect(nextUndecidedTask(rows, false)?.task.id).toBe(T3.id); // T2 is clean
-    expect(nextUndecidedTask(rows, false, T1.id)?.task.id).toBe(T3.id);
-    expect(nextUndecidedTask(rows, false, T3.id)?.task.id).toBe(U1.id);
-    expect(nextUndecidedTask(rows, false, U1.id)).toBeNull(); // clean tasks after it: none queued, no wrap-around
-    expect(nextUndecidedTask(rows, false, "not-in-scope")?.task.id).toBe(T3.id);
-  });
-
-  it("off, after a clean task: the next undecided ambiguous task after it, or none", () => {
-    const rows = reviewTaskRows(tasks, all, []);
-    expect(nextUndecidedTask(rows, false, T2.id)?.task.id).toBe(T3.id); // T2 is clean
-    expect(nextUndecidedTask(rows, false, U2.id)).toBeNull(); // only clean tasks follow U2
-    const decidedT3 = reviewTaskRows(tasks, all, approve(T3.id));
-    expect(nextUndecidedTask(decidedT3, false, T2.id)?.task.id).toBe(U1.id);
-    // Earlier undecided ambiguous tasks are not revisited: no wrap-around.
-    expect(nextUndecidedTask(rows, false, V1.id)).toBeNull();
-  });
-
-  it("the landing's next follows the selector", () => {
-    const actions = approve(T1.id);
-    expect(landing(all, actions).next?.task.id).toBe(T3.id);
-    expect(landing(all, actions, REVIEW_TASK_DEFAULT_FILTERS, true).next?.task.id).toBe(T2.id);
+  it("the landing's next is the first undecided task", () => {
+    expect(landing(all, approve(T1.id)).next?.task.id).toBe(T2.id);
   });
 
   it("the status filter does not change the queue", () => {
-    const actions = approve(T1.id);
-    const open = landing(all, actions, { paperId: "P2", status: "open" });
-    expect(open.next?.task.id).toBe(T3.id);
-    expect(landing(all, actions, { paperId: "P2", status: "open" }, true).next?.task.id).toBe(T2.id);
+    const open = landing(all, approve(T1.id), { paperId: "P2", status: "open" });
+    expect(open.next?.task.id).toBe(T2.id);
     expect(ids(open.rows)).toEqual(DISPLAY_ORDER);
   });
 
@@ -329,7 +264,7 @@ describe("the queue follows the selector, in display order", () => {
 describe("decided history", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("lists every decided task in scope, both levels, in display order, with its latest judgment", () => {
+  it("lists every decided task in scope, in display order, with its latest judgment", () => {
     expect(decidedTaskHistory(landing(all).rows, [])).toEqual([]);
     const flagged = [
       ...approve(T3.id, T2.id),
@@ -396,7 +331,6 @@ describe("the default list", () => {
       scope,
       judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
-      includeNonAmbiguous: true,
       showCandidates,
     });
 
@@ -423,7 +357,7 @@ describe("the whole the tasks to check are counted against", () => {
   it("is every item of the run, whether or not candidates are shown", () => {
     const many = Array.from({ length: 8000 }, (_, i): ReviewTask => ({ ...tasks[0]!, id: `p1 k${i}`, itemKey: `k${i}`, paperId: "p1", mandatory: i < 80, selected: i < 80 }));
     const scope = { paperIds: ["p1"], emptyApproved: false };
-    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS, includeNonAmbiguous: false };
+    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS };
     expect(buildReviewLanding(base).whole).toBe(8000);
     expect(buildReviewLanding(base).toCheck).toBe(80);
     expect(buildReviewLanding({ ...base, showCandidates: true }).toCheck).toBe(80);

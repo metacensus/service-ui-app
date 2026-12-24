@@ -18,23 +18,23 @@ function memoryStorage() {
 }
 
 describe("the landing's session toggles", () => {
-  it("a new session starts with approved papers only on and non-ambiguous extractions off", () => {
+  it("a new session starts with approved papers only on and candidates hidden", () => {
     const storage = memoryStorage();
     expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(true);
-    expect(readReviewSessionFlag(storage, "includeNonAmbiguous")).toBe(false);
+    expect(readReviewSessionFlag(storage, "showCandidates")).toBe(false);
     expect(readReviewSessionFlag(null, "approvedOnly")).toBe(true);
   });
 
   it("a written value is read back, each under its own key", () => {
     const storage = memoryStorage();
     writeReviewSessionFlag(storage, "approvedOnly", false);
-    writeReviewSessionFlag(storage, "includeNonAmbiguous", true);
+    writeReviewSessionFlag(storage, "showCandidates", true);
     expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(false);
-    expect(readReviewSessionFlag(storage, "includeNonAmbiguous")).toBe(true);
+    expect(readReviewSessionFlag(storage, "showCandidates")).toBe(true);
     expect(storage.items).toEqual(
       new Map([
         [REVIEW_SESSION_KEYS.approvedOnly, "false"],
-        [REVIEW_SESSION_KEYS.includeNonAmbiguous, "true"],
+        [REVIEW_SESSION_KEYS.showCandidates, "true"],
       ])
     );
     writeReviewSessionFlag(storage, "approvedOnly", true);
@@ -50,8 +50,8 @@ describe("the landing's session toggles", () => {
         throw new Error("quota");
       },
     };
-    expect(readReviewSessionFlag(throwing, "includeNonAmbiguous")).toBe(false);
-    expect(() => writeReviewSessionFlag(throwing, "includeNonAmbiguous", true)).not.toThrow();
+    expect(readReviewSessionFlag(throwing, "showCandidates")).toBe(false);
+    expect(() => writeReviewSessionFlag(throwing, "showCandidates", true)).not.toThrow();
     const storage = memoryStorage();
     storage.items.set(REVIEW_SESSION_KEYS.approvedOnly, "yes");
     expect(readReviewSessionFlag(storage, "approvedOnly")).toBe(true);
@@ -61,21 +61,18 @@ describe("the landing's session toggles", () => {
 describe("the landing's open sections", () => {
   it("start closed, and read back what was written", () => {
     const storage = memoryStorage();
-    expect(readReviewExpansion(storage)).toEqual({ sections: {}, confident: {} });
-    writeReviewExpansion(storage, { sections: { derived: true }, confident: { derived: true, inferred: false } });
-    expect(readReviewExpansion(storage)).toEqual({
-      sections: { derived: true },
-      confident: { derived: true, inferred: false },
-    });
+    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
+    writeReviewExpansion(storage, { sections: { derived: true } });
+    expect(readReviewExpansion(storage)).toEqual({ sections: { derived: true } });
     expect([...storage.items.keys()]).toEqual([REVIEW_EXPANSION_KEY]);
   });
 
   it("an unreadable or malformed stored value reads as all closed", () => {
     const storage = memoryStorage();
     storage.items.set(REVIEW_EXPANSION_KEY, "{not json");
-    expect(readReviewExpansion(storage)).toEqual({ sections: {}, confident: {} });
-    storage.items.set(REVIEW_EXPANSION_KEY, JSON.stringify({ sections: ["derived"], confident: { derived: "yes", verbatim: true } }));
-    expect(readReviewExpansion(storage)).toEqual({ sections: {}, confident: { verbatim: true } });
+    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
+    storage.items.set(REVIEW_EXPANSION_KEY, JSON.stringify({ sections: ["derived"] }));
+    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
     const throwing = {
       getItem: () => {
         throw new Error("denied");
@@ -84,8 +81,8 @@ describe("the landing's open sections", () => {
         throw new Error("quota");
       },
     };
-    expect(readReviewExpansion(throwing)).toEqual({ sections: {}, confident: {} });
-    expect(() => writeReviewExpansion(throwing, { sections: {}, confident: {} })).not.toThrow();
-    expect(readReviewExpansion(null)).toEqual({ sections: {}, confident: {} });
+    expect(readReviewExpansion(throwing)).toEqual({ sections: {} });
+    expect(() => writeReviewExpansion(throwing, { sections: {} })).not.toThrow();
+    expect(readReviewExpansion(null)).toEqual({ sections: {} });
   });
 });

@@ -1,14 +1,12 @@
-export type ReviewSessionFlag = "approvedOnly" | "includeNonAmbiguous" | "showCandidates";
+export type ReviewSessionFlag = "approvedOnly" | "showCandidates";
 
 export const REVIEW_SESSION_KEYS: Record<ReviewSessionFlag, string> = {
   approvedOnly: "metacensus:review-approved-only",
-  includeNonAmbiguous: "metacensus:review-include-non-ambiguous",
   showCandidates: "metacensus:review-show-candidates",
 };
 
 const REVIEW_SESSION_DEFAULTS: Record<ReviewSessionFlag, boolean> = {
   approvedOnly: true,
-  includeNonAmbiguous: false,
   showCandidates: false,
 };
 
@@ -42,14 +40,13 @@ export function writeReviewSessionFlag(
   }
 }
 
-// Which kind sections and "Confident extractions" groups are open, so that
+// Which kind sections are open, so that
 // coming back from a task shows the landing as it was left.
 
 export const REVIEW_EXPANSION_KEY = "metacensus:review-landing-expansion";
 
 export type ReviewExpansion = {
   sections: Record<string, boolean>;
-  confident: Record<string, boolean>;
 };
 
 const booleans = (value: unknown): Record<string, boolean> =>
@@ -64,9 +61,9 @@ export function readReviewExpansion(
 ): ReviewExpansion {
   try {
     const parsed = JSON.parse(storage?.getItem(REVIEW_EXPANSION_KEY) ?? "null");
-    return { sections: booleans(parsed?.sections), confident: booleans(parsed?.confident) };
+    return { sections: booleans(parsed?.sections) };
   } catch {
-    return { sections: {}, confident: {} };
+    return { sections: {} };
   }
 }
 
