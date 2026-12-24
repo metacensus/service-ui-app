@@ -196,20 +196,52 @@ test("a line and a card share one selection style, and a line says each child ro
   await expect(card(page, "trial")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a run with several frames keeps its picker, and each frame shows its own tables", async ({ page }) => {
+test("a run with several frames chooses among them from the legend, and each frame shows its own tables", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
-  const frames = page.getByRole("group", { name: "Schema" });
-  await expect(frames.getByRole("radio")).toHaveCount(2);
-  await expect(frames.getByRole("radio", { name: "s002 · 3f9a1c7e · 2" })).toBeChecked();
+  const legend = page.getByTestId("schema-legend");
+  const choose = legend.getByRole("button", { name: "Schema s002 · 3f9a1c7e" });
+  await expect(choose).toBeVisible();
   await tab(page, "batch").click();
   await expect(card(page, "trial")).toBeVisible();
 
-  await frames.getByText("s001 · 11fa67f9 · 1").click();
-  await expect(frames.getByRole("radio", { name: "s001 · 11fa67f9 · 1" })).toBeChecked();
+  await choose.click();
+  await page.getByRole("menuitemcheckbox", { name: "s001 · 11fa67f9 · 1" }).click();
+  await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
   await expect(page.locator("button[data-tab]")).toHaveCount(0);
+});
+
+test("the header is one line, and the legend stays at the viewport's bottom left, above the drawer", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  const filter = page.getByTestId("papers-filter");
+  const run = page.getByText("Run:");
+  const [runBox, filterBox] = await Promise.all([run.boundingBox(), filter.boundingBox()]);
+  expect(Math.abs(runBox!.y + runBox!.height / 2 - (filterBox!.y + filterBox!.height / 2))).toBeLessThan(20);
+  await expect(page.getByText(/^\d+ papers?$/)).toHaveCount(0);
+  // The filter is the one trigger, however few papers the frame has, so it sits within the run name's line.
+  expect(filterBox!.height).toBeLessThan(runBox!.height * 3);
+  await expect(filter.getByRole("checkbox")).toHaveCount(0);
+
+  const legend = page.getByTestId("schema-legend");
+  const view = page.viewportSize()!;
+  const atRest = (await legend.boundingBox())!;
+  expect(atRest.x).toBeLessThan(40);
+  expect(atRest.y + atRest.height).toBeGreaterThan(view.height - 40);
+
+  // Scrolled to the page's foot, it keeps its place.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const scrolled = (await legend.boundingBox())!;
+  expect(scrolled.x).toBeLessThan(40);
+  expect(scrolled.y + scrolled.height).toBeGreaterThan(view.height - 40);
+
+  await tab(page, "batch").click();
+  await page.locator("button[data-table=batch]").click();
+  const drawer = (await page.getByTestId("table-drawer").boundingBox())!;
+  const lifted = (await legend.boundingBox())!;
+  expect(lifted.y + lifted.height).toBeLessThanOrEqual(drawer.y);
 });
 
 test("a card's strip has a tick per column, filled or hollow, and the card keeps its size", async ({ page }) => {
@@ -217,7 +249,7 @@ test("a card's strip has a tick per column, filled or hollow, and the card keeps
   await page.goto("/topics/t1/topic-review/schema");
   const batchCard = card(page, "batch").locator("xpath=ancestor::article");
   const strip = batchCard.locator("[data-strip]");
-  // The key above the tree names each kind and the hollow tick.
+  // The legend names each kind and the hollow tick.
   await expect(page.locator("[data-strip-legend] li")).toHaveText(["key field", "vocabulary field", "computed field", "number", "text", "never filled"]);
 
   // The printed field folds into "label", so six columns remain; the key, the computed field, the number and three texts.
