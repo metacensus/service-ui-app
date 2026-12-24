@@ -6,7 +6,7 @@ import { pdfSaying } from "./pdf";
 
 test.use({ signedIn: true });
 
-const pdf = pdfSaying("Odds ratio 1.4 in the treated arm.");
+const pdf = pdfSaying("The count was 1.4 in the sample.");
 const sha256 = createHash("sha256").update(pdf).digest("hex");
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -36,12 +36,18 @@ const frame = {
   sha256: "",
   entities: [
     {
-      name: "arm",
+      name: "crate",
       parent: "",
+      key: ["tag"],
+      fields: ["tag", "count", "span", "f1", "f2", "f3", "f4", "f5"].map((name) => ({ name, type: name === "count" ? "number" : name === "span" ? "quantity" : "string" })),
+    },
+    {
+      name: "jar",
+      parent: "crate",
       key: [],
       fields: [
-        { name: "odds_ratio", type: "number" },
-        { name: "ci", type: "quantity" },
+        { name: "shade", type: "string" },
+        { name: "weight", type: "string" },
       ],
     },
   ],
@@ -52,25 +58,35 @@ const range = (lower: string, upper: string) => ({
   quantity: { asPrinted: `${lower}-${upper}`, scale: "", value: "", lower: { asPrinted: lower, value: lower }, upper: { asPrinted: upper, value: upper } },
 });
 
-const result = (id: string, paperId: string, or: string, lower: string, upper: string) => ({
+const result = (id: string, paperId: string, count: string, lower: string, upper: string) => ({
   id,
   paperId,
   schemaVersion: "s1",
-  evidence: [{ key: `${id}-e`, kind: "Quote", ref: "", at: "Results", text: "Odds ratio 1.4 in the treated arm." }],
+  evidence: [{ key: `${id}-e`, kind: "Quote", ref: "", at: "Results", text: "The count was 1.4 in the sample." }],
   rows: [
     {
-      entity: "arm",
+      entity: "crate",
       key: `${id}-row`,
       parentKey: "",
       cells: [
-        { field: "odds_ratio", values: [{ kind: "Number", number: or }], evidenceKeys: [`${id}-e`] },
-        { field: "ci", values: [range(lower, upper)], evidenceKeys: [] },
+        { field: "tag", values: [{ kind: "Text", text: `T-${id}` }], evidenceKeys: [] },
+        { field: "count", values: [{ kind: "Number", number: count }], evidenceKeys: [`${id}-e`] },
+        { field: "span", values: [range(lower, upper)], evidenceKeys: [] },
+        ...["f1", "f2", "f3", "f4", "f5"].map((field) => ({ field, values: [{ kind: "Text", text: `${field} of a wide row` }], evidenceKeys: [] })),
       ],
     },
+    ...[["pale", "12"], ["dark", "15"]].map(([shade, weight], i) => ({
+      entity: "jar",
+      key: `${id}-jar${i}`,
+      parentKey: `${id}-row`,
+      cells: [
+        { field: "shade", values: [{ kind: "Text", text: shade }], evidenceKeys: [] },
+        { field: "weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
+      ],
+    })),
   ],
 });
 
-/** Two runs: the later unfinished, the earlier finished over two papers, one of whose odds ratios an unjudged conflict covers. */
 async function serveRuns(page: Page) {
   const runs = [
     { id: "r1", recorded: "2026-12-01T09:30:00Z", name: "finished-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame] },
@@ -82,7 +98,7 @@ async function serveRuns(page: Page) {
     route.fulfill(
       json({
         items: [
-          { id: "rs", paperId: "", reviewItems: [{ key: "c1", kind: "conflict", summary: "", evidenceKeys: [], covers: [{ rowKey: "res2-row", field: "odds_ratio" }] }] },
+          { id: "rs", paperId: "", reviewItems: [{ key: "c1", kind: "conflict", summary: "", evidenceKeys: [], covers: [{ rowKey: "res2-row", field: "count" }] }] },
         ],
       }),
     ),
@@ -91,8 +107,8 @@ async function serveRuns(page: Page) {
     route.fulfill(
       json({
         items: [
-          { id: "res1", paperId: "p1", schemaVersion: "s1", rows: 1 },
-          { id: "res2", paperId: "p2", schemaVersion: "s1", rows: 1 },
+          { id: "res1", paperId: "p1", schemaVersion: "s1", rows: 3 },
+          { id: "res2", paperId: "p2", schemaVersion: "s1", rows: 3 },
         ],
       }),
     ),
@@ -108,20 +124,20 @@ async function serveRuns(page: Page) {
   await page.route(`**${api}/publication/pub-p1/file/f1`, (route) => route.fulfill({ contentType: "application/pdf", body: pdf }));
 }
 
-const picked = "/topics/t1/topic-analysis?entity=arm&estimate=odds_ratio&lower=ci&upper=ci";
+const picked = "/topics/t1/topic-analysis?entity=crate&estimate=count&lower=span&upper=span";
 
 test("the analysis page plots the latest finished run's agreed effects, and says why a paper is left out", async ({ page }) => {
   await serveRuns(page);
   await page.goto(picked);
 
-  await expect(page.getByText("From run finished-run, ")).toBeVisible();
-  await expect(page.getByLabel("Entity")).toHaveValue("arm");
-  await expect(page.getByLabel("Estimate")).toHaveValue("odds_ratio");
+  await expect(page.getByText(/^From run finished-run, Dec \d+, 2026/)).toBeVisible();
+  await expect(page.getByLabel("Entity")).toHaveValue("crate");
+  await expect(page.getByLabel("Estimate")).toHaveValue("count");
   await expect(page.getByLabel("Scale")).toHaveValue("log");
   expect(new URL(page.url()).searchParams.has("scale")).toBe(false);
-  await expect(page.getByRole("img", { name: /^2021\sAlpha: odds_ratio 1\.40, interval 1\.10 to 1\.80$/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /^2021\sAlpha: count 1\.40, interval 1\.10 to 1\.80$/ })).toBeVisible();
   await expect(
-    page.getByText(/^2021\sBeta: The extractors disagree on its odds_ratio, and no member has settled it\.$/),
+    page.getByText(/^2021\sBeta: The extractors disagree on its count, and no member has settled it\.$/),
   ).toBeVisible();
   await page.getByText("Show the data as a table").click();
   await expect(page.getByRole("table").getByRole("row", { name: /^2021\sAlpha 1\.40 1\.10 to 1\.80$/ })).toBeVisible();
@@ -132,28 +148,69 @@ test("a picked field travels in the URL", async ({ page }) => {
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis");
   await expect(page.getByText("The run does not say which fields hold an effect.")).toBeVisible();
-  await page.getByLabel("Entity").selectOption("arm");
-  await expect(page).toHaveURL(/entity=arm/);
-  await page.getByLabel("Estimate").selectOption("odds_ratio");
-  await expect(page).toHaveURL(/estimate=odds_ratio/);
+  await page.getByLabel("Entity").selectOption("crate");
+  await expect(page).toHaveURL(/entity=crate/);
+  await page.getByLabel("Estimate").selectOption("count");
+  await expect(page).toHaveURL(/estimate=count/);
 });
 
-test("a finding opens its passage, and the paper's PDF beside it", async ({ page }) => {
+const alphaToggle = (page: Page) => page.getByRole("button", { name: /^Show findings for 2021\sAlpha$/ });
+
+test("a paper's findings open in a band, its file read once it opens, and a finding opens its passage and the PDF beside it", async ({ page }) => {
   await serveRuns(page);
   const fileLists: string[] = [];
   page.on("request", (request) => {
     if (request.url().endsWith("/publication/pub-p1/file")) fileLists.push(request.url());
   });
   await page.goto("/topics/t1/topic-analysis");
-  const alpha = page.getByRole("region", { name: /2021\sAlpha/ });
-  await expect(alpha.getByRole("button", { name: "Show its findings" })).toBeVisible();
+  await expect(alphaToggle(page)).toBeVisible();
   expect(fileLists).toEqual([]);
-  await alpha.getByRole("button", { name: "Show its findings" }).click();
-  await alpha.getByRole("button", { name: /1\.4/ }).click();
+  await alphaToggle(page).click();
+  await expect(page).toHaveURL(/found=p1/);
+  const crate = page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ });
+  await expect(crate).toBeVisible();
+  await expect(page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ })).toBeVisible();
+  expect(fileLists).toHaveLength(1);
+  await crate.getByRole("button", { name: /1\.4/ }).click();
   const note = page.getByRole("dialog");
   await expect(note).toBeVisible();
   await note.getByRole("button", { name: "Open the paper here" }).click();
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("an open band survives a reload, and its Data link carries the paper and the run", async ({ page }) => {
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?found=p1");
+  await expect(page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ })).toBeVisible();
+  const data = page.getByRole("link", { name: /^Open 2021\sAlpha in Data$/ });
+  await expect(data).toHaveAttribute("href", /\/topic-review\/data\?mode=table&open=p1&paper=p1&run=r1$/);
+});
+
+// The library lets a nested grid's vertical keys reach the paper table; #691 enables this once the fix is pinned.
+test.fixme("arrow keys move within an entity table, not the paper table", async ({ page }) => {
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?found=p1");
+  const jar = page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ });
+  await jar.getByRole("gridcell").first().click({ position: { x: 2, y: 2 } });
+  const inJar = () => jar.evaluate((el) => el.contains(document.activeElement));
+  await page.keyboard.press("ArrowDown");
+  expect(await inJar()).toBe(true);
+  expect(await page.evaluate(() => document.activeElement?.closest("tr")?.textContent)).toContain("dark");
+  await page.keyboard.press("ArrowRight");
+  expect(await inJar()).toBe(true);
+});
+
+test("at 375px an open band scrolls inside itself", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?found=p1");
+  const crate = page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ });
+  await expect(crate).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await crate.evaluate((el) => { const box = el.closest(".mc-data-table-scroll")!; return box.scrollWidth > box.clientWidth; })).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -162,7 +219,7 @@ for (const width of [375, 768, 1280])
     await page.setViewportSize({ width, height: 900 });
     await serveRuns(page);
     await page.goto(picked);
-    await expect(page.getByText("From run finished-run, ")).toBeVisible();
+    await expect(page.getByText(/^From run finished-run, Dec \d+, 2026/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
