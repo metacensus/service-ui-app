@@ -7,11 +7,15 @@ import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
+import { useOpenQuestion, useScrollToAt } from "../hooks/useOpenQuestion";
+import { usePlace, type SetPlace } from "../hooks/usePlace";
+import type { AnalysisPlace } from "../model/place";
 import { isRefusal, refusal } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
 import Findings from "./Findings";
 import GuidelineStatements from "./GuidelineStatements";
 import MyQueue from "./MyQueue";
+import { OpenQuestion } from "./shared";
 
 const noop = () => {};
 
@@ -44,10 +48,13 @@ const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedPr
     children
   );
 
-const Analysis = ({ topicId }: { topicId: string }) => {
+type PageProps = { topicId: string; place: AnalysisPlace; onPlace: SetPlace };
+
+const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
   const { data, isPending, isError, refetch } = useProps(topicId);
   const question = data ? questionOf(data) : undefined;
   const questions = useEvidenceQuestions(topicId);
+  useScrollToAt(place.at, questions.isSuccess);
   const { members } = useTopicMembers(topicId);
   const self = useSelf();
   const member = !!members && !!self.data && isMember(members, self.data.id);
@@ -123,7 +130,14 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           loading="Loading the questions"
           error={readError(questions.error, "The evidence questions could not be loaded.")}
         >
-          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
+          <AllQuestions
+            topicId={topicId}
+            questions={questions.data ?? []}
+            people={people}
+            userId={self.data?.id}
+            place={place}
+            onPlace={onPlace}
+          />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-guidelines">
@@ -153,6 +167,16 @@ const Analysis = ({ topicId }: { topicId: string }) => {
         <Findings topicId={topicId} />
       </section>
     </article>
+  );
+};
+
+const Analysis = ({ topicId }: { topicId: string }) => {
+  const [place, setPlace] = usePlace();
+  const openQuestion = useOpenQuestion(topicId, place.at, setPlace);
+  return (
+    <OpenQuestion.Provider value={openQuestion}>
+      <AnalysisPage topicId={topicId} place={place} onPlace={setPlace} />
+    </OpenQuestion.Provider>
   );
 };
 
