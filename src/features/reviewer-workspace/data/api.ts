@@ -151,7 +151,7 @@ export const withCategoryCounts = (
 });
 
 /** The labels of a run whose vocabularies are not read: every value shows as stored. */
-export const NO_LABELS: RunLabels = { field_labels: {}, id_labels: {}, measure_labels: {}, frame_tags: {} };
+export const NO_LABELS: RunLabels = { field_labels: {}, id_labels: {} };
 
 /** Each vocabulary's entry labels, under every field of the run's frames that holds it. */
 export function labelsOf(run: Run, vocabularies: Vocabulary[]): RunLabels {
@@ -167,7 +167,7 @@ export function labelsOf(run: Run, vocabularies: Vocabulary[]): RunLabels {
         if (labels) id_labels[names.get(cellKey(entity.name, field.name))!] = labels;
       }
   }
-  return { field_labels: {}, id_labels, measure_labels: {}, frame_tags: {} };
+  return { field_labels: {}, id_labels };
 }
 
 const quantityOf = ({ asPrinted, scale, value, lower, upper }: NonNullable<Value["quantity"]>): QuantityValue => ({

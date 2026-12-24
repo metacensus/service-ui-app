@@ -27,9 +27,8 @@ import { useReducedMotion } from "@/lib/motion";
 import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
-import { displayText, fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { prettyValue } from "@/features/reviewer-workspace/model/drilldown/displayLabel";
-import { identityOf, leafLevel, valueText, type Reader } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { identityOf, leafLevel, valueText } from "@/features/reviewer-workspace/model/drilldown/shape";
 
 /** How the value relates to the paper. Glosses are authored presentation text. */
 const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
@@ -115,7 +114,6 @@ export default function CleanEvidence({
   selection,
   rowsByIndex,
   labels,
-  reader,
   activeSource,
   onSourceSelect: select,
   onClose,
@@ -124,7 +122,6 @@ export default function CleanEvidence({
   selection: Selection;
   rowsByIndex: Map<number, Row>;
   labels: RunLabels;
-  reader: Reader;
   activeSource: ProvSource | null;
   onSourceSelect: (source: ProvSource) => void;
   onClose: () => void;
@@ -167,15 +164,10 @@ export default function CleanEvidence({
   // Which finding this is, in the tree's own words.
   const findingContext =
     selection.kind === "row" && anchor
-      ? reader === "fieldMap"
-        ? ["entity_id", "outcome_id"]
-            .filter((name) => name !== field && isPopulated(anchor, name))
-            .map((name) => prettyValue(labels, displayText(anchor, name), name, anchor.fields[name]))
-            .join(" · ")
-        : identityOf(labels, anchor, leafLevel(anchor))
-            .filter((entry) => entry.field !== field)
-            .map((entry) => valueText(labels, anchor, entry.field))
-            .join(" · ")
+      ? identityOf(labels, anchor, leafLevel(anchor))
+          .filter((entry) => entry.field !== field)
+          .map((entry) => entry.text)
+          .join(" · ")
       : null;
 
   const shared = selection.kind === "shared" ? sharedSourcesFor(scopeRows, field) : null;
@@ -216,9 +208,7 @@ export default function CleanEvidence({
           noun={noun}
           shown={listed}
           column={(name) =>
-            anchor && isPopulated(anchor, name)
-              ? prettyValue(labels, displayText(anchor, name), name, anchor.fields[name])
-              : undefined
+            anchor && isPopulated(anchor, name) ? valueText(labels, anchor, name) : undefined
           }
           passage={(passage, where, rule) =>
             where.kind === "again" ? (
@@ -240,7 +230,7 @@ export default function CleanEvidence({
               <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{fieldLabel(labels, field)}</span>
             </div>
             <div className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground">
-              {prettyValue(labels, value, field, anchor?.fields[field])}
+              {anchor && isPopulated(anchor, field) ? valueText(labels, anchor, field) : value}
             </div>
             {findingContext && <div className="mt-1 text-sm text-muted-foreground">{findingContext}</div>}
             {selection.kind === "shared" && (

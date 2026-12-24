@@ -5,6 +5,9 @@ import { alias, arm1, arm2, cases, citrate, enrolled1, enrolled2, followUp, even
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
 
+/** The paper's `n`th finding, beneath its group. */
+const finding = (page: Page, n = 0) => page.getByRole("treeitem", { level: 2 }).nth(n);
+
 /** Serves one of the shared cases and opens its value; the panel is the region the close button sits in. */
 const openCase = async (page: Page, name: keyof typeof cases, cell: Cell = cases[name].cell, file?: File) => {
   const { field, mode, button } = cases[name];
@@ -15,7 +18,7 @@ const openCase = async (page: Page, name: keyof typeof cases, cell: Cell = cases
 const openValue = async (page: Page, name: string) => {
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
-  await page.getByRole("treeitem").first().click();
+  await finding(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   await expect(panel).toBeVisible();
@@ -65,7 +68,7 @@ test("a list field's rules are the cell's, said of its values", async ({ page })
   await serve(page, "computed", [{ values: [number("40"), number("38")], evidenceKeys: [], derivations: [{ rule: "arm_size_reader", version: "v1", evidenceKeys: ["e1", "e2"] }] }], "arm_sizes");
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
-  await page.getByRole("treeitem").first().click();
+  await finding(page).click();
   await page.getByRole("button", { name: /40/ }).first().click();
   await expect(page.getByText("The extraction applied this rule to reach these values.")).toBeVisible();
 });
@@ -157,7 +160,8 @@ test.describe("a value several findings share", () => {
     await serve(page, "computed", findings, "total_n");
     await page.goto("/topics/t1/topic-review/data?mode=table");
     await page.getByRole("button", { name: /A synthetic paper/ }).click();
-    await page.getByRole("button", { name: "78", exact: true }).first().click();
+    await page.getByRole("treeitem", { level: 1 }).click();
+    await page.getByRole("button", { name: "Total N 78", exact: true }).click();
     return page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   };
   const n78 = { values: [number("78")] };
@@ -353,16 +357,16 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   ], "n_events");
   await page.goto("/topics/t1/topic-review/data?mode=table");
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
-  await page.getByRole("treeitem").first().click();
+  await finding(page).click();
   await page.getByRole("button", { name: "21", exact: true }).click();
   const panel = page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   await card(panel, arm1).click();
   await expect(strip(page)).toContainText("21");
-  await page.getByRole("treeitem").nth(1).click();
+  await finding(page, 1).click();
   await page.getByRole("button", { name: "22", exact: true }).click();
   await expect(strip(page)).toHaveCount(0);
   // Coming back to the first value finds no press of its own to revive.
-  await page.getByRole("treeitem").first().click();
+  await finding(page).click();
   await page.getByRole("button", { name: "21", exact: true }).click();
   await expect(strip(page)).toHaveCount(0);
   await card(panel, arm1).click();

@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, json, settled, test } from "./app";
-import { mapFrame } from "./mapFrame";
+import { groupFrame } from "./groupFrame";
 
 test.use({ signedIn: true });
 
@@ -31,36 +31,22 @@ const serve = async (page: Page, frame: unknown, resultRows: unknown[]) => {
   await page.getByRole("button", { name: /A synthetic paper/ }).click();
 };
 
-const mapRows = [
+const groupRows = [
   { entity: "group", key: "g1", parentKey: "", cells: [{ field: "outcome_id", values: [{ kind: "Text", text: "outcome-a" }], evidenceKeys: [] }] },
   { entity: "finding", key: "f1", parentKey: "g1", cells: [{ field: "n_events", values: [{ kind: "Number", number: "12" }], evidenceKeys: [] }] },
 ];
 
 test.describe("the paper's controls row", () => {
-  test("holds search, Filters and the orderings, which reorder the tree", async ({ page }) => {
-    await serve(page, mapFrame([{ name: "n_events" }]), mapRows);
-    await expect(page.getByRole("searchbox", { name: "Search findings" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
-    const order = page.getByRole("group", { name: "Order" });
-    await expect(order.getByRole("radio", { name: "Variant, then outcome" })).toBeChecked();
-    const first = page.getByRole("treeitem").first();
-    const before = await first.innerText();
-    await order.getByText("Outcome, then variant").click();
-    await expect(order.getByRole("radio", { name: "Outcome, then variant" })).toBeChecked();
-    await expect(first).not.toHaveText(before);
-    expect((await axe(page).include("[data-controls]").analyze()).violations).toEqual([]);
-  });
-
-  test("holds search and Filters alone when the run's schema is read", async ({ page }) => {
+  test("holds search and Filters", async ({ page }) => {
     await serve(page, schemaFrame, rows("arm", "label", "arm-a"));
     await expect(page.getByRole("treeitem").first()).toBeVisible();
     await expect(page.getByRole("searchbox", { name: "Search findings" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
-    await expect(page.getByRole("group", { name: "Order" })).toHaveCount(0);
+    expect((await axe(page).include("[data-controls]").analyze()).violations).toEqual([]);
   });
 
   test("shows the filters that are on beside Filters, and clears one by keyboard", async ({ page }) => {
-    await serve(page, mapFrame([{ name: "n_events" }]), mapRows);
+    await serve(page, groupFrame([{ name: "n_events" }]), groupRows);
     await page.getByRole("button", { name: "Filters" }).click();
     await settled(page);
     expect((await axe(page).include('[role="dialog"]').exclude("select").analyze()).violations).toEqual([]);
@@ -78,7 +64,7 @@ test.describe("the paper's controls row", () => {
   });
 
   test("picks a field from the Field list inside the Filters panel", async ({ page }) => {
-    await serve(page, mapFrame([{ name: "n_events" }]), mapRows);
+    await serve(page, groupFrame([{ name: "n_events" }]), groupRows);
     await page.getByRole("button", { name: "Filters" }).click();
     await page.getByRole("combobox", { name: "Field" }).click();
     await page.getByRole("listbox", { name: "Suggestions Field" }).getByRole("option").first().click();

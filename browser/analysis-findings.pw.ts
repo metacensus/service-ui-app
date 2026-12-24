@@ -190,8 +190,7 @@ test("an open band survives a reload, and its Data link carries the paper and th
   await expect(data).toHaveAttribute("href", /\/topic-review\/data\?mode=table&open=p1&paper=p1&run=r1$/);
 });
 
-// The library lets a nested grid's vertical keys reach the paper table; #691 enables this once the fix is pinned.
-test.fixme("arrow keys move within an entity table, not the paper table", async ({ page }) => {
+test("arrow keys move within an entity table, not the paper table", async ({ page }) => {
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis?found=p1");
   const jar = page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ });
