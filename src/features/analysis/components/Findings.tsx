@@ -3,8 +3,7 @@ import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, No
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import { useState } from "react";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
-import { formatDateTime } from "@/lib/date";
+import { cellSubject, cellText, runEvidence, runLabel, usePaperPdf } from "@/features/extraction";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
 import { UNREAD } from "../model/findings";
 import { isRefusal, refusal } from "../model/refusal";
@@ -83,7 +82,7 @@ export default function Findings({ topicId }: { topicId: string }) {
   return (
     <div className="mt-2 flex flex-col gap-6">
       <p>
-        From run {data.run.name}, recorded {formatDateTime(data.run.recorded ?? "")}.
+        From run {runLabel(data.run)}.
       </p>
       <Effects run={data.run} papers={data.papers} agreed={data.agreed} />
       <section aria-labelledby="found-papers" className="flex flex-col gap-4">
