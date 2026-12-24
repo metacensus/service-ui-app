@@ -126,11 +126,11 @@ const scenes: Scene[] = [
     },
   },
   {
-    name: "second-key",
+    name: "account",
     open: async (page) => {
-      // A list holding a key sends the account on, so the account holds none here.
+      // The account holds no listed key here, so its Keys section offers the add-a-key button.
       await page.route(`**${api}/self/key`, (route) => route.fulfill(json({ items: [] })));
-      await page.goto("/second-key");
+      await page.goto("/account");
       await expect(page.getByRole("button", { name: "Add a key on another device" })).toBeVisible();
       return { scope: page.getByRole("main"), badges: 2 };
     },
@@ -170,6 +170,8 @@ for (const width of [1200, 400]) {
         if (scene.name !== "sign-up") await signUp(page);
         const { scope, badges } = await scene.open(page);
         await expect(scope.first()).toBeVisible();
+        // A long page scrolls smoothly, and each badge is judged where it has scrolled to.
+        await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" });
         await settled(page);
         await scope.first().evaluate((el) => el.querySelector(".mc-button-badged")?.scrollIntoView({ block: "center", inline: "center" }));
         await shoot(page, `${scene.name}-${width}`);

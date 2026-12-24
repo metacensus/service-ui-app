@@ -7,7 +7,7 @@ import { type Passkey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
-import { keysQuery } from "@/lib/secondKey";
+import { keysQuery } from "@/lib/keys";
 
 /** The new device: a passkey from any authenticator, held unstored, and a link that asks the account to take its key. */
 export async function openDeviceLink(pending: { current?: Passkey }, label: string): Promise<DeviceLink> {

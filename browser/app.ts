@@ -84,7 +84,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     route.request().method() === "GET" ? route.fulfill({ status: 200, ...json({ items: [] }) }) : route.abort()
   );
   // `ListKeys` leaves out the sign-up key: an account holding a second key lists one.
-  const key = { id: "key:1", content: { publicKey: "k", credentialId: "c", userId: self.id } };
+  const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
   await page.route(`${origin}${api}/self/key`, (route) => {
     if (route.request().method() === "POST") keys = [key];
@@ -102,7 +102,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
 
 export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: string[] }>({
   signedIn: [false, { option: true }],
-  // Whether the account holds a second key; a spec turns it off to meet the second-key step.
+  // Whether the account holds a second key; a spec turns it off to meet the account page with one key.
   enrolled: [true, { option: true }],
   // Paths whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
   tolerated: [[], { option: true }],
@@ -188,13 +188,19 @@ export async function asMember(page: Page) {
   );
 }
 
-/** Signs up through the form, ending on the dashboard with the session refreshing across document loads. */
+/** Signs up through the form, which lands on the account page, and goes on to the dashboard through the header, with the session refreshing across document loads. */
 export async function signUp(page: Page) {
   await page.goto("/sign-up");
   await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
+  await expect(page).toHaveURL(/\/account#keys$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
+  const dashboard = page.getByRole("banner").getByRole("link", { name: "Dashboard" });
+  // A narrow window folds the links behind the header's Menu.
+  if (!(await dashboard.isVisible())) await page.getByRole("banner").getByText("Menu", { exact: true }).click();
+  await dashboard.click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.route(`**${api}/refresh`, (route) =>
     route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))

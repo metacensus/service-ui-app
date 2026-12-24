@@ -16,7 +16,7 @@ import { DocumentHead } from "@/components/DocumentHead";
 import { topicsQuery } from "@/hooks/useTopics";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
-import { gateKeys } from "@/lib/secondKey";
+import { gateKeys } from "@/lib/keys";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { returnSearch, toLogIn } from "@/lib/returnPath";
@@ -30,7 +30,7 @@ import NotFoundPage from "@/app/(marketing)/not-found/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
-import SecondKey from "@/app/(authenticated)/second-key/page";
+import Account from "@/app/(authenticated)/account/page";
 import Contributors from "@/app/(authenticated)/contributors/page";
 import { ApproveDevice } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
@@ -197,12 +197,12 @@ const dashboardRoute = createRoute({
   component: Dashboard,
 });
 
-const secondKeyRoute = createRoute({
+const accountRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
-  path: routes.app.secondKey,
+  path: routes.app.account,
   validateSearch: returnSearch,
-  head: () => pageHead({ title: "Add a second key" }),
-  component: SecondKey,
+  head: () => pageHead({ title: "Account" }),
+  component: Account,
 });
 
 const approveDeviceRoute = createRoute({
@@ -505,7 +505,7 @@ const routeTree = rootRoute.addChildren([
   addDeviceRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
-    secondKeyRoute,
+    accountRoute,
     approveDeviceRoute,
     contributorsRoute,
     topicsRoute,

@@ -1,7 +1,7 @@
 import { getPasskey, passkeyKeyId } from "@/lib/passkey";
 import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
-import { keysQuery } from "@/lib/secondKey";
+import { keysQuery } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
@@ -41,3 +41,16 @@ queryClient.getMutationCache().subscribe((event) => {
  * app's one client, so a write control needs no provider above it.
  */
 export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).data ?? true;
+
+/**
+ * Whether the member's keys need attention: the account lists no key, or this
+ * session cannot sign. A list that cannot be read counts as none, as the gate
+ * treats it; a read still under way is not yet a reason.
+ */
+export function keysNeedAttention(keys: { data?: unknown[]; isError: boolean }, canSign: boolean | undefined): boolean {
+  return keys.isError || keys.data?.length === 0 || canSign === false;
+}
+
+/** The mark's reader: `keysNeedAttention` over the app's one client's reads of the keys and of signing. */
+export const useKeysNeedAttention = (): boolean =>
+  keysNeedAttention(useQuery(keysQuery, queryClient), useQuery(canSignQuery, queryClient).data);
