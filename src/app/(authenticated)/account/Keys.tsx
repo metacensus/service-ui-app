@@ -29,44 +29,47 @@ const thisDeviceQuery = {
 /** A record's date, as one wording for a record with none. */
 export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");
 
-/** How a key is kept, read from the flags of an assertion that key made. */
-export type Custody = "Synced" | "Not yet synced" | "One device only";
+type Custody = "Synced" | "Not yet synced" | "One device only";
 
-/** The custody words for an assertion's `authenticatorData` (base64url), whose flags are its byte 32. */
-export function custodyOf(authenticatorData: string): Custody {
-  const flags = decodeBase64(authenticatorData, true)[32] ?? 0;
+/** The flags are those at signing time: a key's backup state can change afterwards. */
+export function custodyOf(authenticatorData: string): Custody | undefined {
+  const bytes = decodeBase64(authenticatorData, true);
+  if (bytes.length < 33) return undefined;
+  const flags = bytes[32];
   if (!(flags & FLAG_BE)) return "One device only";
   return flags & FLAG_BS ? "Synced" : "Not yet synced";
 }
 
-/** Custody where a stored signature of the key holds it: the sign-up key's, and by listed record id, a key's that vouched for a later one. */
-export interface Custodies {
+interface Custodies {
   signUp?: Custody;
   listed: Record<string, Custody>;
 }
 
-/**
- * A listed record's `userSignature` is its voucher's, so a listed key's custody is known only where it vouched for a
- * later key; the sign-up key's comes from the signature it made at sign-up.
- */
+/** A listed record's `userSignature` is its voucher's, so an added key's custody is known only where it vouched for a later key. */
 export async function readCustodies(): Promise<Custodies> {
   const [self, signed] = await Promise.all([apiClient.getSelfSigned({}), apiClient.listKeysSigned({})]);
-  const made = new Map<string, Custody>();
-  for (const key of signed) {
-    const assertion = key.userSignature?.assertion;
-    if (key.userSignature && assertion) made.set(key.userSignature.keyId, custodyOf(assertion.authenticatorData));
+  const newest = new Map<string, { at: number; custody: Custody }>();
+  for (const signature of [self.userSignature, ...signed.map((key) => key.userSignature)]) {
+    if (!signature?.assertion) continue;
+    const custody = custodyOf(signature.assertion.authenticatorData);
+    const at = Date.parse(signature.time ?? "") || 0;
+    if (custody && at >= (newest.get(signature.keyId)?.at ?? -1)) newest.set(signature.keyId, { at, custody });
   }
   const listed: Record<string, Custody> = {};
   for (const key of signed) {
     if (!key.content) continue;
-    const custody = made.get(await keyId(await decodePublicKey(key.content.publicKey)));
-    if (custody) listed[key.id] = custody;
+    try {
+      const custody = newest.get(await keyId(await decodePublicKey(key.content.publicKey)))?.custody;
+      if (custody) listed[key.id] = custody;
+    } catch {
+      // A record that will not decode loses only its own custody.
+    }
   }
-  const assertion = self.userSignature?.assertion;
-  return { signUp: assertion && custodyOf(assertion.authenticatorData), listed };
+  const selfKey = self.userSignature?.keyId;
+  return { signUp: selfKey ? newest.get(selfKey)?.custody : undefined, listed };
 }
 
-/** Under `["keys"]`, so what refreshes the list refreshes its custody. */
+// Under `["keys"]` so the invalidations of `keysQuery` reach it.
 export const custodyQuery = { queryKey: [...keysQuery.queryKey, "custody"], queryFn: readCustodies };
 
 function Row({ kind, custody, recorded, here }: { kind: string; custody?: Custody; recorded?: string; here: boolean }) {
@@ -77,7 +80,7 @@ function Row({ kind, custody, recorded, here }: { kind: string; custody?: Custod
         {custody && <span>{custody}</span>}
         {here && <Chip family="purple">This device</Chip>}
       </div>
-      <p className="text-sm text-muted-foreground">{recorded ? `Made ${recordedDate(recorded)}` : "Date not recorded"}</p>
+      <p className="text-sm text-muted-foreground">{recorded ? `Made ${recordedDate(recorded)}` : recordedDate()}</p>
     </li>
   );
 }

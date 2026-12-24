@@ -4,15 +4,16 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
+import { keysQuery } from "@/lib/keys";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
 import { ENROL_SIGNATURES } from "./AddKey";
-import { custodyOf, KeyList, readCustodies, sentToAdd } from "./Keys";
-import { signer } from "@/features/protection/fixtures";
+import { custodyOf, custodyQuery, KeyList, readCustodies, sentToAdd } from "./Keys";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
 const listed = [
@@ -123,13 +124,14 @@ describe("sentToAdd", () => {
 
 const UP_UV = FLAG_UP | FLAG_UV;
 const dataWith = async (flags: number) => encodeBase64(await authenticatorData("example.com", flags), true);
-const signature = async (keyId: string, flags: number) => ({
+const signature = async (keyId: string, flags: number, time = "2026-12-01T09:00:00Z") => ({
   keyId,
+  time,
   assertion: { authenticatorData: await dataWith(flags), clientDataJson: "" },
 });
 
 describe("a key's row", () => {
-  it("leads with its kind, then custody, then the date on its own line", () => {
+  it("leads with its kind, then custody, then the date", () => {
     const html = renderToString(
       <KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} custody={{ signUp: "Synced", listed: { "key:1": "One device only" } }} />
     );
@@ -139,16 +141,44 @@ describe("a key's row", () => {
     expect(html.indexOf("One device only")).toBeLessThan(html.indexOf("Made 3 Feb 2026"));
   });
 
-  it("states no custody where none is known, and a missing date in words", () => {
-    const html = renderToString(<KeyList signedUp={undefined} listed={[{ ...listed[0], recorded: undefined }] as never} failed={false} device={null} />);
+  it("states no custody where none is known", () => {
+    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} />);
     expect(html).not.toMatch(/Synced|One device only/);
-    expect(html.match(/Date not recorded/g)).toHaveLength(2);
+  });
+
+  it("words a missing date as a record with none", () => {
+    const html = renderToString(<KeyList signedUp={undefined} listed={[]} failed={false} device={null} />);
+    expect(html).toContain("Not recorded");
+    expect(html).not.toContain("Made");
   });
 
   it("words each flag combination from byte 32 of the authenticator data", async () => {
     expect(custodyOf(await dataWith(UP_UV | FLAG_BE | FLAG_BS))).toBe("Synced");
     expect(custodyOf(await dataWith(UP_UV | FLAG_BE))).toBe("Not yet synced");
     expect(custodyOf(await dataWith(UP_UV))).toBe("One device only");
+  });
+
+  it("states no custody from authenticator data too short to hold flags", () => {
+    expect(custodyOf(encodeBase64(new Uint8Array(32), true))).toBeUndefined();
+  });
+});
+
+describe("the account page when the signatures cannot be read", () => {
+  it("still lists the keys and counts them, with no custody", async () => {
+    vi.spyOn(apiClient, "getSelfSigned").mockRejectedValue(new Error("down"));
+    vi.spyOn(apiClient, "listKeysSigned").mockRejectedValue(new Error("down"));
+    const html = await render(listed);
+
+    expect(html).toContain("2 keys");
+    expect(html).toContain("Sign-up passkey");
+    expect(html).toContain("Added passkey");
+    expect(html).not.toMatch(/Synced|One device only/);
+  });
+});
+
+describe("custodyQuery", () => {
+  it("sits under keysQuery's key, so its invalidations reach it", () => {
+    expect(custodyQuery.queryKey.slice(0, keysQuery.queryKey.length)).toEqual(keysQuery.queryKey);
   });
 });
 
@@ -157,11 +187,35 @@ describe("readCustodies", () => {
     const [signUp, first, second] = await Promise.all([signer(), signer(), signer()]);
     vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS) } as never);
     vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
-      // The sign-up key vouched for the first; the first, device-bound, vouched for the second.
       { id: "key:1", content: { publicKey: first.publicKey }, userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS) },
       { id: "key:2", content: { publicKey: second.publicKey }, userSignature: await signature(first.keyId, UP_UV) },
     ] as never);
 
     expect(await readCustodies()).toEqual({ signUp: "Synced", listed: { "key:1": "One device only" } });
+  });
+
+  it("takes a key's custody from the newest signature it made, whatever the list order", async () => {
+    const [signUp, first, second, third] = await Promise.all([signer(), signer(), signer(), signer()]);
+    vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS, "2026-01-01T00:00:00Z") } as never);
+    vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
+      { id: "key:3", content: { publicKey: third.publicKey }, userSignature: await signature(first.keyId, UP_UV | FLAG_BE, "2026-03-01T00:00:00Z") },
+      { id: "key:1", content: { publicKey: first.publicKey }, userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE, "2026-02-01T00:00:00Z") },
+      { id: "key:2", content: { publicKey: second.publicKey }, userSignature: await signature(first.keyId, UP_UV | FLAG_BE | FLAG_BS, "2026-02-01T00:00:00Z") },
+    ] as never);
+
+    // The sign-up key's newest signature is the later, unsynced one; the first key's is its newest, unsynced too.
+    expect(await readCustodies()).toEqual({ signUp: "Not yet synced", listed: { "key:1": "Not yet synced" } });
+  });
+
+  it("loses only the row of a key that will not decode", async () => {
+    const [signUp, first, second] = await Promise.all([signer(), signer(), signer()]);
+    vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV) } as never);
+    vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
+      { id: "key:bad", content: { publicKey: "not a key" }, userSignature: await signature(signUp.keyId, UP_UV) },
+      { id: "key:1", content: { publicKey: first.publicKey }, userSignature: await signature(signUp.keyId, UP_UV) },
+      { id: "key:2", content: { publicKey: second.publicKey }, userSignature: await signature(first.keyId, UP_UV | FLAG_BE) },
+    ] as never);
+
+    expect(await readCustodies()).toEqual({ signUp: "One device only", listed: { "key:1": "Not yet synced" } });
   });
 });
