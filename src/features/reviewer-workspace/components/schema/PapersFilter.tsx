@@ -2,9 +2,6 @@ import { useMemo, useState } from "react";
 import { Button, CheckboxGroup, Popover, SearchInput } from "@metacensus/library-ui";
 import { byPaperName, useTopicPapers } from "@/features/papers";
 
-/** Past this many papers the checkboxes fold into a popover with a search. */
-export const FOLDS_PAST = 8;
-
 type Left = { frameKey: string | undefined; ids: ReadonlySet<string> };
 
 /** The papers of a frame that are shown: all but those `left` holds for that frame, which a different frame forgets. */
@@ -47,7 +44,7 @@ function Choices({
   );
 }
 
-/** Which papers of a frame the page counts over: a checkbox each, named by its cite, folded into a searchable popover when there are many. */
+/** Which papers of a frame the page counts over: a checkbox each, named by its cite, in a searchable popover opened from a heading that counts the papers shown. */
 export function PapersFilter({
   topicId,
   paperIds,
@@ -65,9 +62,8 @@ export function PapersFilter({
   if (papers.length === 0) return null;
 
   const heading = `Papers · ${shown.size} of ${papers.length} shown`;
-  const folded = papers.length > FOLDS_PAST;
   const needle = query.trim().toLowerCase();
-  const listed = folded ? papers.filter((paper) => paper.name.toLowerCase().includes(needle)) : papers;
+  const listed = papers.filter((paper) => paper.name.toLowerCase().includes(needle));
   const all = () => onChange(new Set(paperIds));
   const none = () => onChange(new Set());
 
@@ -83,27 +79,20 @@ export function PapersFilter({
   );
 
   return (
-    <div className="flex flex-wrap items-start gap-x-4 gap-y-2" data-testid="papers-filter">
-      {folded ? (
-        <Popover trigger={heading} align="start" className="w-96 max-w-[calc(100vw-2rem)]">
-          <div className="flex flex-col gap-3">
-            <SearchInput aria-label="Search papers" placeholder="Search papers" value={query} onChange={setQuery} />
-            {buttons}
-            {listed.length > 0 ? (
-              <div className="max-h-72 overflow-y-auto">
-                <Choices label="Papers shown" papers={listed} shown={shown} onChange={onChange} />
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No paper matches.</p>
-            )}
-          </div>
-        </Popover>
-      ) : (
-        <>
-          <Choices label={heading} papers={listed} shown={shown} onChange={onChange} />
+    <div data-testid="papers-filter">
+      <Popover trigger={heading} align="start" className="w-96 max-w-[calc(100vw-2rem)]">
+        <div className="flex flex-col gap-3">
+          <SearchInput aria-label="Search papers" placeholder="Search papers" value={query} onChange={setQuery} />
           {buttons}
-        </>
-      )}
+          {listed.length > 0 ? (
+            <div className="max-h-72 overflow-y-auto">
+              <Choices label="Papers shown" papers={listed} shown={shown} onChange={onChange} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">No paper matches.</p>
+          )}
+        </div>
+      </Popover>
     </div>
   );
 }

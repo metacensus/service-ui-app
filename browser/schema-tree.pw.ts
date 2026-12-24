@@ -196,7 +196,7 @@ test("a line and a card share one selection style, and a line says each child ro
   await expect(card(page, "trial")).toHaveAttribute("aria-pressed", "false");
 });
 
-test("a run with several frames keeps its picker, and each frame shows its own tables", async ({ page }) => {
+test("a run with several frames chooses among them from the legend, and each frame shows its own tables", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
   const legend = page.getByTestId("schema-legend");
@@ -206,7 +206,7 @@ test("a run with several frames keeps its picker, and each frame shows its own t
   await expect(card(page, "trial")).toBeVisible();
 
   await choose.click();
-  await page.getByRole("menuitem", { name: "s001 · 11fa67f9 · 1" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "s001 · 11fa67f9 · 1" }).click();
   await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
@@ -221,12 +221,21 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   const [runBox, filterBox] = await Promise.all([run.boundingBox(), filter.boundingBox()]);
   expect(Math.abs(runBox!.y + runBox!.height / 2 - (filterBox!.y + filterBox!.height / 2))).toBeLessThan(20);
   await expect(page.getByText(/^\d+ papers?$/)).toHaveCount(0);
+  // The filter is the one trigger, however few papers the frame has, so it sits within the run name's line.
+  expect(filterBox!.height).toBeLessThan(runBox!.height * 3);
+  await expect(filter.getByRole("checkbox")).toHaveCount(0);
 
   const legend = page.getByTestId("schema-legend");
   const view = page.viewportSize()!;
   const atRest = (await legend.boundingBox())!;
   expect(atRest.x).toBeLessThan(40);
   expect(atRest.y + atRest.height).toBeGreaterThan(view.height - 40);
+
+  // Scrolled to the page's foot, it keeps its place.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const scrolled = (await legend.boundingBox())!;
+  expect(scrolled.x).toBeLessThan(40);
+  expect(scrolled.y + scrolled.height).toBeGreaterThan(view.height - 40);
 
   await tab(page, "batch").click();
   await page.locator("button[data-table=batch]").click();

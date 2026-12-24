@@ -35,7 +35,8 @@ const TopicReviewSchema = ({ params }: Props) => {
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
-    <div>
+    // The legend is fixed over the page's foot, so the last row of the tree scrolls clear of it.
+    <div className="pb-28">
       <ReviewSubNav topicId={topicId} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <RunName topicId={topicId} />
