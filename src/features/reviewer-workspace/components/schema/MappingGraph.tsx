@@ -1,66 +1,124 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { SearchInput } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
-import { COLUMN_SHOWN, linkId, traceOf, type GraphKind, type GraphNode, type MappingGraph as Graph, type Trace } from "../../model/schemaMapping";
-import { KINDS, KindIcon } from "./kinds";
+import {
+  COLUMN_SHOWN,
+  layoutOf,
+  traceOf,
+  type ColumnView,
+  type GraphKind,
+  type GraphNode,
+  type MappingGraph as Graph,
+  type PlacedLine,
+  type Slot,
+  type Trace,
+} from "../../model/schemaMapping";
+import { KINDS, KindTip } from "./kinds";
 
-const HEAD = 32;
-const SEARCH = 48;
+/** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
-/** Each column's left edge and width, in percent of the graph; the lines run through the gaps. */
-const COLUMNS: Record<GraphKind, { left: number; width: number; head: string; unit: [string, string] }> = {
-  wording: { left: 0, width: 27, head: "Printed", unit: ["wording", "wordings"] },
-  field: { left: 37, width: 26, head: "Field", unit: ["field", "fields"] },
-  value: { left: 73, width: 27, head: "Value", unit: ["value", "values"] },
+const GUTTER = 72;
+const COLUMNS: Record<GraphKind, { head: string; unit: [string, string] }> = {
+  wording: { head: "Printed", unit: ["wording", "wordings"] },
+  field: { head: "Field", unit: ["field", "fields"] },
+  value: { head: "Value", unit: ["value", "values"] },
 };
+const KIND_ORDER: GraphKind[] = ["wording", "field", "value"];
+/** The gaps, each between a column and the next, with what it says its lines are. */
+const GAPS = [
+  { from: "wording", label: "Each field read from the wordings it names" },
+  { from: "field", label: "Each value read by the fields that name it" },
+] as const;
 
 /** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
 const isSelf = (node: GraphNode, key: string | null) =>
   key !== null && (node.key === key || (key.startsWith("p:") && node.kind === "wording" && node.printed.includes(key.slice(2))));
 
+type State = "normal" | "selected" | "path" | "dim";
+
 type NodeProps = {
   node: GraphNode;
-  state: "normal" | "selected" | "path" | "dim";
+  state: State;
   pointed: boolean;
   onSelect: () => void;
   onPoint: (on: boolean) => void;
 };
 
-function Node({ node, state, pointed, onSelect, onPoint }: NodeProps) {
-  const kind = KINDS[node.kind];
+/** A box fills its slot; the icon, where it has one, sits beside the button, which names it by `aria-describedby`. */
+function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
+  const tip = useId();
   const rows = `${node.rows} ${node.rows === 1 ? "row" : "rows"}`;
   const note = node.shared > 1 ? `${rows} · ${node.shared} fields at once` : rows;
   return (
-    <button
-      aria-pressed={state === "selected"}
+    <div
       className={cn(
-        "my-0.5 flex h-7 w-full cursor-pointer items-center gap-1.5 border border-transparent bg-transparent px-2 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mc-ink-accent",
-        node.kind === "value" ? cn("rounded-lg", kind.box) : "rounded-md",
+        "flex h-full items-center gap-1.5 rounded-md px-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
+        KINDS[node.kind].box,
         node.kind === "field" && "font-medium",
-        kind.className,
-        state === "selected" && "border-mc-line-accent bg-mc-tint-blue-fill",
+        state === "selected" && "ring-2 ring-inset ring-mc-ink-accent",
         state === "dim" && !pointed && "opacity-40",
         pointed && "border-mc-tint-gold-ink bg-mc-tint-gold-fill text-mc-tint-gold-ink"
       )}
-      data-node={node.key}
-      data-pointed={pointed}
-      data-state={state}
-      title={node.waiting ? `${node.name}: waiting for a value` : node.name}
-      type="button"
-      onBlur={() => onPoint(false)}
-      onClick={onSelect}
-      onFocus={() => onPoint(true)}
+      data-box={node.key}
       onPointerEnter={() => onPoint(true)}
       onPointerLeave={() => onPoint(false)}
     >
-      {node.kind === "field" && <span aria-hidden="true">◆</span>}
-      {node.waiting && <KindIcon of="waiting" />}
-      <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
-      <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{note}</span>
+      {node.waiting && <KindTip id={tip} of="waiting" />}
+      <button
+        aria-describedby={node.waiting ? tip : undefined}
+        aria-pressed={state === "selected"}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
+        data-node={node.key}
+        data-pointed={pointed}
+        data-state={state}
+        title={node.name}
+        type="button"
+        onBlur={() => onPoint(false)}
+        onClick={onSelect}
+        onFocus={() => onPoint(true)}
+      >
+        <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
+        <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
+      </button>
+    </div>
+  );
+}
+
+type ToggleProps = { slot: Extract<Slot, { toggle: string }>; kind: GraphKind; state: State; pointed: boolean; onToggle: () => void };
+
+/** "+n more" and the foot: a button in its slot with no box. */
+function Toggle({ slot, kind, state, pointed, onToggle }: ToggleProps) {
+  const unit = COLUMNS[kind].unit;
+  const n = slot.keys.length;
+  const words =
+    slot.toggle === "more" ? (slot.open ? "Show fewer" : `+${n} more`) : slot.open ? `Hide ${unit[1]} with no rows` : `+${n} ${unit[n === 1 ? 0 : 1]} with no rows`;
+  return (
+    <button
+      aria-expanded={slot.open}
+      className={cn(
+        "flex h-full w-full cursor-pointer items-center bg-transparent px-2 text-left text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mc-ink-accent",
+        state === "dim" && !pointed && "opacity-40",
+        pointed && "text-mc-tint-gold-ink"
+      )}
+      data-empty={slot.toggle === "empty" ? kind : undefined}
+      data-more={slot.toggle === "more" ? kind : undefined}
+      data-pointed={pointed}
+      data-state={state}
+      type="button"
+      onClick={onToggle}
+    >
+      {words}
     </button>
   );
 }
+
+const centre = (slot: number) => slot * ROW + ROW / 2;
+const curve = (line: PlacedLine) => {
+  const a = centre(line.from.slot);
+  const b = centre(line.to.slot);
+  return `M0 ${a} C${GUTTER / 2} ${a} ${GUTTER / 2} ${b} ${GUTTER} ${b}`;
+};
 
 type Props = {
   graph: Graph;
@@ -73,105 +131,129 @@ type Props = {
 /**
  * An entity's printed wordings, the fields that read them and the values those
  * read, in three columns joined by curved lines. A column shows its first
- * `COLUMN_SHOWN` entries by row count, with a search over it once it holds more.
- * A box and a line never move: the selection dims what lies off its path, and
- * pointing traces a path in a second colour on top.
+ * `COLUMN_SHOWN` items by row count, with a search over it once it holds more;
+ * "+n more" opens the rest and the foot the items with no rows. Each gap is
+ * `GUTTER` wide and holds an SVG at that size, a line running from the edge of
+ * one column to the edge of the next, and a slot is `ROW` tall in its column and
+ * in the line: a box and a line meet at every width. A box and a line never move:
+ * the selection dims what lies off its path, and pointing traces a path in a
+ * second colour on top.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
-  const [queries, setQueries] = useState<Record<GraphKind, string>>({ wording: "", field: "", value: "" });
-  const all: Record<GraphKind, GraphNode[]> = { wording: graph.wordings, field: graph.fields, value: graph.values };
-  const columns = (Object.keys(COLUMNS) as GraphKind[]).map((kind) => {
-    const query = queries[kind].trim().toLowerCase();
-    const matches = all[kind].filter((node) => node.name.toLowerCase().includes(query));
-    const searchable = all[kind].length > COLUMN_SHOWN;
-    return { kind, total: all[kind].length, shown: matches.slice(0, COLUMN_SHOWN), more: Math.max(0, matches.length - COLUMN_SHOWN), searchable };
+  const [views, setViews] = useState<Record<GraphKind, ColumnView>>({
+    wording: { query: "", open: false, empty: false },
+    field: { query: "", open: false, empty: false },
+    value: { query: "", open: false, empty: false },
   });
+  const change = (kind: GraphKind, over: Partial<ColumnView>) => setViews((now) => ({ ...now, [kind]: { ...now[kind], ...over } }));
+  const all: Record<GraphKind, GraphNode[]> = { wording: graph.wordings, field: graph.fields, value: graph.values };
+  const { slots, lines } = useMemo(() => layoutOf(graph, views), [graph, views]);
   const selection = useMemo(() => (selected === null ? undefined : traceOf(graph, selected)), [graph, selected]);
   // Pointing at an item of the selection adds nothing.
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
-  const top = (column: (typeof columns)[number]) => HEAD + (column.searchable ? SEARCH : 0);
-  const height = Math.max(...columns.map((column) => top(column) + column.shown.length * ROW + (column.more > 0 ? ROW : 0)), HEAD + ROW);
-  const places = new Map(columns.flatMap((column) => column.shown.map((node, i) => [node.key, { y: top(column) + i * ROW + ROW / 2, kind: column.kind }] as const)));
-  const drawn = graph.links.filter((link) => places.has(link.from) && places.has(link.to));
-  const curve = (from: string, to: string) => {
-    const a = places.get(from)!;
-    const b = places.get(to)!;
-    const x0 = COLUMNS[a.kind].left + COLUMNS[a.kind].width;
-    const x1 = COLUMNS[b.kind].left;
-    const mid = (x0 + x1) / 2;
-    return `M${x0} ${a.y} C${mid} ${a.y} ${mid} ${b.y} ${x1} ${b.y}`;
+  const height = Math.max(ROW, ...KIND_ORDER.map((kind) => slots[kind].length * ROW));
+  const named = useMemo(() => new Map([...graph.wordings, ...graph.fields, ...graph.values].map((node) => [node.key, node.name])), [graph]);
+  const nameOf = (key: string) => named.get(key) ?? key;
+  const titleOf = (line: PlacedLine) => {
+    const [from, to] = line.ends;
+    const more = (end: PlacedLine["from"]) => `${line.hidden} more ${COLUMNS[end.kind].unit[line.hidden === 1 ? 0 : 1]}`;
+    const heldFrom = from.startsWith("more:");
+    const heldTo = to.startsWith("more:");
+    if (heldFrom && heldTo) return `${line.links.length} readings between more ${COLUMNS[line.from.kind].unit[1]} and more ${COLUMNS[line.to.kind].unit[1]}`;
+    if (heldFrom) return `${nameOf(to)} read from ${more(line.from)}`;
+    if (heldTo) return `${more(line.to)} read from ${nameOf(from)}`;
+    return `${nameOf(to)} read from ${nameOf(from)} in ${line.rows} ${line.rows === 1 ? "row" : "rows"}`;
   };
-  const stateOf = (node: GraphNode): NodeProps["state"] =>
-    !selection ? "normal" : isSelf(node, selected) ? "selected" : selection.nodes.has(node.key) ? "path" : "dim";
-  const has = (trace: Trace | undefined, key: string) => trace?.nodes.has(key) ?? false;
-  const nameOf = (key: string) => graph.wordings.concat(graph.fields, graph.values).find((node) => node.key === key)?.name ?? key;
+  const stateOf = (node: GraphNode): State => (!selection ? "normal" : isSelf(node, selected) ? "selected" : selection.nodes.has(node.key) ? "path" : "dim");
+  const held = (trace: Trace | undefined, keys: string[]) => trace !== undefined && keys.some((key) => trace.nodes.has(key));
+  const onPath = (line: PlacedLine) => selection !== undefined && line.links.some((id) => selection.links.has(id));
+  const traced = (line: PlacedLine) => tracing !== undefined && line.links.some((id) => tracing.links.has(id));
 
   return (
-    <div className="relative min-w-[36rem]" data-testid="mapping-graph" style={{ height }}>
-      <svg aria-label="Each field read from the wordings it names, and the values it read" className="pointer-events-none absolute inset-0" height={height} preserveAspectRatio="none" role="img" viewBox={`0 0 100 ${height}`} width="100%">
-        {drawn.map((link) => (
-          <path
-            className={cn("fill-none stroke-mc-line-accent", selection && !selection.links.has(linkId(link)) && "opacity-15")}
-            d={curve(link.from, link.to)}
-            data-link={linkId(link)}
-            data-rows={link.rows}
-            data-state={!selection ? "normal" : selection.links.has(linkId(link)) ? "path" : "dim"}
-            key={linkId(link)}
-            strokeWidth={1.5}
-            style={{ vectorEffect: "non-scaling-stroke" }}
-          >
-            <title>{`${nameOf(link.to)} read from ${nameOf(link.from)} in ${link.rows} ${link.rows === 1 ? "row" : "rows"}`}</title>
-          </path>
-        ))}
-        {drawn
-          .filter((link) => tracing?.links.has(linkId(link)))
-          .map((link) => (
-            <path className="fill-none stroke-mc-tint-gold-ink" d={curve(link.from, link.to)} data-pointed-link={linkId(link)} key={linkId(link)} strokeWidth={2.5} style={{ vectorEffect: "non-scaling-stroke" }} />
-          ))}
-      </svg>
-      {[COLUMNS.wording, COLUMNS.field].map((column) => (
-        <span
-          aria-hidden="true"
-          className="absolute flex h-8 items-center justify-center whitespace-nowrap text-[10px] uppercase tracking-wide text-muted-foreground"
-          key={column.head}
-          style={{ left: `${column.left + column.width}%`, width: "10%" }}
-        >
-          read from
-        </span>
-      ))}
-      {columns.map((column) => {
-        const spec = COLUMNS[column.kind];
-        return (
-          <div className="absolute top-0" data-column={column.kind} key={column.kind} style={{ left: `${spec.left}%`, width: `${spec.width}%` }}>
+    <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
+      {KIND_ORDER.flatMap((kind, i) => {
+        const spec = COLUMNS[kind];
+        const head = (
+          <div className="flex flex-col" data-column={kind} key={kind}>
             <h3 className="flex h-8 items-center gap-1 text-sm font-medium">
               {spec.head}{" "}
               <span className="font-normal text-muted-foreground">
-                · {column.total} {spec.unit[column.total === 1 ? 0 : 1]}
+                · {all[kind].length} {spec.unit[all[kind].length === 1 ? 0 : 1]}
               </span>
             </h3>
-            {column.searchable && (
+            {all[kind].length > COLUMN_SHOWN && (
               <div className="flex h-12 items-center">
-                <SearchInput aria-label={`Search ${spec.unit[1]}`} value={queries[column.kind]} onChange={(value) => setQueries({ ...queries, [column.kind]: value })} />
+                <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
               </div>
-            )}
-            {column.shown.map((node) => (
-              <Node
-                node={node}
-                pointed={has(tracing, node.key)}
-                key={node.key}
-                state={stateOf(node)}
-                onPoint={(on) => onPoint(node.key, on)}
-                onSelect={() => onSelect(node.key)}
-              />
-            ))}
-            {column.more > 0 && (
-              <p className="flex h-8 items-center px-2 text-xs text-muted-foreground" data-more={column.kind}>
-                +{column.more} more
-              </p>
             )}
           </div>
         );
+        const caption = i < GAPS.length && (
+          <span aria-hidden="true" className="flex h-8 items-center justify-center whitespace-nowrap text-[10px] uppercase tracking-wide text-muted-foreground" key={`${kind}-gap`}>
+            read from
+          </span>
+        );
+        return [head, caption];
+      })}
+      {KIND_ORDER.flatMap((kind, i) => {
+        const body = (
+          <div className="relative" data-column={kind} key={kind} style={{ height }}>
+            {slots[kind].map((slot, at) => (
+              <div className="absolute inset-x-0 py-0.5" key={"node" in slot ? slot.node.key : `${slot.toggle}:${kind}`} style={{ top: at * ROW, height: ROW }}>
+                {"node" in slot ? (
+                  <Box
+                    node={slot.node}
+                    pointed={held(tracing, [slot.node.key])}
+                    state={stateOf(slot.node)}
+                    onPoint={(on) => onPoint(slot.node.key, on)}
+                    onSelect={() => onSelect(slot.node.key)}
+                  />
+                ) : (
+                  <Toggle
+                    kind={kind}
+                    pointed={held(tracing, slot.keys)}
+                    slot={slot}
+                    state={!selection ? "normal" : held(selection, slot.keys) ? "path" : "dim"}
+                    onToggle={() => change(kind, slot.toggle === "more" ? { open: !slot.open } : { empty: !slot.open })}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+        );
+        const gap = GAPS[i];
+        if (!gap) return [body];
+        const mine = lines.filter((line) => line.from.kind === gap.from);
+        return [
+          body,
+          <svg
+            aria-label={gap.label}
+            className="pointer-events-none block"
+            height={height}
+            key={`${kind}-lines`}
+            role="img"
+            viewBox={`0 0 ${GUTTER} ${height}`}
+            width={GUTTER}
+          >
+            {mine.map((line) => (
+              <path
+                className={cn("fill-none stroke-mc-line-accent", selection && !onPath(line) && "opacity-15")}
+                d={curve(line)}
+                data-link={line.id}
+                data-rows={line.rows}
+                data-state={!selection ? "normal" : onPath(line) ? "path" : "dim"}
+                key={line.id}
+                strokeWidth={1.5}
+              >
+                <title>{titleOf(line)}</title>
+              </path>
+            ))}
+            {mine.filter(traced).map((line) => (
+              <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={line.id} key={line.id} strokeWidth={2.5} />
+            ))}
+          </svg>,
+        ];
       })}
     </div>
   );

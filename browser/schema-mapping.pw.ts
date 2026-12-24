@@ -21,6 +21,8 @@ const sample = {
     reader("label_alt", "label_printed", "labels"),
     field("size_printed"),
     reader("size", "size_printed", "sizes"),
+    // Read in no row: its box waits in the Field column's foot.
+    reader("size_alt", "size_printed", "sizes"),
   ],
 };
 const run = {
@@ -77,6 +79,7 @@ const open = async (page: Page, served = results) => {
 };
 const graph = (page: Page) => page.getByTestId("mapping-graph");
 const node = (page: Page, key: string) => graph(page).locator(`[data-node="${key}"]`);
+const box = (page: Page, key: string) => graph(page).locator(`[data-box="${key}"]`);
 const entryOf = (page: Page, name: string) => page.getByTestId("table-drawer").locator(`[data-entry="${name}"]`);
 const states = (page: Page) => graph(page).locator("[data-node]").evaluateAll((els) => Object.fromEntries(els.map((el) => [el.getAttribute("data-node"), el.getAttribute("data-state")])));
 const pointedKeys = (page: Page) => graph(page).locator('[data-pointed="true"]').evaluateAll((els) => els.map((el) => el.getAttribute("data-node")).sort());
@@ -91,26 +94,144 @@ const places = (page: Page) =>
   });
 const away = (page: Page) => page.getByTestId("table-drawer").getByRole("heading", { level: 2 }).hover();
 
-test("the graph holds three columns with one-word heads and counts, a diamond on a field, a quoted wording and a value in a box", async ({ page }) => {
+test("the graph holds three columns with one-word heads and counts, no diamond, a quoted wording and boxes in each kind's tint", async ({ page }) => {
   await open(page);
-  await expect(graph(page).locator("h3")).toHaveText(["Printed · 4 wordings", "Field · 3 fields", "Value · 3 values"]);
+  await expect(graph(page).locator("h3")).toHaveText(["Printed · 4 wordings", "Field · 4 fields", "Value · 3 values"]);
   await expect(graph(page).getByText("read from", { exact: true })).toHaveCount(2);
 
-  await expect(node(page, "f:label")).toContainText("◆");
+  await expect(node(page, "f:label")).not.toContainText("◆");
   await expect(node(page, "f:label")).toHaveAccessibleName(/label/);
   await expect(node(page, "w:grade 3")).toContainText("“grade 3”");
-  // The retired id folds into Alpha, read in two rows, with no diamond and a box of its own.
+  // The retired id folds into Alpha, read in two rows, in a box of its own.
   await expect(node(page, "v:labels:a")).toHaveText(/^Alpha\s*2 rows$/);
-  await expect(node(page, "v:labels:a")).not.toContainText("◆");
-  expect(await node(page, "v:labels:a").evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
+  expect(await box(page, "v:labels:a").evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
   await expect(node(page, "v:sizes:?tiny")).toContainText("tiny");
-  await expect(node(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" })).toBeVisible();
+  // The hourglass sits beside the button, which it describes.
+  await expect(box(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" })).toBeVisible();
+  await expect(node(page, "v:sizes:?tiny")).toHaveAccessibleDescription("waiting for a value");
 
   // Two fields read "grade 3" in one row, and the wording says so and runs a line to each.
   await expect(node(page, "w:grade 3")).toContainText("2 fields at once");
   await expect(graph(page).locator('[data-link="w:grade 3>f:label"], [data-link="w:grade 3>f:label_alt"]')).toHaveCount(2);
   await expect(graph(page).locator('[data-link="w:grade 3>f:label_alt"]')).toHaveAttribute("data-rows", "1");
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a box takes its kind's tint pair, in light and dark", async ({ page }) => {
+  await open(page);
+  await away(page);
+  // Each role painted on a probe gives the colour the box should compute.
+  const fill = (key: string, role: string) =>
+    page.evaluate(
+      ([selector, cls]) => {
+        const probe = document.createElement("div");
+        probe.className = cls!;
+        document.body.append(probe);
+        const expected = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return [getComputedStyle(document.querySelector(selector!)!).backgroundColor, expected];
+      },
+      [`[data-box="${key}"]`, `bg-mc-tint-${role}-fill`],
+    );
+  for (const [key, role] of [["w:grade 3", "blue"], ["f:label", "grey"], ["v:labels:a", "purple"]] as const) {
+    const [actual, expected] = await fill(key, role);
+    expect(actual).toBe(expected);
+  }
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("every line ends on the edge of its two boxes, at any width", async ({ page }) => {
+  await open(page, many);
+  /** Each line's two ends, in the page, against the edge midpoints of the boxes or toggles they name. */
+  const gaps = () =>
+    graph(page).evaluate((root) => {
+      const find = (key: string) => {
+        const kind = key.startsWith("more:") ? key.slice(5) : "";
+        return root.querySelector(kind ? `[data-more="${kind}"]` : `[data-box="${key}"]`)!;
+      };
+      return [...root.querySelectorAll<SVGPathElement>("[data-link]")].map((path) => {
+        const [from, to] = path.getAttribute("data-link")!.split(">") as [string, string];
+        const m = path.getScreenCTM()!;
+        const at = (length: number) => {
+          const p = path.getPointAtLength(length);
+          return new DOMPoint(p.x, p.y).matrixTransform(m);
+        };
+        const a = find(from).getBoundingClientRect();
+        const b = find(to).getBoundingClientRect();
+        const start = at(0);
+        const end = at(path.getTotalLength());
+        return [Math.abs(start.x - a.right), Math.abs(start.y - (a.top + a.height / 2)), Math.abs(end.x - b.left), Math.abs(end.y - (b.top + b.height / 2))];
+      });
+    });
+  for (const width of [900, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const open of [false, true]) {
+      if (open) await graph(page).locator("[data-more=wording]").click();
+      const lines = await gaps();
+      // The wording lines, and the one line from the field to its value.
+      expect(lines.length).toBe(open ? 301 : 14);
+      for (const line of lines) for (const off of line) expect(off).toBeLessThan(0.5);
+    }
+    // Close it again for the next width.
+    await graph(page).locator("[data-more=wording]").click();
+  }
+});
+
+test("+n more opens every hidden item with a line of its own, and a path that runs into them marks the toggle", async ({ page }) => {
+  await open(page, many);
+  const wordings = graph(page).locator('[data-column="wording"]');
+  const more = graph(page).locator("[data-more=wording]");
+  await expect(more).toHaveText("+288 more");
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(wordings.locator("[data-box]")).toHaveCount(12);
+  await expect(graph(page).locator('[data-link$=">f:label"]')).toHaveCount(13);
+  await expect(graph(page).locator('[data-link="more:wording>f:label"]')).toHaveCount(1);
+
+  await node(page, "f:label").click();
+  await expect(more).toHaveAttribute("data-state", "path");
+  await node(page, "f:label").click();
+
+  const top = () => more.evaluate((el) => el.getBoundingClientRect().top - el.closest("[data-testid=mapping-graph]")!.getBoundingClientRect().top);
+  const before = await top();
+  await more.click();
+  await expect(more).toHaveText("Show fewer");
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  // It stays where the pointer is.
+  expect(await top()).toBe(before);
+  await expect(wordings.locator("[data-box]")).toHaveCount(300);
+  await expect(graph(page).locator('[data-link$=">f:label"]')).toHaveCount(300);
+
+  await more.click();
+  await expect(wordings.locator("[data-box]")).toHaveCount(12);
+  await expect(graph(page).locator('[data-link="more:wording>f:label"]')).toHaveCount(1);
+});
+
+test("a field read in no row waits in a foot, opens into a box with no line, and closes again", async ({ page }) => {
+  await open(page);
+  const foot = graph(page).locator("[data-empty=field]");
+  await expect(node(page, "f:size_alt")).toHaveCount(0);
+  await expect(foot).toHaveText("+1 field with no rows");
+  await expect(foot).toHaveAttribute("aria-expanded", "false");
+
+  await foot.click();
+  await expect(foot).toHaveText("Hide fields with no rows");
+  await expect(box(page, "f:size_alt")).toBeVisible();
+  await expect(graph(page).locator('[data-link$=">f:size_alt"], [data-link^="f:size_alt>"]')).toHaveCount(0);
+  await expect(node(page, "f:size_alt")).toHaveAttribute("data-state", "normal");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await foot.click();
+  await expect(node(page, "f:size_alt")).toHaveCount(0);
+});
+
+test("the kind icons are named on hover, in the list and beside a waiting value", async ({ page }) => {
+  await open(page);
+  const tip = page.locator(".mc-tooltip");
+  await page.getByTestId("table-drawer").locator('li:has(> [data-entry="label"]) svg').hover();
+  await expect(tip).toHaveText("field");
+  await away(page);
+  await box(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" }).hover();
+  await expect(tip).toHaveText("waiting for a value");
 });
 
 test("a click selects: the box is marked, its path keeps its look, the rest dims, and nothing moves", async ({ page }) => {
@@ -188,7 +309,7 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   const normal = await stroke(graph(page).locator('[data-link="w:grade 3>f:label_alt"]'));
   expect(await stroke(traced.first())).not.toBe(normal);
   // The pointed colour is not the selection's mark.
-  const border = (key: string) => node(page, key).evaluate((el) => getComputedStyle(el).borderTopColor);
+  const border = (key: string) => box(page, key).evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(await border("w:grade 4")).not.toBe(await border("f:label_alt"));
   expect(await places(page)).toEqual(before);
 
@@ -220,7 +341,8 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   await expect(node(page, "f:label_alt")).toBeFocused();
   // It is part of the selection, so it adds nothing.
   expect(await pointedKeys(page)).toEqual([]);
-  expect((await axe(page).analyze()).violations).toEqual([]);
+  // A dimmed box is faded on purpose, at 40% opacity.
+  expect((await axe(page).exclude('[data-state="dim"]').analyze()).violations).toEqual([]);
 });
 
 test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {

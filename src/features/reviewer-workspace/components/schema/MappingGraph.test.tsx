@@ -47,12 +47,25 @@ describe("MappingGraph", () => {
     expect(html).toContain("label read from grade 3 in 3 rows");
   });
 
-  it("quotes a wording, marks a field with a diamond, and shows a waiting value with its mark", () => {
+  it("quotes a wording, draws no diamond, and names the hourglass beside a waiting value's button", () => {
     const html = render(null, null);
     expect(html).toContain("“grade 3”");
-    expect(html.match(/◆/g)).toHaveLength(2);
-    expect(html).toContain("tiny: waiting for a value");
+    expect(html).not.toContain("◆");
     expect(html).toContain("4 rows · 2 fields at once");
+    const id = html.match(/<svg[^>]*id="([^"]+)"[^>]*aria-label="waiting for a value"/)?.[1];
+    expect(id).toBeTruthy();
+    expect(html).toContain(`aria-describedby="${id}"`);
+    expect(html).toContain('title="tiny"');
+  });
+
+  it("gives each kind its tint pair, and a selected box an inset ring", () => {
+    const html = render("f:label_alt", null);
+    const boxOf = (key: string) => html.match(new RegExp(`class="([^"]*)" data-box="${key}"`))![1]!;
+    expect(boxOf("w:grade 3")).toContain("border-mc-tint-blue-ink bg-mc-tint-blue-fill text-mc-tint-blue-ink");
+    expect(boxOf("f:label")).toContain("border-mc-tint-grey-ink bg-mc-tint-grey-fill text-mc-tint-grey-ink");
+    expect(boxOf("v:Alpha")).toContain("border-mc-tint-purple-ink bg-mc-tint-purple-fill text-mc-tint-purple-ink");
+    expect(boxOf("f:label_alt")).toContain("ring-2 ring-inset ring-mc-ink-accent");
+    expect(boxOf("f:label")).not.toContain("ring-2");
   });
 
   it("marks the selected box, keeps its path as it is and dims the rest", () => {
@@ -85,13 +98,22 @@ describe("MappingGraph", () => {
     expect(render("f:id", null)).not.toContain('data-state="dim"');
   });
 
-  it("shows a column's top 12 with +n more and a search once it holds more, for 300 wordings", () => {
+  it("shows a column's top 12 with +n more as a button and a search once it holds more, for 300 wordings", () => {
     const wordings = Array.from({ length: 300 }, (_, i) => node("wording", `wording ${i}`, { rows: 300 - i }));
-    const html = render(null, null, { ...graph, wordings });
+    const links = wordings.map((w) => ({ from: w.key, to: "f:label", rows: 1 }));
+    const html = render(null, null, { ...graph, wordings, links });
     expect(html.match(/data-node="w:/g)).toHaveLength(12);
-    expect(html).toContain("+<!-- -->288<!-- --> more");
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-more="wording"[^>]*>\+288 more<\/button>/);
+    expect(html).toContain('data-link="more:wording&gt;f:label"');
+    expect(html).toContain("label read from 288 more wordings");
     expect(html).toContain('aria-label="Search wordings"');
     expect(html).not.toContain('aria-label="Search fields"');
     expect(html.replace(/<!-- -->/g, "")).toContain("· 300 wordings");
+  });
+
+  it("foots a column with its items that have no rows", () => {
+    const html = render(null, null, { ...graph, fields: [...graph.fields, node("field", "idle", { rows: 0 })] });
+    expect(html).toMatch(/data-empty="field"[^>]*>\+1 field with no rows</);
+    expect(html).not.toContain('data-node="f:idle"');
   });
 });
