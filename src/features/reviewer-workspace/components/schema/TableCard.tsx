@@ -10,7 +10,7 @@ import { COLUMN_KINDS } from "./kinds";
 export const CARD_HEIGHT = 64;
 
 /** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
-const tickClass = (kind: ColumnKind, filled: boolean) =>
+export const tickClass = (kind: ColumnKind, filled: boolean) =>
   cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");
 
 /** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
@@ -77,24 +77,5 @@ export function TableCard({ table, opened, selected, onSelect }: TableCardProps)
         </div>
       )}
     </Card>
-  );
-}
-
-/** The key to every strip: a swatch tick and a word for each column kind, and a hollow one for a column no shown paper filled. */
-export function StripLegend() {
-  const swatch = "inline-block w-[3px] align-bottom";
-  return (
-    <ul aria-label="Strip key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-sm text-mc-ink-secondary" data-strip-legend>
-      {(Object.keys(COLUMN_KINDS) as ColumnKind[]).map((kind) => (
-        <li className="flex items-end gap-1.5" key={kind}>
-          <span aria-hidden className={cn(swatch, tickClass(kind, true))} />
-          {COLUMN_KINDS[kind].label}
-        </li>
-      ))}
-      <li className="flex items-end gap-1.5">
-        <span aria-hidden className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
-        never filled
-      </li>
-    </ul>
   );
 }

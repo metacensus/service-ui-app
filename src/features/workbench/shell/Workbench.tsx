@@ -74,7 +74,7 @@ const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) 
   const sandbox = sandboxInView(spec.latest?.sandbox, analyses.data ?? [], specId, address);
   // Two results are compared at once, or three while the chat is folded.
   const shelf = useShelf(topicId, spec.latest?.id, folded ? 3 : 2, chat.started);
-  const proposals = useProposals(chat, spec, { sandbox, onStarted: shelf.add });
+  const proposals = useProposals(topicId, chat, spec, { sandbox, onStarted: shelf.add });
   // The shelf lists the spec's runs and polls each running one, so the thread holds each as it stands.
   const runs = shelf.analyses.map((a) => `${a.id}:${a.status}`).join(" ");
   useEffect(() => chat.known(shelf.analyses), [chat, runs]);

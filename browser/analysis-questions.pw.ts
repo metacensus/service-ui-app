@@ -41,6 +41,13 @@ for (const width of [375, 1280])
   test(`at ${width}px the question table stays inside the page`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await serve(page);
+    // Inter is held back, so the table first renders in the platform's fallback font, as it does while Inter loads.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/*.woff2", async (route) => {
+      await held;
+      await route.continue();
+    });
     await page.goto("/topics/t1/topic-analysis");
     const table = page.getByRole("grid", { name: "Questions" });
     await expect(table).toBeVisible();
@@ -54,6 +61,10 @@ for (const width of [375, 1280])
         const roots = [document.documentElement, ...document.querySelectorAll(".mc-data-table-scroll")];
         return roots.filter(wide).map((el) => `${name(el)} ${el.scrollWidth}>${el.clientWidth}`);
       });
+    expect(await page.evaluate(() => document.fonts.status)).toBe("loading");
+    expect(await overflowing()).toEqual([]);
+    release();
+    await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");
     expect(await overflowing()).toEqual([]);
 
     const headers = table.getByRole("columnheader");

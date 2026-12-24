@@ -51,6 +51,14 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
+export type Tally = { rows: number; papers: number };
+
+/** What a previewed proposal does to the count of the rows the filters keep: the count it makes, the saved content's,
+ *  and the papers that count gains and loses. `now` is undefined until the run's rows are read. */
+export type PreviewCount = { now: Tally | undefined; was: Tally | undefined; added: string[]; dropped: string[] };
+
+const tallyText = ({ rows, papers }: Tally) => `${counted(rows, "row", "rows")} from ${counted(papers, "paper", "papers")}`;
+
 const UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
 
@@ -80,6 +88,8 @@ export type StudiesViewProps = {
   rowsKept?: number;
   /** Without `inclusion`, why the rows are not counted, once they cannot be. */
   unread?: string;
+  /** While a proposal is previewed, its count in place of the count at rest. */
+  preview?: PreviewCount;
   /** The selection's count fields a rule computes, while it keeps reported values only, which the analysis refuses a study for. */
   computed?: ComputedCount[];
   /** No study the analysis would read is left. */
@@ -201,6 +211,22 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
   </span>
 );
 
+/** The count a previewed proposal makes, beside the saved content's and the papers it adds or drops. */
+const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & { name: (paperId: string) => string; unread?: string }) => {
+  if (!now) return <span>{keptText(undefined, unread, false)}</span>;
+  const unchanged = was && was.rows === now.rows && was.papers === now.papers && added.length + dropped.length === 0;
+  if (unchanged) return <span>{tallyText(now)}, unchanged</span>;
+  const names = (ids: string[]) => ids.map(name).join(", ");
+  return (
+    <span className="flex flex-wrap items-center gap-x-3">
+      <strong style={{ color: "var(--wb-agent)" }}>{tallyText(now)}</strong>
+      {was && <span className="text-(--mc-ink-secondary)">was {tallyText(was)}</span>}
+      {added.length > 0 && <span className="text-(--mc-ink-secondary)">Adds {names(added)}</span>}
+      {dropped.length > 0 && <span className="text-(--mc-ink-secondary)">Drops {names(dropped)}</span>}
+    </span>
+  );
+};
+
 /** The list and its confirmation, from what has been read. With no `inclusion`
  *  the count is the rows the filters keep. */
 export function StudiesView(view: StudiesViewProps) {
@@ -297,8 +323,10 @@ export function StudiesView(view: StudiesViewProps) {
 
   return (
     <Section title="Studies">
-      <p className="flex flex-wrap items-center gap-3 text-sm">
-        {inclusion ? (
+      <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
+        {view.preview ? (
+          <PreviewLine {...view.preview} name={name} unread={view.unread} />
+        ) : inclusion ? (
           <>
             <span>
               <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
@@ -449,6 +477,18 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const comparability = view.content.comparability;
   const counting = useMemo(() => kept.data && checkCounts(kept.data, selection, comparability), [kept.data, selection, comparability]);
   const rowsKept = counting?.rowsKept;
+  const saved = spec.content;
+  const savedData = useRunData(latest.topicId, proposed && saved ? saved.selection : undefined);
+  const was = useMemo(
+    () => savedData.data && saved && checkCounts(savedData.data, saved.selection, saved.comparability),
+    [savedData.data, saved],
+  );
+  const preview: PreviewCount | undefined = proposed && {
+    now: counting && { rows: counting.rowsKept, papers: counting.papersKept.length },
+    was: was && { rows: was.rowsKept, papers: was.papersKept.length },
+    added: was && counting ? counting.papersKept.filter((id) => !was.papersKept.includes(id)) : [],
+    dropped: was && counting ? was.papersKept.filter((id) => !counting.papersKept.includes(id)) : [],
+  };
   const atStake = selection?.counts !== undefined && !includeDerived;
   const unchecked = !atStake
     ? undefined
@@ -508,6 +548,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
     <StudiesView
       inclusion={inclusion}
       rowsKept={rowsKept}
+      preview={preview}
       computed={counting?.computed}
       every={counting?.every}
       unchecked={unchecked}
