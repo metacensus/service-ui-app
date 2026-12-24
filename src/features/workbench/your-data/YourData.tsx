@@ -10,7 +10,7 @@ import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterPanel, PANEL_WIDTH } from "./FilterPanel";
 import { selectionChange } from "./drops";
 import { LabelledValue } from "./LabelledValue";
-import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, VALUES, type Slot } from "./model";
+import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, takenBy, VALUES, type Slot } from "./model";
 import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
@@ -19,8 +19,9 @@ const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selectio
 export const COUNTS_CONTROL = "wb-counts";
 
 /** The member's half of the plan: the run and the rows its selection keeps,
- *  each clause a labelled value that opens the field's values. A clause not
- *  yet set opens a field step first. A control a proposal changes shows the
+ *  each clause and filter a labelled value that opens its filter panel, whose
+ *  fields and values it edits in place, a clause not yet set opening on no
+ *  field. A control a proposal changes shows the
  *  proposed state, and what it was; at rest, `marks` dots what the live
  *  proposal touches and flashes what an Apply wrote. */
 const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
@@ -55,11 +56,11 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const commit = (slot: Slot) => (opened: AnalysisFilter | undefined, working: AnalysisFilter) =>
     select((saved) => {
       if (slot.kind === "clause") {
-        const next = panelChange(saved[slot.clause], opened, working);
+        const next = panelChange(saved[slot.clause], opened, working, takenBy(saved, slot));
         return next ? { [slot.clause]: next } : {};
       }
-      const next = panelChange(slot.kind === "filter" ? saved.filters.find((filter) => filter.field === slot.field) : undefined, opened, working);
-      if (!next || saved.filters.some((filter) => filter.field === next.field && filter.field !== opened?.field)) return {};
+      const next = panelChange(slot.kind === "filter" ? saved.filters.find((filter) => filter.field === slot.field) : undefined, opened, working, takenBy(saved, slot));
+      if (!next) return {};
       return { filters: slot.kind === "add" ? [...saved.filters, next] : saved.filters.map((filter) => (filter.field === slot.field ? next : filter)) };
     });
   const setMeasure = (measure: AnalysisMeasure_Kind) => {
@@ -70,6 +71,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     });
   };
   const filters = selection?.filters ?? [];
+  // If `data` goes undefined while a panel is open, the panel is swapped for this line and unmounts, which writes what was ticked.
   const panel = (slot: Slot, title: string, onRemove?: () => void) => (close: () => void) =>
     data ? (
       <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={includeDerived} onCommit={commit(slot)} onRemove={onRemove} close={close} />

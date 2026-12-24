@@ -644,12 +644,18 @@ const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined
 export const changedBy = (opened: AnalysisFilter | undefined, working: AnalysisFilter | undefined) => !sameFilter(opened, working);
 
 /** The filter a panel writes when it closes, or undefined for no write. A field the member chose gives the working filter
- *  whole. The field the panel opened on gives the saved filter with the values the member ticked added, those they
+ *  whole, unless another clause or filter now uses it (`usedElsewhere`) or the slot, empty when the panel opened, has been
+ *  filled since. The field the panel opened on gives the saved filter with the values the member ticked added, those they
  *  unticked removed, and the operator replaced only if they flipped it, unless the saved slot holds another field now, as
  *  when a previewed proposal moved it. */
-export const panelChange = (saved: AnalysisFilter | undefined, opened: AnalysisFilter | undefined, working: AnalysisFilter): AnalysisFilter | undefined => {
+export const panelChange = (
+  saved: AnalysisFilter | undefined,
+  opened: AnalysisFilter | undefined,
+  working: AnalysisFilter,
+  usedElsewhere: ReadonlySet<string> = new Set(),
+): AnalysisFilter | undefined => {
   if (working.values.length === 0) return undefined;
-  if (!opened || working.field !== opened.field) return { ...working, acts: [] };
+  if (!opened || working.field !== opened.field) return usedElsewhere.has(working.field) || (!opened && saved) ? undefined : { ...working, acts: [] };
   if (saved?.field !== opened.field) return undefined;
   const removed = opened.values.filter((value) => !working.values.includes(value));
   const added = working.values.filter((value) => !opened.values.includes(value));

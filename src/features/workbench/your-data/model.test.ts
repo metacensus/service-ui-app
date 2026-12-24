@@ -512,6 +512,13 @@ describe("the filter panel's model", () => {
       expect(panelChange(saved, opened, filter("setting", ["inpatient"]))).toBeUndefined();
     });
 
+    it("writes nothing for an empty slot that was filled since, or a field another clause or filter now uses", () => {
+      expect(panelChange(filter("region", ["US"]), undefined, filter("region", ["EU"]))).toBeUndefined();
+      expect(panelChange(undefined, undefined, filter("region", ["EU"]), new Set(["region"]))).toBeUndefined();
+      expect(panelChange(saved, opened, filter("region", ["EU"]), new Set(["region"]))).toBeUndefined();
+      expect(panelChange(undefined, undefined, filter("region", ["EU"]), new Set(["setting"]))).toEqual(filter("region", ["EU"]));
+    });
+
     it("removes a refused value the member dropped", () => {
       const held = filter("setting", ["ward", "outpatient"]);
       expect(panelChange(held, held, filter("setting", ["inpatient"]))).toEqual({ ...held, values: ["inpatient"] });

@@ -34,12 +34,15 @@ async function closePanel(page: Page) {
   await expect(panelOf(page)).toBeHidden();
 }
 
-/** The panel opened in place: its top edge meets the trigger's bottom edge, or, where the viewport leaves no room below, its bottom edge the trigger's top. */
+/** The panel opened in place. Where the viewport leaves room below the trigger for the whole panel, its top edge meets the
+ *  trigger's bottom edge. Where it does not, as for a trigger low on the page or at 390px, React Aria flips it, and its
+ *  bottom edge meets the trigger's top edge. */
 async function expectInPlace(page: Page, trigger: Locator) {
   const at = (await trigger.boundingBox())!;
   const surface = (await page.locator(".mc-popover-surface").boundingBox())!;
-  const gap = Math.min(Math.abs(surface.y - (at.y + at.height)), Math.abs(surface.y + surface.height - at.y));
-  expect(gap).toBeLessThan(16);
+  const roomBelow = page.viewportSize()!.height - (at.y + at.height);
+  if (roomBelow >= surface.height + 16) expect(Math.abs(surface.y - (at.y + at.height)), "the panel opens below the trigger").toBeLessThan(16);
+  else expect(Math.abs(surface.y + surface.height - at.y), `the panel is ${Math.round(surface.height)}px tall with ${Math.round(roomBelow)}px below the trigger, so it opens above it`).toBeLessThan(16);
 }
 
 const savedOf = (fake: ReturnType<typeof createFake>) => () => fake.state().specs.filter((s) => s.id === "as2");
@@ -280,6 +283,18 @@ test("under counts the arms may share a field, and the other arm's value is disa
   const values = panelOf(page).getByRole("table", { name: "exposure values" });
   await expect(values.getByRole("checkbox", { name: "variant" })).toBeEnabled();
   await expect(values.getByRole("checkbox", { name: "other · used by Comparator" })).toBeDisabled();
+});
+
+test("in a tall viewport the panel opens below its trigger, its top edge meeting the trigger's bottom edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1600 });
+  const { yourData } = await open(page);
+  const outcome = yourData.getByRole("button", { name: /Outcome toxicity/ });
+  await outcome.click();
+  await expect(panelOf(page).getByRole("table", { name: "outcome values" })).toBeVisible();
+  const at = (await outcome.boundingBox())!;
+  const surface = (await page.locator(".mc-popover-surface").boundingBox())!;
+  expect(surface.y).toBeGreaterThan(at.y);
+  await expectInPlace(page, outcome);
 });
 
 test("ticks write nothing while the panel is open, and closing it writes one revision", async ({ page }) => {
