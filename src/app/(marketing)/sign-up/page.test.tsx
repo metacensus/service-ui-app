@@ -58,7 +58,7 @@ describe("submitSignUp", () => {
     expect(url).toBe("/metacensus/api/v1/signup");
     const body = JSON.parse(String(init?.body));
     expect(body.content).toEqual({ name: "Ada", email: "ada@example.com", country: "GB" });
-    expect(body.password).toBe("");
+    expect(body).not.toHaveProperty("password");
     await expect(apiClient.resume()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
