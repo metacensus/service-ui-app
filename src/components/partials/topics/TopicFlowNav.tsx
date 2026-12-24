@@ -51,7 +51,7 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
     <nav
       ref={nav}
       aria-label="Topic stages"
-      className="mt-6 flex items-center gap-3 overflow-x-auto py-1"
+      className="mt-3 flex items-center gap-3 overflow-x-auto py-1"
     >
       <Link
         href={dashboardHref}
