@@ -60,6 +60,7 @@ export type Pipeline = {
   newest: NewestPaper[];
 };
 
+const RUN_ROW = "Read by the run";
 const NEWEST = 6;
 
 const unit = (n: number) => plural(n, "paper", "papers");
@@ -146,7 +147,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     },
     screen,
     eligible,
-    { key: "run", name: "Read by the latest run", note: selected?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the latest run") },
+    { key: "run", name: RUN_ROW, note: selected?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes(RUN_ROW) },
   ];
 
   const newest = [...records.papers]

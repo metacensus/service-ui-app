@@ -45,7 +45,6 @@ const member = (id: string, name: string, joined: string) => ({ id, joined, user
 
 const render = ({ runs = undefined as Run[] | undefined, members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
   const client = new QueryClient();
-  // The panel reads the latest run from the extraction, as the shared pick gives it.
   reads.extraction = { ...(reads.extraction as object), ...(runs && { run: selectRun(runs) }) };
   client.setQueryData(papersQuery("t1").queryKey, papers);
   client.setQueryData(propsQuery("t1").queryKey, props);

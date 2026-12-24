@@ -81,7 +81,7 @@ describe("pickerRuns", () => {
 describe("selectRun", () => {
   const older = { ...run, id: "run-0", recorded: "2026-11-01T00:00:00Z" };
 
-  it("is the latest run without an id, and the run an id names with one", () => {
+  it("is the newest sealed run without an id, and the run an id names with one", () => {
     expect(selectRun([older, run])?.id).toBe(run.id);
     expect(selectRun([older, run], older.id)?.id).toBe(older.id);
   });
