@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { Notice, RadioGroup } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
-import type { SpecContent, SpecPatch } from "../spec/model";
+import { isComplete, type SpecContent, type SpecPatch } from "../spec/model";
+import { PART_NAMES } from "../spec/parts";
 import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterPanel, PANEL_WIDTH } from "./FilterPanel";
@@ -15,14 +16,32 @@ import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
 
+const MEASURE = PART_NAMES[AnalysisSpec_Part.Measure];
+const COUNTS = PART_NAMES[AnalysisSpec_Part.Counts];
+const VALUES_LABEL = PART_NAMES[AnalysisSpec_Part.Derived];
+
+const Group = ({ name, status, children }: { name: string; status?: string; children: ReactNode }) => {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={`${id}-name`} aria-describedby={status ? `${id}-status` : undefined} className="min-w-0">
+      <h3 className="mb-1 text-xs font-semibold text-muted-foreground">
+        <span id={`${id}-name`}>{name}</span>
+        {status && (
+          <>
+            {" · "}
+            <span id={`${id}-status`}>{status}</span>
+          </>
+        )}
+      </h3>
+      <div className="flex min-w-0 flex-wrap items-start gap-2">{children}</div>
+    </div>
+  );
+};
+
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
 
-/** The member's half of the plan: the run and the rows its selection keeps,
- *  each clause and filter a labelled value that opens its filter panel, which
- *  edits its field and values in place. A control a proposal changes shows the
- *  proposed state, and what it was; at rest, `marks` dots what the live
- *  proposal touches and flashes what an Apply wrote. */
+/** The member's half of the plan, in three labelled groups. Each clause and filter is a labelled value that opens its filter panel, which edits its field and values in place. A control a proposal changes shows the proposed state, and what it was; at rest, `marks` dots what the live proposal touches and flashes what an Apply wrote. */
 const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const selection = view.content.selection;
   const was = spec.latest && spec.latest.selection;
@@ -93,89 +112,95 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
 
   return (
     <Section title="Your data">
-      <p className="text-sm">Filters you set. Click a value to change it.</p>
       {failure && <Notice tone="alert">{failure}</Notice>}
       {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
-      <div className="flex flex-wrap items-start gap-4">
-        {CLAUSES.map((clause) => {
-          const [key, label, part] = clause;
-          const filter = selection?.[key];
-          return (
-            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} className={PANEL_WIDTH} {...rest(part)}>
-              {panel({ kind: "clause", clause: key }, label)}
-            </LabelledValue>
-          );
-        })}
-        <LabelledValue
-          label="Measure"
-          value={MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified]}
-          proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
-          {...rest(AnalysisSpec_Part.Measure)}
-        >
-          <div className="p-2">
-            <RadioGroup
-              label="Measure"
-              name="measure"
-              value={pendingMeasure ?? selection?.measure ?? null}
-              onChange={setMeasure}
-              options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
-                value: kind,
-                label: MEASURES[kind],
-              }))}
-            />
-          </div>
-        </LabelledValue>
-        <LabelledValue
-          id={COUNTS_CONTROL}
-          label="Counts"
-          value={countsText(selection?.counts)}
-          proposed={mark(AnalysisSpec_Part.Counts, "", countsText(was?.counts))}
-          {...rest(AnalysisSpec_Part.Counts)}
-        >
-          {data ? (
-            <CountsPicker
-              data={data}
-              counts={selection?.counts}
-              comparability={view.content.comparability}
-              topicId={topicId}
-              onSave={(counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) }))}
-            />
-          ) : (
-            <p className="p-2 text-sm">The data set's fields are not loaded.</p>
-          )}
-        </LabelledValue>
-        <LabelledValue label="Values" value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
-          <div className="p-2">
-            <RadioGroup
-              label="Values"
-              name="values"
-              value={selection?.includeDerived ? "derived" : "reported"}
-              onChange={(chosen) => select(() => ({ includeDerived: chosen === "derived" }))}
-              options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
-            />
-          </div>
-        </LabelledValue>
-        {filters.map((filter) => (
+      <div className="flex flex-col gap-3">
+        <Group name="The question" status={isComplete(view.content) ? "ready" : "all four needed to run"}>
+          {CLAUSES.map((clause) => {
+            const [key, label, part] = clause;
+            const filter = selection?.[key];
+            return (
+              <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} className={PANEL_WIDTH} {...rest(part)}>
+                {panel({ kind: "clause", clause: key }, label)}
+              </LabelledValue>
+            );
+          })}
           <LabelledValue
-            key={filter.field}
-            label={plainOf(filter.field)}
-            value={filterText(data, filter)}
-            proposed={mark(
-              AnalysisSpec_Part.Filter,
-              filter.field,
-              filterText(data, was?.filters.find((before) => before.field === filter.field)),
-            )}
-            className={PANEL_WIDTH}
-            {...rest(AnalysisSpec_Part.Filter, filter.field)}
+            label={MEASURE}
+            value={MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified]}
+            proposed={mark(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified])}
+            {...rest(AnalysisSpec_Part.Measure)}
           >
-            {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
-              select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
+            <div className="p-2">
+              <RadioGroup
+                label={MEASURE}
+                name="measure"
+                value={pendingMeasure ?? selection?.measure ?? null}
+                onChange={setMeasure}
+                options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({
+                  value: kind,
+                  label: MEASURES[kind],
+                }))}
+              />
+            </div>
+          </LabelledValue>
+        </Group>
+        <Group name="Filters" status="optional">
+          {filters.length === 0 && !data && <p className="text-sm">No filters</p>}
+          {filters.map((filter) => (
+            <LabelledValue
+              key={filter.field}
+              label={plainOf(filter.field)}
+              value={filterText(data, filter)}
+              proposed={mark(
+                AnalysisSpec_Part.Filter,
+                filter.field,
+                filterText(data, was?.filters.find((before) => before.field === filter.field)),
+              )}
+              className={PANEL_WIDTH}
+              {...rest(AnalysisSpec_Part.Filter, filter.field)}
+            >
+              {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
+                select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
+              )}
+            </LabelledValue>
+          ))}
+          {data && <AddFilter data={data} selection={selection} includeDerived={includeDerived} onCommit={commit({ kind: "add" })} />}
+        </Group>
+        <Group name="Reading">
+          <LabelledValue
+            id={COUNTS_CONTROL}
+            label={COUNTS}
+            value={countsText(selection?.counts)}
+            proposed={mark(AnalysisSpec_Part.Counts, "", countsText(was?.counts))}
+            {...rest(AnalysisSpec_Part.Counts)}
+          >
+            {data ? (
+              <CountsPicker
+                data={data}
+                counts={selection?.counts}
+                comparability={view.content.comparability}
+                topicId={topicId}
+                onSave={(counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) }))}
+              />
+            ) : (
+              <p className="p-2 text-sm">The data set's fields are not loaded.</p>
             )}
           </LabelledValue>
-        ))}
-        {data && <AddFilter data={data} selection={selection} includeDerived={includeDerived} onCommit={commit({ kind: "add" })} />}
+          <LabelledValue label={VALUES_LABEL} value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
+            <div className="p-2">
+              <RadioGroup
+                label={VALUES_LABEL}
+                name="values"
+                value={selection?.includeDerived ? "derived" : "reported"}
+                onChange={(chosen) => select(() => ({ includeDerived: chosen === "derived" }))}
+                options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
+              />
+            </div>
+          </LabelledValue>
+        </Group>
       </div>
     </Section>
   );
