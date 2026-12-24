@@ -46,6 +46,7 @@ import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review
 import {
   Analysis,
   analysisSearch,
+  walkSearch,
   OverallStepPage,
   PaperStepPage,
   OpenWalkPage,
@@ -445,9 +446,11 @@ const topicAnalysisOpenRoute = createRoute({
 const topicAnalysisPaperRoute = createRoute({
   getParentRoute: () => topicAnalysisQuestionRoute,
   path: "papers/$paperId",
+  validateSearch: walkSearch,
   component: function TopicAnalysisPaperRoute() {
     const { paperId } = topicAnalysisPaperRoute.useParams();
-    return <PaperStepPage key={paperId} paperId={paperId} />;
+    const { criterion } = topicAnalysisPaperRoute.useSearch();
+    return <PaperStepPage key={paperId} paperId={paperId} criterion={criterion} />;
   },
 });
 

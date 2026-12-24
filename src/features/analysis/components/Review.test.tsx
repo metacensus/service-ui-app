@@ -22,7 +22,7 @@ const { api, navigate, seen } = vi.hoisted(() => ({
       setGrade: vi.fn(),
     },
   },
-  navigate: vi.fn(),
+  navigate: vi.fn(() => Promise.resolve()),
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
@@ -354,6 +354,36 @@ describe("the walk's pages", () => {
     const html = render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
     expect(html).toContain("Criterion 2 of 3");
     expect(html).toContain("Sample size adequate");
+  });
+
+  it("opens the criterion the address names, and the first open one when it names none the paper asks", () => {
+    const answeredFirst = choose({}, "papr:1", "crit:bias", { value: "low" });
+    const named = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:bias" />, answeredFirst));
+    expect(named).toContain("Criterion 1 of 3");
+    const unknown = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:nope" />, answeredFirst));
+    expect(unknown).toContain("Criterion 2 of 3");
+  });
+
+  it("replaces the history entry when the menu or Next moves between criteria", () => {
+    render(served(), held(<PaperStepPage paperId="papr:1" />, {}));
+    seen.menus.at(-1)?.onAction?.("2");
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
+      params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:1" },
+      search: { criterion: ordered[2]!.criterion.criterionId },
+      replace: true,
+    });
+  });
+
+  it("replaces the entry on Next criterion, and adds one on Next paper", () => {
+    render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
+    click("Next");
+    expect(navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: { criterion: "crit:own" }, replace: true }),
+    );
+    render(served(), held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));
+    click("Next paper");
+    expect(navigate).toHaveBeenLastCalledWith(expect.not.objectContaining({ replace: true }));
   });
 
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {

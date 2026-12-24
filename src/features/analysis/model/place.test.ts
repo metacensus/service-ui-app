@@ -1,6 +1,6 @@
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { analysisSearch, decodeList, encodeList, INITIAL_PLACE, parsePlace, patchedSearch, placeSearch, type AnalysisPlace } from "./place";
+import { analysisSearch, walkSearch, decodeList, encodeList, INITIAL_PLACE, parsePlace, patchedSearch, placeSearch, type AnalysisPlace } from "./place";
 
 const through = (place: AnalysisPlace) => {
   const address = defaultStringifySearch(placeSearch(place));
@@ -58,5 +58,14 @@ describe("the place in the address", () => {
     const prev = { q: "old", page: 3, entity: "e1", sort: "papers:desc" };
     const next = patchedSearch(patchedSearch(prev, { q: "a" }), { page: 0 });
     expect(next).toEqual({ q: "a", entity: "e1", sort: "papers:desc" });
+  });
+});
+
+describe("the walk's criterion in the address", () => {
+  it("keeps a criterion id, and drops an empty or non-text value", () => {
+    expect(walkSearch({ criterion: "crit:bias" })).toEqual({ criterion: "crit:bias" });
+    expect(walkSearch({ criterion: "" })).toEqual({});
+    expect(walkSearch({ criterion: { id: 1 } })).toEqual({});
+    expect(walkSearch({})).toEqual({});
   });
 });
