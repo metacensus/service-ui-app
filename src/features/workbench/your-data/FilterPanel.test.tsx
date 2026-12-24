@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { act, StrictMode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { yourDataFixture } from "./fixtures";
+import { FilterPanel } from "./FilterPanel";
+import { dataOf, type RunData } from "./model";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const fixture = yourDataFixture();
+let data: RunData;
+beforeAll(() => {
+  data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
+});
+
+let root: Root | undefined;
+let host: HTMLElement | undefined;
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+  root = host = undefined;
+});
+
+/** Mounts the panel on Outcome in strict mode, as development builds do, the way a popover mounts its content. */
+const mount = () => {
+  const onCommit = vi.fn();
+  const selection = fixture.specs.filter((s) => s.id === "as2").at(-1)!.selection!;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() =>
+    root!.render(
+      <StrictMode>
+        <FilterPanel data={data} selection={selection} slot={{ kind: "clause", clause: "outcome" }} title="Outcome" includeDerived={false} onCommit={onCommit} close={() => {}} />
+      </StrictMode>,
+    ),
+  );
+  const close = () => act(() => root!.unmount());
+  const tick = (label: string) => {
+    const box = [...host!.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
+    act(() => box.click());
+  };
+  return { onCommit, close, tick };
+};
+
+describe("the filter panel's write on close, in strict mode", () => {
+  it("writes nothing as it mounts, which strict mode rehearses by unmounting it once", () => {
+    const { onCommit } = mount();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when it closes unchanged, or when a tick is undone", () => {
+    const { onCommit, close, tick } = mount();
+    tick("response");
+    tick("response");
+    close();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("writes once when it closes after a tick, with the filter it opened on", () => {
+    const { onCommit, close, tick } = mount();
+    tick("response");
+    expect(onCommit).not.toHaveBeenCalled();
+    close();
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    const [opened, working] = onCommit.mock.calls[0]!;
+    expect(opened.values).toEqual(["toxicity"]);
+    expect(working.values).toEqual(["toxicity", "response"]);
+  });
+});
