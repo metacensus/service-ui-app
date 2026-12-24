@@ -22,6 +22,7 @@ describe("a sourced value", () => {
       printed: [],
       rests: [],
       sought: [],
+      names: { analysisId: "an-sourced", step: "s1", ref: "s1/estimate" },
     });
   });
 
@@ -50,7 +51,15 @@ describe("a sourced value", () => {
   });
 
   it("any other value of the receipt says the step that recorded it", () => {
-    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], rests: [], sought: [] });
+    expect(sourceOf("s1/i_squared", context)).toEqual({ label: "i squared", value: "12.50", how: "Recorded by step s1", printed: [], rests: [], sought: [], names: { analysisId: "an-sourced", step: "s1", ref: "s1/i_squared" } });
+  });
+
+  it("names its analysis, the step its reference begins with, and the reference", () => {
+    const named = (reference: string) => sourceOf(reference, context)!.names;
+    expect(named("s1/estimate")).toEqual({ analysisId: "an-sourced", step: "s1", ref: "s1/estimate" });
+    expect(named("s0/estimate/p1")).toEqual({ analysisId: "an-sourced", step: "s0", ref: "s0/estimate/p1" });
+    expect(named("s1/weight/p1")).toEqual({ analysisId: "an-sourced", step: "s1", ref: "s1/weight/p1" });
+    expect(named("s1/tau_squared")).toEqual({ analysisId: "an-sourced", step: "s1", ref: "s1/tau_squared" });
   });
 
   it("a row's cell reads as printed, says how its field is obtained, and where it rests", () => {
@@ -69,8 +78,12 @@ describe("a sourced value", () => {
   });
 
   it("is quoted to the agent by its study and what it measures, as it reads", () => {
-    expect(quoteOf(sourceOf("s0/estimate/p2", context)!, name)).toEqual({ element: "Paper p2, Odds ratio", text: "2.10 (95% CI 1.20 to 3.70)" });
-    expect(quoteOf(sourceOf("s1/estimate", context)!, name)).toEqual({ element: "Pooled odds ratio", text: "1.80 (95% CI 1.30 to 2.40)" });
+    expect(quoteOf(sourceOf("s0/estimate/p2", context)!, name)).toEqual({ element: "Paper p2, Odds ratio", text: "2.10 (95% CI 1.20 to 3.70)", names: { analysisId: "an-sourced", step: "s0", ref: "s0/estimate/p2" } });
+    expect(quoteOf(sourceOf("s1/estimate", context)!, name)).toEqual({ element: "Pooled odds ratio", text: "1.80 (95% CI 1.30 to 2.40)", names: { analysisId: "an-sourced", step: "s1", ref: "s1/estimate" } });
+  });
+
+  it("is quoted under the row and field of a cell", () => {
+    expect(quoteOf(sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, context)!, name).names).toEqual({ cell: { rowId: "p1-0", field: RESULT_FIELDS.estimate } });
   });
 });
 
