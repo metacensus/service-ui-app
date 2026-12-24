@@ -9,18 +9,19 @@ const field = (name: string, entity: string) => ({ name, type: "string", entity,
 
 const data: RunData = {
   parents: { group: "", arm: "group" },
-  fields: [field("size", "group"), field("dose", "arm")],
+  fields: [field("size", "group"), field("dose", "arm"), { ...field("calc", "arm"), derived: true }],
   countFields: [],
   defaultCounts: undefined,
   rows: [
     row("p1", "g1", "group", { size: ["big"] }),
     row("p1", "a1", "arm", { dose: ["high"] }, "g1"),
+    row("p1", "a1b", "arm", {}, "g1"),
     row("p2", "g2", "group", { size: ["small"] }),
     row("p2", "a2", "arm", {}, "g2"),
     row("p3", "g3", "group", {}),
-    row("p3", "a3", "arm", { dose: ["gone"] }, "g3"),
+    row("p3", "a3", "arm", { dose: ["gone"], calc: ["yes"] }, "g3"),
   ],
-  vocabularies: { "v.size": [["big", "Big"], ["small", "Small"]], "v.dose": [["high", "High"], ["low", "Low"]] },
+  vocabularies: { "v.size": [["big", "Big"], ["small", "Small"]], "v.dose": [["high", "High"], ["low", "Low"]], "v.calc": [["yes", "Yes"]] },
   retired: {},
 };
 
@@ -40,7 +41,7 @@ describe("a selection change", () => {
     const { patch, note } = selectionChange(c, data, { filters: [clause("size", ["big"])] });
     expect(papers(c, patch)).toEqual(["p1"]);
     expect(patch.comparability?.exclusions).toEqual([]);
-    expect(note).toBe("2 studies dropped: the new selection does not keep their rows.");
+    expect(note).toBe("2 studies dropped by the new selection.");
   });
 
   it("keeps a study whose row has no value under a NotIn clause", () => {
@@ -67,8 +68,8 @@ describe("a selection change", () => {
   it("reads each arm row against its own arm under counts", () => {
     const c = content({ counts: { events: "e", total: "t" } });
     c.comparability!.studies = [
-      { ...study("p1", ""), exposedRowId: "a1", comparatorRowId: "a2" },
-      { ...study("p2", ""), exposedRowId: "a2", comparatorRowId: "a1" },
+      { ...study("p1", ""), exposedRowId: "a1", comparatorRowId: "a1b" },
+      { ...study("p2", ""), exposedRowId: "a2", comparatorRowId: "a2" },
     ];
     const { patch } = selectionChange(c, data, { exposure: clause("dose", ["high"]), comparator: clause("dose", ["low"]) });
     expect(papers(c, patch)).toEqual([]);
@@ -76,9 +77,34 @@ describe("a selection change", () => {
     expect(papers(c, kept.patch)).toEqual(["p1"]);
   });
 
-  it("drops a left-out study whose rows fail too, and writes the selection alone while the run is unread", () => {
+  it("drops a left-out study whose row fails, with its exclusion", () => {
     const c = content();
-    expect(papers(c, selectionChange(c, data, { filters: [clause("size", ["big"])] }).patch)).not.toContain("p2");
-    expect(selectionChange(c, undefined, { filters: [clause("size", ["big"])] }).patch.comparability).toBeUndefined();
+    const { patch } = selectionChange(c, data, { filters: [clause("size", ["small"])] });
+    expect(papers(c, patch)).toEqual(["p2"]);
+    expect(patch.comparability?.exclusions).toHaveLength(1);
+    expect(selectionChange(c, data, { filters: [clause("size", ["big"])] }).patch.comparability?.exclusions).toEqual([]);
+  });
+
+  it("drops a study when one arm row alone fails under counts", () => {
+    const c = content({ counts: { events: "e", total: "t" } });
+    c.comparability!.studies = [{ ...study("p1", ""), exposedRowId: "a1", comparatorRowId: "a1" }];
+    expect(papers(c, selectionChange(c, data, { exposure: clause("dose", ["high"]), comparator: clause("dose", ["high"]) }).patch)).toEqual(["p1"]);
+    expect(papers(c, selectionChange(c, data, { exposure: clause("dose", ["high"]), comparator: clause("dose", ["low"]) }).patch)).toEqual([]);
+  });
+
+  it("drops a study whose row the run does not hold, or holds under another paper", () => {
+    const c = content();
+    c.comparability!.studies = [study("p1", "nowhere"), study("p1", "a2")];
+    expect(papers(c, selectionChange(c, data, { filters: [] }).patch)).toEqual([]);
+  });
+
+  it("reads a derived value whatever Values is set to", () => {
+    const c = content({ includeDerived: false });
+    expect(papers(c, selectionChange(c, data, { filters: [clause("calc", ["yes"])] }).patch)).toEqual(["p3"]);
+  });
+
+  it("writes nothing without a selection, and the selection alone while the run is unread", () => {
+    expect(selectionChange({ ...content(), selection: undefined }, data, {})).toEqual({ patch: {} });
+    expect(selectionChange(content(), undefined, { filters: [clause("size", ["big"])] }).patch.comparability).toBeUndefined();
   });
 });

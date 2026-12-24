@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, type AnalysisComparability, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { counted } from "@metacensus/library-ui";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import { chainOf, fieldOf, idsOf, type Row, type RunData } from "./model";
@@ -15,18 +15,16 @@ const valueOf = (data: RunData, byKey: Map<string, Row>, row: Row, name: string)
   return [];
 };
 
-/** Whether `filter` keeps a row: `In` where its value holds one of the values, `NotIn` where it holds none. */
 const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => {
   const hit = valueOf(data, byKey, row, filter.field).some((id) => filter.values.includes(id));
   return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
 };
 
-type StudyRows = { rowId: string; exposedRowId: string; comparatorRowId: string };
+type StudyRows = Pick<AnalysisComparability["studies"][number], "paperId" | "rowId" | "exposedRowId" | "comparatorRowId">;
 
-/** Whether the selection keeps a study's rows. Without `counts` the study's row must be kept by the outcome, both arms and
- *  every filter; under `counts` its exposed row by the outcome, the exposure and every filter, and its comparator row by
- *  the outcome, the comparator and every filter. A row the run does not hold is not judged. */
-const studyKept = (data: RunData, byKey: Map<string, Row>, selection: AnalysisSelection, study: StudyRows) => {
+/** Whether the selection keeps the rows a study names, each looked up among its own paper's rows. */
+const studyKept = (data: RunData, selection: AnalysisSelection, study: StudyRows) => {
+  const byKey = new Map(data.rows.filter((row) => row.paperId === study.paperId).map((row) => [row.key, row]));
   const shared = [selection.outcome, ...selection.filters];
   const reads: [string, (AnalysisFilter | undefined)[]][] = selection.counts
     ? [
@@ -36,23 +34,22 @@ const studyKept = (data: RunData, byKey: Map<string, Row>, selection: AnalysisSe
     : [[study.rowId, [...shared, selection.exposure, selection.comparator]]];
   return reads.every(([key, filters]) => {
     const row = byKey.get(key);
-    return !row || filters.every((filter) => !filter || keeps(data, byKey, row, filter));
+    return row !== undefined && filters.every((filter) => !filter || keeps(data, byKey, row, filter));
   });
 };
 
-/** What a change of the selection's clauses and filters writes over `content`, which is what the write before it left: the
- *  change, and the spec's studies and exclusions without each study the new selection does not keep, judged by its rows in
- *  `data`. The note says how many studies went. */
+/** The patch of a change to the selection's clauses and filters: the change, and the studies, with their exclusions, that
+ *  the new selection does not keep. */
 export function selectionChange(content: SpecContent, data: RunData | undefined, change: Partial<AnalysisSelection>): { patch: SpecPatch; note?: string } {
-  const selection = applyPatch(content, { selection: change }).selection;
+  if (!content.selection) return { patch: {} };
+  const selection = applyPatch(content, { selection: change }).selection!;
   const studies = content.comparability?.studies ?? [];
-  if (!data || !selection) return { patch: { selection: change } };
-  const byKey = new Map(data.rows.map((row) => [row.key, row]));
-  const dropped = new Set(studies.filter((study) => !studyKept(data, byKey, selection, study)).map((study) => study.paperId));
+  if (!data) return { patch: { selection: change } };
+  const dropped = new Set(studies.filter((study) => !studyKept(data, selection, study)).map((study) => study.paperId));
   if (dropped.size === 0) return { patch: { selection: change } };
   const left = <T extends { paperId: string }>(items: T[] = []) => items.filter((item) => !dropped.has(item.paperId));
   return {
     patch: { selection: change, comparability: { studies: left(studies), exclusions: left(content.comparability?.exclusions) } },
-    note: `${counted(dropped.size, "study", "studies")} dropped: the new selection does not keep ${dropped.size === 1 ? "its rows" : "their rows"}.`,
+    note: `${counted(dropped.size, "study", "studies")} dropped by the new selection.`,
   };
 }
