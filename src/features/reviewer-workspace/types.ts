@@ -45,10 +45,6 @@ export interface RunLabels {
   field_labels: Record<string, string>;
   /** Field → stored ID → label. */
   id_labels: Record<string, Record<string, string>>;
-  /** effect_size_type → the measure's short name on a result ("OR"). */
-  measure_labels: Record<string, string>;
-  /** comparison_group_type → the genetic model shown on a result ("per allele"). */
-  frame_tags: Record<string, string>;
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
@@ -91,10 +87,6 @@ export interface Manifest {
 
 export interface Identity {
   document_id?: string;
-  site_region_raw?: string;
-  intervention_raw?: string;
-  outcome_raw?: string;
-  result_group_id?: string;
   [k: string]: unknown;
 }
 

@@ -1,12 +1,9 @@
 // A run's findings read through its own schema: a level per entity, a finding's identity from its entity's key,
 // and its fields in the schema's order. The output names no field's role, so nothing here guesses one.
 
-import type { Run } from "@metacensus/library-api";
 import type { Row, RowLevel, RunLabels } from "@/features/reviewer-workspace/types";
-import { FIELD_MAP_FIELDS, type TreeOrder } from "./fieldMap";
 import {
   allFieldNames,
-  buildPaperTree,
   displayText,
   fieldLabel,
   humanizeDataWorkspaceField,
@@ -16,16 +13,6 @@ import {
 
 /** How many of a row's own fields a line shows beside its identity; the rest are in the finding's detail. */
 export const LINE_FIELDS = 4;
-
-export type Reader = "fieldMap" | "schema";
-
-/** Decided once per paper, from the run's frame. */
-export function readerOf(run: Run, schemaVersion: string): Reader {
-  const held = new Set(
-    run.frames.find((frame) => frame.version === schemaVersion)?.entities.flatMap((entity) => entity.fields.map((field) => field.name))
-  );
-  return FIELD_MAP_FIELDS.every((field) => held.has(field)) ? "fieldMap" : "schema";
-}
 
 /** The rows' lineage; a finding without one is a single level of its own fields. */
 export const levelsOf = (row: Row): RowLevel[] =>
@@ -67,13 +54,39 @@ export const leafLevel = (row: Row) => levelsOf(row).at(-1)!;
 
 export const levelOfNode = (node: TreeNode) => node.rows[0] && levelsOf(node.rows[0])[node.depth - 1];
 
+/** A node's place in the tree, from the paper down. */
+export const scopeOf = (node: TreeNode) => node.path.map((step) => step.text).join(" › ");
+
+/** The node of `tree` whose key is `key`. */
+export function nodeAt(tree: TreeNode, key: string): TreeNode | undefined {
+  if (tree.key === key) return tree;
+  for (const child of tree.children) {
+    const found = nodeAt(child, key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The values a level's findings share: its own row's fields, and the fields of the rows beneath it
+ * that hold one value on every finding under it, in the schema's order.
+ */
+export function sharedFieldsOf(labels: RunLabels, node: TreeNode): ShownField[] {
+  const [first] = node.rows;
+  if (!first || node.depth === 0) return [];
+  const fields = levelsOf(first).slice(node.depth - 1).flatMap((level) => level.fields);
+  return fields
+    .filter((field) => isPopulated(first, field) && node.rows.every((row) => isPopulated(row, field) && displayText(row, field) === displayText(first, field)))
+    .map((field) => ({ field, text: valueText(labels, first, field) }));
+}
+
 export function levelLabel(labels: RunLabels, row: Row, level: RowLevel) {
   const text = identityOf(labels, row, level).map((entry) => entry.text).join(" · ");
   return text || humanizeDataWorkspaceField(level.entity);
 }
 
 /** A level per ancestor row, in the result's order, its findings beneath. */
-export function buildEntityTree(labels: RunLabels, rows: Row[]): TreeNode {
+export function buildFindingsTree(labels: RunLabels, rows: Row[]): TreeNode {
   type Draft = { node: TreeNode; children: Map<string, Draft> };
   const draft = (key: string, depth: number, row: Row | null, path: TreeNode["path"]): Draft => {
     const level = row && levelsOf(row)[depth - 1];
@@ -85,16 +98,11 @@ export function buildEntityTree(labels: RunLabels, rows: Row[]): TreeNode {
         key,
         depth,
         field: identity[0]?.field ?? null,
-        tier: null,
         valueText: text,
         populated: identity.length > 0,
         rows: [],
         path: row ? [...path, { field: identity[0]?.field ?? "", text }] : path,
-        lifted: [],
-        liftedOverflow: [],
-        split: null,
         children: [],
-        projection: null,
         findings: [],
       },
     };
@@ -113,11 +121,8 @@ export function buildEntityTree(labels: RunLabels, rows: Row[]): TreeNode {
       next.node.rows.push(row);
       at = next;
     });
-    at.node.findings!.push(row);
+    at.node.findings.push(row);
   }
   const seal = ({ node, children }: Draft): TreeNode => ({ ...node, children: [...children.values()].map(seal) });
   return seal(root);
 }
-
-export const buildFindingsTree = (labels: RunLabels, rows: Row[], order: TreeOrder, reader: Reader): TreeNode =>
-  reader === "fieldMap" ? buildPaperTree(labels, rows, order) : buildEntityTree(labels, rows);
