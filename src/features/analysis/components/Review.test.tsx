@@ -22,7 +22,7 @@ const { api, navigate, seen } = vi.hoisted(() => ({
       setGrade: vi.fn(),
     },
   },
-  navigate: vi.fn(),
+  navigate: vi.fn(() => Promise.resolve()),
   // A server render runs no handler: the elements' props are kept to call.
   seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
 }));
@@ -373,6 +373,17 @@ describe("the walk's pages", () => {
       search: { criterion: ordered[2]!.criterion.criterionId },
       replace: true,
     });
+  });
+
+  it("replaces the entry on Next criterion, and adds one on Next paper", () => {
+    render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
+    click("Next");
+    expect(navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ search: { criterion: "crit:own" }, replace: true }),
+    );
+    render(served(), held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));
+    click("Next paper");
+    expect(navigate).toHaveBeenLastCalledWith(expect.not.objectContaining({ replace: true }));
   });
 
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {

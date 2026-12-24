@@ -260,8 +260,6 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
   const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const { source, noSource } = usePaperSource(heading.data?.publicationId, heading.isPending);
-  // Answering keeps the criterion under way until Next or the menu moves, without touching the address.
-  const [pinned, setPinned] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
   if (walk.gate !== null) return walk.gate;
@@ -271,17 +269,22 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
     );
   const criteria = paperCriteria(walk.methodology);
   const named = criteria.findIndex((asked) => asked.criterion.criterionId === criterion);
-  const current = named !== -1 ? named : (pinned ?? firstOpen(criteria, choices, paperId));
+  const current = named !== -1 ? named : firstOpen(criteria, choices, paperId);
   // Moving between criteria replaces the entry; moving between papers adds one.
-  const setIndex = (to: number) => {
+  const setIndex = (to: number, keepFocus = false) => {
     const id = criteria[to]?.criterion.criterionId;
-    if (id)
-      void navigate({
-        to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
-        params: { topicId, questionId, paperId },
-        search: { criterion: id },
-        replace: true,
-      });
+    if (!id) return;
+    const held = keepFocus && document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    void navigate({
+      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
+      params: { topicId, questionId, paperId },
+      search: { criterion: id },
+      replace: true,
+    }).then(() => {
+      // The address change redraws the form; the control the member is on keeps focus.
+      if (held && !held.isConnected)
+        document.querySelector<HTMLInputElement>(`input[name="${held.name}"][value="${held.value}"]`)?.focus();
+    });
   };
 
   return (
@@ -296,11 +299,11 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       submitted={submitted}
       saving={saving}
       onChoose={(criterionId, change, save) => {
-        // Resume at the first open criterion, then move only on Next or a menu choice.
-        setPinned(current);
+        // The address holds the criterion under way, so answering it does not move on, and a reload returns to it.
+        if (named === -1) setIndex(current, true);
         setChoice(paperId, criterionId, change, save);
       }}
-      onJump={setIndex}
+      onJump={(to) => setIndex(to)}
       onStep={(step) => {
         if (step.to === "criterion") return setIndex(step.index);
         if (step.to === "paper")
