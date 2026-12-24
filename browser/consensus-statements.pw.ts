@@ -238,10 +238,14 @@ for (const touch of [false, true]) {
 
     test("pressing Cast vote leaves a settled citation as it was", async ({ page, baseURL }) => {
       const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+      await dialog.getByRole("radio", { name: /^For\b/ }).check();
       await selectWords(quoted, 10, 18);
       await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
       await tap(page, dialog.getByRole("button", { name: "Cast vote" }));
+      // Past the selection's settle timer, so a delayed re-capture shows.
+      await page.waitForTimeout(400);
       await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+      await expect(dialog.getByText(`Citing “${statement.slice(10, 18)}”`)).toBeVisible();
     });
 
     test("Clear citation clears a settled citation", async ({ page, baseURL }) => {
