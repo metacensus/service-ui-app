@@ -139,6 +139,14 @@ test("By status marks the question last opened, and switching back restores the 
   const back = page.getByRole("region", { name: "Unclaimed" }).getByRole("link", { name: "Is measure 2 stated?" });
   await expect(back).toHaveAttribute("aria-current", "location");
   await expect(back).toBeInViewport();
+  await expect(back).toBeFocused();
+  // The page returns to the question at once, as Back restores a page, so nothing moves under the next click.
+  const scrolled = await page.evaluate(async () => {
+    const before = window.scrollY;
+    await new Promise(requestAnimationFrame);
+    return window.scrollY - before;
+  });
+  expect(scrolled).toBe(0);
   await page.getByRole("radio", { name: "By category" }).check({ force: true });
   expect(place(page).get("q")).toBe("measure");
   expect(place(page).get("page")).toBe("2");
