@@ -270,11 +270,13 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
   const criteria = paperCriteria(walk.methodology);
   const named = criteria.findIndex((asked) => asked.criterion.criterionId === criterion);
   const current = named !== -1 ? named : firstOpen(criteria, choices, paperId);
-  // Moving between criteria replaces the entry; moving between papers adds one.
   const setIndex = (to: number, keepFocus = false) => {
     const id = criteria[to]?.criterion.criterionId;
     if (!id) return;
-    const held = keepFocus && document.activeElement instanceof HTMLInputElement ? document.activeElement : null;
+    const held =
+      keepFocus && document.activeElement instanceof HTMLInputElement && document.activeElement.type === "radio"
+        ? document.activeElement
+        : null;
     void navigate({
       to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
       params: { topicId, questionId, paperId },
@@ -282,8 +284,10 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       replace: true,
     }).then(() => {
       // The address change redraws the form; the control the member is on keeps focus.
-      if (held && !held.isConnected)
-        document.querySelector<HTMLInputElement>(`input[name="${held.name}"][value="${held.value}"]`)?.focus();
+      if (held && !held.isConnected && (!document.activeElement || document.activeElement === document.body))
+        document
+          .querySelector<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(held.name)}"][value="${CSS.escape(held.value)}"]`)
+          ?.focus();
     });
   };
 
@@ -305,6 +309,7 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       }}
       onJump={(to) => setIndex(to)}
       onStep={(step) => {
+        // Moving between criteria replaces the entry; moving between papers adds one.
         if (step.to === "criterion") return setIndex(step.index);
         if (step.to === "paper")
           return void navigate({
