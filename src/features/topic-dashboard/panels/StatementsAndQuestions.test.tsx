@@ -92,6 +92,8 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     expect(html).toMatch(new RegExp(`${field.category} · 3 papers · Held by .*Person a.*, .*Person b.* · 1 of 2 holders submitted`));
     expect(html).toContain("0 papers · Unclaimed");
     expect(html).toContain("All 2 evidence questions");
+    expect(html).toContain('href="/topics/t1/topic-analysis?state=unclaimed"');
+    expect(html).toContain("1 unclaimed");
     expect(html.indexOf("A guideline")).toBeLessThan(html.indexOf(field.statement));
   });
 
@@ -102,6 +104,12 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     expect(html).toContain("No evidence questions yet. The topic can hold papers without one.");
     expect(html).toContain("Open Analysis");
     expect(html).not.toContain("All 0");
+  });
+
+  it("shows no unclaimed link when every question is held", () => {
+    const html = render(field, { questions: questions.filter((question) => question.holders.length > 0) });
+    expect(html).toContain("All 1 evidence question");
+    expect(html).not.toContain("state=unclaimed");
   });
 
   it("reads as loading before its reads arrive", () => {
