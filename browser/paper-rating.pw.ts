@@ -32,6 +32,7 @@ test("a rating saves in place and Next advances the criterion", async ({ page })
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(low).toBeChecked();
   await expect(low).toBeFocused();
+  await expect(page).toHaveURL(/criterion=/);
   await expect(page.getByRole("button", { name: "Criterion 1 of 3" })).toBeVisible();
   await page.getByLabel("Its reason (optional)").fill("Clear selection rules.");
   await page.getByRole("button", { name: "Next", exact: true }).click();
