@@ -1,4 +1,4 @@
-import { decodeBase64 } from "@metacensus/library-api";
+import { ApiError, decodeBase64, encodeBase64 } from "@metacensus/library-api";
 import { candidateKeys, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { queryOptions } from "@tanstack/react-query";
 
@@ -54,12 +54,31 @@ export const loginChallengeQuery = queryOptions({
 });
 
 /**
+ * Tells the browser's password manager, where it has WebAuthn's Signal API,
+ * that no account holds the passkey `rawId` names, so it stops offering it.
+ * The signal is best-effort: its own refusal is dropped.
+ */
+async function signalUnknown(rawId: ArrayBuffer): Promise<void> {
+  if (typeof PublicKeyCredential === "undefined" || !("signalUnknownCredential" in PublicKeyCredential)) return;
+  try {
+    await PublicKeyCredential.signalUnknownCredential({
+      rpId: location.hostname,
+      credentialId: encodeBase64(new Uint8Array(rawId), true),
+    });
+  } catch {
+    // The passkey stays offered, as on a browser without the Signal API.
+  }
+}
+
+/**
  * Logs in over `challenge` with whichever passkey the browser offers, this
  * device's or a phone's over its QR code, and stores the key that signed the
  * login as the session's: of the keys the assertion's signature recovers, the
  * one `/self` says the account signed up with, or one `ListKeys` lists. The prompt opens before
- * anything awaits. A login that stores no key, by a key the account does not hold
- * or because a read after it failed, is logged out at once.
+ * anything awaits. A login the API refuses as `unknown_key`, by a passkey no
+ * account holds, signals the browser to forget it. A login that stores no key,
+ * by a key the account does not hold or because a read after it failed, is
+ * logged out at once.
  */
 export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
   const credential = await passkeyCeremony(() =>
@@ -67,7 +86,13 @@ export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Prom
   );
   const assertion = assertionOf(credential.response as AuthenticatorAssertionResponse);
   const candidates = await candidateKeys(assertion);
-  await apiClient.login({ assertion });
+  try {
+    await apiClient.login({ assertion });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401 && error.failure?.code === "unknown_key")) throw error;
+    void signalUnknown(credential.rawId);
+    throw new PasskeyError("unknownKey", { cause: error });
+  }
 
   try {
     const account = await accountKeyId();

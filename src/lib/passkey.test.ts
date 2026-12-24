@@ -84,13 +84,14 @@ describe("registerPasskey", () => {
     await registered;
   });
 
-  it("returns only the credential id and the public key that keyId hashes, and stores nothing", async () => {
+  it("returns only the credential id, the public key that keyId hashes and the user handle it was created under, and stores nothing", async () => {
     const { publicKey, encoded, spki } = await generatedKey();
     create.mockResolvedValue(credential(spki));
 
     const passkey = await registerPasskey(user);
 
-    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded });
+    const userHandle = create.mock.calls[0][0]?.publicKey?.user.id;
+    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded, userHandle });
     expect(await keyId(await decodePublicKey(passkey.publicKey))).toBe(
       await keyId(publicKey)
     );

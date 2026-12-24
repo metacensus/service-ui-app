@@ -2,7 +2,7 @@ import { ApiError } from "@metacensus/library-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { type Passkey, PasskeyError, registerPasskey } from "@/lib/passkey";
+import { type CreatedPasskey, PasskeyError, registerPasskey } from "@/lib/passkey";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { gateKeys, keysQuery } from "@/lib/keys";
@@ -15,7 +15,7 @@ vi.mock("@/lib/passkey", async (importOriginal) => ({
 vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(), signWith: vi.fn() }));
 
 const self = { id: "user:1", name: "Ada", email: "ada@example.com", country: "GB" };
-const created: Passkey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", otherDevice: true };
+const created: CreatedPasskey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", otherDevice: true, userHandle: new Uint8Array([4]) };
 const possession = { keyId: "new-key", time: "2026-01-01T00:00:00Z" };
 const sign = vi.fn();
 
