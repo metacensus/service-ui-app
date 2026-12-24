@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AnalysisSandbox_Kind, type AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
+import { UnlessWithheld } from "@/features/analysis";
 import { Chat } from "../chat/Chat";
 import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
@@ -32,7 +33,13 @@ export type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
 
 /** The Workbench: the chat with the agent on the left, open until the member
  *  folds it, and the member's canvas on the right. */
-const Workbench = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
+const Workbench = (props: WorkbenchProps) => (
+  <UnlessWithheld topicId={props.topicId}>
+    <WorkbenchSurface {...props} />
+  </UnlessWithheld>
+);
+
+const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
   const navigate = useNavigate();
   const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   // The agent's session opens in the spec's sandbox, so a spec naming none takes the one in view before each send.

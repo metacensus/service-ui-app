@@ -237,6 +237,18 @@ describe("RunResults", () => {
       expect(markup).not.toContain("Hidden until");
     });
 
+    it("waits on the questions, then shows an error with retry and no values when they fail to read", () => {
+      held.read = () => ({ data: ready(), error: null, isPending: false, refetch: vi.fn() });
+      useQuery.mockReturnValue({ data: undefined, error: null, isPending: true, refetch: vi.fn() });
+      let markup = view();
+      expect(markup).toContain("Loading the run");
+      expect(markup).not.toContain(result.rows[0].entity);
+      useQuery.mockReturnValue({ data: undefined, error: new Error("x"), isPending: false, refetch: vi.fn() });
+      markup = view();
+      expect(markup).toContain("Try again");
+      expect(markup).not.toContain(result.rows[0].entity);
+    });
+
     it("shows the paper to a member who holds nothing", () => {
       const markup = read([question("q1", [paperId], [hold("u2")])]);
       expect(markup).toContain(result.rows[0].entity);
