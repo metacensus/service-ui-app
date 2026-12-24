@@ -28,9 +28,6 @@ export async function latestFinished(
   return null;
 }
 
-/** A run amends its schema forward, so its latest frame resolves every result's fields. */
-export const frameEntities = (run: Run): RunFrame_Entity[] => run.frames.at(-1)?.entities ?? [];
-
 const NUMERIC = new Set(["number", "integer", "quantity"]);
 
 export const numericFields = (entities: readonly RunFrame_Entity[], entity: string) =>

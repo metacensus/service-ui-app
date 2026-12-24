@@ -1,9 +1,9 @@
 import { Field, ForestPlot, Label, Select } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useQueryState } from "@/lib/nuqs-compat";
+import { runEntities } from "@/features/extraction";
 import {
   effects,
-  frameEntities,
   numericFields,
   type Agreement,
   type EffectFields,
@@ -55,7 +55,7 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
   const [lower, setLower] = useQueryState("lower");
   const [upper, setUpper] = useQueryState("upper");
   const [scale, setScale] = useQueryState("scale", { defaultValue: "log" });
-  const entities = frameEntities(run);
+  const entities = runEntities(run);
   const fieldsOf = numericFields(entities, entity);
   const held = (field: string) => (fieldsOf.includes(field) ? field : "");
   const fields: EffectFields = {
