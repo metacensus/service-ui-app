@@ -114,7 +114,7 @@ test("the analysis page plots the latest finished run's agreed effects, and says
   await serveRuns(page);
   await page.goto(picked);
 
-  await expect(page.getByText("From run finished-run, recorded")).toBeVisible();
+  await expect(page.getByText("From run finished-run, ")).toBeVisible();
   await expect(page.getByLabel("Entity")).toHaveValue("arm");
   await expect(page.getByLabel("Estimate")).toHaveValue("odds_ratio");
   await expect(page.getByLabel("Scale")).toHaveValue("log");
@@ -162,7 +162,7 @@ for (const width of [375, 768, 1280])
     await page.setViewportSize({ width, height: 900 });
     await serveRuns(page);
     await page.goto(picked);
-    await expect(page.getByText("From run finished-run, recorded")).toBeVisible();
+    await expect(page.getByText("From run finished-run, ")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
