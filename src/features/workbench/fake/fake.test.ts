@@ -79,11 +79,21 @@ describe("the Analysis fake", () => {
     expect((await api.listAnalyses({ topicId: TOPIC })).map((a) => a.id)).toContain(started.id);
   });
 
+  it("drops no row as having no effect where its fixture names no effect fields", async () => {
+    const fixture = studiesFixture();
+    const fake = createFake({ fixture: { ...fixture, effects: undefined } });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: SPEC });
+    const dropped = previewOf(spec, fake.state().results).inclusion?.dropped ?? [];
+    expect(dropped.map((d) => d.reason)).not.toContain(AnalysisDrop_Reason.NoEffect);
+    expect((previewOf(spec, fake.state().results, fixture.effects).inclusion?.dropped ?? []).map((d) => d.reason)).toContain(AnalysisDrop_Reason.NoEffect);
+  });
+
   it("previews a written revision from its own content", async () => {
     const fake = createFake({ fixture: studiesFixture() });
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
     const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: SPEC });
-    expect(previewOf(spec, fake.state().runs, fake.state().results)).toEqual(spec.preview);
+    expect(previewOf(spec, fake.state().results, studiesFixture().effects)).toEqual(spec.preview);
     const left = { paperId: "p5", why: "", acts: [] };
     const written = await api.updateAnalysisSpec({
       ...spec,

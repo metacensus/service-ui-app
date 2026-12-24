@@ -6,6 +6,7 @@ import {
   Value_Kind,
   type AnalysisComparability,
   type AnalysisComparability_Exclusion,
+  type AnalysisCounts,
   type AnalysisDrop,
   type AnalysisInclusion,
   type Provenance,
@@ -15,16 +16,20 @@ import {
   type Run,
   type Value,
 } from "@metacensus/library-api";
-import { intervalLabel, RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { changeOf, type Proposed } from "../shell/section";
 import type { Fit } from "../your-data/model";
 
 export type StudyState = "used" | "left out" | "not used";
 
-/** One candidate row of a study's paper: the one standing for the study, or one not used and why. */
+/** The arm a counts study's row stands for. */
+export type Arm = "exposure" | "comparator";
+
+/** One candidate row of a study's paper: the row or arm rows standing for the study, or one not used and why. */
 export type Candidate = {
   rowId: string;
   used: boolean;
+  /** Set on the exposed and comparator rows of a study under counts. */
+  arm?: Arm;
   reason?: AnalysisDrop_Reason;
   row?: ResultRow;
 };
@@ -39,7 +44,7 @@ export type StudyRow = {
   /** The one line of why, from the study's or the exclusion's own. */
   why: string;
   candidates: Candidate[];
-  /** The study is in the spec, and the analysis refuses it: a rule computed its count. `reason` says which. */
+  /** The study is in the spec, and the analysis refuses it: the run derived its count. `reason` says which. */
   refused?: boolean;
   /** What the question's clauses and filters say of the rows it names; undefined where it is left out or its rows are not read. */
   fit?: Fit;
@@ -132,10 +137,18 @@ export function studyRows(
     const rows = results.get(paperId)?.rows ?? [];
     const own = dropped.filter((drop) => drop.paperId === paperId);
     const rowAt = (rowId: string) => rows.find((row) => row.key === rowId);
+    const standing: Candidate[] = !study
+      ? []
+      : study.rowId
+        ? [{ rowId: study.rowId, used: !exclusion, row: rowAt(study.rowId) }]
+        : [
+            ...(study.exposedRowId ? [{ rowId: study.exposedRowId, used: !exclusion, arm: "exposure" as const, row: rowAt(study.exposedRowId) }] : []),
+            ...(study.comparatorRowId ? [{ rowId: study.comparatorRowId, used: !exclusion, arm: "comparator" as const, row: rowAt(study.comparatorRowId) }] : []),
+          ];
     const candidates: Candidate[] = [
-      ...(study ? [{ rowId: study.rowId, used: !exclusion, row: rowAt(study.rowId) }] : []),
+      ...standing,
       ...own
-        .filter((drop) => drop.rowId !== study?.rowId)
+        .filter((drop) => !standing.some((candidate) => candidate.rowId === drop.rowId))
         .map((drop) => ({ rowId: drop.rowId, used: false, reason: drop.reason, row: rowAt(drop.rowId) })),
     ];
     const proposedText = proposedState(proposed, paperId);
@@ -229,10 +242,18 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
+/** Whether the run calculated or inferred a field's values rather than the paper reporting them: its frame marks it read or computed, or sets `computed`. The one place the Workbench decides this. */
+export const isDerived = (field: { mode: string; computed?: unknown }): boolean => field.mode === "computed" || field.mode === "read" || field.computed !== undefined;
+
+const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
+  run?.frames
+    .find((f) => f.version === schemaVersion)
+    ?.entities.flatMap((entity) => entity.fields)
+    .find((f) => f.name === name);
+
 /** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
 export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
-  const frame = run?.frames.find((f) => f.version === schemaVersion);
-  const found = frame?.entities.flatMap((entity) => entity.fields).find((f) => f.name === field);
+  const found = fieldIn(run, field, schemaVersion);
   if (!found) return "";
   if (found.computed || found.mode === "computed") return "Derived by a rule";
   if (found.mode === "read") return "Read from the paper's words";
@@ -241,25 +262,15 @@ export function obtained(run: Run | undefined, field: string, schemaVersion: str
   return "";
 }
 
-/** Whether a row's estimate is as the paper reports it or derived from other values. */
-export function reportedOrDerived(run: Run | undefined, row: ResultRow | undefined, schemaVersion: string | undefined): "Reported" | "Derived" | undefined {
-  if (!cellOf(row, [RESULT_FIELDS.estimate])) return undefined;
-  return obtained(run, RESULT_FIELDS.estimate, schemaVersion) === "Derived by a rule" ? "Derived" : "Reported";
+/** A study's arm rows under counts, each the row read, or undefined where it is not read or the study names none. */
+export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({
+  exposure: row.candidates.find((c) => c.arm === "exposure")?.row,
+  comparator: row.candidates.find((c) => c.arm === "comparator")?.row,
+});
+
+/** "12 of 80": an arm row's events of total, from the cells `counts` names; a dash where either cell is not read. */
+export function countText(row: ResultRow | undefined, counts: AnalysisCounts): string {
+  const events = printedCell(cellOf(row, [counts.events]));
+  const total = printedCell(cellOf(row, [counts.total]));
+  return events && total ? `${events} of ${total}` : "—";
 }
-
-const idOf = (cell: ResultCell | undefined) => cell?.values[0]?.term?.id || cell?.values[0]?.text || "";
-
-/** "1.8 (95% CI 1.1–2.9)": the estimate and its interval, as printed, labelled for the measure; a dash where a row holds no estimate. */
-export function estimateText(row: ResultRow | undefined): string {
-  const estimate = printedCell(cellOf(row, [RESULT_FIELDS.estimate]));
-  if (!estimate) return "—";
-  const lower = printedCell(cellOf(row, [RESULT_FIELDS.ciLower]));
-  const upper = printedCell(cellOf(row, [RESULT_FIELDS.ciUpper]));
-  const label = intervalLabel(idOf(cellOf(row, [RESULT_FIELDS.measureType])));
-  return lower && upper ? `${estimate} (${label} ${lower}–${upper})` : estimate;
-}
-
-export const nText = (row: ResultRow | undefined) => printedCell(cellOf(row, [RESULT_FIELDS.total])) || "—";
-
-/** The row standing for the study, which the table's numbers are read from. */
-export const standing = (row: StudyRow): ResultRow | undefined => row.candidates.find((c) => c.used)?.row ?? row.candidates[0]?.row;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SPEC, computedCountsFixture } from "../your-data/computedFixtures";
+import { SPEC, derivedCountsFixture } from "../your-data/derivedFixtures";
 import { heldOf } from "./model";
 
-const counted = computedCountsFixture({ mode: "stated" }).specs.find((spec) => spec.id === SPEC)!;
+const counted = derivedCountsFixture({ mode: "stated" }).specs.find((spec) => spec.id === SPEC)!;
 const comparability = counted.comparability!;
 const overlap = (droppedPaperId: string) => ({ keptPaperId: "p3", droppedPaperId, why: "", acts: [] });
 
