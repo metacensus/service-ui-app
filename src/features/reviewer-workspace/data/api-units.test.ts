@@ -95,11 +95,11 @@ describe("reviewIndexFromSets", () => {
   const index = reviewIndexFromSets("R", SETS, RESULTS);
   const p1 = index.papers.find((p) => p.paper_id === "P1")!;
 
-  it("makes every item a task, selected or not, under its engine kind and with no certainty, so none is confident", () => {
-    expect(p1.task_list.map((t) => [t.id, t.kind, t.certainty])).toEqual([
-      [reviewTaskId("P1", "v"), "value", undefined],
-      [reviewTaskId("P1", "a"), "atom", undefined],
-      [reviewTaskId("P1", "rule"), "rule", undefined],
+  it("makes every item a task, selected or not, under its engine kind", () => {
+    expect(p1.task_list.map((t) => [t.id, t.kind])).toEqual([
+      [reviewTaskId("P1", "v"), "value"],
+      [reviewTaskId("P1", "a"), "atom"],
+      [reviewTaskId("P1", "rule"), "rule"],
     ]);
   });
 

@@ -1,6 +1,5 @@
 // Small review-index and review-tasks fixtures for the landing and decision
-// tests. Three papers: P1 has every kind and both levels, P2 one ambiguous and
-// one clean task, P3 only a clean task (no ambiguous task).
+// tests. Three papers: P1 has every kind, P2 two derived tasks, P3 one verbatim task.
 
 import type {
   ReviewIndex,
@@ -19,7 +18,6 @@ export const TOPIC = "topc:fixture";
 function task(
   paper: string,
   kind: ReviewIndexTask["kind"],
-  certainty: ReviewIndexTask["certainty"],
   n: number,
   question_count: number,
   members: [number, number][]
@@ -29,24 +27,23 @@ function task(
     id: reviewTaskId(paper, item_key),
     item_key,
     kind,
-    certainty,
-    title: `${paper} ${kind} ${certainty} ${n}`,
+    title: `${paper} ${kind} ${n}`,
     source_line: "Table 1 · page 3",
     question_count,
     members,
   };
 }
 
-export const T1 = task("P1", "inferred", "ambiguous", 1, 2, [[0, 0], [1, 0], [2, 1]]);
-export const T2 = task("P1", "inferred", "clean", 2, 1, [[0, 1]]);
-export const T3 = task("P1", "derived", "ambiguous", 3, 1, [[3, 2]]);
-export const T4 = task("P1", "verbatim", "clean", 4, 1, [[4, 0]]);
-export const U1 = task("P2", "derived", "ambiguous", 1, 1, [[0, 0]]);
-export const U2 = task("P2", "derived", "clean", 2, 2, [[1, 0], [2, 0]]);
-export const V1 = task("P3", "verbatim", "clean", 1, 1, [[0, 0]]);
+export const T1 = task("P1", "inferred", 1, 2, [[0, 0], [1, 0], [2, 1]]);
+export const T2 = task("P1", "inferred", 2, 1, [[0, 1]]);
+export const T3 = task("P1", "derived", 3, 1, [[3, 2]]);
+export const T4 = task("P1", "verbatim", 4, 1, [[4, 0]]);
+export const U1 = task("P2", "derived", 1, 1, [[0, 0]]);
+export const U2 = task("P2", "derived", 2, 2, [[1, 0], [2, 0]]);
+export const V1 = task("P3", "verbatim", 1, 1, [[0, 0]]);
 
 /** Display order across papers. */
-export const DISPLAY_ORDER = [T1, T2, T3, U1, U2, T4, V1].map((t) => t.id);
+export const DISPLAY_ORDER = [T1, T2, U2, T3, U1, T4, V1].map((t) => t.id);
 
 export function fixtureIndex(): ReviewIndex {
   const p1 = [T1, T2, T3, T4];
@@ -80,7 +77,6 @@ export function fixtureP1Tasks(): ReviewTasksDocument {
   ): ReviewTaskDetail => ({
     id: t.id,
     kind: t.kind,
-    certainty: t.certainty,
     title: t.title,
     source_line: t.source_line,
     headers: [[0, 1]],

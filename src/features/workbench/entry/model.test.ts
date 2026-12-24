@@ -51,9 +51,15 @@ describe("data sets and sandboxes", () => {
 describe("a data set from a run", () => {
   const summaries = (id: string) => results.filter((r) => r.runId === id).map((r) => ({ ...r, rows: r.rows.length }));
 
-  it("counts the papers the run extracted, the fields of its latest schema version and the rows of its results", () => {
+  it("counts the papers the run extracted, the fields of every schema it adopted and the rows of its results", () => {
     expect(dataSetOf(runs[0]!, summaries("run-1"))).toEqual({ runId: "run-1", name: "PLUGS2 run 1", papers: 4, fields: 3, rows: 9 });
     expect(dataSetOf(runs[1]!, summaries("run-2"))).toEqual({ runId: "run-2", name: "PLUGS2 run 2", papers: 1, fields: 1, rows: 1 });
+  });
+
+  it("counts a field set in an earlier schema version", () => {
+    const frame = (sha256: string, ...names: string[]) => ({ version: sha256, sha256, entities: [{ name: "arm", parent: "", key: [], fields: names.map((name) => ({ name })) }] });
+    const earlier = { ...runs[0]!, frames: [frame("a", "label", "n"), frame("b", "n", "events")] } as unknown as typeof runs[0];
+    expect(dataSetOf(earlier!).fields).toBe(3);
   });
 
   it("leaves out the rows until the results are read, and the fields of a run with no schema version", () => {

@@ -10,6 +10,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
+import { runEntities } from "@/features/extraction";
 import { agreement, effects, latestFinished, numberOf, numericFields, settled } from "./findings";
 
 const run = (id: string, recorded: string) => ({ id, recorded }) as Run;
@@ -154,5 +155,13 @@ describe("effects", () => {
       effects(papers, { ...fields, lower: "or", upper: "or" }, agreement([], []), keys).rows.map((r) => r.label);
     expect(labels(["arm"])).toEqual(["Alpha, low dose", "Alpha, high dose"]);
     expect(labels([])).toEqual(["Alpha, row 1", "Alpha, row 2"]);
+  });
+});
+
+describe("a run's numeric fields", () => {
+  it("resolve a field only an earlier frame holds", () => {
+    const frame = (sha256: string, field: string) => ({ version: sha256, sha256, entities: [{ name: "arm", parent: "", key: [], fields: [{ name: field, type: "number" }] }] });
+    const found = { frames: [frame("a", "or"), frame("b", "ci")] } as unknown as Run;
+    expect(numericFields(runEntities(found), "arm")).toEqual(["or", "ci"]);
   });
 });
