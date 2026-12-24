@@ -13,7 +13,7 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { printed } from "../studies/model";
+import { isDerived, printed } from "../studies/model";
 import { countFieldsOf, defaultCounts } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -101,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: field.mode === "computed" || field.mode === "read" || field.computed !== undefined,
+        derived: isDerived(field),
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),

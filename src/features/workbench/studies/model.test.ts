@@ -68,6 +68,11 @@ describe("the study rows", () => {
     };
     expect(reportedOrDerived(computed, standing(row("p2")), "s001")).toBe("Derived");
     expect(reportedOrDerived(computed, standing(row("p2")), "other")).toBe("Reported");
+    const read = structuredClone(computed);
+    for (const f of read.frames) for (const e of f.entities) for (const field of e.fields) field.mode = "read";
+    expect(reportedOrDerived(read, standing(row("p2")), "s001")).toBe("Derived");
+    for (const f of read.frames) for (const e of f.entities) for (const field of e.fields) field.mode = "stated";
+    expect(reportedOrDerived(read, standing(row("p2")), "s001")).toBe("Reported");
   });
 
   it("labels a Bayesian interval as an HPD interval", () => {
