@@ -73,7 +73,7 @@ const Canvas = ({
       aria-label="Canvas"
       data-wb-canvas=""
       data-previewing={proposed ? "" : undefined}
-      className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6"
+      className="flex min-w-0 flex-1 flex-col gap-8 px-4 py-6 md:overflow-y-auto md:px-8"
     >
       <h1 className="text-2xl font-semibold">{view?.content.question || "New exploration"}</h1>
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}
@@ -83,7 +83,7 @@ const Canvas = ({
           {folded ? (
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
-            <div className="grid grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
               <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
               <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
             </div>
