@@ -349,21 +349,90 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {
+test("hundreds of wordings show their top entries with +n more, and a search keeps its survivors behind it", async ({ page }) => {
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await expect(heading("wording")).toHaveText("Printed · 300 wordings");
   await expect(wordings.locator("[data-node]")).toHaveCount(12);
   await expect(wordings.locator("[data-more]")).toHaveText("+288 more wordings");
-  // The fields and values are few: no search and no more.
-  await expect(graph(page).getByLabel("Search fields")).toHaveCount(0);
+  // Every column holds a search, whatever it holds.
+  for (const unit of ["wordings", "fields", "values"]) await expect(graph(page).getByLabel(`Search ${unit}`)).toBeVisible();
   await expect(graph(page).locator('[data-column="value"] [data-more]')).toHaveCount(0);
 
   await graph(page).getByLabel("Search wordings").fill("wording 29");
   // "wording 29" and "wording 290" to "wording 299".
   await expect(wordings.locator("[data-node]")).toHaveCount(11);
   await expect(wordings.locator("[data-more]")).toHaveCount(0);
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed · 11 of 300 wordings");
   await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
   expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // What survives past the twelfth waits behind "+n more", and opens whole.
+  await graph(page).getByLabel("Search wordings").fill("wording 1");
+  await expect(heading("wording")).toHaveText("Printed · 111 of 300 wordings");
+  await expect(wordings.locator("[data-more]")).toHaveText("+99 more wordings");
+  await wordings.locator("[data-more]").click();
+  await expect(wordings.locator("[data-box]")).toHaveCount(111);
+});
+
+test("every head stands one height and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
+  for (const served of [results, many]) {
+    await open(page, served);
+    const tops = await graph(page).evaluate((root) => {
+      const rect = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10);
+      const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
+      // The order control sits inside its head, above the bodies.
+      const inside = [...root.querySelectorAll("[data-head]")].map((head) => [...head.querySelectorAll("button")].at(-1)!.getBoundingClientRect().bottom <= head.getBoundingClientRect().bottom + 0.5);
+      return { heads: rect("[data-head]"), bodies: top("[data-column]"), inside };
+    });
+    expect(tops.inside).toEqual([true, true, true]);
+    expect(new Set(tops.heads).size).toBe(1);
+    expect(new Set(tops.bodies).size).toBe(1);
+  }
+});
+
+test("a search keeps the other columns to what connects to a match, and two searches to what connects to both", async ({ page }) => {
+  await open(page);
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await graph(page).getByLabel("Search wordings").fill("grade 3");
+  await expect(heading("wording")).toHaveText("Printed · 1 of 4 wordings");
+  await expect(heading("field")).toHaveText("Field · 2 of 4 fields");
+  await expect(heading("value")).toHaveText("Value · 2 of 3 values");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "f:label_alt", "v:labels:a", "v:labels:b", "w:grade 3"]);
+  const links = () => graph(page).locator("[data-link]").evaluateAll((els) => els.map((el) => el.getAttribute("data-link")).sort());
+  expect(await links()).toEqual(["f:label>v:labels:a", "f:label_alt>v:labels:b", "w:grade 3>f:label", "w:grade 3>f:label_alt"]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await graph(page).getByLabel("Search values").fill("Alpha");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "v:labels:a", "w:grade 3"]);
+  expect(await links()).toEqual(["f:label>v:labels:a", "w:grade 3>f:label"]);
+});
+
+test("each column orders by rows, fewest first, and Printed and Value follow the Field column in Field order", async ({ page }) => {
+  await open(page);
+  const order = (kind: string) => graph(page).locator(`[data-column="${kind}"] [data-node]`).evaluateAll((els) => els.map((el) => el.getAttribute("data-node")));
+  const menu = (kind: string) => graph(page).locator(`[data-head="${kind}"]`).getByRole("button", { name: /^Order/ });
+  await expect(menu("field")).toHaveText(/Most rows/);
+  expect(await order("field")).toEqual(["f:label", "f:label_alt", "f:size"]);
+
+  await menu("field").click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Field order" })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await page.getByRole("menuitemcheckbox", { name: "Fewest rows" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("field")).toHaveText(/Fewest rows/);
+  expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
+
+  await menu("wording").click();
+  await page.getByRole("menuitemcheckbox", { name: "Field order" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("wording")).toHaveText(/Field order/);
+  expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
+});
+
+test("the head's kind icon is named on hover", async ({ page }) => {
+  await open(page);
+  await graph(page).locator('[data-head="value"]').getByRole("img", { name: "value" }).hover();
+  await expect(page.locator(".mc-tooltip")).toHaveText("value");
 });

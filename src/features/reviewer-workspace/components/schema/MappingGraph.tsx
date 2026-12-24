@@ -1,11 +1,16 @@
 import { useId, useMemo, useState } from "react";
-import { SearchInput } from "@metacensus/library-ui";
+import { Menu, SearchInput } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import {
-  COLUMN_SHOWN,
+  emptyViews,
+  GRAPH_KINDS,
+  isMore,
+  itemsOf,
   layoutOf,
+  lineId,
   traceOf,
+  type ColumnOrder,
   type ColumnView,
   type GraphKind,
   type GraphNode,
@@ -24,7 +29,8 @@ const COLUMNS: Record<GraphKind, { head: string; unit: [string, string] }> = {
   field: { head: "Field", unit: ["field", "fields"] },
   value: { head: "Value", unit: ["value", "values"] },
 };
-const KIND_ORDER: GraphKind[] = ["wording", "field", "value"];
+/** What each order is called. */
+const ORDERS: Record<ColumnOrder, string> = { most: "Most rows", fewest: "Fewest rows", fields: "Field order" };
 /** The gaps, each between a column and the next, with what it says its lines are. */
 const GAPS = [
   { from: "wording", label: "Each field read from the wordings it names" },
@@ -129,9 +135,10 @@ type Props = {
 
 /**
  * An entity's printed wordings, the fields that read them and the values those
- * read, in three columns joined by curved lines. A column shows its first
- * `COLUMN_SHOWN` items by row count, with a search over it once it holds more;
- * "+n more" opens the rest and the foot the items with no rows. Each gap is
+ * read, in three columns joined by curved lines. Each head holds the kind's icon,
+ * the name and the count, a search and an ordering; a column shows its first
+ * `COLUMN_SHOWN` items in that order; "+n more" opens the rest and the foot the
+ * items with no rows. Each gap is
  * `GUTTER` wide and holds an SVG at that size, a line running from the edge of
  * one column to the edge of the next, and a slot is `ROW` tall in its column and
  * in the line: a box and a line meet at every width. A box and a line never move:
@@ -139,26 +146,23 @@ type Props = {
  * second colour on top.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
-  const [views, setViews] = useState<Record<GraphKind, ColumnView>>({
-    wording: { query: "", open: false, empty: false },
-    field: { query: "", open: false, empty: false },
-    value: { query: "", open: false, empty: false },
-  });
+  const [views, setViews] = useState(emptyViews);
   const change = (kind: GraphKind, over: Partial<ColumnView>) => setViews((now) => ({ ...now, [kind]: { ...now[kind], ...over } }));
-  const all: Record<GraphKind, GraphNode[]> = { wording: graph.wordings, field: graph.fields, value: graph.values };
-  const { slots, lines } = useMemo(() => layoutOf(graph, views), [graph, views]);
+  const all = useMemo(() => itemsOf(graph), [graph]);
+  const searching = GRAPH_KINDS.some((kind) => views[kind].query.trim() !== "");
+  const { slots, lines, kept } = useMemo(() => layoutOf(graph, views), [graph, views]);
   const selection = useMemo(() => (selected === null ? undefined : traceOf(graph, selected)), [graph, selected]);
   // Pointing at an item of the selection adds nothing.
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
-  const height = Math.max(ROW, ...KIND_ORDER.map((kind) => slots[kind].length * ROW));
-  const named = useMemo(() => new Map([...graph.wordings, ...graph.fields, ...graph.values].map((node) => [node.key, node.name])), [graph]);
+  const height = Math.max(ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
+  const named = useMemo(() => new Map(GRAPH_KINDS.flatMap((kind) => all[kind]).map((node) => [node.key, node.name])), [all]);
   const nameOf = (key: string) => named.get(key) ?? key;
   const titleOf = (line: PlacedLine) => {
     const [from, to] = line.ends;
     const more = (end: PlacedLine["from"]) => `${line.hidden} more ${COLUMNS[end.kind].unit[line.hidden === 1 ? 0 : 1]}`;
-    const heldFrom = from.startsWith("more:");
-    const heldTo = to.startsWith("more:");
+    const heldFrom = isMore(from);
+    const heldTo = isMore(to);
     if (heldFrom && heldTo) return `${line.links.length} readings between more ${COLUMNS[line.from.kind].unit[1]} and more ${COLUMNS[line.to.kind].unit[1]}`;
     if (heldFrom) return `${nameOf(to)} read from ${more(line.from)}`;
     if (heldTo) return `${more(line.to)} read from ${nameOf(from)}`;
@@ -171,21 +175,43 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
 
   return (
     <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
-      {KIND_ORDER.flatMap((kind, i) => {
+      {GRAPH_KINDS.flatMap((kind, i) => {
         const spec = COLUMNS[kind];
+        const total = all[kind].length;
+        const unit = spec.unit[total === 1 ? 0 : 1];
+        const orders: ColumnOrder[] = kind === "field" ? ["most", "fewest"] : ["most", "fewest", "fields"];
         const head = (
           <div className="flex flex-col" data-head={kind} key={kind}>
-            <h3 className="flex h-8 items-center gap-1 text-sm font-medium">
-              {spec.head}{" "}
-              <span className="font-normal text-muted-foreground">
-                · {all[kind].length} {spec.unit[all[kind].length === 1 ? 0 : 1]}
-              </span>
-            </h3>
-            {all[kind].length > COLUMN_SHOWN && (
-              <div className="flex h-12 items-center">
-                <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
-              </div>
-            )}
+            <div className="flex h-8 items-center gap-1.5">
+              <KindTip of={kind} />
+              <h3 className="m-0 min-w-0 truncate text-sm font-medium">
+                {spec.head}{" "}
+                <span className="font-normal text-muted-foreground">
+                  · {searching ? `${kept[kind]} of ${total}` : total} {unit}
+                </span>
+              </h3>
+            </div>
+            <div className="flex h-12 items-center">
+              <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
+            </div>
+            <div className="flex h-11 items-center justify-end">
+              <Menu
+                align="end"
+                items={orders.map((id) => ({ id, label: ORDERS[id] }))}
+                selected={[views[kind].order]}
+                trigger={
+                  <>
+                    <span className="sr-only">Order {spec.unit[1]}: </span>
+                    {ORDERS[views[kind].order]}
+                  </>
+                }
+                variant="text"
+                onSelectionChange={(ids) => {
+                  const next = ids.find((id) => id !== views[kind].order);
+                  if (next) change(kind, { order: next });
+                }}
+              />
+            </div>
           </div>
         );
         const caption = i < GAPS.length && (
@@ -195,7 +221,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         );
         return [head, caption];
       })}
-      {KIND_ORDER.flatMap((kind, i) => {
+      {GRAPH_KINDS.flatMap((kind, i) => {
         const body = (
           <div className="relative" data-column={kind} key={kind} style={{ height }}>
             {slots[kind].map((slot, at) => (
@@ -239,17 +265,17 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
               <path
                 className={cn("fill-none stroke-mc-line-accent", selection && !onPath(line) && "opacity-15")}
                 d={curve(line)}
-                data-link={line.id}
+                data-link={lineId(line)}
                 data-rows={line.rows}
                 data-state={!selection ? "normal" : onPath(line) ? "path" : "dim"}
-                key={line.id}
+                key={lineId(line)}
                 strokeWidth={1.5}
               >
                 <title>{titleOf(line)}</title>
               </path>
             ))}
             {mine.filter(traced).map((line) => (
-              <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={line.id} key={line.id} strokeWidth={2.5} />
+              <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={lineId(line)} key={lineId(line)} strokeWidth={2.5} />
             ))}
           </svg>,
         ];
