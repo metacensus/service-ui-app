@@ -33,7 +33,10 @@ test.describe("a session with no key of the account's", () => {
   test("leaves the bottom of the page to the page: no key button sits there", async ({ page }) => {
     await page.goto("/topics");
     await expect(trigger(page, "Test User: no key on this device")).toBeVisible();
+    await expect(page.locator("[data-key-strip]")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(No key on this device|Key set up|Signing with another device)$/ })).toHaveCount(0);
+    const reserve = await page.evaluate(() => getComputedStyle(document.body).paddingBottom);
+    expect(reserve).toBe("0px");
   });
 });
 

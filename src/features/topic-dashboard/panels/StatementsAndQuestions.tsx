@@ -102,11 +102,13 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
   const routerLink = useRouterLink();
   const statementsPage = routerLink(pagesOf(topicId).statements);
   const analysisPage = routerLink(pagesOf(topicId).analysis);
+  const unclaimedPage = routerLink(pagesOf(topicId).unclaimed);
 
   const statementReads = [props, votes, members];
 
   const statements = props.data && votes.data && members.members ? statementRows(props.data, votes.data, members.members) : null;
   const evidence = questions.data ? questionRows(questions.data) : null;
+  const unclaimed = evidence ? evidence.filter((row) => row.holders.length === 0).length : 0;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -150,9 +152,16 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
         actions={
           evidence &&
           evidence.length > 0 && (
-            <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
-              All {counted(evidence.length, "evidence question", "evidence questions")}
-            </Button>
+            <>
+              {unclaimed > 0 && (
+                <Button variant="secondary" href={unclaimedPage.href} {...unclaimedPage.linkProps}>
+                  {unclaimed} unclaimed
+                </Button>
+              )}
+              <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
+                All {counted(evidence.length, "evidence question", "evidence questions")}
+              </Button>
+            </>
           )
         }
       >

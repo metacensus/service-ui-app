@@ -19,6 +19,13 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import { useSearchParams } from "@/lib/next-navigation-compat";
 
+/** The search with the table's params gone and the mode on the table; everything else is kept. */
+export const withoutTableState = (prev: Record<string, unknown>): Record<string, unknown> => {
+  const next: Record<string, unknown> = { ...prev, mode: "table" };
+  for (const key of TABLE_STATE_PARAMS) delete next[key];
+  return next;
+};
+
 /** Merged Data destination: one Chat/Table toggle over the two existing workspaces. */
 const DataModeShell = ({
   topicId,
@@ -48,10 +55,11 @@ const DataModeShell = ({
     setSeedPending(false);
     // Replace the table params away: the seeded workspace now owns the state
     // (and keeps mirroring it below), so the URL stays shareable without
-    // re-applying a stale snapshot on the next remount.
+    // re-applying a stale snapshot on the next remount. Every other param
+    // (the run, for one) stays.
     void navigate({
       to: ".",
-      search: { mode: "table" },
+      search: withoutTableState,
       replace: true,
       // Search-param-only update: keep the reader's scroll position.
       resetScroll: false,
