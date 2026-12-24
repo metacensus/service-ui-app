@@ -53,8 +53,8 @@ export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).dat
 export type KeyAttention = "second-key" | "no-device-key";
 
 /**
- * Whether the member's keys need attention, and which way. A session with no key of the account's is told first,
- * since it cannot sign at all. Nothing is claimed while the reads load or when the list cannot be read.
+ * The `KeyAttention` the member's keys call for, `"no-device-key"` first for a session with no key of the account's,
+ * since it cannot sign at all, then `"second-key"`; `undefined` while the reads load or when the list cannot be read.
  */
 export function useKeyAttention(): KeyAttention | undefined {
   const { data: canSign } = useQuery(canSignQuery, queryClient);
