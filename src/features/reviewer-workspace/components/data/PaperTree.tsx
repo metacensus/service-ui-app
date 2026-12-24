@@ -7,6 +7,7 @@ import type { Result } from "@metacensus/library-api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingState, SplitView } from "@metacensus/library-ui";
+import useNarrow from "@/hooks/useNarrow";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
 import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
 import { useTopicPapers } from "@/features/papers";
@@ -48,7 +49,6 @@ import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/Cle
 import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
-import useNarrow from "./drilldown/useNarrow";
 
 export type PaperTreeState = Pick<TableState, "paper" | "q" | "field" | "status" | "sel">;
 

@@ -98,20 +98,6 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           </div>
         )}
       </section>
-      <section aria-labelledby="analysis-all">
-        <h2 id="analysis-all" className="text-lg font-bold">
-          All questions
-        </h2>
-        <Loaded
-          pending={questions.isPending}
-          failed={questions.isError}
-          onRetry={retry}
-          loading="Loading the questions"
-          error={readError(questions.error, "The evidence questions could not be loaded.")}
-        >
-          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
-        </Loaded>
-      </section>
       <section aria-labelledby="analysis-queue">
         <h2 id="analysis-queue" className="text-lg font-bold">
           My queue
@@ -124,6 +110,20 @@ const Analysis = ({ topicId }: { topicId: string }) => {
           error={readError(questions.error, "Your queue could not be loaded.")}
         >
           <MyQueue topicId={topicId} questions={questions.data ?? []} userId={self.data?.id} />
+        </Loaded>
+      </section>
+      <section aria-labelledby="analysis-all">
+        <h2 id="analysis-all" className="text-lg font-bold">
+          All questions
+        </h2>
+        <Loaded
+          pending={questions.isPending}
+          failed={questions.isError}
+          onRetry={retry}
+          loading="Loading the questions"
+          error={readError(questions.error, "The evidence questions could not be loaded.")}
+        >
+          <AllQuestions topicId={topicId} questions={questions.data ?? []} people={people} userId={self.data?.id} />
         </Loaded>
       </section>
       <section aria-labelledby="analysis-guidelines">
