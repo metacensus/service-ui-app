@@ -15,24 +15,18 @@ export const keysQuery = queryOptions({
   queryFn: () => apiClient.listKeys({}),
 });
 
-/** The redirect to the step, carrying `href`, which the step returns to. */
-const toStep = (href: string) => redirect({ to: routes.app.secondKey, search: { [RETURN_PARAM]: href } });
+/** The redirect to the Keys section, carrying `href` to return to. */
+const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
 
-/**
- * The authenticated layout's gate: an account with no listed key reaches only
- * the second-key step, and one with a key leaves it. The list is read once and
- * cached, and read again after enrolment. A read that fails sends the account
- * to the step too, which shows the error with a retry.
- */
+/** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */
 export async function gateKeys(pathname: string, href: string = pathname): Promise<void> {
-  const onStep = pathname === routes.app.secondKey;
+  const onAccount = pathname === routes.app.account;
   let holdsSecond: boolean;
   try {
     holdsSecond = (await queryClient.ensureQueryData(keysQuery)).length > 0;
   } catch {
-    if (onStep) return;
-    throw toStep(href);
+    if (onAccount) return;
+    throw toKeys(href);
   }
-  if (!holdsSecond && !onStep) throw toStep(href);
-  if (holdsSecond && onStep) throw redirect({ to: routes.app.dashboard });
+  if (!holdsSecond && !onAccount) throw toKeys(href);
 }

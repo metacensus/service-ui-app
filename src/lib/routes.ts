@@ -5,7 +5,7 @@ export const routes = {
   // Pages the router gates on.
   app: {
     dashboard: "/dashboard",
-    secondKey: "/second-key",
+    account: "/account",
     device: "/device",
     approveDevice: "/device/approve",
   },

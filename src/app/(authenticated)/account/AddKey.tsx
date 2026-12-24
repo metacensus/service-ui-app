@@ -1,19 +1,17 @@
 import { ApiError, encodeBase64 } from "@metacensus/library-api";
 import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
-import { badgesOf } from "@/components/shared/SignedWrite";
+import { badgesOf, sessionKeyQuery } from "@/components/shared/SignedWrite";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
-import { getPasskey, type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
+import { type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
-import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { routes } from "@/lib/routes";
-import { keysQuery } from "@/lib/secondKey";
+import { keysQuery } from "@/lib/keys";
 
 /** The prompt in flight, and so the device it asks. */
 export type Stage = "create" | "possession" | "confirm";
@@ -38,7 +36,7 @@ const asking = (stage: Stage, held: boolean): string =>
  * was lost, or refused for a key already enrolled, passes when `ListKeys` then
  * lists a key.
  */
-export async function enrolSecondKey(
+export async function enrolKey(
   pending: { current?: Passkey },
   self: { id: string; name: string; email: string },
   at: (stage: Stage) => void
@@ -61,58 +59,48 @@ export async function enrolSecondKey(
   await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
 }
 
-/** The signatures `enrolSecondKey` asks for, on every try: the new key's possession, then `CreateKey` from this session's key. Creating the passkey signs nothing. */
+/** What `enrolKey` signs. */
 export const ENROL_SIGNATURES = 2;
 
 /** What a failed prompt or write says, naming the device it was asking. */
-export function secondKeyNotice(error: unknown, stage: Stage, held = false): string {
+export function enrolNotice(error: unknown, stage: Stage, held = false): string {
   if (error instanceof PasskeyError) return `${passkeyReasons[error.reason]} Asked: ${device(stage, held)}.`;
   if (error instanceof ApiError) return "Your account couldn't add that key. Try again.";
   return "We couldn't add that key. Try again.";
 }
 
-export default function SecondKey() {
-  const router = useRouter();
-  const returnTo = returnPath(useSearch({ strict: false })[RETURN_PARAM]);
+/**
+ * The Keys section's way to add a key, in the two ways. `unread` is a key list
+ * that could not be read, which `onRetry` reads again.
+ */
+export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => void }) {
   const { data: self } = useSelf();
-  const keys = useQuery(keysQuery, queryClient);
-  const { data: stored } = useQuery({ queryKey: ["second-key", "stored"], queryFn: getPasskey }, queryClient);
+  const { data: stored } = useQuery(sessionKeyQuery, queryClient);
   const held = stored?.otherDevice === true;
   const pending = useRef<Passkey>(undefined);
   const [stage, setStage] = useState<Stage>();
   const [failed, setFailed] = useState<string>();
   const [phone, setPhone] = useState(false);
 
-  // A list that comes back holding a key, from a retry, sends the account on.
-  useEffect(() => {
-    if (keys.data?.length) router.history.push(returnTo);
-  }, [keys.data, router]);
-
   const add = async () => {
     if (!self || stage) return;
     setFailed(undefined);
     let at: Stage = "create";
     try {
-      await enrolSecondKey(pending, self, (next) => setStage((at = next)));
+      await enrolKey(pending, self, (next) => setStage((at = next)));
     } catch (error) {
-      setFailed(secondKeyNotice(error, at, held));
+      setFailed(enrolNotice(error, at, held));
       return;
     } finally {
       setStage(undefined);
     }
-    router.history.push(returnTo);
   };
 
-  const unread = keys.isError;
   const address = `${typeof window === "undefined" ? "" : window.location.origin}${routes.app.device}`;
   return (
-    <main className="mx-auto w-full max-w-lg">
-      <h1 className="text-4xl font-medium sm:text-5xl">Add a second key.</h1>
-      <p className="mt-8">
-        {held
-          ? "Your account's key is on another device. If that device is lost, so is the account."
-          : "Your account holds one key, on this device. If this device is lost, so is the account."}{" "}
-        Add a second key on {held ? "a different device" : "another device"}, in one of two ways.
+    <div className="mt-6">
+      <p>
+        Add a key on {held ? "a different device" : "another device"}, in one of two ways.
       </p>
       <p className="mt-4">
         <strong>Use your phone</strong>: open a link on it and enter the code it shows.
@@ -124,7 +112,7 @@ export default function SecondKey() {
       </p>
       <div className="mt-6 flex flex-wrap gap-3">
         {unread ? (
-          <Button onClick={() => void keys.refetch()}>Check again</Button>
+          <Button onClick={onRetry}>Check again</Button>
         ) : (
           <Button onClick={add} disabled={!self || !!stage} aria-busy={!!stage} badges={badgesOf(ENROL_SIGNATURES)}>
             {stage ? "Adding…" : failed ? "Try again" : "Add a key on another device"}
@@ -134,10 +122,8 @@ export default function SecondKey() {
           Use your phone
         </Button>
       </div>
-      <StatusLine state={stage ? "busy" : failed || unread ? "failed" : "idle"}>
-        {stage
-          ? asking(stage, held)
-          : (failed ?? (unread ? "We couldn't check which keys your account holds." : undefined))}
+      <StatusLine state={stage ? "busy" : failed ? "failed" : "idle"}>
+        {stage ? asking(stage, held) : failed}
       </StatusLine>
       {phone && (
         <section id="use-your-phone" className="mt-8" aria-label="Use your phone">
@@ -153,6 +139,6 @@ export default function SecondKey() {
           </div>
         </section>
       )}
-    </main>
+    </div>
   );
 }
