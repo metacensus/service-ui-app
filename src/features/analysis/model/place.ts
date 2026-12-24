@@ -2,7 +2,8 @@ import type { DataTableSort } from "@metacensus/library-ui";
 import { QUESTION_STATES, type QuestionState } from "./evidenceQuestion";
 import type { QuestionTableState } from "./questionTable";
 
-export type AnalysisView = "category" | "status" | "person";
+export const VIEWS = ["category", "status", "person"] as const;
+export type AnalysisView = (typeof VIEWS)[number];
 
 /** Where the page stands, held in the address: the view, the question table (less its page size), the question last opened and the paper bands open. */
 export type AnalysisPlace = Omit<QuestionTableState, "pageSize"> & {
@@ -13,15 +14,13 @@ export type AnalysisPlace = Omit<QuestionTableState, "pageSize"> & {
 
 export const INITIAL_PLACE: AnalysisPlace = { view: "category", q: "", category: [], state: [], page: 0, open: [], at: "", found: [] };
 
-export const PLACE_KEYS = ["view", "q", "state", "category", "sort", "page", "open", "at", "found"] as const;
+const PLACE_KEYS = ["view", "q", "state", "category", "sort", "page", "open", "at", "found"] as const;
 /** Effects' keys, which Effects reads and writes itself. */
-export const EFFECT_KEYS = ["entity", "estimate", "lower", "upper", "scale"] as const;
+const EFFECT_KEYS = ["entity", "estimate", "lower", "upper", "scale"] as const;
 
 type TextKey = Exclude<(typeof PLACE_KEYS)[number], "page"> | (typeof EFFECT_KEYS)[number];
 /** The address as the router holds it: text, and a 1-based `page`. */
 export type AnalysisSearch = Partial<Record<TextKey, string>> & { page?: number };
-
-const VIEWS: readonly AnalysisView[] = ["category", "status", "person"];
 
 /** One escape serves every list: a name may hold a comma or a percent sign. */
 export const encodeList = (items: readonly string[]): string =>

@@ -22,8 +22,6 @@ const questions = Array.from({ length: 30 }, (_, i) => ({
 async function serve(page: Page) {
   // The question's own page reads more of the topic; this spec leaves it empty.
   await page.route(`**${api}/topic/t1/**`, (route) => route.fulfill(json({ items: [] })));
-  for (const path of ["paper", "prop*", "run", "member", "vote"])
-    await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json(methodology)));
   await page.route(`**${api}/topic/t1/question`, (route) => route.fulfill(json({ items: questions })));
 }
@@ -41,7 +39,7 @@ test("?state=unclaimed shows the unclaimed questions of every category", async (
   await expect(page.getByRole("checkbox", { name: /Unclaimed/ })).toBeChecked();
 });
 
-test("a reload restores the table and its changes leave no history entry or scroll", async ({ page }) => {
+test("a reload restores the table, and its changes add no history entry", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-analysis");
   await expect(table(page)).toBeVisible();
@@ -62,6 +60,7 @@ test("a reload restores the table and its changes leave no history entry or scro
   await expect(page.getByRole("searchbox", { name: "Filter questions" })).toHaveValue("measure");
   await expect(page.getByText("Rows 1–10 of 10")).toBeVisible();
 
+  // Every change replaced its entry, so Back leaves the page.
   await page.goBack();
   expect(page.url()).not.toContain("/topic-analysis");
 });
@@ -70,6 +69,7 @@ test("a sort keeps the scroll", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-analysis");
   await expect(table(page).getByRole("link", { name: "Is measure 25 stated?" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight > 150 + innerHeight)).toBe(true);
   // Clicked from the page itself, since a Playwright click scrolls its target into view.
   await table(page).getByRole("columnheader", { name: "References" }).evaluate((header: HTMLElement) => {
     window.scrollTo({ top: 150, behavior: "instant" });
@@ -77,6 +77,32 @@ test("a sort keeps the scroll", async ({ page }) => {
   });
   await expect(page).toHaveURL(/sort=papers%3Aasc/);
   expect(await page.evaluate(() => window.scrollY)).toBe(150);
+});
+
+test("a filter returns to page one", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-analysis?page=2");
+  await expect(table(page).getByRole("link", { name: "Is measure 30 stated?" })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Filter questions" }).fill("measure");
+  await expect(page).toHaveURL(/q=measure/);
+  expect(place(page).get("page")).toBeNull();
+});
+
+test("opening a question moves and focuses nothing before it opens", async ({ page }) => {
+  await page.addInitScript(() => {
+    const calls: string[] = [];
+    (window as unknown as { scrolled: string[] }).scrolled = calls;
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, ...args) {
+      calls.push(this.textContent ?? "");
+      return original.apply(this, args);
+    };
+  });
+  await serve(page);
+  await page.goto("/topics/t1/topic-analysis");
+  await table(page).getByRole("link", { name: "Is measure 2 stated?" }).click();
+  await expect(page).toHaveURL(/questions\/q2/);
+  expect(await page.evaluate(() => (window as unknown as { scrolled: string[] }).scrolled)).toEqual([]);
 });
 
 for (const width of [1280, 375])

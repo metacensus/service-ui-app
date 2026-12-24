@@ -26,7 +26,6 @@ type Props = {
   people: readonly Person[];
   userId: string | undefined;
   table: QuestionTableState;
-  /** A change to the table, which composes with another made in the same event. */
   onTableChange: (change: Partial<QuestionTableState>) => void;
   failed: ReadonlyMap<string, unknown> | undefined;
   onHeld: () => void;
@@ -40,7 +39,6 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
   const [chosen, setChosen] = useState<{ narrow: boolean; keys: string[] }>();
   const visibleColumns = chosen?.narrow === narrow ? chosen.keys : narrow ? NARROW : WIDE;
   const hues = categoryHues(questions);
-  const set = onTableChange;
   const { rows, page } = pageOf(shown, table);
 
   const columns: DataTableColumn<Question>[] = [
@@ -99,44 +97,44 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       {hiddenFacet && (
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
           <span>{`Category: ${table.category.join(", ")}`}</span>
-          <Button variant="secondary" onClick={() => set({ category: [], page: 0 })}>
+          <Button variant="secondary" onClick={() => onTableChange({ category: [], page: 0 })}>
             Clear category filter
           </Button>
         </p>
       )}
-    <DataTable
-      label="Questions"
-      className="max-md:[&_.mc-table_td]:px-1 max-md:[&_.mc-data-table-head]:px-1"
-      filterLabel="Filter questions"
-      rows={rows}
-      total={shown.length}
-      columns={columns}
-      rowKey={(q) => q.id}
-      filter={table.q}
-      onFilterChange={(q) => set({ q, page: 0 })}
-      facets={facets}
-      onFacetsChange={(next) =>
-        set({
-          category: next.category ?? [],
-          state: QUESTION_STATES.filter((k) => next.state?.includes(stateLabel[k])),
-          page: 0,
-        })
-      }
-      sort={table.sort}
-      onSortChange={(sort) => set({ sort, page: 0 })}
-      page={page}
-      onPageChange={(next) => set({ page: next })}
-      pageSize={table.pageSize}
-      onPageSizeChange={(pageSize) => set({ pageSize, page: 0 })}
-      visibleColumns={visibleColumns}
-      onVisibleColumnsChange={(keys) => setChosen({ narrow, keys })}
-      detail={(q) => (
-        <QuestionBand topicId={topicId} question={q} people={people} narrow={narrow} hue={hues.get(q.category)!} />
-      )}
-      detailLabel={(q) => `Papers and holders: ${q.text}`}
-      expanded={table.open}
-      onExpandedChange={(keys) => set({ open: keys.map(String) })}
-    />
+      <DataTable
+        label="Questions"
+        className="max-md:[&_.mc-table_td]:px-1 max-md:[&_.mc-data-table-head]:px-1"
+        filterLabel="Filter questions"
+        rows={rows}
+        total={shown.length}
+        columns={columns}
+        rowKey={(q) => q.id}
+        filter={table.q}
+        onFilterChange={(q) => onTableChange({ q, page: 0 })}
+        facets={facets}
+        onFacetsChange={(next) =>
+          onTableChange({
+            category: next.category ?? [],
+            state: QUESTION_STATES.filter((k) => next.state?.includes(stateLabel[k])),
+            page: 0,
+          })
+        }
+        sort={table.sort}
+        onSortChange={(sort) => onTableChange({ sort, page: 0 })}
+        page={page}
+        onPageChange={(next) => onTableChange({ page: next })}
+        pageSize={table.pageSize}
+        onPageSizeChange={(pageSize) => onTableChange({ pageSize, page: 0 })}
+        visibleColumns={visibleColumns}
+        onVisibleColumnsChange={(keys) => setChosen({ narrow, keys })}
+        detail={(q) => (
+          <QuestionBand topicId={topicId} question={q} people={people} narrow={narrow} hue={hues.get(q.category)!} />
+        )}
+        detailLabel={(q) => `Papers and holders: ${q.text}`}
+        expanded={table.open}
+        onExpandedChange={(keys) => onTableChange({ open: keys.map(String) })}
+      />
     </>
   );
 };

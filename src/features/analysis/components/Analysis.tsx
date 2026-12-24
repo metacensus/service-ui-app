@@ -8,7 +8,7 @@ import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/features/topic-dashboard";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { useOpenQuestion, useScrollToAt } from "../hooks/useOpenQuestion";
-import { usePlace } from "../hooks/usePlace";
+import { usePlace, type SetPlace } from "../hooks/usePlace";
 import type { AnalysisPlace } from "../model/place";
 import { isRefusal, refusal } from "../model/refusal";
 import AllQuestions from "./AllQuestions";
@@ -48,7 +48,7 @@ const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedPr
     children
   );
 
-type PageProps = { topicId: string; place: AnalysisPlace; onPlace: (patch: Partial<AnalysisPlace>) => Promise<void> };
+type PageProps = { topicId: string; place: AnalysisPlace; onPlace: SetPlace };
 
 const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
   const { data, isPending, isError, refetch } = useProps(topicId);
@@ -170,7 +170,6 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
   );
 };
 
-/** The page holds its view, filters and the question last opened in the address. */
 const Analysis = ({ topicId }: { topicId: string }) => {
   const [place, setPlace] = usePlace();
   const openQuestion = useOpenQuestion(topicId, place.at, setPlace);

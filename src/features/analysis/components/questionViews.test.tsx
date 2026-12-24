@@ -100,7 +100,7 @@ describe("state and colour", () => {
 
 const placeOf = (patch: Partial<AnalysisPlace> = {}): AnalysisPlace => ({ ...INITIAL_PLACE, ...patch });
 const all = (place: AnalysisPlace, userId: string | undefined = "u1", list: Question[] = questions) => (
-  <AllQuestions topicId="t1" questions={list} people={people} userId={userId} place={place} onPlace={() => {}} />
+  <AllQuestions topicId="t1" questions={list} people={people} userId={userId} place={place} onPlace={() => Promise.resolve()} />
 );
 
 const category = (userId: string | undefined, table: QuestionTableState = INITIAL_TABLE, failed = new Map<string, unknown>()) => (
