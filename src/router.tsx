@@ -386,6 +386,8 @@ const topicReviewDataRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/data",
   validateSearch: (search: Record<string, unknown>) => ({
+    // The rest of the address (the run) rides through untouched.
+    ...search,
     mode: parseDataMode(search.mode) ?? undefined,
     // Declared so TanStack Router preserves them through navigate/search.
     ...Object.fromEntries(
