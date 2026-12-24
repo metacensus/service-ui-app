@@ -104,6 +104,27 @@ describe("the studies list", () => {
     expect(references).not.toContain("p4-0/effect_size");
   });
 
+  it("counts a previewed proposal's rows and papers beside the saved content's, naming the papers it adds, in place of the pooled chip", () => {
+    const html = markup({ preview: { now: { rows: 139, papers: 12 }, was: { rows: 118, papers: 11 }, added: ["p1"], dropped: ["p2"] } });
+    expect(html).toContain("139 rows from 12 papers");
+    expect(html).toContain("was 118 rows from 11 papers");
+    expect(html).toContain(`Adds ${TITLES.p1}`);
+    expect(html).toContain(`Drops ${TITLES.p2}`);
+    expect(html).toMatch(/<p[^>]*data-proposed/);
+    expect(html).not.toContain("Can be pooled");
+    expect(html).toContain("Not confirmed");
+  });
+
+  it("says a previewed proposal changes nothing when it moves no row and no paper", () => {
+    const html = markup({ preview: { now: { rows: 118, papers: 11 }, was: { rows: 118, papers: 11 }, added: [], dropped: [] } });
+    expect(html).toContain("118 rows from 11 papers, unchanged");
+    expect(html).not.toContain("Adds");
+  });
+
+  it("holds the count line's loading words until the rows are read", () => {
+    expect(markup({ preview: { now: undefined, was: undefined, added: [], dropped: [] } })).toContain("Counting the rows these filters keep.");
+  });
+
   it("shows a previewed proposal's state on its study", () => {
     const rows = studyRows(spec.comparability, known, results, [
       { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed },
