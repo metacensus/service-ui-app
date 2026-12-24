@@ -11,14 +11,15 @@ import {
   filledText,
   groupsOf,
   isSparse,
-  keeps,
   keepsText,
   labelOf,
   leftOutByCounts,
-  panelReading,
+  panelSelection,
   plainOf,
+  readingOf,
   refusedOf,
   refusedText,
+  selectionKeeps,
   slotFilter,
   statsOf,
   takenBy,
@@ -27,6 +28,7 @@ import {
   topValues,
   unlistedText,
   usedBy,
+  valuesShown,
   type Field,
   type FieldStats,
   type RunData,
@@ -54,15 +56,16 @@ type PanelProps = {
   close: () => void;
 };
 
-/** What the working filter would keep, over the selection's other clauses and filters. The whole selection's total
- *  replaces this component's text. */
-const PanelTotal = ({ data, selection, slot, working, includeDerived, note }: Pick<PanelProps, "data" | "selection" | "slot" | "includeDerived"> & { working: AnalysisFilter | undefined; note?: string }) => {
-  const reading = panelReading(selection, slot, working);
-  const counts = keeps(data, reading, includeDerived, selection?.counts);
-  const computed = leftOutByCounts(data, reading, includeDerived, selection?.counts);
+/** What the selection keeps once the panel closes, through the count the Studies line reads: with nothing ticked, the
+ *  selection as it stands. */
+const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<PanelProps, "data" | "selection" | "slot"> & { opened: AnalysisFilter | undefined; working: AnalysisFilter | undefined; note?: string }) => {
+  const placed = panelSelection(selection, slot, opened, working);
+  const counts = selectionKeeps(data, placed);
+  const computed = leftOutByCounts(data, readingOf(placed), placed?.includeDerived ?? false, placed?.counts);
   return (
     <p role="status" className="text-sm">
       {keepsText(counts)}
+      <span className="text-xs"> · whole selection</span>
       {computed.length > 0 && ` · Left out: ${computedReason(computed)} ${computedChange}`}
       {note && ` · ${note}`}
     </p>
@@ -76,6 +79,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const [opened] = useState(() => slotFilter(selection, slot));
   const [working, setWorking] = useState<AnalysisFilter | undefined>(opened);
   const [query, setQuery] = useState("");
+  const [listed, setListed] = useState(false);
   const leaving = useRef({ working, onCommit });
   const removed = useRef(false);
   useEffect(() => {
@@ -99,9 +103,12 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const pickedStats = picked && stats.get(picked);
   const used = picked && usedBy(selection, slot, picked.name);
   const refused = working ? refusedOf(data, working) : [];
+  const { shown, hidden } = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle) : { shown: [], hidden: 0 };
+  const listing = listed && hidden > 0;
 
   const choose = (field: Field) => {
     if (working?.field === field.name) return;
+    setListed(false);
     setWorking(opened?.field === field.name ? opened : { field: field.name, operator: AnalysisFilter_Operator.In, values: [], acts: [] });
   };
   const tick = (id: string) => {
@@ -196,7 +203,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                       <td />
                     </tr>
                   ))}
-                  {pickedStats.values.map((value) => {
+                  {(listing ? pickedStats.values : shown).map((value) => {
                     const label = labelOf(data, picked, value.id);
                     const other = used !== undefined && used.values.includes(value.id) && !working.values.includes(value.id);
                     return (
@@ -216,6 +223,19 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   })}
                 </tbody>
               </table>
+              {hidden > 0 && (
+                <p className="flex flex-wrap items-center gap-1 text-sm">
+                  Values with no rows are {listing ? "shown" : "hidden"} ·
+                  <Button
+                    variant="text"
+                    aria-expanded={listing}
+                    aria-label={`${listing ? "Hide" : "Show"} ${hidden} ${hidden === 1 ? "value" : "values"} with no rows`}
+                    onClick={() => setListed(!listing)}
+                  >
+                    {listing ? "Hide" : "Show"} {hidden}
+                  </Button>
+                </p>
+              )}
               {pickedStats.unlisted.rows > 0 && <p className="text-sm">{unlistedText(pickedStats.unlisted)}</p>}
               {refused.map((value) => (
                 <p key={value.id} className="text-sm">
@@ -229,7 +249,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--mc-hairline) pt-3">
-        <PanelTotal data={data} selection={selection} slot={slot} working={working} includeDerived={includeDerived} note={note} />
+        <PanelTotal data={data} selection={selection} slot={slot} opened={opened} working={working} note={note} />
         <div className="flex items-center gap-3">
           <span className="text-xs">Applies when closed</span>
           {onRemove && (
