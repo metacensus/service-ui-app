@@ -54,8 +54,8 @@ describe("logInError", () => {
     expect(logInError(error)).toBe(text);
   });
 
-  it("says no account holds a passkey the API refuses", () => {
-    expect(logInError(new ApiError("POST", "/login", 401, "unauthenticated"))).toMatch(/No MetaCensus account holds/);
+  it("says the passkey did not sign in, claiming no cause, when the API refuses it", () => {
+    expect(logInError(new ApiError("POST", "/login", 401, "unauthenticated"))).toBe("That passkey didn't sign you in. Try again, or get started if you're new to MetaCensus.");
   });
 
   it("names the rate limit and when to try again on a 429", () => {

@@ -91,7 +91,7 @@ async function serve(page: Page, origin: string, { topic, subject, person }: (ty
   await respond("/user/u2", { id: "u2", recorded, content: { name: unbroken(person), email: "b@example.com", country: "US" } });
   await respond("/topic/t1/protocol", protocol);
   await respond("/topic/t1/paper", items(papers));
-  await respond("/topic/t1/run", items([{ id: "r1", recorded, userId: "u2", topicId: "t1", name: unbroken("run"), roles: [], papers: [], pins: [], frames: [] }]));
+  await respond("/topic/t1/run", items([{ id: "r1", recorded, userId: "u2", topicId: "t1", name: unbroken("run"), roles: [], papers: [], pins: [], frames: [], seal: {} }]));
   await respond("/topic/t1/question", items([
     { id: "eq1", topicId: "t1", text: long(`How is ${subject} measured?`), category: unbroken("group"), paperIds: ["p0", "p1"], methodologyId: "m1", holders: [{ userId: "u1", held: true, submitted: false }, { userId: "u2", held: true, submitted: true }] },
   ]));

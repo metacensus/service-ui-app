@@ -24,7 +24,7 @@ const rowOf = (paper: Paper, index: number) => ({
 /** Serves a run whose papers each read the one frame, the papers' cites made of their family and one year. */
 const serve = async (page: Page, papers: Paper[]) => {
   const run = {
-    id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+    id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
     papers: papers.map((paper) => ({ paperId: paper.id, publicationFileId: "f1", inputSha256: "" })),
     frames: [frame],
   };
@@ -61,20 +61,27 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   ]);
   await page.goto("/topics/t1/topic-review/schema");
 
-  const filter = page.getByTestId("papers-filter");
-  const group = filter.getByRole("group", { name: "Papers · 3 of 3 shown" });
-  await expect(group.getByRole("checkbox")).toHaveCount(3);
-  await expect(group.getByRole("checkbox", { name: "2023 Aaron" })).toBeChecked();
+  // The one frame is a line in the legend, with no choice to make.
+  await expect(page.getByTestId("schema-legend")).toContainText("Schema s001 · 11fa67f9");
+  await expect(page.getByTestId("schema-legend").getByRole("button")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Papers · 3 of 3 shown" }).click();
+  const filter = page.getByRole("dialog");
+  await expect(filter.getByRole("checkbox")).toHaveCount(3);
+  await expect(filter.getByRole("checkbox", { name: "2023 Aaron" })).toBeChecked();
   await expect(batchCard(page)).toContainText("6 rows");
   const strip = batchCard(page).locator("[data-strip]");
   await expect(strip).toHaveAccessibleName("3 fields, all filled; 1 key field, 2 text");
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
+  // A press outside closes the popover, so it closes before the table is pressed and opens again to untick.
+  await page.keyboard.press("Escape");
   await page.locator("button[data-table=batch]").click();
   await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 6 rows");
+  await page.getByRole("button", { name: /^Papers · / }).click();
 
   await filter.getByRole("checkbox", { name: "2023 Cole" }).uncheck();
-  await expect(filter.getByRole("group", { name: "Papers · 2 of 3 shown" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Papers · 2 of 3 shown" })).toBeVisible();
   await expect(batchCard(page)).toContainText("3 rows");
   await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 3 rows");
 

@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import TopicDashboard from "./TopicDashboard";
 
+vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).routerLinkStub());
 vi.mock("@/hooks/useGetUserId", async () => {
   const { loaded } = await import("./queryFixtures");
@@ -104,7 +105,7 @@ describe("TopicDashboard", () => {
   });
 
   it("shows every card", () => {
-    for (const title of ["Protocol", "Papers", "Consensus statements", "Latest run", "Members"])
+    for (const title of ["Protocol", "Papers", "Consensus statements", "Run", "Members"])
       expect(html).toContain(title);
     expect(html).toContain("Sophia Taylor");
   });

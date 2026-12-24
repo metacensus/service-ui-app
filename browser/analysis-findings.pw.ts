@@ -89,8 +89,8 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
 
 async function serveRuns(page: Page) {
   const runs = [
-    { id: "r1", recorded: "2026-12-02T09:30:00Z", name: "newest-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame] },
-    { id: "r2", recorded: "2026-12-01T09:30:00Z", name: "earlier-run", papers: [], frames: [frame] },
+    { id: "r1", recorded: "2026-12-02T09:30:00Z", name: "newest-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame], seal: {} },
+    { id: "r2", recorded: "2026-12-01T09:30:00Z", name: "earlier-run", papers: [], frames: [frame], seal: {} },
   ];
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
   for (const path of ["review-set*", "result*", "judgment*"])
@@ -190,8 +190,7 @@ test("an open band survives a reload, and its Data link carries the paper and th
   await expect(data).toHaveAttribute("href", /\/topic-review\/data\?mode=table&open=p1&paper=p1&run=r1$/);
 });
 
-// The library lets a nested grid's vertical keys reach the paper table; #691 enables this once the fix is pinned.
-test.fixme("arrow keys move within an entity table, not the paper table", async ({ page }) => {
+test("arrow keys move within an entity table, not the paper table", async ({ page }) => {
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis?found=p1");
   const jar = page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ });

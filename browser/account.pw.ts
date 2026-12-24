@@ -13,8 +13,8 @@ test("the account page holds the member's details, keys, signing state and log o
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(["You", "Keys", "Signing on this session", "Session"]);
   await expect(main.getByText("test@example.com")).toBeVisible();
   await expect(main.getByText("2 keys")).toBeVisible();
-  await expect(main.getByText("Signed up with")).toBeVisible();
-  await expect(main.getByText("3 Feb 2026")).toBeVisible();
+  await expect(main.getByText("Sign-up passkey")).toBeVisible();
+  await expect(main.getByText("Made 3 Feb 2026")).toBeVisible();
   await expect(main.getByRole("heading", { name: "Add another key" })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
