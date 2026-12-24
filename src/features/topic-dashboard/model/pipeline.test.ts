@@ -11,7 +11,7 @@ const proposal = (id: string, type: Prop_Type, paperId: string, day: number, rem
 const vote = (propId: string, userId: string, position: Vote_Position, day = 10) =>
   ({ recorded: at(day), content: { topicId: "t", propId, userId, position } }) as NonNullable<PipelineRecords["votes"]>[number];
 const run = (id: string, day: number, papers: [string, RunPaper_Outcome][]): Run =>
-  ({ id, name: `run ${id}`, recorded: at(day), papers: papers.map(([paperId, outcome]) => ({ paperId, outcome })) }) as unknown as Run;
+  ({ id, name: `run ${id}`, recorded: at(day), seal: {}, papers: papers.map(([paperId, outcome]) => ({ paperId, outcome })) }) as unknown as Run;
 const everyone = (...ids: string[]) => ids.map((id) => ({ id, joined: at(1) }));
 
 type Topic = { records: PipelineRecords; reader: string; total: number; screen: Record<string, number>; eligible: Record<string, number>; run: Record<string, number>; note: string; newest: [string, boolean][] };
@@ -155,6 +155,16 @@ describe("pipeline of a sparse topic", () => {
     const result = pipeline("t1", { ...empty, papers: [paper("x", 2)], runs: [unrecorded, dated] }, sinceOf(undefined, [], []));
     expect(result.rows.find((r) => r.key === "run")?.note).toBe("run dated");
     expect(counts(result.rows.find((r) => r.key === "run")!)).toEqual({ extracted: 1 });
+  });
+
+  it("reads the newest sealed run, else the run the URL names, and none when no run is sealed", () => {
+    const sealed = run("sealed", 3, [["x", RunPaper_Outcome.Extracted]]);
+    const writing = { ...run("writing", 6, [["x", RunPaper_Outcome.Failed]]), seal: undefined } as Run;
+    const note = (records: Partial<PipelineRecords>) =>
+      pipeline("t1", { ...empty, papers: [paper("x", 2)], ...records }, sinceOf(undefined, [], [])).rows.find((r) => r.key === "run")?.note;
+    expect(note({ runs: [sealed, writing] })).toBe("run sealed");
+    expect(note({ runs: [sealed, writing], runId: "writing" })).toBe("run writing");
+    expect(note({ runs: [writing] })).toBeUndefined();
   });
 
   it("reads a topic of only papers as unproposed", () => {

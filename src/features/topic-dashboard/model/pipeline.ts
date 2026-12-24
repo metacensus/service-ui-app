@@ -1,4 +1,5 @@
-import { latestRecorded, plural } from "@metacensus/library-ui";
+import { plural } from "@metacensus/library-ui";
+import { selectRun } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf } from "./pages";
@@ -12,6 +13,8 @@ export type PipelineRecords = {
   props?: readonly PropSigned[];
   votes?: readonly VoteSigned[];
   runs?: Run[];
+  /** The run the URL names; without one, the newest sealed run is read. */
+  runId?: string;
   members?: readonly Member[];
 };
 
@@ -83,8 +86,8 @@ const MAJORITY: Record<Majority, { state: string; tone: Segment["tone"] }> = {
 
 /**
  * Where the topic's papers stand: how many are in the topic, how screening and eligibility proposals stand, and what the
- * latest run read. Each proposal row splits its papers by the majority of those who were members when the proposal was
- * made, a tally and not a decision; the run row splits the latest run's papers by outcome.
+ * selected run read. Each proposal row splits its papers by the majority of those who were members when the proposal was
+ * made, a tally and not a decision; the run row splits the selected run's papers by outcome.
  */
 export function pipeline(topicId: string, records: PipelineRecords, since: Since | null): Pipeline {
   const pages = pagesOf(topicId);
@@ -118,7 +121,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     };
   };
 
-  const latest = records.runs && latestRecorded(records.runs);
+  const latest = records.runs && selectRun(records.runs, records.runId);
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
       (latest?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;

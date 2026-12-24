@@ -36,6 +36,7 @@ const run = (id: string, name: string, recorded: string) =>
     id,
     name,
     recorded,
+    seal: {},
     topicId: "t1",
     engine: { name: "any-engine", version: "9.1" },
     papers: [...Array(5).fill("Extracted"), ...Array(2).fill("Failed")].map((outcome, i) => ({ paperId: `p${i}`, outcome })),

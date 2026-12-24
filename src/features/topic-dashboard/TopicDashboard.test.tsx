@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import TopicDashboard from "./TopicDashboard";
 
+vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).routerLinkStub());
 vi.mock("@/hooks/useGetUserId", async () => {
   const { loaded } = await import("./queryFixtures");

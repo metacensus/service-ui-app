@@ -1,6 +1,5 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
-import { latestRecorded } from "@metacensus/library-ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, useSelectedRun } from "@/features/extraction";
+import { useQueries } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
 
@@ -8,11 +7,11 @@ import { retryFailed, type Read } from "./read";
 export type Part<T> = Read & { data: T | undefined };
 
 /**
- * The topic's latest run, and the parts shown of it: its papers' outcomes from the run itself, its result rows, and its
+ * The topic's selected run, and the parts shown of it: its papers' outcomes from the run itself, its result rows, and its
  * review progress. Each part waits on, and fails with, only its own reads and the run's.
  */
 export const useExtraction = (topicId: string) => {
-  const runs = useQuery({ ...runsQuery(topicId), select: latestRecorded });
+  const runs = useSelectedRun(topicId);
   const run = runs.data;
   const runId = run?.id ?? "";
   const enabled = runId !== "";
@@ -34,7 +33,7 @@ export const useExtraction = (topicId: string) => {
     };
   };
   return {
-    /** The latest run: undefined until read, null for a topic with none. */
+    /** The selected run: undefined until read, null for a topic with none. */
     run,
     /** The read of the runs, which every part waits on. */
     read: runs,

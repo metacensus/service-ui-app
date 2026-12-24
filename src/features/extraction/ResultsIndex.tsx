@@ -32,7 +32,7 @@ export function RunPicker({ topicId }: { topicId: string }) {
   const sort = useSortParam();
   const pathname = usePathname();
   const router = useRouter();
-  if (runs.length < 2 || !selected) return null;
+  if (runs.length < 2) return null;
   const { named, earlier } = pickerRuns(runs);
   const options = (list: Run[]) =>
     list.map((run) => (
@@ -43,7 +43,8 @@ export function RunPicker({ topicId }: { topicId: string }) {
   return (
     <Field>
       <Label htmlFor="extraction-run">Run</Label>
-      <Select id="extraction-run" value={selected.id} onChange={(event) => router.push(pathname + runSearch(event.target.value, sort))}>
+      <Select id="extraction-run" value={selected?.id ?? ""} onChange={(event) => router.push(pathname + runSearch(event.target.value, sort))}>
+        {!selected && <option value="" disabled>No sealed run</option>}
         {options(named)}
         {earlier.length > 0 && <optgroup label="Earlier loads">{options(earlier)}</optgroup>}
       </Select>

@@ -24,7 +24,7 @@ const rowOf = (paper: Paper, index: number) => ({
 /** Serves a run whose papers each read the one frame, the papers' cites made of their family and one year. */
 const serve = async (page: Page, papers: Paper[]) => {
   const run = {
-    id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+    id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
     papers: papers.map((paper) => ({ paperId: paper.id, publicationFileId: "f1", inputSha256: "" })),
     frames: [frame],
   };

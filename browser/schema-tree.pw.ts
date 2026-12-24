@@ -27,7 +27,7 @@ const site = { ...entity("site", ""), fields: Array.from({ length: 60 }, (_, i) 
 const frameOne = { version: "s001", sha256: "sha256:11fa67f990", entities: [batch] };
 const frameTwo = { version: "s002", sha256: "sha256:3f9a1c7e55", entities: [sample, trial, reading, batch, site] };
 const run = {
-  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2", "p3"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
   frames: [frameOne, frameTwo],
 };

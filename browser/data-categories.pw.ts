@@ -11,7 +11,7 @@ const term = (id: string) => ({ kind: "Term", term: { vocabulary: "dose.route", 
 const cell = (field: string, ...values: unknown[]) => ({ field, values, evidenceKeys: [] });
 
 const run = {
-  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: [],
   frames: [{ version: "v1", sha256: "", entities: [
     { name: "dose", parent: "", key: ["dose_id"], fields: [{ name: "dose_id", type: "string", description: "", mode: "stated", required: false, vocabulary: "" }, { name: "route_id", type: "string", description: "", mode: "stated", required: false, vocabulary: "dose.route" }] },

@@ -11,7 +11,7 @@ const term = (id: string) => ({ kind: "Term", term: { vocabulary: "dose.route", 
 
 // The child is listed before its parent, and a root follows both.
 const run = {
-  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }],
   frames: [{ version: "v1", sha256: "", entities: [
     { name: "dose", parent: "study_arm", key: ["dose_id"], fields: [field("dose_id"), field("route_id", "dose.route")] },

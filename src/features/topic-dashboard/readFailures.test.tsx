@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import TopicDashboard from "./TopicDashboard";
 
+vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).routerLinkStub());
 vi.mock("@/hooks/useGetUserId", async () => {
   const { loaded } = await import("./queryFixtures");
@@ -100,7 +101,7 @@ const data = (field: Field) => ({
   screening: [prop("sc1", Prop_Type.PaperScreen, "", "2026-02-02T00:00:00Z", { paperId: "p1" })],
   votes: [vote("s1", "8", "2026-02-03T00:00:00Z")],
   myVotes: [vote("sc1", "7", "2026-01-20T00:00:00Z")],
-  runs: [{ id: "r1", name: field.run, recorded: "2026-02-04T00:00:00Z", topicId: T, userId: "8", engine: { name: "any-engine", version: "1" }, papers: [{ paperId: "p1", outcome: RunPaper_Outcome.Extracted }] }],
+  runs: [{ id: "r1", name: field.run, recorded: "2026-02-04T00:00:00Z", seal: {}, topicId: T, userId: "8", engine: { name: "any-engine", version: "1" }, papers: [{ paperId: "p1", outcome: RunPaper_Outcome.Extracted }] }],
   questions: [{ id: "e1", text: field.evidenceQuestion, category: "A group", recorded: "2026-02-05T00:00:00Z", paperIds: ["p1"], holders: [{ userId: "8", held: true, submitted: false }] }],
   members: [
     { id: "7", joined: "2026-01-01T00:00:00Z" },

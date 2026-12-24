@@ -162,11 +162,11 @@ test("the latest run and the members read from the records, each linking to its 
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-  const run = (id: string, name: string, at: string) => ({
-    id, recorded: at, topicId: "t1", name, engine: { name: "any-engine", version: "1.2" }, papers: [{ paperId: "p1", outcome: "Extracted" }, { paperId: "p2", outcome: "Failed" }], frames: [],
+  const run = (id: string, name: string, at: string, sealed = true) => ({
+    id, recorded: at, topicId: "t1", name, engine: { name: "any-engine", version: "1.2" }, papers: [{ paperId: "p1", outcome: "Extracted" }, { paperId: "p2", outcome: "Failed" }], frames: [], ...(sealed && { seal: {} }),
   });
   await page.route(`${origin}${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [run("r1", "pass-1", "2026-01-02T00:00:00Z"), run("r2", "pass-2", "2026-02-03T00:00:00Z")] }))
+    route.fulfill(json({ items: [run("r1", "pass-1", "2026-01-02T00:00:00Z"), run("r2", "pass-2", "2026-02-03T00:00:00Z"), run("r3", "pass-3-writing", "2026-02-10T00:00:00Z", false)] }))
   );
   await page.route(`${origin}${api}/topic/t1/run/r2/result*`, (route) => route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 7 }] })));
   await page.route(`${origin}${api}/topic/t1/run/r2/review-set`, (route) =>
@@ -188,6 +188,8 @@ test("the latest run and the members read from the records, each linking to its 
   await page.goto("/topics/t1/topic-dashboard");
 
   const latest = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Latest run", level: 2 }) });
+  // The newer run is still being written, so the dashboard reads the newest sealed one.
+  await expect(latest.getByRole("link", { name: "pass-3-writing" })).toHaveCount(0);
   await expect(latest.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review/schema");
   await expect(latest).toContainText("3 Feb 2026 · any-engine 1.2");
   await expect(latest.getByRole("meter", { name: "Review items judged" })).toHaveAttribute("aria-valuetext", "1 of 3 review items judged");
