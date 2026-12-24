@@ -220,11 +220,45 @@ describe("verifyRecord", () => {
       expect(api.healthcheck).not.toHaveBeenCalled();
     });
 
-    it("leaves a sealed record, and a record of a type no Anchored route serves, as it was", async () => {
+    it("remembers a failed healthcheck for a minute, asking again after it", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const record = await statement(enrolled);
+        api.healthcheck.mockRejectedValue(new ApiError("GET", "/healthcheck", 500, ""));
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(api.healthcheck).toHaveBeenCalledOnce();
+
+        api.healthcheck.mockResolvedValue({ status: "ok", ledger: true });
+        vi.advanceTimersByTime(59_000);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(api.healthcheck).toHaveBeenCalledOnce();
+
+        vi.advanceTimersByTime(2_000);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature", "hash-chain"]);
+        expect(api.healthcheck).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves a sealed record as it was, reading no healthcheck for it", async () => {
       expect(await verifyRecord(await sealed(org, await statement(enrolled), "metacensus.v1.Prop"), "metacensus.v1.Prop")).toEqual(["org-signature"]);
-      expect(isAnchored("metacensus.v1.Prop")).toBe(true);
-      expect(isAnchored("metacensus.v1.User" as never)).toBe(false);
       expect(api.healthcheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("isAnchored", () => {
+    const route = (response: string, form: string) => ({ signed: true, response, form });
+
+    it("reads the form of the signed routes answering the type's Signed record", () => {
+      expect(isAnchored("metacensus.v1.Prop")).toBe(true);
+      expect(isAnchored("metacensus.v1.Prop", [route("PropSigned", "Signed")])).toBe(false);
+      expect(isAnchored("metacensus.v1.Prop", [route("TopicSigned", "Anchored")])).toBe(false);
+    });
+
+    it("reads a type whose signed routes disagree as not anchored", () => {
+      expect(isAnchored("metacensus.v1.Prop", [route("PropSigned", "Anchored"), route("PropSigned", "Signed")])).toBe(false);
     });
   });
 });
