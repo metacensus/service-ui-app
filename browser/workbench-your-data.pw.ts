@@ -69,9 +69,9 @@ test("each control shows its name above its value, and one click opens a panel o
   await expect(panel.getByRole("button", { name: /^outcome/ })).toHaveAttribute("aria-pressed", "true");
   const values = panel.getByRole("table", { name: "outcome values" });
   await expect(values.getByRole("columnheader")).toHaveText(["Value", "Rows", "Papers"]);
-  await expect(values.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response43", "survival00"]);
+  await expect(values.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response43"]);
   await expect(values.getByRole("checkbox", { name: "toxicity" })).toBeChecked();
-  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 studies");
+  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 papers · whole selection");
   await expectInPlace(page, outcome);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -160,6 +160,7 @@ test("two values ticked in one panel are written together as it closes, with no 
   const release = await holdSaves(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await page.getByRole("checkbox", { name: "response" }).click();
+  await page.getByRole("button", { name: "Show 1 value with no rows" }).click();
   await page.getByRole("checkbox", { name: "survival" }).click();
   await closePanel(page);
   release();
@@ -308,9 +309,10 @@ test("ticks write nothing while the panel is open, and closing it writes one rev
   const revisions = savedOf(fake);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await page.getByRole("checkbox", { name: "response" }).click();
+  await page.getByRole("button", { name: "Show 1 value with no rows" }).click();
   await page.getByRole("checkbox", { name: "survival" }).click();
   await page.getByRole("checkbox", { name: "survival" }).click();
-  await expect(panelOf(page).getByRole("status")).toHaveText("Keeps 7 of 8 rows · 3 of 3 studies");
+  await expect(panelOf(page).getByRole("status")).toHaveText("Keeps 7 of 8 rows · 3 of 3 papers · whole selection");
   expect(revisions()).toHaveLength(3);
   await expect(yourData.getByRole("button", { name: /Outcome toxicity$/ })).toBeVisible();
   await closePanel(page);
@@ -349,10 +351,10 @@ test("is not writes a NotIn on close, and the footer's total follows the switch"
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   const panel = panelOf(page);
   await expect(panel.getByRole("radio", { name: "is", exact: true })).toBeChecked();
-  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 studies");
+  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 papers · whole selection");
   await panel.getByText("is not", { exact: true }).click();
   await expect(panel.getByRole("radio", { name: "is not", exact: true })).toBeChecked();
-  await expect(panel.getByRole("status")).toHaveText("Keeps 3 of 8 rows · 2 of 3 studies");
+  await expect(panel.getByRole("status")).toHaveText("Keeps 3 of 8 rows · 2 of 3 papers · whole selection");
   expect(savedOf(fake)()).toHaveLength(3);
   await closePanel(page);
   await expect(yourData.getByRole("button", { name: /Outcome not toxicity/ })).toBeVisible();
@@ -490,6 +492,7 @@ test.describe("while a proposal is previewed", () => {
   test("a value ticked in a clause the proposal moves to another field leaves the saved clause as it is", async ({ page }) => {
     const { yourData, preview, written } = await previewing(page, () => ({ selection: { outcome: filter("region", ["EU"]) } }));
     await yourData.getByRole("button", { name: /^Outcome EU/ }).click();
+    await page.getByRole("button", { name: "Show 1 value with no rows" }).click();
     await page.getByRole("checkbox", { name: "US" }).click();
     await closePanel(page);
     await preview.click();
@@ -535,7 +538,7 @@ test("+ Add filter opens the panel in place: fields with top values, values tick
   const panel = panelOf(page);
   await expect(panel).toBeVisible();
   await expectInPlace(page, add);
-  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 studies");
+  await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 papers · whole selection");
   await expect(panel.getByText("Pick a field to see its values.")).toBeVisible();
   await expect(panel.getByRole("button", { name: /^setting/ })).toContainText("100% of rows");
   await expect(panel.getByRole("button", { name: /^setting/ })).toContainText("inpatient 5 · outpatient 3");
@@ -552,7 +555,7 @@ test("+ Add filter opens the panel in place: fields with top values, values tick
   await expect(values.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["inpatient52", "outpatient31"]);
 
   await values.getByRole("checkbox", { name: "inpatient" }).check();
-  await expect(panel.getByRole("status")).toHaveText("Keeps 3 of 8 rows · 2 of 3 studies");
+  await expect(panel.getByRole("status")).toHaveText("Keeps 3 of 8 rows · 2 of 3 papers · whole selection");
   expect(savedOf(fake)()).toHaveLength(3);
   await panel.getByRole("button", { name: "Done" }).click();
 
