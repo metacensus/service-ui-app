@@ -25,7 +25,6 @@ import {
   readRunResults,
   statsOf,
   takenBy,
-  toggled,
   topText,
   topValues,
   usedBy,
@@ -131,11 +130,9 @@ describe("the run's data", () => {
     expect(groupsOf(data.fields, new Set(["outcome", "exposure", "comparator", "setting"])).map((g) => g.title)).toEqual(["finding"]);
   });
 
-  it("orders a selection's clauses before its filters, and toggles a value", () => {
+  it("orders a selection's clauses before its filters", () => {
     const selection = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: false, filters: [filter("setting", ["a"])], outcome: filter("outcome", ["x"]) };
     expect(filtersOf(selection).map((f) => f.field)).toEqual(["outcome", "setting"]);
-    expect(toggled(["a", "b"], "a")).toEqual(["b"]);
-    expect(toggled(["a"], "b")).toEqual(["a", "b"]);
   });
 
   it("counts a derived field's values only when the selection includes derived values", async () => {

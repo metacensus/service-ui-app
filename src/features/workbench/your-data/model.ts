@@ -560,7 +560,7 @@ export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>
 /** The share as "98% of rows". */
 export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`;
 
-/** A field the picker greys: filled in under a fifth of its rows. */
+/** Filled in under a fifth of its rows. */
 export const isSparse = (fill: number | undefined) => fill !== undefined && fill < 0.2;
 
 /** The field's values in a filter, as words: "is not" for a `NotIn`. */
@@ -570,9 +570,6 @@ export const filterText = (data: RunData | undefined, filter: AnalysisFilter | u
   const labels = filter.values.map((id) => labelOf(data, field, id)).join(", ");
   return filter.operator === AnalysisFilter_Operator.NotIn ? `not ${labels}` : labels;
 };
-
-export const toggled = (values: string[], id: string): string[] =>
-  values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
 
 /** The fields the panel offers, in groups: the required ones first, then each
  *  entity's. A filter's values are vocabulary entry ids, so only fields with a

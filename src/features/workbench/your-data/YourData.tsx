@@ -10,7 +10,7 @@ import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterPanel, PANEL_WIDTH } from "./FilterPanel";
 import { selectionChange } from "./drops";
 import { LabelledValue } from "./LabelledValue";
-import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, takenBy, VALUES, type Slot } from "./model";
+import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, slotFilter, takenBy, VALUES, type Slot } from "./model";
 import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
@@ -19,9 +19,8 @@ const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selectio
 export const COUNTS_CONTROL = "wb-counts";
 
 /** The member's half of the plan: the run and the rows its selection keeps,
- *  each clause and filter a labelled value that opens its filter panel, whose
- *  fields and values it edits in place, a clause not yet set opening on no
- *  field. A control a proposal changes shows the
+ *  each clause and filter a labelled value that opens its filter panel, which
+ *  edits its field and values in place. A control a proposal changes shows the
  *  proposed state, and what it was; at rest, `marks` dots what the live
  *  proposal touches and flashes what an Apply wrote. */
 const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
@@ -56,10 +55,10 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const commit = (slot: Slot) => (opened: AnalysisFilter | undefined, working: AnalysisFilter) =>
     select((saved) => {
       if (slot.kind === "clause") {
-        const next = panelChange(saved[slot.clause], opened, working, takenBy(saved, slot));
+        const next = panelChange(slotFilter(saved, slot), opened, working, takenBy(saved, slot));
         return next ? { [slot.clause]: next } : {};
       }
-      const next = panelChange(slot.kind === "filter" ? saved.filters.find((filter) => filter.field === slot.field) : undefined, opened, working, takenBy(saved, slot));
+      const next = panelChange(slotFilter(saved, slot), opened, working, takenBy(saved, slot));
       if (!next) return {};
       return { filters: slot.kind === "add" ? [...saved.filters, next] : saved.filters.map((filter) => (filter.field === slot.field ? next : filter)) };
     });

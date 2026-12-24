@@ -46,12 +46,10 @@ type PanelProps = {
   /** The selection the page shows, which a previewed proposal may change. */
   selection: AnalysisSelection | undefined;
   slot: Slot;
-  /** The slot's name: Outcome, a filter's field, or "Add filter". */
   title: string;
   includeDerived: boolean;
   /** Called once as the panel closes holding a changed filter with a value, with the filter it opened on. */
   onCommit: (opened: AnalysisFilter | undefined, working: AnalysisFilter) => void;
-  /** An optional filter's removal, written at once. */
   onRemove?: () => void;
   close: () => void;
 };
