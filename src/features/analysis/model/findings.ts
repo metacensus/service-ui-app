@@ -1,5 +1,5 @@
 import type { ForestRow } from "@metacensus/library-ui";
-import { cellSubject, cellText, newestFirst } from "@/features/extraction";
+import { cellSubject, cellText } from "@/features/extraction";
 import {
   Provenance_Act,
   Value_Kind,
@@ -7,26 +7,9 @@ import {
   type Result,
   type ReviewItem,
   type ReviewSet,
-  type Run,
   type RunFrame_Entity,
   type Value,
 } from "@metacensus/library-api";
-
-/** The run-wide review set is a run's last write, so a run holding it is finished. */
-const isFinished = (sets: readonly ReviewSet[]) => sets.some((s) => s.paperId === "");
-
-type FinishedRun = { run: Run; sets: ReviewSet[] };
-
-export async function latestFinished(
-  runs: readonly Run[],
-  readSets: (runId: string) => Promise<ReviewSet[]>,
-): Promise<FinishedRun | null> {
-  for (const run of newestFirst(runs)) {
-    const sets = await readSets(run.id);
-    if (isFinished(sets)) return { run, sets };
-  }
-  return null;
-}
 
 const NUMERIC = new Set(["number", "integer", "quantity"]);
 

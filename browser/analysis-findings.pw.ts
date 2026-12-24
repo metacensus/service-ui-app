@@ -89,11 +89,12 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
 
 async function serveRuns(page: Page) {
   const runs = [
-    { id: "r1", recorded: "2026-12-01T09:30:00Z", name: "finished-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame] },
-    { id: "r2", recorded: "2026-12-02T09:30:00Z", name: "unfinished-run", papers: [], frames: [frame] },
+    { id: "r1", recorded: "2026-12-02T09:30:00Z", name: "newest-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame] },
+    { id: "r2", recorded: "2026-12-01T09:30:00Z", name: "earlier-run", papers: [], frames: [frame] },
   ];
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));
-  await page.route(`**${api}/topic/t1/run/r2/review-set*`, (route) => route.fulfill(json({ items: [] })));
+  for (const path of ["review-set*", "result*", "judgment*"])
+    await page.route(`**${api}/topic/t1/run/r2/${path}`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run/r1/review-set*`, (route) =>
     route.fulfill(
       json({
@@ -126,11 +127,11 @@ async function serveRuns(page: Page) {
 
 const picked = "/topics/t1/topic-analysis?entity=crate&estimate=count&lower=span&upper=span";
 
-test("the analysis page plots the latest finished run's agreed effects, and says why a paper is left out", async ({ page }) => {
+test("the analysis page plots the newest run's agreed effects, and says why a paper is left out", async ({ page }) => {
   await serveRuns(page);
   await page.goto(picked);
 
-  await expect(page.getByText(/^From run finished-run, Dec \d+, 2026/)).toBeVisible();
+  await expect(page.getByText(/^From run newest-run, Dec \d+, 2026/)).toBeVisible();
   await expect(page.getByLabel("Entity")).toHaveValue("crate");
   await expect(page.getByLabel("Estimate")).toHaveValue("count");
   await expect(page.getByLabel("Scale")).toHaveValue("log");
@@ -219,7 +220,7 @@ for (const width of [375, 768, 1280])
     await page.setViewportSize({ width, height: 900 });
     await serveRuns(page);
     await page.goto(picked);
-    await expect(page.getByText(/^From run finished-run, Dec \d+, 2026/)).toBeVisible();
+    await expect(page.getByText(/^From run newest-run, Dec \d+, 2026/)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
@@ -235,6 +236,27 @@ test.describe("when the run routes refuse", () => {
     await expect(page.getByText("Run results are not available yet.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
   });
+});
+
+test("the run the address names is the one the page reads", async ({ page }) => {
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?run=r2");
+  await expect(page.getByText(/^From run earlier-run, Dec \d+, 2026/)).toBeVisible();
+});
+
+test("the stage bar carries the named run to Extraction and back, and no other run's review sets are read", async ({ page }) => {
+  await serveRuns(page);
+  const read: string[] = [];
+  page.on("request", (request) => {
+    const id = /\/run\/(r\d)\/review-set/.exec(request.url())?.[1];
+    if (id) read.push(id);
+  });
+  await page.goto("/topics/t1/topic-analysis?run=r2");
+  const stages = page.getByRole("navigation", { name: "Topic stages" });
+  await expect(stages.getByRole("link", { name: "Extraction" })).toHaveAttribute("href", /\?run=r2$/);
+  await expect(stages.getByRole("link", { name: "Analysis" })).toHaveAttribute("href", /\?run=r2$/);
+  await expect(page.getByText(/^From run earlier-run, Dec \d+, 2026/)).toBeVisible();
+  expect(new Set(read)).toEqual(new Set(["r2"]));
 });
 
 test("a topic with no finished run shows its empty state", async ({ page }) => {

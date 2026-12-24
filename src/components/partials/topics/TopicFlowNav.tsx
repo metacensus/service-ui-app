@@ -3,6 +3,7 @@
 import Link from "@/components/shared/Link";
 import { usePathname } from "@/lib/next-navigation-compat";
 import { cn } from "@/lib/utils";
+import { useRunParam } from "@/features/extraction";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
@@ -29,11 +30,13 @@ type TopicFlowNavViewProps = {
   pathname: string;
   /** The Analysis list's query to reopen. */
   analysis?: StageSearch;
+  /** The run the address names, carried to the stages that read it. */
+  run?: string;
 };
 
 /** Pure view, so it renders in tests without a router. */
-export const TopicFlowNavView = ({ topicId, pathname, analysis }: TopicFlowNavViewProps) => {
-  const stages = topicFlowStages(topicId, analysis);
+export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlowNavViewProps) => {
+  const stages = topicFlowStages(topicId, analysis, run);
   const active = activeStageIndex(stages, pathname);
   const dashboardHref = `/topics/${topicId}/topic-dashboard`;
   const onDashboard = pathname === dashboardHref;
@@ -102,7 +105,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis }: TopicFlowNavVi
 
 const TopicFlowNav = ({ topicId }: { topicId: string }) => {
   const pathname = usePathname();
-  return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} />;
+  return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} run={useRunParam()} />;
 };
 
 export default TopicFlowNav;
