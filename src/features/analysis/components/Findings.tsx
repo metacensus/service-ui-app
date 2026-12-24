@@ -4,8 +4,7 @@ import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question } from "@metacensus/library-api";
 import { useState } from "react";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
-import { formatDateTime } from "@/lib/date";
+import { cellSubject, cellText, runEvidence, runLabel, usePaperPdf } from "@/features/extraction";
 import { useFindings, type FoundPaper } from "../hooks/useFindings";
 import { useWithheld } from "../hooks/useWithheld";
 import { withheldReason } from "../model/evidenceQuestion";
@@ -94,7 +93,7 @@ export default function Findings({ topicId }: { topicId: string }) {
   return (
     <div className="mt-2 flex flex-col gap-6">
       <p>
-        From run {data.run.name}, recorded {formatDateTime(data.run.recorded ?? "")}.
+        From run {runLabel(data.run)}.
       </p>
       {hidden > 0 && (
         <Notice tone="info">

@@ -9,13 +9,14 @@ const { useFindings, useEvidenceQuestions, useSelf } = vi.hoisted(() => ({
 vi.mock("../hooks/useFindings", () => ({ useFindings }));
 vi.mock("../hooks/useEvidenceQuestions", () => ({ useEvidenceQuestions }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf }));
+vi.mock("@/features/pdf-reader", () => ({}));
 vi.mock("./Effects", () => ({
   default: ({ papers }: { papers: { paperId: string }[] }) => `Effects over ${papers.map((p) => p.paperId).join(",")};`,
 }));
 vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => paperId }));
-vi.mock("@/features/extraction", () => ({ cellSubject: vi.fn(), cellText: vi.fn(), runEvidence: vi.fn(), usePaperPdf: vi.fn() }));
 
 import { codedFailure } from "@/test/codedFailure";
+import { runLabel } from "@/features/extraction";
 import { hold, question } from "@/test/questions";
 import Findings from "./Findings";
 
@@ -60,6 +61,14 @@ describe("Findings", () => {
     expect(renderToStaticMarkup(<Findings topicId="t1" />)).toContain(
       "Results across the papers appear here once a run over them finishes.",
     );
+  });
+
+  it("labels a run with no recorded time by its name alone", () => {
+    const run = { name: "synthetic-workshop", recorded: undefined };
+    useFindings.mockReturnValue({ data: { run, papers: [], agreed: [] }, error: undefined, isPending: false, refetch: vi.fn() });
+    const markup = renderToStaticMarkup(<Findings topicId="t1" />);
+    expect(markup).toContain(runLabel(run));
+    expect(markup).not.toContain("Invalid Date");
   });
 
   describe("before every holder of a question has submitted", () => {
