@@ -277,6 +277,11 @@ describe("the address's place", () => {
     expect(markup).toContain("Claim all shown · 2");
   });
 
+  it("shows the last page for a page past the end", () => {
+    const markup = markupOf(all(placeOf({ page: 8 })));
+    expect(markup).toContain("Is the first measure stated?");
+  });
+
   it("filters by a category whose name holds a comma", () => {
     const markup = markupOf(all(placeOf({ category: ["Alpha, beta"] }), "u1", named));
     expect(markup).toContain("Is the fourth measure stated?");

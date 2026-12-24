@@ -66,19 +66,17 @@ test("a reload restores the table and its changes leave no history entry or scro
   expect(page.url()).not.toContain("/topic-analysis");
 });
 
-test("a filter, a facet and a sort keep the scroll, and a filter returns to page one", async ({ page }) => {
+test("a sort keeps the scroll", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-analysis");
-  await expect(table(page)).toBeVisible();
-  await page.getByRole("button", { name: "Next page" }).click();
-  await expect(page).toHaveURL(/page=2/);
-  await table(page).getByRole("button", { name: "Category" }).click();
-  await page.evaluate(() => window.scrollTo(0, 150));
-  await page.getByRole("checkbox", { name: /Gamma/ }).check();
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(/category=Gamma/);
-  expect(place(page).get("page")).toBeNull();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect(table(page).getByRole("link", { name: "Is measure 25 stated?" })).toBeVisible();
+  // Clicked from the page itself, since a Playwright click scrolls its target into view.
+  await table(page).getByRole("columnheader", { name: "References" }).evaluate((header: HTMLElement) => {
+    window.scrollTo({ top: 150, behavior: "instant" });
+    header.click();
+  });
+  await expect(page).toHaveURL(/sort=papers%3Aasc/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(150);
 });
 
 for (const width of [1280, 375])

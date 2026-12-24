@@ -27,10 +27,9 @@ export function useOpenQuestion(
 export function useScrollToAt(at: string, ready: boolean) {
   const done = useRef(false);
   useEffect(() => {
-    if (!ready || done.current) return;
-    done.current = true;
-    if (at === "") return;
+    if (!ready || done.current || at === "") return;
     const frame = requestAnimationFrame(() => {
+      done.current = true;
       const link =
         document.querySelector<HTMLElement>('[data-question-at="view"]') ?? document.querySelector<HTMLElement>('[data-question-at="queue"]');
       link?.scrollIntoView({ block: "center" });
