@@ -44,12 +44,17 @@ for (const width of [375, 1280])
     await page.goto("/topics/t1/topic-analysis");
     const table = page.getByRole("grid", { name: "Questions" });
     await expect(table).toBeVisible();
-    const inside = () =>
+    // The signed-in member's Claim buttons are the last thing the table gains.
+    await expect(table.getByRole("button", { name: /^Claim:/ }).first()).toBeVisible();
+    // What overflows, by selector, so a failure reads as what it is.
+    const overflowing = () =>
       page.evaluate(() => {
-        const fits = (el: Element | null) => !el || el.scrollWidth <= el.clientWidth;
-        return fits(document.documentElement) && fits(document.querySelector(".mc-data-table-scroll"));
+        const wide = (el: Element) => el.scrollWidth > el.clientWidth;
+        const name = (el: Element) => `${el.tagName.toLowerCase()}${el.className ? `.${String(el.className).split(" ").join(".")}` : ""}`;
+        const roots = [document.documentElement, ...document.querySelectorAll(".mc-data-table-scroll")];
+        return roots.filter(wide).map((el) => `${name(el)} ${el.scrollWidth}>${el.clientWidth}`);
       });
-    expect(await inside()).toBe(true);
+    expect(await overflowing()).toEqual([]);
 
     const headers = table.getByRole("columnheader");
     if (width === 375) {
@@ -64,7 +69,7 @@ for (const width of [375, 1280])
     } else {
       for (const shown of ["Category", "References", "Held by"]) await expect(headers.filter({ hasText: shown })).toHaveCount(1);
     }
-    expect(await inside()).toBe(true);
+    expect(await overflowing()).toEqual([]);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
