@@ -26,4 +26,14 @@ describe("the chat seam", () => {
       about: { analysisId: "", step: "", ref: "", quote: "1.8" },
     });
   });
+
+  it("sends the names of the element an Explain this asks about beneath its quote", async () => {
+    const sendAnalysisChatMessage = vi.fn(async () => mine(1, "x"));
+    const messages = specMessages({ sendAnalysisChatMessage, listAnalysisChatMessages: vi.fn() }, "t1", "as1");
+    const quote = { element: "Pooled odds ratio", text: "1.8" };
+    await messages.send({ text: "Explain this", quote: { ...quote, names: { analysisId: "a1", step: "s1", ref: "s1/estimate" } } });
+    await messages.send({ text: "Explain this", quote: { ...quote, names: { cell: { rowId: "p1-0", field: "estimate" } } } });
+    expect(sendAnalysisChatMessage).toHaveBeenNthCalledWith(1, expect.objectContaining({ about: { analysisId: "a1", step: "s1", ref: "s1/estimate", quote: "1.8" } }));
+    expect(sendAnalysisChatMessage).toHaveBeenNthCalledWith(2, expect.objectContaining({ about: { analysisId: "", step: "", ref: "", cell: { rowId: "p1-0", field: "estimate" }, quote: "1.8" } }));
+  });
 });
