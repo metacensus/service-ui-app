@@ -1,4 +1,4 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -7,13 +7,13 @@ import { fakeFetch } from "../fake/serve";
 import { contentOf, draftFor } from "../spec/model";
 import { SpecStore } from "../spec/store";
 import type { SpecHandle } from "../spec/useSpec";
-import { FilterPicker } from "./AddFilter";
+import { FilterPanel } from "./FilterPanel";
 import { CountsPicker, countsText } from "./CountsPicker";
 import { COUNT_TITLES, SPEC } from "./computedFixtures";
 import { countsFixture } from "./countsFixtures";
 import { yourDataFixture } from "./fixtures";
 import { LabelledValue } from "./LabelledValue";
-import { dataOf, type RunData } from "./model";
+import { dataOf, type RunData, type Slot } from "./model";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
@@ -21,7 +21,7 @@ vi.mock("@/features/papers", async (importOriginal) =>
   (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => COUNT_TITLES[id as keyof typeof COUNT_TITLES] ?? id),
 );
 
-import YourData, { heldBy, ValueList } from "./YourData";
+import YourData from "./YourData";
 
 const fixture = yourDataFixture();
 let data: RunData;
@@ -47,16 +47,57 @@ const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
 });
 
 describe("Your data", () => {
-  it("is captioned, and names each control above its value", () => {
+  it("names each control above its value", () => {
     useRunData.mockReturnValue({ data, error: null });
     const spec = handleOf(latest);
     const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("Your data");
-    expect(markup).toContain("Filters you set. Click a value to change it.");
-    for (const [name, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"], ["Measure", "Odds ratio"], ["Values", "Reported"]])
-      expect(markup).toMatch(new RegExp(`${name}</span><span[^>]*><span[^>]*>${value}</span>`));
-    expect(markup).toContain("Add filter");
+    for (const value of ["toxicity", "variant", "wild type", "Odds ratio"]) expect(markup).toContain(`>${value}</span>`);
+    expect(markup).toMatch(/Values<\/span><span[^>]*><span[^>]*>Reported<\/span>/);
     expect(markup).not.toContain("data-proposed");
+  });
+
+  /** The markup of each `role="group"`, keyed by the name its heading gives it. */
+  const groupsOf = (markup: string) => {
+    const parts = markup.split('role="group"').slice(1);
+    return Object.fromEntries(
+      parts.map((part) => {
+        const labelled = /aria-labelledby="([^"]+)"/.exec(part)![1]!;
+        const name = new RegExp(`id="${labelled.replace(/:/g, "\\:")}"[^>]*>([^<]*)<`).exec(part)![1]!;
+        return [name, part];
+      }),
+    );
+  };
+  const render = (spec: SpecHandle) => renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+
+  it("draws the question, the filters and the reading as three groups, each chip in one", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const markup = render(handleOf(latest));
+    const groups = groupsOf(markup);
+    expect(Object.keys(groups)).toEqual(["The question", "Filters", "Reading"]);
+    const chips = (part: string) => [...part.matchAll(/([A-Za-z ]+)<\/span><span[^>]*><span/g)].map((m) => m[1]);
+    expect(chips(groups["The question"]!)).toEqual(["Outcome", "Exposure", "Comparator", "Measure"]);
+    expect(chips(groups["Reading"]!)).toEqual(["Counts", "Values"]);
+    expect(groups["Filters"]).toContain("Add filter");
+    expect(groups["Filters"]).not.toContain("No filters");
+    expect(groups["Reading"]).toContain('id="wb-counts"');
+  });
+
+  it("says whether the question is ready, from the rule that holds a draft back", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const saved = groupsOf(render(handleOf(latest)));
+    expect(saved["The question"]).toContain("ready");
+    expect(saved["The question"]).not.toContain("all four needed to run");
+    expect(saved["Filters"]).toContain("optional");
+    const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
+    expect(groupsOf(markup)["The question"]).toContain("all four needed to run");
+  });
+
+  it("says No filters where there are none and the data set is not read", () => {
+    useRunData.mockReturnValue({ data: undefined, error: null });
+    const bare = handleOf({ ...latest, selection: { ...latest.selection!, filters: [] } });
+    expect(groupsOf(render(bare))["Filters"]).toContain("No filters");
   });
 
   it("shows a data set that has not loaded by the ids the spec holds, with no Add filter", () => {
@@ -97,6 +138,7 @@ describe("Your data", () => {
     expect(markup).toMatch(/data-proposed[^>]*>.*Reported and derived/);
     expect(markup).toContain("was Reported");
     expect(markup.match(/data-proposed/g)).toHaveLength(1);
+    expect(groupsOf(markup)["Reading"]).toContain("data-proposed");
   });
 });
 
@@ -110,81 +152,83 @@ describe("a labelled value", () => {
   });
 });
 
-describe("the filter picker", () => {
-  const render = (filters = yourDataFilters()) =>
-    renderToStaticMarkup(<FilterPicker data={data} filters={filters} includeDerived={false} submit="Add filter" onAdd={() => {}} onCancel={() => {}} />);
-  const yourDataFilters = () => {
-    const selection = latest.selection!;
-    return [selection.outcome!, selection.exposure!, selection.comparator!];
-  };
+const panel = (slot: Slot, selection: AnalysisSelection | undefined = latest.selection, title = "Outcome") =>
+  renderToStaticMarkup(
+    <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={false} onCommit={() => {}} close={() => {}} />,
+  );
+const bare = () => ({ ...latest.selection!, outcome: undefined, exposure: undefined, comparator: undefined });
+const clause = (name: "outcome" | "exposure" | "comparator"): Slot => ({ kind: "clause", clause: name });
 
-  it("lists the fields the clauses leave, each with its description, fill and count of values", () => {
-    const markup = render();
-    expect(markup).toContain("Search fields");
-    expect(markup).not.toContain("Usual fields");
-    expect(markup).toContain("setting");
-    expect(markup).toContain("Where the patient was treated.");
-    expect(markup).toContain("100% filled");
-    expect(markup).toContain("2 values");
-    expect(markup).toContain("13% filled");
+describe("the filter panel", () => {
+  it("searches fields or values, and lists the fields each with its name, fill and top values", () => {
+    const markup = panel({ kind: "add" }, bare(), "Add filter");
+    expect(markup).toContain('aria-label="Field or value"');
+    expect(markup).toContain("Usual fields");
+    expect(markup).toContain("100% of rows");
+    expect(markup).toContain("13% of rows");
+    expect(markup).toContain("toxicity 4 · response 4");
+    expect(markup).toContain("inpatient 5 · outpatient 3");
+    expect(markup).not.toContain("Where the patient was treated.");
+    expect(markup).toContain("Pick a field to see its values.");
   });
 
-  it("offers the field its pair uses, since under counts the exposure and the comparator may share one", () => {
-    const [outcome, exposure] = yourDataFilters();
-    const offers = (markup: string, field: string) => markup.includes(`<span class="text-sm font-medium">${field}</span>`);
-    const held = renderToStaticMarkup(
-      <FilterPicker data={data} filters={[outcome!, exposure!]} includeDerived={false} submit="Set comparator" onAdd={() => {}} onCancel={() => {}} />,
-    );
-    expect(offers(held, exposure!.field)).toBe(false);
-    const paired = renderToStaticMarkup(
-      <FilterPicker data={data} filters={[outcome!, exposure!]} pairedWith={exposure} includeDerived={false} submit="Set comparator" onAdd={() => {}} onCancel={() => {}} />,
-    );
-    expect(offers(paired, exposure!.field)).toBe(true);
-    expect(offers(paired, outcome!.field)).toBe(false);
+  it("opens on a set clause's field, with its values in a table of rows and papers", () => {
+    const markup = panel(clause("outcome"));
+    expect(markup).toContain('aria-label="outcome values"');
+    expect(markup).toMatch(/<th[^>]*>Value<\/th><th[^>]*>Rows<\/th><th[^>]*>Papers<\/th>/);
+    expect(markup).toContain("What happened to the patient.");
+    expect(markup).toMatch(/<span>toxicity<\/span><\/label><\/td><td[^>]*>4<\/td><td[^>]*>3<\/td>/);
+    expect(markup).toMatch(/<span>survival<\/span><\/label><\/td><td[^>]*>0<\/td><td[^>]*>0<\/td>/);
+    expect(markup).toMatch(/<input[^>]*checked=""[^>]*value="In"/);
+    expect(markup).not.toContain("Pick a field to see its values.");
+  });
+
+  it("checks is not for a filter that drops its values", () => {
+    const selection = { ...latest.selection!, outcome: { ...latest.selection!.outcome!, operator: AnalysisFilter_Operator.NotIn } };
+    expect(panel(clause("outcome"), selection)).toMatch(/<input[^>]*checked=""[^>]*value="NotIn"/);
+  });
+
+  it("offers the fields the other clauses leave, and the field its pair uses only under counts", () => {
+    const offers = (markup: string, field: string) => markup.includes(`<span class="text-sm font-medium wrap-anywhere">${field}</span>`);
+    const plain = panel(clause("comparator"));
+    expect(offers(plain, "exposure")).toBe(false);
+    expect(offers(plain, "comparator")).toBe(true);
+    const counted = panel(clause("comparator"), { ...latest.selection!, counts: { events: "events", total: "total" } });
+    expect(offers(counted, "exposure")).toBe(true);
+    expect(offers(counted, "outcome")).toBe(false);
   });
 
   it("greys the sparse field, and offers the required fields first when nothing holds them", () => {
-    expect(render()).toMatch(/data-sparse[^>]*>.*region/);
-    const markup = render([]);
-    expect(markup.indexOf("Usual fields")).toBeLessThan(markup.indexOf("finding</h3>"));
+    expect(panel({ kind: "add" })).toMatch(/data-sparse[^>]*>.*region/);
+    const markup = panel({ kind: "add" }, bare());
+    expect(markup.indexOf("Usual fields")).toBeLessThan(markup.indexOf(">finding</h3>"));
   });
 
-  it("says what the filters keep, with Add filter off until a value is ticked", () => {
-    const markup = render();
-    expect(markup).toContain("Keeps 4 of 8 rows · 3 of 3 studies");
-    expect(markup).toMatch(/<button[^>]*disabled[^>]*>Add filter<\/button>/);
-    expect(markup).toContain("Cancel");
-    expect(markup).toContain("Pick a field to see its values.");
-  });
-});
-
-describe("an arm's values", () => {
-  const listed = (held: string[], values: string[]) => {
-    const exposure = latest.selection!.exposure!;
-    return renderToStaticMarkup(
-      <ValueList data={data} includeDerived={false} filter={{ ...exposure, values }} held={held} onChange={() => {}} />,
-    );
-  };
-
-  it("leave out the values the other arm holds", () => {
-    const markup = listed(["other"], ["variant"]);
-    expect(markup).toContain("variant ·");
-    expect(markup).not.toContain("other ·");
-    expect(listed([], ["variant"])).toContain("other ·");
+  it("says what the filters keep", () => {
+    expect(panel(clause("outcome"))).toContain("Keeps 4 of 8 rows · 3 of 3 studies");
+    expect(panel({ kind: "add" })).toContain("Applies when closed");
   });
 
-  it("keep one the arm already holds, so it can be unticked", () => {
-    expect(listed(["variant"], ["variant", "other"])).toContain("variant ·");
-  });
+  describe("under counts, on a field both arms use", () => {
+    const shared = (counts?: { events: string; total: string }, field = "exposure") => ({
+      ...latest.selection!,
+      counts,
+      exposure: { ...latest.selection!.exposure!, field, values: ["variant"] },
+      comparator: { ...latest.selection!.exposure!, field, values: ["other"] },
+    });
+    const withCounts = { events: "events", total: "total" };
 
-  it("are held to the other arm only under counts, and only on a shared field", () => {
-    const exposure = { ...latest.selection!.exposure!, values: ["variant"] };
-    const comparator = { ...exposure, values: ["other"] };
-    const counts = { events: "events", total: "total" };
-    const of = (patch: object) => ({ ...latest.selection!, exposure, comparator, ...patch });
-    expect(heldBy(of({ counts }), "exposure", exposure.field)).toEqual(["other"]);
-    expect(heldBy(of({ counts: undefined }), "exposure", exposure.field)).toEqual([]);
-    expect(heldBy(of({ counts, comparator: { ...comparator, field: "elsewhere" } }), "exposure", exposure.field)).toEqual([]);
+    it("disables the other arm's value, naming it, and leaves the arm's own value enabled", () => {
+      const markup = panel(clause("exposure"), shared(withCounts));
+      expect(markup).toMatch(/<input[^>]*disabled=""[^>]*\/><span>other · used by Comparator<\/span>/);
+      expect(markup).toMatch(/<input[^>]*checked=""[^>]*\/><span>variant<\/span>/);
+      expect(markup.match(/disabled=""/g)).toHaveLength(1);
+    });
+
+    it("holds each arm to the other's only under counts, and only on a shared field", () => {
+      expect(panel(clause("exposure"), shared())).not.toContain("used by");
+      expect(panel(clause("exposure"), { ...shared(withCounts), comparator: { ...shared().comparator!, field: "comparator" } })).not.toContain("used by");
+    });
   });
 });
 
