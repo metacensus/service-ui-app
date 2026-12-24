@@ -27,8 +27,7 @@ import {
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
 import { useTopicPapers } from "@/features/papers";
-import { useWithheld } from "@/features/analysis/hooks/useWithheld";
-import { withheldReason } from "@/features/analysis/model/evidenceQuestion";
+import { useWithheld, withheldReason } from "@/features/analysis";
 import PaperTree, { type PaperTreeState } from "./PaperTree";
 import SchemaSelect, {
   INITIAL_SELECT_STATE,
@@ -69,9 +68,11 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   // A withheld paper's result is never counted: it is marked counted with nothing in it, so it shows no counts and is not still being read.
   const index = useMemo(() => {
     if (!indexQuery.data || !groupsRead.run || !withheld) return undefined;
-    const open = (i: number) => withheld.has(indexQuery.data.papers[i].paper_id);
-    const counted = withCategoryCounts(indexQuery.data, catalog, read.results.map((result, i) => (open(i) ? undefined : result)), groupsRead.run);
-    return { ...counted, papers: counted.papers.map((paper, i) => (open(i) ? { ...paper, row_count: 0, categories: {} } : paper)) };
+    const results = read.results.map((result, i) =>
+      result && (withheld.has(result.paperId) || withheld.has(indexQuery.data.papers[i].paper_id)) ? undefined : result,
+    );
+    const counted = withCategoryCounts(indexQuery.data, catalog, results, groupsRead.run);
+    return { ...counted, papers: counted.papers.map((paper) => (withheld.has(paper.paper_id) ? { ...paper, row_count: 0, categories: {} } : paper)) };
   }, [indexQuery.data, catalog, read.results, groupsRead.run, withheld]);
   const withheldIds = useMemo(() => new Set(withheld?.keys()), [withheld]);
 

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AnalysisSandbox_Kind, type AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import UnlessWithheld from "@/features/analysis/components/UnlessWithheld";
+import { UnlessWithheld } from "@/features/analysis";
 import { Chat } from "../chat/Chat";
 import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";

@@ -5,7 +5,7 @@ import { ChatMessage, ChatPane, Notice } from "@metacensus/library-ui";
 import type { AnalysisCell } from "@metacensus/library-api";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
-import UnlessWithheld from "@/features/analysis/components/UnlessWithheld";
+import { UnlessWithheld } from "@/features/analysis";
 import { saveFailedMessage } from "@/features/extraction";
 import { useTopicPapers } from "@/features/papers";
 import { runMessages } from "../../data/runChat";
@@ -21,6 +21,13 @@ import { ProposalBlock } from "./ProposalBlock";
 
 const SUGGESTIONS = ["Which papers report the primary outcome?", "Which papers should leave the approved version?"];
 
+type DataChatProps = {
+  topicId: string;
+  runId: string;
+  /** Whether the chat is on screen: a hidden chat is not read. */
+  active?: boolean;
+};
+
 /** Data's chat: the member's own conversation about the run, over the run message routes. */
 export default function DataChat(props: DataChatProps) {
   return (
@@ -29,8 +36,6 @@ export default function DataChat(props: DataChatProps) {
     </UnlessWithheld>
   );
 }
-
-type DataChatProps = { topicId: string; runId: string; /** Whether the chat is on screen: a hidden chat is not read. */ active?: boolean };
 
 function DataChatThread({ topicId, runId, active = true }: DataChatProps) {
   const chat = useMemo(() => new RunChatThread(runMessages(apiClient.unsigned, topicId, runId)), [topicId, runId]);

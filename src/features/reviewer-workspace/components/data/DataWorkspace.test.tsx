@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/features/analysis/hooks/useEvidenceQuestions", () => ({ useEvidenceQuestions: mocks.useEvidenceQuestions }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: mocks.useSelf }));
-vi.mock("@tanstack/react-query", () => ({
+vi.mock("@tanstack/react-query", async (original) => ({
+  ...(await original<object>()),
   useQuery: () => ({
     isPending: false,
     isError: false,
@@ -69,6 +70,14 @@ describe("Data's table", () => {
     const markup = view();
     expect(markup).toContain("tree of a;");
     expect(markup).toContain("tree of b;");
+  });
+
+  it("waits on the questions, with no table and no tree", () => {
+    mocks.useEvidenceQuestions.mockReturnValue({ data: undefined, error: null, isPending: true, refetch: vi.fn() });
+    const markup = view();
+    expect(markup).toContain("Loading extracted data");
+    expect(markup).not.toContain("tree of");
+    expect(markup).not.toContain("counted");
   });
 
   it("shows an error with retry and no table when the questions fail to read", () => {
