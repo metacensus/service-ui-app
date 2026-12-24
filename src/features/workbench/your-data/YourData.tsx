@@ -8,6 +8,7 @@ import type { SpecContent, SpecPatch } from "../spec/model";
 import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterDialog } from "./AddFilter";
+import { selectionChange } from "./drops";
 import { LabelledValue } from "./LabelledValue";
 import {
   fieldOf,
@@ -131,7 +132,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       .catch((cause: unknown) => setFailure(writeFailure(cause)));
   };
   const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
-    void edit((content) => ({ patch: { selection: content.selection && change(content.selection) } }));
+    void edit((content) => selectionChange(content, data, content.selection ? change(content.selection) : {}));
   /** `id` ticked or not in `filter`, unless that leaves it no value. */
   const ticked = (filter: AnalysisFilter, id: string, on: boolean) => {
     const values = tickedOffered(data, filter, id, on);

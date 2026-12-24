@@ -1,8 +1,8 @@
 import type { Question } from "@metacensus/library-api";
-import { Card, EmptyState } from "@metacensus/library-ui";
+import { EmptyState } from "@metacensus/library-ui";
 import { categoryHues } from "../model/colour";
 import { heldBy } from "../model/evidenceQuestion";
-import { CategoryMark, HoldButton, QuestionLink, referenceCount, StateChip } from "./shared";
+import { CategoryHue, HoldButton, QuestionLink, referenceCount, StateGlyph } from "./shared";
 
 type Props = { topicId: string; questions: readonly Question[]; userId: string | undefined };
 
@@ -23,18 +23,18 @@ const MyQueue = ({ topicId, questions, userId }: Props) => {
     );
   }
   return (
-    <ul className="mt-2 flex flex-col gap-2">
+    <ul className="mt-2 flex flex-col">
       {queue.map(({ q, state }) => (
-        <li key={q.id}>
-          <Card
-            as="div"
-            level={3}
-            title={<QuestionLink topicId={topicId} question={q} />}
-            status={<StateChip state={state} />}
-            meta={referenceCount(q.paperIds.length)}
-            actions={<HoldButton topicId={topicId} question={q} userId={userId} />}
-            tags={<CategoryMark category={q.category} hue={hues.get(q.category)!} />}
-          />
+        <li key={q.id} className="flex items-center gap-2 py-1">
+          <StateGlyph state={state} />
+          <CategoryHue category={q.category} hue={hues.get(q.category)!} />
+          <span className="min-w-0 flex-1 truncate" title={q.text}>
+            <QuestionLink topicId={topicId} question={q} />
+          </span>
+          <span className="shrink-0 text-sm text-muted-foreground">{referenceCount(q.paperIds.length)}</span>
+          <span className="shrink-0">
+            <HoldButton topicId={topicId} question={q} userId={userId} />
+          </span>
         </li>
       ))}
     </ul>

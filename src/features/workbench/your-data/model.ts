@@ -167,7 +167,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
-const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
+export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
 /** A field's fill, its vocabulary's entries with the rows and studies that hold
@@ -308,7 +308,7 @@ export const readingOf = (selection: AnalysisSelection | undefined): Reading =>
     : { filters: filtersOf(selection), arms: [] };
 
 /** The ancestors of a row, itself first. */
-const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
+export const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
   const chain: Row[] = [];
   for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) chain.push(at);
   return chain;
