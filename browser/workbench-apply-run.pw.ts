@@ -111,8 +111,8 @@ test("over a confirmed revision Run would refuse, a proposal to the model applie
   const reply: AgentMessage = { ...STEP, proposal: proposalOver(fixture.specs.at(-1)!, { plan: PLAN }) };
   const { fake, block } = await open(page, reply, true, fixture);
   await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(block).toContainText("Applied 1 change");
+  await block.getByRole("button", { name: "Use 1", exact: true }).click();
+  await expect(block).toContainText("Used 1 of 1");
   await expect(block).not.toContainText(CONFIRM_THEN_RUN);
   expect(fake.state().analyses).toEqual([]);
 });
@@ -120,7 +120,7 @@ test("over a confirmed revision Run would refuse, a proposal to the model applie
 test("over an unconfirmed revision a proposal to the model applies alone, and leaves Confirm and Run to the member", async ({ page }) => {
   const { fake, studies, block } = await open(page, STEP, false);
   await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
+  await block.getByRole("button", { name: "Use 1", exact: true }).click();
   await expect(block).toContainText(CONFIRM_THEN_RUN);
   await expect(studies).toContainText("Not confirmed");
   expect(fake.state().analyses).toEqual([]);
@@ -129,12 +129,12 @@ test("over an unconfirmed revision a proposal to the model applies alone, and le
 test("a proposal touching more than the model applies alone, until only its steps are ticked", async ({ page }) => {
   const { fake, studies, block, latest } = await open(page, STEP_AND_MEASURE, true);
   await expect(block.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
-  await block.getByRole("checkbox", { name: "Change the measure" }).click();
+  await block.getByRole("checkbox", { name: /^Measure/ }).click();
   await expect(block.getByRole("button", { name: "Apply and run" })).toBeVisible();
-  await block.getByRole("checkbox", { name: "Change the measure" }).click();
+  await block.getByRole("checkbox", { name: /^Measure/ }).click();
 
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(block).toContainText("Applied 2 changes");
+  await block.getByRole("button", { name: "Use 2", exact: true }).click();
+  await expect(block).toContainText("Used 2 of 2");
   expect(latest().revision).toBe(2);
   expect(latest().confirmation).toBeUndefined();
   await expect(studies).toContainText("Not confirmed");
@@ -159,7 +159,7 @@ test.describe("a measure changed at once after a proposal with a new step", () =
     const chat = page.getByRole("complementary", { name: "Stats agent" });
     await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
     const block = chat.getByRole("listitem", { name: "Proposal" });
-    await block.getByRole("button", { name: "Apply", exact: true }).click();
+    await block.getByRole("button", { name: "Use 1", exact: true }).click();
     const yourData = page.getByRole("region", { name: "Your data" });
     await yourData.getByRole("button", { name: /Measure/ }).click();
     await page.getByRole("radio", { name: "Risk ratio" }).click();
