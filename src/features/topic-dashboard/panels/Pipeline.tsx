@@ -1,6 +1,6 @@
 import CreatePaper from "@/components/forms/CreatePaper/CreatePaper";
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
-import { runsQuery } from "@/features/extraction";
+import { runsQuery, useRunParam } from "@/features/extraction";
 import { useTopicMembers } from "@/features/members";
 import { PaperLink, papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
@@ -160,6 +160,7 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
   const screening = useQuery(screeningQuery(topicId));
   const votes = useQuery(topicVotesQuery(topicId));
   const runs = useQuery(runsQuery(topicId));
+  const runId = useRunParam();
   const topic = useTopic(topicId).data;
   const [form, setForm] = useState<Form | null>(null);
   const close = () => setForm(null);
@@ -175,7 +176,7 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
           kind: "done",
           pipeline: pipeline(
             topicId,
-            { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, members: members.data },
+            { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, runId, members: members.data },
             votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null
           ),
           reads: { failed: (read) => others[read].isError, retry: (reads) => retryFailed(reads.map((read) => others[read])) },

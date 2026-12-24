@@ -17,7 +17,7 @@ const sample = {
 const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value")] };
 const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading] };
 const run = {
-  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [],
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
   frames: [frame],
 };

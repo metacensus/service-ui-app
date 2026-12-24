@@ -80,7 +80,7 @@ export const useSortParam = (): TitleSort | undefined => {
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
-/** The run the URL's `run` names, or the topic's latest; `null` when the topic has none, or none by that id. */
+/** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
   const runId = useRunParam();
   return useQuery({ ...runsQuery(topicId), select: (runs) => selectRun(runs, runId) });
