@@ -38,7 +38,6 @@ export const undoable = (written: number | undefined, latest: number | undefined
 /** A change's identity within a proposal, for its tick. */
 export const idOf = ({ part, key }: AnalysisSpec_Change) => `${part}:${key}`;
 
-/** The labels of a filter field's values `ids`, as the filter chip prints them. */
 const filterValues = (data: RunData | undefined, field: string, ids: string[]) =>
   ids.map((id) => labelOf(data, data && fieldOf(data, field), id)).join(", ");
 
@@ -132,8 +131,10 @@ export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecCon
   const text = textOf(part, key, after, names);
   if (kind === Kind.Removed) return { where, what: `Remove ${was ?? key}` };
   if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? key, now: "new" };
-  if (part === Part.Run) return { where, what: "Another data set" };
-  if (part === Part.Study) return { where, what: `${text ?? key} · row ${rowOf(after, key) ?? ""}`, now: `now row ${rowOf(before, key) ?? ""}` };
+  if (part === Part.Study) {
+    const [row, was] = [rowOf(after, key), rowOf(before, key)];
+    return { where, what: row ? `${text ?? key} · row ${row}` : (text ?? key), now: was ? `now row ${was}` : undefined };
+  }
   const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];
   const values = b && a && valuesLine(b, a, names.data);
   if (values) return { where, ...values };

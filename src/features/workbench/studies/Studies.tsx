@@ -51,7 +51,6 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
-/** The rows a reading keeps and the papers they come from. */
 export type Tally = { rows: number; papers: number };
 
 /** What a previewed proposal does to the count of the rows the filters keep: the count it makes, the saved content's,

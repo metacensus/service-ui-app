@@ -20,7 +20,6 @@ export const PART_NAMES: Record<Part, string> = {
   [Part.Sandbox]: "Sandbox",
 };
 
-/** The parts the Your data section holds. */
 export const YOUR_DATA_PARTS: ReadonlySet<Part> = new Set([
   Part.Outcome,
   Part.Exposure,

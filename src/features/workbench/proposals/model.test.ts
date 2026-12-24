@@ -75,6 +75,12 @@ describe("a proposal's lines", () => {
     expect(read(base, { selection: { filters: [] } })).toEqual([{ where: "Filter", what: "Remove setting is inpatient" }]);
   });
 
+  it("read a changed study without a row as its paper's name alone", () => {
+    const study = { paperId: "p1", rowId: "", why: "", acts: [], exposedRowId: "", comparatorRowId: "" };
+    const held = { ...base, comparability: { variants: [], overlaps: [], exclusions: [], studies: [{ ...study, why: "a" }] } };
+    expect(read(held, { comparability: { studies: [{ ...study, why: "b" }] } })).toEqual([{ where: "Study", what: "Paper P1" }]);
+  });
+
   it("name a study by its paper's name and a step by its call", () => {
     const study = { paperId: "p1", rowId: "r1", why: "", acts: [], exposedRowId: "", comparatorRowId: "" };
     expect(read(base, { comparability: { studies: [study], variants: [], overlaps: [], exclusions: [] } })).toEqual([{ where: "Study", what: "Paper P1", now: "new" }]);

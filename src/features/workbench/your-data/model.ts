@@ -363,12 +363,13 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
 /** The rows and studies a reading keeps. */
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
   const { rows, kept } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
+  const papers = [...new Set(kept.map((row) => row.paperId))];
   return {
     rows: kept.length,
     ofRows: rows.length,
-    studies: new Set(kept.map((row) => row.paperId)).size,
+    studies: papers.length,
     ofStudies: new Set(rows.map((row) => row.paperId)).size,
-    papers: [...new Set(kept.map((row) => row.paperId))],
+    papers,
   };
 }
 

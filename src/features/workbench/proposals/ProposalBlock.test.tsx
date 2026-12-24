@@ -21,7 +21,7 @@ const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   onRestore: none,
   ...over,
 });
-const used = { used: 1, of: 2, filters: true, revision: 4, leftOut: ["region is EU"], andRun: false };
+const used = { used: 1, of: 2, filters: true, leftOut: ["region is EU"], andRun: false };
 const render = (over?: Partial<ProposalBlockProps>) => renderToStaticMarkup(<ProposalBlock {...props(over)} />);
 
 describe("a live proposal", () => {
@@ -58,13 +58,13 @@ describe("a proposal no longer live", () => {
   });
 
   it("folds a write to the lines used of all, the revision and what was left out, with Undo", () => {
-    const html = render({ status: "applied", applied: used });
+    const html = render({ status: "applied", applied: used, revision: 4 });
     expect(html).toMatch(/Used 1 of 2 in your filters ·.*>Undo</);
     expect(html).toContain("rev 4 · region is EU left out");
   });
 
   it("drops the filters where a line is not Your data's, and the revision where none was made, with no Undo", () => {
-    const html = render({ status: "applied", applied: { ...used, filters: false, revision: undefined, leftOut: [] }, onUndo: undefined });
+    const html = render({ status: "applied", applied: { ...used, filters: false, leftOut: [] }, onUndo: undefined });
     expect(html).toContain("Used 1 of 2<");
     expect(html).not.toContain("rev");
     expect(html).not.toContain("Undo");

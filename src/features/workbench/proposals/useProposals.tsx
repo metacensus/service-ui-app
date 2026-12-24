@@ -129,13 +129,12 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
   const block = (reply: Proposal, index: number) => {
     const heldAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
     const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
-    const lines: Line[] = base
-      ? (() => {
-          const after = applyPatch(base, reply.patch);
-          return linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper }) }));
-        })()
-      : [];
-    const taken = (line: Line, ticked: readonly AnalysisSpec_Change[]) => ticked.some((change) => idOf(change) === idOf(line.change));
+    const after = base && applyPatch(base, reply.patch);
+    const lines: Line[] = base && after ? linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper }) })) : [];
+    const split = (ticked: readonly AnalysisSpec_Change[]) => {
+      const ids = new Set(ticked.map(idOf));
+      return { taken: lines.filter((line) => ids.has(idOf(line.change))), left: lines.filter((line) => !ids.has(idOf(line.change))) };
+    };
     const done = acted.get(index);
     const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
     return (
@@ -144,34 +143,29 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
         lines={lines}
         status={statusOf(index, newest, done?.status)}
         applied={done?.status === "applied" ? done.applied : undefined}
+        revision={done?.status === "applied" ? done.revision : undefined}
         note={done?.status === "applied" ? done.note : undefined}
         busy={busy === index}
         saving={spec.saving}
         failure={failure?.index === index ? failure.text : undefined}
         runs={runs}
         onPreview={(ticked) => spec.preview(ticked && base ? picked(base, reply.patch, ticked) : undefined)}
-        onApply={(ticked) =>
-          base &&
+        onApply={(ticked) => {
+          if (!base) return;
+          const { taken, left } = split(ticked);
           void write(
             index,
             picked(base, reply.patch, ticked),
             (previous, revision, note) => ({
               status: "applied",
-              applied: {
-                used: ticked.length,
-                of: lines.length,
-                filters: inYourData(lines.filter((line) => taken(line, ticked))),
-                revision,
-                leftOut: lines.filter((line) => !taken(line, ticked)).map(leftOutText),
-                andRun: runs(ticked),
-              },
+              applied: { used: ticked.length, of: lines.length, filters: inYourData(taken), leftOut: left.map(leftOutText), andRun: runs(ticked) },
               previous,
               revision,
               note: note ?? (changesModel(ticked) && heldAfter(ticked).length === 0 ? CONFIRM_THEN_RUN : undefined),
             }),
             runs(ticked),
-          )
-        }
+          );
+        }}
         onUndo={canUndo ? () => void write(index, whole(done.previous), () => undefined) : undefined}
         onDismiss={() => act(index, { status: "dismissed" })}
         onRestore={() => act(index, undefined)}

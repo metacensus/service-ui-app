@@ -4,18 +4,13 @@ import { Button, Checkbox, Notice, counted } from "@metacensus/library-ui";
 import { ChatBlock } from "../shell/ChatPane";
 import { idOf, buttonText, type Line, type Status } from "./model";
 
-/** What a write of a proposal did, for its fold. */
 export type Applied = {
-  /** The ticked changes written, of `of` in all. */
   used: number;
   of: number;
   /** Every change written is one Your data holds. */
   filters: boolean;
-  /** The revision written; undefined where the write made none. */
-  revision?: number;
-  /** The lines left unticked. */
   leftOut: readonly string[];
-  /** The write also confirmed and ran: the held path, which folds as it always has. */
+  /** The write also confirmed and ran. */
   andRun: boolean;
 };
 
@@ -25,9 +20,10 @@ export type ProposalBlockProps = {
   /** Its changes from the spec, one line each. */
   lines: readonly Line[];
   status: Status;
-  /** What its write did. */
   applied?: Applied;
-  /** What its write leaves the member to do. */
+  /** The revision its write made; undefined where it made none. */
+  revision?: number;
+  /** What its Apply leaves the member to do. */
   note?: string;
   /** A write of this proposal is in flight. */
   busy: boolean;
@@ -36,7 +32,7 @@ export type ProposalBlockProps = {
   failure?: string;
   /** Puts the ticked changes in view on the canvas, or, with undefined, the spec alone. */
   onPreview: (ticked: readonly AnalysisSpec_Change[] | undefined) => void;
-  /** Whether writing these ticked changes also confirms and runs the revision, which names the button **Apply and run**. */
+  /** Whether applying these ticked changes also confirms and runs the revision, which names the button **Apply and run**. */
   runs: (ticked: readonly AnalysisSpec_Change[]) => boolean;
   onApply: (ticked: readonly AnalysisSpec_Change[]) => void;
   /** Given while the revision its Apply wrote is still the latest. */
@@ -48,7 +44,7 @@ export type ProposalBlockProps = {
 export const titleOf = (lines: readonly unknown[]) => `Proposal · ${counted(lines.length, "change", "changes")}`;
 
 /** What a fold says beneath it: the revision written, and the lines left out. */
-const detailOf = ({ revision, leftOut }: Applied) =>
+const detailOf = ({ leftOut }: Applied, revision: number | undefined) =>
   [revision !== undefined && `rev ${revision}`, leftOut.length > 0 && `${leftOut.join(", ")} left out`].filter(Boolean).join(" · ") || undefined;
 
 /** A folded block: what became of the proposal, and the way back while there is one. */
@@ -82,7 +78,7 @@ const Folded = ({ text, detail, action, onAction, disabled, note, failure }: {
 /** One proposal in the chat: live, it offers its changes; otherwise it says
  *  what became of it. */
 export function ProposalBlock(props: ProposalBlockProps) {
-  const { effect, lines, status, applied, note, busy, saving, failure, onUndo, onRestore } = props;
+  const { effect, lines, status, applied, revision, note, busy, saving, failure, onUndo, onRestore } = props;
   if (status === "applied" && applied)
     return (
       <Folded
@@ -91,7 +87,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
             ? `Applied ${counted(applied.used, "change", "changes")}`
             : `Used ${applied.used} of ${applied.of}${applied.filters ? " in your filters" : ""}`
         }
-        detail={applied.andRun ? undefined : detailOf(applied)}
+        detail={applied.andRun ? undefined : detailOf(applied, revision)}
         action="Undo"
         onAction={onUndo}
         disabled={busy || saving}

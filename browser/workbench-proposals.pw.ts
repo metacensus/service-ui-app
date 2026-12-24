@@ -72,6 +72,7 @@ test("hovering a proposal previews it and dims the rest of the canvas; leaving r
   await expect(steps).toHaveCSS("opacity", "0.45");
   const studies = page.getByRole("region", { name: "Studies" });
   await expect(studies.locator("p[data-proposed]")).toHaveCSS("opacity", "1");
+  // The fixture holds no studies, so there is no table to dim: the section's heading stands for what sits beside the lit line.
   await expect(studies.getByRole("heading", { name: "Studies" })).toHaveCSS("opacity", "0.45");
 
   await page.mouse.move(1400, 880);
