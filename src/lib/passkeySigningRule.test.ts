@@ -83,11 +83,12 @@ const signed = {
   // As sign-up does: with the passkey it enrols, not the stored one.
   signUp: async () =>
     apiClient.signUp(
-      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw" },
+      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw", credentialId: "c", userHandle: "h" },
       { credentialId: new Uint8Array([2]).buffer, publicKey: await encodePublicKey(keys.publicKey) }
     ),
   createTopic: () => apiClient.createTopic({ content: { name: "Sleep", description: "" } }),
   createKey: () => apiClient.createKey({ content: { publicKey: "k", credentialId: "c", userId: "u" } }),
+  createKeyRevocation: () => apiClient.createKeyRevocation({ content: { keyIds: ["k"], userId: "u" } }),
   createProp: () =>
     apiClient.createProp({ topicId: "t", content: { topicId: "t", type: Prop_Type.Statement, description: "" } }),
   setVote: () =>
@@ -162,6 +163,10 @@ const reads = {
   listUserKeysSigned: () => apiClient.listUserKeysSigned({ userId: "u" }),
   listKeys: () => apiClient.listKeys({}),
   listKeysSigned: () => apiClient.listKeysSigned({}),
+  listKeyRevocations: () => apiClient.listKeyRevocations({}),
+  listKeyRevocationsSigned: () => apiClient.listKeyRevocationsSigned({}),
+  listUserKeyRevocations: () => apiClient.listUserKeyRevocations({ userId: "u" }),
+  listUserKeyRevocationsSigned: () => apiClient.listUserKeyRevocationsSigned({ userId: "u" }),
   getSelf: () => apiClient.getSelf({}),
   getSelfSigned: () => apiClient.getSelfSigned({}),
 };

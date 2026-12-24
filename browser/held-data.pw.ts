@@ -254,8 +254,8 @@ test.describe("the approved version", () => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [removal("p2")] });
     const proposed = [removal("p2"), { paperId: "p4", why: "No outcome of interest", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }];
     served.messages.push(
-      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Member" as never, text: "Which papers should leave?", cites: [] },
-      { topicId: "t1", runId: "r1", userId: "u1", seq: 2, role: "Agent" as never, text: "One paper reports no outcome.", cites: [], proposal: { baseRevision: 3, removed: proposed } },
+      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Member" as never, text: "Which papers should leave?", cites: [], inReplyTo: 0 },
+      { topicId: "t1", runId: "r1", userId: "u1", seq: 2, role: "Agent" as never, text: "One paper reports no outcome.", cites: [], inReplyTo: 1, proposal: { baseRevision: 3, removed: proposed } },
     );
     await page.route(`**${R}/approved-run`, (route) => {
       if (route.request().method() === "GET") return route.fallback();

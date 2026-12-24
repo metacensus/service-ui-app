@@ -82,6 +82,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       comparability: content.comparability,
       plan: content.plan,
       sandbox: content.sandbox,
+      fromProposal: 0,
       changes: [],
       preview: previewOf(content, fixture.results, fixture.effects),
     };
@@ -132,6 +133,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       seq: [...messages, ...waiting].filter((m) => m.analysisSpecId === analysisSpecId).length + 1,
       role,
       userId,
+      inReplyTo: 0,
       ...content,
     });
     const sent = said(AnalysisChatMessage_Role.Member, { text, about }, "u1");

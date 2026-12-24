@@ -282,6 +282,8 @@ describe("apiClient writes", () => {
     await apiClient.signUp({
       content: { name: "Ada", email: "ada@example.com", country: "GB" },
       password: "pw",
+      credentialId: "c",
+      userHandle: "h",
     });
 
     expect(bodySent()).toMatchObject({
@@ -300,7 +302,7 @@ describe("apiClient writes", () => {
     );
 
     await apiClient.signUp(
-      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw" },
+      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw", credentialId: "c", userHandle: "h" },
       pending
     );
     await apiClient.createTopic({ content: topic });

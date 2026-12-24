@@ -34,6 +34,7 @@ export async function writeSpec(api: SpecApi, topicId: string, base: WriteBase, 
       analysisSpecId: spec.id,
       expectedRevision: spec.revision,
       ...applyPatch(contentOf(spec), patch),
+      fromProposal: 0,
     });
     return { kind: "saved", spec: saved };
   } catch (error) {
