@@ -21,7 +21,7 @@ test: ## — the Vitest tests
 build: ## — compile to dist
 	npm run -s build
 
-test-browser: build ## — the browser specs, against the build, in the light and dark Chromium projects, and Firefox and WebKit for the passkey spec
+test-browser: build ## — the browser specs, against the build, in the light and dark Chromium projects, Firefox for the passkey spec, and WebKit for the passkey and vote dialog specs
 	npm run -s test:browser
 
 test-image: ## — run the image SERVICE_IMAGE and probe what it serves
