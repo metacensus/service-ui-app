@@ -3,11 +3,11 @@ import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { badgesOf } from "@/components/shared/SignedWrite";
+import { badgesOf, sessionKeyQuery } from "@/components/shared/SignedWrite";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
-import { getPasskey, type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
+import { type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
@@ -59,7 +59,7 @@ export async function enrolKey(
   await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
 }
 
-/** The signatures `enrolKey` asks for, on every try: the new key's possession, then `CreateKey` from this session's key. Creating the passkey signs nothing. */
+/** What `enrolKey` signs. */
 export const ENROL_SIGNATURES = 2;
 
 /** What a failed prompt or write says, naming the device it was asking. */
@@ -75,7 +75,7 @@ export function enrolNotice(error: unknown, stage: Stage, held = false): string 
  */
 export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => void }) {
   const { data: self } = useSelf();
-  const { data: stored } = useQuery({ queryKey: ["add-key", "stored"], queryFn: getPasskey }, queryClient);
+  const { data: stored } = useQuery(sessionKeyQuery, queryClient);
   const held = stored?.otherDevice === true;
   const pending = useRef<Passkey>(undefined);
   const [stage, setStage] = useState<Stage>();

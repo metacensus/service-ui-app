@@ -4,44 +4,39 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { sessionKeyQuery } from "@/components/shared/SignedWrite";
+import { keyHeld } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
-import { getPasskey, passkeyKeyId } from "@/lib/passkey";
-import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { keysQuery } from "@/lib/keys";
 import { AddKey } from "./AddKey";
 
-/** The key this session signs with, as the list names it: the sign-up key, or a listed key by its public key. */
 type ThisDevice = { signUp: boolean; publicKey: string } | null;
 
 const thisDeviceQuery = {
   queryKey: ["this-device-key"],
   queryFn: async (): Promise<ThisDevice> => {
-    const passkey = await getPasskey();
-    if (!passkey) return null;
-    return { publicKey: passkey.publicKey, signUp: (await passkeyKeyId(passkey)) === (await accountKeyId()) };
+    const passkey = await queryClient.ensureQueryData(sessionKeyQuery);
+    return passkey ? { publicKey: passkey.publicKey, signUp: (await keyHeld(passkey)) === "signUp" } : null;
   },
   staleTime: Infinity,
 };
 
-const date = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "date not recorded");
+/** A record's date, as one wording for a record with none. */
+export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");
 
 function Row({ label, recorded, here }: { label: string; recorded?: string; here: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2">
       <span className="font-medium">{label}</span>
-      <span>{date(recorded)}</span>
+      <span>{recordedDate(recorded)}</span>
       {here && <Chip family="purple">This device</Chip>}
     </li>
   );
 }
 
-/**
- * The keys the account holds: the one it signed up with, dated by the account's
- * `recorded`, then each listed key. `listed` is undefined while it loads and
- * `failed` when it could not be read, which is not the same as holding none.
- */
+/** The keys the account holds: the sign-up key, then each listed key. A failed read is not an empty list. */
 export function KeyList({
   signedUp,
   listed,
@@ -68,8 +63,7 @@ export function KeyList({
   );
 }
 
-/** The one-key caution, or the way to add one beyond two. */
-export const oneKey = "Your account holds one key. If the device holding it is lost, so is the account.";
+const oneKey = "Your account holds one key. If the device holding it is lost, so is the account.";
 
 /**
  * Whether a read of the keys is one that sent the account here to add one: an empty list, or a failed read when the
@@ -86,7 +80,7 @@ export function Keys() {
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
-  // An account sent here with no listed key goes on to where it was going once one is listed.
+  // An account sent here to add a key goes on to where it was going once one is listed.
   const sentHere = useRef(false);
   useEffect(() => {
     if (sentToAdd(keys, carriesReturn)) sentHere.current = true;

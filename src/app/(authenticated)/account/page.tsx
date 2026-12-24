@@ -1,4 +1,4 @@
-import { Button, DescriptionList, longDate, PageHeader } from "@metacensus/library-ui";
+import { Button, DescriptionList, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UserRecord } from "@metacensus/library-api";
 
@@ -12,10 +12,10 @@ import { useRouter } from "@/lib/next-navigation-compat";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
-import { Keys } from "./Keys";
+import { Keys, recordedDate } from "./Keys";
 
 /** The member's details, as `GetSelf` holds them. */
-export function You({ self }: { self?: UserRecord }) {
+function You({ self }: { self?: UserRecord }) {
   return (
     <section aria-labelledby="you-heading" className="mt-8">
       <h2 id="you-heading" className="text-2xl font-medium">
@@ -28,7 +28,7 @@ export function You({ self }: { self?: UserRecord }) {
               { label: "Name", value: self.name },
               { label: "Email", value: self.email },
               { label: "Country", value: self.country ? countryName(self.country) : "Not given" },
-              { label: "Recorded", value: self.recorded ? longDate(new Date(self.recorded)) : "Not recorded" },
+              { label: "Recorded", value: recordedDate(self.recorded) },
             ]}
           />
         )}
@@ -38,7 +38,7 @@ export function You({ self }: { self?: UserRecord }) {
 }
 
 /** What the session's key does for the member's signing buttons, ending in the way to approve another device when it can sign. */
-export function SigningState({ canSign, otherDevice }: { canSign?: boolean; otherDevice: boolean }) {
+function SigningState({ canSign, otherDevice }: { canSign?: boolean; otherDevice: boolean }) {
   const approve = useRouterLink()(routes.app.approveDevice);
   return (
     <section aria-labelledby="signing-heading" className="mt-10">

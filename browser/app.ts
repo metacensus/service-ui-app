@@ -188,7 +188,7 @@ export async function asMember(page: Page) {
   );
 }
 
-/** Signs up through the form, which lands on the account page, and goes on to the dashboard through the header, with the session refreshing across document loads. */
+/** Signs up through the form, ending on the dashboard with the session refreshing across document loads. */
 export async function signUp(page: Page) {
   await page.goto("/sign-up");
   await page.getByLabel("Name", { exact: true }).fill("Ada Lovelace");

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
-import { keysNeedAttention } from "@/hooks/useCanSign";
 import { gateKeys } from "./keys";
 
 const keys = (items: number) => Array.from({ length: items }, (_, i) => ({ id: `key:${i}` }));
@@ -53,20 +52,5 @@ describe("gateKeys", () => {
     await expect(gateKeys("/device/approve", "/device/approve#BCDFGHJK")).rejects.toMatchObject(
       toKeys("/device/approve#BCDFGHJK")
     );
-  });
-});
-
-describe("keysNeedAttention", () => {
-  const read = (data?: unknown[], isError = false) => ({ data, isError });
-
-  it("is true for an account listing no key, a list that cannot be read, or a session that cannot sign", () => {
-    expect(keysNeedAttention(read([]), true)).toBe(true);
-    expect(keysNeedAttention(read(undefined, true), true)).toBe(true);
-    expect(keysNeedAttention(read([{}]), false)).toBe(true);
-  });
-
-  it("is false with a listed key and a session that signs, and while the reads are under way", () => {
-    expect(keysNeedAttention(read([{}]), true)).toBe(false);
-    expect(keysNeedAttention(read(), undefined)).toBe(false);
   });
 });

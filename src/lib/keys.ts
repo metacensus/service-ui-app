@@ -15,15 +15,10 @@ export const keysQuery = queryOptions({
   queryFn: () => apiClient.listKeys({}),
 });
 
-/** The redirect to the account page's Keys section, carrying `href`, which the page returns to once a key joins. */
+/** The redirect to the Keys section, carrying `href` to return to. */
 const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
 
-/**
- * The authenticated layout's gate: an account with no listed key reaches only
- * the account page, where adding one is the Keys section. The list is read once
- * and cached, and read again after enrolment. A read that fails sends the account
- * to the page too, which shows the error with a retry.
- */
+/** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */
 export async function gateKeys(pathname: string, href: string = pathname): Promise<void> {
   const onAccount = pathname === routes.app.account;
   let holdsSecond: boolean;
