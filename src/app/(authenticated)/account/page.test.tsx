@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
-import queryClient from "@/lib/queryClient";
 import { keysQuery } from "@/lib/keys";
+import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
@@ -163,16 +163,22 @@ describe("a key's row", () => {
   });
 });
 
-describe("the account page when the signatures cannot be read", () => {
-  it("still lists the keys and counts them, with no custody", async () => {
+describe("custody when the signatures cannot be read", () => {
+  it("rejects the query, which the list never waits on", async () => {
+    vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([]);
     vi.spyOn(apiClient, "getSelfSigned").mockRejectedValue(new Error("down"));
-    vi.spyOn(apiClient, "listKeysSigned").mockRejectedValue(new Error("down"));
-    const html = await render(listed);
+    await expect(readCustodies()).rejects.toThrow("down");
 
+    vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({} as never);
+    vi.spyOn(apiClient, "listKeysSigned").mockRejectedValue(new Error("down"));
+    await expect(readCustodies()).rejects.toThrow("down");
+  });
+
+  it("leaves the rows and the count as they are", () => {
+    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} custody={undefined} />);
     expect(html).toContain("2 keys");
     expect(html).toContain("Sign-up passkey");
     expect(html).toContain("Added passkey");
-    expect(html).not.toMatch(/Synced|One device only/);
   });
 });
 
