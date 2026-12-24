@@ -1,0 +1,97 @@
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+import { methodology } from "../src/features/analysis/model/fixtures";
+import { axe, expect, test } from "./app";
+
+test.use({ signedIn: true, tolerated: [`${api}/topic/t1/question/q29/hold`] });
+
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+const categories = ["Alpha", "Beta", "Gamma", "Delta"];
+const unbroken = `Is ${"x".repeat(300)} stated?`;
+
+type Held = { userId: string; held: boolean };
+const questions = () =>
+  Array.from({ length: 30 }, (_, i) => ({
+    id: `q${i + 1}`,
+    topicId: "t1",
+    methodologyId: "m1",
+    text: i === 0 ? unbroken : `Is measure ${i + 1} stated?`,
+    category: categories[i % categories.length]!,
+    paperIds: i % 3 === 0 ? [] : ["p1", "p2"],
+    holders: [] as Held[],
+  }));
+
+/** The topic's questions, held in memory so a hold changes what the next read returns; q29 refuses its hold. */
+async function serve(page: Page) {
+  const list = questions();
+  for (const path of ["paper", "prop*", "run", "member", "vote"])
+    await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json(methodology)));
+  await page.route(`**${api}/topic/t1/question`, (route) => route.fulfill(json({ items: list })));
+  await page.route(`**${api}/topic/t1/question/*/hold`, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
+    if (id === "q29") return route.fulfill(json({ error: "unavailable" }, 500));
+    list.find((q) => q.id === id)!.holders.push({ userId: "u1", held: true });
+    return route.fulfill(json({}));
+  });
+}
+
+for (const width of [375, 1280])
+  test(`at ${width}px the question table stays inside the page`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serve(page);
+    await page.goto("/topics/t1/topic-analysis");
+    const table = page.getByRole("grid", { name: "Questions" });
+    await expect(table).toBeVisible();
+    const inside = () =>
+      page.evaluate(() => {
+        const fits = (el: Element | null) => !el || el.scrollWidth <= el.clientWidth;
+        return fits(document.documentElement) && fits(document.querySelector(".mc-data-table-scroll"));
+      });
+    expect(await inside()).toBe(true);
+
+    const headers = table.getByRole("columnheader");
+    if (width === 375) {
+      for (const hidden of ["Category", "References", "Held by"]) await expect(headers.filter({ hasText: hidden })).toHaveCount(0);
+      const first = table.getByRole("row").nth(1);
+      await expect(first.getByRole("link")).toBeVisible();
+      await expect(first.getByRole("button", { name: /^Claim:/ })).toBeVisible();
+      await first.getByRole("button", { name: /^Papers and holders:/ }).click();
+      await expect(page.getByText("0 references")).toBeVisible();
+      await expect(page.getByText("No papers yet.")).toBeVisible();
+      await expect(page.getByText("No one holds it.")).toBeVisible();
+    } else {
+      for (const shown of ["Category", "References", "Held by"]) await expect(headers.filter({ hasText: shown })).toHaveCount(1);
+    }
+    expect(await inside()).toBe(true);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
+
+test("Claim all shown claims every page of the unclaimed questions and names the one it could not", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-analysis");
+  const table = page.getByRole("grid", { name: "Questions" });
+  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("checkbox", { name: /Unclaimed/ }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Rows 1–25 of 30")).toBeVisible();
+
+  const all = page.getByRole("button", { name: "Claim all shown · 30" });
+  await all.click();
+  await expect(page.getByRole("status").filter({ hasText: "1 question could not be claimed" })).toBeVisible();
+
+  // Every other question is held now, so the Unclaimed filter leaves the refused one alone.
+  const failed = table.getByRole("row").filter({ hasText: "Is measure 29 stated?" });
+  await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
+  await expect(page.getByText("Rows 1–1 of 1")).toBeVisible();
+
+  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("checkbox", { name: /Unclaimed/ }).uncheck();
+  await page.keyboard.press("Escape");
+  await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(25);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
+  await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(4);
+  await expect(table.getByRole("alert")).toHaveCount(1);
+});
