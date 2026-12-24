@@ -27,9 +27,30 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
+export const StateGlyph = ({ state }: { state: QuestionState }) => {
+  const Glyph = stateGlyph[state];
+  return (
+    <span className="inline-flex items-center">
+      <Glyph aria-hidden />
+      <span className="sr-only">{stateLabel[state]}</span>
+    </span>
+  );
+};
+
+const Swatch = ({ hue }: { hue: string }) => (
+  <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+);
+
+export const CategoryHue = ({ category, hue }: { category: string; hue: string }) => (
+  <span className="inline-flex">
+    <Swatch hue={hue} />
+    <span className="sr-only">{category}</span>
+  </span>
+);
+
 export const CategoryMark = ({ category, hue }: { category: string; hue: string }) => (
   <span className="inline-flex items-center gap-1.5">
-    <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+    <Swatch hue={hue} />
     {category}
   </span>
 );
@@ -42,7 +63,17 @@ export const holderNames = (q: Question, people: readonly Person[]): string =>
   holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
 
 /** A member who has submitted cannot leave, so it offers nothing then. */
-export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {
+export const HoldButton = ({
+  topicId,
+  question,
+  userId,
+  onSaved,
+}: {
+  topicId: string;
+  question: Question;
+  userId: string | undefined;
+  onSaved?: () => void;
+}) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
   if (!userId || hold?.submitted) return null;
@@ -54,38 +85,9 @@ export const HoldButton = ({ topicId, question, userId }: { topicId: string; que
         variant="secondary"
         aria-label={`${label}: ${question.text}`}
         disabled={setHold.isPending}
-        onClick={() => setHold.mutate({ questionIds: [question.id], held })}
+        onClick={() => setHold.mutate({ questionId: question.id, held }, { onSuccess: onSaved })}
       >
         {label}
-      </Button>
-      {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
-    </span>
-  );
-};
-
-export const ClaimSection = ({
-  topicId,
-  category,
-  questions,
-  userId,
-}: {
-  topicId: string;
-  category: string;
-  questions: readonly Question[];
-  userId: string | undefined;
-}) => {
-  const setHold = useSetHold(topicId);
-  const open = questions.filter((q) => !holdOf(q, userId));
-  if (!userId || open.length === 0) return null;
-  return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <Button
-        variant="secondary"
-        aria-label={`Claim all ${category} questions`}
-        disabled={setHold.isPending}
-        onClick={() => setHold.mutate({ questionIds: open.map((q) => q.id), held: true })}
-      >
-        Claim all
       </Button>
       {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
     </span>
