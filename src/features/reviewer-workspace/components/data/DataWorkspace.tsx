@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LoadingState } from "@metacensus/library-ui";
+import { ErrorState, LoadingState } from "@metacensus/library-ui";
 import { NO_LABELS, fetchSchemaIndex, withCategoryCounts } from "@/features/reviewer-workspace/data/api";
 import { useRunResults, useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
 import {
@@ -27,6 +27,8 @@ import {
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
 import { useTopicPapers } from "@/features/papers";
+import { useWithheld } from "@/features/analysis/hooks/useWithheld";
+import { withheldReason } from "@/features/analysis/model/evidenceQuestion";
 import PaperTree, { type PaperTreeState } from "./PaperTree";
 import SchemaSelect, {
   INITIAL_SELECT_STATE,
@@ -62,10 +64,16 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
 
   // The table lists the papers at once; each paper's category counts follow as its result is read.
   const read = useRunResults(topicId, runId, schema.groups !== undefined && !schema.isError);
-  const index = useMemo(
-    () => indexQuery.data && groupsRead.run && withCategoryCounts(indexQuery.data, catalog, read.results, groupsRead.run),
-    [indexQuery.data, catalog, read.results, groupsRead.run]
-  );
+  const gate = useWithheld(topicId);
+  const withheld = gate.withheld;
+  // A withheld paper's result is never counted: it is marked counted with nothing in it, so it shows no counts and is not still being read.
+  const index = useMemo(() => {
+    if (!indexQuery.data || !groupsRead.run || !withheld) return undefined;
+    const open = (i: number) => withheld.has(indexQuery.data.papers[i].paper_id);
+    const counted = withCategoryCounts(indexQuery.data, catalog, read.results.map((result, i) => (open(i) ? undefined : result)), groupsRead.run);
+    return { ...counted, papers: counted.papers.map((paper, i) => (open(i) ? { ...paper, row_count: 0, categories: {} } : paper)) };
+  }, [indexQuery.data, catalog, read.results, groupsRead.run, withheld]);
+  const withheldIds = useMemo(() => new Set(withheld?.keys()), [withheld]);
 
   const [state, setState] = useState<SelectState>(() => {
     if (!seed) return INITIAL_SELECT_STATE;
@@ -185,7 +193,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     (manifestQuery.isError && !manifestQuery.data) ||
     groupsRead.vocabulariesFailed ||
     (groupsRead.isError && groupsRead.groups === undefined);
-  const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading;
+  const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading || gate.isPending;
 
   return (
     <div>
@@ -207,6 +215,10 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         </div>
       )}
 
+      {!runDataError && !indexPending && gate.error && (
+        <ErrorState onRetry={gate.retry}>The extracted data could not be loaded.</ErrorState>
+      )}
+
       {!runDataError && !indexPending && index && (
         <SchemaSelect
           index={index}
@@ -219,7 +231,10 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
           approved={approved}
           nameOf={nameOf}
           topicId={topicId}
+          withheld={withheldIds}
           renderPaper={(paperId) => {
+            const reason = withheld?.get(paperId);
+            if (reason) return <p className="p-3 text-sm text-muted-foreground">{withheldReason(reason)}</p>;
             const paper = paperById.get(paperId);
             if (!paper) return null;
             return (

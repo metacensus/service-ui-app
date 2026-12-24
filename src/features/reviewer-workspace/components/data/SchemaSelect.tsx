@@ -111,6 +111,7 @@ export default function SchemaSelect({
   approved,
   nameOf: memberName,
   topicId,
+  withheld,
 }: {
   index: SchemaIndex;
   /** A paper's result could not be read, so its categories stay not counted. */
@@ -125,6 +126,8 @@ export default function SchemaSelect({
   /** A member's name, by user id. */
   nameOf: (userId: string) => string;
   topicId: string;
+  /** Papers whose findings are withheld from the caller: their rows show no counts. */
+  withheld?: ReadonlySet<string>;
 }) {
   const allPapers = index.papers;
   const { name: titleFor } = useTopicPapers(topicId);
@@ -519,7 +522,7 @@ export default function SchemaSelect({
                 )}
               </span>
               <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                {terms.length > 0 ? (
+                {withheld?.has(paper.paper_id) ? null : terms.length > 0 ? (
                   <>
                     <span className="font-semibold text-foreground">{findings}</span>
                     <span className="hidden sm:inline"> of {paper.row_count} findings</span>
