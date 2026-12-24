@@ -11,7 +11,8 @@ import { UNLISTED_SPECS, unlistedFixture } from "./unlistedFixtures";
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
 
-import YourData, { ValueList } from "./YourData";
+import { FilterPanel } from "./FilterPanel";
+import YourData from "./YourData";
 
 const fixture = unlistedFixture();
 const data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
@@ -84,24 +85,35 @@ describe("values a field's list does not offer", () => {
   });
 });
 
-const list = (filter: AnalysisFilter) => renderToStaticMarkup(<ValueList data={data} includeDerived filter={filter} onChange={() => {}} />);
+const list = (filter: AnalysisFilter) =>
+  renderToStaticMarkup(
+    <FilterPanel
+      data={data}
+      selection={{ ...latest(UNLISTED_SPECS.tox).selection!, outcome: filter }}
+      slot={{ kind: "clause", clause: "outcome" }}
+      title="Outcome"
+      includeDerived
+      onCommit={() => {}}
+      close={() => {}}
+    />,
+  );
 
-describe("a value list holding a refused value", () => {
+describe("a panel holding a refused value", () => {
   it("lists it first, ticked and marked, with its line and the rows line", () => {
     const markup = list(keeps("outcome", ["tox"]));
     expect([...markup.matchAll(/<span>([^<]*)<\/span><\/label>/g)].map((m) => m[1])).toEqual([
       "tox · not in the list",
-      "toxicity · 4 rows",
-      "response · 2 rows",
-      "survival · 0 rows",
+      "toxicity",
+      "response",
+      "survival",
     ]);
     expect(markup).toContain("“tox” was retired from the list, and “toxicity” replaces it.");
     expect(markup).toContain("2 rows hold a value that can&#x27;t be picked: it was retired from the list.");
   });
 
   it("disables the refused value when it is the only one", () => {
-    const markup = list(keeps("setting", ["home"]));
-    expect(markup).toContain('disabled="" checked=""/><span>home · not in the list');
+    const markup = list(keeps("outcome", ["tox"]));
+    expect(markup).toContain('disabled="" checked=""/><span>tox · not in the list');
     expect(markup.match(/disabled=""/g)).toHaveLength(1);
   });
 });

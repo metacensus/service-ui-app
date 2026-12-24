@@ -21,19 +21,21 @@ async function open(page: Page, spec: string, clause: RegExp) {
   return { yourData, saved };
 }
 
-test("a clause's list and the picker offer the current entries only, and say how many rows hold others", async ({ page }) => {
+test("a clause's panel and + Add filter's list the current entries only, and say how many rows hold others", async ({ page }) => {
   const { yourData } = await open(page, "as2", /^Outcome toxicity/);
   await expect(yourData.getByRole("note")).toHaveCount(0);
   await yourData.getByRole("button", { name: /^Outcome toxicity/ }).click();
-  await expect(page.getByRole("list", { name: "outcome values" }).getByRole("listitem")).toHaveText(["toxicity · 4 rows", "response · 2 rows", "survival · 0 rows"]);
+  const outcome = page.getByRole("table", { name: "outcome values" });
+  await expect(outcome.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response22", "survival00"]);
   await expect(page.getByText("2 rows hold a value that can't be picked: it was retired from the list.")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   await yourData.getByRole("button", { name: "Add filter" }).click();
-  const picker = page.getByRole("dialog", { name: "Add filter" });
-  await picker.getByRole("button", { name: /^setting/ }).click();
-  await expect(picker.getByRole("list", { name: "setting values" }).getByRole("listitem")).toHaveText(["inpatient · 4 rows · 2 studies", "outpatient · 2 rows · 1 study"]);
-  await expect(picker).toContainText("2 rows hold values that can't be picked: some were retired from the list, and some were never in it.");
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: /^setting/ }).click();
+  await expect(panel.getByRole("table", { name: "setting values" }).getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["inpatient42", "outpatient21"]);
+  await expect(panel).toContainText("2 rows hold values that can't be picked: some were retired from the list, and some were never in it.");
 });
 
 test("a saved analysis holding a retired id names it and its replacement, and ticking the replacement saves only current values", async ({ page }) => {
@@ -42,14 +44,15 @@ test("a saved analysis holding a retired id names it and its replacement, and ti
   await expect(alert).toHaveText("Outcome holds “tox”, which its list doesn't offer. No change to this analysis saves until it is replaced: open it and tick another value.");
   const before = saved().revision;
   await yourData.getByRole("button", { name: /^Outcome tox/ }).click();
-  const values = page.getByRole("list", { name: "outcome values" });
+  const values = page.getByRole("table", { name: "outcome values" });
   await expect(values.getByRole("checkbox", { name: "tox · not in the list" })).toBeChecked();
   await expect(values.getByRole("checkbox", { name: "tox · not in the list" })).toBeDisabled();
   await expect(page.getByText("“tox” was retired from the list, and “toxicity” replaces it.")).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await values.getByRole("checkbox", { name: /^toxicity/ }).click();
+  await values.getByRole("checkbox", { name: "toxicity" }).click();
+  await page.keyboard.press("Escape");
   await expect(alert).toHaveCount(0);
   expect(saved().revision).toBe(before + 1);
   expect(saved().selection?.outcome?.values).toEqual(["toxicity"]);
@@ -59,10 +62,11 @@ test("a filter whose only value was never listed is replaced by ticking a curren
   const { yourData, saved } = await open(page, UNLISTED_SPECS.home, /^setting home/);
   await expect(yourData.getByRole("note")).toContainText("Setting holds “home”");
   await yourData.getByRole("button", { name: /^setting home/ }).click();
-  const values = page.getByRole("list", { name: "setting values" });
+  const values = page.getByRole("table", { name: "setting values" });
   await expect(values.getByRole("checkbox", { name: "home · not in the list" })).toBeDisabled();
   await expect(page.getByText("“home” was never in the list.")).toBeVisible();
-  await values.getByRole("checkbox", { name: /^inpatient/ }).click();
+  await values.getByRole("checkbox", { name: "inpatient" }).click();
+  await page.keyboard.press("Escape");
   await expect(yourData.getByRole("note")).toHaveCount(0);
   expect(saved().selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient"]]]);
 });
