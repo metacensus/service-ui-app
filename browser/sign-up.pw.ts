@@ -39,13 +39,15 @@ async function fill(page: import("@playwright/test").Page) {
 test.describe("with one key", () => {
   test.use({ enrolled: false });
 
-  test("signing up lands on the second-key step, which holds the account until a key on another device joins", async ({
+  test("signing up lands on the account page's Keys section, which holds the account until a key on another device joins", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/second-key$/);
-    await expect(page.getByRole("heading", { name: "Add a second key." })).toBeVisible();
+    await expect(page).toHaveURL(/\/account#keys$/);
+    await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+    await expect(page.getByText("Your account holds one key.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add a second key" })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     // Document loads need a session to resume.
@@ -53,15 +55,15 @@ test.describe("with one key", () => {
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }) })
     );
     await page.goto("/topics");
-    await expect(page).toHaveURL(/\/second-key\?redirect=%2Ftopics$/);
+    await expect(page).toHaveURL(/\/account\?redirect=%2Ftopics#keys$/);
   });
 
-  test("a phone joins through device link: the step shows its address, takes the phone's code, approves, and lands on the dashboard", async ({
+  test("a phone joins through device link: the Keys section shows its address, takes the phone's code, approves, and lands on the dashboard", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/second-key$/);
+    await expect(page).toHaveURL(/\/account#keys$/);
 
     // The phone's link: a real key, since the approval derives its id; claimed and proven as soon as this device claims it.
     const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
@@ -105,18 +107,18 @@ test.describe("with one key", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test("a security key that cannot verify the person leaves the person on the step with the reason and a retry, then a security key enrols", async ({
+  test("a security key that cannot verify the person leaves the person on the page with the reason and a retry, then a security key enrols", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/second-key$/);
+    await expect(page).toHaveURL(/\/account#keys$/);
 
     const { authenticatorId } = await addSecurityKey(false);
     await page.getByRole("button", { name: "Add a key on another device" }).click();
     await expect(page.getByRole("alert").or(page.locator(".mc-status-line")).getByText(/Asked: your phone or security key/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(page).toHaveURL(/\/second-key$/);
+    await expect(page).toHaveURL(/\/account#keys$/);
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
@@ -126,7 +128,7 @@ test.describe("with one key", () => {
   });
 });
 
-test("signing up goes straight from Register to the passkey prompt and reaches the dashboard", async ({
+test("signing up goes straight from Register to the passkey prompt and reaches the account page", async ({
   page,
 }) => {
   await fill(page);
@@ -135,7 +137,7 @@ test("signing up goes straight from Register to the passkey prompt and reaches t
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Register" }).click();
-  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page).toHaveURL(/\/account#keys$/);
 });
 
 test.describe("rejected", () => {

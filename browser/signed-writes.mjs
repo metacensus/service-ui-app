@@ -21,18 +21,18 @@ async function createAccount(page, origin, cdp, internal) {
   await page.getByLabel("Country").selectOption("US");
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
-    await page.waitForURL("**/second-key");
+    await page.waitForURL("**/account#keys");
   } catch (error) {
     const notices = await page.locator('[role="alert"], [role="status"]').allTextContents();
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
   }
-  // The authenticated layout holds a one-key account on the step, whatever page it asks for.
+  // The authenticated layout holds a one-key account on the account page, whatever page it asks for.
   const selfURL = new URL(`${apiPrefix}/self`, origin);
   const [selfResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
     page.goto(new URL("/dashboard", origin).href),
   ]);
-  await page.waitForURL("**/second-key?redirect=%2Fdashboard");
+  await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it holds a copy.
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
@@ -41,7 +41,7 @@ async function createAccount(page, origin, cdp, internal) {
   await page.waitForURL("**/dashboard");
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
   const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
-  assert.equal(enrolled.length, 1, "the step must create one credential on the security key");
+  assert.equal(enrolled.length, 1, "the Keys section must create one credential on the security key");
   const self = await selfResponse.json();
   assert.equal(self.content.email, email);
   assert.ok(self.id, "the signed-up user must have an ID");

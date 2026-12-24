@@ -1,13 +1,19 @@
-import { getPasskey, passkeyKeyId } from "@/lib/passkey";
+import { getPasskey, type Passkey, passkeyKeyId } from "@/lib/passkey";
 import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
-import { keysQuery } from "@/lib/secondKey";
+import { keysQuery } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+/** Which of the account's keys `passkey` is: the one it signed up with, a listed one, or neither. */
+export async function keyHeld(passkey: Passkey): Promise<"signUp" | "listed" | undefined> {
+  if ((await passkeyKeyId(passkey)) === (await accountKeyId())) return "signUp";
+  const listed = await queryClient.ensureQueryData(keysQuery);
+  return listed.some((key) => key.publicKey === passkey.publicKey) ? "listed" : undefined;
+}
+
 /**
- * Whether this session holds a key the signed-in account holds: the one it
- * signed up with, or one `ListKeys` lists.
+ * Whether this session holds a key the signed-in account holds.
  * Sign-up and log-in clear the cache, a write the API rejects reads it again,
  * and so does a return to the window, which sees another tab's sign-up.
  */
@@ -15,10 +21,7 @@ export const canSignQuery = queryOptions({
   queryKey: ["can-sign"],
   queryFn: async (): Promise<boolean> => {
     const passkey = await getPasskey();
-    if (!passkey) return false;
-    if ((await passkeyKeyId(passkey)) === (await accountKeyId())) return true;
-    const listed = await queryClient.ensureQueryData(keysQuery);
-    return listed.some((key) => key.publicKey === passkey.publicKey);
+    return passkey ? (await keyHeld(passkey)) !== undefined : false;
   },
   staleTime: Infinity,
   refetchOnWindowFocus: "always",
