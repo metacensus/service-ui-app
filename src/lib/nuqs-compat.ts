@@ -30,24 +30,22 @@ export function useQueryState(
     (next) => {
       const current = new URLSearchParams(
         window.location.search ?? ""
-      );
+      ).get(key);
       const resolved =
-        typeof next === "function"
-          ? next(current.get(key) ?? defaultValue)
-          : next;
+        typeof next === "function" ? next(current ?? defaultValue) : next;
 
-      if (clearOnDefault && (resolved === defaultValue || resolved === "")) {
-        current.delete(key);
-      } else {
-        current.set(key, resolved);
-      }
+      const cleared = clearOnDefault && (resolved === defaultValue || resolved === "");
 
-      const searchObj: Record<string, string> = {};
-      current.forEach((v, k) => {
-        searchObj[k] = v;
-      });
-
-      navigate({ to: ".", search: searchObj, replace: true });
+      // The updater edits the router's own search, so values it holds as numbers stay numbers.
+      navigate({
+        to: ".",
+        replace: true,
+        resetScroll: false,
+        search: (prev: Record<string, unknown>) => {
+          const { [key]: _, ...rest } = prev;
+          return cleared ? rest : { ...rest, [key]: resolved };
+        },
+      } as never);
     },
     [key, defaultValue, clearOnDefault, navigate]
   );

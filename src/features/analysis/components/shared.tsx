@@ -1,17 +1,35 @@
 import type { Question } from "@metacensus/library-api";
 import { Button, CheckIcon, PlusIcon, ProgressIcon, StatusChip } from "@metacensus/library-ui";
 import { Link } from "@tanstack/react-router";
+import { createContext, useContext, type MouseEvent } from "react";
 import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
 import { refusal } from "../model/refusal";
 import { holdOf, holdsOf, stateLabel, stateOf, type QuestionState } from "../model/evidenceQuestion";
 
 export type Person = { id: string; name: string };
 
-export const QuestionLink = ({ topicId, question }: { topicId: string; question: Question }) => (
-  <Link to="/topics/$topicId/topic-analysis/questions/$questionId" params={{ topicId, questionId: question.id }}>
-    {question.text}
-  </Link>
-);
+/** The question last opened, and what opening one does; the page provides both, and a link without them is a plain link. */
+export type OpenQuestionContext = { at: string; open: (event: MouseEvent<HTMLAnchorElement>, questionId: string) => void };
+export const OpenQuestion = createContext<OpenQuestionContext>({ at: "", open: () => {} });
+
+/** `queue` marks My queue's copy of a question, which the page scrolls to only when no other copy shows. */
+export const QuestionLink = ({ topicId, question, copy = "view" }: { topicId: string; question: Question; copy?: "view" | "queue" }) => {
+  const { at, open } = useContext(OpenQuestion);
+  const last = question.id === at;
+  return (
+    <>
+      <Link
+        to="/topics/$topicId/topic-analysis/questions/$questionId"
+        params={{ topicId, questionId: question.id }}
+        onClick={(event) => open(event, question.id)}
+        {...(last && { "aria-current": "location", "data-question-at": copy })}
+      >
+        {question.text}
+      </Link>
+      {last && <span className="text-sm text-muted-foreground">{" · Last opened"}</span>}
+    </>
+  );
+};
 
 export const referenceCount = (n: number) => `${n} ${n === 1 ? "reference" : "references"}`;
 
@@ -62,7 +80,6 @@ export const personName = (people: readonly Person[], userId: string): string =>
 export const holderNames = (q: Question, people: readonly Person[]): string =>
   holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
 
-/** A member who has submitted cannot leave, so it offers nothing then. */
 export const HoldButton = ({
   topicId,
   question,

@@ -29,7 +29,7 @@ const MyQueue = ({ topicId, questions, userId }: Props) => {
           <StateGlyph state={state} />
           <CategoryHue category={q.category} hue={hues.get(q.category)!} />
           <span className="min-w-0 flex-1 truncate" title={q.text}>
-            <QuestionLink topicId={topicId} question={q} />
+            <QuestionLink topicId={topicId} question={q} copy="queue" />
           </span>
           <span className="shrink-0 text-sm text-muted-foreground">{referenceCount(q.paperIds.length)}</span>
           <span className="shrink-0">

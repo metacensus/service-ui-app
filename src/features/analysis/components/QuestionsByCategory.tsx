@@ -1,5 +1,5 @@
 import type { Question } from "@metacensus/library-api";
-import { DataTable, type DataTableColumn, type DataTableFacets } from "@metacensus/library-ui";
+import { Button, DataTable, type DataTableColumn, type DataTableFacets } from "@metacensus/library-ui";
 import { useState } from "react";
 import useNarrow from "@/hooks/useNarrow";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
@@ -26,9 +26,10 @@ type Props = {
   people: readonly Person[];
   userId: string | undefined;
   table: QuestionTableState;
-  onTableChange: (table: QuestionTableState) => void;
-  failed?: ReadonlyMap<string, unknown>;
-  onHeld?: () => void;
+  /** A change to the table, which composes with another made in the same event. */
+  onTableChange: (change: Partial<QuestionTableState>) => void;
+  failed: ReadonlyMap<string, unknown> | undefined;
+  onHeld: () => void;
 };
 
 const WIDE = ["text", "category", "papers", "state", "holders", "hold"];
@@ -36,10 +37,10 @@ const NARROW = ["text", "state", "hold"];
 
 const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table, onTableChange, failed, onHeld }: Props) => {
   const narrow = useNarrow();
-  const [held, setHeld] = useState<{ narrow: boolean; keys: string[] }>();
-  const visibleColumns = held?.narrow === narrow ? held.keys : narrow ? NARROW : WIDE;
+  const [chosen, setChosen] = useState<{ narrow: boolean; keys: string[] }>();
+  const visibleColumns = chosen?.narrow === narrow ? chosen.keys : narrow ? NARROW : WIDE;
   const hues = categoryHues(questions);
-  const set = (change: Partial<QuestionTableState>) => onTableChange({ ...table, ...change });
+  const set = onTableChange;
   const { rows, page } = pageOf(shown, table);
 
   const columns: DataTableColumn<Question>[] = [
@@ -91,7 +92,18 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
   if (table.category.length > 0) facets.category = table.category;
   if (table.state.length > 0) facets.state = table.state.map((k) => stateLabel[k]);
 
+  const hiddenFacet = table.category.length > 0 && !visibleColumns.includes("category");
+
   return (
+    <>
+      {hiddenFacet && (
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span>{`Category: ${table.category.join(", ")}`}</span>
+          <Button variant="secondary" onClick={() => set({ category: [], page: 0 })}>
+            Clear category filter
+          </Button>
+        </p>
+      )}
     <DataTable
       label="Questions"
       className="max-md:[&_.mc-table_td]:px-1 max-md:[&_.mc-data-table-head]:px-1"
@@ -117,7 +129,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       pageSize={table.pageSize}
       onPageSizeChange={(pageSize) => set({ pageSize, page: 0 })}
       visibleColumns={visibleColumns}
-      onVisibleColumnsChange={(keys) => setHeld({ narrow, keys })}
+      onVisibleColumnsChange={(keys) => setChosen({ narrow, keys })}
       detail={(q) => (
         <QuestionBand topicId={topicId} question={q} people={people} narrow={narrow} hue={hues.get(q.category)!} />
       )}
@@ -125,6 +137,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       expanded={table.open}
       onExpandedChange={(keys) => set({ open: keys.map(String) })}
     />
+    </>
   );
 };
 

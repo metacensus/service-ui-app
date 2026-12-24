@@ -45,6 +45,7 @@ import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-revi
 import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
 import {
   Analysis,
+  analysisSearch,
   OverallStepPage,
   PaperStepPage,
   OpenWalkPage,
@@ -411,6 +412,7 @@ const topicReviewDataRoute = createRoute({
 const topicAnalysisRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-analysis",
+  validateSearch: analysisSearch,
   head: topicHead("Analysis"),
   component: function TopicAnalysisRoute() {
     const { topicId } = topicAnalysisRoute.useParams();
