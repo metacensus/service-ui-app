@@ -39,7 +39,7 @@ export type StudyRow = {
   /** The one line of why, from the study's or the exclusion's own. */
   why: string;
   candidates: Candidate[];
-  /** The study is in the spec, and the analysis refuses it: a rule computed its count. `reason` says which. */
+  /** The study is in the spec, and the analysis refuses it: the run derived its count. `reason` says which. */
   refused?: boolean;
   /** What the question's clauses and filters say of the rows it names; undefined where it is left out or its rows are not read. */
   fit?: Fit;

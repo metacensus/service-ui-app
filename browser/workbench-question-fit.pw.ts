@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { COUNT_TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
+import { COUNT_TITLES, SPEC, derivedCountsFixture } from "../src/features/workbench/your-data/derivedFixtures";
 import { expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -12,7 +12,7 @@ const term = (id: string, printed: string) => ({ kind: Value_Kind.Term, text: ""
 
 /** p2 and p5 hold an outcome the question does not keep, p1's code is pending, and nobody is left out. */
 async function open(page: Page) {
-  const fixture = computedCountsFixture({ mode: "stated" });
+  const fixture = derivedCountsFixture({ mode: "stated" });
   fixture.results = fixture.results.map((result) => ({
     ...result,
     rows: result.rows.map((row) => {

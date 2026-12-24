@@ -25,7 +25,7 @@ export type Field = {
   entity: string;
   description: string;
   required: boolean;
-  /** Filled by a rule from another field, not read from the paper. */
+  /** A value the run calculated or inferred, not one the paper reports. */
   derived: boolean;
   /** The `Vocabulary.name` whose entries are its values; empty for none. */
   vocabulary: string;
@@ -101,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: field.mode === "computed" || field.computed !== undefined,
+        derived: field.mode === "computed" || field.mode === "read" || field.computed !== undefined,
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),
@@ -268,7 +268,7 @@ export const filtersOf = (selection: AnalysisSelection | undefined): AnalysisFil
       )
     : [];
 
-/** The values a selection reads: reported ones, or those and the ones a rule derived. */
+/** The values a selection reads: reported ones, or those and the ones the run derived. */
 export const VALUES = { reported: "Reported", derived: "Reported and derived" } as const;
 
 const depth = (data: RunData, entity: string): number => (data.parents[entity] ? 1 + depth(data, data.parents[entity]!) : 0);
@@ -276,23 +276,23 @@ const depth = (data: RunData, entity: string): number => (data.parents[entity] ?
 /** How a selection's two counts read for a reader: "events" or "total". */
 export type CountRole = "events" | "total";
 
-/** A count field a rule computes, which a selection keeping reported values cannot read. */
-export type ComputedCount = { role: CountRole; field: string };
+/** A count field the run computes, which a selection keeping reported values cannot read. */
+export type DerivedCount = { role: CountRole; field: string };
 
-/** The selection's count fields that a rule computes, when it keeps reported values only. */
-export const computedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): ComputedCount[] =>
+/** The selection's count fields that the run computes, when it keeps reported values only. */
+export const derivedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): DerivedCount[] =>
   includeDerived || !counts
     ? []
     : (["events", "total"] as const).flatMap((role) => (fieldOf(data, counts[role])?.derived ? [{ role, field: counts[role] }] : []));
 
-/** What a member reads for a study, or every study, a computed count leaves out. */
-export const computedReason = (computed: ComputedCount[]): string => {
-  const named = computed.map(({ role, field }) => `the ${role} count (${field})`);
-  return `${named.join(" and ")} ${named.length === 1 ? "is" : "are"} computed by a rule, and Values is set to "${VALUES.reported}".`;
+/** What a member reads for a study, or every study, a derived count leaves out. */
+export const derivedReason = (derived: DerivedCount[]): string => {
+  const named = derived.map(({ role, field }) => `the ${role} count (${field})`);
+  return `${named.join(" and ")} ${named.length === 1 ? "is" : "are"} derived from the paper rather than reported in it, and Values is set to "${VALUES.reported}".`;
 };
 
-/** What a member can change to read the studies a computed count leaves out. */
-export const computedChange = `Under Your data, set Values to "${VALUES.derived}" or choose other Counts.`;
+/** What a member can change to read the studies a derived count leaves out. */
+export const derivedChange = `Under Your data, set Values to "${VALUES.derived}" or choose other Counts.`;
 
 /** The filters every candidate row keeps, and under `counts` the arms of which it keeps one. */
 export type Reading = { filters: AnalysisFilter[]; arms: AnalysisFilter[] };
@@ -315,26 +315,26 @@ export const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
   return chain;
 };
 
-/** Which of the `computed` count fields a row holds: its entity or an ancestor's holds the field, or a row of the
+/** Which of the derived count fields a row holds: its entity or an ancestor's holds the field, or a row of the
  *  field's entity sits beneath it. */
-const holdsOf = (data: RunData, byKey: Map<string, Row>, computed: ComputedCount[]) => {
-  const entities = new Map(computed.map(({ field }) => [field, fieldOf(data, field)!.entity]));
-  const above = new Map(computed.map(({ field }) => [field, new Set<string>()]));
+const holdsOf = (data: RunData, byKey: Map<string, Row>, derived: DerivedCount[]) => {
+  const entities = new Map(derived.map(({ field }) => [field, fieldOf(data, field)!.entity]));
+  const above = new Map(derived.map(({ field }) => [field, new Set<string>()]));
   for (const row of data.rows)
     for (const [field, entity] of entities)
       if (row.entity === entity) for (const at of chainOf(byKey, row)) above.get(field)!.add(at.key);
-  return (row: Row): ComputedCount[] => computed.filter(({ field }) => above.get(field)!.has(row.key) || chainOf(byKey, row).some((at) => at.entity === entities.get(field)));
+  return (row: Row): DerivedCount[] => derived.filter(({ field }) => above.get(field)!.has(row.key) || chainOf(byKey, row).some((at) => at.entity === entities.get(field)));
 };
 
 /** The rows of the deepest entity that holds a filtered field (of all rows
  *  when nothing is filtered), the ones every filter keeps, and the ones that
- *  also keep clear of a computed count. A row passes a filter on its own
+ *  also keep clear of a derived count. A row passes a filter on its own
  *  entity by its own cells, and a filter on an ancestor entity through the
  *  row's parent chain. A filter on an entity that is neither is not applied:
  *  the counts are the results' view, and the contract's own count before a save
  *  is a gap. Under `counts` with reported values only, a row is also not kept
- *  when its entity, an ancestor's or a descendant's holds a count field a rule
- *  computes, since the analysis refuses its count. */
+ *  when its entity, an ancestor's or a descendant's holds a count field the run
+ *  derived, since the analysis refuses its count. */
 function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined) {
   const armed = counts ? arms : [];
   const placed = [...filters, ...armed].flatMap((filter) => {
@@ -356,8 +356,8 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
       filters.filter((filter) => fieldOf(data, filter.field)).every((filter) => keeps(row, filter)) &&
       (armed.length === 0 || armed.some((arm) => keeps(row, arm))),
   );
-  const computed = computedCounts(data, counts, includeDerived);
-  const refusedBy = computed.length > 0 ? holdsOf(data, byKey, computed) : () => [];
+  const derived = derivedCounts(data, counts, includeDerived);
+  const refusedBy = derived.length > 0 ? holdsOf(data, byKey, derived) : () => [];
   return { rows, passed, kept: passed.filter((row) => refusedBy(row).length === 0), refusedBy };
 }
 
@@ -374,26 +374,26 @@ export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includ
   };
 }
 
-/** The computed counts that leave out a row the reading keeps. */
-export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): ComputedCount[] {
+/** The derived counts that leave out a row the reading keeps. */
+export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): DerivedCount[] {
   const { passed, refusedBy } = read(data, reading, includeDerived, counts);
   const fields = new Set(passed.flatMap((row) => refusedBy(row).map(({ field }) => field)));
-  return computedCounts(data, counts, includeDerived).filter(({ field }) => fields.has(field));
+  return derivedCounts(data, counts, includeDerived).filter(({ field }) => fields.has(field));
 }
 
 /** The studies the spec holds that the analysis refuses: those whose arm rows
- *  sit where a computed count field is held. The worker reads each study by its
+ *  sit where a derived count field is held. The worker reads each study by its
  *  arm rows and applies no filter, so the filters do not spare a study. */
 export function refusedStudies(
   data: RunData,
   studies: { paperId: string; exposedRowId: string; comparatorRowId: string }[],
   includeDerived: boolean,
   counts: AnalysisCounts | undefined,
-): { computed: ComputedCount[]; papers: string[] } {
-  const computed = computedCounts(data, counts, includeDerived);
-  if (computed.length === 0) return { computed: [], papers: [] };
+): { derived: DerivedCount[]; papers: string[] } {
+  const derived = derivedCounts(data, counts, includeDerived);
+  if (derived.length === 0) return { derived: [], papers: [] };
   const byKey = new Map(data.rows.map((row) => [row.key, row]));
-  const holds = holdsOf(data, byKey, computed);
+  const holds = holdsOf(data, byKey, derived);
   const out = studies.map((study) => ({
     paperId: study.paperId,
     fields: [study.exposedRowId, study.comparatorRowId].flatMap((key) => {
@@ -403,12 +403,12 @@ export function refusedStudies(
   }));
   const fields = new Set(out.flatMap((study) => study.fields.map(({ field }) => field)));
   return {
-    computed: computed.filter(({ field }) => fields.has(field)),
+    derived: derived.filter(({ field }) => fields.has(field)),
     papers: out.filter((study) => study.fields.length > 0).map((study) => study.paperId),
   };
 }
 
-/** What the spec's studies and the run's rows say of a selection's computed counts: the rows the reading keeps, the
+/** What the spec's studies and the run's rows say of a selection's derived counts: the rows the reading keeps, the
  *  count fields the analysis refuses, whether no study it would read is left, and each study refused with its reason. A
  *  spec that names studies is read by them, as the worker reads it; one that names none, by the run's rows. */
 export function checkCounts(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined) {
@@ -417,14 +417,14 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
   const counted = keeps(data, reading, includeDerived, selection?.counts);
   const held = comparability?.studies ?? [];
   const spec = refusedStudies(data, held, includeDerived, selection?.counts);
-  const computed = held.length > 0 ? spec.computed : leftOutByCounts(data, reading, includeDerived, selection?.counts);
+  const derived = held.length > 0 ? spec.derived : leftOutByCounts(data, reading, includeDerived, selection?.counts);
   const standing = held.filter((study) => !(comparability?.exclusions ?? []).some((e) => e.paperId === study.paperId));
   const every =
-    computed.length > 0 &&
+    derived.length > 0 &&
     (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.studies === 0 && counted.ofStudies > 0);
-  const reason = computedReason(computed);
-  const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
-  return { rowsKept: counted.rows, papersKept: counted.papers, computed, every, refused };
+  const reason = derivedReason(derived);
+  const refused = new Map(derived.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
+  return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */
@@ -461,7 +461,7 @@ export const uncheckedFits = (comparability: AnalysisComparability | undefined, 
  *  filter, and its comparator row the outcome, the comparator and every filter. A field is read from the row, or from the
  *  first ancestor whose entity has the field. A row with no coded value in the field, whether an empty cell, a Missing
  *  value or a term whose code is pending, does not contradict the clause: it is `unsaid`, apart from `fails`. A value the
- *  app cannot compare, a field the row does not reach and a value a rule derived while Values is set to Reported are
+ *  app cannot compare, a field the row does not reach and a value the run derived while Values is set to Reported are
  *  `unread`. A study left out or dropped by an overlap has no entry; one whose rows are not in the run is `unchecked`. */
 export function fitOf(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined): Map<string, Fit> {
   const out = new Map<string, Fit>();
@@ -507,7 +507,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
           continue;
         }
         const { at, field } = found;
-        // With Values on Reported the worker does not see a value a rule derived, and refuses a study whose derived value contradicts the question.
+        // With Values on Reported the worker does not see a value the run derived, and refuses a study whose derived value contradicts the question.
         const derivedOff = !includeDerived && field.derived;
         const ids = idsOf(at, field, true);
         const own = at.printed?.[field.name] ?? [];
@@ -535,9 +535,9 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
         const hit = ids.some((id) => filter.values.includes(id));
         const drops = filter.operator === AnalysisFilter_Operator.NotIn;
         if (hit === drops) {
-          fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value a rule computed" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
+          fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value the run derived" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
         } else if (derivedOff) {
-          unread.push({ side, text: `${cap(plain)} is computed by a rule, and Values is set to Reported, so the app can't check it.` });
+          unread.push({ side, text: `${cap(plain)} is derived from the paper rather than reported in it, and Values is set to Reported, so the app can't check it.` });
         }
       }
     }

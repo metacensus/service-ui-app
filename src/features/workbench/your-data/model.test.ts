@@ -381,11 +381,11 @@ describe("the fit of a study to the question", () => {
     const derived = { ...data, fields: data.fields.map((f) => (f.name === "outcome" ? { ...f, derived: true } : f)) };
     const off = one(derived, selection({ ...noArms, includeDerived: false }), "a", "a/f/x");
     expect(off.unsaid).toEqual([]);
-    expect(off.unread).toEqual(["Outcome is computed by a rule, and Values is set to Reported, so the app can't check it."]);
+    expect(off.unread).toEqual(["Outcome is derived from the paper rather than reported in it, and Values is set to Reported, so the app can't check it."]);
     expect(one(derived, selection({ ...noArms, includeDerived: true }), "a", "a/f/x")).toMatchObject({ fails: [], unsaid: [], unread: [] });
     const against = one(derived, selection({ ...noArms, outcome: filter("outcome", ["response"]), includeDerived: false }), "a", "a/f/x");
     expect(against.unread).toEqual([]);
-    expect(against.fails).toEqual(["Outcome is toxicity, a value a rule computed, and the question keeps response."]);
+    expect(against.fails).toEqual(["Outcome is toxicity, a value the run derived, and the question keeps response."]);
   });
 
   it("says a field the row does not reach, or the schema lacks, cannot be read, and is not no value", () => {

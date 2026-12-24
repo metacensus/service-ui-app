@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
-import { COUNT_NAMES, COUNT_TITLES, SPEC } from "../src/features/workbench/your-data/computedFixtures";
+import { COUNT_NAMES, COUNT_TITLES, SPEC } from "../src/features/workbench/your-data/derivedFixtures";
 import { ARMS_SPEC, countsFixture } from "../src/features/workbench/your-data/countsFixtures";
 import { axe, expect, settled, test } from "./app";
 

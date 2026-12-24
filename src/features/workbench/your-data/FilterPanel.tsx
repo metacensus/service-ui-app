@@ -4,8 +4,8 @@ import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } 
 import { Button, Checkbox, Popover, SearchInput, SegmentedControl } from "@metacensus/library-ui";
 import {
   changedBy,
-  computedChange,
-  computedReason,
+  derivedChange,
+  derivedReason,
   fieldMatches,
   fieldOf,
   filledText,
@@ -59,11 +59,11 @@ type PanelProps = {
 const PanelTotal = ({ data, selection, slot, working, includeDerived, note }: Pick<PanelProps, "data" | "selection" | "slot" | "includeDerived"> & { working: AnalysisFilter | undefined; note?: string }) => {
   const reading = panelReading(selection, slot, working);
   const counts = keeps(data, reading, includeDerived, selection?.counts);
-  const computed = leftOutByCounts(data, reading, includeDerived, selection?.counts);
+  const derived = leftOutByCounts(data, reading, includeDerived, selection?.counts);
   return (
     <p role="status" className="text-sm">
       {keepsText(counts)}
-      {computed.length > 0 && ` · Left out: ${computedReason(computed)} ${computedChange}`}
+      {derived.length > 0 && ` · Left out: ${derivedReason(derived)} ${derivedChange}`}
       {note && ` · ${note}`}
     </p>
   );

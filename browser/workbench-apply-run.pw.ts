@@ -5,13 +5,13 @@ import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { CONFIRM_THEN_RUN, CONFIRMED_AND_RUNNING } from "../src/features/workbench/proposals/useProposals";
 import { studiesFixture } from "../src/features/workbench/studies/fixtures";
-import { SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
+import { SPEC, derivedCountsFixture } from "../src/features/workbench/your-data/derivedFixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 /** The exploration pooling from stated counts, which Run can run. */
-const counted = () => computedCountsFixture({ mode: "stated" });
+const counted = () => derivedCountsFixture({ mode: "stated" });
 const SPEC_1 = counted().specs.filter((s) => s.id === SPEC).at(-1)!;
 const PLAN = [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }];
 const STEP: AgentMessage = { text: "Pools the same three studies; leaves none out.", proposal: proposalOver(SPEC_1, { plan: PLAN }) };
