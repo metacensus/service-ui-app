@@ -5,11 +5,11 @@ import { usePathname } from "@/lib/next-navigation-compat";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 import {
-  readAnalysisList,
-  type StageSearch,
   activeStageIndex,
+  readAnalysisList,
   stageState,
   topicFlowStages,
+  type StageSearch,
   type TopicFlowState,
 } from "./topicFlow";
 
@@ -81,7 +81,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis }: TopicFlowNavVi
             <li key={stage.href} className="flex flex-1 last:pr-px">
               <Link
                 href={stage.href}
-                {...(stage.search ? { search: stage.search } : {})}
+                search={stage.search}
                 aria-current={state === "current" ? "page" : undefined}
                 data-state={state}
                 className={cn(
