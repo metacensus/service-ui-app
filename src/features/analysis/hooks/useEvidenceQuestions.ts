@@ -20,6 +20,22 @@ export function useSetHold(topicId: string) {
   });
 }
 
+/** Each question's hold set to held, every request settled; the ids whose request failed, with why. */
+export async function claimEach(topicId: string, questionIds: readonly string[]): Promise<Map<string, unknown>> {
+  const settled = await Promise.allSettled(
+    questionIds.map((questionId) => apiClient.unsigned.setHold({ topicId, questionId, held: true })),
+  );
+  return new Map(settled.flatMap((s, i) => (s.status === "rejected" ? [[questionIds[i]!, s.reason] as const] : [])));
+}
+
+export function useClaimAll(topicId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (questionIds: readonly string[]) => claimEach(topicId, questionIds),
+    onSettled: () => client.invalidateQueries({ queryKey: evidenceQuestionsQuery(topicId).queryKey }),
+  });
+}
+
 export const HOLD_WORDS = {
   unavailable: "Claiming is not available yet.",
   fallback: "We couldn't save that. Try again.",

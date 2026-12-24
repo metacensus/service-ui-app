@@ -48,7 +48,7 @@ import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/Cle
 import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
-import useNarrow from "./drilldown/useNarrow";
+import useNarrow from "@/hooks/useNarrow";
 
 export type PaperTreeState = Pick<TableState, "paper" | "q" | "field" | "status" | "sel">;
 

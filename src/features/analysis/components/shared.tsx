@@ -27,6 +27,25 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
+/** The state's glyph alone, its word read aloud. */
+export const StateGlyph = ({ state }: { state: QuestionState }) => {
+  const Glyph = stateGlyph[state];
+  return (
+    <span className="inline-flex items-center">
+      <Glyph aria-hidden />
+      <span className="sr-only">{stateLabel[state]}</span>
+    </span>
+  );
+};
+
+/** The category's hue alone, its name read aloud. */
+export const CategoryHue = ({ category, hue }: { category: string; hue: string }) => (
+  <span className="inline-flex">
+    <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+    <span className="sr-only">{category}</span>
+  </span>
+);
+
 export const CategoryMark = ({ category, hue }: { category: string; hue: string }) => (
   <span className="inline-flex items-center gap-1.5">
     <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
@@ -57,35 +76,6 @@ export const HoldButton = ({ topicId, question, userId }: { topicId: string; que
         onClick={() => setHold.mutate({ questionIds: [question.id], held })}
       >
         {label}
-      </Button>
-      {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
-    </span>
-  );
-};
-
-export const ClaimSection = ({
-  topicId,
-  category,
-  questions,
-  userId,
-}: {
-  topicId: string;
-  category: string;
-  questions: readonly Question[];
-  userId: string | undefined;
-}) => {
-  const setHold = useSetHold(topicId);
-  const open = questions.filter((q) => !holdOf(q, userId));
-  if (!userId || open.length === 0) return null;
-  return (
-    <span className="inline-flex flex-col items-start gap-1">
-      <Button
-        variant="secondary"
-        aria-label={`Claim all ${category} questions`}
-        disabled={setHold.isPending}
-        onClick={() => setHold.mutate({ questionIds: open.map((q) => q.id), held: true })}
-      >
-        Claim all
       </Button>
       {setHold.isError && <span role="alert">{refusal(setHold.error, HOLD_WORDS)}</span>}
     </span>
