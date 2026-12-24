@@ -83,7 +83,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       plan: content.plan,
       sandbox: content.sandbox,
       changes: [],
-      preview: previewOf(content, fixture.runs, fixture.results),
+      preview: previewOf(content, fixture.results, fixture.effects),
     };
     specs.push(spec);
     return spec;
@@ -214,7 +214,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
     const running = analyses.filter((a) => a.status === Analysis_Status.Running && (!id || a.id === id)).at(-1);
     if (!running) throw new Error(`no analysis${id ? ` ${id}` : ""} is running`);
     const spec = revisions(running.analysisSpecId).find((s) => s.revision === running.specRevision);
-    const studies = options.studies ?? (spec && studiesOf(spec, fixture.runs, fixture.results));
+    const studies = options.studies ?? (spec && studiesOf(spec, fixture.results, fixture.effects));
     const finished: Analysis = {
       ...running,
       recorded: new Date().toISOString(),

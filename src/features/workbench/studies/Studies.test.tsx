@@ -2,7 +2,8 @@ import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
+import { EFFECT, SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtures";
+import { SPEC as COUNTS, derivedCountsFixture, armKey } from "../your-data/derivedFixtures";
 import type { Fit } from "../your-data/model";
 import { NO_STUDY, studyRows } from "./model";
 import { StudiesView, type StudiesViewProps } from "./Studies";
@@ -51,11 +52,13 @@ describe("the studies list", () => {
     expect(markup({ notPoolable: [AnalysisNotPoolable_Reason.FewerThanTwoStudies] })).toContain("Cannot be pooled: fewer than two studies");
   });
 
-  it("draws a row per study with its estimate, n, value and state, and a left-out study's reason", () => {
+  it("draws a row per study with its state, and a left-out study's reason, and no estimate, interval or number column without counts", () => {
     const html = markup();
     for (const title of Object.values(TITLES)) expect(html).toContain(title);
-    expect(html).toContain("1.8 (95% CI 1.1–2.9)");
-    expect(html).toContain("Reported");
+    expect(html).not.toContain("95% CI");
+    expect(html).not.toContain("Exposure");
+    expect(html).not.toContain("Comparator");
+    expect(html).not.toContain("Value");
     expect(html).toContain("Reports the same patients as the second study.");
     expect(html).toContain("It holds no effect with its interval or counts");
   });
@@ -82,26 +85,58 @@ describe("the studies list", () => {
     expect(html).toContain("row p1-1");
     expect(html).toContain("Printed in the paper");
     expect(html).toContain("The odds ratio was 1.8 (95% CI 1.1 to 2.9) among 120 patients.");
-    expect(html).toContain("effect size ci lower");
+    expect(html).toContain("upper");
   });
 
   it("draws a source through the slot where one is given, and plain where it is not", () => {
     const source = vi.fn(({ children }) => <span data-source>{children}</span>);
     const html = markup({ defaultExpanded: ["p1"], source });
-    expect(source).toHaveBeenCalledWith(expect.objectContaining({ reference: "p1-0/effect_size" }));
+    expect(source).toHaveBeenCalledWith(expect.objectContaining({ reference: `p1-0/${EFFECT}` }));
     expect(html).toContain("data-source");
     expect(markup({ defaultExpanded: ["p1"] })).not.toContain("data-source");
   });
 
-  it("draws each study's estimate and n through the slot, as the cells of its standing row", () => {
+  it("draws each arm's events of total under counts, each number through the slot as its arm row's cell", () => {
+    const counts = derivedCountsFixture({ mode: "stated" });
+    const countsSpec = counts.specs.find((s) => s.id === COUNTS)!;
+    const countsResults = new Map(counts.results.map((r) => [r.paperId, r]));
     const source = vi.fn(({ children }) => <span data-source>{children}</span>);
-    const html = markup({ source });
+    const html = renderToStaticMarkup(
+      <StudiesView
+        {...props({
+          inclusion: countsSpec.preview!.inclusion,
+          rows: studyRows(countsSpec.comparability, { comparability: countsSpec.comparability }, countsResults),
+          results: countsResults,
+          counts: countsSpec.selection!.counts,
+          source,
+        })}
+      />,
+    );
+    expect(html).toContain("Exposure");
+    expect(html).toContain("Comparator");
+    expect(html).toContain('<span data-source="true">12</span> of <span data-source="true">80</span>');
+    expect(html).toContain('<span data-source="true">7</span> of <span data-source="true">80</span>');
     const references = source.mock.calls.map(([slot]) => slot.reference);
-    expect(references).toEqual(expect.arrayContaining(["p1-0/effect_size", "p1-0/n_total"]));
-    expect(html).toContain('<span data-source="true">1.8 (95% CI 1.1–2.9)</span>');
-    expect(html).toContain('<span data-source="true">120</span>');
-    // A study with no estimate draws its dash plain.
-    expect(references).not.toContain("p4-0/effect_size");
+    expect(references).toEqual(
+      expect.arrayContaining([`${armKey("p1", "exposed")}/n_events`, `${armKey("p1", "exposed")}/n_total`, `${armKey("p1", "unexposed")}/n_events`]),
+    );
+    expect(markup({ counts: countsSpec.selection!.counts, rows: studyRows(countsSpec.comparability, { comparability: countsSpec.comparability }, countsResults), results: countsResults })).toContain("12 of 80");
+  });
+
+  it("expands a counts study to both arm rows under their arms", () => {
+    const counts = derivedCountsFixture({ mode: "stated" });
+    const countsSpec = counts.specs.find((s) => s.id === COUNTS)!;
+    const countsResults = new Map(counts.results.map((r) => [r.paperId, r]));
+    const html = markup({
+      defaultExpanded: ["p1"],
+      rows: studyRows(countsSpec.comparability, { comparability: countsSpec.comparability }, countsResults),
+      results: countsResults,
+      counts: countsSpec.selection!.counts,
+    });
+    expect(html).toContain("exposure arm");
+    expect(html).toContain("comparator arm");
+    expect(html).toContain(`row ${armKey("p1", "exposed")}`);
+    expect(html).toContain(`row ${armKey("p1", "unexposed")}`);
   });
 
   it("counts a previewed proposal's rows and papers beside the saved content's, naming the papers it adds, in place of the pooled chip", () => {
