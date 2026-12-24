@@ -16,8 +16,6 @@ type ReviewKindSectionProps = {
   taskHref: (row: ReviewTaskRowData) => string;
   open: boolean;
   onOpen: (open: boolean) => void;
-  confidentOpen: boolean;
-  onConfidentOpen: (open: boolean) => void;
 };
 
 /** Rows drawn at a time, so a run of thousands of tasks never fills the page at once. */
@@ -29,33 +27,10 @@ const ReviewKindSection = ({
   taskHref,
   open,
   onOpen,
-  confidentOpen,
-  onConfidentOpen,
 }: ReviewKindSectionProps) => {
-  const { heading, ambiguous, confident } = section;
-  const [shown, setShown] = useState({ ambiguous: PAGE, confident: PAGE });
-  if (ambiguous.length + confident.length === 0) return null;
-  const rows = (list: ReviewTaskRowData[], part: keyof typeof shown) => (
-    <>
-      <ul className="divide-y divide-border">
-        {list.slice(0, shown[part]).map((r) => (
-          <li key={r.task.id}>
-            <ReviewTaskRow topicId={topicId} row={r} href={taskHref(r)} />
-          </li>
-        ))}
-      </ul>
-      {list.length > shown[part] && (
-        <div className="mt-3 flex items-center gap-3">
-          <Button variant="secondary" size="compact" onClick={() => setShown({ ...shown, [part]: shown[part] + PAGE })}>
-            Show {fmt(Math.min(PAGE, list.length - shown[part]))} more
-          </Button>
-          <span className="text-xs text-muted-foreground">
-            Showing <Of count={shown[part]} total={list.length} />
-          </span>
-        </div>
-      )}
-    </>
-  );
+  const { heading, rows } = section;
+  const [shown, setShown] = useState(PAGE);
+  if (rows.length === 0) return null;
 
   return (
     <Card
@@ -71,17 +46,22 @@ const ReviewKindSection = ({
       open={open}
       onOpenChange={onOpen}
     >
-      {ambiguous.length > 0 && rows(ambiguous, "ambiguous")}
-      {confident.length > 0 && (
-        <Card
-          title={`Confident extractions (${fmt(confident.length)})`}
-          level={3}
-          collapsible
-          open={confidentOpen}
-          onOpenChange={onConfidentOpen}
-        >
-          {rows(confident, "confident")}
-        </Card>
+      <ul className="divide-y divide-border">
+        {rows.slice(0, shown).map((r) => (
+          <li key={r.task.id}>
+            <ReviewTaskRow topicId={topicId} row={r} href={taskHref(r)} />
+          </li>
+        ))}
+      </ul>
+      {rows.length > shown && (
+        <div className="mt-3 flex items-center gap-3">
+          <Button variant="secondary" size="compact" onClick={() => setShown(shown + PAGE)}>
+            Show {fmt(Math.min(PAGE, rows.length - shown))} more
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            Showing <Of count={shown} total={rows.length} />
+          </span>
+        </div>
       )}
     </Card>
   );

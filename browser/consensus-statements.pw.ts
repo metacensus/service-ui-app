@@ -5,7 +5,7 @@ import {
   type VoteList,
 } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -76,6 +76,7 @@ test("a drag past the statement's edge highlights the words it selected, whateve
   await expect(dialog.getByText("Citing “short-term memory in adults.”")).toBeVisible();
   await expect(forVote).toBeChecked();
 
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -233,6 +234,18 @@ for (const touch of [false, true]) {
       await tap(page, dialog.getByText("For", { exact: true }).first());
       await expect(dialog.getByRole("radio", { name: /^For\b/ })).toBeChecked();
       await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+    });
+
+    test("pressing Cast vote leaves a settled citation as it was", async ({ page, baseURL }) => {
+      const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
+      await dialog.getByRole("radio", { name: /^For\b/ }).check();
+      await selectWords(quoted, 10, 18);
+      await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+      await tap(page, dialog.getByRole("button", { name: "Cast vote" }));
+      // Past the selection's settle timer, so a delayed re-capture shows.
+      await page.waitForTimeout(400);
+      await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
+      await expect(dialog.getByText(`Citing “${statement.slice(10, 18)}”`)).toBeVisible();
     });
 
     test("Clear citation clears a settled citation", async ({ page, baseURL }) => {
