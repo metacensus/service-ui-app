@@ -70,6 +70,8 @@ test("a sort keeps the scroll", async ({ page }) => {
   await page.goto("/topics/t1/topic-analysis");
   await expect(table(page).getByRole("link", { name: "Is measure 25 stated?" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollHeight > 150 + innerHeight)).toBe(true);
+  // Inter's swap reflows the text above, and the browser's scroll anchoring moves the scroll with it.
+  await page.evaluate(() => document.fonts.ready);
   // Clicked from the page itself, since a Playwright click scrolls its target into view.
   await table(page).getByRole("columnheader", { name: "References" }).evaluate((header: HTMLElement) => {
     window.scrollTo({ top: 150, behavior: "instant" });
