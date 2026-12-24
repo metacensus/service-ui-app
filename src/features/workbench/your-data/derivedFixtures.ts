@@ -49,7 +49,7 @@ const rowOf = (paperId: string, arm: "exposed" | "unexposed", entity: string, ou
 /** A topic whose spec `as-counts` pools from counts, as the contract's own example does: the exposure and the
  *  comparator share the field `arm`, each study names its two arm rows, and none names a `rowId`. p1 and p2 hold
  *  the outcome the filters keep, p5 holds another, which they drop, and the member left out p3. */
-export const computedCountsFixture = ({ mode = "computed", includeDerived = false, evidence = [], cohort = false }: Options = {}): Fixture => {
+export const derivedCountsFixture = ({ mode = "computed", includeDerived = false, evidence = [], cohort = false }: Options = {}): Fixture => {
   const papers = ["p1", "p2", "p3", "p5", ...(cohort ? ["p6"] : [])];
   const built = new FixtureBuilder()
     .run(RUN, { name: "Counts run", papers: Object.fromEntries(papers.map((paper) => [paper, 2])) })

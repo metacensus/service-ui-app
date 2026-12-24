@@ -6,7 +6,7 @@ import { FixtureBuilder } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { SPEC as STUDIES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { NO_STUDY } from "../src/features/workbench/studies/model";
-import { COUNT_NAMES as NAMES, COUNT_TITLES as TITLES, SPEC, computedCountsFixture } from "../src/features/workbench/your-data/computedFixtures";
+import { COUNT_NAMES as NAMES, COUNT_TITLES as TITLES, SPEC, derivedCountsFixture } from "../src/features/workbench/your-data/derivedFixtures";
 import { axe, expect, stubApi, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -24,7 +24,7 @@ async function open(page: Page, fake: Fake, spec = SPEC) {
 const entries = (page: Page) => page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" }).locator(":scope > li");
 
 /** The exploration pooling from stated counts, which Run can run. */
-const counted = () => computedCountsFixture({ mode: "stated" });
+const counted = () => derivedCountsFixture({ mode: "stated" });
 
 /** Opens the fixture's exploration in Python and confirms its studies. */
 async function confirmed(page: Page, fixture = counted()) {

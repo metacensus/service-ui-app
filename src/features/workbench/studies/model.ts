@@ -39,7 +39,7 @@ export type StudyRow = {
   /** The one line of why, from the study's or the exclusion's own. */
   why: string;
   candidates: Candidate[];
-  /** The study is in the spec, and the analysis refuses it: a rule computed its count. `reason` says which. */
+  /** The study is in the spec, and the analysis refuses it: the run derived its count. `reason` says which. */
   refused?: boolean;
   /** What the question's clauses and filters say of the rows it names; undefined where it is left out or its rows are not read. */
   fit?: Fit;
@@ -229,10 +229,18 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
+/** Whether the run calculated or inferred a field's values rather than the paper reporting them: its frame marks it read or computed, or sets `computed`. The one place the Workbench decides this. */
+export const isDerived = (field: { mode: string; computed?: unknown }): boolean => field.mode === "computed" || field.mode === "read" || field.computed !== undefined;
+
+const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
+  run?.frames
+    .find((f) => f.version === schemaVersion)
+    ?.entities.flatMap((entity) => entity.fields)
+    .find((f) => f.name === name);
+
 /** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
 export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
-  const frame = run?.frames.find((f) => f.version === schemaVersion);
-  const found = frame?.entities.flatMap((entity) => entity.fields).find((f) => f.name === field);
+  const found = fieldIn(run, field, schemaVersion);
   if (!found) return "";
   if (found.computed || found.mode === "computed") return "Derived by a rule";
   if (found.mode === "read") return "Read from the paper's words";
@@ -244,7 +252,8 @@ export function obtained(run: Run | undefined, field: string, schemaVersion: str
 /** Whether a row's estimate is as the paper reports it or derived from other values. */
 export function reportedOrDerived(run: Run | undefined, row: ResultRow | undefined, schemaVersion: string | undefined): "Reported" | "Derived" | undefined {
   if (!cellOf(row, [RESULT_FIELDS.estimate])) return undefined;
-  return obtained(run, RESULT_FIELDS.estimate, schemaVersion) === "Derived by a rule" ? "Derived" : "Reported";
+  const found = fieldIn(run, RESULT_FIELDS.estimate, schemaVersion);
+  return found && isDerived(found) ? "Derived" : "Reported";
 }
 
 const idOf = (cell: ResultCell | undefined) => cell?.values[0]?.term?.id || cell?.values[0]?.text || "";

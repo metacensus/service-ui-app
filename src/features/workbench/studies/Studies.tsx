@@ -18,7 +18,7 @@ import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
-import { checkCounts, fitOf, uncheckedFits, computedChange, computedReason, type ComputedCount } from "../your-data/model";
+import { checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
@@ -90,8 +90,8 @@ export type StudiesViewProps = {
   unread?: string;
   /** While a proposal is previewed, its count in place of the count at rest. */
   preview?: PreviewCount;
-  /** The selection's count fields a rule computes, while it keeps reported values only, which the analysis refuses a study for. */
-  computed?: ComputedCount[];
+  /** The selection's count fields the run derived, while it keeps reported values only, which the analysis refuses a study for. */
+  derived?: DerivedCount[];
   /** No study the analysis would read is left. */
   every?: boolean;
   /** Why the selection's counts could not be checked against the studies, where they are at stake. */
@@ -349,14 +349,14 @@ export function StudiesView(view: StudiesViewProps) {
       </p>
       {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
       {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
-      {view.computed && view.computed.length > 0 && (left.length > 0 || view.every) && (
+      {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
         <Notice tone="alert">
           {view.every
             ? left.length === 1
               ? "The study is left out"
               : "Every study is left out"
             : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
-          : {computedReason(view.computed)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {computedChange}
+          : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
         </Notice>
       )}
       {unfit.length > 0 && (
@@ -549,7 +549,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       inclusion={inclusion}
       rowsKept={rowsKept}
       preview={preview}
-      computed={counting?.computed}
+      derived={counting?.derived}
       every={counting?.every}
       unchecked={unchecked}
       unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}

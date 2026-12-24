@@ -301,14 +301,14 @@ describe("the studies that no longer fit the question", () => {
       rows: fitted(
         new Map([
           ["p1", { fails: [], unsaid: [], unread: [], unchecked: "The run's rows are loading." }],
-          ["p2", { fails: [], unsaid: [], unread: ["Outcome is computed by a rule, and Values is set to Reported, so the app can't check it."] }],
+          ["p2", { fails: [], unsaid: [], unread: ["Outcome is derived from the paper rather than reported in it, and Values is set to Reported, so the app can't check it."] }],
         ]),
       ),
     });
     expect(html).toContain("Not checked</span>");
     expect(html).toContain("The run&#x27;s rows are loading.");
     expect(html).toContain("Can&#x27;t tell</span>");
-    expect(html).toContain("is computed by a rule");
+    expect(html).toContain("is derived from the paper rather than reported in it");
     expect(html).toContain("2 of these couldn&#x27;t be checked against the question.");
     expect(html).not.toContain("match this question");
   });

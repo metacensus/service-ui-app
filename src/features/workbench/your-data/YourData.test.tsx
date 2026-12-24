@@ -9,7 +9,7 @@ import { SpecStore } from "../spec/store";
 import type { SpecHandle } from "../spec/useSpec";
 import { FilterPanel } from "./FilterPanel";
 import { CountsPicker, countsText } from "./CountsPicker";
-import { COUNT_TITLES, SPEC } from "./computedFixtures";
+import { COUNT_TITLES, SPEC } from "./derivedFixtures";
 import { countsFixture } from "./countsFixtures";
 import { yourDataFixture } from "./fixtures";
 import { LabelledValue } from "./LabelledValue";
