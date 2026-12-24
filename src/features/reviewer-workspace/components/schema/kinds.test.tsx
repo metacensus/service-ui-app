@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
 
-import { COLUMN_KINDS, KINDS, KindIcon } from "./kinds";
+import { COLUMN_KINDS, KINDS, KindIcon, KindTip } from "./kinds";
 
 const all = Object.keys(KINDS) as (keyof typeof KINDS)[];
 const marks = ["read", "printed", "waiting", "gap", "number", "text"] as const;
@@ -21,6 +21,13 @@ describe("schema kinds", () => {
     const html = renderToString(<Icon />);
     expect(html).toContain('aria-hidden="true"');
     expect(html).not.toContain("role=");
+  });
+
+  it("names a tipped icon by its kind's label and keeps it out of the Tab order", () => {
+    const html = renderToString(<KindTip id="x" of="waiting" />);
+    expect(html).toContain(`aria-label="${KINDS.waiting.label}"`);
+    expect(html).toContain('tabindex="-1"');
+    expect(html).toContain('id="x"');
   });
 
   it("draws the six marks differently", () => {
