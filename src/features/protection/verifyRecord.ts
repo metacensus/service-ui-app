@@ -1,7 +1,7 @@
 import type { SignedRecordShape, Protection } from "@metacensus/library-ui";
 import { directoryHolding, institutionKeysQuery, userKeysQuery } from "./keys";
 import { sealProtect, type SealedRecord } from "./seal";
-import { checkable, protectionsOf, type ContentType, type SignedRecord } from "./verify";
+import { checkable, isContentType, protectionsOf, type ContentType, type SignedRecord } from "./verify";
 
 /**
  * What protects `record`, read as `contentType`, its user signature checked against `signerId`'s enrolled keys and a
@@ -31,9 +31,6 @@ export async function protect(
  * signatures and interpretation, and the signer's id, which the shape leaves out.
  */
 type Served = SignedRecord & SealedRecord & { authorId?: string; content?: { userId?: string } };
-
-const isContentType = (readAs: string): readAs is ContentType =>
-  readAs === "metacensus.v1.Prop" || readAs === "metacensus.v1.Topic" || readAs === "metacensus.v1.Vote";
 
 /**
  * The app's `VerifyRecord`: a record the organization sealed is checked as `sealProtect` checks it; any other as `protect` does,
