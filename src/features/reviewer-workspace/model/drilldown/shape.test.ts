@@ -1,23 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Run } from "@metacensus/library-api";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import type { Row } from "@/features/reviewer-workspace/types";
 import { displayText } from "./groupedFindings";
-import { FIELD_MAP_FIELDS } from "./fieldMap";
-import { batchLevel, batchRun, reading, sampleLevel, sampleRow, samples } from "./fixtures";
-import { buildFindingsTree, identityOf, levelLabel, readerOf } from "./shape";
-
-const frameWith = (names: readonly string[]) =>
-  ({ frames: [{ version: "v1", sha256: "", entities: [{ name: "finding", parent: "", key: [], fields: names.map((name) => ({ name })) }] }] }) as unknown as Run;
-
-describe("readerOf", () => {
-  it("reads through the field map a run's frame holds every field of, and through the schema otherwise", () => {
-    expect(readerOf(frameWith(FIELD_MAP_FIELDS), "v1")).toBe("fieldMap");
-    expect(readerOf(frameWith(FIELD_MAP_FIELDS.slice(1)), "v1")).toBe("schema");
-    expect(readerOf(batchRun, "v2")).toBe("schema");
-    expect(readerOf(frameWith(FIELD_MAP_FIELDS), "v9")).toBe("schema");
-  });
-});
+import { batchLevel, reading, sampleLevel, sampleRow, samples } from "./fixtures";
+import { buildFindingsTree, identityOf, levelLabel, nodeAt, sharedFieldsOf } from "./shape";
 
 describe("identityOf", () => {
   it("is the entity's key, else its first field that holds a value", () => {
@@ -28,8 +14,8 @@ describe("identityOf", () => {
   });
 });
 
-describe("buildFindingsTree over a run read through its schema", () => {
-  const tree = buildFindingsTree(NO_LABELS, samples, "variant_first", "schema");
+describe("buildFindingsTree", () => {
+  const tree = buildFindingsTree(NO_LABELS, samples);
 
   it("makes a level of each ancestor row, its findings beneath", () => {
     expect(tree.children.map((child) => [child.valueText, child.rows.length])).toEqual([["Lot A", 2]]);
@@ -38,9 +24,17 @@ describe("buildFindingsTree over a run read through its schema", () => {
 
   it("lists a finding with no parent at the top", () => {
     const alone: Row = { ...sampleRow(0, "S-9", 1), lineage: [sampleLevel("s9")] };
-    const flat = buildFindingsTree(NO_LABELS, [alone], "variant_first", "schema");
+    const flat = buildFindingsTree(NO_LABELS, [alone]);
     expect(flat.children).toEqual([]);
     expect(flat.findings).toEqual([alone]);
+  });
+});
+
+describe("sharedFieldsOf", () => {
+  it("is a level's own fields, and the fields beneath it that hold one value on every finding", () => {
+    const tree = buildFindingsTree(NO_LABELS, samples);
+    expect(sharedFieldsOf(NO_LABELS, nodeAt(tree, "tree:schema|b1")!).map((entry) => entry.field)).toEqual(["label", "batch.n", "reading"]);
+    expect(sharedFieldsOf(NO_LABELS, tree)).toEqual([]);
   });
 });
 
