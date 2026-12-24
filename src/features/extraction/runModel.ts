@@ -16,7 +16,7 @@ import {
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { formatDateTime } from "@/lib/date";
 
-/** Every entity of every frame the run adopted, each frame once by its digest. An entity in several frames is one, at the place of its latest frame, its `parent` and `key` the latest's and its fields joined by name, a later frame's over an earlier one's; a field a later frame drops still resolves. */
+/** A field a later frame drops still resolves: an entity's fields join by name across frames. */
 export function runEntities(run: Run): RunFrame_Entity[] {
   const entities = new Map<string, RunFrame_Entity>();
   const seen = new Set<string>();

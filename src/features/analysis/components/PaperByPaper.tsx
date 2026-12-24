@@ -1,0 +1,145 @@
+import "@/features/pdf-reader";
+import { DataTable, SourceRef, type DataTableColumn } from "@metacensus/library-ui";
+import { ReadingLayout } from "@metacensus/library-ui/pdf";
+import type { Question, Result, Run } from "@metacensus/library-api";
+import { PaperLink } from "@/features/papers";
+import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
+import { useRouterLink } from "@/lib/routerLink";
+import type { FoundPaper } from "../hooks/useFindings";
+import { usePlace } from "../hooks/usePlace";
+import { withheldReason } from "../model/evidenceQuestion";
+import { UNREAD } from "../model/findings";
+import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
+
+const NONE = "·";
+
+function EntityTable({ table, paper, evidence }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence> }) {
+  const columns: DataTableColumn<BandRow>[] = [
+    ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandRow) => r.position }] : []),
+    ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandRow) => r.within ?? "" }] : []),
+    ...table.fields.map((field) => ({
+      key: `field:${field}`,
+      header: field,
+      sortable: true,
+      hidden: table.empty.includes(field),
+      value: ({ row }: BandRow) => {
+        const cell = cellOf(row, field);
+        return cell ? cellText(cell) : "";
+      },
+      render: ({ row }: BandRow) => {
+        const cell = cellOf(row, field);
+        return cell && cell.values.length > 0 ? (
+          <SourceRef evidence={evidence} subject={cellSubject(row.key, field)}>
+            {cellText(cell)}
+          </SourceRef>
+        ) : null;
+      },
+    })),
+  ];
+  return (
+    <div style={{ "--depth": table.depth } as React.CSSProperties} className="ml-[calc(var(--depth)*1rem)] sm:ml-[calc(var(--depth)*1.5rem)]">
+      <DataTable
+        label={`${table.entity} in ${paper.name}`}
+        className="[&_.mc-source-ref]:min-w-6"
+        filterLabel={`Filter ${table.entity}`}
+        rows={table.rows}
+        columns={columns}
+        rowKey={(r) => r.row.key}
+      />
+    </div>
+  );
+}
+
+/** Mounted only while its row is open, so the paper's file list is read then. */
+function PaperBand({ run, paper, result }: { run: Run; paper: FoundPaper; result: Result }) {
+  const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper) });
+  const { tables, stray } = bandOf(run, result);
+  return (
+    <ReadingLayout evidence={evidence}>
+      <div className="flex w-full flex-col gap-4 [contain:inline-size]">
+        {tables.map((table) => (
+          <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} />
+        ))}
+        {stray > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {stray === 1 ? "1 row belongs" : `${stray} rows belong`} to no entity of this run&rsquo;s schema.
+          </p>
+        )}
+      </div>
+    </ReadingLayout>
+  );
+}
+
+type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
+
+export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
+  const [place, setPlace] = usePlace();
+  const link = useRouterLink();
+  const dataPath = (paperId: string) => {
+    const params = new URLSearchParams({ mode: "table", open: paperId, paper: paperId, run: run.id });
+    return link(`/topics/${topicId}/topic-review/data?${params}`);
+  };
+  const noRead = (p: FoundPaper) => withheld.has(p.paperId) || !!p.unread;
+  const counts = (p: FoundPaper) => (noRead(p) || !p.result ? undefined : countsOf(p.result));
+
+  const columns: DataTableColumn<FoundPaper>[] = [
+    {
+      key: "paper",
+      header: "Paper",
+      sortable: true,
+      value: (p) => p.name,
+      render: (p) => {
+        const hold = withheld.get(p.paperId);
+        return (
+          <span className="flex flex-col gap-1">
+            <PaperLink topicId={topicId} paperId={p.paperId} />
+            {(hold || p.unread) && (
+              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD[p.unread!]}</span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      key: "rows",
+      header: "Rows",
+      sortable: true,
+      value: (p) => counts(p)?.rows ?? 0,
+      render: (p) => counts(p)?.rows ?? NONE,
+    },
+    {
+      key: "values",
+      header: "Values",
+      sortable: true,
+      value: (p) => counts(p)?.values ?? 0,
+      render: (p) => counts(p)?.values ?? NONE,
+    },
+    {
+      key: "data",
+      header: "Data",
+      render: (p) => {
+        if (withheld.has(p.paperId)) return null;
+        const to = dataPath(p.paperId);
+        return (
+          <a href={to.href} {...to.linkProps} aria-label={`Open ${p.name} in Data`}>
+            Data ›
+          </a>
+        );
+      },
+    },
+  ];
+
+  return (
+    <DataTable
+      label="Papers in the run"
+      filterLabel="Filter papers"
+      rows={papers}
+      columns={columns}
+      rowKey={(p) => p.paperId}
+      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} /> : null)}
+      detailLabel={(p) => `Show findings for ${p.name}`}
+      expanded={place.found}
+      onExpandedChange={(keys) => void setPlace({ found: keys.map(String) })}
+    />
+  );
+}
