@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, Checkbox, StatusChip } from "@metacensus/library-ui";
+import { Card, StatusChip } from "@metacensus/library-ui";
 import { fmt } from "../model/display";
 import { Of } from "./Of";
 import type { ReviewPanelStats } from "../model/reviewTasks";
@@ -12,14 +12,12 @@ type ReviewProgressHeaderProps = {
   whole: number;
   /** The tasks to check: mandatory and selected ones not yet decided. */
   toCheck: number;
-  onIncludeNonAmbiguous: (include: boolean) => void;
 };
 
 const ReviewProgressHeader = ({
   panel,
   whole,
   toCheck,
-  onIncludeNonAmbiguous,
 }: ReviewProgressHeaderProps) => {
   return (
     <Card
@@ -79,13 +77,6 @@ const ReviewProgressHeader = ({
             );
           })}
         </div>
-
-        <Checkbox
-          className="mt-4"
-          label="Include non-ambiguous extractions"
-          checked={panel.includeNonAmbiguous}
-          onChange={(event) => onIncludeNonAmbiguous(event.target.checked)}
-        />
       </div>
     </Card>
   );

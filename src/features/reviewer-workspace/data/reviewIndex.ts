@@ -4,7 +4,6 @@ import type { Passage, ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
 export type ReviewTaskKind = string;
-export type ReviewTaskLevel = "ambiguous" | "clean";
 
 /** The engine's kinds, in the order their sections come first. */
 export const REVIEW_TASK_KINDS: readonly ReviewTaskKind[] = [
@@ -12,18 +11,12 @@ export const REVIEW_TASK_KINDS: readonly ReviewTaskKind[] = [
   "derived",
   "verbatim",
 ];
-export const REVIEW_TASK_LEVELS: readonly ReviewTaskLevel[] = [
-  "ambiguous",
-  "clean",
-];
 
 export type ReviewIndexTask = {
   id: string;
   /** The review item it judges, as `ReviewItem.key`. */
   item_key: string;
   kind: ReviewTaskKind;
-  /** Absent where the engine gives none: the task shows neutral, and is queued. */
-  certainty?: ReviewTaskLevel;
   /** The API's review item, as the run's set marks it; absent reads as selected and not mandatory. */
   selected?: boolean;
   mandatory?: boolean;
@@ -96,8 +89,6 @@ export type ReviewTaskValue = {
 export type ReviewTaskDetail = {
   id: string;
   kind: ReviewTaskKind;
-  /** As `ReviewIndexTask.certainty`. */
-  certainty?: ReviewTaskLevel;
   title: string;
   source_line: string;
   headers: [header: number, rows: number][];
