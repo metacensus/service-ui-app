@@ -59,6 +59,9 @@ const results = [
 // Three hundred distinct wordings, each read into the one field.
 const many = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label", term("labels", "a", `wording ${i}`)))))];
 
+// Three hundred distinct values, each read by the one field from the one wording.
+const manyValues = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label", term("labels", `v${i}`, "same wording")))))];
+
 const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: vocabularies })));
@@ -117,7 +120,7 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a box takes its kind's tint pair, in light and dark", async ({ page }) => {
+test("a box takes its kind's tint pair", async ({ page }) => {
   await open(page);
   await away(page);
   // Each role painted on a probe gives the colour the box should compute.
@@ -140,8 +143,9 @@ test("a box takes its kind's tint pair, in light and dark", async ({ page }) => 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("every line ends on the edge of its two boxes, at any width", async ({ page }) => {
-  await open(page, many);
+for (const [side, served, hidden, counts] of [["Printed", many, "wording", [14, 301]], ["Value", manyValues, "value", [14, 301]]] as const)
+test(`every line ends on the edge of its two boxes, at any width, with more than 12 on the ${side} side`, async ({ page }) => {
+  await open(page, served);
   /** Each line's two ends, in the page, against the edge midpoints of the boxes or toggles they name. */
   const gaps = () =>
     graph(page).evaluate((root) => {
@@ -166,14 +170,14 @@ test("every line ends on the edge of its two boxes, at any width", async ({ page
   for (const width of [900, 1280, 1600]) {
     await page.setViewportSize({ width, height: 900 });
     for (const open of [false, true]) {
-      if (open) await graph(page).locator("[data-more=wording]").click();
-      const lines = await gaps();
-      // The wording lines, and the one line from the field to its value.
-      expect(lines.length).toBe(open ? 301 : 14);
-      for (const line of lines) for (const off of line) expect(off).toBeLessThan(0.5);
+      if (open) await graph(page).locator(`[data-more=${hidden}]`).click();
+      const drawn = await gaps();
+      // Closed, twelve lines to boxes, one to the toggle, and the line of the other gap; open, one for each of the 300.
+      expect(drawn.length).toBe(open ? counts[1] : counts[0]);
+      for (const line of drawn) for (const off of line) expect(off).toBeLessThan(0.5);
     }
     // Close it again for the next width.
-    await graph(page).locator("[data-more=wording]").click();
+    await graph(page).locator(`[data-more=${hidden}]`).click();
   }
 });
 
@@ -181,7 +185,7 @@ test("+n more opens every hidden item with a line of its own, and a path that ru
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
   const more = graph(page).locator("[data-more=wording]");
-  await expect(more).toHaveText("+288 more");
+  await expect(more).toHaveText("+288 more wordings");
   await expect(more).toHaveAttribute("aria-expanded", "false");
   await expect(wordings.locator("[data-box]")).toHaveCount(12);
   await expect(graph(page).locator('[data-link$=">f:label"]')).toHaveCount(13);
@@ -254,6 +258,7 @@ test("a click selects: the box is marked, its path keeps its look, the rest dims
   expect(await opacity("w:grade 3>f:label_alt")).toBe("1");
   expect(Number(await opacity("w:grade 3>f:label"))).toBeLessThan(0.5);
   expect(await places(page)).toEqual(before);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 
   // The same item clicked again lets go.
   await node(page, "f:label_alt").click();
@@ -341,16 +346,15 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   await expect(node(page, "f:label_alt")).toBeFocused();
   // It is part of the selection, so it adds nothing.
   expect(await pointedKeys(page)).toEqual([]);
-  // A dimmed box is faded on purpose, at 40% opacity.
-  expect((await axe(page).exclude('[data-state="dim"]').analyze()).violations).toEqual([]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
 test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
-  await expect(wordings.locator("h3")).toHaveText("Printed · 300 wordings");
+  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
   await expect(wordings.locator("[data-node]")).toHaveCount(12);
-  await expect(wordings.locator("[data-more]")).toHaveText("+288 more");
+  await expect(wordings.locator("[data-more]")).toHaveText("+288 more wordings");
   // The fields and values are few: no search and no more.
   await expect(graph(page).getByLabel("Search fields")).toHaveCount(0);
   await expect(graph(page).locator('[data-column="value"] [data-more]')).toHaveCount(0);
@@ -359,7 +363,7 @@ test("hundreds of wordings show their top entries with +n more and a search over
   // "wording 29" and "wording 290" to "wording 299".
   await expect(wordings.locator("[data-node]")).toHaveCount(11);
   await expect(wordings.locator("[data-more]")).toHaveCount(0);
-  await expect(wordings.locator("h3")).toHaveText("Printed · 300 wordings");
+  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
   await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

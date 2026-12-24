@@ -57,7 +57,7 @@ function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
         KINDS[node.kind].box,
         node.kind === "field" && "font-medium",
         state === "selected" && "ring-2 ring-inset ring-mc-ink-accent",
-        state === "dim" && !pointed && "opacity-40",
+        state === "dim" && !pointed && "border-current/25 bg-transparent",
         pointed && "border-mc-tint-gold-ink bg-mc-tint-gold-fill text-mc-tint-gold-ink"
       )}
       data-box={node.key}
@@ -92,13 +92,12 @@ function Toggle({ slot, kind, state, pointed, onToggle }: ToggleProps) {
   const unit = COLUMNS[kind].unit;
   const n = slot.keys.length;
   const words =
-    slot.toggle === "more" ? (slot.open ? "Show fewer" : `+${n} more`) : slot.open ? `Hide ${unit[1]} with no rows` : `+${n} ${unit[n === 1 ? 0 : 1]} with no rows`;
+    slot.toggle === "more" ? (slot.open ? "Show fewer" : `+${n} more ${unit[n === 1 ? 0 : 1]}`) : slot.open ? `Hide ${unit[1]} with no rows` : `+${n} ${unit[n === 1 ? 0 : 1]} with no rows`;
   return (
     <button
       aria-expanded={slot.open}
       className={cn(
         "flex h-full w-full cursor-pointer items-center bg-transparent px-2 text-left text-xs text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mc-ink-accent",
-        state === "dim" && !pointed && "opacity-40",
         pointed && "text-mc-tint-gold-ink"
       )}
       data-empty={slot.toggle === "empty" ? kind : undefined}
@@ -136,7 +135,7 @@ type Props = {
  * `GUTTER` wide and holds an SVG at that size, a line running from the edge of
  * one column to the edge of the next, and a slot is `ROW` tall in its column and
  * in the line: a box and a line meet at every width. A box and a line never move:
- * the selection dims what lies off its path, and pointing traces a path in a
+ * the selection fades what lies off its path, and pointing traces a path in a
  * second colour on top.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
@@ -175,7 +174,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
       {KIND_ORDER.flatMap((kind, i) => {
         const spec = COLUMNS[kind];
         const head = (
-          <div className="flex flex-col" data-column={kind} key={kind}>
+          <div className="flex flex-col" data-head={kind} key={kind}>
             <h3 className="flex h-8 items-center gap-1 text-sm font-medium">
               {spec.head}{" "}
               <span className="font-normal text-muted-foreground">

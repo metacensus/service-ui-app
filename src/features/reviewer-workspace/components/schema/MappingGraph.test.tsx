@@ -59,13 +59,19 @@ describe("MappingGraph", () => {
   });
 
   it("gives each kind its tint pair, and a selected box an inset ring", () => {
-    const html = render("f:label_alt", null);
+    const html = render(null, null);
     const boxOf = (key: string) => html.match(new RegExp(`class="([^"]*)" data-box="${key}"`))![1]!;
     expect(boxOf("w:grade 3")).toContain("border-mc-tint-blue-ink bg-mc-tint-blue-fill text-mc-tint-blue-ink");
     expect(boxOf("f:label")).toContain("border-mc-tint-grey-ink bg-mc-tint-grey-fill text-mc-tint-grey-ink");
     expect(boxOf("v:Alpha")).toContain("border-mc-tint-purple-ink bg-mc-tint-purple-fill text-mc-tint-purple-ink");
-    expect(boxOf("f:label_alt")).toContain("ring-2 ring-inset ring-mc-ink-accent");
-    expect(boxOf("f:label")).not.toContain("ring-2");
+    const picked = render("f:label_alt", null);
+    const pickedBox = (key: string) => picked.match(new RegExp(`class="([^"]*)" data-box="${key}"`))![1]!;
+    expect(pickedBox("f:label_alt")).toContain("ring-2 ring-inset ring-mc-ink-accent");
+    expect(pickedBox("f:label")).not.toContain("ring-2");
+    // A box off the path fades its fill and border and keeps its ink.
+    expect(pickedBox("v:Alpha")).toContain("border-current/25 bg-transparent");
+    expect(pickedBox("v:Alpha")).toContain("text-mc-tint-purple-ink");
+    expect(pickedBox("v:Alpha")).not.toContain("opacity-40");
   });
 
   it("marks the selected box, keeps its path as it is and dims the rest", () => {
@@ -83,6 +89,8 @@ describe("MappingGraph", () => {
     const html = render("f:label_alt", "w:grade 4");
     expect(html).toMatch(/data-node="w:grade 4"[^>]*data-pointed="true"/);
     expect(html).toMatch(/data-node="f:label"[^>]*data-pointed="true"[^>]*data-state="dim"/);
+    // A pointed box takes the gold.
+    expect(html.match(/class="([^"]*)" data-box="w:grade 4"/)![1]).toContain("border-mc-tint-gold-ink bg-mc-tint-gold-fill text-mc-tint-gold-ink");
     expect(html).toContain('data-pointed-link="w:grade 4&gt;f:label"');
     expect(html).not.toContain("data-pointed-link=\"f:label_alt");
 
@@ -103,7 +111,7 @@ describe("MappingGraph", () => {
     const links = wordings.map((w) => ({ from: w.key, to: "f:label", rows: 1 }));
     const html = render(null, null, { ...graph, wordings, links });
     expect(html.match(/data-node="w:/g)).toHaveLength(12);
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-more="wording"[^>]*>\+288 more<\/button>/);
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-more="wording"[^>]*>\+288 more wordings<\/button>/);
     expect(html).toContain('data-link="more:wording&gt;f:label"');
     expect(html).toContain("label read from 288 more wordings");
     expect(html).toContain('aria-label="Search wordings"');
