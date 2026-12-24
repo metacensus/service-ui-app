@@ -1,4 +1,4 @@
-import { useEffect, type SyntheticEvent } from "react";
+import { useEffect } from "react";
 import { Tabs } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../../data/api-schema";
@@ -21,19 +21,11 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
     return () => document.removeEventListener("keydown", close);
   }, [onClose]);
 
-  // Tabs' tab carries no description of its own, so the native title says what each shows: set on the pointer's or focus's first arrival, it reads on hover and as the tab's description on focus.
-  const describe = (event: SyntheticEvent) => {
-    const tab = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="tab"]') : null;
-    if (tab && !tab.title) tab.title = TAB_DESCRIPTIONS[tab.dataset.key ?? ""] ?? "";
-  };
-
   return (
     <aside
       aria-label={`${table.title} fields`}
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[45vh] grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-t border-mc-line bg-background shadow-lg [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:col-span-full [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[45vh] grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-t border-mc-line bg-background shadow-lg [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:col-span-full [&_.mc-tab-panel]:mx-4 [&_.mc-tab-panel]:mb-3 [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0"
       data-testid="table-drawer"
-      onFocus={describe}
-      onPointerOver={describe}
     >
       <h2 className="col-start-1 truncate border-b border-mc-line px-4 py-2 text-base font-medium">
         {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
@@ -58,8 +50,3 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
     </aside>
   );
 }
-
-const TAB_DESCRIPTIONS: Record<string, string> = {
-  mapping: "The table's fields and where each is printed and read",
-  rows: "The table's rows, read from the papers shown",
-};
