@@ -9,7 +9,6 @@ import { rowsOf } from "../../data/api";
 import { useRun, useRunResults } from "../../data/api-schema";
 import { useRunSnapshot } from "../../hooks/useRunSnapshot";
 import { locateCell } from "../../model/cells";
-import { readerOf } from "../../model/drilldown/shape";
 import { NO_LABELS } from "../../data/api";
 import type { ProvSource } from "../../types";
 import CleanEvidence from "../data/drilldown/CleanEvidence";
@@ -27,7 +26,6 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
   const place = useMemo(() => (cell && run ? locateCell(loaded, cell, run) : null), [cell, loaded, run]);
   const result = place ? loaded.find((r) => r.paperId === place.paperId) : undefined;
   const rowsByIndex = useMemo(() => new Map((result && run ? rowsOf(result, run) : []).map((row) => [row.row_index, row])), [result, run]);
-  const reader = run && result ? readerOf(run, result.schemaVersion) : "schema";
   const paper = place ? manifestQuery.data?.papers.find((p) => p.paper_id === place.paperId) : undefined;
 
   let body;
@@ -39,7 +37,6 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
         selection={{ kind: "row", paperId: place.paperId, rowIndex: place.rowIndex, field: place.field }}
         rowsByIndex={rowsByIndex}
         labels={runLabelsQuery.data ?? NO_LABELS}
-        reader={reader}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={onClose}

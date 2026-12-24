@@ -1,4 +1,4 @@
-// One paper's study tree (in either order of variant and outcome), shown inline under its row;
+// One paper's findings, read through the run's schema and shown inline under its row;
 // a selected value or finding opens beside it.
 
 "use client";
@@ -19,19 +19,8 @@ import {
   type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
-import type { TreeOrder } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
-import {
-  matchedRowIndexes,
-  treeLeaves,
-  type TreeNode,
-} from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { buildFindingsTree, readerOf } from "@/features/reviewer-workspace/model/drilldown/shape";
-import { orderByHighlight } from "@/features/reviewer-workspace/model/drilldown/highlightOrder";
-import {
-  hiddenResultFields,
-  hideUnhighlightedValues,
-} from "@/features/reviewer-workspace/model/drilldown/textHighlight";
-import { hasTextHighlight } from "@/features/reviewer-workspace/model/highlight";
+import { matchedRowIndexes, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { buildFindingsTree, nodeAt } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { cellReviewStates } from "@/features/reviewer-workspace/model/rowStatus";
 import type {
   PaperMeta,
@@ -45,9 +34,10 @@ import {
   type TableState,
 } from "@/features/reviewer-workspace/model/returnContext";
 import CleanEvidence from "./drilldown/CleanEvidence";
-import { CleanControls, CleanTree, PaperLine, findingKey } from "./drilldown/CleanTree";
+import { CleanControls, CleanTree, findingKey } from "./drilldown/CleanTree";
 import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
+import SharedDetail from "./drilldown/SharedDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
 
 export type PaperTreeState = Pick<TableState, "paper" | "q" | "field" | "status" | "sel">;
@@ -62,9 +52,6 @@ type PaperTreeProps = {
   initialState?: PaperTreeState;
   onStateChange?: (state: PaperTreeState) => void;
 };
-
-const hasHighlight = (row: Row) =>
-  Object.values(row.provenance).some((entry) => entry.sources.some(hasTextHighlight));
 
 export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
@@ -85,7 +72,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const [fieldFilter, setFieldFilter] = useState(focusedSeed?.field ?? "all");
   const [statusFilter, setStatusFilter] =
     useState<DataWorkspaceStatusFilter>(seededStatus);
-  const [treeOrder, setTreeOrder] = useState<TreeOrder>("variant_first");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [selection, setSelection] = useState<Selection | null>(() => {
     if (!focusedSeed) return null;
@@ -114,34 +100,18 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
     enabled: Boolean(resultId) && run !== undefined,
     select: useCallback((result: Result) => (run ? rowsOf(result, run) : []), [run]),
   });
-  const reader = run && summary ? readerOf(run, summary.schemaVersion) : "schema";
-  // Where the paper's sources carry highlights, only the findings and result values with one; the fetched rows stay untouched.
-  const highlighted = useMemo(() => (rowsQuery.data ?? []).some(hasHighlight), [rowsQuery.data]);
-  const rows = useMemo(
-    () => (highlighted ? hideUnhighlightedValues(rowsQuery.data ?? []) : (rowsQuery.data ?? [])),
-    [highlighted, rowsQuery.data]
-  );
+  const rows = useMemo(() => rowsQuery.data ?? [], [rowsQuery.data]);
   const rowsByIndex = useMemo(
     () => new Map(rows.map((row) => [row.row_index, row])),
     [rows]
   );
-  const fetchedByIndex = useMemo(
-    () => new Map((rowsQuery.data ?? []).map((row) => [row.row_index, row])),
-    [rowsQuery.data]
-  );
-  const hiddenFieldsOf = (rowIndex: number) => {
-    const fetched = fetchedByIndex.get(rowIndex);
-    return fetched && highlighted ? hiddenResultFields(fetched) : [];
-  };
-  // Once the rows are in, a selection of a finding or value the rule hides opens nothing.
-  const selectionHidden =
-    selection?.kind === "row" &&
-    rowsQuery.data !== undefined &&
-    (!rowsByIndex.has(selection.rowIndex) || hiddenFieldsOf(selection.rowIndex).includes(selection.field));
-  const shownSelection = selectionHidden ? null : selection;
+  // Once the rows are in, a selection of a finding the paper does not hold opens nothing.
+  const selectionMissing =
+    selection?.kind === "row" && rowsQuery.data !== undefined && !rowsByIndex.has(selection.rowIndex);
+  const shownSelection = selectionMissing ? null : selection;
   useEffect(() => {
-    if (selectionHidden) select(null);
-  }, [selectionHidden]);
+    if (selectionMissing) select(null);
+  }, [selectionMissing]);
 
   const fieldGroups = useMemo(
     () =>
@@ -150,13 +120,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
-  const tree = useMemo(
-    () =>
-      rows.length > 0
-        ? orderByHighlight(buildFindingsTree(labels, rows, treeOrder, reader))
-        : null,
-    [labels, rows, treeOrder, reader]
-  );
+  const tree = useMemo(() => (rows.length > 0 ? buildFindingsTree(labels, rows) : null), [labels, rows]);
 
   const matchedIndexes = useMemo(
     () =>
@@ -167,28 +131,11 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const filtersActive =
     query.trim().length > 0 || fieldFilter !== "all" || statusFilter !== "all" || Boolean(rowFilter);
 
-  // Auto-expansion only reacts to a changed scope (order / filters),
+  // Auto-expansion only reacts to a changed scope (the filters),
   // never to a re-render, so manual expand/collapse is not fought over.
-  // Switching the order is not a new scope unless a search is
-  // active: the open levels carry over instead.
   const rowFilterKey = rowFilter ? "sel" : "";
-  const autoKey = `${paperId}|study|${query.trim()}|${fieldFilter}|${statusFilter}|${rowFilterKey}|${filtersActive ? treeOrder : ""}`;
+  const autoKey = `${paperId}|study|${query.trim()}|${fieldFilter}|${statusFilter}|${rowFilterKey}`;
   const lastAutoKey = useRef<string>("");
-
-  // Carry open levels across an order switch. Node keys are paths from the root
-  // ("tree:<order>|field=value|…"); a level with the same path in the other order
-  // (the cohort / regimen levels, which come first in both) stays open.
-  const lastOrder = useRef<TreeOrder>(treeOrder);
-  useEffect(() => {
-    if (lastOrder.current === treeOrder) return;
-    const from = `tree:${lastOrder.current}`;
-    const to = `tree:${treeOrder}`;
-    lastOrder.current = treeOrder;
-    select(null);
-    setActiveSource(null);
-    if (filtersActive) return;
-    setExpanded((current) => current.map((key) => (key.startsWith(from) ? to + key.slice(from.length) : key)));
-  }, [treeOrder, filtersActive]);
   useEffect(() => {
     if (lastAutoKey.current === autoKey) return;
     if (!tree) return;
@@ -245,13 +192,14 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const selectedKeyText = selectionKey(shownSelection);
 
+  // A selected level shows what its findings share above its evidence.
+  const level =
+    shownSelection?.kind === "shared" && selectedNode && tree ? nodeAt(tree, selectedNode) : undefined;
   // A selected finding shows all its fields above its evidence.
   const finding =
     shownSelection?.kind === "row" && selectedNode === findingKey(shownSelection.rowIndex)
       ? rowsByIndex.get(shownSelection.rowIndex)
       : undefined;
-  const findingGroup =
-    finding && tree ? treeLeaves(tree).find((leaf) => leaf.rows.some((row) => row.row_index === finding.row_index)) : undefined;
 
   // Below 1400px the evidence card covers the tree, which stays mounted.
   const takeover = useNarrow("(max-width: 1399px)");
@@ -293,14 +241,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const findings = (
     <div data-findings className="min-w-0">
-      <PaperLine
-        paper={paper}
-        rows={rows}
-        labels={labels}
-        query={query}
-        selectedKey={selectedKeyText}
-        onSelect={(next) => select(next)}
-      />
       {((resultsListQuery.isError && !resultsListQuery.data) || (rowsQuery.isError && !rowsQuery.data)) && (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
           Could not load rows for the selected paper.
@@ -337,6 +277,18 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const aside = shownSelection && runId && (
     <div className="flex min-w-0 flex-col gap-4">
+      {level && (
+        <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm empty:hidden">
+          <SharedDetail
+            paper={paper}
+            node={level}
+            query={query}
+            selectedKey={selectedKeyText}
+            onSelect={(next) => select(next, selectedNode)}
+            labels={labels}
+          />
+        </div>
+      )}
       {finding && (
         <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
           <RowDetail
@@ -345,11 +297,8 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
             query={query}
             selectedKey={selectedKeyText}
             onSelect={(next) => select(next, selectedNode)}
-            groupVaryingCount={findingGroup?.projection?.varyingCount ?? 0}
             labels={labels}
-            reader={reader}
             compact
-            hiddenFields={hiddenFieldsOf(finding.row_index)}
           />
         </div>
       )}
@@ -359,7 +308,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
         labels={labels}
-        reader={reader}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={() => select(null)}
@@ -389,9 +337,6 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
               onStatusFilterChange={setStatusFilter}
             />
           }
-          orders={reader === "fieldMap"}
-          order={treeOrder}
-          onOrderChange={setTreeOrder}
         />
       </div>
       {(resultsListQuery.isLoading || rowsQuery.isLoading) && <LoadingState label="Loading findings" className="mt-6" />}

@@ -54,6 +54,8 @@ export function ValueButton({
   selected = false,
   title,
   wrap = false,
+  id,
+  labelledBy,
   onSelect,
 }: {
   row: Row;
@@ -64,6 +66,9 @@ export function ValueButton({
   selected?: boolean;
   title?: string;
   wrap?: boolean;
+  id?: string;
+  /** The ids whose text names the button, when its value alone does not. */
+  labelledBy?: string;
   onSelect: () => void;
 }) {
   const populated = isPopulated(row, field);
@@ -85,6 +90,8 @@ export function ValueButton({
   return (
     <button
       type="button"
+      id={id}
+      aria-labelledby={labelledBy}
       disabled={!populated && !provenance}
       onClick={onSelect}
       title={
