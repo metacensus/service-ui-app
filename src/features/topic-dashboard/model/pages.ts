@@ -6,6 +6,8 @@ export const pagesOf = (topicId: string) => {
     extraction: `${base}/topic-review/schema`,
     review: `${base}/topic-review`,
     analysis: `${base}/topic-analysis`,
+    /** Analysis opened on the questions no one holds. */
+    unclaimed: `${base}/topic-analysis?state=unclaimed`,
     workbench: `${base}/topic-workbench`,
     statements: `${base}/topic-consensus-statements`,
     contributors: `${base}/topic-contributors`,
