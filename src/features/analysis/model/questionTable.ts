@@ -2,11 +2,8 @@ import type { Question } from "@metacensus/library-api";
 import type { DataTableSort } from "@metacensus/library-ui";
 import { categoriesOf, holdOf, QUESTION_STATES, stateLabel, stateOf, type QuestionState } from "./evidenceQuestion";
 
-/** The question table's state, in the address's own vocabulary: state keys, not labels. */
 export type QuestionTableState = {
-  /** The table's filter. */
   q: string;
-  /** Category names chosen in the facet. */
   category: string[];
   state: QuestionState[];
   /** `undefined` keeps the topic's order. */
@@ -14,7 +11,6 @@ export type QuestionTableState = {
   /** Zero-based. */
   page: number;
   pageSize: number;
-  /** The ids of the questions whose band is open. */
   open: string[];
 };
 
@@ -24,7 +20,6 @@ type Named = { id: string; name: string };
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
-/** `text` is contained, ignoring case and accents, in the question's text, its category or a holder's name. */
 export function matches(q: Question, people: readonly Named[], text: string): boolean {
   if (text === "") return true;
   const holders = q.holders.filter((h) => h.held).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId);
@@ -54,7 +49,6 @@ function compare(questions: readonly Question[], column: string): (a: Question, 
   }
 }
 
-/** Every row that passes the filter and both facets, sorted: all pages. */
 export function shownQuestions(questions: readonly Question[], people: readonly Named[], s: QuestionTableState): Question[] {
   const rows = questions.filter((q) => passes(q, people, s));
   if (!s.sort) return rows;
@@ -63,7 +57,6 @@ export function shownQuestions(questions: readonly Question[], people: readonly 
   return rows.sort((a, b) => sign * by(a, b));
 }
 
-/** The page of `shown` the state names, the page clamped to the last. */
 export function pageOf(shown: readonly Question[], s: QuestionTableState): { rows: Question[]; page: number } {
   const last = Math.max(0, Math.ceil(shown.length / s.pageSize) - 1);
   const page = Math.min(Math.max(0, s.page), last);
@@ -86,6 +79,5 @@ export function facetCounts(
   return counts;
 }
 
-/** The shown questions the member does not yet hold. */
 export const claimable = (shown: readonly Question[], userId: string | undefined): Question[] =>
   shown.filter((q) => !holdOf(q, userId));

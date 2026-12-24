@@ -11,20 +11,20 @@ export const evidenceQuestionsQuery = (topicId: string) =>
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));
 
+const requestHold = (topicId: string, questionId: string, held: boolean) =>
+  apiClient.unsigned.setHold({ topicId, questionId, held });
+
 export function useSetHold(topicId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ questionIds, held }: { questionIds: readonly string[]; held: boolean }) =>
-      Promise.all(questionIds.map((questionId) => apiClient.unsigned.setHold({ topicId, questionId, held }))),
+    mutationFn: ({ questionId, held }: { questionId: string; held: boolean }) => requestHold(topicId, questionId, held),
     onSettled: () => client.invalidateQueries({ queryKey: evidenceQuestionsQuery(topicId).queryKey }),
   });
 }
 
-/** Each question's hold set to held, every request settled; the ids whose request failed, with why. */
+/** Every request settled; a failed id maps to why. */
 export async function claimEach(topicId: string, questionIds: readonly string[]): Promise<Map<string, unknown>> {
-  const settled = await Promise.allSettled(
-    questionIds.map((questionId) => apiClient.unsigned.setHold({ topicId, questionId, held: true })),
-  );
+  const settled = await Promise.allSettled(questionIds.map((questionId) => requestHold(topicId, questionId, true)));
   return new Map(settled.flatMap((s, i) => (s.status === "rejected" ? [[questionIds[i]!, s.reason] as const] : [])));
 }
 

@@ -5,11 +5,10 @@ import { claimable } from "../model/questionTable";
 
 type Props = { shown: readonly Question[]; userId: string | undefined; claim: ReturnType<typeof useClaimAll> };
 
-/** Claims, or joins, every shown question the member does not hold, on every page. */
 const ClaimAllShown = ({ shown, userId, claim }: Props) => {
   const ids = claimable(shown, userId).map((q) => q.id);
   if (!userId || ids.length === 0) return null;
-  const failed = claim.data?.size ?? 0;
+  const failed = ids.filter((id) => claim.data?.has(id)).length;
   return (
     <span className="inline-flex items-center gap-2">
       <Button variant="secondary" disabled={claim.isPending} onClick={() => claim.mutate(ids)}>

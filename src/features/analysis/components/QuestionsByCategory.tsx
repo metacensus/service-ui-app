@@ -27,14 +27,14 @@ type Props = {
   userId: string | undefined;
   table: QuestionTableState;
   onTableChange: (table: QuestionTableState) => void;
-  /** The questions a bulk claim could not claim, with why. */
-  failed: ReadonlyMap<string, unknown>;
+  failed?: ReadonlyMap<string, unknown>;
+  onHeld?: () => void;
 };
 
 const WIDE = ["text", "category", "papers", "state", "holders", "hold"];
 const NARROW = ["text", "state", "hold"];
 
-const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table, onTableChange, failed }: Props) => {
+const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table, onTableChange, failed, onHeld }: Props) => {
   const narrow = useNarrow();
   const [held, setHeld] = useState<{ narrow: boolean; keys: string[] }>();
   const visibleColumns = held?.narrow === narrow ? held.keys : narrow ? NARROW : WIDE;
@@ -80,8 +80,8 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       header: "Claim",
       render: (q) => (
         <span className="inline-flex flex-col items-start gap-1">
-          <HoldButton topicId={topicId} question={q} userId={userId} />
-          {failed.has(q.id) && !holdOf(q, userId) && <span role="alert">{refusal(failed.get(q.id), HOLD_WORDS)}</span>}
+          <HoldButton topicId={topicId} question={q} userId={userId} onSaved={onHeld} />
+          {failed?.has(q.id) && !holdOf(q, userId) && <span role="alert">{refusal(failed.get(q.id), HOLD_WORDS)}</span>}
         </span>
       ),
     },

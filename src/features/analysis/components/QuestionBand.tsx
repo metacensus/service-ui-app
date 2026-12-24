@@ -6,7 +6,6 @@ import { CategoryMark, personName, referenceCount, type Person } from "./shared"
 
 type Props = { topicId: string; question: Question; people: readonly Person[]; narrow: boolean; hue: string };
 
-/** What a row's band shows: its papers and its holders, and at a narrow width the columns the table drops. */
 const QuestionBand = ({ topicId, question, people, narrow, hue }: Props) => {
   const holds = holdsOf(question);
   return (

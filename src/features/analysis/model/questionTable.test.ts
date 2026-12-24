@@ -85,6 +85,10 @@ describe("facetCounts", () => {
 });
 
 describe("claimable", () => {
+  it("includes a question another member holds", () => {
+    expect(ids(claimable(questions, "u2"))).toEqual(["q1", "q2", "q4"]);
+  });
+
   it("counts every page of 30 questions, less the member's holds", () => {
     const many = Array.from({ length: 30 }, (_, i) =>
       question(`n${i}`, `Question ${i}`, "Alpha", 1, i < 4 ? [hold("u1")] : i < 6 ? [hold("u1", "2026-01-01T00:00:00Z")] : []),

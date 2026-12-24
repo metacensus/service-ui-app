@@ -14,8 +14,6 @@ const VIEWS = [
   { value: "status", label: "By status" },
   { value: "person", label: "By person" },
 ] as const;
-const NONE: ReadonlyMap<string, unknown> = new Map();
-
 type View = (typeof VIEWS)[number]["value"];
 
 type Props = {
@@ -49,7 +47,8 @@ const AllQuestions = ({ topicId, questions, people, userId, initialView = "categ
           userId={userId}
           table={table}
           onTableChange={setTable}
-          failed={claim.data ?? NONE}
+          failed={claim.data}
+          onHeld={claim.reset}
         />
       )}
       {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} userId={userId} />}

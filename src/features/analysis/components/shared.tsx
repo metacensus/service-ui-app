@@ -27,7 +27,6 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
-/** The state's glyph alone, its word read aloud. */
 export const StateGlyph = ({ state }: { state: QuestionState }) => {
   const Glyph = stateGlyph[state];
   return (
@@ -38,17 +37,20 @@ export const StateGlyph = ({ state }: { state: QuestionState }) => {
   );
 };
 
-/** The category's hue alone, its name read aloud. */
+const Swatch = ({ hue }: { hue: string }) => (
+  <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+);
+
 export const CategoryHue = ({ category, hue }: { category: string; hue: string }) => (
   <span className="inline-flex">
-    <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+    <Swatch hue={hue} />
     <span className="sr-only">{category}</span>
   </span>
 );
 
 export const CategoryMark = ({ category, hue }: { category: string; hue: string }) => (
   <span className="inline-flex items-center gap-1.5">
-    <span aria-hidden className="inline-block size-2.5 rounded-sm" style={{ background: hue }} />
+    <Swatch hue={hue} />
     {category}
   </span>
 );
@@ -61,7 +63,17 @@ export const holderNames = (q: Question, people: readonly Person[]): string =>
   holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
 
 /** A member who has submitted cannot leave, so it offers nothing then. */
-export const HoldButton = ({ topicId, question, userId }: { topicId: string; question: Question; userId: string | undefined }) => {
+export const HoldButton = ({
+  topicId,
+  question,
+  userId,
+  onSaved,
+}: {
+  topicId: string;
+  question: Question;
+  userId: string | undefined;
+  onSaved?: () => void;
+}) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
   if (!userId || hold?.submitted) return null;
@@ -73,7 +85,7 @@ export const HoldButton = ({ topicId, question, userId }: { topicId: string; que
         variant="secondary"
         aria-label={`${label}: ${question.text}`}
         disabled={setHold.isPending}
-        onClick={() => setHold.mutate({ questionIds: [question.id], held })}
+        onClick={() => setHold.mutate({ questionId: question.id, held }, { onSuccess: onSaved })}
       >
         {label}
       </Button>

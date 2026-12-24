@@ -10,16 +10,15 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-// A paper's name is library-ui's, read from the topic's papers.
 vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => <a>{paperId}</a> }));
 
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
-import { categoriesOf, QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
+import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { INITIAL_TABLE, shownQuestions, type QuestionTableState } from "../model/questionTable";
 import type { useClaimAll } from "../hooks/useEvidenceQuestions";
 import ClaimAllShown from "./ClaimAllShown";
 import AllQuestions from "./AllQuestions";
-import { StateChip } from "./shared";
+import { CategoryHue, StateChip } from "./shared";
 import MyQueue from "./MyQueue";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
@@ -85,8 +84,9 @@ describe("state and colour", () => {
   it("gives each category a series hue, repeating past the scale", () => {
     const four = [...questions, { ...questions[0]!, category: "Gamma" }, { ...questions[0]!, category: "Delta" }];
     const hues = categoryHues(four);
-    categoriesOf(four).forEach((c, i) => expect(hues.get(c)).toBe(CATEGORY_HUES[i % CATEGORY_HUES.length]));
-    expect(hues.get("Delta")).toBe(hues.get("Alpha"));
+    expect(hues.get("Alpha")).toBe(CATEGORY_HUES[0]);
+    expect(hues.get("Beta")).toBe(CATEGORY_HUES[1]);
+    expect(hues.get("Delta")).toBe(CATEGORY_HUES[0]);
   });
 });
 
@@ -140,11 +140,27 @@ describe("ClaimAllShown", () => {
     expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} userId="u1" claim={idle} />)).toBe("");
   });
 
+  it("counts a question another member holds, and ignores a failure the member has since cleared", () => {
+    const another = markupOf(<ClaimAllShown shown={[questions[1]!]} userId="u2" claim={idle} />);
+    expect(another).toContain("Claim all shown · 1");
+    const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
+    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
+  });
+
   it("says how many could not be claimed", () => {
     const claim = { ...idle, data: new Map([["q1", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
     expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={claim} />)).toContain(
       "1 question could not be claimed; each says why on its row.",
     );
+  });
+});
+
+describe("CategoryHue", () => {
+  it("draws the swatch alone, with the category's name read aloud", () => {
+    const markup = markupOf(<CategoryHue category="Beta" hue={CATEGORY_HUES[1]} />);
+    expect(markup).toContain(`background:${CATEGORY_HUES[1]}`);
+    expect(markup).toContain('<span class="sr-only">Beta</span>');
+    expect(markup.replace('<span class="sr-only">Beta</span>', "")).not.toContain("Beta");
   });
 });
 
