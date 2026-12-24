@@ -8,8 +8,11 @@ import {
   SourceRef,
   type Evidence,
 } from "@metacensus/library-ui";
+import { evidenceQuestionsQuery } from "@/features/analysis/hooks/useEvidenceQuestions";
+import { withheldPapers, withheldReason } from "@/features/analysis/model/evidenceQuestion";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
-import type { ResultRow, ReviewItem } from "@metacensus/library-api";
+import { useSelf } from "@/hooks/useGetUserId";
+import type { Question, ResultRow, ReviewItem } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { papersQuery, useTopicPapers } from "@/features/papers";
@@ -91,7 +94,18 @@ export function RunResultsView({
   paperTitle,
   paperName,
   pdf,
-}: { data: RunResultsData; pdf?: PdfSource } & RunResultsViewProps) {
+  withheld,
+}: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[] } & RunResultsViewProps) {
+  if (withheld)
+    return (
+      <section aria-labelledby="run-rows" className="flex flex-col gap-3">
+        <h2 id="run-rows" className="text-lg font-semibold">
+          Extracted rows
+        </h2>
+        <p>Run {data.run.name}.</p>
+        <p>{withheldReason(withheld)}</p>
+      </section>
+    );
   const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
   const rows = data.result?.rows ?? [];
   return (
@@ -122,11 +136,14 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   // The files are read once the run's results are, and not for a topic without a run.
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
   const { name } = useTopicPapers(topicId);
+  const questions = useQuery(evidenceQuestionsQuery(topicId));
+  const self = useSelf();
   const pdf = usePaperPdf({
     publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
     publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
   });
-  if (isPending) return <LoadingState label="Loading the run's results" />;
+  if (isPending || (!questions.error && !self.error && (questions.isPending || self.isPending)))
+    return <LoadingState label="Loading the run's results" />;
   if (runResultsUnavailable(error))
     return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
   if (isRefusal(error))
@@ -141,5 +158,19 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
     );
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
   if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
-  return <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} />;
+  if (questions.error || self.error || !questions.data)
+    return (
+      <ErrorState
+        onRetry={() => {
+          if (questions.error) void questions.refetch();
+          if (self.error) void self.refetch();
+        }}
+      >
+        The run's results could not be loaded.
+      </ErrorState>
+    );
+  const withheld = withheldPapers(questions.data, self.data?.id).get(paperId);
+  return (
+    <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} />
+  );
 }
