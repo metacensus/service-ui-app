@@ -1,10 +1,6 @@
 import type { Judgment } from "@metacensus/library-api";
 import type { UnitMember } from "../types";
-import {
-  type ReviewIndex,
-  type ReviewTaskKind,
-  type ReviewTaskLevel,
-} from "../data/reviewIndex";
+import { type ReviewIndex, type ReviewTaskKind } from "../data/reviewIndex";
 import { reviewState, type RowReviewState } from "./rowStatus";
 import { compareKinds, kindHeading, kindsOf } from "./unitMeta";
 import { computeUnitProgress, type DecisionUnit, type UnitProgress } from "./unitProgress";
@@ -15,8 +11,6 @@ export type ReviewTask = {
   /** The review item it judges. */
   itemKey: string;
   kind: ReviewTaskKind;
-  /** As `ReviewIndexTask.certainty`. */
-  level?: ReviewTaskLevel;
   /** Mandatory items open the default list, then the selected ones; the rest are candidates. */
   selected: boolean;
   mandatory: boolean;
@@ -27,26 +21,17 @@ export type ReviewTask = {
   unit: DecisionUnit;
 };
 
-/** Ambiguous first, then tasks the engine gives no certainty, then clean. */
-const levelRank = (level: ReviewTaskLevel | undefined) =>
-  level === "ambiguous" ? 0 : level === undefined ? 1 : 2;
-
 const listRank = (task: ReviewTask) => (task.mandatory ? 0 : task.selected ? 1 : 2);
 
 /** The default list is the mandatory and the selected tasks; the rest are candidates, shown on request. */
 export const isListed = (task: ReviewTask, showCandidates: boolean): boolean =>
   showCandidates || task.mandatory || task.selected;
 
-/** A task is queued unless it is clean and clean tasks are left out. */
-export const isQueued = (task: ReviewTask, includeNonAmbiguous: boolean): boolean =>
-  includeNonAmbiguous || task.level !== "clean";
-
 /** Kinds in section order, then mandatory, selected and candidates within a kind, as the page shows them, then the most questions. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
     compareKinds(a.kind, b.kind) ||
     listRank(a) - listRank(b) ||
-    levelRank(a.level) - levelRank(b.level) ||
     b.questionCount - a.questionCount ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
@@ -65,7 +50,6 @@ export function reviewTasksFromIndex(index: ReviewIndex): ReviewTask[] {
         paperId: paper.paper_id,
         itemKey: t.item_key,
         kind: t.kind,
-        level: t.certainty,
         selected: t.selected ?? true,
         mandatory: t.mandatory ?? false,
         title: t.title,
@@ -164,56 +148,41 @@ export type ReviewKindSection = {
   heading: string;
   decided: number;
   total: number;
-  ambiguous: ReviewTaskRow[];
-  confident: ReviewTaskRow[];
+  rows: ReviewTaskRow[];
 };
 
 /** A section per kind of `kinds`, the run's, so a filter empties a section rather than removing it. */
 export function reviewKindSections(
   rows: readonly ReviewTaskRow[],
-  includeNonAmbiguous: boolean,
   kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
 ): ReviewKindSection[] {
   return kinds.map((kind) => {
     const ofKind = rows.filter((row) => row.task.kind === kind);
-    const ambiguous = ofKind.filter((row) => isQueued(row.task, false));
-    const confident = ofKind.filter((row) => !isQueued(row.task, false));
-    const counted = includeNonAmbiguous ? ofKind : ambiguous;
     return {
       kind,
       heading: kindHeading(kind),
-      decided: counted.filter((row) => row.progress.cleared).length,
-      total: counted.length,
-      ambiguous,
-      confident,
+      decided: ofKind.filter((row) => row.progress.cleared).length,
+      total: ofKind.length,
+      rows: ofKind,
     };
   });
 }
 
-/** No wrap-around; with `afterTaskId`, the walk starts after it even when it is not queued. */
+/** The first undecided row, after `afterTaskId` when given; no wrap-around. */
 export function nextUndecidedTask(
   rows: readonly ReviewTaskRow[],
-  includeNonAmbiguous: boolean,
   afterTaskId?: string | null
 ): ReviewTaskRow | null {
   const start =
     afterTaskId == null
       ? 0
       : rows.findIndex((row) => row.task.id === afterTaskId) + 1;
-  return (
-    rows
-      .slice(start)
-      .find(
-        (row) =>
-          !row.progress.cleared && isQueued(row.task, includeNonAmbiguous)
-      ) ?? null
-  );
+  return rows.slice(start).find((row) => !row.progress.cleared) ?? null;
 }
 
 // ---- the progress panel ----------------------------------------------------
 
 export type ReviewPanelStats = {
-  includeNonAmbiguous: boolean;
   made: number;
   total: number;
   remaining: number;
@@ -224,7 +193,6 @@ export type ReviewPanelStats = {
 export function computeReviewPanelStats(
   rows: readonly ReviewTaskRow[],
   scope: ReviewScope,
-  includeNonAmbiguous: boolean,
   kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
 ): ReviewPanelStats {
   const byKind: Record<ReviewTaskKind, { made: number; total: number }> = Object.fromEntries(
@@ -234,7 +202,6 @@ export function computeReviewPanelStats(
   let total = 0;
   for (const row of rows) {
     const { task } = row;
-    if (!isQueued(task, includeNonAmbiguous)) continue;
     total += 1;
     byKind[task.kind].total += 1;
     if (row.progress.cleared) {
@@ -243,7 +210,6 @@ export function computeReviewPanelStats(
     }
   }
   return {
-    includeNonAmbiguous,
     made,
     total,
     remaining: total - made,
@@ -295,7 +261,6 @@ export function buildReviewLanding(input: {
   scope: ReviewScope;
   judgments: Judgment[];
   filters: ReviewTaskFilters;
-  includeNonAmbiguous: boolean;
   /** Unselected candidates are left out unless shown. */
   showCandidates?: boolean;
 }): ReviewLanding {
@@ -313,15 +278,10 @@ export function buildReviewLanding(input: {
         input.judgments
       ),
       input.scope,
-      input.includeNonAmbiguous,
       kinds
     ).remaining,
-    sections: reviewKindSections(
-      filterReviewTaskRows(rows, input.filters),
-      input.includeNonAmbiguous,
-      kinds
-    ),
-    panel: computeReviewPanelStats(rows, input.scope, input.includeNonAmbiguous, kinds),
-    next: nextUndecidedTask(rows, input.includeNonAmbiguous),
+    sections: reviewKindSections(filterReviewTaskRows(rows, input.filters), kinds),
+    panel: computeReviewPanelStats(rows, input.scope, kinds),
+    next: nextUndecidedTask(rows),
   };
 }

@@ -62,7 +62,6 @@ type ReviewTaskViewProps = {
   detail: ReviewTaskDetail;
   task: ReviewTask;
   queue: readonly ReviewTaskRow[];
-  includeNonAmbiguous: boolean;
   /** The run's judgments, every member's. */
   judgments: Judgment[];
   /** The signed-in member; the controls wait for it. */
@@ -89,7 +88,6 @@ const ReviewTaskView = ({
   detail,
   task,
   queue,
-  includeNonAmbiguous,
   judgments,
   userId,
   readOnly,
@@ -143,7 +141,7 @@ const ReviewTaskView = ({
     await decide(decision);
     if (decision.act === "rejected") return;
     const rest = queue.filter((row) => row.task.id === detail.id || row.task.itemKey !== decision.itemKey);
-    const next = nextUndecidedTask(rest, includeNonAmbiguous, detail.id);
+    const next = nextUndecidedTask(rest, detail.id);
     router.push(
       next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
     );
