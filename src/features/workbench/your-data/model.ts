@@ -276,10 +276,10 @@ const depth = (data: RunData, entity: string): number => (data.parents[entity] ?
 /** How a selection's two counts read for a reader: "events" or "total". */
 export type CountRole = "events" | "total";
 
-/** A count field the run computes, which a selection keeping reported values cannot read. */
+/** A count field the run derived, which a selection keeping reported values cannot read. */
 export type DerivedCount = { role: CountRole; field: string };
 
-/** The selection's count fields that the run computes, when it keeps reported values only. */
+/** The selection's count fields the run derived, when it keeps reported values only. */
 export const derivedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): DerivedCount[] =>
   includeDerived || !counts
     ? []

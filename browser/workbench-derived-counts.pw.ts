@@ -45,7 +45,14 @@ test("with derived values included the studies read as they did", async ({ page 
   await expect(leaveOut(studies, "p1")).toBeVisible();
 });
 
-test("a count the run read from the paper is left out as a calculated one is, and kept with derived values included", async ({ page }) => {
+test("a count the run read from the paper is left out as a calculated one is", async ({ page }) => {
   const studies = await open(page, { mode: "read", evidence: ["q1"] });
   await expect(studies.getByRole("note")).toContainText("Every study is left out: the events count (n_events) is derived from the paper rather than reported in it");
+  await expect(leaveOut(studies, "p1")).toHaveCount(0);
+});
+
+test("a count the run read from the paper is kept with derived values included", async ({ page }) => {
+  const studies = await open(page, { mode: "read", evidence: ["q1"], includeDerived: true });
+  await expect(studies.getByText("derived from the paper")).toHaveCount(0);
+  await expect(leaveOut(studies, "p1")).toBeVisible();
 });
