@@ -166,11 +166,18 @@ export function SignPrompt({
 }
 
 /** The key the session signs with, read for whether another device holds it; log-in and sign-up store it, then clear the cache. */
-const sessionKeyQuery = queryOptions({
+export const sessionKeyQuery = queryOptions({
   queryKey: ["session-key"],
   queryFn: async () => (await getPasskey()) ?? null,
   staleTime: Infinity,
 });
+
+/** What a session with no key of the account's is told. */
+export const noKeyWords = `${passkeyReasons.unset} Sign in again with your passkey or your phone.`;
+
+/** What a session signing with a key on another device is told. */
+export const otherDeviceWords =
+  "Another device, your phone or a security key, holds the key this session signs with, so each button marked with a key asks it.";
 
 /** A key to sign with can approve another device, so the control's explanation ends in the way to it. */
 const approve = { href: routes.app.approveDevice, linkLabel: "Approve a device" };
@@ -189,17 +196,11 @@ export function KeyStatus() {
       />
       {!canSign ? (
         <KeyControl state="unset">
-          <p>
-            {passkeyReasons.unset} Sign in again with your passkey or your
-            phone.
-          </p>
+          <p>{noKeyWords}</p>
         </KeyControl>
       ) : key?.otherDevice ? (
         <KeyControl state="ready" readyLabel="Signing with another device" {...approve}>
-          <p>
-            Another device, your phone or a security key, holds the key this
-            session signs with, so each button marked with a key asks it.
-          </p>
+          <p>{otherDeviceWords}</p>
         </KeyControl>
       ) : (
         <KeyControl state="ready" {...approve} />

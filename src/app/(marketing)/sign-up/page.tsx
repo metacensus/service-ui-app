@@ -104,7 +104,7 @@ export default function SignUp() {
       return;
     }
     queryClient.clear();
-    router.push(routes.app.secondKey);
+    router.push(`${routes.app.account}#keys`);
   };
 
   return (
