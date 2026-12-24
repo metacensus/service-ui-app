@@ -73,7 +73,6 @@ async function serveRunWithCandidates(page: Page) {
 test("Review lists mandatory, then selected items, and shows candidates on request", async ({ page }) => {
   await serveRunWithCandidates(page);
   await page.goto("/topics/t1/topic-review");
-  await page.getByLabel("Include non-ambiguous extractions").check();
   const toggle = page.getByLabel("Show unselected candidates");
   await expect(toggle).not.toBeChecked();
   await expect(page.getByText("Showing 2 of 2")).toBeVisible();

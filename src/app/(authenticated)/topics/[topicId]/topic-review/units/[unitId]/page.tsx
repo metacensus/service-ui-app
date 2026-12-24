@@ -45,7 +45,6 @@ const TopicReviewUnit = ({ params }: Props) => {
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
-  const [includeNonAmbiguous] = useReviewSessionFlag("includeNonAmbiguous");
   const [showCandidates] = useReviewSessionFlag("showCandidates");
   const {
     judgments,
@@ -157,7 +156,6 @@ const TopicReviewUnit = ({ params }: Props) => {
       detail={detail}
       task={inScope}
       queue={queue}
-      includeNonAmbiguous={includeNonAmbiguous}
       judgments={judgments}
       userId={userId}
       readOnly={readOnly}
