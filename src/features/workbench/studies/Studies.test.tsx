@@ -56,9 +56,8 @@ describe("the studies list", () => {
     const html = markup();
     for (const title of Object.values(TITLES)) expect(html).toContain(title);
     expect(html).not.toContain("95% CI");
-    expect(html).not.toContain("Exposure");
-    expect(html).not.toContain("Comparator");
-    expect(html).not.toContain("Value");
+    const headers = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+    expect(headers).toEqual(["Study", "State", "Fits the question", "Action"]);
     expect(html).toContain("Reports the same patients as the second study.");
     expect(html).toContain("It holds no effect with its interval or counts");
   });

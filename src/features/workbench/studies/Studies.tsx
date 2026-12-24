@@ -36,6 +36,7 @@ import {
   putBack,
   studyRows,
   touches,
+  type Arm,
   type StudyRow,
 } from "./model";
 import { useStudyData } from "./useStudyData";
@@ -181,8 +182,11 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
   );
 };
 
+/** The arms a counts study stands for, in column order. */
+const ARMS: Arm[] = ["exposure", "comparator"];
+
 /** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
-const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: "exposure" | "comparator"; counts: AnalysisCounts }) => {
+const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
   const armRow = armsOf(row)[arm];
   const text = countText(armRow, counts);
   if (!view.source || !armRow || text === "—") return <>{text}</>;
@@ -276,15 +280,12 @@ export function StudiesView(view: StudiesViewProps) {
       ),
     },
     ...(view.counts
-      ? CLAUSES.filter(([clause]) => clause !== "outcome").map(([clause, label]): DataTableColumn<StudyRow> => {
-          const arm = clause as "exposure" | "comparator";
-          return {
-            key: arm,
-            header: label,
-            value: (row) => countText(armsOf(row)[arm], view.counts!),
-            render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
-          };
-        })
+      ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
+          key: arm,
+          header: CLAUSES.find(([clause]) => clause === arm)![1],
+          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
+        }))
       : []),
     {
       key: "state",
