@@ -313,6 +313,14 @@ test.describe("a table's drawer", () => {
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
     await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "count", "score", "batch_id", "notes", "tag"]);
 
+    // The header is one line: the name, the tabs and the close control all sit within the heading's row.
+    const row = (await drawer(page).getByRole("heading").boundingBox())!;
+    for (const part of [drawer(page).getByRole("tab", { name: "Mapping" }), drawer(page).getByRole("tab", { name: "Rows" }), drawer(page).getByRole("button", { name: "Close Batch" })]) {
+      const box = (await part.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(row.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
+    }
+
     // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
     const style = await tab.evaluate((el) => {
