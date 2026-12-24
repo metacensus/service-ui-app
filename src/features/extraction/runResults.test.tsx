@@ -1,4 +1,4 @@
-import { ApiError, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
+import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
 import { Excerpt } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,14 @@ vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLS
 vi.mock("@/features/papers", () => ({ papersQuery: () => ({}), useTopicPapers: () => ({ name: (id: string) => `Name of ${id}` }) }));
 vi.mock("@/features/paper/files", () => ({ filesQuery: () => ({}), fileSource: vi.fn() }));
 
+const { useSelf, held } = vi.hoisted(() => ({ useSelf: vi.fn(), held: { read: undefined as undefined | (() => unknown) } }));
+vi.mock("./runQueries", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./runQueries")>();
+  return { ...original, useRunResults: (...args: Parameters<typeof original.useRunResults>) => held.read?.() ?? original.useRunResults(...args) };
+});
+vi.mock("@/hooks/useGetUserId", () => ({ useSelf }));
+
+import { hold, question } from "@/test/questions";
 import { RunResults, RunResultsView } from "./RunResults";
 import { retryUnlessRefused } from "./runQueries";
 import {
@@ -165,7 +173,11 @@ describe("RunResultsView", () => {
 });
 
 describe("RunResults", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    held.read = undefined;
+    useSelf.mockReturnValue({ data: { id: "u1" }, error: null, isPending: false });
+  });
   const view = () => renderToStaticMarkup(<RunResults topicId="t1" paperId={paperId} paperTitle="A trial" />);
   const failure = (status: number, code: string) =>
     new ApiError("GET", "/topic/t1/run", status, JSON.stringify({ error: "", code }));
@@ -201,5 +213,33 @@ describe("RunResults", () => {
   it("says the topic has no run", () => {
     useQuery.mockReturnValue({ data: undefined, error: null, isPending: false, refetch: vi.fn() });
     expect(view()).toContain("This topic has no run to show.");
+  });
+
+  describe("before every holder of a question has submitted", () => {
+    const read = (questions: Question[], userId = "u1") => {
+      useSelf.mockReturnValue({ data: { id: userId }, error: null, isPending: false });
+      held.read = () => ({ data: ready(), error: null, isPending: false, refetch: vi.fn() });
+      useQuery.mockReturnValue({ data: questions, error: null, isPending: false, refetch: vi.fn() });
+      return view();
+    };
+
+    it("hides the paper's rows and review lists from a holder, and says why", () => {
+      const markup = read([question("q1", [paperId], [hold("u1"), hold("u2", "2026-01-01T00:00:00Z")])]);
+      expect(markup).toContain("Hidden until every holder of");
+      expect(markup).toContain("Question q1?");
+      expect(markup).not.toContain(result.rows[0].entity);
+      expect(markup).not.toContain("Review set");
+    });
+
+    it("shows the paper once every holder has submitted", () => {
+      const markup = read([question("q1", [paperId], [hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")])]);
+      expect(markup).toContain(result.rows[0].entity);
+      expect(markup).not.toContain("Hidden until");
+    });
+
+    it("shows the paper to a member who holds nothing", () => {
+      const markup = read([question("q1", [paperId], [hold("u2")])]);
+      expect(markup).toContain(result.rows[0].entity);
+    });
   });
 });
