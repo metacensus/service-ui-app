@@ -242,7 +242,7 @@ test.describe("over hybrid", () => {
 test.describe("refused", () => {
   test.use({ tolerated: [`${api}/login`] });
 
-  test("a passkey no account holds says so, keeps focus on the button and spends the challenge", async ({ page }) => {
+  test("a refused passkey says it did not sign in, keeps focus on the button and spends the challenge", async ({ page }) => {
     const theirs = await passkey();
     await authenticator(page, "internal", theirs.pkcs8);
     let answer!: () => void;
@@ -263,7 +263,7 @@ test.describe("refused", () => {
     await expect(button).toBeFocused();
     answer();
 
-    await expect(page.getByRole("alert")).toHaveText(/No MetaCensus account holds that passkey/);
+    await expect(page.getByRole("alert")).toHaveText(/That passkey didn't sign you in\. Try again, or get started if you're new to MetaCensus\./);
     await expect(button).toHaveAttribute("aria-busy", "false");
     await expect(button).toBeFocused();
     await expect.poll(() => challenges.served).toBe(2);
