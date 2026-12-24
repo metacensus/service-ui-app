@@ -49,9 +49,16 @@ const savedOf = (fake: ReturnType<typeof createFake>) => () => fake.state().spec
 
 test("each control shows its name above its value, and one click opens a panel of fields with top values beneath it", async ({ page }) => {
   const { yourData } = await open(page);
-  await expect(yourData).toContainText("Filters you set. Click a value to change it.");
-  for (const name of [/Outcome toxicity/, /Exposure variant/, /Comparator wild type/, /Measure Odds ratio/, /Values Reported/])
-    await expect(yourData.getByRole("button", { name })).toBeVisible();
+  await expect(yourData).not.toContainText("Filters you set");
+  const groups = { question: yourData.getByRole("group", { name: "The question" }), filters: yourData.getByRole("group", { name: "Filters" }), reading: yourData.getByRole("group", { name: "Reading" }) };
+  await expect(groups.question).toHaveAccessibleDescription("ready");
+  await expect(groups.filters).toHaveAccessibleDescription("optional");
+  for (const [group, names] of [
+    [groups.question, [/Outcome toxicity/, /Exposure variant/, /Comparator wild type/, /Measure Odds ratio/]],
+    [groups.filters, [/Add filter/]],
+    [groups.reading, [/Counts/, /Values Reported/]],
+  ] as const)
+    for (const name of names) await expect(group.getByRole("button", { name })).toBeVisible();
 
   const outcome = yourData.getByRole("button", { name: /Outcome toxicity/ });
   const box = (await outcome.boundingBox())!;
@@ -511,9 +518,12 @@ test("a new exploration whose fields are not named after its clauses is complete
     await expect(yourData.getByRole("button", { name: new RegExp(`^${clause} ${value}`) })).toBeVisible();
   await expect(page).toHaveURL(/new\?run=run-1/);
 
+  const question = yourData.getByRole("group", { name: "The question" });
+  await expect(question).toHaveAccessibleDescription("all four needed to run");
   await yourData.getByRole("button", { name: /^Measure Not set/ }).click();
   await page.getByRole("radio", { name: "Odds ratio" }).click();
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
+  await expect(question).toHaveAccessibleDescription("ready");
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toEqual({ events: "events", total: "total" });
@@ -561,4 +571,26 @@ test("closing + Add filter with a field chosen and no value ticked writes nothin
   await expect(panel.getByRole("status")).toContainText("No value ticked: closing adds no filter");
   await closePanel(page);
   expect(savedOf(fake)()).toHaveLength(3);
+});
+
+test("at 390px the three groups stack within the canvas, with no sideways overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { yourData } = await open(page);
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  const boxes = await Promise.all(["The question", "Filters", "Reading"].map((name) => yourData.getByRole("group", { name }).boundingBox()));
+  const [first, ...rest] = boxes.map((box) => box!);
+  rest.forEach((box, at) => {
+    expect(box.x).toBe(first!.x);
+    expect(box.y).toBeGreaterThanOrEqual((at === 0 ? first! : rest[at - 1]!).y + (at === 0 ? first! : rest[at - 1]!).height);
+  });
+  const edge = (await yourData.boundingBox())!;
+  const past = await yourData.evaluate(
+    (root, right) =>
+      [...root.querySelectorAll("*")].filter((el) => el.checkVisibility() && el.getBoundingClientRect().right > right + 1).map((el) => `${el.tagName} ${el.textContent?.slice(0, 40)}`),
+    edge.x + edge.width,
+  );
+  expect(past).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });

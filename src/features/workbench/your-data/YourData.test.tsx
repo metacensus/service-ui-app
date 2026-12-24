@@ -47,16 +47,58 @@ const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
 });
 
 describe("Your data", () => {
-  it("is captioned, and names each control above its value", () => {
+  it("names each control above its value", () => {
     useRunData.mockReturnValue({ data, error: null });
     const spec = handleOf(latest);
     const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("Your data");
-    expect(markup).toContain("Filters you set. Click a value to change it.");
+    expect(markup).not.toContain("Filters you set");
     for (const [name, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"], ["Measure", "Odds ratio"], ["Values", "Reported"]])
       expect(markup).toMatch(new RegExp(`${name}</span><span[^>]*><span[^>]*>${value}</span>`));
     expect(markup).toContain("Add filter");
     expect(markup).not.toContain("data-proposed");
+  });
+
+  /** The markup of each `role="group"`, keyed by the name its heading gives it. */
+  const groupsOf = (markup: string) => {
+    const parts = markup.split('role="group"').slice(1);
+    return Object.fromEntries(
+      parts.map((part) => {
+        const labelled = /aria-labelledby="([^"]+)"/.exec(part)![1]!;
+        const name = new RegExp(`id="${labelled.replace(/:/g, "\\:")}"[^>]*>([^<]*)<`).exec(part)![1]!;
+        return [name, part];
+      }),
+    );
+  };
+  const render = (spec: SpecHandle) => renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+
+  it("draws the question, the filters and the reading as three groups, each chip in one", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    const markup = render(handleOf(latest));
+    const groups = groupsOf(markup);
+    expect(Object.keys(groups)).toEqual(["The question", "Filters", "Reading"]);
+    const chips = (part: string) => [...part.matchAll(/([A-Za-z ]+)<\/span><span[^>]*><span/g)].map((m) => m[1]);
+    expect(chips(groups["The question"]!)).toEqual(["Outcome", "Exposure", "Comparator", "Measure"]);
+    expect(chips(groups["Reading"]!)).toEqual(["Counts", "Values"]);
+    expect(groups["Filters"]).toContain("Add filter");
+    expect(groups["Filters"]).not.toContain("No filters");
+    expect(groups["Reading"]).toContain('id="wb-counts"');
+  });
+
+  it("says whether the question is ready, from the rule that holds a draft back", () => {
+    useRunData.mockReturnValue({ data, error: null });
+    expect(render(handleOf(latest))).toContain("ready");
+    expect(render(handleOf(latest))).not.toContain("all four needed to run");
+    const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
+    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
+    expect(markup).toContain("all four needed to run");
+    expect(markup).toContain("optional");
+  });
+
+  it("says No filters where there are none and the data set is not read", () => {
+    useRunData.mockReturnValue({ data: undefined, error: null });
+    const bare = handleOf({ ...latest, selection: { ...latest.selection!, filters: [] } });
+    expect(groupsOf(render(bare))["Filters"]).toContain("No filters");
   });
 
   it("shows a data set that has not loaded by the ids the spec holds, with no Add filter", () => {
@@ -97,6 +139,7 @@ describe("Your data", () => {
     expect(markup).toMatch(/data-proposed[^>]*>.*Reported and derived/);
     expect(markup).toContain("was Reported");
     expect(markup.match(/data-proposed/g)).toHaveLength(1);
+    expect(groupsOf(markup)["Reading"]).toContain("data-proposed");
   });
 });
 
