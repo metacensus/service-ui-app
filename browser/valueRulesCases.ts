@@ -1,6 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { mapFrame } from "./mapFrame";
+import { groupFrame } from "./groupFrame";
 
 // One synthetic paper, its numbers and words agreeing: 12 of 40 and 9 of 38 make 21 events; 40 and 38 make 78 people.
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -114,7 +114,7 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
     topicId: "t1",
     name: "run-1",
     papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }],
-    frames: [mapFrame([{ name: field, mode }])],
+    frames: [groupFrame([{ name: field, mode }])],
   };
   const result = {
     id: "res1",
