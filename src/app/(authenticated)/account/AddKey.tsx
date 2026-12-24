@@ -122,10 +122,8 @@ export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => vo
           Use your phone
         </Button>
       </div>
-      <StatusLine state={stage ? "busy" : failed || unread ? "failed" : "idle"}>
-        {stage
-          ? asking(stage, held)
-          : (failed ?? (unread ? "We couldn't check which keys your account holds." : undefined))}
+      <StatusLine state={stage ? "busy" : failed ? "failed" : "idle"}>
+        {stage ? asking(stage, held) : failed}
       </StatusLine>
       {phone && (
         <section id="use-your-phone" className="mt-8" aria-label="Use your phone">

@@ -38,12 +38,33 @@ test.describe("a key list that cannot be read", () => {
 
     const main = page.getByRole("main");
     // The read is retried twice before it fails.
-    await expect(main.getByText("We couldn't check which keys your account holds.").first()).toBeVisible({ timeout: 20_000 });
+    await expect(main.getByText("We couldn't check which keys your account holds.")).toHaveCount(1, { timeout: 20_000 });
     await expect(main.getByText("Your account holds one key.")).toHaveCount(0);
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     failing = false;
     await main.getByRole("button", { name: "Check again" }).click();
     await expect(main.getByText("Your account holds one key.")).toBeVisible();
+  });
+
+  test("a member who opened the page stays on it when Check again lists their keys", async ({ page }) => {
+    let failing = true;
+    await page.route(`**${api}/self/key`, (route) =>
+      failing
+        ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" })
+        : route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ items: [{ id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: "u1" } }] }),
+          })
+    );
+    await page.goto("/account");
+
+    const main = page.getByRole("main");
+    await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
+    failing = false;
+    await main.getByRole("button", { name: "Check again" }).click();
+    await expect(main.getByText("2 keys")).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
   });
 });

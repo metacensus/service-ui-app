@@ -9,7 +9,7 @@ import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
 import { ENROL_SIGNATURES } from "./AddKey";
-import { KeyList } from "./Keys";
+import { KeyList, sentToAdd } from "./Keys";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
 const listed = [
@@ -101,5 +101,17 @@ describe("the signing section's words", () => {
   it("names a session with no key and one signing from another device", () => {
     expect(noKeyWords).toContain("Sign in again");
     expect(otherDeviceWords).toContain("Another device");
+  });
+});
+
+describe("sentToAdd", () => {
+  it("is an empty list, or a failed read when the gate carried a return path", () => {
+    expect(sentToAdd({ data: [], isError: false }, false)).toBe(true);
+    expect(sentToAdd({ isError: true }, true)).toBe(true);
+  });
+
+  it("is not a failed read the member opened the page on, so a Check again that lists keys stays", () => {
+    expect(sentToAdd({ isError: true }, false)).toBe(false);
+    expect(sentToAdd({ data: [{}], isError: false }, false)).toBe(false);
   });
 });

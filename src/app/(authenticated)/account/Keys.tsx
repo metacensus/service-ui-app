@@ -71,18 +71,27 @@ export function KeyList({
 /** The one-key caution, or the way to add one beyond two. */
 export const oneKey = "Your account holds one key. If the device holding it is lost, so is the account.";
 
+/**
+ * Whether a read of the keys is one that sent the account here to add one: an empty list, or a failed read when the
+ * gate carried a return path. A member who opened the page and met a failed read stays when it succeeds.
+ */
+export const sentToAdd = (keys: { data?: unknown[]; isError: boolean }, carriesReturn: boolean): boolean =>
+  keys.data?.length === 0 || (keys.isError && carriesReturn);
+
 export function Keys() {
   const router = useRouter();
-  const returnTo = returnPath(useSearch({ strict: false })[RETURN_PARAM]);
+  const redirect = useSearch({ strict: false })[RETURN_PARAM];
+  const returnTo = returnPath(redirect);
+  const carriesReturn = typeof redirect === "string";
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
   // An account sent here with no listed key goes on to where it was going once one is listed.
   const sentHere = useRef(false);
   useEffect(() => {
-    if (keys.isError || keys.data?.length === 0) sentHere.current = true;
+    if (sentToAdd(keys, carriesReturn)) sentHere.current = true;
     else if (keys.data && sentHere.current) router.history.push(returnTo);
-  }, [keys.data, keys.isError, router, returnTo]);
+  }, [keys.data, keys.isError, router, returnTo, carriesReturn]);
 
   const unread = keys.isError;
   const alone = keys.data?.length === 0;
