@@ -17,6 +17,11 @@ vi.mock("@/features/members", () => ({
   memberName: (m: { id: string }) => m.id,
   isMember: () => false,
 }));
+vi.mock("../hooks/usePlace", async () => {
+  const { INITIAL_PLACE } = await import("../model/place");
+  return { usePlace: () => [INITIAL_PLACE, vi.fn()] };
+});
+vi.mock("../hooks/useOpenQuestion", () => ({ useOpenQuestion: () => ({ at: "", open: () => {} }), useScrollToAt: () => {} }));
 vi.mock("./GuidelineStatements", () => ({ default: () => null }));
 vi.mock("./Findings", () => ({ default: () => "The run's findings" }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));

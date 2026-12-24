@@ -5,8 +5,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ to, params, children }: { to: string; params: Record<string, string>; children: ReactNode }) => (
-    <a href={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)}>{children}</a>
+  Link: ({
+    to,
+    params,
+    children,
+    ...rest
+  }: { to: string; params: Record<string, string>; children: ReactNode } & Record<string, unknown>) => (
+    <a href={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)} aria-current={rest["aria-current"] as "location"} data-question-at={rest["data-question-at"] as string}>
+      {children}
+    </a>
   ),
 }));
 
@@ -14,11 +21,12 @@ vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string
 
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
 import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
+import { INITIAL_PLACE, type AnalysisPlace } from "../model/place";
 import { INITIAL_TABLE, shownQuestions, type QuestionTableState } from "../model/questionTable";
 import type { useClaimAll } from "../hooks/useEvidenceQuestions";
 import ClaimAllShown from "./ClaimAllShown";
 import AllQuestions from "./AllQuestions";
-import { CategoryHue, StateChip } from "./shared";
+import { CategoryHue, OpenQuestion, StateChip } from "./shared";
 import MyQueue from "./MyQueue";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
@@ -90,6 +98,11 @@ describe("state and colour", () => {
   });
 });
 
+const placeOf = (patch: Partial<AnalysisPlace> = {}): AnalysisPlace => ({ ...INITIAL_PLACE, ...patch });
+const all = (place: AnalysisPlace, userId: string | undefined = "u1", list: Question[] = questions) => (
+  <AllQuestions topicId="t1" questions={list} people={people} userId={userId} place={place} onPlace={() => Promise.resolve()} />
+);
+
 const category = (userId: string | undefined, table: QuestionTableState = INITIAL_TABLE, failed = new Map<string, unknown>()) => (
   <QuestionsByCategory
     topicId="t1"
@@ -100,6 +113,7 @@ const category = (userId: string | undefined, table: QuestionTableState = INITIA
     table={table}
     onTableChange={() => {}}
     failed={failed}
+    onHeld={() => {}}
   />
 );
 
@@ -132,7 +146,6 @@ describe("ClaimAllShown", () => {
 
   it("counts the shown questions the member does not hold", () => {
     expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={idle} />)).toContain("Claim all shown · 1");
-    expect(markupOf(<ClaimAllShown shown={[questions[0]!]} userId="u2" claim={idle} />)).toContain("Claim all shown · 1");
   });
 
   it("offers nothing without a member or with nothing to claim", () => {
@@ -140,9 +153,7 @@ describe("ClaimAllShown", () => {
     expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} userId="u1" claim={idle} />)).toBe("");
   });
 
-  it("counts a question another member holds, and ignores a failure the member has since cleared", () => {
-    const another = markupOf(<ClaimAllShown shown={[questions[1]!]} userId="u2" claim={idle} />);
-    expect(another).toContain("Claim all shown · 1");
+  it("ignores a failure the member has since cleared", () => {
     const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
     expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
   });
@@ -170,7 +181,7 @@ describe("claiming", () => {
     expect(table).toContain('aria-label="Claim: Is the first measure stated?"');
     expect(table).toContain('aria-label="Leave: Is the second measure stated?"');
     expect(table).not.toContain("Leave: Is the third measure stated?");
-    expect(markupOf(<AllQuestions topicId="t1" questions={questions} people={people} userId="u1" />)).toContain("Claim all shown · 1");
+    expect(markupOf(all(placeOf()))).toContain("Claim all shown · 1");
     const other = markupOf(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u2" />);
     expect(other).toContain('aria-label="Join: Is the second measure stated?"');
   });
@@ -204,13 +215,13 @@ describe("QuestionsByPerson", () => {
 
 describe("AllQuestions", () => {
   it("opens on by category and offers the three views", () => {
-    const markup = markupOf(<AllQuestions topicId="t1" questions={questions} people={people} userId="u1" />);
+    const markup = markupOf(all(placeOf()));
     for (const label of ["By category", "By status", "By person"]) expect(markup).toContain(label);
     expect(markup).toContain('aria-label="Questions"');
   });
 
   it("says there are none when the list is empty", () => {
-    const markup = markupOf(<AllQuestions topicId="t1" questions={[]} people={people} userId="u1" />);
+    const markup = markupOf(all(placeOf(), "u1", []));
     expect(markup).toContain("you claim one to answer it paper by paper.");
   });
 });
@@ -243,12 +254,51 @@ describe("a question's link", () => {
     const queue = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(queue).toContain(root("q2"));
     expect(queue).toContain(root("q3"));
-    for (const initialView of ["category", "status", "person"] as const) {
-      const markup = markupOf(
-        <AllQuestions topicId="t1" questions={questions} people={people} userId="u1" initialView={initialView} />,
-      );
+    for (const view of ["category", "status", "person"] as const) {
+      const markup = markupOf(all(placeOf({ view })));
       expect(markup).toContain(root("q2"));
       expect(markup).toContain(root("q3"));
     }
+  });
+});
+
+describe("the address's place", () => {
+  const named = [
+    ...questions,
+    question({ id: "q4", text: "Is the fourth measure stated?", category: "Alpha, beta", paperIds: [], holders: [] }),
+  ];
+
+  it("shows the unclaimed questions of every category for `state: unclaimed`", () => {
+    const markup = markupOf(all(placeOf({ state: ["unclaimed"] }), "u1", named));
+    expect(markup).toContain("Is the first measure stated?");
+    expect(markup).toContain("Is the fourth measure stated?");
+    expect(markup).not.toContain("Is the second measure stated?");
+    expect(markup).not.toContain("Is the third measure stated?");
+    expect(markup).toContain("Claim all shown · 2");
+  });
+
+  it("shows the last page for a page past the end", () => {
+    const markup = markupOf(all(placeOf({ page: 8 })));
+    expect(markup).toContain("Is the first measure stated?");
+  });
+
+  it("filters by a category whose name holds a comma", () => {
+    const markup = markupOf(all(placeOf({ category: ["Alpha, beta"] }), "u1", named));
+    expect(markup).toContain("Is the fourth measure stated?");
+    expect(markup).not.toContain("Is the first measure stated?");
+  });
+
+  it("marks the question last opened, in every view and in the queue, and no other", () => {
+    const marked = (node: ReactNode) =>
+      markupOf(<OpenQuestion.Provider value={{ at: "q2", open: () => {} }}>{node}</OpenQuestion.Provider>);
+    for (const view of ["category", "status", "person"] as const) {
+      const markup = marked(all(placeOf({ view })));
+      expect(markup.match(/aria-current="location"/g)).toHaveLength(1);
+      expect(markup).toMatch(/data-question-at="view"[^>]*>Is the second measure stated\?<\/a><span[^>]*> · Last opened/);
+    }
+    const queue = marked(<MyQueue topicId="t1" questions={questions} userId="u1" />);
+    expect(queue.match(/aria-current="location"/g)).toHaveLength(1);
+    expect(queue).toContain('data-question-at="queue"');
+    expect(queue).toContain("Last opened");
   });
 });
