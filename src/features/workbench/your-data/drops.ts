@@ -44,8 +44,7 @@ export function selectionChange(content: SpecContent, data: RunData | undefined,
   if (!content.selection) return { patch: {} };
   const selection = applyPatch(content, { selection: change }).selection!;
   const studies = content.comparability?.studies ?? [];
-  if (!data) return { patch: { selection: change } };
-  const dropped = new Set(studies.filter((study) => !studyKept(data, selection, study)).map((study) => study.paperId));
+  const dropped = new Set(data ? studies.filter((study) => !studyKept(data, selection, study)).map((study) => study.paperId) : []);
   if (dropped.size === 0) return { patch: { selection: change } };
   const left = <T extends { paperId: string }>(items: T[] = []) => items.filter((item) => !dropped.has(item.paperId));
   return {

@@ -61,8 +61,7 @@ describe("a selection change", () => {
     const c = content();
     expect(papers(c, selectionChange(c, data, { outcome: clause("size", ["small"]) }).patch)).toEqual(["p2"]);
     expect(papers(c, selectionChange(c, data, { exposure: clause("size", ["big"]) }).patch)).toEqual(["p1"]);
-    const same = selectionChange(c, data, { filters: [] });
-    expect(same).toEqual({ patch: { selection: { filters: [] } } });
+    expect(selectionChange(c, data, { filters: [] })).toEqual({ patch: { selection: { filters: [] } } });
   });
 
   it("reads each arm row against its own arm under counts", () => {
