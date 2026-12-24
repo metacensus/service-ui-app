@@ -4,7 +4,7 @@ export { OpenWalkPage } from "./components/OpenWalk";
 export { PaperStepPage } from "./components/PaperStep";
 export { OverallStepPage } from "./components/OverallStep";
 export { evidenceQuestionsQuery } from "./hooks/useEvidenceQuestions";
-export { analysisSearch } from "./model/place";
+export { analysisSearch, walkSearch } from "./model/place";
 export { default as UnlessWithheld } from "./components/UnlessWithheld";
 export { useWithheld } from "./hooks/useWithheld";
 export { withheldReason } from "./model/evidenceQuestion";

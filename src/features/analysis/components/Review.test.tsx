@@ -356,6 +356,25 @@ describe("the walk's pages", () => {
     expect(html).toContain("Sample size adequate");
   });
 
+  it("opens the criterion the address names, and the first open one when it names none the paper asks", () => {
+    const answeredFirst = choose({}, "papr:1", "crit:bias", { value: "low" });
+    const named = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:bias" />, answeredFirst));
+    expect(named).toContain("Criterion 1 of 3");
+    const unknown = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:nope" />, answeredFirst));
+    expect(unknown).toContain("Criterion 2 of 3");
+  });
+
+  it("replaces the history entry when the menu or Next moves between criteria", () => {
+    render(served(), held(<PaperStepPage paperId="papr:1" />, {}));
+    seen.menus.at(-1)?.onAction?.("2");
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
+      params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:1" },
+      search: { criterion: ordered[2]!.criterion.criterionId },
+      replace: true,
+    });
+  });
+
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {
     const client = served();
     render(client, held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));

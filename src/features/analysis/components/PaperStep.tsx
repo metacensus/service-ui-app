@@ -252,14 +252,16 @@ function usePaperSource(publicationId: string | undefined, headingPending: boole
   return { source, noSource };
 }
 
-export function PaperStepPage({ paperId }: { paperId: string }) {
+/** `criterion` is the id the address names; one the methodology does not ask opens the first open criterion. */
+export function PaperStepPage({ paperId, criterion }: { paperId: string; criterion?: string }) {
   const { topicId, questionId, choices, setChoice, submitted, saving } = useReview();
   const navigate = useNavigate();
   const heading = useQuery(paperHeadingQuery(topicId, paperId));
   const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const { source, noSource } = usePaperSource(heading.data?.publicationId, heading.isPending);
-  const [index, setIndex] = useState<number>();
+  // Answering keeps the criterion under way until Next or the menu moves, without touching the address.
+  const [pinned, setPinned] = useState<number>();
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
 
   if (walk.gate !== null) return walk.gate;
@@ -268,7 +270,19 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
   const criteria = paperCriteria(walk.methodology);
-  const current = index ?? firstOpen(criteria, choices, paperId);
+  const named = criteria.findIndex((asked) => asked.criterion.criterionId === criterion);
+  const current = named !== -1 ? named : (pinned ?? firstOpen(criteria, choices, paperId));
+  // Moving between criteria replaces the entry; moving between papers adds one.
+  const setIndex = (to: number) => {
+    const id = criteria[to]?.criterion.criterionId;
+    if (id)
+      void navigate({
+        to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
+        params: { topicId, questionId, paperId },
+        search: { criterion: id },
+        replace: true,
+      });
+  };
 
   return (
     <PaperStep
@@ -283,7 +297,7 @@ export function PaperStepPage({ paperId }: { paperId: string }) {
       saving={saving}
       onChoose={(criterionId, change, save) => {
         // Resume at the first open criterion, then move only on Next or a menu choice.
-        setIndex(current);
+        setPinned(current);
         setChoice(paperId, criterionId, change, save);
       }}
       onJump={setIndex}
