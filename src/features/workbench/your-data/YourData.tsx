@@ -1,107 +1,26 @@
 import { useRef, useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Checkbox, Notice, RadioGroup, counted } from "@metacensus/library-ui";
+import { Notice, RadioGroup } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
 import type { SpecContent, SpecPatch } from "../spec/model";
 import { writeFailure } from "../spec/write";
 import { CountsPicker, countsText } from "./CountsPicker";
-import AddFilter, { FilterDialog } from "./AddFilter";
+import AddFilter, { FilterPanel, PANEL_WIDTH } from "./FilterPanel";
 import { selectionChange } from "./drops";
 import { LabelledValue } from "./LabelledValue";
-import {
-  fieldOf,
-  filterText,
-  filtersOf,
-  readingOf,
-  refusedAlert,
-  refusedOf,
-  refusedText,
-  statsOf,
-  tickedOffered,
-  unlistedText,
-  VALUES,
-  type RunData,
-} from "./model";
+import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, slotFilter, takenBy, VALUES, type Slot } from "./model";
 import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
-
-type Clause = "outcome" | "exposure" | "comparator";
-const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
-  ["outcome", "Outcome", AnalysisSpec_Part.Outcome],
-  ["exposure", "Exposure", AnalysisSpec_Part.Exposure],
-  ["comparator", "Comparator", AnalysisSpec_Part.Comparator],
-];
-
-/** The exposure's pair is the comparator, and the comparator's the exposure. */
-const pairOf = (selection: AnalysisSelection, clause: Clause) =>
-  clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
-
-/** The values the pair keeps of `field`: under counts the contract lets the arms share a field, with no value in both. */
-export const heldBy = (selection: AnalysisSelection | undefined, clause: Clause, field: string) => {
-  const pair = selection?.counts && pairOf(selection, clause);
-  return pair && pair.field === field ? pair.values : [];
-};
-
-/** The values of a filter's field, each ticked where the filter keeps it, with the rows that hold it: first any value
- *  the filter holds that the API refuses, named with its replacement, then the vocabulary's entries, then a line for
- *  the rows holding other ids. A change drops every refused value, and leaves at least one value ticked. Values the
- *  other arm `held` keeps are left out, unless this filter already keeps one. */
-export const ValueList = ({ data, includeDerived, filter, held = [], onChange, onRemove }: {
-  data: RunData | undefined;
-  includeDerived: boolean;
-  filter: AnalysisFilter;
-  held?: string[];
-  onChange: (id: string, on: boolean) => void;
-  onRemove?: () => void;
-}) => {
-  const field = data && fieldOf(data, filter.field);
-  const stats = field && data ? statsOf(data, field, includeDerived) : undefined;
-  const refused = refusedOf(data, filter);
-  const all = stats?.values ?? filter.values.map((id) => ({ id, label: id, rows: undefined, studies: 0 }));
-  const values = [
-    ...refused.map(({ id }) => ({ id, label: `${id} · not in the list` })),
-    ...all
-      .filter((value) => !held.includes(value.id) || filter.values.includes(value.id))
-      .map((value) => ({ id: value.id, label: value.rows === undefined ? value.label : `${value.label} · ${counted(value.rows, "row", "rows")}` })),
-  ];
-  return (
-    <div className="flex flex-col gap-2 p-2">
-      <ul aria-label={`${filter.field} values`} className="flex max-h-72 flex-col gap-1 overflow-y-auto">
-        {values.map((value) => (
-          <li key={value.id}>
-            <Checkbox
-              label={value.label}
-              checked={filter.values.includes(value.id)}
-              disabled={tickedOffered(data, filter, value.id, !filter.values.includes(value.id)).length === 0}
-              onChange={() => onChange(value.id, !filter.values.includes(value.id))}
-            />
-          </li>
-        ))}
-      </ul>
-      {stats && stats.unlisted.rows > 0 && <p className="text-sm">{unlistedText(stats.unlisted)}</p>}
-      {refused.map((value) => (
-        <p key={value.id} className="text-sm">
-          {refusedText(value)}
-        </p>
-      ))}
-      {onRemove && (
-        <button type="button" className="self-start text-sm underline" onClick={onRemove}>
-          Remove filter
-        </button>
-      )}
-    </div>
-  );
-};
 
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
 
 /** The member's half of the plan: the run and the rows its selection keeps,
- *  each clause a labelled value that opens the field's values. A clause not
- *  yet set opens a field step first. A control a proposal changes shows the
+ *  each clause and filter a labelled value that opens its filter panel, which
+ *  edits its field and values in place. A control a proposal changes shows the
  *  proposed state, and what it was; at rest, `marks` dots what the live
  *  proposal touches and flashes what an Apply wrote. */
 const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
@@ -113,7 +32,6 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   /** The last measure chosen and not yet saved: the control shows it until the last measure write settles. */
   const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
   const measuring = useRef(0);
-  const [choosing, setChoosing] = useState<(typeof CLAUSES)[number]>();
   /** The section's one write: `change` is worked out from what the write before it left, never from a previewed proposal,
    *  and its note shows unless the write meets a newer revision. */
   const edit = (change: (content: SpecContent) => { patch: SpecPatch; note?: string }) => {
@@ -133,11 +51,17 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   };
   const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
     void edit((content) => selectionChange(content, data, content.selection ? change(content.selection) : {}));
-  /** `id` ticked or not in `filter`, unless that leaves it no value. */
-  const ticked = (filter: AnalysisFilter, id: string, on: boolean) => {
-    const values = tickedOffered(data, filter, id, on);
-    return values.length > 0 ? { ...filter, values } : filter;
-  };
+  /** What a panel writes as it closes: the clause or filter it changed, over what the spec holds now. */
+  const commit = (slot: Slot) => (opened: AnalysisFilter | undefined, working: AnalysisFilter) =>
+    select((saved) => {
+      if (slot.kind === "clause") {
+        const next = panelChange(slotFilter(saved, slot), opened, working, takenBy(saved, slot));
+        return next ? { [slot.clause]: next } : {};
+      }
+      const next = panelChange(slotFilter(saved, slot), opened, working, takenBy(saved, slot));
+      if (!next) return {};
+      return { filters: slot.kind === "add" ? [...saved.filters, next] : saved.filters.map((filter) => (filter.field === slot.field ? next : filter)) };
+    });
   const setMeasure = (measure: AnalysisMeasure_Kind) => {
     setPendingMeasure(measure);
     measuring.current++;
@@ -146,6 +70,13 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     });
   };
   const filters = selection?.filters ?? [];
+  // If `data` goes undefined while a panel is open, the panel is swapped for this line and unmounts, which writes what was ticked.
+  const panel = (slot: Slot, title: string, onRemove?: () => void) => (close: () => void) =>
+    data ? (
+      <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={includeDerived} onCommit={commit(slot)} onRemove={onRemove} close={close} />
+    ) : (
+      <p className="p-2 text-sm">The data set's fields are not loaded.</p>
+    );
   const includeDerived = selection?.includeDerived ?? false;
   const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
     changeOf(proposed, part, key) ? { was: before } : undefined;
@@ -172,16 +103,8 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           const [key, label, part] = clause;
           const filter = selection?.[key];
           return (
-            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} {...rest(part)}>
-              {filter ? (
-                <ValueList data={data} includeDerived={includeDerived} filter={filter} held={heldBy(selection, key, filter.field)} onChange={(id, on) => select((saved) => (saved[key]?.field === filter.field ? { [key]: ticked(saved[key], id, on) } : {}))} />
-              ) : (
-                <div className="p-2">
-                  <button type="button" className="text-sm underline" disabled={!data} onClick={() => setChoosing(clause)}>
-                    Choose a field
-                  </button>
-                </div>
-              )}
+            <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} className={PANEL_WIDTH} {...rest(part)}>
+              {panel({ kind: "clause", clause: key }, label)}
             </LabelledValue>
           );
         })}
@@ -237,50 +160,22 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
         {filters.map((filter) => (
           <LabelledValue
             key={filter.field}
-            label={filter.field}
+            label={plainOf(filter.field)}
             value={filterText(data, filter)}
             proposed={mark(
               AnalysisSpec_Part.Filter,
               filter.field,
               filterText(data, was?.filters.find((before) => before.field === filter.field)),
             )}
+            className={PANEL_WIDTH}
             {...rest(AnalysisSpec_Part.Filter, filter.field)}
           >
-            <ValueList
-              data={data}
-              includeDerived={includeDerived}
-              filter={filter}
-              onChange={(id, on) => select((saved) => ({ filters: saved.filters.map((other) => (other.field === filter.field ? ticked(other, id, on) : other)) }))}
-              onRemove={() => select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) }))}
-            />
+            {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
+              select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
+            )}
           </LabelledValue>
         ))}
-        {data && (
-          <>
-            <AddFilter
-              data={data}
-              filters={filtersOf(selection)}
-              includeDerived={includeDerived}
-              counts={selection?.counts}
-              arms={readingOf(selection).arms}
-              onAdd={(filter) => select((saved) => ({ filters: [...saved.filters, filter] }))}
-            />
-            <FilterDialog
-              title={`Set ${choosing?.[1] ?? ""}`}
-              submit={`Set ${choosing?.[1] ?? ""}`}
-              open={choosing !== undefined}
-              onClose={() => setChoosing(undefined)}
-              data={data}
-              filters={filtersOf(selection)}
-              pairedWith={choosing && selection?.counts ? pairOf(selection, choosing[0]) : undefined}
-              heldIn={(field) => (choosing ? heldBy(selection, choosing[0], field) : [])}
-              includeDerived={includeDerived}
-              counts={selection?.counts}
-              arms={readingOf(selection).arms}
-              onAdd={(filter) => choosing && select(() => ({ [choosing[0]]: filter }))}
-            />
-          </>
-        )}
+        {data && <AddFilter data={data} selection={selection} includeDerived={includeDerived} onCommit={commit({ kind: "add" })} />}
       </div>
     </Section>
   );

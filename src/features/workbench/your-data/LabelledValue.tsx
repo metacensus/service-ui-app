@@ -14,16 +14,18 @@ export type LabelledValueProps = {
   pending?: boolean;
   /** An Apply just wrote it: it flashes in the member's colour. */
   applied?: boolean;
-  /** The popover's content, which edits the value. */
-  children: ReactNode;
+  /** The popover's content, which edits the value; it may take the function that closes the popover. */
+  children: ReactNode | ((close: () => void) => ReactNode);
+  /** On the popover, to size it. */
+  className?: string;
 };
 
 // stand-in: library-ui#610
 /** A name above its value, with a caret that opens a popover. */
-export const LabelledValue = ({ id, label, value, proposed, pending, applied, children }: LabelledValueProps) => (
+export const LabelledValue = ({ id, label, value, proposed, pending, applied, children, className = "w-72" }: LabelledValueProps) => (
   <div id={id} className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined} data-applied={applied ? "" : undefined}>
     <Popover
-      className="w-72"
+      className={className}
       trigger={
         <span
           className={`relative flex min-w-32 max-w-56 flex-col items-start text-left ${
