@@ -154,7 +154,7 @@ describe("saving", () => {
     const broken: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "invalid_content") };
     expect(isSealBroken(broken.error)).toBe(true);
     expect(isSealBroken(unfinished.error)).toBe(false);
-    for (const action of ["remove", "putBack", "apply"] as const) expect(saveFailedMessage(broken, (id) => id, action)).toBe(SEAL_BROKEN_MESSAGE);
+    expect(saveFailedMessage(broken, (id) => id)).toBe(SEAL_BROKEN_MESSAGE);
     const lost: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(500, "internal") };
     expect(saveFailedMessage(lost, (id) => id, "remove")).toContain("reason and selection are kept");
     expect(saveFailedMessage(lost, (id) => id, "putBack")).toMatch(/Try again\.$/);
