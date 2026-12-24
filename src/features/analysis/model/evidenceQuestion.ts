@@ -69,3 +69,8 @@ export function withheldPapers(questions: readonly Question[], userId: string | 
 
 export const withheldReason = (open: readonly Question[]): string =>
   `Hidden until every holder of ${open.map((q) => `\u201c${q.text}\u201d`).join(" and ")} has submitted.`;
+
+/** The open questions withholding any paper, each once, in the order they first withhold one. */
+export const openQuestions = (withheld: ReadonlyMap<string, readonly Question[]>): Question[] => [
+  ...new Set([...withheld.values()].flat()),
+];
