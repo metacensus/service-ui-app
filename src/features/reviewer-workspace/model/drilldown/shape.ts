@@ -54,6 +54,9 @@ export const leafLevel = (row: Row) => levelsOf(row).at(-1)!;
 
 export const levelOfNode = (node: TreeNode) => node.rows[0] && levelsOf(node.rows[0])[node.depth - 1];
 
+/** A node's place in the tree, from the paper down. */
+export const scopeOf = (node: TreeNode) => node.path.map((step) => step.text).join(" › ");
+
 /** The node of `tree` whose key is `key`. */
 export function nodeAt(tree: TreeNode, key: string): TreeNode | undefined {
   if (tree.key === key) return tree;

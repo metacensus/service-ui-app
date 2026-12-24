@@ -161,7 +161,7 @@ test.describe("a value several findings share", () => {
     await page.goto("/topics/t1/topic-review/data?mode=table");
     await page.getByRole("button", { name: /A synthetic paper/ }).click();
     await page.getByRole("treeitem", { level: 1 }).click();
-    await page.getByRole("button", { name: "78", exact: true }).click();
+    await page.getByRole("button", { name: "Total N 78", exact: true }).click();
     return page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   };
   const n78 = { values: [number("78")] };

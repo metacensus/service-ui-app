@@ -277,12 +277,11 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const aside = shownSelection && runId && (
     <div className="flex min-w-0 flex-col gap-4">
-      {level && shownSelection?.kind === "shared" && (
+      {level && (
         <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm empty:hidden">
           <SharedDetail
             paper={paper}
             node={level}
-            scopeLabel={shownSelection.scopeLabel}
             query={query}
             selectedKey={selectedKeyText}
             onSelect={(next) => select(next, selectedNode)}

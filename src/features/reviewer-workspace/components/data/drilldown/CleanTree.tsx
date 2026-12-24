@@ -11,6 +11,7 @@ import {
   levelFieldLabel,
   levelOfNode,
   ownFieldsOf,
+  scopeOf,
   type ShownField,
 } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { humanizeDataWorkspaceField, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
@@ -23,7 +24,6 @@ export const findingKey = (rowIndex: number) => `row:${rowIndex}`;
 
 const itemKey = (item: FindingsItem) => (item.kind === "group" ? item.node.key : findingKey(item.row.row_index));
 
-const scopeOf = (node: TreeNode) => node.path.map((step) => step.text).join(" › ");
 
 /** A line's own fields as it shows them, each label before its value, so a treeitem's name holds its visible text. */
 const ownText = (labels: RunLabels, own: ShownField[]) => own.map((entry) => `${levelFieldLabel(labels, entry.field)} ${entry.text}`);

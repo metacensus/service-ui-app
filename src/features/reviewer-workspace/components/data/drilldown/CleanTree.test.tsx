@@ -5,7 +5,7 @@ import type { Tree } from "@metacensus/library-ui";
 import { NO_LABELS } from "@/features/reviewer-workspace/data/api";
 import { buildFindingsTree } from "@/features/reviewer-workspace/model/drilldown/shape";
 import type { PaperMeta } from "@/features/reviewer-workspace/types";
-import { samples } from "@/features/reviewer-workspace/model/drilldown/fixtures";
+import { sampleLevel, samples } from "@/features/reviewer-workspace/model/drilldown/fixtures";
 import { CleanTree, findingKey } from "./CleanTree";
 
 const paper = { paper_id: "Paper_A", title: "Paper A" } as PaperMeta;
@@ -66,6 +66,13 @@ describe("CleanTree", () => {
     const out = html();
     expect(out).toContain('aria-label="Batch Lot A N 40 2 findings"');
     expect(out).toContain('aria-label="S-1 N 12 Reading 1.2–3.4 (ratio)"');
+  });
+
+  it("names a level with no value or entity by its count alone, with no stray space", () => {
+    const unnamed = { entity: "", key: "u1", keyFields: [], fields: [] };
+    const rows = samples.map((row, i) => ({ ...row, lineage: [unnamed, sampleLevel(`s${i}`)] }));
+    const props = { ...cleanTree().props, tree: buildFindingsTree(NO_LABELS, rows) };
+    expect(renderToStaticMarkup(<CleanTree {...props} />)).toContain('aria-label="2 findings"');
   });
 
   it("shows a quantity's bounds and scale", () => {
