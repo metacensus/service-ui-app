@@ -54,6 +54,29 @@ export const leafLevel = (row: Row) => levelsOf(row).at(-1)!;
 
 export const levelOfNode = (node: TreeNode) => node.rows[0] && levelsOf(node.rows[0])[node.depth - 1];
 
+/** The node of `tree` whose key is `key`. */
+export function nodeAt(tree: TreeNode, key: string): TreeNode | undefined {
+  if (tree.key === key) return tree;
+  for (const child of tree.children) {
+    const found = nodeAt(child, key);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * The values a level's findings share: its own row's fields, and the fields of the rows beneath it
+ * that hold one value on every finding under it, in the schema's order.
+ */
+export function sharedFieldsOf(labels: RunLabels, node: TreeNode): ShownField[] {
+  const [first] = node.rows;
+  if (!first || node.depth === 0) return [];
+  const fields = levelsOf(first).slice(node.depth - 1).flatMap((level) => level.fields);
+  return fields
+    .filter((field) => isPopulated(first, field) && node.rows.every((row) => isPopulated(row, field) && displayText(row, field) === displayText(first, field)))
+    .map((field) => ({ field, text: valueText(labels, first, field) }));
+}
+
 export function levelLabel(labels: RunLabels, row: Row, level: RowLevel) {
   const text = identityOf(labels, row, level).map((entry) => entry.text).join(" · ");
   return text || humanizeDataWorkspaceField(level.entity);

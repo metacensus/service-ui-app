@@ -79,30 +79,22 @@ export function allFieldNames(rows: Row[]): string[] {
 /* -------------------------------------------------------------- searching */
 
 /**
- * Literal matching over the stored value and the displayed label of a
- * normalized value: the case-insensitive query must be a literal substring of
- * one of those two. Field names are never searched. There is no synonym
- * expansion beyond the displayed labels.
+ * Literal matching over what a value is and what the tree shows of it: the
+ * case-insensitive query must be a substring of its stored text, its displayed
+ * text, or the label the run's vocabulary gives a stored ID. Field names are
+ * never searched.
  */
 export function rowMatchesQuery(labels: RunLabels, row: Row, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  for (const value of Object.values(row.identity)) {
-    const text = dataWorkspaceValueText(value);
-    if (text && text.toLowerCase().includes(needle)) return true;
-  }
-  for (const [field, value] of Object.entries(row.fields)) {
-    if (!isPopulated(row, field)) continue;
-    const text = dataWorkspaceValueText(value, row.provenance[field]);
-    if (text && text.toLowerCase().includes(needle)) return true;
-  }
-  // A stored ID also matches by the label the run's vocabulary gives it, as the tree shows it.
-  for (const [field, names] of Object.entries(labels.id_labels)) {
-    if (!isPopulated(row, field)) continue;
-    const shown = [row.fields[field]].flat().map((id) => names[String(id)] ?? "");
-    if (shown.some((label) => label.toLowerCase().includes(needle))) return true;
-  }
-  return false;
+  const hit = (text: string | undefined) => Boolean(text && text.toLowerCase().includes(needle));
+  if (Object.values(row.identity).some((value) => hit(dataWorkspaceValueText(value)))) return true;
+  return Object.keys(row.fields).some((field) => {
+    if (!isPopulated(row, field)) return false;
+    if (hit(dataWorkspaceValueText(row.fields[field], row.provenance[field])) || hit(displayText(row, field))) return true;
+    const names = labels.id_labels[field];
+    return Boolean(names) && hit([row.fields[field]].flat().map((id) => names[String(id)] ?? "").join(", "));
+  });
 }
 
 /**

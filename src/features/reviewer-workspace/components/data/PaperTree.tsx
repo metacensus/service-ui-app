@@ -20,7 +20,7 @@ import {
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import { matchedRowIndexes, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { buildFindingsTree } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { buildFindingsTree, nodeAt } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { cellReviewStates } from "@/features/reviewer-workspace/model/rowStatus";
 import type {
   PaperMeta,
@@ -37,6 +37,7 @@ import CleanEvidence from "./drilldown/CleanEvidence";
 import { CleanControls, CleanTree, findingKey } from "./drilldown/CleanTree";
 import { PaperFilters } from "./drilldown/PaperFilters";
 import RowDetail from "./drilldown/RowDetail";
+import SharedDetail from "./drilldown/SharedDetail";
 import { selectionKey, type Selection } from "./drilldown/selection";
 
 export type PaperTreeState = Pick<TableState, "paper" | "q" | "field" | "status" | "sel">;
@@ -191,6 +192,9 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const selectedKeyText = selectionKey(shownSelection);
 
+  // A selected level shows what its findings share above its evidence.
+  const level =
+    shownSelection?.kind === "shared" && selectedNode && tree ? nodeAt(tree, selectedNode) : undefined;
   // A selected finding shows all its fields above its evidence.
   const finding =
     shownSelection?.kind === "row" && selectedNode === findingKey(shownSelection.rowIndex)
@@ -273,6 +277,19 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const aside = shownSelection && runId && (
     <div className="flex min-w-0 flex-col gap-4">
+      {level && shownSelection?.kind === "shared" && (
+        <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm empty:hidden">
+          <SharedDetail
+            paper={paper}
+            node={level}
+            scopeLabel={shownSelection.scopeLabel}
+            query={query}
+            selectedKey={selectedKeyText}
+            onSelect={(next) => select(next, selectedNode)}
+            labels={labels}
+          />
+        </div>
+      )}
       {finding && (
         <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
           <RowDetail

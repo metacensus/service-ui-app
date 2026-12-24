@@ -90,7 +90,8 @@ export function CleanTree({
     const level = levelOfNode(node)!;
     const own = ownFieldsOf(labels, node.rows[0]!, level).slice(0, LINE_FIELDS);
     const count = shownRows(node).length;
-    return `${[humanizeDataWorkspaceField(level.entity), node.valueText, ...ownText(labels, own), count].join(" ")} ${count === 1 ? "finding" : "findings"}`;
+    const shown = [humanizeDataWorkspaceField(level.entity), node.valueText, ...ownText(labels, own)].filter(Boolean);
+    return `${[...shown, count].join(" ")} ${count === 1 ? "finding" : "findings"}`;
   };
   const findingLabel = (row: Row) => {
     const level = leafLevel(row);
