@@ -1,5 +1,7 @@
-import { Value_Kind, type Result, type ResultRow, type Run, type RunFrame_Entity } from "@metacensus/library-api";
+import { Value_Kind, type Result, type ResultCell, type ResultRow, type Run, type RunFrame_Entity } from "@metacensus/library-api";
 import { cellText } from "@/features/extraction";
+
+export const cellOf = (row: ResultRow, field: string): ResultCell | undefined => row.cells.find((c) => c.field === field);
 
 export type BandRow = {
   row: ResultRow;
@@ -11,9 +13,7 @@ export type BandRow = {
 
 export type BandTable = {
   entity: string;
-  /** 0 for a root; the parent chain's length otherwise. */
   depth: number;
-  /** In the frame's order. */
   fields: string[];
   /** The fields no row of this table fills. */
   empty: string[];
@@ -29,7 +29,7 @@ export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: 
   const known = result.rows.filter((r) => byName.has(r.entity));
   const rowsOf = (entity: string) => known.filter((r) => r.entity === entity);
   const byKey = new Map(known.map((r) => [r.key, r]));
-  const position = (row: ResultRow) => rowsOf(row.entity).indexOf(row) + 1;
+  const position = new Map(entities.flatMap((e) => rowsOf(e.name).map((row, i) => [row, i + 1] as const)));
 
   const depth = (entity: RunFrame_Entity): number => {
     const seen = new Set([entity.name]);
@@ -46,10 +46,10 @@ export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: 
     const parent = byKey.get(row.parentKey);
     if (!parent) return row.parentKey;
     const keys = byName.get(parent.entity)?.key ?? [];
-    if (keys.length === 0) return String(position(parent));
+    if (keys.length === 0) return String(position.get(parent));
     return keys
       .map((k) => {
-        const cell = parent.cells.find((c) => c.field === k);
+        const cell = cellOf(parent, k);
         return cell ? cellText(cell) : "";
       })
       .join(", ");
@@ -58,7 +58,7 @@ export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: 
   const tables = entities
     .filter((e) => rowsOf(e.name).length > 0)
     .map((e): BandTable => {
-      const rows = rowsOf(e.name).map((row, i) => ({ row, position: i + 1, within: within(row) }));
+      const rows = rowsOf(e.name).map((row) => ({ row, position: position.get(row)!, within: within(row) }));
       const filled = new Set(rows.flatMap(({ row }) => row.cells.filter((c) => c.values.length > 0).map((c) => c.field)));
       const fields = e.fields.map((f) => f.name);
       return {

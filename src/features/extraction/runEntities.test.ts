@@ -11,27 +11,27 @@ const run = (...frames: ReturnType<typeof frame>[]) => ({ frames }) as unknown a
 describe("runEntities", () => {
   it("holds an entity's fields from every frame, once by name, a later frame's over an earlier one's", () => {
     const entities = runEntities(
-      run(frame("a", entity("arm", field("label"), field("n", "string"))), frame("b", entity("arm", field("n", "integer")), entity("site", field("city")))),
+      run(frame("a", entity("crate", field("tag"), field("count", "string"))), frame("b", entity("crate", field("count", "integer")), entity("jar", field("shade")))),
     );
     expect(entities.map((e) => [e.name, e.fields.map((f) => `${f.name}:${f.type}`)])).toEqual([
-      ["arm", ["label:string", "n:integer"]],
-      ["site", ["city:string"]],
+      ["crate", ["tag:string", "count:integer"]],
+      ["jar", ["shade:string"]],
     ]);
   });
 
   it("places a re-seen entity at its latest frame, with that frame's parent and key, keeping a field the frame drops", () => {
     const found = run(
-      frame("a", { ...entity("arm", field("old")), key: ["id"] }, entity("site", field("city"))),
-      frame("b", { ...entity("arm", field("new")), parent: "site", key: ["label"] }),
+      frame("a", { ...entity("crate", field("first")), key: ["serial"] }, entity("jar", field("shade"))),
+      frame("b", { ...entity("crate", field("second")), parent: "jar", key: ["tag"] }),
     );
     const entities = runEntities(found);
-    expect(entities.map((e) => e.name)).toEqual(["site", "arm"]);
-    expect(entities[1]).toMatchObject({ parent: "site", key: ["label"] });
-    expect(entities[1]!.fields.map((f) => f.name)).toEqual(["old", "new"]);
+    expect(entities.map((e) => e.name)).toEqual(["jar", "crate"]);
+    expect(entities[1]).toMatchObject({ parent: "jar", key: ["tag"] });
+    expect(entities[1]!.fields.map((f) => f.name)).toEqual(["first", "second"]);
   });
 
   it("reads a frame once by its digest", () => {
-    expect(runEntities(run(frame("a", entity("arm", field("n"))), frame("a", entity("arm", field("n"))))).flatMap((e) => e.fields)).toHaveLength(1);
+    expect(runEntities(run(frame("a", entity("crate", field("count"))), frame("a", entity("crate", field("count"))))).flatMap((e) => e.fields)).toHaveLength(1);
   });
 
   it("is empty for a run with no frame", () => {

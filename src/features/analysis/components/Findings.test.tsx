@@ -26,8 +26,13 @@ import { hold, question } from "@/test/questions";
 import Findings from "./Findings";
 
 const loaded = (data: unknown) => ({ data, error: null, isPending: false, refetch: vi.fn() });
-const aRow = { entity: "crate", key: "c1", parentKey: "", cells: [{ field: "tag", values: [{ kind: "Text", text: "A" }, { kind: "Text", text: "B" }], evidenceKeys: [] }, { field: "count", values: [{ kind: "Missing", missing: "not_reported" }], evidenceKeys: [] }] };
-const paperOf = (paperId: string, extra: object = {}) => ({ paperId, name: paperId, title: paperId, result: { rows: [aRow] }, publicationFileId: "", ...extra });
+const text = (text: string) => ({ kind: "Text", text });
+const cell = (field: string, ...values: object[]) => ({ field, values, evidenceKeys: [] });
+const crateRows = [
+  { entity: "crate", key: "c1", parentKey: "", cells: [cell("tag", text("A"), text("B")), cell("count", { kind: "Missing", missing: "not_reported" })] },
+  { entity: "crate", key: "c2", parentKey: "", cells: [cell("tag", text("C")), cell("span", text("D"))] },
+];
+const paperOf = (paperId: string, extra: object = {}) => ({ paperId, name: paperId, title: paperId, result: { rows: crateRows }, publicationFileId: "", ...extra });
 const found = {
   data: {
     run: { id: "r1", name: "run-1", recorded: "2026-01-01T00:00:00Z" },
@@ -94,10 +99,17 @@ describe("Findings", () => {
       return renderToStaticMarkup(<Findings topicId="t1" />);
     };
 
+    /** A paper's Rows and Values cells. */
+    const columnsOf = (markup: string, paperId: string) => {
+      const row = markup.split("<tr").find((tr) => tr.includes(`data-key="row·${paperId}"`)) ?? "";
+      const cells = [...row.matchAll(/data-column-index="(\d)"[^>]*><span class="mc-data-table-cell">(.*?)<\/span><\/td>/g)];
+      return [cells.find((m) => m[1] === "2")?.[2], cells.find((m) => m[1] === "3")?.[2]];
+    };
+
     it("counts a read paper's rows and values, a list cell once and Missing not at all, with a toggle", () => {
       const markup = view();
       expect(markup).toContain("Show findings for read");
-      expect(markup).toMatch(/cell">1<\/span><\/td>[^]*?cell">1<\/span><\/td>/);
+      expect(columnsOf(markup, "read")).toEqual(["2", "3"]);
     });
 
     it("gives an unread paper its reason and no toggle, and a paper with no rows a zero and none", () => {
@@ -105,7 +117,8 @@ describe("Findings", () => {
       expect(markup).toContain("The run could not read it.");
       expect(markup).not.toContain("Show findings for failed");
       expect(markup).not.toContain("Show findings for empty");
-      expect(markup).toMatch(/cell">0<\/span><\/td>[^]*?cell">0<\/span><\/td>/);
+      expect(columnsOf(markup, "failed")).toEqual(["·", "·"]);
+      expect(columnsOf(markup, "empty")).toEqual(["0", "0"]);
     });
 
     it("links each paper to its place in Data over the run", () => {

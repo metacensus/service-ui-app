@@ -68,8 +68,7 @@ describe("bandOf", () => {
   });
 
   it("makes every row stray when the result's schema version names no frame", () => {
-    expect(bandOf(runOf(v1), resultOf("v9", row("crate", "c1", ""))).tables).toEqual([]);
-    expect(bandOf(runOf(v1), resultOf("v9", row("crate", "c1", ""))).stray).toBe(1);
+    expect(bandOf(runOf(v1), resultOf("v9", row("crate", "c1", "")))).toEqual({ tables: [], stray: 1 });
   });
 
   it("reads a result by its own frame, not the run's latest", () => {

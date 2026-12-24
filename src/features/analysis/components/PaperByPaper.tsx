@@ -1,7 +1,7 @@
 import "@/features/pdf-reader";
 import { DataTable, SourceRef, type DataTableColumn } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
-import type { Question, Run } from "@metacensus/library-api";
+import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
 import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
@@ -9,25 +9,25 @@ import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
 import { UNREAD } from "../model/findings";
-import { bandOf, countsOf, type BandTable } from "../model/band";
+import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 const NONE = "·";
 
 function EntityTable({ table, paper, evidence }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence> }) {
-  const columns: DataTableColumn<BandTable["rows"][number]>[] = [
-    ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandTable["rows"][number]) => r.position }] : []),
-    ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandTable["rows"][number]) => r.within ?? "" }] : []),
+  const columns: DataTableColumn<BandRow>[] = [
+    ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandRow) => r.position }] : []),
+    ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandRow) => r.within ?? "" }] : []),
     ...table.fields.map((field) => ({
       key: `field:${field}`,
       header: field,
       sortable: true,
       hidden: table.empty.includes(field),
-      value: ({ row }: BandTable["rows"][number]) => {
-        const cell = row.cells.find((c) => c.field === field);
+      value: ({ row }: BandRow) => {
+        const cell = cellOf(row, field);
         return cell ? cellText(cell) : "";
       },
-      render: ({ row }: BandTable["rows"][number]) => {
-        const cell = row.cells.find((c) => c.field === field);
+      render: ({ row }: BandRow) => {
+        const cell = cellOf(row, field);
         return cell && cell.values.length > 0 ? (
           <SourceRef evidence={evidence} subject={cellSubject(row.key, field)}>
             {cellText(cell)}
@@ -51,9 +51,9 @@ function EntityTable({ table, paper, evidence }: { table: BandTable; paper: Foun
 }
 
 /** Mounted only while its row is open, so the paper's file list is read then. */
-function PaperBand({ run, paper }: { run: Run; paper: FoundPaper }) {
+function PaperBand({ run, paper, result }: { run: Run; paper: FoundPaper; result: Result }) {
   const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper) });
-  const { tables, stray } = bandOf(run, paper.result!);
+  const { tables, stray } = bandOf(run, result);
   return (
     <ReadingLayout evidence={evidence}>
       <div className="flex w-full flex-col gap-4 [contain:inline-size]">
@@ -136,7 +136,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
       rows={papers}
       columns={columns}
       rowKey={(p) => p.paperId}
-      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} /> : null)}
+      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} /> : null)}
       detailLabel={(p) => `Show findings for ${p.name}`}
       expanded={place.found}
       onExpandedChange={(keys) => void setPlace({ found: keys.map(String) })}
