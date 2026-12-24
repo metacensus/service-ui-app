@@ -83,7 +83,7 @@ const Canvas = ({
           {folded ? (
             <PlanFold content={view.content} onShow={() => setPlanShownFor(shelf.selected?.id)} />
           ) : (
-            <div className="grid grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
               <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
               <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
             </div>
