@@ -73,7 +73,6 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-/** What a reading keeps: its rows of the candidates, and its papers, listed, of the candidates' papers. */
 export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number };
 
 /** What the reads give a run's data: its vocabularies and results. */
@@ -361,7 +360,7 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
   const refusedBy = computed.length > 0 ? holdsOf(data, byKey, computed) : () => [];
   const kept = passed.filter((row) => refusedBy(row).length === 0);
   const byPaper = new Map<string, Row[]>();
-  for (const row of kept) byPaper.set(row.paperId, [...(byPaper.get(row.paperId) ?? []), row]);
+  for (const row of kept) (byPaper.get(row.paperId) ?? byPaper.set(row.paperId, []).get(row.paperId)!).push(row);
   const papers = [...byPaper].filter(([, held]) => armed.every((arm) => held.some((row) => keeps(row, arm)))).map(([paperId]) => paperId);
   return { rows, passed, kept, papers, refusedBy };
 }
@@ -373,8 +372,6 @@ export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includ
   return { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
 }
 
-/** What a selection keeps: its reading over its own `includeDerived` and `counts`. The Studies count and the filter
- *  panel's total both read it. */
 export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
   keeps(data, readingOf(selection), selection?.includeDerived ?? false, selection?.counts);
 
@@ -688,9 +685,8 @@ export const fieldMatches = (field: Field, stats: FieldStats, needle: string): b
   needle === "" ||
   [field.name, plainOf(field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
-/** A field's values for the panel's table, in vocabulary order: those with rows, the ones `held` holds, and those whose
- *  label matches `needle`, or every value with `all`; and how many it leaves out. */
-export const valuesShown = (values: FieldValue[], held: string[], needle: string, all: boolean): { shown: FieldValue[]; hidden: number } => {
-  const shown = values.filter((value) => all || value.rows > 0 || held.includes(value.id) || (needle !== "" && value.label.toLowerCase().includes(needle)));
+/** A field's values in vocabulary order, less those with no rows that `held` and `needle` don't call for, and how many that leaves out. */
+export const valuesShown = (values: FieldValue[], held: string[], needle: string): { shown: FieldValue[]; hidden: number } => {
+  const shown = values.filter((value) => value.rows > 0 || held.includes(value.id) || (needle !== "" && value.label.toLowerCase().includes(needle)));
   return { shown, hidden: values.length - shown.length };
 };

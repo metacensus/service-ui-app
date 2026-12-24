@@ -7,7 +7,6 @@ import { StudiesView, type StudiesViewProps } from "../studies/Studies";
 import { COUNT_TITLES, SPEC, computedCountsFixture } from "./computedFixtures";
 import { checkCounts, computedChange, computedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type Counts, type RunData } from "./model";
 
-/** A count's papers as a number, to read beside its rows. */
 const tally = ({ rows, ofRows, papers, ofPapers }: Counts) => ({ rows, ofRows, papers: papers.length, ofPapers });
 
 type Setup = Parameters<typeof computedCountsFixture>[0];

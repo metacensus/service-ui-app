@@ -526,13 +526,11 @@ describe("the filter panel's model", () => {
     const data = await read();
     const { values } = statsOf(data, fieldOf(data, "outcome")!);
     expect(values.map((v) => [v.id, v.rows])).toEqual([["toxicity", 4], ["response", 4], ["survival", 0]]);
-    expect(valuesShown(values, [], "", false)).toMatchObject({ hidden: 1 });
-    expect(valuesShown(values, [], "", false).shown.map((v) => v.id)).toEqual(["toxicity", "response"]);
-    expect(valuesShown(values, ["survival"], "", false)).toMatchObject({ hidden: 0 });
-    expect(valuesShown(values, [], "surv", false)).toMatchObject({ hidden: 0 });
-    expect(valuesShown(values, [], "resp", false)).toMatchObject({ hidden: 1 });
-    expect(valuesShown(values, [], "", true)).toMatchObject({ hidden: 0 });
-    expect(valuesShown(values, [], "", true).shown.map((v) => v.id)).toEqual(["toxicity", "response", "survival"]);
+    expect(valuesShown(values, [], "").shown.map((v) => v.id)).toEqual(["toxicity", "response"]);
+    expect(valuesShown(values, [], "")).toMatchObject({ hidden: 1 });
+    expect(valuesShown(values, ["survival"], "")).toMatchObject({ hidden: 0 });
+    expect(valuesShown(values, [], "surv")).toMatchObject({ hidden: 0 });
+    expect(valuesShown(values, [], "resp")).toMatchObject({ hidden: 1 });
   });
 
   describe("the filter a panel writes", () => {

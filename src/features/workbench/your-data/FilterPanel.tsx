@@ -59,10 +59,9 @@ type PanelProps = {
 /** What the selection keeps once the panel closes, through the count the Studies line reads: with nothing ticked, the
  *  selection as it stands. */
 const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<PanelProps, "data" | "selection" | "slot"> & { opened: AnalysisFilter | undefined; working: AnalysisFilter | undefined; note?: string }) => {
-  const [counts, computed] = useMemo(() => {
-    const placed = panelSelection(selection, slot, opened, working);
-    return [selectionKeeps(data, placed), leftOutByCounts(data, readingOf(placed), placed?.includeDerived ?? false, placed?.counts)] as const;
-  }, [data, selection, slot, opened, working]);
+  const placed = panelSelection(selection, slot, opened, working);
+  const counts = selectionKeeps(data, placed);
+  const computed = leftOutByCounts(data, readingOf(placed), placed?.includeDerived ?? false, placed?.counts);
   return (
     <p role="status" className="text-sm">
       {keepsText(counts)}
@@ -80,8 +79,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const [opened] = useState(() => slotFilter(selection, slot));
   const [working, setWorking] = useState<AnalysisFilter | undefined>(opened);
   const [query, setQuery] = useState("");
-  /** The field whose values with no rows are listed. */
-  const [listed, setListed] = useState<string>();
+  const [listed, setListed] = useState(false);
   const leaving = useRef({ working, onCommit });
   const removed = useRef(false);
   useEffect(() => {
@@ -105,13 +103,12 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const pickedStats = picked && stats.get(picked);
   const used = picked && usedBy(selection, slot, picked.name);
   const refused = working ? refusedOf(data, working) : [];
-  const listing = picked !== undefined && listed === picked.name;
-  const hiding = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle, false).hidden : 0;
-  const values = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle, listing) : undefined;
+  const { shown, hidden } = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle) : { shown: [], hidden: 0 };
+  const listing = listed && hidden > 0;
 
   const choose = (field: Field) => {
     if (working?.field === field.name) return;
-    setListed(undefined);
+    setListed(false);
     setWorking(opened?.field === field.name ? opened : { field: field.name, operator: AnalysisFilter_Operator.In, values: [], acts: [] });
   };
   const tick = (id: string) => {
@@ -206,7 +203,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                       <td />
                     </tr>
                   ))}
-                  {values?.shown.map((value) => {
+                  {(listing ? pickedStats.values : shown).map((value) => {
                     const label = labelOf(data, picked, value.id);
                     const other = used !== undefined && used.values.includes(value.id) && !working.values.includes(value.id);
                     return (
@@ -226,16 +223,16 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   })}
                 </tbody>
               </table>
-              {values && hiding > 0 && (
+              {hidden > 0 && (
                 <p className="flex flex-wrap items-center gap-1 text-sm">
                   Values with no rows are {listing ? "shown" : "hidden"} ·
                   <Button
                     variant="text"
                     aria-expanded={listing}
-                    aria-label={`${listing ? "Hide" : "Show"} ${hiding} ${hiding === 1 ? "value" : "values"} with no rows`}
-                    onClick={() => setListed(listing ? undefined : picked.name)}
+                    aria-label={`${listing ? "Hide" : "Show"} ${hidden} ${hidden === 1 ? "value" : "values"} with no rows`}
+                    onClick={() => setListed(!listing)}
                   >
-                    {listing ? "Hide" : "Show"} {hiding}
+                    {listing ? "Hide" : "Show"} {hidden}
                   </Button>
                 </p>
               )}
