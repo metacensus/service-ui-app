@@ -11,7 +11,12 @@ export type SignedRecord = {
   removal?: Removal;
 };
 
-export type ContentType = "metacensus.v1.Prop" | "metacensus.v1.Topic" | "metacensus.v1.Vote";
+/** The content types a user signature is read as. */
+export const CONTENT_TYPES = ["metacensus.v1.Prop", "metacensus.v1.Topic", "metacensus.v1.Vote"] as const;
+
+export type ContentType = (typeof CONTENT_TYPES)[number];
+
+export const isContentType = (readAs: string): readAs is ContentType => (CONTENT_TYPES as readonly string[]).includes(readAs);
 
 export type Directory = ReadonlyMap<string, CryptoKey>;
 
