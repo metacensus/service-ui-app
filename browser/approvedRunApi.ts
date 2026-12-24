@@ -37,6 +37,8 @@ export type Options = {
   unsealed?: boolean;
   /** Answers every send with this status and code. */
   sendRefusal?: { status: number; code: string; headers?: Record<string, string> };
+  /** Answers every update with a 422 `invalid_content`, as for a run whose seal no longer verifies. */
+  sealBroken?: boolean;
   /** Answers the next update with a 409 once. */
   staleOnce?: { revision: number; removed: Removal[]; userId: string };
 };
@@ -124,6 +126,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     if (route.request().method() === "GET") return route.fulfill(json(run()));
     const body = route.request().postDataJSON() as { expectedRevision: number; removed: Removal[] };
     served.posted.approvedRun.push(body);
+    if (options.sealBroken) return route.fulfill(json({ error: "seal", code: "invalid_content" }, 422));
     if (stale) {
       served.approved = { ...served.approved, ...stale };
       stale = undefined;

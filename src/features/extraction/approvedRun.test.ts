@@ -5,7 +5,9 @@ import {
   approvedCount,
   approvedRunQuery,
   isNotServed,
+  isSealBroken,
   isUnfinished,
+  SEAL_BROKEN_MESSAGE,
   saveApprovedRun,
   saveFailedMessage,
   UNSEALED_MESSAGE,
@@ -149,6 +151,10 @@ describe("saving", () => {
     const unfinished: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "incomplete") };
     expect(isUnfinished(unfinished.error)).toBe(true);
     expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNSEALED_MESSAGE);
+    const broken: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "invalid_content") };
+    expect(isSealBroken(broken.error)).toBe(true);
+    expect(isSealBroken(unfinished.error)).toBe(false);
+    for (const action of ["remove", "putBack", "apply"] as const) expect(saveFailedMessage(broken, (id) => id, action)).toBe(SEAL_BROKEN_MESSAGE);
     const lost: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(500, "internal") };
     expect(saveFailedMessage(lost, (id) => id, "remove")).toContain("reason and selection are kept");
     expect(saveFailedMessage(lost, (id) => id, "putBack")).toMatch(/Try again\.$/);

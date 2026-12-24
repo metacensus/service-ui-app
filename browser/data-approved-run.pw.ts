@@ -180,6 +180,20 @@ test("a 422 on save says only a sealed run can have an approved version", async 
   await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
 });
 
+test("a save refused for a seal that no longer verifies says the run's records changed, and keeps the reason and selection", async ({ page }) => {
+  const served = await serveApprovedRun(page, { revision: 1, sealBroken: true });
+  await page.goto(TABLE);
+  await page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true }).check();
+  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+  await page.getByLabel("Reason (required)").fill("Typed reason");
+  await page.getByRole("dialog").getByRole("button", { name: /^Remove 2021\sSynthetic study 1$/ }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("records have changed since it was sealed");
+  await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true })).toBeChecked();
+  expect(served.approved.revision).toBe(1);
+});
+
 test.describe("the chat", () => {
   test("with no agent connected says so, keeps the typed text, and looks like no error", async ({ page }) => {
     await serveApprovedRun(page, { sendRefusal: { status: 503, code: "unavailable" } });

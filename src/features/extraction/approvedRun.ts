@@ -18,6 +18,10 @@ export const isNotServed = (error: unknown): boolean => error instanceof ApiErro
 export const isUnfinished = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 422 && error.failure?.code === "incomplete";
 
+/** A save the API refused because the run's seal no longer verifies against its records: 422 `invalid_content`, the only content this app sends that the route can refuse. */
+export const isSealBroken = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 422 && error.failure?.code === "invalid_content";
+
 /** A paper taken out of the run's approved version, as the API holds it. */
 export type Removal = ApprovedRun_Removal;
 
@@ -122,6 +126,8 @@ const FAILED_SAVE: Record<SaveAction, string> = {
 
 export const UNSEALED_MESSAGE = "Only a finished, sealed run can have an approved version, and this run isn’t sealed. Choose another run.";
 
+export const SEAL_BROKEN_MESSAGE = "This run’s records have changed since it was sealed, so it can’t have an approved version. Choose another run.";
+
 export const saveFailedMessage = (
   outcome: Extract<SaveOutcome, { ok: false }>,
   nameOf: (userId: string) => string,
@@ -131,7 +137,9 @@ export const saveFailedMessage = (
     ? staleMessage(outcome.latest, nameOf, action)
     : isUnfinished(outcome.error)
       ? UNSEALED_MESSAGE
-      : FAILED_SAVE[action];
+      : isSealBroken(outcome.error)
+        ? SEAL_BROKEN_MESSAGE
+        : FAILED_SAVE[action];
 
 /** Both lists remove the same papers for the same reasons, whoever confirmed them. */
 export const sameRemovals = (a: readonly Removal[], b: readonly Removal[]): boolean =>
