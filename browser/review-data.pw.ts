@@ -10,7 +10,7 @@ test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
-const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", seal: {}, papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }], frames: [mapFrame([{ name: "n_events" }])] };
+const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }], frames: [mapFrame([{ name: "n_events" }])], seal: {} };
 const summary = { id: "res1", paperId: "p1", schemaVersion: "s1", rows: 2 };
 const result = {
   id: "res1",

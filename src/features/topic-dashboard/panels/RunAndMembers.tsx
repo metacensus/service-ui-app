@@ -87,13 +87,14 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
 };
 
 /** The topic's selected run, how far its review has come, and the way to the Workbench. */
-const LatestRun = ({ topicId }: { topicId: string }) => {
+const SelectedRun = ({ topicId }: { topicId: string }) => {
   const workbench = useRouterLink()(pagesOf(topicId).workbench);
   const extraction = useExtraction(topicId);
-  const { run, read, noneSealed } = extraction;
+  const { run, read, noneSealed, unknownRun } = extraction;
   const body = () => {
-    if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the latest run.</ErrorState>;
-    if (run === undefined) return <LoadingState label="Loading the latest run" />;
+    if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the run.</ErrorState>;
+    if (run === undefined) return <LoadingState label="Loading the run" />;
+    if (!run && unknownRun) return <EmptyState>Unknown run.</EmptyState>;
     if (!run && noneSealed) return <EmptyState>No sealed run yet.</EmptyState>;
     if (!run) return <EmptyState>No run yet. A run appears here once the topic&apos;s papers are extracted.</EmptyState>;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
@@ -226,10 +227,10 @@ const Members = ({ topicId }: { topicId: string }) => {
   );
 };
 
-/** The topic's latest run beside its members. */
+/** The topic's selected run beside its members. */
 const RunAndMembers = ({ topicId }: { topicId: string }) => (
   <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
-    <LatestRun topicId={topicId} />
+    <SelectedRun topicId={topicId} />
     <Members topicId={topicId} />
   </div>
 );

@@ -113,9 +113,9 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
     recorded: "2026-12-01T00:00:00Z",
     topicId: "t1",
     name: "run-1",
-    seal: {},
     papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }],
     frames: [mapFrame([{ name: field, mode }])],
+    seal: {},
   };
   const result = {
     id: "res1",

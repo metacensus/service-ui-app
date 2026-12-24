@@ -13,7 +13,7 @@ export type PipelineRecords = {
   props?: readonly PropSigned[];
   votes?: readonly VoteSigned[];
   runs?: Run[];
-  /** The run the URL names; without one, the newest sealed run is read. */
+  /** The run the URL names. */
   runId?: string;
   members?: readonly Member[];
 };
@@ -121,10 +121,10 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     };
   };
 
-  const latest = records.runs && selectRun(records.runs, records.runId);
+  const selected = records.runs && selectRun(records.runs, records.runId);
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
-      (latest?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
+      (selected?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
     const extracted = count(RunPaper_Outcome.Extracted);
     const failed = count(RunPaper_Outcome.Failed);
     const to = pages.extraction;
@@ -146,7 +146,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     },
     screen,
     eligible,
-    { key: "run", name: "Read by the latest run", note: latest?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the latest run") },
+    { key: "run", name: "Read by the latest run", note: selected?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the latest run") },
   ];
 
   const newest = [...records.papers]

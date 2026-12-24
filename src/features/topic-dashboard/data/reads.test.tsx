@@ -10,13 +10,13 @@ vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLS
 
 const run = (id: string, recorded: string, sealed: boolean) => ({ id, name: `run ${id}`, recorded, ...(sealed && { seal: {} }) }) as unknown as Run;
 
-/** What `useExtraction` selects over the topic's runs, as the run's id (or `none`) and whether none is sealed. */
+/** What `useExtraction` selects over the topic's runs, as the run's id (or `none`), whether none is sealed, and whether the URL names an unknown run. */
 const read = (runs: Run[]) => {
   const client = new QueryClient();
   client.setQueryData(runsQuery("t1").queryKey, runs);
   const Probe = () => {
-    const { run: selected, noneSealed } = useExtraction("t1");
-    return <p>{`${selected?.id ?? "none"} ${noneSealed}`}</p>;
+    const { run: selected, noneSealed, unknownRun } = useExtraction("t1");
+    return <p>{`${selected?.id ?? "none"} ${noneSealed} ${unknownRun}`}</p>;
   };
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -33,19 +33,24 @@ describe("the dashboard's run", () => {
   });
 
   it("is the newest sealed run, not a newer one still being written", () => {
-    expect(read(runs)).toContain("new false");
+    expect(read(runs)).toContain("new false false");
   });
 
   it("is the run the URL names, though it is unsealed and not the newest", () => {
     search.value = "run=early-draft";
-    expect(read(runs)).toContain("early-draft false");
+    expect(read(runs)).toContain("early-draft false false");
+  });
+
+  it("is none, and unknown, when the URL names a run the topic lacks", () => {
+    search.value = "run=gone";
+    expect(read(runs)).toContain("none false true");
   });
 
   it("is none when no run is sealed, and says so", () => {
-    expect(read([runs[1]!, runs[3]!])).toContain("none true");
+    expect(read([runs[1]!, runs[3]!])).toContain("none true false");
   });
 
   it("is none, with no claim about seals, for a topic with no run", () => {
-    expect(read([])).toContain("none false");
+    expect(read([])).toContain("none false false");
   });
 });

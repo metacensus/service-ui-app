@@ -158,7 +158,7 @@ test("a new topic has an empty band and every count at zero", async ({ page, bas
   await expect(tile(page, "Contributors")).toContainText("0 members");
 });
 
-test("the latest run and the members read from the records, each linking to its page, and pass axe", async ({ page, baseURL }) => {
+test("the selected run and the members read from the records, each linking to its page, and pass axe", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
   const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -187,13 +187,12 @@ test("the latest run and the members read from the records, each linking to its 
   );
   await page.goto("/topics/t1/topic-dashboard");
 
-  const latest = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Run", level: 2 }) });
-  // The newer run is still being written, so the dashboard reads the newest sealed one.
-  await expect(latest.getByRole("link", { name: "pass-3-writing" })).toHaveCount(0);
-  await expect(latest.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review/schema");
-  await expect(latest).toContainText("3 Feb 2026 · any-engine 1.2");
-  await expect(latest.getByRole("meter", { name: "Review items judged" })).toHaveAttribute("aria-valuetext", "1 of 3 review items judged");
-  await expect(latest.getByRole("link", { name: "Open the Workbench" })).toHaveAttribute("href", "/topics/t1/topic-workbench");
+  const selected = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Run", level: 2 }) });
+  await expect(selected.getByRole("link", { name: "pass-3-writing" })).toHaveCount(0);
+  await expect(selected.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review/schema");
+  await expect(selected).toContainText("3 Feb 2026 · any-engine 1.2");
+  await expect(selected.getByRole("meter", { name: "Review items judged" })).toHaveAttribute("aria-valuetext", "1 of 3 review items judged");
+  await expect(selected.getByRole("link", { name: "Open the Workbench" })).toHaveAttribute("href", "/topics/t1/topic-workbench");
   const members = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });
   await expect(members.getByRole("link", { name: /Test User/ }).first()).toHaveAttribute("href", "/topics/t1/topic-contributors");
   await expect(members).toContainText("joined 1 Dec 2025 · last acted 1 Jan 2026");

@@ -157,14 +157,11 @@ describe("pipeline of a sparse topic", () => {
     expect(counts(result.rows.find((r) => r.key === "run")!)).toEqual({ extracted: 1 });
   });
 
-  it("reads the newest sealed run, else the run the URL names, and none when no run is sealed", () => {
+  it("reads the run the URL names, though it is unsealed and not the newest", () => {
+    const draft = { ...run("draft", 1, [["x", RunPaper_Outcome.Failed]]), seal: undefined } as Run;
     const sealed = run("sealed", 3, [["x", RunPaper_Outcome.Extracted]]);
-    const writing = { ...run("writing", 6, [["x", RunPaper_Outcome.Failed]]), seal: undefined } as Run;
-    const note = (records: Partial<PipelineRecords>) =>
-      pipeline("t1", { ...empty, papers: [paper("x", 2)], ...records }, sinceOf(undefined, [], [])).rows.find((r) => r.key === "run")?.note;
-    expect(note({ runs: [sealed, writing] })).toBe("run sealed");
-    expect(note({ runs: [sealed, writing], runId: "writing" })).toBe("run writing");
-    expect(note({ runs: [writing] })).toBeUndefined();
+    const result = pipeline("t1", { ...empty, papers: [paper("x", 2)], runs: [draft, sealed], runId: "draft" }, sinceOf(undefined, [], []));
+    expect(result.rows.find((r) => r.key === "run")?.note).toBe("run draft");
   });
 
   it("reads a topic of only papers as unproposed", () => {
