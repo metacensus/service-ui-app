@@ -56,3 +56,16 @@ export function groupBy<K extends string>(
   for (const q of questions) groups[keyOf(q)].push(q);
   return groups;
 }
+
+/** A question withholds every paper it rests on while a holder has yet to submit. */
+export function withheldPapers(questions: readonly Question[], userId: string | undefined): Map<string, Question[]> {
+  const withheld = new Map<string, Question[]>();
+  for (const q of questions) {
+    if (!holdOf(q, userId) || stateOf(q) !== "held") continue;
+    for (const paperId of q.paperIds) withheld.set(paperId, [...(withheld.get(paperId) ?? []), q]);
+  }
+  return withheld;
+}
+
+export const withheldReason = (open: readonly Question[]): string =>
+  `Hidden until every holder of ${open.map((q) => `\u201c${q.text}\u201d`).join(" and ")} has submitted.`;
