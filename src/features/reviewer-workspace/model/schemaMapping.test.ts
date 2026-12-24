@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FrameRead } from "../data/api-schema";
-import { COLUMN_SHOWN, mappingGraphOf, mappingOf, traceOf } from "./schemaMapping";
+import { COLUMN_SHOWN, layoutOf, mappingGraphOf, mappingOf, traceOf, type ColumnView, type GraphKind, type GraphNode, type MappingGraph, type Slot } from "./schemaMapping";
 
 const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string } = {}) => ({
   name,
@@ -198,5 +198,71 @@ describe("mappingGraphOf", () => {
     const big = mappingGraphOf(graphFrame([result("p1", ...rows)]), "sample", shown);
     expect(big.wordings).toHaveLength(300);
     expect(big.wordings.length).toBeGreaterThan(COLUMN_SHOWN);
+  });
+});
+
+describe("layoutOf", () => {
+  const box = (kind: GraphKind, name: string, rows = 1): GraphNode => ({ key: `${kind[0]}:${name}`, kind, name, rows, waiting: false, shared: 1, printed: [] });
+  const wordings = Array.from({ length: 20 }, (_, i) => box("wording", `w${i}`, 100 - i));
+  const graph: MappingGraph = {
+    wordings,
+    fields: [box("field", "label", 50), box("field", "other", 5), box("field", "idle", 0)],
+    values: [box("value", "Alpha", 50)],
+    links: [...wordings.map((w) => ({ from: w.key, to: "f:label", rows: 2 })), { from: "w:w0", to: "f:other", rows: 1 }, { from: "f:label", to: "v:Alpha", rows: 40 }],
+    reads: [],
+  };
+  const closed: Record<GraphKind, ColumnView> = { wording: { query: "", open: false, empty: false }, field: { query: "", open: false, empty: false }, value: { query: "", open: false, empty: false } };
+  const names = (slots: Slot[]) => slots.map((slot) => ("node" in slot ? slot.node.name : slot.toggle));
+
+  it("slots the top 12, then +n more, then the foot; the rest and the unrowed items come in once opened", () => {
+    const { slots } = layoutOf(graph, closed);
+    expect(names(slots.wording)).toEqual([...wordings.slice(0, COLUMN_SHOWN).map((w) => w.name), "more"]);
+    expect(names(slots.field)).toEqual(["label", "other", "empty"]);
+    const more = slots.wording[COLUMN_SHOWN]!;
+    expect("toggle" in more && more.keys).toEqual(wordings.slice(COLUMN_SHOWN).map((w) => w.key));
+
+    const open = layoutOf(graph, { ...closed, wording: { ...closed.wording, open: true }, field: { ...closed.field, empty: true } }).slots;
+    expect(names(open.wording)).toEqual([...wordings.slice(0, COLUMN_SHOWN).map((w) => w.name), "more", ...wordings.slice(COLUMN_SHOWN).map((w) => w.name)]);
+    expect(names(open.field)).toEqual(["label", "other", "empty", "idle"]);
+  });
+
+  it("has no foot where every item has rows", () => {
+    const { slots } = layoutOf({ ...graph, fields: graph.fields.slice(0, 2) }, closed);
+    expect(names(slots.field)).toEqual(["label", "other"]);
+  });
+
+  it("merges the links to hidden items into one line from the toggle, with the links and the items it stands for", () => {
+    const { lines } = layoutOf(graph, closed);
+    const merged = lines.find((line) => line.id === "more:wording>f:label")!;
+    expect(merged.from).toEqual({ kind: "wording", slot: COLUMN_SHOWN });
+    expect(merged.links).toEqual(wordings.slice(COLUMN_SHOWN).map((w) => `${w.key}>f:label`));
+    expect(merged.hidden).toBe(8);
+    expect(merged.rows).toBe(16);
+    expect(lines.filter((line) => line.from.kind === "wording" && line.ends[1] === "f:label")).toHaveLength(COLUMN_SHOWN + 1);
+    // A line from a shown item keeps its own id, and the field to its value is untouched.
+    expect(lines.find((line) => line.id === "w:w0>f:other")!.hidden).toBe(0);
+    expect(lines.find((line) => line.id === "f:label>v:Alpha")!.links).toEqual(["f:label>v:Alpha"]);
+  });
+
+  it("draws each hidden item's own line once the toggle is open", () => {
+    const { lines, slots } = layoutOf(graph, { ...closed, wording: { ...closed.wording, open: true } });
+    expect(lines.filter((line) => line.ends[1] === "f:label" && line.from.kind === "wording")).toHaveLength(20);
+    expect(lines.find((line) => line.id === "w:w19>f:label")!.from.slot).toBe(names(slots.wording).indexOf("w19"));
+  });
+
+  it("joins two toggles with one line where both ends are hidden", () => {
+    const fields = Array.from({ length: 14 }, (_, i) => box("field", `f${i}`, 14 - i));
+    const both = { ...graph, fields, links: [{ from: "w:w15", to: "f:f13", rows: 1 }, { from: "w:w16", to: "f:f12", rows: 1 }] };
+    const { lines } = layoutOf(both, closed);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ id: "more:wording>more:field", hidden: 4, rows: 2 });
+  });
+
+  it("drops a line whose end the query hides, and slots only the matches", () => {
+    const { slots, lines } = layoutOf(graph, { ...closed, wording: { ...closed.wording, query: "w1" } });
+    // "w1" and "w10" to "w19".
+    expect(names(slots.wording)).toHaveLength(11);
+    expect(lines.find((line) => line.id === "w:w0>f:other")).toBeUndefined();
+    expect(lines.find((line) => line.id === "w:w1>f:label")).toBeDefined();
   });
 });

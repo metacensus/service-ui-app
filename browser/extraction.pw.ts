@@ -96,7 +96,7 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
     route.fulfill(
       json({
         items: [
-          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
+          { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} },
         ],
       }),
     ),
@@ -148,9 +148,9 @@ test("the extraction page shows a run's rows and its review set", async ({ page 
 
 test("Extraction's Results tab lists every paper with results, and each paper's page moves between them", async ({ page }) => {
   const runs = [
-    { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] },
-    { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [], frames: [] },
-    { id: "r0", recorded: "2026-10-01T00:00:00Z", topicId: "t1", name: "archive/2026-10/load", papers: [], frames: [] },
+    { id: "r1", recorded: "2026-11-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} },
+    { id: "r2", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-2", papers: [], frames: [], seal: {} },
+    { id: "r0", recorded: "2026-10-01T00:00:00Z", topicId: "t1", name: "archive/2026-10/load", papers: [], frames: [], seal: {} },
   ];
   const summary = (paperId: string) => ({ id: `res-${paperId}`, paperId, schemaVersion: "s1", rows: 0 });
   const results: Record<string, string[]> = { r1: ["p1"], r2: ["p1", "p2"] };
@@ -255,7 +255,7 @@ async function stubRun(page: Page) {
   // The dashboard's extraction card reads the run's parts, which this spec leaves empty.
   await page.route(`**${api}/topic/t1/run/**`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
   );
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),

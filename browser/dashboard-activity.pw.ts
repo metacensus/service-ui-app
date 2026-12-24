@@ -57,7 +57,6 @@ async function serve(page: Page, origin: string, served: Served) {
   await respond("/topic/t1/paper", items(served.papers));
   await respond("/topic/t1/run", items(served.runs));
   await respond("/topic/t1/question", items([]));
-  // The latest run's results and review sets.
   for (const read of ["result", "review-set"])
     await page.route(`${origin}${api}/topic/t1/run/*/${read}*`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(items([])) }));
 }
@@ -70,7 +69,7 @@ test("the activity chart stacks the topic's events by week and the feed lists th
     papers: [paper("p1", 1, "Smith"), paper("p2", 9, "Jones"), paper("p3", 30, "Lee")],
     props: [{ ...statement, recorded: ago(3) }],
     votes: [vote("u1", 2), vote("u2", 2)],
-    runs: [{ id: "r1", recorded: ago(5), userId: "u2", topicId: "t1", name: "run", roles: [], papers: [], pins: [], frames: [] }],
+    runs: [{ id: "r1", recorded: ago(5), userId: "u2", topicId: "t1", name: "run", roles: [], papers: [], pins: [], frames: [], seal: {} }],
     members: [{ id: "u1", joined: ago(60) }, { id: "u2", joined: ago(20) }],
   });
   await page.goto("/topics/t1/topic-dashboard");

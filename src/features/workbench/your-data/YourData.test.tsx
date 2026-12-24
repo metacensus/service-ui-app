@@ -178,7 +178,8 @@ describe("the filter panel", () => {
     expect(markup).toMatch(/<th[^>]*>Value<\/th><th[^>]*>Rows<\/th><th[^>]*>Papers<\/th>/);
     expect(markup).toContain("What happened to the patient.");
     expect(markup).toMatch(/<span>toxicity<\/span><\/label><\/td><td[^>]*>4<\/td><td[^>]*>3<\/td>/);
-    expect(markup).toMatch(/<span>survival<\/span><\/label><\/td><td[^>]*>0<\/td><td[^>]*>0<\/td>/);
+    expect(markup).not.toContain("<span>survival</span>");
+    expect(markup).toContain("Values with no rows are hidden");
     expect(markup).toMatch(/<input[^>]*checked=""[^>]*value="In"/);
     expect(markup).not.toContain("Pick a field to see its values.");
   });
@@ -205,7 +206,7 @@ describe("the filter panel", () => {
   });
 
   it("says what the filters keep", () => {
-    expect(panel(clause("outcome"))).toContain("Keeps 4 of 8 rows · 3 of 3 studies");
+    expect(panel(clause("outcome"))).toContain("Keeps 4 of 8 rows · 3 of 3 papers");
     expect(panel({ kind: "add" })).toContain("Applies when closed");
   });
 

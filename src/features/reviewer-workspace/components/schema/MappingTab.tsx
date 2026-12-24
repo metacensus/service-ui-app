@@ -1,14 +1,16 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
 import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
-import { KindIcon } from "./kinds";
+import { KindTip, type Kind, type Mark } from "./kinds";
 
 type EntryProps = {
   entry: MappingEntry;
+  /** The mark it wears where that is not its kind's own. */
+  mark?: Kind | Mark;
   selected: boolean;
   onSelect: () => void;
   onPoint: (on: boolean) => void;
@@ -16,26 +18,31 @@ type EntryProps = {
   nested?: boolean;
 };
 
-/** One line of the list: its kind's icon and its name, a button that selects it. */
-function Entry({ entry, selected, onSelect, onPoint, nested }: EntryProps) {
+/** One line of the list: its kind's icon, named on hover, and its name, a button that selects it. */
+function Entry({ entry, mark, selected, onSelect, onPoint, nested }: EntryProps) {
+  const tip = useId();
   return (
-    <li className={cn(nested && "ml-6")}>
+    <li
+      className={cn(
+        "flex items-center gap-2 rounded-md px-2 py-1 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
+        selected && "ring-2 ring-inset ring-mc-ink-accent",
+        nested && "ml-6"
+      )}
+      onPointerEnter={() => onPoint(true)}
+      onPointerLeave={() => onPoint(false)}
+    >
+      <KindTip id={tip} of={mark ?? entry.kind} />
       <button
+        aria-describedby={tip}
         aria-pressed={selected}
-        className={cn(
-          "flex w-full cursor-pointer items-center gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mc-ink-accent",
-          selected && "border-mc-line-accent bg-mc-tint-blue-fill"
-        )}
+        className="min-w-0 flex-1 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-hidden"
         data-entry={entry.key}
         type="button"
         onBlur={() => onPoint(false)}
         onClick={onSelect}
         onFocus={() => onPoint(true)}
-        onPointerEnter={() => onPoint(true)}
-        onPointerLeave={() => onPoint(false)}
       >
-        <KindIcon of={entry.kind} />
-        <span className="truncate">{entry.name}</span>
+        <span className="block truncate">{entry.name}</span>
       </button>
     </li>
   );
@@ -59,9 +66,9 @@ export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paper
   // Leaving clears the point only where it still names the item left.
   const point = (key: string, on: boolean) => setPointed((now) => (on ? key : now === key ? null : now));
   const pick = (key: string) => setSelected((now) => (key === now ? null : key));
-  const item = (entry: MappingEntry, nested = false) => {
+  const item = (entry: MappingEntry, nested = false, mark?: Kind | Mark) => {
     const key = keyOf(entry);
-    return <Entry entry={entry} key={entry.key} nested={nested} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
+    return <Entry entry={entry} key={entry.key} mark={mark} nested={nested} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
   };
 
   if (mapping.printed.length + mapping.unprinted.length + mapping.unread.length === 0)
@@ -79,7 +86,7 @@ export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paper
           </li>
         ))}
         {mapping.unprinted.map((entry) => item(entry))}
-        {mapping.unread.map((entry) => item(entry))}
+        {mapping.unread.map((entry) => item(entry, false, "printed"))}
       </ul>
       <div className="overflow-x-auto">
         {graph.links.length === 0 ? (

@@ -11,7 +11,7 @@ const proposal = (id: string, type: Prop_Type, paperId: string, day: number, rem
 const vote = (propId: string, userId: string, position: Vote_Position, day = 10) =>
   ({ recorded: at(day), content: { topicId: "t", propId, userId, position } }) as NonNullable<PipelineRecords["votes"]>[number];
 const run = (id: string, day: number, papers: [string, RunPaper_Outcome][]): Run =>
-  ({ id, name: `run ${id}`, recorded: at(day), papers: papers.map(([paperId, outcome]) => ({ paperId, outcome })) }) as unknown as Run;
+  ({ id, name: `run ${id}`, recorded: at(day), seal: {}, papers: papers.map(([paperId, outcome]) => ({ paperId, outcome })) }) as unknown as Run;
 const everyone = (...ids: string[]) => ids.map((id) => ({ id, joined: at(1) }));
 
 type Topic = { records: PipelineRecords; reader: string; total: number; screen: Record<string, number>; eligible: Record<string, number>; run: Record<string, number>; note: string; newest: [string, boolean][] };
@@ -99,7 +99,7 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
 
   it("shares one scale, the topic's paper count, across four rows", () => {
     expect(result.total).toBe(topic.total);
-    expect(result.rows.map((r) => r.name)).toEqual(["In the topic", "Title and abstract", "Full text", "Read by the latest run"]);
+    expect(result.rows.map((r) => r.name)).toEqual(["In the topic", "Title and abstract", "Full text", "Read by the run"]);
     expect(counts(row("topic"))).toEqual({ all: topic.total });
   });
 
@@ -155,6 +155,13 @@ describe("pipeline of a sparse topic", () => {
     const result = pipeline("t1", { ...empty, papers: [paper("x", 2)], runs: [unrecorded, dated] }, sinceOf(undefined, [], []));
     expect(result.rows.find((r) => r.key === "run")?.note).toBe("run dated");
     expect(counts(result.rows.find((r) => r.key === "run")!)).toEqual({ extracted: 1 });
+  });
+
+  it("reads the run the URL names, though it is unsealed and not the newest", () => {
+    const draft = { ...run("draft", 1, [["x", RunPaper_Outcome.Failed]]), seal: undefined } as Run;
+    const sealed = run("sealed", 3, [["x", RunPaper_Outcome.Extracted]]);
+    const result = pipeline("t1", { ...empty, papers: [paper("x", 2)], runs: [draft, sealed], runId: "draft" }, sinceOf(undefined, [], []));
+    expect(result.rows.find((r) => r.key === "run")?.note).toBe("run draft");
   });
 
   it("reads a topic of only papers as unproposed", () => {

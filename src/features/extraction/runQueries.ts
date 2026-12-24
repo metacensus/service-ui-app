@@ -64,7 +64,7 @@ const SORT_PARAM = "sort";
 
 export type TitleSort = "ascending" | "descending";
 
-/** The search a link carries to keep the chosen run, empty for the latest, and the order of the results index's titles. */
+/** The search a link carries to keep the chosen run, empty for the newest sealed run, and the order of the results index's titles. */
 export const runSearch = (runId?: string, sort?: TitleSort) => {
   const params = new URLSearchParams();
   if (runId) params.set(RUN_PARAM, runId);
@@ -80,7 +80,7 @@ export const useSortParam = (): TitleSort | undefined => {
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
-/** The run the URL's `run` names, or the topic's latest; `null` when the topic has none, or none by that id. */
+/** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
   const runId = useRunParam();
   return useQuery({ ...runsQuery(topicId), select: (runs) => selectRun(runs, runId) });

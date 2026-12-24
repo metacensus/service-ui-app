@@ -81,9 +81,21 @@ describe("pickerRuns", () => {
 describe("selectRun", () => {
   const older = { ...run, id: "run-0", recorded: "2026-11-01T00:00:00Z" };
 
-  it("is the latest run without an id, and the run an id names with one", () => {
+  it("is the newest sealed run without an id, and the run an id names with one", () => {
     expect(selectRun([older, run])?.id).toBe(run.id);
     expect(selectRun([older, run], older.id)?.id).toBe(older.id);
+  });
+
+  it("reads the newest sealed run, not a newer one still being written", () => {
+    const writing = { ...run, id: "run-writing", recorded: "2026-12-20T00:00:00Z", seal: undefined };
+    expect(selectRun([older, run, writing])?.id).toBe(run.id);
+    expect(selectRun([older, run, writing], writing.id)?.id).toBe(writing.id);
+  });
+
+  it("reads no run when none is sealed, and names the unsealed run an id picks", () => {
+    const writing = { ...run, seal: undefined };
+    expect(selectRun([writing, { ...older, seal: undefined }])).toBeNull();
+    expect(selectRun([writing], writing.id)?.id).toBe(writing.id);
   });
 
   it("ranks a run with no recorded time last, however early it is listed", () => {

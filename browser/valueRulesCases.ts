@@ -115,6 +115,7 @@ export const serve = async (page: Page, mode: string, findings: Cell[], field: s
     name: "run-1",
     papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }],
     frames: [groupFrame([{ name: field, mode }])],
+    seal: {},
   };
   const result = {
     id: "res1",

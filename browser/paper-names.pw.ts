@@ -41,7 +41,7 @@ async function serveTopic(page: Page) {
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run/**`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
   );
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: papers.map((p) => ({ id: `res-${p.id}`, paperId: p.id, schemaVersion: "s1", rows: 0 })) })),

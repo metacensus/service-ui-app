@@ -26,7 +26,7 @@ test("a clause's panel and + Add filter's list the current entries only, and say
   await expect(yourData.getByRole("note")).toHaveCount(0);
   await yourData.getByRole("button", { name: /^Outcome toxicity/ }).click();
   const outcome = page.getByRole("table", { name: "outcome values" });
-  await expect(outcome.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response22", "survival00"]);
+  await expect(outcome.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response22"]);
   await expect(page.getByText("2 rows hold a value that can't be picked: it was retired from the list.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();

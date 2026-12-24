@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { studyRows } from "../studies/model";
 import { StudiesView, type StudiesViewProps } from "../studies/Studies";
 import { COUNT_TITLES, SPEC, derivedCountsFixture } from "./derivedFixtures";
-import { checkCounts, derivedChange, derivedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type RunData } from "./model";
+import { checkCounts, derivedChange, derivedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type Counts, type RunData } from "./model";
+
+const tally = ({ rows, ofRows, papers, ofPapers }: Counts) => ({ rows, ofRows, papers: papers.length, ofPapers });
 
 type Setup = Parameters<typeof derivedCountsFixture>[0];
 
@@ -24,7 +26,7 @@ describe("the rows a selection with counts reads", () => {
   it("keeps a row when the outcome and either arm keep it, though the arms share a field", () => {
     const { data, reading, selection } = setup({ mode: "stated" });
     expect(reading.arms.map((arm) => arm.field)).toEqual(["arm", "arm"]);
-    expect(keeps(data, reading, false, selection.counts)).toMatchObject({ rows: 6, ofRows: 8, studies: 3, ofStudies: 4 });
+    expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 6, ofRows: 8, papers: 3, ofPapers: 4 });
     // Every clause as a filter, as a selection without counts reads, keeps no row of a shared field.
     expect(keeps(data, [selection.outcome!, selection.exposure!, selection.comparator!])).toMatchObject({ rows: 0 });
   });
@@ -39,7 +41,7 @@ describe("the rows a selection with counts reads", () => {
 describe("a count the run derived, under reported values", () => {
   it("leaves out every row and study of the arms' entity, and names the count", () => {
     const { data, reading, selection } = setup();
-    expect(keeps(data, reading, false, selection.counts)).toMatchObject({ rows: 0, ofRows: 8, studies: 0, ofStudies: 4 });
+    expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 0, ofRows: 8, papers: 0, ofPapers: 4 });
     const derived = leftOutByCounts(data, reading, false, selection.counts);
     expect(derivedReason(derived)).toBe('the events count (n_events) is derived from the paper rather than reported in it, and Values is set to "Reported".');
     expect(derivedChange).toBe('Under Your data, set Values to "Reported and derived" or choose other Counts.');
@@ -62,20 +64,20 @@ describe("a count the run derived, under reported values", () => {
 
   it("changes nothing with derived values included, with no counts set, or with no derived count", () => {
     const { data, reading, selection } = setup();
-    const plain = { rows: 6, ofRows: 8, studies: 3, ofStudies: 4 };
-    expect(keeps(data, reading, true, selection.counts)).toMatchObject(plain);
+    const plain = { rows: 6, ofRows: 8, papers: 3, ofPapers: 4 };
+    expect(tally(keeps(data, reading, true, selection.counts))).toEqual(plain);
     expect(keeps(data, reading, false, undefined)).toMatchObject({ rows: 6 });
     expect(leftOutByCounts(data, reading, true, selection.counts)).toEqual([]);
     expect(leftOutByCounts(data, reading, false, undefined)).toEqual([]);
     const stated = setup({ mode: "stated" });
-    expect(keeps(stated.data, stated.reading, false, stated.selection.counts)).toMatchObject(plain);
+    expect(tally(keeps(stated.data, stated.reading, false, stated.selection.counts))).toEqual(plain);
   });
 
   it("leaves out a value the run read from the paper, as it does a calculated one, and keeps it with derived values included", () => {
     const { data, reading, selection } = setup({ mode: "read", evidence: ["q1"] });
-    expect(keeps(data, reading, false, selection.counts)).toMatchObject({ rows: 0, ofRows: 8, studies: 0, ofStudies: 4 });
+    expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 0, ofRows: 8, papers: 0, ofPapers: 4 });
     expect(derivedReason(leftOutByCounts(data, reading, false, selection.counts))).toContain("n_events");
-    expect(keeps(data, reading, true, selection.counts)).toMatchObject({ rows: 6, ofRows: 8, studies: 3, ofStudies: 4 });
+    expect(tally(keeps(data, reading, true, selection.counts))).toEqual({ rows: 6, ofRows: 8, papers: 3, ofPapers: 4 });
   });
 
   it("keeps a value stated, free or with no mode, whether or not its cells cite a passage", () => {
@@ -84,7 +86,7 @@ describe("a count the run derived, under reported values", () => {
         const { data, reading, selection } = setup({ mode, evidence });
         expect(data.rows).toHaveLength(8);
         expect(keeps(data, reading, false, selection.counts)).toEqual(keeps(data, reading, true, selection.counts));
-        expect(keeps(data, reading, false, selection.counts)).toMatchObject({ rows: 6, ofRows: 8, studies: 3, ofStudies: 4 });
+        expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 6, ofRows: 8, papers: 3, ofPapers: 4 });
         expect(leftOutByCounts(data, reading, false, selection.counts)).toEqual([]);
       }
   });
@@ -113,8 +115,8 @@ describe("where the counts sit", () => {
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
 
   it("leaves out the rows of a parent entity whose children hold the derived count", () => {
-    expect(keeps(data("arm"), filters, false, counts)).toMatchObject({ rows: 0, ofRows: 2, studies: 0, ofStudies: 2 });
-    expect(keeps(data("arm"), filters, true, counts)).toMatchObject({ rows: 2, ofRows: 2, studies: 2, ofStudies: 2 });
+    expect(tally(keeps(data("arm"), filters, false, counts))).toEqual({ rows: 0, ofRows: 2, papers: 0, ofPapers: 2 });
+    expect(tally(keeps(data("arm"), filters, true, counts))).toEqual({ rows: 2, ofRows: 2, papers: 2, ofPapers: 2 });
     expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
   });
 

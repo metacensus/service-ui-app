@@ -51,7 +51,7 @@ export type Progress = { judged: number; total: number };
 
 export type PaperProgress = { paperId: string; overall: Progress };
 
-/** How far the review of the topic's latest run has come. */
+/** How far the review of the topic's selected run has come. */
 export type ReviewProgress = {
   /** Every selected item, the run-wide set's included. */
   overall: Progress;
