@@ -1,4 +1,6 @@
 import type { KeyRecord } from "@metacensus/library-api";
+import { decodeBase64 } from "@metacensus/library-api";
+import { decodePublicKey, FLAG_BE, FLAG_BS, keyId } from "@metacensus/library-api/signing";
 import { Chip, counted, longDate } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter, useSearch } from "@tanstack/react-router";
@@ -7,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { sessionKeyQuery } from "@/components/shared/SignedWrite";
 import { isSignUpKey } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
+import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { keysQuery } from "@/lib/keys";
@@ -26,12 +29,55 @@ const thisDeviceQuery = {
 /** A record's date, as one wording for a record with none. */
 export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");
 
-function Row({ label, recorded, here }: { label: string; recorded?: string; here: boolean }) {
+/** How a key is kept, read from the flags of an assertion that key made. */
+export type Custody = "Synced" | "Not yet synced" | "One device only";
+
+/** The custody words for an assertion's `authenticatorData` (base64url), whose flags are its byte 32. */
+export function custodyOf(authenticatorData: string): Custody {
+  const flags = decodeBase64(authenticatorData, true)[32] ?? 0;
+  if (!(flags & FLAG_BE)) return "One device only";
+  return flags & FLAG_BS ? "Synced" : "Not yet synced";
+}
+
+/** Custody where a stored signature of the key holds it: the sign-up key's, and by listed record id, a key's that vouched for a later one. */
+export interface Custodies {
+  signUp?: Custody;
+  listed: Record<string, Custody>;
+}
+
+/**
+ * A listed record's `userSignature` is its voucher's, so a listed key's custody is known only where it vouched for a
+ * later key; the sign-up key's comes from the signature it made at sign-up.
+ */
+export async function readCustodies(): Promise<Custodies> {
+  const [self, signed] = await Promise.all([apiClient.getSelfSigned({}), apiClient.listKeysSigned({})]);
+  const made = new Map<string, Custody>();
+  for (const key of signed) {
+    const assertion = key.userSignature?.assertion;
+    if (key.userSignature && assertion) made.set(key.userSignature.keyId, custodyOf(assertion.authenticatorData));
+  }
+  const listed: Record<string, Custody> = {};
+  for (const key of signed) {
+    if (!key.content) continue;
+    const custody = made.get(await keyId(await decodePublicKey(key.content.publicKey)));
+    if (custody) listed[key.id] = custody;
+  }
+  const assertion = self.userSignature?.assertion;
+  return { signUp: assertion && custodyOf(assertion.authenticatorData), listed };
+}
+
+/** Under `["keys"]`, so what refreshes the list refreshes its custody. */
+export const custodyQuery = { queryKey: [...keysQuery.queryKey, "custody"], queryFn: readCustodies };
+
+function Row({ kind, custody, recorded, here }: { kind: string; custody?: Custody; recorded?: string; here: boolean }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2">
-      <span className="font-medium">{label}</span>
-      <span>{recordedDate(recorded)}</span>
-      {here && <Chip family="purple">This device</Chip>}
+    <li className="border-b border-border py-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-medium">{kind}</span>
+        {custody && <span>{custody}</span>}
+        {here && <Chip family="purple">This device</Chip>}
+      </div>
+      <p className="text-sm text-muted-foreground">{recorded ? `Made ${recordedDate(recorded)}` : "Date not recorded"}</p>
     </li>
   );
 }
@@ -42,11 +88,13 @@ export function KeyList({
   listed,
   failed,
   device,
+  custody,
 }: {
   signedUp?: string;
   listed?: KeyRecord[];
   failed: boolean;
   device?: ThisDevice;
+  custody?: Custodies;
 }) {
   return (
     <>
@@ -54,9 +102,9 @@ export function KeyList({
         {failed ? "We couldn't check which keys your account holds." : listed ? counted(listed.length + 1, "key") : "Checking your keys…"}
       </p>
       <ul className="mt-2">
-        <Row label="Signed up with" recorded={signedUp} here={device?.signUp === true} />
+        <Row kind="Sign-up passkey" custody={custody?.signUp} recorded={signedUp} here={device?.signUp === true} />
         {listed?.map((key) => (
-          <Row key={key.id} label="Added" recorded={key.recorded} here={device?.publicKey === key.publicKey} />
+          <Row key={key.id} kind="Added passkey" custody={custody?.listed[key.id]} recorded={key.recorded} here={device?.publicKey === key.publicKey} />
         ))}
       </ul>
     </>
@@ -80,6 +128,7 @@ export function Keys() {
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
+  const { data: custody } = useQuery(custodyQuery, queryClient);
   const sentHere = useRef(false);
   useEffect(() => {
     if (sentToAdd(keys, carriesReturn)) sentHere.current = true;
@@ -95,7 +144,7 @@ export function Keys() {
       </h2>
       {alone && <p className="mt-2 font-medium">{oneKey}</p>}
       <div className="mt-2">
-        <KeyList signedUp={self?.recorded} listed={keys.data} failed={unread} device={device} />
+        <KeyList signedUp={self?.recorded} listed={keys.data} failed={unread} device={device} custody={custody} />
       </div>
       {!keys.isPending && (
         <>
