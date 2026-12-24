@@ -21,7 +21,7 @@ describe("the source popover", () => {
     const html = card("s0/estimate/p1");
     expect(html).toContain("Odds ratio · Paper p1");
     expect(html).toContain("1.80 (95% CI 1.10 to 2.90)");
-    expect(html).toContain("Rebuilt by step s0 from the row&#x27;s effect size");
+    expect(html).toContain("Rebuilt by step s0 from the row&#x27;s estimate");
     expect(html).toContain(PASSAGE);
     expect(html).toContain("Table 2, Row 1, odds ratio");
     expect(html.indexOf("Open passage")).toBeLessThan(html.indexOf("Explain this"));

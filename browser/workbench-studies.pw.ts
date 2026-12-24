@@ -27,7 +27,7 @@ test("the list counts what the revision keeps and draws a row per study, flaggin
   await expect(studies.getByText("Not confirmed", { exact: true })).toBeVisible();
   const table = studies.getByRole("grid", { name: "Studies" });
   await expect(table.getByRole("row")).toHaveCount(6);
-  await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
+  await expect(table.getByText("95% CI", { exact: false })).toHaveCount(0);
   await expect(table.getByText("Reports the same patients as the second study.")).toBeVisible();
   await expect(studies.getByRole("img", { name: "Agent's choice" })).toHaveCount(2);
   await expect(studies.getByText("The larger of the paper's two rows.")).toBeVisible();
@@ -101,7 +101,7 @@ test.describe("a revision the server serves uncounted", () => {
     await expect(table.getByText("Left out", { exact: true })).toHaveCount(1);
     await expect(table.getByText("Used", { exact: true })).toHaveCount(0);
     await expect(table.getByText(NAMES.p5)).toBeVisible();
-    await expect(table.getByText("1.8 (95% CI 1.1–2.9)")).toBeVisible();
+    await expect(table.getByText("95% CI", { exact: false })).toHaveCount(0);
     await expect(studies.getByRole("button", { name: `Put back ${NAMES.p3}` })).toBeVisible();
     await expect(studies.getByRole("button", { name: `Leave out ${NAMES.p1}` })).toBeVisible();
   });
