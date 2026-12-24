@@ -7,8 +7,8 @@ const none = () => {};
 const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   effect: "Keeps all three studies poolable; leaves none out.",
   lines: [
-    { part: Part.Measure, key: "", kind: Kind.Changed },
-    { part: Part.Filter, key: "region", kind: Kind.Added },
+    { change: { part: Part.Measure, key: "", kind: Kind.Changed }, where: "Measure", what: "Risk ratio", now: "now Odds ratio" },
+    { change: { part: Part.Filter, key: "region", kind: Kind.Added }, where: "Filter", what: "region is EU", now: "new" },
   ],
   status: "live",
   busy: false,
@@ -21,6 +21,7 @@ const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   onRestore: none,
   ...over,
 });
+const used = { used: 1, of: 2, filters: true, revision: 4, leftOut: ["region is EU"], andRun: false };
 const render = (over?: Partial<ProposalBlockProps>) => renderToStaticMarkup(<ProposalBlock {...props(over)} />);
 
 describe("a live proposal", () => {
@@ -29,14 +30,13 @@ describe("a live proposal", () => {
   it("titles its changes, ticks one line each, and states its effect", () => {
     expect(html).toContain('aria-label="Proposal · 2 changes"');
     expect(html.match(/type="checkbox" class="mc-choice-input" checked=""/g)).toHaveLength(2);
-    expect(html).toContain("Change the measure");
-    expect(html).toContain("Add filter region");
+    for (const text of ["Measure", "Risk ratio", "now Odds ratio", "Filter", "region is EU", "new"]) expect(html).toContain(text);
     expect(html).toContain("Keeps all three studies poolable; leaves none out.");
   });
 
-  it("offers Apply, a Preview toggle and Dismiss, and is reached by tab", () => {
+  it("offers Use in my filters, a Preview toggle and Dismiss, and is reached by tab", () => {
     expect(html).toContain('tabindex="0"');
-    expect(html).toMatch(/>Apply</);
+    expect(html).toMatch(/>Use 2 in my filters</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Preview</);
     expect(html).toMatch(/>Dismiss</);
   });
@@ -46,19 +46,32 @@ describe("a live proposal", () => {
   });
 
   it("applies nothing while the spec is saving", () => {
-    expect(render({ saving: true })).toMatch(/disabled="">Apply</);
+    expect(render({ saving: true })).toMatch(/disabled="">Use 2 in my filters</);
   });
 });
 
 describe("a proposal no longer live", () => {
   it("folds once applied to the count it wrote and Undo", () => {
-    const html = render({ status: "applied", applied: 1 });
+    const html = render({ status: "applied", applied: { ...used, andRun: true } });
     expect(html).toMatch(/Applied 1 change ·.*>Undo</);
     expect(html).not.toContain("checkbox");
   });
 
+  it("folds a write to the lines used of all, the revision and what was left out, with Undo", () => {
+    const html = render({ status: "applied", applied: used });
+    expect(html).toMatch(/Used 1 of 2 in your filters ·.*>Undo</);
+    expect(html).toContain("rev 4 · region is EU left out");
+  });
+
+  it("drops the filters where a line is not Your data's, and the revision where none was made, with no Undo", () => {
+    const html = render({ status: "applied", applied: { ...used, filters: false, revision: undefined, leftOut: [] }, onUndo: undefined });
+    expect(html).toContain("Used 1 of 2<");
+    expect(html).not.toContain("rev");
+    expect(html).not.toContain("Undo");
+  });
+
   it("says what an applied change leaves to do, and offers no Undo once a newer revision stands", () => {
-    const html = render({ status: "applied", applied: 1, note: "Confirm the studies below, then run it.", onUndo: undefined });
+    const html = render({ status: "applied", applied: used, note: "Confirm the studies below, then run it.", onUndo: undefined });
     expect(html).toContain("Confirm the studies below, then run it.");
     expect(html).not.toContain("Undo");
   });

@@ -7,8 +7,10 @@ import {
   type AnalysisFilter,
   type AnalysisStep,
 } from "@metacensus/library-api";
-import { applyPatch, draftFor, type SpecContent } from "../spec/model";
-import { changesModel, lineText, linesOf, picked, runsOnApply, statusOf, undoable, whole } from "./model";
+import { changesOf } from "../spec/changes";
+import { applyPatch, draftFor, type SpecContent, type SpecPatch } from "../spec/model";
+import type { RunData } from "../your-data/model";
+import { buttonText, changesModel, lineOf, linesOf, picked, runsOnApply, statusOf, undoable, whole, type Line } from "./model";
 
 const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
 const step = (id: string, method: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "method", value: method }], why: "" });
@@ -25,19 +27,74 @@ const patch = {
   plan: [step("s1", "random_effects")],
 };
 
+const data: RunData = {
+  parents: {},
+  fields: [
+    { name: "outcome", type: "term", entity: "finding", description: "", required: true, derived: false, vocabulary: "v.outcome" },
+    { name: "dose", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.dose" },
+  ],
+  countFields: [],
+  defaultCounts: undefined,
+  rows: [],
+  vocabularies: {
+    "v.outcome": [["g2", "Grade 2"], ["sev", "Severe"], ["life", "Life-threatening"]],
+    "v.dose": [["std", "Standard"], ["low", "Low"]],
+  },
+} as unknown as RunData;
+const names = { data, paper: (id: string) => `Paper ${id.toUpperCase()}` };
+const read = (before: SpecContent, change: SpecPatch) => {
+  const after = applyPatch(before, change);
+  return changesOf(before, after).map((c) => lineOf(c, before, after, names));
+};
+const withSelection = (selection: Partial<SpecContent["selection"]>): SpecContent => ({ ...base, selection: { ...base.selection!, ...selection } as SpecContent["selection"] });
+
 describe("a proposal's lines", () => {
-  it("are its changes from the spec, one per part and keyed part", () => {
-    expect(linesOf(base, patch).map(lineText)).toEqual([
-      "Change the measure",
-      "Add filter region",
-      "Remove filter setting",
-      "Change step s1",
+  it("name the element as the canvas does, and what it makes of it", () => {
+    const outcome = withSelection({ outcome: keeps("outcome", ["sev"]) });
+    expect(read(outcome, { selection: { outcome: keeps("outcome", ["sev", "life"]) } })).toEqual([
+      { where: "Outcome", what: "Add Life-threatening", now: "now Severe only" },
     ]);
+    expect(read(outcome, { selection: { outcome: keeps("outcome", ["life"]) } })).toEqual([
+      { where: "Outcome", what: "Add Life-threatening, remove Severe", now: "now Severe" },
+    ]);
+    expect(read(outcome, { selection: { outcome: keeps("outcome", []) } })).toEqual([{ where: "Outcome", what: "Remove Severe", now: "now Severe" }]);
+  });
+
+  it("read a part the spec holds unset as not set", () => {
+    const unset = withSelection({ measure: AnalysisMeasure_Kind.Unspecified });
+    expect(read(unset, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } })).toEqual([{ where: "Measure", what: "Risk ratio", now: "now not set" }]);
+    expect(read(base, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } })).toEqual([{ where: "Measure", what: "Risk ratio", now: "now Odds ratio" }]);
+  });
+
+  it("read an added filter by its field and values, a NotIn as not, and a removed one as removed", () => {
+    const notIn = { field: "dose", operator: AnalysisFilter_Operator.NotIn, values: ["low"], acts: [] };
+    expect(read(base, { selection: { filters: [...base.selection!.filters, keeps("dose", ["std"])] } })).toEqual([
+      { where: "Filter", what: "dose is Standard", now: "new" },
+    ]);
+    expect(read(base, { selection: { filters: [...base.selection!.filters, notIn] } })[0]!.what).toBe("dose is not Low");
+    expect(read(base, { selection: { filters: [] } })).toEqual([{ where: "Filter", what: "Remove setting is inpatient" }]);
+  });
+
+  it("name a study by its paper's name and a step by its call", () => {
+    const study = { paperId: "p1", rowId: "r1", why: "", acts: [], exposedRowId: "", comparatorRowId: "" };
+    expect(read(base, { comparability: { studies: [study], variants: [], overlaps: [], exclusions: [] } })).toEqual([{ where: "Study", what: "Paper P1", now: "new" }]);
+    expect(read(base, { plan: [...base.plan, step("s2", "fixed")] })).toEqual([{ where: "Step", what: "pool(method=fixed)", now: "new" }]);
+    expect(read(base, { plan: [step("s1", "random_effects")] })[0]).toEqual({ where: "Step", what: "pool(method=random_effects)", now: "now pool(method=fixed)" });
   });
 
   it("offer a run only where they change the model", () => {
     expect(changesModel(linesOf(base, patch))).toBe(true);
     expect(changesModel(linesOf(base, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } }))).toBe(false);
+  });
+});
+
+describe("the button", () => {
+  const line = (part: Part): Line => ({ change: { part, key: "", kind: Kind.Changed }, where: "", what: "" });
+
+  it("counts the ticked lines, and names the filters when each is one Your data holds", () => {
+    expect(buttonText([line(Part.Measure), line(Part.Outcome)], false)).toBe("Use 2 in my filters");
+    expect(buttonText([line(Part.Measure), line(Part.Step)], false)).toBe("Use 2");
+    expect(buttonText([line(Part.Step)], true)).toBe("Apply and run");
   });
 });
 

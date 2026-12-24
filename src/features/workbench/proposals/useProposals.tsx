@@ -12,8 +12,10 @@ import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "../spec
 import { specQuery, type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
-import { changesModel, linesOf, picked, runsOnApply, statusOf, undoable, whole, type Marks } from "./model";
-import { ProposalBlock } from "./ProposalBlock";
+import { changesModel, idOf, inYourData, leftOutText, lineOf, linesOf, picked, runsOnApply, statusOf, undoable, whole, type Line, type Marks } from "./model";
+import { ProposalBlock, type Applied } from "./ProposalBlock";
+import { useTopicPapers } from "@/features/papers";
+import { useRunData } from "../your-data/useRunData";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
 export const FLASH_MS = 1000;
@@ -29,7 +31,7 @@ type Proposal = Extract<AgentReply, { kind: "proposal" }>;
 
 type Acted =
   /** `revision` is the one the Apply wrote; its Undo stands only while that revision is the latest. */
-  | { status: "applied"; count: number; previous: SpecContent; revision: number | undefined; note?: string }
+  | { status: "applied"; applied: Applied; previous: SpecContent; revision: number | undefined; note?: string }
   | { status: "dismissed" };
 
 export type ProposalRun = { sandbox: Sandbox | undefined; onStarted: (analysis: Analysis) => void };
@@ -41,7 +43,7 @@ const writeFailure = (error: unknown) =>
  *  canvas marks for them. Each previews, applies and undoes through the spec
  *  hook; one that only changes steps over a confirmed revision applies, then
  *  confirms and runs, in one click. */
-export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRun): {
+export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle, run: ProposalRun): {
   /** Draws the proposal at `index` of the thread. */
   block: (reply: Proposal, index: number) => ReactNode;
   marks: Marks;
@@ -55,6 +57,8 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
   const [applied, setApplied] = useState<Proposed>();
   const base = spec.content;
   const { sandbox } = run;
+  const { data } = useRunData(topicId, base?.selection);
+  const { name: paper } = useTopicPapers(topicId);
 
   useEffect(() => {
     if (!applied) return;
@@ -125,14 +129,21 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
   const block = (reply: Proposal, index: number) => {
     const heldAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
     const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
+    const lines: Line[] = base
+      ? (() => {
+          const after = applyPatch(base, reply.patch);
+          return linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper }) }));
+        })()
+      : [];
+    const taken = (line: Line, ticked: readonly AnalysisSpec_Change[]) => ticked.some((change) => idOf(change) === idOf(line.change));
     const done = acted.get(index);
     const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
     return (
       <ProposalBlock
         effect={reply.effect}
-        lines={base ? linesOf(base, reply.patch) : []}
+        lines={lines}
         status={statusOf(index, newest, done?.status)}
-        applied={done?.status === "applied" ? done.count : undefined}
+        applied={done?.status === "applied" ? done.applied : undefined}
         note={done?.status === "applied" ? done.note : undefined}
         busy={busy === index}
         saving={spec.saving}
@@ -146,7 +157,14 @@ export function useProposals(chat: ChatThread, spec: SpecHandle, run: ProposalRu
             picked(base, reply.patch, ticked),
             (previous, revision, note) => ({
               status: "applied",
-              count: ticked.length,
+              applied: {
+                used: ticked.length,
+                of: lines.length,
+                filters: inYourData(lines.filter((line) => taken(line, ticked))),
+                revision,
+                leftOut: lines.filter((line) => !taken(line, ticked)).map(leftOutText),
+                andRun: runs(ticked),
+              },
               previous,
               revision,
               note: note ?? (changesModel(ticked) && heldAfter(ticked).length === 0 ? CONFIRM_THEN_RUN : undefined),

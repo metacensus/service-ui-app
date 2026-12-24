@@ -1,7 +1,20 @@
-import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part, type AnalysisSpec_Change } from "@metacensus/library-api";
+import {
+  AnalysisFilter_Operator,
+  AnalysisMeasure_Kind,
+  AnalysisSpec_Change_Kind as Kind,
+  AnalysisSpec_Part as Part,
+  type AnalysisFilter,
+  type AnalysisSpec_Change,
+} from "@metacensus/library-api";
 import type { Held } from "../run/model";
+import { callOf } from "../model-steps/steps";
+import { sandboxLabel } from "../entry/model";
 import { changesOf } from "../spec/changes";
+import { MEASURES } from "../spec/measure";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
+import { PART_NAMES, YOUR_DATA_PARTS } from "../spec/parts";
+import { countsText } from "../your-data/CountsPicker";
+import { VALUES, fieldOf, filterText, labelOf, type RunData } from "../your-data/model";
 import type { Proposed } from "../shell/section";
 
 /** What a section marks while no proposal is previewed: the parts the live
@@ -25,34 +38,117 @@ export const undoable = (written: number | undefined, latest: number | undefined
 /** A change's identity within a proposal, for its tick. */
 export const idOf = ({ part, key }: AnalysisSpec_Change) => `${part}:${key}`;
 
-const PARTS: Record<Part, string> = {
-  [Part.Unspecified]: "part",
-  [Part.Question]: "the question",
-  [Part.Run]: "the data set",
-  [Part.Outcome]: "the outcome",
-  [Part.Exposure]: "the exposure",
-  [Part.Comparator]: "the comparator",
-  [Part.Measure]: "the measure",
-  [Part.Derived]: "the values used",
-  [Part.Counts]: "the counts",
-  [Part.Filter]: "filter",
-  [Part.Variant]: "variant",
-  [Part.Study]: "study",
-  [Part.Overlap]: "overlap",
-  [Part.Exclusion]: "exclusion",
-  [Part.Step]: "step",
-  [Part.Sandbox]: "the sandbox",
+/** The labels of a filter field's values `ids`, as the filter chip prints them. */
+const filterValues = (data: RunData | undefined, field: string, ids: string[]) =>
+  ids.map((id) => labelOf(data, data && fieldOf(data, field), id)).join(", ");
+
+/** The words a line draws from the canvas: the run's vocabulary and the topic's paper names. */
+export type Names = { data: RunData | undefined; paper: (paperId: string) => string };
+
+/** One line of a proposal as the canvas reads it: the element, what the proposal makes of it, and what it is now. */
+export type Parts = { where: string; what: string; now?: string };
+
+/** A proposal's change and the line it is read as. */
+export type Line = Parts & { change: AnalysisSpec_Change };
+
+const CLAUSES = { [Part.Outcome]: "outcome", [Part.Exposure]: "exposure", [Part.Comparator]: "comparator" } as const;
+type Clause = keyof typeof CLAUSES;
+const isClause = (part: Part): part is Clause => part in CLAUSES;
+
+/** A part's text in `content`, as the canvas prints it; undefined where the content holds none. */
+const textOf = (part: Part, key: string, content: SpecContent, { data, paper }: Names): string | undefined => {
+  const { selection, comparability } = content;
+  switch (part) {
+    case Part.Question:
+      return content.question || undefined;
+    case Part.Run:
+      return selection ? "Another data set" : undefined;
+    case Part.Outcome:
+    case Part.Exposure:
+    case Part.Comparator: {
+      const filter = selection?.[CLAUSES[part]];
+      return filter && filterText(data, filter);
+    }
+    case Part.Measure:
+      return selection && selection.measure !== AnalysisMeasure_Kind.Unspecified ? MEASURES[selection.measure] : undefined;
+    case Part.Derived:
+      return selection ? VALUES[selection.includeDerived ? "derived" : "reported"] : undefined;
+    case Part.Counts:
+      return selection?.counts && countsText(selection.counts);
+    case Part.Filter: {
+      const filter = selection?.filters.find((f) => f.field === key);
+      return filter && `${filter.field} is ${filterText(data, filter)}`;
+    }
+    case Part.Variant: {
+      const variant = comparability?.variants.find((v) => v.name === key);
+      return variant && `${variant.name}: ${variant.raw.join(", ")}`;
+    }
+    case Part.Study:
+      return comparability?.studies.some((s) => s.paperId === key) ? paper(key) : undefined;
+    case Part.Overlap:
+      return comparability?.overlaps.some((o) => o.droppedPaperId === key) ? paper(key) : undefined;
+    case Part.Exclusion:
+      return comparability?.exclusions.some((e) => e.paperId === key) ? paper(key) : undefined;
+    case Part.Step: {
+      const step = content.plan.find((s) => s.step === key);
+      return step && callOf(step);
+    }
+    case Part.Sandbox:
+      return content.sandbox === undefined ? undefined : sandboxLabel(content.sandbox);
+    default:
+      return undefined;
+  }
 };
 
-const VERBS: Record<Kind, string> = {
-  [Kind.Unspecified]: "Change",
-  [Kind.Added]: "Add",
-  [Kind.Removed]: "Remove",
-  [Kind.Changed]: "Change",
+/** The parts the spec holds many of, each told from its siblings by its key. */
+const KEYED: ReadonlySet<Part> = new Set([Part.Filter, Part.Variant, Part.Study, Part.Overlap, Part.Exclusion, Part.Step]);
+
+const filterOf = (content: SpecContent, part: Part, key: string): AnalysisFilter | undefined =>
+  part === Part.Filter ? content.selection?.filters.find((f) => f.field === key) : isClause(part) ? content.selection?.[CLAUSES[part]] : undefined;
+
+/** A change to a filter's values alone, read as the values added and removed, and the values it holds today. */
+const valuesLine = (before: AnalysisFilter, after: AnalysisFilter, data: RunData | undefined): Pick<Parts, "what" | "now"> | undefined => {
+  if (before.field !== after.field || before.operator !== after.operator) return undefined;
+  const added = after.values.filter((id) => !before.values.includes(id));
+  const removed = before.values.filter((id) => !after.values.includes(id));
+  if (added.length + removed.length === 0) return undefined;
+  const label = (ids: string[]) => filterValues(data, after.field, ids);
+  const what = [added.length > 0 && `Add ${label(added)}`, removed.length > 0 && `${added.length > 0 ? "remove" : "Remove"} ${label(removed)}`]
+    .filter(Boolean)
+    .join(", ");
+  const only = removed.length === 0 && before.operator === AnalysisFilter_Operator.In;
+  return { what, now: `now ${filterText(data, before)}${only ? " only" : ""}` };
 };
 
-/** One line of a proposal: what it does to one part. */
-export const lineText = ({ part, key, kind }: AnalysisSpec_Change) => `${VERBS[kind]} ${PARTS[part]}${key ? ` ${key}` : ""}`;
+const rowOf = (content: SpecContent, paperId: string) => {
+  const study = content.comparability?.studies.find((s) => s.paperId === paperId);
+  return study && (study.rowId || [study.exposedRowId, study.comparatorRowId].filter(Boolean).join(" and "));
+};
+
+/** One line of a proposal: the element as the canvas names it, what the proposal makes of it, and what it is now. */
+export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecContent, after: SpecContent, names: Names): Parts {
+  const where = PART_NAMES[part];
+  const was = textOf(part, key, before, names);
+  const text = textOf(part, key, after, names);
+  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? key}` };
+  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? key, now: "new" };
+  if (part === Part.Run) return { where, what: "Another data set" };
+  if (part === Part.Study) return { where, what: `${text ?? key} · row ${rowOf(after, key) ?? ""}`, now: `now row ${rowOf(before, key) ?? ""}` };
+  const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];
+  const values = b && a && valuesLine(b, a, names.data);
+  if (values) return { where, ...values };
+  return { where, what: text ?? key, now: was === undefined ? "now not set" : was === text ? undefined : `now ${was}` };
+}
+
+/** A line as the fold names it when it was left out: a keyed part's text already says what it is. */
+export const leftOutText = ({ change, where, what }: Line) => (KEYED.has(change.part) ? what : `${where} ${what}`);
+
+/** Whether every line changes what Your data holds. */
+export const inYourData = (lines: readonly Line[]) => lines.every((line) => YOUR_DATA_PARTS.has(line.change.part));
+
+/** The button that applies `ticked`: the held path's words when it runs, else the count it uses. */
+export const buttonText = (ticked: readonly Line[], runs: boolean) =>
+  runs ? "Apply and run" : `Use ${ticked.length}${inYourData(ticked) ? " in my filters" : ""}`;
 
 /** What a proposal changes from `base`, one change per line. */
 export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, applyPatch(base, patch));
