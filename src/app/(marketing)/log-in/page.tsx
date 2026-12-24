@@ -14,13 +14,13 @@ import { routes } from "@/lib/routes";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { AuthShell, authLink } from "../AuthShell";
 
-/** What a failed log-in says: a passkey's own reason, the rate limit, or that no account holds the passkey. */
+/** What a failed log-in says: a passkey's own reason, the rate limit, or that the server refused the passkey. */
 export function logInError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
   const limited = rateLimitMessage(error, "sign in");
   if (limited) return limited;
   if (error instanceof ApiError && error.status === 401)
-    return "No MetaCensus account holds that passkey. Choose another, or get started.";
+    return "That passkey didn't sign you in. Try again, or get started if you're new to MetaCensus.";
   return "We couldn't sign you in. Try again.";
 }
 
