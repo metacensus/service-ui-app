@@ -57,7 +57,7 @@ async function serve(page: Page, origin: string, served: Served) {
   await respond("/topic/t1/paper", items(served.papers));
   await respond("/topic/t1/run", items(served.runs));
   await respond("/topic/t1/question", items([]));
-  // The latest run's results and review sets.
+  // The selected run's results and review sets.
   for (const read of ["result", "review-set"])
     await page.route(`${origin}${api}/topic/t1/run/*/${read}*`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(items([])) }));
 }

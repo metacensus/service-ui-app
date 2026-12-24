@@ -22,7 +22,7 @@ const busy: Pipeline = {
     { key: "topic", name: "In the topic", empty: "no papers", missing: [], segments: [segment("all", 4, "in the topic", "progress", "/papers")] },
     { key: "screen", name: "Title and abstract", empty: "no papers", missing: [], segments: [segment("for", 1, "for", "positive", "/papers"), segment("open", 2, "no majority yet", "neutral", "/papers")] },
     { key: "eligible", name: "Full text", empty: "no papers", missing: [], segments: [] },
-    { key: "run", name: "Read by the latest run", note: "run 7", empty: "no papers read", missing: [], segments: [segment("failed", 1, "failed", "problem", "/results")] },
+    { key: "run", name: "Read by the run", note: "run 7", empty: "no papers read", missing: [], segments: [segment("failed", 1, "failed", "problem", "/results")] },
   ],
   newest: [{ paperId: "p9", isNew: true }, { paperId: "p8", isNew: false }],
 };
@@ -43,7 +43,7 @@ describe("PipelineCard", () => {
 
   it("draws each row's segments as links naming their count and unit, and the newest papers by name", () => {
     const html = render(done(busy));
-    for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the latest run", "run 7"]) expect(html).toContain(name);
+    for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the run", "run 7"]) expect(html).toContain(name);
     expect(html).toMatch(/<a href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
     expect(html).toMatch(/<a href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
     expect(html).toContain("1 paper for · 2 papers no majority yet");

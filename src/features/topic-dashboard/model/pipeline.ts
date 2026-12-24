@@ -146,7 +146,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     },
     screen,
     eligible,
-    { key: "run", name: "Read by the latest run", note: selected?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the latest run") },
+    { key: "run", name: "Read by the run", note: selected?.name, empty: "no papers read", missing: lacking("runs"), segments: outcomes("Read by the run") },
   ];
 
   const newest = [...records.papers]

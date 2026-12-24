@@ -36,7 +36,7 @@ export type OpenRecords = {
   papers: readonly PaperRow[];
   /** The screening props, each naming its paper. */
   screening: readonly PropSigned[];
-  /** The latest run's review progress; null with no run, or while it is unread. */
+  /** The selected run's review progress; null with no run, or while it is unread. */
   review: ReviewProgress | null;
 };
 
