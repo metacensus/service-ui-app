@@ -1,73 +1,10 @@
-import "@/features/pdf-reader";
-import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Notice, SourceRef } from "@metacensus/library-ui";
-import { ReadingLayout } from "@metacensus/library-ui/pdf";
-import type { Question } from "@metacensus/library-api";
-import { useState } from "react";
-import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, runLabel, usePaperPdf } from "@/features/extraction";
-import { useFindings, type FoundPaper } from "../hooks/useFindings";
+import { EmptyState, ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
+import { runLabel } from "@/features/extraction";
+import { useFindings } from "../hooks/useFindings";
 import { useWithheld } from "../hooks/useWithheld";
-import { withheldReason } from "../model/evidenceQuestion";
-import { UNREAD } from "../model/findings";
 import { isRefusal, refusal } from "../model/refusal";
 import Effects from "./Effects";
-
-function PaperRows({ paper }: { paper: FoundPaper }) {
-  const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper) });
-  return (
-    <ReadingLayout evidence={evidence}>
-      {(paper.result?.rows ?? []).map((row) => (
-        <div key={row.key} className={row.parentKey ? "ml-6" : undefined}>
-          <Card level={5} title={row.entity}>
-            <DescriptionList
-              items={row.cells.map((cell) => ({
-                label: cell.field,
-                value: (
-                  <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
-                    {cellText(cell)}
-                  </SourceRef>
-                ),
-              }))}
-            />
-          </Card>
-        </div>
-      ))}
-    </ReadingLayout>
-  );
-}
-
-function PaperFindings({ topicId, paper, withheld }: { topicId: string; paper: FoundPaper; withheld?: Question[] }) {
-  const [open, setOpen] = useState(false);
-  const rows = paper.result?.rows.length ?? 0;
-  const heading = `found-${paper.paperId}`;
-  const body = `${heading}-rows`;
-  return (
-    <section aria-labelledby={heading} className="flex flex-col gap-3">
-      <h4 id={heading} className="font-semibold">
-        <PaperLink topicId={topicId} paperId={paper.paperId} />
-      </h4>
-      {withheld ? (
-        <p className="text-sm text-muted-foreground">{withheldReason(withheld)}</p>
-      ) : paper.unread ? (
-        <p className="text-sm text-muted-foreground">{UNREAD[paper.unread]}</p>
-      ) : rows === 0 ? (
-        <p className="text-sm text-muted-foreground">The run holds no rows for this paper.</p>
-      ) : (
-        <>
-          <div>
-            <Button variant="secondary" aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
-              {open ? "Hide its findings" : "Show its findings"}
-            </Button>
-          </div>
-          <div id={body} className="flex flex-col gap-3">
-            {/* Mounted once opened, so no file list is read before. */}
-            {open && <PaperRows paper={paper} />}
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
+import PaperByPaper from "./PaperByPaper";
 
 export default function Findings({ topicId }: { topicId: string }) {
   const { data, error, isPending, refetch } = useFindings(topicId);
@@ -105,9 +42,7 @@ export default function Findings({ topicId }: { topicId: string }) {
         <h3 id="found-papers" className="font-bold">
           Paper by paper
         </h3>
-        {data.papers.map((paper) => (
-          <PaperFindings key={paper.paperId} topicId={topicId} paper={paper} withheld={withheld.get(paper.paperId)} />
-        ))}
+        <PaperByPaper topicId={topicId} run={data.run} papers={data.papers} withheld={withheld} />
       </section>
     </div>
   );
