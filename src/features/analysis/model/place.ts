@@ -43,10 +43,11 @@ const text = (value: unknown): string | undefined =>
 /** The route's `validateSearch`: text for every key, the run among them, and a whole `page`. */
 export function analysisSearch(raw: Record<string, unknown>): AnalysisSearch {
   const search: AnalysisSearch = {};
-  for (const key of [...PLACE_KEYS, ...EFFECT_KEYS, RUN_KEY]) {
+  const keys: readonly (TextKey | "page")[] = [...PLACE_KEYS, ...EFFECT_KEYS, RUN_KEY];
+  for (const key of keys) {
     if (key === "page") continue;
     const value = text(raw[key]);
-    if (value !== undefined && value !== "") search[key as TextKey] = value;
+    if (value !== undefined && value !== "") search[key] = value;
   }
   const page = Number(text(raw.page));
   if (Number.isInteger(page) && page >= 1) search.page = page;

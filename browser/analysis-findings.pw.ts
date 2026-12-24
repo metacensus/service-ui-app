@@ -244,6 +244,21 @@ test("the run the address names is the one the page reads", async ({ page }) => 
   await expect(page.getByText(/^From run earlier-run, Dec \d+, 2026/)).toBeVisible();
 });
 
+test("the stage bar carries the named run to Extraction and back, and no other run's review sets are read", async ({ page }) => {
+  await serveRuns(page);
+  const read: string[] = [];
+  page.on("request", (request) => {
+    const id = /\/run\/(r\d)\/review-set/.exec(request.url())?.[1];
+    if (id) read.push(id);
+  });
+  await page.goto("/topics/t1/topic-analysis?run=r2");
+  const stages = page.getByRole("navigation", { name: "Topic stages" });
+  await expect(stages.getByRole("link", { name: "Extraction" })).toHaveAttribute("href", /\?run=r2$/);
+  await expect(stages.getByRole("link", { name: "Analysis" })).toHaveAttribute("href", /\?run=r2$/);
+  await expect(page.getByText(/^From run earlier-run, Dec \d+, 2026/)).toBeVisible();
+  expect(new Set(read)).toEqual(new Set(["r2"]));
+});
+
 test("a topic with no finished run shows its empty state", async ({ page }) => {
   await page.goto("/topics/t1/topic-analysis");
   await expect(page.getByText("Results across the papers appear here once a run over them finishes.")).toBeVisible();

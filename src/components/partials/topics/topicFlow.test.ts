@@ -90,6 +90,14 @@ describe("the Analysis link", () => {
     expect(topicFlowStages("t1", readAnalysisList("t1"))[2].search).toEqual({ view: "status", page: 2 });
   });
 
+  it("carries the named run to Extraction and Analysis, over the kept list's run", () => {
+    const stages = topicFlowStages("t1", { view: "status", run: "r1" }, "r2");
+    expect(stages[1].search).toEqual({ run: "r2" });
+    expect(stages[2].search).toEqual({ view: "status", run: "r2" });
+    expect(stages[3].search).toBeUndefined();
+    expect(topicFlowStages("t1", {})[1].search).toBeUndefined();
+  });
+
   it("opens the bare address for another topic or a bare list", () => {
     vi.stubGlobal("window", { sessionStorage: memoryStorage() });
     writeAnalysisList("t1", { view: "status" });
