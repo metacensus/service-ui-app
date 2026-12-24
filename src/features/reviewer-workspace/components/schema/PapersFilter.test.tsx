@@ -2,7 +2,7 @@ import { renderToString } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import { FOLDS_PAST, PapersFilter, shownOf } from "./PapersFilter";
+import { PapersFilter, shownOf } from "./PapersFilter";
 
 const ids = (count: number) => Array.from({ length: count }, (_, i) => `p${i + 1}`);
 const render = (paperIds: string[], shown: string[]) =>
@@ -29,17 +29,12 @@ describe("shownOf", () => {
 });
 
 describe("PapersFilter", () => {
-  it("heads a few papers with the count and unit, one checkbox each, ticked where shown", () => {
-    const html = render(ids(3), ["p1", "p3"]);
-    expect(html).toContain("Papers · 2 of 3 shown");
-    expect(html.match(/type="checkbox"/g)).toHaveLength(3);
-    expect(html.match(/checked=""/g)).toHaveLength(2);
-  });
-
-  it("folds past the limit into a popover opened from the heading", () => {
-    const html = render(ids(FOLDS_PAST + 1), ids(FOLDS_PAST + 1));
-    expect(html).toContain(`Papers · ${FOLDS_PAST + 1} of ${FOLDS_PAST + 1} shown`);
-    expect(html).not.toContain('type="checkbox"');
+  it("heads any number of papers with the count and unit, the checkboxes held in a popover", () => {
+    for (const count of [3, 40]) {
+      const html = render(ids(count), ids(count));
+      expect(html).toContain(`Papers · ${count} of ${count} shown`);
+      expect(html).not.toContain('type="checkbox"');
+    }
   });
 
   it("draws nothing for a frame with no papers", () => {
