@@ -11,9 +11,8 @@ import {
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { runEntities } from "@/features/extraction";
-import { agreement, effects, latestFinished, numberOf, numericFields, settled } from "./findings";
+import { agreement, effects, numberOf, numericFields, settled } from "./findings";
 
-const run = (id: string, recorded: string) => ({ id, recorded }) as Run;
 const set = (paperId: string, reviewItems: ReviewItem[] = []) => ({ paperId, reviewItems }) as ReviewSet;
 const number = (n: string): Value => ({ kind: Value_Kind.Number, number: n }) as Value;
 const range = (lower: string, upper: string): Value =>
@@ -22,27 +21,6 @@ const item = (key: string, kind: string, ...covers: [string, string][]) =>
   ({ key, kind, covers: covers.map(([rowKey, field]) => ({ rowKey, field })) }) as ReviewItem;
 const judged = (itemKey: string, act: Provenance_Act, recorded: string, corrected: Value[] = []) =>
   ({ itemKey, recorded, acts: [{ act }], corrected }) as Judgment;
-
-describe("latestFinished", () => {
-  it("is the latest recorded run that holds its run-wide review set, read newest first", async () => {
-    const read: string[] = [];
-    const sets: Record<string, ReviewSet[]> = {
-      old: [set("p1"), set("")],
-      mid: [set("p1"), set("")],
-      new: [set("p1")],
-    };
-    const found = await latestFinished([run("old", "2026-01-01T00:00:00Z"), run("new", "2026-03-01T00:00:00Z"), run("mid", "2026-02-01T00:00:00Z")], async (id) => {
-      read.push(id);
-      return sets[id]!;
-    });
-    expect(found?.run.id).toBe("mid");
-    expect(read).toEqual(["new", "mid"]);
-  });
-
-  it("is null when no run is finished", async () => {
-    expect(await latestFinished([run("r", "2026-01-01T00:00:00Z")], async () => [set("p1")])).toBeNull();
-  });
-});
 
 describe("settled", () => {
   const values = [number("1.5")];

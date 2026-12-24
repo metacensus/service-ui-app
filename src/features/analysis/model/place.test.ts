@@ -59,6 +59,12 @@ describe("the place in the address", () => {
     const next = patchedSearch(patchedSearch(prev, { q: "a" }), { page: 0 });
     expect(next).toEqual({ q: "a", entity: "e1", sort: "papers:desc" });
   });
+
+  it("keeps the run the address names through the route and through a patch", () => {
+    const search = analysisSearch({ run: "r2", q: "x" });
+    expect(search.run).toBe("r2");
+    expect(patchedSearch(search, { q: "" })).toEqual({ run: "r2" });
+  });
 });
 
 describe("the walk's criterion in the address", () => {

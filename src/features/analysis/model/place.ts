@@ -15,10 +15,12 @@ export type AnalysisPlace = Omit<QuestionTableState, "pageSize"> & {
 export const INITIAL_PLACE: AnalysisPlace = { view: "category", q: "", category: [], state: [], page: 0, open: [], at: "", found: [] };
 
 const PLACE_KEYS = ["view", "q", "state", "category", "sort", "page", "open", "at", "found"] as const;
+/** The run the address names, which every page of the topic reads; a patch to the place leaves it as it is. */
+const RUN_KEY = "run";
 /** Effects' keys, which Effects reads and writes itself. */
 const EFFECT_KEYS = ["entity", "estimate", "lower", "upper", "scale"] as const;
 
-type TextKey = Exclude<(typeof PLACE_KEYS)[number], "page"> | (typeof EFFECT_KEYS)[number];
+type TextKey = Exclude<(typeof PLACE_KEYS)[number], "page"> | (typeof EFFECT_KEYS)[number] | typeof RUN_KEY;
 /** The address as the router holds it: text, and a 1-based `page`. */
 export type AnalysisSearch = Partial<Record<TextKey, string>> & { page?: number };
 
@@ -38,13 +40,13 @@ export const decodeList = (value: string): string[] => {
 const text = (value: unknown): string | undefined =>
   typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : undefined;
 
-/** The route's `validateSearch`: text for every key, and a whole `page`. */
+/** The route's `validateSearch`: text for every key, the run among them, and a whole `page`. */
 export function analysisSearch(raw: Record<string, unknown>): AnalysisSearch {
   const search: AnalysisSearch = {};
-  for (const key of [...PLACE_KEYS, ...EFFECT_KEYS]) {
+  for (const key of [...PLACE_KEYS, ...EFFECT_KEYS, RUN_KEY]) {
     if (key === "page") continue;
     const value = text(raw[key]);
-    if (value !== undefined && value !== "") search[key] = value;
+    if (value !== undefined && value !== "") search[key as TextKey] = value;
   }
   const page = Number(text(raw.page));
   if (Number.isInteger(page) && page >= 1) search.page = page;
