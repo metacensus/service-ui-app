@@ -99,7 +99,7 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
 
   it("shares one scale, the topic's paper count, across four rows", () => {
     expect(result.total).toBe(topic.total);
-    expect(result.rows.map((r) => r.name)).toEqual(["In the topic", "Title and abstract", "Full text", "Read by the latest run"]);
+    expect(result.rows.map((r) => r.name)).toEqual(["In the topic", "Title and abstract", "Full text", "Read by the run"]);
     expect(counts(row("topic"))).toEqual({ all: topic.total });
   });
 
