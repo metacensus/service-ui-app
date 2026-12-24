@@ -21,6 +21,18 @@ describe("runEntities", () => {
     ]);
   });
 
+  it("places a re-seen entity at its latest frame, with that frame's parent and key, keeping a field the frame drops", () => {
+    const at = (sha256: string, ...entities: { name: string; parent: string; key: string[]; fields: { name: string; type: string }[] }[]) => ({ version: sha256, sha256, entities });
+    const found = { frames: [
+      at("a", { name: "arm", parent: "", key: ["id"], fields: [field("old")] }, { name: "site", parent: "", key: [], fields: [field("city")] }),
+      at("b", { name: "arm", parent: "site", key: ["label"], fields: [field("new")] }),
+    ] } as unknown as Run;
+    const entities = runEntities(found);
+    expect(entities.map((e) => e.name)).toEqual(["site", "arm"]);
+    expect(entities[1]).toMatchObject({ parent: "site", key: ["label"] });
+    expect(entities[1]!.fields.map((f) => f.name)).toEqual(["old", "new"]);
+  });
+
   it("reads a frame once by its digest", () => {
     expect(runEntities(run(frame("a", ["arm", field("n")]), frame("a", ["arm", field("n")]))).flatMap((e) => e.fields)).toHaveLength(1);
   });
