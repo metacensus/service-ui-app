@@ -6,8 +6,10 @@ import { cn } from "@/lib/utils";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
+  readAnalysisList,
   stageState,
   topicFlowStages,
+  type StageSearch,
   type TopicFlowState,
 } from "./topicFlow";
 
@@ -25,11 +27,13 @@ export const STATE_CLASSES: Record<TopicFlowState, string> = {
 type TopicFlowNavViewProps = {
   topicId: string;
   pathname: string;
+  /** The Analysis list's query to reopen. */
+  analysis?: StageSearch;
 };
 
 /** Pure view, so it renders in tests without a router. */
-export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) => {
-  const stages = topicFlowStages(topicId);
+export const TopicFlowNavView = ({ topicId, pathname, analysis }: TopicFlowNavViewProps) => {
+  const stages = topicFlowStages(topicId, analysis);
   const active = activeStageIndex(stages, pathname);
   const dashboardHref = `/topics/${topicId}/topic-dashboard`;
   const onDashboard = pathname === dashboardHref;
@@ -77,6 +81,7 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
             <li key={stage.href} className="flex flex-1 last:pr-px">
               <Link
                 href={stage.href}
+                search={stage.search}
                 aria-current={state === "current" ? "page" : undefined}
                 data-state={state}
                 className={cn(
@@ -97,7 +102,7 @@ export const TopicFlowNavView = ({ topicId, pathname }: TopicFlowNavViewProps) =
 
 const TopicFlowNav = ({ topicId }: { topicId: string }) => {
   const pathname = usePathname();
-  return <TopicFlowNavView topicId={topicId} pathname={pathname} />;
+  return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} />;
 };
 
 export default TopicFlowNav;

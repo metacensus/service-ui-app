@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { activeStageIndex, stageState, topicFlowStages } from "./topicFlow";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  activeStageIndex,
+  readAnalysisList,
+  stageState,
+  topicFlowStages,
+  writeAnalysisList,
+} from "./topicFlow";
 
 const stages = topicFlowStages("t1");
 
@@ -62,5 +68,50 @@ describe("topic flow", () => {
   it("matches a paper detail page to Papers but not a prefix lookalike", () => {
     expect(activeStageIndex(stages, "/topics/t1/topic-papers/p9")).toBe(0);
     expect(activeStageIndex(stages, "/topics/t1/topic-papers-old")).toBe(-1);
+  });
+});
+
+const memoryStorage = () => {
+  const items = new Map<string, string>();
+  return {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+    removeItem: (k: string) => void items.delete(k),
+  };
+};
+
+describe("the Analysis link", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reopens the list address kept for its topic", () => {
+    vi.stubGlobal("window", { sessionStorage: memoryStorage() });
+    writeAnalysisList("t1", { view: "status", page: 2 });
+    expect(readAnalysisList("t1")).toEqual({ view: "status", page: 2 });
+    expect(topicFlowStages("t1", readAnalysisList("t1"))[2].search).toEqual({ view: "status", page: 2 });
+  });
+
+  it("opens the bare address for another topic or a bare list", () => {
+    vi.stubGlobal("window", { sessionStorage: memoryStorage() });
+    writeAnalysisList("t1", { view: "status" });
+    expect(readAnalysisList("t2")).toEqual({});
+    writeAnalysisList("t1", {});
+    expect(readAnalysisList("t1")).toEqual({});
+    expect(topicFlowStages("t1", {})[2].search).toBeUndefined();
+  });
+
+  it("opens the bare address when storage throws or holds junk", () => {
+    const broken = () => {
+      throw new Error("denied");
+    };
+    vi.stubGlobal("window", { sessionStorage: { getItem: broken, setItem: broken, removeItem: broken } });
+    expect(readAnalysisList("t1")).toEqual({});
+    expect(() => writeAnalysisList("t1", { view: "status" })).not.toThrow();
+    vi.stubGlobal("window", { sessionStorage: { ...memoryStorage(), getItem: () => "[1" } });
+    expect(readAnalysisList("t1")).toEqual({});
+  });
+
+  it("stays the current stage on a question page whatever its query", () => {
+    const stages = topicFlowStages("t1", { view: "status" });
+    expect(activeStageIndex(stages, "/topics/t1/topic-analysis/questions/q1")).toBe(2);
   });
 });
