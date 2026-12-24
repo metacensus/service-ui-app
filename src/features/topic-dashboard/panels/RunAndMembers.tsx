@@ -86,20 +86,21 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
   );
 };
 
-/** The topic's latest run, how far its review has come, and the way to the Workbench. */
+/** The topic's selected run, how far its review has come, and the way to the Workbench. */
 const LatestRun = ({ topicId }: { topicId: string }) => {
   const workbench = useRouterLink()(pagesOf(topicId).workbench);
   const extraction = useExtraction(topicId);
-  const { run, read } = extraction;
+  const { run, read, noneSealed } = extraction;
   const body = () => {
     if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the latest run.</ErrorState>;
     if (run === undefined) return <LoadingState label="Loading the latest run" />;
+    if (!run && noneSealed) return <EmptyState>No sealed run yet.</EmptyState>;
     if (!run) return <EmptyState>No run yet. A run appears here once the topic&apos;s papers are extracted.</EmptyState>;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
   };
   return (
     <Card
-      title="Latest run"
+      title="Run"
       level={2}
       actions={
         <Button variant="secondary" href={workbench.href} {...workbench.linkProps}>

@@ -1,5 +1,6 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, useSelectedRun } from "@/features/extraction";
-import { useQueries } from "@tanstack/react-query";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery, useSelectedRun } from "@/features/extraction";
+import { latestSealed } from "@metacensus/library-ui";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
 
@@ -13,6 +14,7 @@ export type Part<T> = Read & { data: T | undefined };
 export const useExtraction = (topicId: string) => {
   const runs = useSelectedRun(topicId);
   const run = runs.data;
+  const all = useQuery(runsQuery(topicId)).data;
   const runId = run?.id ?? "";
   const enabled = runId !== "";
   const [results, reviewSets, judgments] = useQueries({
@@ -35,6 +37,8 @@ export const useExtraction = (topicId: string) => {
   return {
     /** The selected run: undefined until read, null for a topic with none. */
     run,
+    /** True when the topic has runs and none is sealed. */
+    noneSealed: all !== undefined && all.length > 0 && latestSealed(all) === null,
     /** The read of the runs, which every part waits on. */
     read: runs,
     rows: part([results], results.data && resultRows(results.data)),

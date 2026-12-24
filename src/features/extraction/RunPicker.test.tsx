@@ -1,15 +1,16 @@
 import type { Run } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunPicker } from "./ResultsIndex";
 import { runsQuery } from "./runQueries";
 import runJson from "./testdata/Run.json";
 
+const search = vi.hoisted(() => ({ value: "" }));
 vi.mock("@/lib/next-navigation-compat", () => ({
   usePathname: () => "/topics/t1/topic-review/results",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(search.value),
 }));
 
 const sealed = runJson as Run;
@@ -26,6 +27,10 @@ const render = (runs: Run[]) => {
 };
 
 describe("RunPicker", () => {
+  beforeEach(() => {
+    search.value = "";
+  });
+
   it("lists every run and selects the newest sealed one", () => {
     const html = render([sealed, writing]);
     expect(html).toContain(sealed.name);
@@ -38,5 +43,14 @@ describe("RunPicker", () => {
     expect(html).toContain("still-writing");
     expect(html).toContain("earlier-writing");
     expect(html).toContain("No sealed run");
+    expect(html).not.toContain("Unknown run");
+  });
+
+  it("says the run is unknown when the URL names none the topic has, while a sealed run exists", () => {
+    search.value = "run=gone";
+    const html = render([sealed, writing]);
+    expect(html).toContain("Unknown run");
+    expect(html).not.toContain("No sealed run");
+    expect(html).toContain(writing.name);
   });
 });

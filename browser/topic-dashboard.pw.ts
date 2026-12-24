@@ -61,7 +61,7 @@ const cards = [
   "Protocol",
   "Papers",
   "Consensus statements",
-  "Latest run",
+  "Run",
   "Members",
 ];
 
@@ -187,7 +187,7 @@ test("the latest run and the members read from the records, each linking to its 
   );
   await page.goto("/topics/t1/topic-dashboard");
 
-  const latest = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Latest run", level: 2 }) });
+  const latest = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Run", level: 2 }) });
   // The newer run is still being written, so the dashboard reads the newest sealed one.
   await expect(latest.getByRole("link", { name: "pass-3-writing" })).toHaveCount(0);
   await expect(latest.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review/schema");

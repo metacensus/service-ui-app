@@ -28,7 +28,7 @@ const PANELS = [
   { panel: "statements", opens: ">Consensus statements<" },
   { panel: "evidence", opens: ">Evidence questions<" },
   { panel: "activity", opens: ">Activity<" },
-  { panel: "run", opens: ">Latest run<" },
+  { panel: "run", opens: ">Run<" },
   { panel: "members", opens: ">Members<" },
 ] as const;
 type Panel = (typeof PANELS)[number]["panel"];

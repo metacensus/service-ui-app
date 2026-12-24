@@ -132,6 +132,13 @@ describe.each([
 describe("the run and members panel's states", () => {
   const runs = [run("r1", "pass-1", "2026-01-01T00:00:00Z")];
 
+  it("says no sealed run yet when the topic has runs and none is sealed", () => {
+    reads.extraction = extraction({ run: null, noneSealed: true });
+    const html = render({});
+    expect(html).toContain("No sealed run yet.");
+    expect(html).not.toContain("No run yet.");
+  });
+
   it("says no review item is selected rather than drawing an empty meter", () => {
     reads.extraction = extraction({ review: part({ ...progress, overall: { judged: 0, total: 0 } }) });
     const html = render({ runs });

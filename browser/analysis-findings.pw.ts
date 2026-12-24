@@ -89,7 +89,7 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
 
 async function serveRuns(page: Page) {
   const runs = [
-    { id: "r1", recorded: "2026-12-02T09:30:00Z", name: "newest-run", seal: {}, papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame] },
+    { id: "r1", recorded: "2026-12-02T09:30:00Z", name: "newest-run", papers: [{ paperId: "p1", publicationFileId: "f1" }, { paperId: "p2" }], frames: [frame], seal: {} },
     { id: "r2", recorded: "2026-12-01T09:30:00Z", name: "earlier-run", papers: [], frames: [frame], seal: {} },
   ];
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: runs })));

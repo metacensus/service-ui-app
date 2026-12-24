@@ -28,7 +28,8 @@ const resultsPaperPath = (topicId: string, paperId: string, runId?: string, sort
 /** Chooses the run this page reads, by its name and the day it was recorded. */
 export function RunPicker({ topicId }: { topicId: string }) {
   const runs = useQuery(runsQuery(topicId)).data ?? [];
-  const selected = selectRun(runs, useRunParam());
+  const runId = useRunParam();
+  const selected = selectRun(runs, runId);
   const sort = useSortParam();
   const pathname = usePathname();
   const router = useRouter();
@@ -44,7 +45,11 @@ export function RunPicker({ topicId }: { topicId: string }) {
     <Field>
       <Label htmlFor="extraction-run">Run</Label>
       <Select id="extraction-run" value={selected?.id ?? ""} onChange={(event) => router.push(pathname + runSearch(event.target.value, sort))}>
-        {!selected && <option value="" disabled>No sealed run</option>}
+        {!selected && (
+          <option value="" disabled>
+            {runId ? "Unknown run" : "No sealed run"}
+          </option>
+        )}
         {options(named)}
         {earlier.length > 0 && <optgroup label="Earlier loads">{options(earlier)}</optgroup>}
       </Select>

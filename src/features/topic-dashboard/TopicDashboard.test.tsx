@@ -105,7 +105,7 @@ describe("TopicDashboard", () => {
   });
 
   it("shows every card", () => {
-    for (const title of ["Protocol", "Papers", "Consensus statements", "Latest run", "Members"])
+    for (const title of ["Protocol", "Papers", "Consensus statements", "Run", "Members"])
       expect(html).toContain(title);
     expect(html).toContain("Sophia Taylor");
   });
