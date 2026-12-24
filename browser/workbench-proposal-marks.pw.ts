@@ -62,8 +62,8 @@ test("previewed, the changed step and study row show what they were beneath the 
 
 test("after Apply, the written step and study row flash in the member's colour", async ({ page }) => {
   const { block, steps, studies, row } = await open(page);
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(block).toContainText("Applied 2 changes");
+  await block.getByRole("button", { name: /^Use 2/ }).click();
+  await expect(block).toContainText("Used 2 of 2");
   await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "wb-applied");
   await expect(row).toHaveCSS("animation-name", "wb-applied");
   await expect(row.locator("[data-applied]")).toHaveCSS("animation-name", "none");
@@ -77,7 +77,7 @@ test.describe("under reduced motion", () => {
 
   test("the written step and study row hold still after Apply", async ({ page }) => {
     const { block, steps, row } = await open(page);
-    await block.getByRole("button", { name: "Apply", exact: true }).click();
+    await block.getByRole("button", { name: /^Use 2/ }).click();
     await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "none");
     await expect(row).toHaveCSS("animation-name", "none");
   });

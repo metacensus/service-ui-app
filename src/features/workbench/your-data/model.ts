@@ -1,6 +1,7 @@
 import { counted } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
+  AnalysisSpec_Part,
   Value_Kind,
   type AnalysisFilter,
   type AnalysisComparability,
@@ -59,7 +60,7 @@ export type RunData = {
   retired: Record<string, Record<string, string>>;
 };
 
-export type FieldValue = { id: string; label: string; rows: number; studies: number };
+export type FieldValue = { id: string; label: string; rows: number; papers: number };
 
 /** The rows that hold an id the field's vocabulary does not list, and those ids: retired from it, or never in it. */
 export type Unlisted = { rows: number; retired: string[]; never: string[] };
@@ -72,7 +73,7 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number };
+export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number; papers: string[] };
 
 /** What the reads give a run's data: its vocabularies and results. */
 export type RunReads = {
@@ -170,7 +171,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
-/** A field's fill, its vocabulary's entries with the rows and studies that hold
+/** A field's fill, its vocabulary's entries with the rows and papers that hold
  *  each, and the rows holding any other id, counted from the run's results. */
 export function statsOf(data: RunData, field: Field, includeDerived = true): FieldStats {
   const rows = data.rows.filter((row) => row.entity === field.entity);
@@ -197,7 +198,7 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
     id,
     label,
     rows: held.get(id)?.rows ?? 0,
-    studies: held.get(id)?.papers.size ?? 0,
+    papers: held.get(id)?.papers.size ?? 0,
   });
   return {
     fill: rows.length > 0 ? filled / rows.length : undefined,
@@ -363,11 +364,13 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
 /** The rows and studies a reading keeps. */
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
   const { rows, kept } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
+  const papers = [...new Set(kept.map((row) => row.paperId))];
   return {
     rows: kept.length,
     ofRows: rows.length,
-    studies: new Set(kept.map((row) => row.paperId)).size,
+    studies: papers.length,
     ofStudies: new Set(rows.map((row) => row.paperId)).size,
+    papers,
   };
 }
 
@@ -421,7 +424,7 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
     (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.studies === 0 && counted.ofStudies > 0);
   const reason = computedReason(computed);
   const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
-  return { rowsKept: counted.rows, computed, every, refused };
+  return { rowsKept: counted.rows, papersKept: counted.papers, computed, every, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */
@@ -556,10 +559,10 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
 export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>
   `Keeps ${rows} of ${ofRows} rows · ${studies} of ${ofStudies} studies`;
 
-/** The share as "98% filled". */
-export const filledText = (fill: number) => `${Math.round(fill * 100)}% filled`;
+/** The share as "98% of rows". */
+export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`;
 
-/** A field the picker greys: filled in under a fifth of its rows. */
+/** Filled in under a fifth of its rows. */
 export const isSparse = (fill: number | undefined) => fill !== undefined && fill < 0.2;
 
 /** The field's values in a filter, as words: "is not" for a `NotIn`. */
@@ -570,10 +573,7 @@ export const filterText = (data: RunData | undefined, filter: AnalysisFilter | u
   return filter.operator === AnalysisFilter_Operator.NotIn ? `not ${labels}` : labels;
 };
 
-export const toggled = (values: string[], id: string): string[] =>
-  values.includes(id) ? values.filter((value) => value !== id) : [...values, id];
-
-/** The fields the picker offers, in groups: the required ones first, then each
+/** The fields the panel offers, in groups: the required ones first, then each
  *  entity's. A filter's values are vocabulary entry ids, so only fields with a
  *  vocabulary are offered, and none a clause or filter already uses. */
 export function groupsOf(fields: Field[], taken: ReadonlySet<string>): { title: string; fields: Field[] }[] {
@@ -588,3 +588,94 @@ export function groupsOf(fields: Field[], taken: ReadonlySet<string>): { title: 
     })),
   ].filter((group) => group.fields.length > 0);
 }
+
+export type Clause = "outcome" | "exposure" | "comparator";
+
+export const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
+  ["outcome", "Outcome", AnalysisSpec_Part.Outcome],
+  ["exposure", "Exposure", AnalysisSpec_Part.Exposure],
+  ["comparator", "Comparator", AnalysisSpec_Part.Comparator],
+];
+
+/** The exposure's pair is the comparator, and the comparator's the exposure. */
+export const pairOf = (selection: AnalysisSelection, clause: Clause) =>
+  clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
+
+/** What a filter panel edits: a clause, a filter by its field, or a filter yet to be added. */
+export type Slot = { kind: "clause"; clause: Clause } | { kind: "filter"; field: string } | { kind: "add" };
+
+/** The filter a slot holds in `selection`. */
+export const slotFilter = (selection: AnalysisSelection | undefined, slot: Slot): AnalysisFilter | undefined =>
+  slot.kind === "clause" ? selection?.[slot.clause] : slot.kind === "filter" ? selection?.filters.find((filter) => filter.field === slot.field) : undefined;
+
+/** The slot's other arm, when `counts` lets the two arms share a field. */
+const armPair = (selection: AnalysisSelection | undefined, slot: Slot) =>
+  selection?.counts && slot.kind === "clause" ? pairOf(selection, slot.clause) : undefined;
+
+/** The fields other clauses and filters use, which the slot's panel does not offer: the slot's own field is free, and
+ *  under counts so is the other arm's, since the arms may share a field. */
+export const takenBy = (selection: AnalysisSelection | undefined, slot: Slot): Set<string> => {
+  const own = slotFilter(selection, slot);
+  const pair = armPair(selection, slot);
+  return new Set(filtersOf(selection).filter((filter) => filter !== own && filter !== pair).map((filter) => filter.field));
+};
+
+/** The other arm and the values it keeps of `field`, under counts: no value sits in both arms. */
+export const usedBy = (selection: AnalysisSelection | undefined, slot: Slot, field: string): { arm: string; values: string[] } | undefined => {
+  const pair = armPair(selection, slot);
+  return pair?.field === field && slot.kind === "clause" ? { arm: slot.clause === "exposure" ? "Comparator" : "Exposure", values: pair.values } : undefined;
+};
+
+/** The reading with the slot's filter replaced by `working`, which counts only once it holds a value. Under counts a
+ *  slot that is an arm reads its arm alone, as a row is a candidate when either arm keeps it. */
+export const panelReading = (selection: AnalysisSelection | undefined, slot: Slot, working: AnalysisFilter | undefined): Reading => {
+  const own = slotFilter(selection, slot);
+  const live = working && working.values.length > 0 ? [working] : [];
+  const { filters, arms } = readingOf(selection);
+  if (armPair(selection, slot)) return { filters, arms: live };
+  return { filters: [...filters.filter((filter) => filter !== own), ...live], arms: arms.filter((filter) => filter !== own) };
+};
+
+const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined) =>
+  a?.field === b?.field && a?.operator === b?.operator && a?.values.length === b?.values.length && (a?.values ?? []).every((value) => b?.values.includes(value));
+
+/** Whether `working` differs from the filter its panel opened on. */
+export const changedBy = (opened: AnalysisFilter | undefined, working: AnalysisFilter | undefined) => !sameFilter(opened, working);
+
+/** The filter a panel writes when it closes, or undefined for no write. A field the member chose gives the working filter
+ *  whole, unless another clause or filter now uses it (`usedElsewhere`) or the slot, empty when the panel opened, has been
+ *  filled since. The field the panel opened on gives the saved filter with the values the member ticked added, those they
+ *  unticked removed, and the operator replaced only if they flipped it, unless the saved slot holds another field now, as
+ *  when a previewed proposal moved it. */
+export const panelChange = (
+  saved: AnalysisFilter | undefined,
+  opened: AnalysisFilter | undefined,
+  working: AnalysisFilter,
+  usedElsewhere: ReadonlySet<string> = new Set(),
+): AnalysisFilter | undefined => {
+  if (working.values.length === 0) return undefined;
+  if (!opened || working.field !== opened.field) return usedElsewhere.has(working.field) || (!opened && saved) ? undefined : { ...working, acts: [] };
+  if (saved?.field !== opened.field) return undefined;
+  const removed = opened.values.filter((value) => !working.values.includes(value));
+  const added = working.values.filter((value) => !opened.values.includes(value));
+  const values = [...saved.values.filter((value) => !removed.includes(value)), ...added.filter((value) => !saved.values.includes(value))];
+  const next = { ...saved, values, operator: working.operator === opened.operator ? saved.operator : working.operator };
+  return values.length === 0 || sameFilter(saved, next) ? undefined : next;
+};
+
+/** A field's values in the order a card lists them: those matching `needle` first, then by rows, the ones holding none left out. */
+export const topValues = (stats: FieldStats, needle: string, n = 3): { top: FieldValue[]; more: number } => {
+  const held = stats.values.filter((value) => value.rows > 0);
+  const hit = (value: FieldValue) => needle !== "" && value.label.toLowerCase().includes(needle);
+  const ordered = [...held].sort((a, b) => Number(hit(b)) - Number(hit(a)) || b.rows - a.rows);
+  return { top: ordered.slice(0, n), more: Math.max(0, ordered.length - n) };
+};
+
+/** The top values as a line: "Severe 118 · Mild 64 · +6 more". */
+export const topText = ({ top, more }: { top: FieldValue[]; more: number }): string =>
+  top.length === 0 ? "No rows hold a value" : [...top.map((value) => `${value.label} ${value.rows}`), ...(more > 0 ? [`+${more} more`] : [])].join(" · ");
+
+/** Whether a field answers the panel's search: by its name, reader name or description, or by any of its values' labels. */
+export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
+  needle === "" ||
+  [field.name, plainOf(field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
