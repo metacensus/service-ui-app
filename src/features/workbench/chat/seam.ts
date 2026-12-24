@@ -11,7 +11,10 @@ import type { SpecPatch } from "../spec/model";
 export type MemberMessage = { text: string; quote?: Quote };
 
 /** The element of the canvas an explanation answers, as the canvas names it and as it reads there. */
-export type Quote = { element: string; text: string };
+export type Quote = { element: string; text: string; names?: Names };
+
+/** What names the element in the analysis: the analysis, step and receipt ref of a value, or a run's cell. An element nothing names has none. */
+export type Names = Partial<Omit<AnalysisChatMessage_About, "quote">>;
 
 /** One thing the agent sends back. */
 export type AgentReply =
@@ -31,8 +34,8 @@ export const NOT_CONNECTED = "The agent is not connected yet, so it can't answer
 
 export const isAgent = (message: AnalysisChatMessage) => message.role === AnalysisChatMessage_Role.Agent;
 
-/** A `Quote` names no cell or receipt ref, so it travels as display text alone. */
-const aboutOf = ({ text }: Quote): AnalysisChatMessage_About => ({ analysisId: "", step: "", ref: "", quote: text });
+/** A `Quote` travels as its display text under the names of its element; an element nothing names sends the text alone. */
+const aboutOf = ({ text, names }: Quote): AnalysisChatMessage_About => ({ analysisId: "", step: "", ref: "", ...names, quote: text });
 
 /** The element an agent's `about` names; "Canvas" as `askedOf` names one outside a section. */
 const elementOf = ({ cell, ref, step }: AnalysisChatMessage_About) => (cell ? `${cell.field} of row ${cell.rowId}` : ref || step || "Canvas");
