@@ -16,7 +16,7 @@ const rows = (entity: string, field: string, text: string) => [
 ];
 
 const serve = async (page: Page, frame: unknown, resultRows: unknown[]) => {
-  const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "", inputSha256: "" }], frames: [frame] };
+  const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [{ paperId: "p1", publicationFileId: "", inputSha256: "" }], frames: [frame], seal: {} };
   const summary = { id: "res1", paperId: "p1", schemaVersion: "s1", rows: resultRows.length };
   const result = { id: "res1", topicId: "t1", runId: "r1", paperId: "p1", schemaVersion: "s1", evidence: [], rows: resultRows };
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));

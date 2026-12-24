@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { IconProps } from "@metacensus/library-ui";
+import { Tooltip, type IconProps } from "@metacensus/library-ui";
 
 import type { ColumnKind } from "../../model/schemaColumns";
 
@@ -116,9 +116,9 @@ type Entry = { label: string; className: string; Icon: ReturnType<typeof glyph>;
 
 /** Each kind and mark: its words, its library-ui role as a Tailwind class, its icon, and a box where it sits in one. */
 export const KINDS: Record<Kind | Mark, Entry> = {
-  field: { label: "field", className: "text-mc-ink", Icon: FieldIcon },
-  wording: { label: "printed wording", className: "text-mc-code", Icon: WordingIcon },
-  value: { label: "value", className: "text-mc-ink-accent", Icon: ValueIcon, box: "bg-mc-tint-purple-fill" },
+  field: { label: "field", className: "text-mc-ink", Icon: FieldIcon, box: "border border-mc-tint-grey-ink bg-mc-tint-grey-fill text-mc-tint-grey-ink" },
+  wording: { label: "printed wording", className: "text-mc-code", Icon: WordingIcon, box: "border border-mc-tint-blue-ink bg-mc-tint-blue-fill text-mc-tint-blue-ink" },
+  value: { label: "value", className: "text-mc-ink-accent", Icon: ValueIcon, box: "border border-mc-tint-purple-ink bg-mc-tint-purple-fill text-mc-tint-purple-ink" },
   read: { label: "read into a value", className: "text-mc-ink-accent", Icon: ReadIcon },
   printed: { label: "printed, not read", className: "text-mc-code", Icon: WordingIcon },
   waiting: { label: "waiting for a value", className: "text-mc-series-2", Icon: WaitingIcon },
@@ -131,6 +131,15 @@ export const KINDS: Record<Kind | Mark, Entry> = {
 export function KindIcon({ of, ...props }: { of: Kind | Mark } & Omit<IconProps, "label">) {
   const { label, className, Icon } = KINDS[of];
   return <Icon {...props} label={label} className={`${className} ${props.className ?? ""}`.trim()} />;
+}
+
+/** A kind's or mark's icon with its name on hover and focus, and no Tab stop of its own: its neighbour, a button, names it to a screen reader by `aria-describedby`. */
+export function KindTip({ of, id }: { of: Kind | Mark; id?: string }) {
+  return (
+    <Tooltip label={KINDS[of].label}>
+      <KindIcon id={id} of={of} tabIndex={-1} />
+    </Tooltip>
+  );
 }
 
 /**

@@ -25,7 +25,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 async function serveRunWithCandidates(page: Page) {
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
   );
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),

@@ -213,3 +213,85 @@ export function traceOf(graph: MappingGraph, key: string): Trace | undefined {
   }
   return { nodes, links };
 }
+
+/** One column's view of its items: a search, and whether "+n more" and the foot of fields with no rows are open. */
+export type ColumnView = { query: string; open: boolean; empty: boolean };
+
+/** A row of a column: an item's box, or a toggle holding items back. */
+export type Slot = { node: GraphNode } | { toggle: "more" | "empty"; keys: string[]; open: boolean };
+
+/** A line between two slots; a toggle's slot stands for the items it holds back. */
+export type PlacedLine = {
+  /** The link's id, or, where a toggle stands for an end, the ends with the toggle's `more:<kind>` key. */
+  id: string;
+  /** The graph keys of its ends, a toggle's as `more:<kind>`. */
+  ends: [string, string];
+  from: { kind: GraphKind; slot: number };
+  to: { kind: GraphKind; slot: number };
+  /** The ids of the links it stands for. */
+  links: string[];
+  /** The items a toggle's end stands for. */
+  hidden: number;
+  rows: number;
+};
+
+export const moreKey = (kind: GraphKind) => `more:${kind}`;
+
+/**
+ * Where each column's items sit and which lines join them. A column holds,
+ * from the top, its first `COLUMN_SHOWN` items with rows that match its query;
+ * "+n more", with the rest below it once open; and the foot of items with no
+ * rows, with those below it once open. A link whose end "+n more" holds back is
+ * drawn to that toggle, and links sharing both ends merge into one line. An end
+ * the query hides drops the line.
+ */
+export function layoutOf(graph: MappingGraph, views: Record<GraphKind, ColumnView>): { slots: Record<GraphKind, Slot[]>; lines: PlacedLine[] } {
+  const all: Record<GraphKind, GraphNode[]> = { wording: graph.wordings, field: graph.fields, value: graph.values };
+  const slots: Record<GraphKind, Slot[]> = { wording: [], field: [], value: [] };
+  const where = new Map<string, { kind: GraphKind; slot: number; hidden: boolean }>();
+  for (const kind of Object.keys(all) as GraphKind[]) {
+    const view = views[kind];
+    const query = view.query.trim().toLowerCase();
+    const matches = all[kind].filter((node) => node.name.toLowerCase().includes(query));
+    const read = matches.filter((node) => node.rows > 0);
+    const unread = matches.filter((node) => node.rows === 0);
+    const column = slots[kind];
+    const place = (node: GraphNode, hidden = false) => {
+      where.set(node.key, { kind, slot: column.length, hidden });
+      column.push({ node });
+    };
+    read.slice(0, COLUMN_SHOWN).forEach((node) => place(node));
+    const rest = read.slice(COLUMN_SHOWN);
+    if (rest.length > 0) {
+      const toggle = column.length;
+      column.push({ toggle: "more", keys: rest.map((node) => node.key), open: view.open });
+      if (view.open) rest.forEach((node) => place(node));
+      else for (const node of rest) where.set(node.key, { kind, slot: toggle, hidden: true });
+    }
+    if (unread.length > 0) {
+      column.push({ toggle: "empty", keys: unread.map((node) => node.key), open: view.empty });
+      if (view.empty) unread.forEach((node) => place(node));
+    }
+  }
+
+  const lines = new Map<string, PlacedLine>();
+  // A merged end stands for the distinct items its links hold back.
+  const held = new Map<string, Set<string>>();
+  for (const link of graph.links) {
+    const from = where.get(link.from);
+    const to = where.get(link.to);
+    if (!from || !to) continue;
+    const ends: [string, string] = [from.hidden ? moreKey(from.kind) : link.from, to.hidden ? moreKey(to.kind) : link.to];
+    const id = linkKey(...ends);
+    const found = lines.get(id) ?? { id, ends, from: { kind: from.kind, slot: from.slot }, to: { kind: to.kind, slot: to.slot }, links: [], hidden: 0, rows: 0 };
+    found.links.push(linkId(link));
+    found.rows += link.rows;
+    lines.set(id, found);
+    const cut = held.get(id) ?? new Set<string>();
+    if (from.hidden) cut.add(link.from);
+    if (to.hidden) cut.add(link.to);
+    held.set(id, cut);
+  }
+  for (const line of lines.values()) line.hidden = held.get(line.id)!.size;
+  return { slots, lines: [...lines.values()] };
+}

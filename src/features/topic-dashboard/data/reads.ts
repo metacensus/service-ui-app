@@ -1,5 +1,5 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
-import { latestRecorded } from "@metacensus/library-ui";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery, useRunParam, useSelectedRun } from "@/features/extraction";
+import { latestSealed } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
@@ -8,12 +8,14 @@ import { retryFailed, type Read } from "./read";
 export type Part<T> = Read & { data: T | undefined };
 
 /**
- * The topic's latest run, and the parts shown of it: its papers' outcomes from the run itself, its result rows, and its
+ * The topic's selected run, and the parts shown of it: its papers' outcomes from the run itself, its result rows, and its
  * review progress. Each part waits on, and fails with, only its own reads and the run's.
  */
 export const useExtraction = (topicId: string) => {
-  const runs = useQuery({ ...runsQuery(topicId), select: latestRecorded });
-  const run = runs.data;
+  const selected = useSelectedRun(topicId);
+  const run = selected.data;
+  const allRuns = useQuery(runsQuery(topicId)).data;
+  const urlRun = useRunParam();
   const runId = run?.id ?? "";
   const enabled = runId !== "";
   const [results, reviewSets, judgments] = useQueries({
@@ -24,7 +26,7 @@ export const useExtraction = (topicId: string) => {
     ],
   });
   const part = <T,>(reads: readonly Read[], data: T | undefined): Part<T> => {
-    const all = [runs, ...reads];
+    const all = [selected, ...reads];
     return {
       data,
       // A topic with no run has nothing to wait on.
@@ -34,10 +36,14 @@ export const useExtraction = (topicId: string) => {
     };
   };
   return {
-    /** The latest run: undefined until read, null for a topic with none. */
+    /** The selected run: undefined until read, null for a topic with none. */
     run,
+    /** True when the URL names a run the topic lacks. */
+    unknownRun: run === null && urlRun !== undefined,
+    /** True when the topic has runs and none is sealed. */
+    noneSealed: allRuns !== undefined && allRuns.length > 0 && latestSealed(allRuns) === null,
     /** The read of the runs, which every part waits on. */
-    read: runs,
+    read: selected,
     rows: part([results], results.data && resultRows(results.data)),
     review: part([reviewSets, judgments], run && reviewSets.data && judgments.data ? reviewProgress(run, reviewSets.data, judgments.data) : undefined),
   };

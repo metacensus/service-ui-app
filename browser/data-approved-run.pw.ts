@@ -157,7 +157,7 @@ test("a 503 on the approved version says so and offers Try again", async ({ page
 
 test("an unsealed run takes no change, and says only a sealed run can have an approved version", async ({ page }) => {
   await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")], unsealed: true });
-  await page.goto(TABLE);
+  await page.goto(`${TABLE}&run=r1`);
   await expect(page.getByText(/this run isn’t sealed\. Choose another run\./)).toBeVisible();
   await expect(page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Remove \d+ from approved version/ })).toHaveCount(0);
@@ -166,19 +166,27 @@ test("an unsealed run takes no change, and says only a sealed run can have an ap
   await expect(page.getByRole("button", { name: "Put back" })).toHaveCount(0);
 });
 
-test("a 422 on save says only a sealed run can have an approved version", async ({ page }) => {
-  await serveApprovedRun(page, { revision: 1 });
-  await page.goto(TABLE);
-  await page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true }).check();
-  await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
-  await page.getByLabel("Reason (required)").fill("Typed reason");
-  await page.route(`**${api}/topic/t1/run/r1/approved-run`, (route) =>
-    route.request().method() === "POST" ? route.fulfill(json({ error: "x", code: "incomplete" }, 422)) : route.fallback(),
-  );
-  await page.getByRole("dialog").getByRole("button", { name: /^Remove 2021\sSynthetic study 1$/ }).click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("this run isn’t sealed. Choose another run.");
-  await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
-});
+for (const [code, said] of [
+  ["incomplete", "this run isn’t sealed. Choose another run."],
+  ["invalid_content", "records have changed since it was sealed"],
+] as const) {
+  test(`a 422 ${code} on save says why the run cannot have an approved version, and keeps the reason and selection`, async ({ page }) => {
+    const served = await serveApprovedRun(page, { revision: 1 });
+    await page.goto(TABLE);
+    await page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true }).check();
+    await page.getByRole("button", { name: "Remove 1 from approved version" }).click();
+    await page.getByLabel("Reason (required)").fill("Typed reason");
+    await page.route(`**${api}/topic/t1/run/r1/approved-run`, (route) =>
+      route.request().method() === "POST" ? route.fulfill(json({ error: "x", code }, 422)) : route.fallback(),
+    );
+    await page.getByRole("dialog").getByRole("button", { name: /^Remove 2021\sSynthetic study 1$/ }).click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText(said);
+    await expect(page.getByLabel("Reason (required)")).toHaveValue("Typed reason");
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true })).toBeChecked();
+    expect(served.approved.revision).toBe(1);
+  });
+}
 
 test.describe("the chat", () => {
   test("with no agent connected says so, keeps the typed text, and looks like no error", async ({ page }) => {
@@ -262,7 +270,7 @@ test.describe("the chat", () => {
   test("an unsealed run's proposal shows the sealed-run line and no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [], unsealed: true });
     served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } });
-    await page.goto(CHAT);
+    await page.goto(`${CHAT}&run=r1`);
     await expect(page.getByText("this run isn’t sealed. Choose another run.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });

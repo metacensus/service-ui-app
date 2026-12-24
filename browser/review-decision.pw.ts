@@ -59,7 +59,7 @@ const rejected: Judgment = {
 /** A run whose one paper has one item over its sample size, of `kind`, and the run's `judgments`. */
 async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value", papers: Paper[] = [{ ...paper, publication } as Paper]) {
   await page.route(`**${api}/topic/t1/run`, (route) =>
-    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [] }] })),
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
   );
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
