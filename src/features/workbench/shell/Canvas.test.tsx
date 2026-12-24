@@ -39,8 +39,9 @@ describe("the canvas", () => {
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
     expect(markup).toContain("Risk ratio");
     expect(markup).toContain("was Odds ratio");
-    expect(markup.match(/data-proposed/g)).toHaveLength(1);
+    expect(markup.match(/data-proposed/g)).toHaveLength(2);
     expect(markup).toMatch(/data-proposed[^>]*>.*Measure/);
+    expect(markup).toMatch(/<p[^>]*data-proposed[^>]*>.*confirmed · rev 3/);
   });
 
   it("marks nothing while no proposal is previewed", async () => {

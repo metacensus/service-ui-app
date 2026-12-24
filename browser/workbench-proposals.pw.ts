@@ -1,7 +1,8 @@
-import { AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
+import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { yourDataFixture } from "../src/features/workbench/your-data/fixtures";
 import { axe, expect, test } from "./app";
@@ -20,10 +21,10 @@ const STEP: AgentMessage = {
 };
 
 /** Opens as2 with the agent scripted to answer each message with one proposal, and asks for the first. */
-async function open(page: Page, script: AgentMessage[] = [MEASURE]) {
+async function open(page: Page, script: AgentMessage[] = [MEASURE], fixture = yourDataFixture(), titles: Record<string, string> = {}) {
   // The result in view names its studies' papers.
-  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-  const fake = createFake({ fixture: yourDataFixture(), replies: script.map((reply) => [reply]) });
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(titles) }) }));
+  const fake = createFake({ fixture, replies: script.map((reply) => [reply]) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/as2");
   const chat = page.getByRole("complementary", { name: "Stats agent" });
@@ -41,15 +42,16 @@ const away = async (page: Page) => {
   await page.mouse.move(1400, 880);
 };
 
-test("a proposal titles its changes, ticks each, states its effect and offers Apply, Preview and Dismiss", async ({ page }) => {
+test("a proposal titles its changes, ticks each, states its effect and offers Use in my filters, Preview and Dismiss", async ({ page }) => {
   const { block, yourData } = await open(page);
   const group = block.getByRole("group", { name: "Proposal · 2 changes" });
   await expect(group.getByRole("checkbox")).toHaveCount(2);
-  await expect(group.getByRole("checkbox", { name: "Change the measure" })).toBeChecked();
-  await expect(group.getByRole("checkbox", { name: "Change the values used" })).toBeChecked();
+  await expect(group.getByRole("checkbox", { name: "Measure Risk ratio now Odds ratio" })).toBeChecked();
+  await expect(group.getByRole("checkbox", { name: /^Values Reported and derived/ })).toBeChecked();
   await expect(group).toContainText(EFFECT);
   await expect(group.getByRole("button", { name: "Preview" })).toHaveAttribute("aria-pressed", "false");
   await expect(group.getByRole("button", { name: "Dismiss" })).toBeVisible();
+  await expect(group.getByRole("button", { name: "Use 2 in my filters" })).toBeVisible();
   await expect(group.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
 
   await away(page);
@@ -68,7 +70,10 @@ test("hovering a proposal previews it and dims the rest of the canvas; leaving r
   await expect(yourData).toContainText("was Reported");
   await expect(yourData.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);
   await expect(steps).toHaveCSS("opacity", "0.45");
-  await expect(page.getByRole("region", { name: "Studies" })).toHaveCSS("opacity", "0.45");
+  const studies = page.getByRole("region", { name: "Studies" });
+  await expect(studies.locator("p[data-proposed]")).toHaveCSS("opacity", "1");
+  // The fixture holds no studies, so there is no table to dim: the section's heading stands for what sits beside the lit line.
+  await expect(studies.getByRole("heading", { name: "Studies" })).toHaveCSS("opacity", "0.45");
 
   await page.mouse.move(1400, 880);
   await expect(yourData.getByRole("button", { name: /Measure Odds ratio/ })).toBeVisible();
@@ -78,7 +83,7 @@ test("hovering a proposal previews it and dims the rest of the canvas; leaving r
 test("the Preview toggle pins the preview until it is pressed again, and an unticked line is left out of it", async ({ page }) => {
   const { block, yourData } = await open(page);
   const preview = block.getByRole("button", { name: "Preview" });
-  await block.getByRole("checkbox", { name: "Change the values used" }).click();
+  await block.getByRole("checkbox", { name: /^Values Reported and derived/ }).click();
   await preview.click();
   await expect(preview).toHaveAttribute("aria-pressed", "true");
 
@@ -96,10 +101,11 @@ test("the Preview toggle pins the preview until it is pressed again, and an unti
 
 test("Apply writes the ticked changes as a new revision and folds to Undo, which writes the last one back", async ({ page }) => {
   const { block, yourData, latest } = await open(page);
-  await block.getByRole("checkbox", { name: "Change the values used" }).click();
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
+  await block.getByRole("checkbox", { name: /^Values Reported and derived/ }).click();
+  await block.getByRole("button", { name: "Use 1 in my filters" }).click();
 
-  await expect(block).toContainText("Applied 1 change");
+  await expect(block).toContainText("Used 1 of 2 in your filters");
+  await expect(block).toContainText("rev 4 · Values Reported and derived left out");
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
   await expect(yourData.locator("[data-applied]")).toHaveCount(1);
   expect(latest().revision).toBe(4);
@@ -149,7 +155,7 @@ test("a newer proposal supersedes the older, and only the newer previews", async
 
 test("Undo stands only while the revision the Apply wrote is the latest", async ({ page }) => {
   const { block, yourData, latest } = await open(page);
-  await block.getByRole("button", { name: "Apply", exact: true }).click();
+  await block.getByRole("button", { name: "Use 2 in my filters" }).click();
   await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
 
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -157,7 +163,7 @@ test("Undo stands only while the revision the Apply wrote is the latest", async 
   await page.keyboard.press("Escape");
   await expect(yourData.getByRole("button", { name: /Outcome toxicity, response/ })).toBeVisible();
   expect(latest().revision).toBe(5);
-  await expect(block).toContainText("Applied 2 changes");
+  await expect(block).toContainText("Used 2 of 2 in your filters");
   await expect(block.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });
 
@@ -174,7 +180,7 @@ test("a previewed step takes the agent fill with one pulse of its ring, and the 
 test.describe("under reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("a previewed step keeps its fill without the pulse, and an Apply does not flash", async ({ page }) => {
+  test("a previewed step keeps its fill without the pulse, and a use does not flash", async ({ page }) => {
     const { block, yourData } = await open(page, [STEP, MEASURE]);
     await block.hover();
     const step = page.getByRole("region", { name: "Agent's model" }).locator("li[data-proposed]");
@@ -185,7 +191,7 @@ test.describe("under reduced motion", () => {
     await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
     await chat.getByRole("button", { name: "Send" }).click();
     await expect(block).toHaveCount(2);
-    await block.last().getByRole("button", { name: "Apply", exact: true }).click();
+    await block.last().getByRole("button", { name: "Use 2 in my filters" }).click();
     await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
   });
 });
@@ -209,6 +215,36 @@ test("tabbing to a proposal previews it, Escape unpins it, and Enter on it appli
   await expect(group).toBeFocused();
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(block).toContainText("Applied 2 changes");
+  await expect(block).toContainText("Used 2 of 2 in your filters");
   expect(latest().selection?.includeDerived).toBe(true);
+});
+
+test("hovering a proposal that widens a filter counts the rows and papers it keeps, beside the saved count, naming the paper it adds", async ({ page }) => {
+  const setting = (values: string[]) => ({ field: "setting", operator: AnalysisFilter_Operator.In, values, acts: [] });
+  const fixture = yourDataFixture();
+  fixture.specs = fixture.specs.map((spec) =>
+    spec.id === "as2" ? { ...spec, selection: { ...spec.selection!, filters: [setting(["inpatient"])] } } : spec,
+  );
+  const base = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
+  const widen: AgentMessage = {
+    text: "Keeps the outpatient studies too.",
+    proposal: proposalOver(base, { selection: { filters: [setting(["inpatient", "outpatient"])] } }),
+  };
+  const { block } = await open(page, [widen], fixture, { "paper-1": "Nadir toxicity", "paper-2": "Outpatient cohort", "paper-3": "Registry follow-up" });
+  await away(page);
+  const line = page.getByRole("region", { name: "Studies" }).locator("p[data-proposed]");
+  await expect(line).toHaveCount(0);
+
+  await block.hover();
+  await expect(line).toContainText("4 rows from 3 papers");
+  await expect(line).toContainText("was 3 rows from 2 papers");
+  await expect(line).toContainText(/Adds .*Outpatient cohort/);
+  await expect(line).not.toContainText("Can be pooled");
+  await expect(line).toHaveCSS("opacity", "1");
+  // The rest of the canvas is dimmed by design, so the lit line and the proposal are what axe reads.
+  expect((await axe(page).include('[data-wb-canvas] p[data-proposed]').include('[aria-label="Stats agent"]').analyze()).violations).toEqual([]);
+
+  await block.getByRole("checkbox").click();
+  await expect(line).toContainText("3 rows from 2 papers, unchanged");
+  await expect(line).not.toContainText("Adds");
 });

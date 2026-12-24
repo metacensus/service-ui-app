@@ -73,7 +73,7 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number };
+export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number; papers: string[] };
 
 /** What the reads give a run's data: its vocabularies and results. */
 export type RunReads = {
@@ -364,11 +364,13 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
 /** The rows and studies a reading keeps. */
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
   const { rows, kept } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
+  const papers = [...new Set(kept.map((row) => row.paperId))];
   return {
     rows: kept.length,
     ofRows: rows.length,
-    studies: new Set(kept.map((row) => row.paperId)).size,
+    studies: papers.length,
     ofStudies: new Set(rows.map((row) => row.paperId)).size,
+    papers,
   };
 }
 
@@ -422,7 +424,7 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
     (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.studies === 0 && counted.ofStudies > 0);
   const reason = computedReason(computed);
   const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
-  return { rowsKept: counted.rows, computed, every, refused };
+  return { rowsKept: counted.rows, papersKept: counted.papers, computed, every, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */

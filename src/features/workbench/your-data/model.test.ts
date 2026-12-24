@@ -107,11 +107,12 @@ describe("the run's data", () => {
   it("keeps the rows and studies every filter keeps", async () => {
     const data = await read();
     const clauses = [filter("outcome", ["toxicity"]), filter("exposure", ["variant"]), filter("comparator", ["wild type"])];
-    expect(keeps(data, clauses)).toEqual({ rows: 4, ofRows: 8, studies: 3, ofStudies: 3 });
+    expect(keeps(data, clauses)).toEqual({ rows: 4, ofRows: 8, studies: 3, ofStudies: 3, papers: ["paper-1", "paper-2", "paper-3"] });
     const inpatient = keeps(data, [...clauses, filter("setting", ["inpatient"])]);
     expect(keepsText(inpatient)).toBe("Keeps 3 of 8 rows · 2 of 3 studies");
     expect(keeps(data, [filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn)]).rows).toBe(4);
-    expect(keeps(data, [])).toEqual({ rows: 8, ofRows: 8, studies: 3, ofStudies: 3 });
+    expect(keeps(data, [])).toEqual({ rows: 8, ofRows: 8, studies: 3, ofStudies: 3, papers: ["paper-1", "paper-2", "paper-3"] });
+    expect(keeps(data, [...clauses, filter("setting", ["inpatient"])]).papers).toEqual(["paper-1", "paper-3"]);
   });
 
   it("words a filter, labelled by its vocabulary", async () => {
@@ -171,9 +172,9 @@ describe("the run's data", () => {
       vocabularies: {},
       retired: {},
     };
-    expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, studies: 2, ofStudies: 2 });
-    expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toEqual({ rows: 1, ofRows: 3, studies: 1, ofStudies: 2 });
-    expect(keeps(data, [filter("region", ["EU"])])).toEqual({ rows: 1, ofRows: 2, studies: 1, ofStudies: 2 });
+    expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, studies: 2, ofStudies: 2, papers: ["p1", "p2"] });
+    expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, studies: 1, ofStudies: 2 });
+    expect(keeps(data, [filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 2, studies: 1, ofStudies: 2 });
   });
 
   it("reads at most a few results at once, keeping their order", async () => {
