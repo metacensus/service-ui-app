@@ -50,7 +50,6 @@ export const logOut = async (toLogIn: () => void): Promise<void> => {
   toLogIn();
 };
 
-/** What the member's keys need, in the words the trigger and the Account item share. */
 const attentionWords: Record<KeyAttention, string> = {
   "second-key": "add a second key",
   "no-device-key": "no key on this device",

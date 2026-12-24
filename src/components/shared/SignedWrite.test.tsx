@@ -317,3 +317,14 @@ describe("a signing button's badges", () => {
     expect(signsProps(true).badgesLabel).toBeUndefined();
   });
 });
+
+describe("signedWriteError", () => {
+  it.each(Object.entries(passkeyReasons))("says a %s passkey in the shared words", (reason, text) => {
+    expect(signedWriteError(new PasskeyError(reason as keyof typeof passkeyReasons))).toBe(text);
+  });
+
+  it("does not show the server's body", () => {
+    const error = new ApiError("POST", "/topic", 400, "pq: violates constraint");
+    expect(signedWriteError(error)).not.toContain("pq:");
+  });
+});

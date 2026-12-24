@@ -97,7 +97,6 @@ describe("keyHeld", () => {
     const mine = await storedKey();
     signedUpWith(mine.kid);
 
-    await expect(isSignUpKey(mine.passkey)).resolves.toBe(true);
     await expect(keyHeld(mine.passkey)).resolves.toBe("signUp");
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/self/key"))).toBe(false);
   });

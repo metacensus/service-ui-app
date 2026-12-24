@@ -55,7 +55,8 @@ test.describe("an account with one key, signed up on this device", () => {
 test("a session holding a key of an account that holds two carries no mark, and its Account item is plain", async ({ context, page }) => {
   await registerPasskey(context, page);
   await register(page);
-  await expect(page).toHaveURL(/\/account(#keys)?$/);
+  await expect(page).toHaveURL(/\/account#keys$/);
+  await expect(page.getByRole("main").getByText("2 keys")).toBeVisible();
 
   const name = trigger(page, "Test User");
   await expect(name).toBeVisible();

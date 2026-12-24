@@ -50,7 +50,6 @@ queryClient.getMutationCache().subscribe((event) => {
  */
 export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).data ?? true;
 
-/** What the member's keys need: a second key when the account lists none, or a key on this device when this session cannot sign. */
 export type KeyAttention = "second-key" | "no-device-key";
 
 /**

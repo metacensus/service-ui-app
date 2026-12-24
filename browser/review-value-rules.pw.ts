@@ -72,6 +72,7 @@ test("a passage an earlier step showed is a short line that names the step, and 
   await expect(page.locator("[data-mark]").first()).toBeVisible();
 });
 
+// Opening a passage does not scroll the paper pane into view, so the window holds the pane whole.
 for (const [width, height] of [[1440, 1000], [1920, 1080], [390, 844]] as const)
   test(`after a press the value, the rules and the marked line are all on screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });

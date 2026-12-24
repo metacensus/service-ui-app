@@ -37,7 +37,6 @@ function You({ self }: { self?: UserRecord }) {
   );
 }
 
-/** What the session's key does for the member's signing buttons, ending in the way to approve another device when it can sign. */
 function SigningState() {
   const { data: canSign } = useQuery(canSignQuery, queryClient);
   const { data: key } = useQuery(sessionKeyQuery, queryClient);

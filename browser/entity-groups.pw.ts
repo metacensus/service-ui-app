@@ -2,8 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-// The Paper picker lists its options below the page, so the window is tall enough to hold the list.
-test.use({ signedIn: true, viewport: { width: 1280, height: 900 } });
+test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, vocabulary = "") => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary });
@@ -76,7 +75,10 @@ test.describe("Data", () => {
     await expect(page.getByText("No papers contain any of the selection.")).toHaveCount(0);
 
     await groups.getByText("Paper", { exact: true }).click();
-    await page.getByRole("combobox", { name: "Add a paper" }).click();
+    // The picker sits at the window's edge, and a scroll after it opens closes its list.
+    const picker = page.getByRole("combobox", { name: "Add a paper" });
+    await picker.scrollIntoViewIfNeeded();
+    await picker.click();
     await page.getByRole("option", { name: /n\.d\.\sA synthetic paper/ }).click();
     await expect(page.getByText(/n\.d\.\sA synthetic paper/).first()).toBeVisible();
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });
