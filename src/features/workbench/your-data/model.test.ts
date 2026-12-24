@@ -7,6 +7,8 @@ import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
 import {
+  changedBy,
+  fieldMatches,
   fieldOf,
   fitOf,
   uncheckedFits,
@@ -18,10 +20,17 @@ import {
   keepsText,
   dataOf,
   mapLimit,
+  panelChange,
+  panelReading,
   readRunResults,
   statsOf,
+  takenBy,
   toggled,
+  topText,
+  topValues,
+  usedBy,
   type RunData,
+  type Slot,
 } from "./model";
 
 const filter = (field: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({
@@ -73,11 +82,11 @@ describe("the run's data", () => {
     expect(data.rows).toHaveLength(8);
   });
 
-  it("counts each value's rows and studies, listing a vocabulary's unused entries", async () => {
+  it("counts each value's rows and papers, listing a vocabulary's unused entries", async () => {
     const data = await read();
     const { values, fill } = statsOf(data, fieldOf(data, "outcome")!);
     expect(fill).toBe(1);
-    expect(values.map((v) => [v.label, v.rows, v.studies])).toEqual([
+    expect(values.map((v) => [v.label, v.rows, v.papers])).toEqual([
       ["toxicity", 4, 3],
       ["response", 4, 3],
       ["survival", 0, 0],
@@ -86,7 +95,7 @@ describe("the run's data", () => {
 
   it("lists a field's values, and a sparse field's fill", async () => {
     const data = await read();
-    expect(statsOf(data, fieldOf(data, "setting")!).values.map((v) => [v.id, v.rows, v.studies])).toEqual([
+    expect(statsOf(data, fieldOf(data, "setting")!).values.map((v) => [v.id, v.rows, v.papers])).toEqual([
       ["inpatient", 5, 2],
       ["outpatient", 3, 1],
     ]);
@@ -400,5 +409,119 @@ describe("the fit of a study to the question", () => {
   it("holds a fit that says every study was not checked, apart from those left out or dropped", () => {
     const held = comparability([study("a", "a/f/x"), study("b", "b/f/x"), study("c", "c/f/x")], ["b"], ["c"]);
     expect([...uncheckedFits(held, "loading")]).toEqual([["a", { fails: [], unsaid: [], unread: [], unchecked: "loading" }]]);
+  });
+});
+
+
+describe("the filter panel's model", () => {
+  const selection = (counts?: { events: string; total: string }, exposure = filter("exposure", ["variant"]), comparator = filter("exposure", ["other"])): AnalysisSelection => ({
+    runId: RUN,
+    schemaVersion: "s001",
+    measure: AnalysisMeasure_Kind.OddsRatio,
+    includeDerived: false,
+    filters: [filter("setting", ["inpatient"])],
+    outcome: filter("outcome", ["toxicity"]),
+    exposure,
+    comparator,
+    counts,
+  });
+  const counts = { events: "events", total: "total" };
+  const exposureSlot: Slot = { kind: "clause", clause: "exposure" };
+  const comparatorSlot: Slot = { kind: "clause", clause: "comparator" };
+
+  it("lists a field's top values, the ones matching the search first, and leaves out those no row holds", async () => {
+    const data = await read();
+    const outcome = statsOf(data, fieldOf(data, "outcome")!);
+    expect(topValues(outcome, "").top.map((v) => v.id)).toEqual(["toxicity", "response"]);
+    expect(topValues(outcome, "").more).toBe(0);
+    expect(topValues(outcome, "resp").top.map((v) => v.id)).toEqual(["response", "toxicity"]);
+    const one = topValues(outcome, "", 1);
+    expect(one.top.map((v) => v.id)).toEqual(["toxicity"]);
+    expect(one.more).toBe(1);
+    expect(topText(one)).toBe("toxicity 4 · +1 more");
+    expect(topText({ top: [], more: 0 })).toBe("No rows hold a value");
+  });
+
+  it("matches a field by its name, reader name, description or a value's label", async () => {
+    const data = await read();
+    const named: RunData = { ...data, fields: data.fields.map((f) => (f.name === "setting" ? { ...f, name: "care_setting" } : f)) };
+    const field = fieldOf(named, "care_setting")!;
+    const stats = statsOf(named, field);
+    for (const needle of ["care_set", "care set", "treated", "outpat", ""]) expect(fieldMatches(field, stats, needle)).toBe(true);
+    expect(fieldMatches(field, stats, "toxicity")).toBe(false);
+  });
+
+  it("frees the slot's own field, and the other arm's only under counts", () => {
+    const plain = selection();
+    expect([...takenBy(plain, exposureSlot)].sort()).toEqual(["exposure", "outcome", "setting"]);
+    expect([...takenBy(plain, { kind: "filter", field: "setting" })].sort()).toEqual(["exposure", "outcome"]);
+    expect([...takenBy(plain, { kind: "add" })].sort()).toEqual(["exposure", "outcome", "setting"]);
+    expect([...takenBy(selection(counts), exposureSlot)].sort()).toEqual(["outcome", "setting"]);
+    expect([...takenBy(selection(undefined, filter("exposure", ["variant"]), filter("other", ["x"])), exposureSlot)].sort()).toEqual(["other", "outcome", "setting"]);
+  });
+
+  it("names the other arm and its values on a shared field under counts, and nothing else", () => {
+    expect(usedBy(selection(counts), exposureSlot, "exposure")).toEqual({ arm: "Comparator", values: ["other"] });
+    expect(usedBy(selection(counts), comparatorSlot, "exposure")).toEqual({ arm: "Exposure", values: ["variant"] });
+    expect(usedBy(selection(), exposureSlot, "exposure")).toBeUndefined();
+    expect(usedBy(selection(counts), exposureSlot, "setting")).toBeUndefined();
+    expect(usedBy(selection(counts), { kind: "clause", clause: "outcome" }, "exposure")).toBeUndefined();
+  });
+
+  it("reads the working filter in the slot, and an arm alone under counts", async () => {
+    const data = await read();
+    const working = filter("setting", ["outpatient"]);
+    const reading = (s: AnalysisSelection, slot: Slot, w?: AnalysisFilter) => keeps(data, panelReading(s, slot, w), false, s.counts);
+    expect(reading(selection(), { kind: "filter", field: "setting" }, working).rows).toBe(0);
+    expect(reading(selection(), { kind: "filter", field: "setting" }).rows).toBe(0);
+    expect(panelReading(selection(), { kind: "add" }, filter("region", ["EU"])).filters.map((f) => f.field)).toContain("region");
+    expect(panelReading(selection(), { kind: "add" }, filter("region", [])).filters.map((f) => f.field)).not.toContain("region");
+    const under = selection(counts);
+    const arm = panelReading(under, exposureSlot, filter("exposure", ["variant"]));
+    expect(arm.arms.map((f) => f.values)).toEqual([["variant"]]);
+    expect(arm.filters.map((f) => f.field)).toEqual(["outcome", "setting"]);
+  });
+
+  describe("the filter a panel writes", () => {
+    const act = { act: "Produced" } as unknown as AnalysisFilter["acts"][number];
+    const saved = { ...filter("setting", ["inpatient", "outpatient"]), acts: [act] };
+    const opened = filter("setting", ["inpatient"]);
+
+    it("adds the values ticked and removes those unticked, keeping the saved filter's other fields", () => {
+      expect(panelChange(saved, opened, filter("setting", ["outpatient"]))).toEqual({ ...saved, values: ["outpatient"] });
+      expect(panelChange({ ...saved, values: ["inpatient"] }, opened, filter("setting", ["inpatient", "outpatient"]))).toEqual({ ...saved, values: ["inpatient", "outpatient"] });
+    });
+
+    it("replaces the operator only when the member flipped it", () => {
+      const flipped = panelChange(saved, opened, filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn));
+      expect(flipped).toEqual({ ...saved, operator: AnalysisFilter_Operator.NotIn });
+      const other = { ...saved, operator: AnalysisFilter_Operator.NotIn };
+      expect(panelChange(other, opened, filter("setting", ["inpatient", "outpatient"]))).toBeUndefined();
+    });
+
+    it("gives a new filter, with no acts, for a field the member chose or a slot that was empty", () => {
+      expect(panelChange(saved, opened, { ...filter("region", ["EU"]), acts: [act] })).toEqual(filter("region", ["EU"]));
+      expect(panelChange(undefined, undefined, filter("region", ["EU"]))).toEqual(filter("region", ["EU"]));
+    });
+
+    it("writes nothing when the saved slot holds another field, when no value is left, or when nothing changed", () => {
+      expect(panelChange(filter("region", ["EU"]), opened, filter("setting", ["inpatient", "outpatient"]))).toBeUndefined();
+      expect(panelChange(undefined, opened, filter("setting", ["inpatient", "outpatient"]))).toBeUndefined();
+      expect(panelChange(saved, opened, filter("setting", []))).toBeUndefined();
+      expect(panelChange(saved, opened, filter("region", []))).toBeUndefined();
+      expect(panelChange(saved, opened, filter("setting", ["inpatient"]))).toBeUndefined();
+    });
+
+    it("removes a refused value the member dropped", () => {
+      const held = filter("setting", ["ward", "outpatient"]);
+      expect(panelChange(held, held, filter("setting", ["inpatient"]))).toEqual({ ...held, values: ["inpatient"] });
+    });
+
+    it("tells a changed working filter from the one the panel opened on", () => {
+      expect(changedBy(opened, filter("setting", ["inpatient"]))).toBe(false);
+      expect(changedBy(opened, filter("setting", ["outpatient"]))).toBe(true);
+      expect(changedBy(opened, filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn))).toBe(true);
+      expect(changedBy(undefined, undefined)).toBe(false);
+    });
   });
 });
