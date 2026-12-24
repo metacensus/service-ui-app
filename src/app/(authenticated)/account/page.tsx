@@ -37,8 +37,10 @@ function You({ self }: { self?: UserRecord }) {
   );
 }
 
-/** What the session's key does for the member's signing buttons, ending in the way to approve another device when it can sign. */
-function SigningState({ canSign, otherDevice }: { canSign?: boolean; otherDevice: boolean }) {
+function SigningState() {
+  const { data: canSign } = useQuery(canSignQuery, queryClient);
+  const { data: key } = useQuery(sessionKeyQuery, queryClient);
+  const otherDevice = key?.otherDevice === true;
   const approve = useRouterLink()(routes.app.approveDevice);
   return (
     <section aria-labelledby="signing-heading" className="mt-10">
@@ -68,14 +70,12 @@ function SigningState({ canSign, otherDevice }: { canSign?: boolean; otherDevice
 export default function Account() {
   const router = useRouter();
   const { data: self } = useSelf();
-  const { data: canSign } = useQuery(canSignQuery, queryClient);
-  const { data: key } = useQuery(sessionKeyQuery, queryClient);
   return (
     <main className="mx-auto w-full max-w-lg">
       <PageHeader title="Account" />
       <You self={self} />
       <Keys />
-      <SigningState canSign={canSign} otherDevice={key?.otherDevice === true} />
+      <SigningState />
       <section aria-labelledby="session-heading" className="mt-10">
         <h2 id="session-heading" className="text-2xl font-medium">
           Session

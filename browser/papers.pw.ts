@@ -122,7 +122,7 @@ test.describe("signed in", () => {
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
   });
 
-  test("inside the Screen drawer a keyless Propose gives its reason, and the key strip is hidden", async ({ page }) => {
+  test("inside the Screen drawer a keyless Propose gives its reason", async ({ page }) => {
     await answerPapers(page, () => 200);
     const paper: Paper = {
       id: "p1",
@@ -132,11 +132,9 @@ test.describe("signed in", () => {
     };
     await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
     await page.goto("/topics/t1/topic-papers");
-    await expect(page.locator("[data-key-strip]")).toBeVisible();
     await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
     const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
     await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
-    await expect(page.locator("[data-key-strip]")).toBeHidden();
   });
 
   test("two dropped PDFs are refused before anything is signed", async ({ page }) => {

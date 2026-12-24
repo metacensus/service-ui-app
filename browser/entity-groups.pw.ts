@@ -75,7 +75,11 @@ test.describe("Data", () => {
     await expect(page.getByText("No papers contain any of the selection.")).toHaveCount(0);
 
     await groups.getByText("Paper", { exact: true }).click();
-    await page.getByRole("combobox", { name: "Add a paper" }).click();
+    // The picker sits at the window's edge, and a scroll after it opens closes its list.
+    // The picker sits at the window's edge, and the scroll Playwright makes to reach it closes its list; a member's own scroll does not.
+    const picker = page.getByRole("combobox", { name: "Add a paper" });
+    await picker.scrollIntoViewIfNeeded();
+    await picker.click();
     await page.getByRole("option", { name: /n\.d\.\sA synthetic paper/ }).click();
     await expect(page.getByText(/n\.d\.\sA synthetic paper/).first()).toBeVisible();
     expect(reads).toEqual({ runs: 1, vocabularies: 1 });

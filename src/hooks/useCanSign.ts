@@ -5,9 +5,14 @@ import { keysQuery } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+/** Whether `passkey` is the key the account signed up with, which `ListKeys` does not list. */
+export async function isSignUpKey(passkey: Passkey): Promise<boolean> {
+  return (await passkeyKeyId(passkey)) === (await accountKeyId());
+}
+
 /** Which of the account's keys `passkey` is: the one it signed up with, a listed one, or neither. */
 export async function keyHeld(passkey: Passkey): Promise<"signUp" | "listed" | undefined> {
-  if ((await passkeyKeyId(passkey)) === (await accountKeyId())) return "signUp";
+  if (await isSignUpKey(passkey)) return "signUp";
   const listed = await queryClient.ensureQueryData(keysQuery);
   return listed.some((key) => key.publicKey === passkey.publicKey) ? "listed" : undefined;
 }
@@ -44,3 +49,16 @@ queryClient.getMutationCache().subscribe((event) => {
  * app's one client, so a write control needs no provider above it.
  */
 export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).data ?? true;
+
+export type KeyAttention = "second-key" | "no-device-key";
+
+/**
+ * Whether the member's keys need attention, and which way. A session with no key of the account's is told first,
+ * since it cannot sign at all. Nothing is claimed while the reads load or when the list cannot be read.
+ */
+export function useKeyAttention(): KeyAttention | undefined {
+  const { data: canSign } = useQuery(canSignQuery, queryClient);
+  const { data: listed } = useQuery(keysQuery, queryClient);
+  if (canSign === false) return "no-device-key";
+  return listed?.length === 0 ? "second-key" : undefined;
+}

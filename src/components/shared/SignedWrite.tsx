@@ -1,9 +1,9 @@
-import { canSignQuery, useCanSign } from "@/hooks/useCanSign";
+import { useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
-import { Button, type ButtonBadge, ConfirmDialog, KeyControl } from "@metacensus/library-ui";
+import { Button, type ButtonBadge, ConfirmDialog } from "@metacensus/library-ui";
 import { useRouterState } from "@tanstack/react-router";
 import { useEffect, type ComponentProps, type MouseEvent } from "react";
 import {
@@ -16,7 +16,6 @@ import {
   useSigningPhase,
 } from "@/lib/signingActivity";
 import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
-import { routes } from "@/lib/routes";
 
 /**
  * What a signing press's mutation reports to its button: `busy` while it runs, `signing` the record it signs, as "the vote";
@@ -47,9 +46,8 @@ const countLabel = (asks?: Asks): string | undefined =>
   asks && !Array.isArray(asks) ? `Signs ${asks.count} times with your passkey` : undefined;
 
 /**
- * Spread on a Button that signs, which then shows `badgesOf(asks)`. Without the key it stays focusable, so the key
- * control lights for a keyboard user, and `badgesLabel` says why it does nothing,
- * which holds where an open Drawer hides the key control.
+ * Spread on a Button that signs, which then shows `badgesOf(asks)`. Without the key it stays focusable,
+ * and `badgesLabel` says why it does nothing.
  * Pass the press handler here, so a keyless press never runs it.
  * While `busy`, or while another signing press is in flight, the button keeps its colour and label and ignores the press.
  * A press that names a `signing` record is the one the signer explains first and counts after; a press with none signs no record.
@@ -178,36 +176,6 @@ export const noKeyWords = `${passkeyReasons.unset} Sign in again with your passk
 /** What a session signing with a key on another device is told. */
 export const otherDeviceWords =
   "Another device, your phone or a security key, holds the key this session signs with, so each button marked with a key asks it.";
-
-/** A key to sign with can approve another device, so the control's explanation ends in the way to it. */
-const approve = { href: routes.app.approveDevice, linkLabel: "Approve a device" };
-
-/** Where this session's signing stands, mounted once in the authenticated layout. */
-export function KeyStatus() {
-  // Not useCanSign, whose optimistic true would claim a key before the read lands.
-  const { data: canSign } = useQuery(canSignQuery, queryClient);
-  const { data: key } = useQuery(sessionKeyQuery, queryClient);
-  if (canSign === undefined) return null;
-  return (
-    <>
-      <div
-        data-key-strip
-        className="fixed inset-x-0 bottom-0 z-30 h-(--key-strip) border-t border-border bg-background"
-      />
-      {!canSign ? (
-        <KeyControl state="unset">
-          <p>{noKeyWords}</p>
-        </KeyControl>
-      ) : key?.otherDevice ? (
-        <KeyControl state="ready" readyLabel="Signing with another device" {...approve}>
-          <p>{otherDeviceWords}</p>
-        </KeyControl>
-      ) : (
-        <KeyControl state="ready" {...approve} />
-      )}
-    </>
-  );
-}
 
 export function signedWriteError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];

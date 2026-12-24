@@ -59,25 +59,6 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* The strip KeyStatus mounts keeps the page's end and a focused control clear of the pill. */
-  :root {
-    --key-strip: 3.5rem;
-  }
-  html:has([data-key-strip]) {
-    scroll-padding-bottom: var(--key-strip);
-  }
-  html:has([data-key-strip]) body {
-    padding-bottom: var(--key-strip);
-  }
-  /* The strip goes with the key control library-ui hides under an open Drawer. */
-  :root:has(.mc-drawer-end) [data-key-strip] {
-    visibility: hidden;
-  }
-  @media (max-width: 40rem) {
-    :root:has(.mc-drawer) [data-key-strip] {
-      visibility: hidden;
-    }
-  }
   /* Preflight's margin: 0 pins a native dialog top-left; auto centres it. */
   dialog {
     margin: auto;

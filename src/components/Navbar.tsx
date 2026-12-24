@@ -1,13 +1,15 @@
-import { Header, Menu, Nav } from "@metacensus/library-ui";
+import { Header, KeyIcon, Menu, Nav } from "@metacensus/library-ui";
 import { FC } from "react";
 import { ToastAction } from "@/components/ui/toast";
 import { toast } from "@/hooks/use-toast";
+import { type KeyAttention, useKeyAttention } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { del } from "@/lib/indexdb";
 import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import queryClient from "@/lib/queryClient";
 import { publicUrl } from "@/lib/publicUrl";
+import { routes } from "@/lib/routes";
 import { useRouterLink } from "@/lib/routerLink";
 import { LOGIN_PATH } from "@/lib/session";
 
@@ -48,12 +50,20 @@ export const logOut = async (toLogIn: () => void): Promise<void> => {
   toLogIn();
 };
 
+const attentionWords: Record<KeyAttention, string> = {
+  "second-key": "add a second key",
+  "no-device-key": "no key on this device",
+};
+
 const Navbar: FC = () => {
   const pathName = usePathname();
   const router = useRouter();
 
   const routerLink = useRouterLink();
   const userName = useSelf().data?.name;
+  const attention = useKeyAttention();
+  const name = userName ?? "Account";
+  const words = attention && attentionWords[attention];
   const home = routerLink("/dashboard");
   const links = [
     ...APP_LINKS.map((link) => ({ ...link, linkProps: routerLink(link.href).linkProps })),
@@ -74,10 +84,19 @@ const Navbar: FC = () => {
       }
       actions={
         <Menu
-          trigger={userName ?? "Account"}
+          trigger={
+            <>
+              {name}
+              {words && <KeyIcon className="text-(--mc-tone-caution-ink)" />}
+            </>
+          }
+          label={words ? `${name}: ${words}` : undefined}
           align="end"
-          items={[{ id: "log-out", label: "Log out" }]}
-          onAction={() => void logOut(() => router.push(LOGIN_PATH))}
+          items={[
+            { id: "account", label: words ? `Account: ${words}` : "Account" },
+            { id: "log-out", label: "Log out" },
+          ]}
+          onAction={(id) => (id === "account" ? router.push(routes.app.account) : void logOut(() => router.push(LOGIN_PATH)))}
         />
       }
     />

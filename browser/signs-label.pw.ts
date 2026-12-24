@@ -16,10 +16,6 @@ test("a signing button on a device without the key stays focusable, says why, an
   await page.getByLabel("Question").focus();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
-  await expect(page.getByRole("button", { name: "No key on this device" })).toHaveCSS(
-    "box-shadow",
-    /rgb\(.*\) 0px 0px 0px 2px/
-  );
 
   await page.getByLabel("Name").fill("Sleep");
   await page.getByLabel("Description").fill("How sleep shapes memory.");

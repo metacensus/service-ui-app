@@ -26,7 +26,6 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
       aria-label={`${table.title} fields`}
       className="fixed inset-x-0 bottom-0 z-30 flex h-[45vh] flex-col overflow-hidden border-t border-mc-line bg-background shadow-lg"
       data-testid="table-drawer"
-      style={{ paddingBottom: "var(--key-strip, 0px)" }}
     >
       <header className="flex items-center justify-between gap-4 border-b border-mc-line px-4 py-2">
         <h2 className="truncate text-base font-medium">
