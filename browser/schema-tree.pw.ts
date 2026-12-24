@@ -1,5 +1,5 @@
 import { apiPrefix as api } from "@metacensus/library-api";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { runLabel } from "../src/features/extraction/runModel";
 import { axe, expect, test } from "./app";
 
@@ -280,6 +280,17 @@ test.describe("a table's drawer", () => {
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
     await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "count", "score", "batch_id", "notes", "tag"]);
+
+    // The header is one line: the name, the tabs and the close control share a row, and each tab says what it shows.
+    const lineOf = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    const heading = await lineOf(drawer(page).getByRole("heading"));
+    expect(Math.abs((await lineOf(drawer(page).getByRole("tab", { name: "Mapping" }))) - heading)).toBeLessThan(20);
+    expect(Math.abs((await lineOf(drawer(page).getByRole("button", { name: "Close Batch" }))) - heading)).toBeLessThan(20);
+    await drawer(page).getByRole("tab", { name: "Rows" }).hover();
+    await expect(drawer(page).getByRole("tab", { name: "Rows" })).toHaveAttribute("title", /rows/i);
 
     // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
