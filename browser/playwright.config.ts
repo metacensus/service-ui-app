@@ -26,7 +26,8 @@ export default defineConfig({
     },
     // The passkey spec also runs here, with no authenticator, as it does in light.
     { name: "firefox", testMatch: "passkey.pw.ts", use: devices["Desktop Firefox"] },
-    { name: "webkit", testMatch: "passkey.pw.ts", use: devices["Desktop Safari"] },
+    // The vote dialog's spec runs here too: Safari's engine handles selection and pointer events its own way.
+    { name: "webkit", testMatch: ["passkey.pw.ts", "consensus-statements.pw.ts"], use: devices["Desktop Safari"] },
   ],
   webServer: process.env.BASE_URL
     ? undefined
