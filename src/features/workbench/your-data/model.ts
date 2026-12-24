@@ -14,7 +14,7 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { isDerived, printed } from "../studies/model";
-import { countFieldsOf, defaultCounts } from "../spec/counts";
+import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
 export type Field = {
@@ -51,8 +51,6 @@ export type RunData = {
   fields: Field[];
   /** The fields that can hold a count: the integers and quantities. */
   countFields: string[];
-  /** The counts a selection starts with. */
-  defaultCounts: AnalysisCounts | undefined;
   rows: Row[];
   /** Each vocabulary's entries, in order: `Vocabulary.name` to `[id, label]`. */
   vocabularies: Record<string, [string, string][]>;
@@ -107,7 +105,6 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
       })),
     ),
     countFields: countFieldsOf(entities),
-    defaultCounts: defaultCounts(entities),
     rows: results
       .filter((result) => result.schemaVersion === schemaVersion)
       .flatMap((result) =>
