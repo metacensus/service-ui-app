@@ -173,4 +173,10 @@ describe("verifyRecord", () => {
     expect(await verifyRecord(record, "metacensus.v1.PublicationFile")).toEqual(["org-signature"]);
     expect(api.listUserKeys).not.toHaveBeenCalled();
   });
+
+  it("draws a record carrying both a user signature and a seal by its seal alone", async () => {
+    const record = await sealed(org, await statement(enrolled), "metacensus.v1.Prop");
+    expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["org-signature"]);
+    expect(api.listUserKeys).not.toHaveBeenCalled();
+  });
 });
