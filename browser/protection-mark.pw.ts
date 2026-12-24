@@ -41,7 +41,7 @@ const noLedger = (page: Page, origin: string) =>
  * Serves a topic whose statements Grace signed in this test's Node, with the sign-up key the browser recovers from her
  * own record for the first two, the second changed after it was signed; a third unsigned; her question and her proposal
  * to admit Ada; and her vote on the first, signed with the key she enrolled after. Returns how many times the page read
- * her keys. The server keeps no ledger.
+ * her keys.
  */
 async function serve(page: Page, origin: string) {
   const [signUp, enrolled] = await Promise.all([signer(), signer()]);

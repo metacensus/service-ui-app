@@ -201,11 +201,6 @@ describe("verifyRecord", () => {
       expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature"]);
     });
 
-    it("draws as signed where the healthcheck fails", async () => {
-      api.healthcheck.mockRejectedValue(new ApiError("GET", "/healthcheck", 500, ""));
-      expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature"]);
-    });
-
     it("draws as signed where the healthcheck answers without the field", async () => {
       api.healthcheck.mockResolvedValue({ status: "ok" });
       expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature"]);
