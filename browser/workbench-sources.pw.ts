@@ -99,6 +99,23 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   await expect(chat.getByText("The runner rebuilt it from the row the paper prints.")).toBeVisible();
 });
 
+test("Explain this on the headline sends the analysis, step and ref it asks about, and on a cell its row and field", async ({ page }) => {
+  const { canvas, result } = await open(page);
+  const sent = () => page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.endsWith("/message"));
+
+  await result.getByRole("button", { name: "Odds ratio 1.80, 95% CI 1.30 to 2.40" }).click();
+  let request = sent();
+  await page.getByRole("dialog").getByRole("button", { name: "Explain this" }).click();
+  expect((await request).postDataJSON().about).toMatchObject({ analysisId: "an-sourced", step: "s1", ref: "s1/estimate", quote: "1.80 (95% CI 1.30 to 2.40)" });
+
+  await canvas.getByRole("button", { name: "Show studies" }).click();
+  await canvas.getByRole("button", { name: `Expand ${NAMES.p1}` }).click();
+  await canvas.getByRole("region", { name: `Data drawn from ${NAMES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) }).click();
+  request = sent();
+  await page.getByRole("dialog").getByRole("button", { name: "Explain this" }).click();
+  expect((await request).postDataJSON().about.cell).toEqual({ rowId: expect.any(String), field: expect.any(String) });
+});
+
 test("? on a focused value sends it to the chat, which opens to answer, and holds still under reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const { result, chat } = await open(page, [explained(ESTIMATE)]);
