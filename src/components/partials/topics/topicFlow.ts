@@ -5,8 +5,6 @@ export type TopicFlowStage = {
   activePrefixes?: string[];
 };
 
-export type TopicFlowState = "past" | "current" | "future";
-
 /** The topic's stages in the order work moves through them. The dashboard is
  *  the overview of all of them, so it sits outside the flow. */
 export function topicFlowStages(topicId: string): TopicFlowStage[] {
@@ -39,9 +37,3 @@ export function activeStageIndex(
   );
 }
 
-/** Stages before the current one read as passed, after it as ahead. With no
- *  current stage every stage is ahead. */
-export function stageState(index: number, activeIndex: number): TopicFlowState {
-  if (activeIndex < 0 || index > activeIndex) return "future";
-  return index < activeIndex ? "past" : "current";
-}
