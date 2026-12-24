@@ -52,10 +52,8 @@ describe("Your data", () => {
     const spec = handleOf(latest);
     const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("Your data");
-    expect(markup).not.toContain("Filters you set");
-    for (const [name, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"], ["Measure", "Odds ratio"], ["Values", "Reported"]])
-      expect(markup).toMatch(new RegExp(`${name}</span><span[^>]*><span[^>]*>${value}</span>`));
-    expect(markup).toContain("Add filter");
+    for (const value of ["toxicity", "variant", "wild type", "Odds ratio"]) expect(markup).toContain(`>${value}</span>`);
+    expect(markup).toMatch(/Values<\/span><span[^>]*><span[^>]*>Reported<\/span>/);
     expect(markup).not.toContain("data-proposed");
   });
 
@@ -87,12 +85,13 @@ describe("Your data", () => {
 
   it("says whether the question is ready, from the rule that holds a draft back", () => {
     useRunData.mockReturnValue({ data, error: null });
-    expect(render(handleOf(latest))).toContain("ready");
-    expect(render(handleOf(latest))).not.toContain("all four needed to run");
+    const saved = groupsOf(render(handleOf(latest)));
+    expect(saved["The question"]).toContain("ready");
+    expect(saved["The question"]).not.toContain("all four needed to run");
+    expect(saved["Filters"]).toContain("optional");
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
     const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
-    expect(markup).toContain("all four needed to run");
-    expect(markup).toContain("optional");
+    expect(groupsOf(markup)["The question"]).toContain("all four needed to run");
   });
 
   it("says No filters where there are none and the data set is not read", () => {

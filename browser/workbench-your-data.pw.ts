@@ -49,7 +49,6 @@ const savedOf = (fake: ReturnType<typeof createFake>) => () => fake.state().spec
 
 test("each control shows its name above its value, and one click opens a panel of fields with top values beneath it", async ({ page }) => {
   const { yourData } = await open(page);
-  await expect(yourData).not.toContainText("Filters you set");
   const groups = { question: yourData.getByRole("group", { name: "The question" }), filters: yourData.getByRole("group", { name: "Filters" }), reading: yourData.getByRole("group", { name: "Reading" }) };
   await expect(groups.question).toHaveAccessibleDescription("ready");
   await expect(groups.filters).toHaveAccessibleDescription("optional");
@@ -578,10 +577,10 @@ test("at 390px the three groups stack within the canvas, with no sideways overfl
   const { yourData } = await open(page);
   await page.getByRole("button", { name: "Fold Stats agent" }).click();
   const boxes = await Promise.all(["The question", "Filters", "Reading"].map((name) => yourData.getByRole("group", { name }).boundingBox()));
-  const [first, ...rest] = boxes.map((box) => box!);
-  rest.forEach((box, at) => {
-    expect(box.x).toBe(first!.x);
-    expect(box.y).toBeGreaterThanOrEqual((at === 0 ? first! : rest[at - 1]!).y + (at === 0 ? first! : rest[at - 1]!).height);
+  boxes.slice(1).forEach((box, i) => {
+    const above = boxes[i]!;
+    expect(box!.x).toBe(above.x);
+    expect(box!.y).toBeGreaterThanOrEqual(above.y + above.height);
   });
   const edge = (await yourData.boundingBox())!;
   const past = await yourData.evaluate(

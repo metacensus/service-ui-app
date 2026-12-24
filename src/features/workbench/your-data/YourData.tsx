@@ -18,9 +18,8 @@ const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selectio
 
 const MEASURE = PART_NAMES[AnalysisSpec_Part.Measure];
 const COUNTS = PART_NAMES[AnalysisSpec_Part.Counts];
-const DERIVED = PART_NAMES[AnalysisSpec_Part.Derived];
+const VALUES_LABEL = PART_NAMES[AnalysisSpec_Part.Derived];
 
-/** A labelled group of chips: its name is the group's accessible name, and its status, if it has one, its description. */
 const Group = ({ name, status, children }: { name: string; status?: string; children: ReactNode }) => {
   const id = useId();
   return (
@@ -42,11 +41,7 @@ const Group = ({ name, status, children }: { name: string; status?: string; chil
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
 
-/** The member's half of the plan, in three labelled groups: the question (outcome, exposure, comparator and measure), the optional
- *  filters, and how the data is read (counts and values). Each clause and filter is a labelled value that opens its filter panel, which
- *  edits its field and values in place. A control a proposal changes shows the
- *  proposed state, and what it was; at rest, `marks` dots what the live
- *  proposal touches and flashes what an Apply wrote. */
+/** The member's half of the plan, in three labelled groups. Each clause and filter is a labelled value that opens its filter panel, which edits its field and values in place. A control a proposal changes shows the proposed state, and what it was; at rest, `marks` dots what the live proposal touches and flashes what an Apply wrote. */
 const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   const selection = view.content.selection;
   const was = spec.latest && spec.latest.selection;
@@ -194,10 +189,10 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               <p className="p-2 text-sm">The data set's fields are not loaded.</p>
             )}
           </LabelledValue>
-          <LabelledValue label={DERIVED} value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
+          <LabelledValue label={VALUES_LABEL} value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
             <div className="p-2">
               <RadioGroup
-                label={DERIVED}
+                label={VALUES_LABEL}
                 name="values"
                 value={selection?.includeDerived ? "derived" : "reported"}
                 onChange={(chosen) => select(() => ({ includeDerived: chosen === "derived" }))}
