@@ -10,10 +10,29 @@ import {
   type ReviewItem,
   type ReviewSet,
   type Run,
+  type RunFrame_Entity,
   type Value,
 } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { formatDateTime } from "@/lib/date";
+
+/** Every entity of every frame the run adopted, each frame once by its digest. An entity in several frames is one, at the place of its latest frame, its `parent` and `key` the latest's and its fields joined by name, a later frame's over an earlier one's; a field a later frame drops still resolves. */
+export function runEntities(run: Run): RunFrame_Entity[] {
+  const entities = new Map<string, RunFrame_Entity>();
+  const seen = new Set<string>();
+  for (const frame of run.frames) {
+    if (seen.has(frame.sha256)) continue;
+    seen.add(frame.sha256);
+    for (const entity of frame.entities) {
+      const held = entities.get(entity.name);
+      const fields = new Map((held?.fields ?? []).map((field) => [field.name, field]));
+      for (const field of entity.fields) fields.set(field.name, field);
+      entities.delete(entity.name);
+      entities.set(entity.name, { ...held, ...entity, fields: [...fields.values()] });
+    }
+  }
+  return [...entities.values()];
+}
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
