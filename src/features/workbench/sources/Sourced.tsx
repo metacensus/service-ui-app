@@ -37,6 +37,7 @@ function Sourced({ source, data, chat, onReach, children }: SourcedProps) {
       data-wb-source=""
       data-wb-element={quote?.element}
       data-wb-text={quote?.text}
+      data-wb-about={quote?.names && JSON.stringify(quote.names)}
       onPointerEnter={onReach}
       onFocus={onReach}
     >

@@ -1,7 +1,7 @@
 import { type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type ResultEvidence, type Result, type Run } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
-import type { Quote } from "../chat/seam";
+import type { Names, Quote } from "../chat/seam";
 import { counted } from "@metacensus/library-ui";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { obtained, printedCell } from "../studies/model";
@@ -24,6 +24,8 @@ export type Source = {
   rests: Printed[];
   /** The values its passage prints, as the paper prints them, which focus mode searches for after the passage's words. */
   sought: string[];
+  /** What names the value in the analysis: its analysis, step and receipt ref, or its run's cell. */
+  names?: Names;
 };
 
 /** What a reference resolves against: the analysis in view, and the run's frame and results by paper. */
@@ -65,6 +67,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
     [p.estimate, p.ci95Lower, p.ci95Upper].includes(reference) || p.rows.some((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
   // A value belongs to the step its reference begins with: a study's to the effect sizes, the estimate and its weights to the pool.
   const [step = ""] = reference.split("/");
+  const names = { analysisId: analysis.id, step, ref: reference };
   const { estimates } = findingsOf(analysis.findings);
   const pooled = estimates.find((e) => owns(e.pooled))?.pooled ?? estimates[0]?.pooled;
   if (pooled) {
@@ -77,10 +80,11 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
         printed: [],
         rests: [],
         sought: [],
+        names,
       };
     const row = pooled.rows.find((r) => [r.estimate, r.ci95Lower, r.ci95Upper, r.weight].includes(reference));
     if (row && reference === row.weight)
-      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], rests: [], sought: [] };
+      return { label: "Weight", paperId: row.paperId, value: resolve(values, reference), how: `Weighed by step ${step}`, printed: [], rests: [], sought: [], names };
     if (row) {
       const result = context.results.get(row.paperId);
       // Until the paper's result is read, where its cells are printed is not known.
@@ -98,11 +102,12 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
           new Set(printed.map((p) => p.evidence.key)),
         ),
         sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
+        names,
       };
     }
   }
   const [, name = reference] = reference.split("/");
-  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], rests: [], sought: [] };
+  return { label: name.replaceAll("_", " "), value: resolve(values, reference), how: `Recorded by step ${step}`, printed: [], rests: [], sought: [], names };
 }
 
 const rowOf = (result: Result | undefined, rowId: string) => result?.rows.find((r) => r.key === rowId);
@@ -147,6 +152,7 @@ function cellSource(reference: string, { run, results }: SourceContext): Source 
     printed: cellEvidence(result, rowId, field),
     rests: cellRests(result, rowId, field),
     sought: [value],
+    names: { cell: { rowId, field } },
   };
 }
 
@@ -162,6 +168,7 @@ export const whereOf = (evidence: ResultEvidence): string => placeOf(evidence) |
 export const quoteOf = (source: Source, name: (paperId: string) => string): Quote => ({
   element: source.paperId ? `${name(source.paperId)}, ${source.label}` : source.label,
   text: source.value,
+  names: source.names,
 });
 
 /** What focus mode searches its PDF for, best first: the passage's words, then, unless the value only rests on it, each value as the paper prints it. */
