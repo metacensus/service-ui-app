@@ -1,5 +1,4 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Hold, Question } from "@metacensus/library-api";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { useFindings, useEvidenceQuestions, useSelf } = vi.hoisted(() => ({
@@ -17,19 +16,10 @@ vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string
 vi.mock("@/features/extraction", () => ({ cellSubject: vi.fn(), cellText: vi.fn(), runEvidence: vi.fn(), usePaperPdf: vi.fn() }));
 
 import { codedFailure } from "@/test/codedFailure";
+import { hold, question } from "@/test/questions";
 import Findings from "./Findings";
 
 const loaded = (data: unknown) => ({ data, error: null, isPending: false, refetch: vi.fn() });
-const hold = (userId: string, submitted?: string): Hold => ({ topicId: "t1", questionId: "", userId, held: true, submitted });
-const question = (holders: Hold[]): Question => ({
-  topicId: "t1",
-  methodologyId: "m1",
-  id: "q1",
-  text: "Is dose tracked?",
-  category: "Methods",
-  paperIds: ["a"],
-  holders,
-});
 const found = {
   data: {
     run: { name: "run-1", recorded: "2026-01-01T00:00:00Z" },
@@ -77,11 +67,11 @@ describe("Findings", () => {
 
     it("hides a holder's open question's paper, says why, and leaves it out of the effects", () => {
       useFindings.mockReturnValue(found);
-      useEvidenceQuestions.mockReturnValue(loaded([question([hold("u1"), hold("u2", "2026-01-01T00:00:00Z")])]));
+      useEvidenceQuestions.mockReturnValue(loaded([question("q1", ["a"], [hold("u1"), hold("u2", "2026-01-01T00:00:00Z")])]));
       const markup = view();
-      expect(markup).toContain("1 paper is hidden.");
+      expect(markup).toContain("1 paper is hidden from the effects.");
       expect(markup).toContain("Hidden until every holder of");
-      expect(markup).toContain("Is dose tracked?");
+      expect(markup).toContain("Question q1?");
       expect(markup).toContain("Effects over b;");
       expect(markup).not.toContain("Show its findings");
     });
@@ -89,7 +79,7 @@ describe("Findings", () => {
     it("shows every paper once every holder has submitted", () => {
       useFindings.mockReturnValue(found);
       useEvidenceQuestions.mockReturnValue(
-        loaded([question([hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")])]),
+        loaded([question("q1", ["a"], [hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")])]),
       );
       const markup = view();
       expect(markup).not.toContain("hidden");
@@ -98,7 +88,7 @@ describe("Findings", () => {
 
     it("shows every paper to a member who holds nothing", () => {
       useFindings.mockReturnValue(found);
-      useEvidenceQuestions.mockReturnValue(loaded([question([hold("u2")])]));
+      useEvidenceQuestions.mockReturnValue(loaded([question("q1", ["a"], [hold("u2")])]));
       expect(view()).toContain("Effects over a,b;");
     });
 

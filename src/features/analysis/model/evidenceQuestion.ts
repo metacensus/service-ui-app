@@ -57,11 +57,7 @@ export function groupBy<K extends string>(
   return groups;
 }
 
-/**
- * The papers withheld from a member, each with the open questions that withhold it, in the given order.
- * A question is open to a member who holds it while some holder has not submitted; it withholds every
- * paper it rests on, so no member's answers or model output reach a holder before all have submitted.
- */
+/** A question withholds every paper it rests on while a holder has yet to submit. */
 export function withheldPapers(questions: readonly Question[], userId: string | undefined): Map<string, Question[]> {
   const withheld = new Map<string, Question[]>();
   for (const q of questions) {
@@ -71,6 +67,5 @@ export function withheldPapers(questions: readonly Question[], userId: string | 
   return withheld;
 }
 
-/** Why a paper is hidden, in the words every view shares. */
 export const withheldReason = (open: readonly Question[]): string =>
   `Hidden until every holder of ${open.map((q) => `\u201c${q.text}\u201d`).join(" and ")} has submitted.`;

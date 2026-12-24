@@ -1,23 +1,7 @@
-import type { Hold, Question } from "@metacensus/library-api";
+import type { Question } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
+import { hold, question } from "@/test/questions";
 import { withheldPapers, withheldReason } from "./evidenceQuestion";
-
-const hold = (userId: string, submitted?: string, held = true): Hold => ({
-  topicId: "t1",
-  questionId: "",
-  userId,
-  held,
-  submitted,
-});
-const question = (id: string, paperIds: string[], holders: Hold[]): Question => ({
-  topicId: "t1",
-  methodologyId: "m1",
-  id,
-  text: `Question ${id}?`,
-  category: "Any",
-  paperIds,
-  holders,
-});
 
 const ids = (m: Map<string, Question[]>) => Object.fromEntries([...m].map(([p, qs]) => [p, qs.map((q) => q.id)]));
 

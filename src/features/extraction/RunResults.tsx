@@ -8,10 +8,9 @@ import {
   SourceRef,
   type Evidence,
 } from "@metacensus/library-ui";
-import { evidenceQuestionsQuery } from "@/features/analysis/hooks/useEvidenceQuestions";
-import { withheldPapers, withheldReason } from "@/features/analysis/model/evidenceQuestion";
+import { useWithheld } from "@/features/analysis/hooks/useWithheld";
+import { withheldReason } from "@/features/analysis/model/evidenceQuestion";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
-import { useSelf } from "@/hooks/useGetUserId";
 import type { Question, ResultRow, ReviewItem } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
@@ -136,13 +135,12 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   // The files are read once the run's results are, and not for a topic without a run.
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
   const { name } = useTopicPapers(topicId);
-  const questions = useQuery(evidenceQuestionsQuery(topicId));
-  const self = useSelf();
+  const gate = useWithheld(topicId);
   const pdf = usePaperPdf({
     publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
     publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
   });
-  if (isPending || (!questions.error && !self.error && (questions.isPending || self.isPending)))
+  if (isPending || gate.isPending)
     return <LoadingState label="Loading the run's results" />;
   if (runResultsUnavailable(error))
     return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
@@ -158,18 +156,9 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
     );
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
   if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
-  if (questions.error || self.error || !questions.data)
-    return (
-      <ErrorState
-        onRetry={() => {
-          if (questions.error) void questions.refetch();
-          if (self.error) void self.refetch();
-        }}
-      >
-        The run's results could not be loaded.
-      </ErrorState>
-    );
-  const withheld = withheldPapers(questions.data, self.data?.id).get(paperId);
+  if (gate.error || !gate.withheld)
+    return <ErrorState onRetry={gate.retry}>The run's results could not be loaded.</ErrorState>;
+  const withheld = gate.withheld.get(paperId);
   return (
     <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} />
   );
