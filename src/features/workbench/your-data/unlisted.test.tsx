@@ -105,7 +105,6 @@ describe("a panel holding a refused value", () => {
       "tox · not in the list",
       "toxicity",
       "response",
-      "survival",
     ]);
     expect(markup).toContain("“tox” was retired from the list, and “toxicity” replaces it.");
     expect(markup).toContain("2 rows hold a value that can&#x27;t be picked: it was retired from the list.");
