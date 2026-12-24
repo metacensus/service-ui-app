@@ -73,7 +73,8 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-export type Counts = { rows: number; ofRows: number; studies: number; ofStudies: number; papers: string[] };
+/** What a reading keeps: its rows of the candidates, and its papers, listed, of the candidates' papers. */
+export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number };
 
 /** What the reads give a run's data: its vocabularies and results. */
 export type RunReads = {
@@ -358,21 +359,24 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
   );
   const computed = computedCounts(data, counts, includeDerived);
   const refusedBy = computed.length > 0 ? holdsOf(data, byKey, computed) : () => [];
-  return { rows, passed, kept: passed.filter((row) => refusedBy(row).length === 0), refusedBy };
+  const kept = passed.filter((row) => refusedBy(row).length === 0);
+  const byPaper = new Map<string, Row[]>();
+  for (const row of kept) byPaper.set(row.paperId, [...(byPaper.get(row.paperId) ?? []), row]);
+  const papers = [...byPaper].filter(([, held]) => armed.every((arm) => held.some((row) => keeps(row, arm)))).map(([paperId]) => paperId);
+  return { rows, passed, kept, papers, refusedBy };
 }
 
-/** The rows and studies a reading keeps. */
+/** The rows and papers a reading keeps. Under `counts`, a paper counts when its kept rows between them keep every arm
+ *  the reading sets; with no arm, when it holds a kept row. */
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
-  const { rows, kept } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
-  const papers = [...new Set(kept.map((row) => row.paperId))];
-  return {
-    rows: kept.length,
-    ofRows: rows.length,
-    studies: papers.length,
-    ofStudies: new Set(rows.map((row) => row.paperId)).size,
-    papers,
-  };
+  const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
+  return { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
 }
+
+/** What a selection keeps: its reading over its own `includeDerived` and `counts`. The Studies count and the filter
+ *  panel's total both read it. */
+export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
+  keeps(data, readingOf(selection), selection?.includeDerived ?? false, selection?.counts);
 
 /** The computed counts that leave out a row the reading keeps. */
 export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): ComputedCount[] {
@@ -414,14 +418,14 @@ export function refusedStudies(
 export function checkCounts(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined) {
   const includeDerived = selection?.includeDerived ?? false;
   const reading = readingOf(selection);
-  const counted = keeps(data, reading, includeDerived, selection?.counts);
+  const counted = selectionKeeps(data, selection);
   const held = comparability?.studies ?? [];
   const spec = refusedStudies(data, held, includeDerived, selection?.counts);
   const computed = held.length > 0 ? spec.computed : leftOutByCounts(data, reading, includeDerived, selection?.counts);
   const standing = held.filter((study) => !(comparability?.exclusions ?? []).some((e) => e.paperId === study.paperId));
   const every =
     computed.length > 0 &&
-    (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.studies === 0 && counted.ofStudies > 0);
+    (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.rows === 0 && counted.ofRows > 0);
   const reason = computedReason(computed);
   const refused = new Map(computed.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
   return { rowsKept: counted.rows, papersKept: counted.papers, computed, every, refused };
@@ -556,8 +560,8 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
   return out;
 }
 
-export const keepsText = ({ rows, ofRows, studies, ofStudies }: Counts) =>
-  `Keeps ${rows} of ${ofRows} rows · ${studies} of ${ofStudies} studies`;
+export const keepsText = ({ rows, ofRows, papers, ofPapers }: Counts) =>
+  `Keeps ${rows} of ${ofRows} rows · ${papers.length} of ${ofPapers} papers`;
 
 /** The share as "98% of rows". */
 export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`;
@@ -626,16 +630,6 @@ export const usedBy = (selection: AnalysisSelection | undefined, slot: Slot, fie
   return pair?.field === field && slot.kind === "clause" ? { arm: slot.clause === "exposure" ? "Comparator" : "Exposure", values: pair.values } : undefined;
 };
 
-/** The reading with the slot's filter replaced by `working`, which counts only once it holds a value. Under counts a
- *  slot that is an arm reads its arm alone, as a row is a candidate when either arm keeps it. */
-export const panelReading = (selection: AnalysisSelection | undefined, slot: Slot, working: AnalysisFilter | undefined): Reading => {
-  const own = slotFilter(selection, slot);
-  const live = working && working.values.length > 0 ? [working] : [];
-  const { filters, arms } = readingOf(selection);
-  if (armPair(selection, slot)) return { filters, arms: live };
-  return { filters: [...filters.filter((filter) => filter !== own), ...live], arms: arms.filter((filter) => filter !== own) };
-};
-
 const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined) =>
   a?.field === b?.field && a?.operator === b?.operator && a?.values.length === b?.values.length && (a?.values ?? []).every((value) => b?.values.includes(value));
 
@@ -663,6 +657,20 @@ export const panelChange = (
   return values.length === 0 || sameFilter(saved, next) ? undefined : next;
 };
 
+/** The selection a panel's close would leave: `panelChange` applied to the slot, a clause set, a filter replaced in
+ *  place, or one appended. When it writes nothing, the selection as it stands. */
+export const panelSelection = (
+  selection: AnalysisSelection | undefined,
+  slot: Slot,
+  opened: AnalysisFilter | undefined,
+  working: AnalysisFilter | undefined,
+): AnalysisSelection | undefined => {
+  const next = selection && working && panelChange(slotFilter(selection, slot), opened, working, takenBy(selection, slot));
+  if (!selection || !next) return selection;
+  if (slot.kind === "clause") return { ...selection, [slot.clause]: next };
+  return { ...selection, filters: slot.kind === "add" ? [...selection.filters, next] : selection.filters.map((filter) => (filter.field === slot.field ? next : filter)) };
+};
+
 /** A field's values in the order a card lists them: those matching `needle` first, then by rows, the ones holding none left out. */
 export const topValues = (stats: FieldStats, needle: string, n = 3): { top: FieldValue[]; more: number } => {
   const held = stats.values.filter((value) => value.rows > 0);
@@ -679,3 +687,10 @@ export const topText = ({ top, more }: { top: FieldValue[]; more: number }): str
 export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
   needle === "" ||
   [field.name, plainOf(field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
+
+/** A field's values for the panel's table, in vocabulary order: those with rows, the ones `held` holds, and those whose
+ *  label matches `needle`, or every value with `all`; and how many it leaves out. */
+export const valuesShown = (values: FieldValue[], held: string[], needle: string, all: boolean): { shown: FieldValue[]; hidden: number } => {
+  const shown = values.filter((value) => all || value.rows > 0 || held.includes(value.id) || (needle !== "" && value.label.toLowerCase().includes(needle)));
+  return { shown, hidden: values.length - shown.length };
+};

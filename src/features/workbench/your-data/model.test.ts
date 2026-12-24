@@ -21,7 +21,11 @@ import {
   dataOf,
   mapLimit,
   panelChange,
-  panelReading,
+  panelSelection,
+  readingOf,
+  selectionKeeps,
+  valuesShown,
+  checkCounts,
   readRunResults,
   statsOf,
   takenBy,
@@ -104,15 +108,35 @@ describe("the run's data", () => {
     expect(isSparse(1)).toBe(false);
   });
 
-  it("keeps the rows and studies every filter keeps", async () => {
+  it("keeps the rows and papers every filter keeps", async () => {
     const data = await read();
     const clauses = [filter("outcome", ["toxicity"]), filter("exposure", ["variant"]), filter("comparator", ["wild type"])];
-    expect(keeps(data, clauses)).toEqual({ rows: 4, ofRows: 8, studies: 3, ofStudies: 3, papers: ["paper-1", "paper-2", "paper-3"] });
+    expect(keeps(data, clauses)).toEqual({ rows: 4, ofRows: 8, ofPapers: 3, papers: ["paper-1", "paper-2", "paper-3"] });
     const inpatient = keeps(data, [...clauses, filter("setting", ["inpatient"])]);
-    expect(keepsText(inpatient)).toBe("Keeps 3 of 8 rows · 2 of 3 studies");
+    expect(keepsText(inpatient)).toBe("Keeps 3 of 8 rows · 2 of 3 papers");
     expect(keeps(data, [filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn)]).rows).toBe(4);
-    expect(keeps(data, [])).toEqual({ rows: 8, ofRows: 8, studies: 3, ofStudies: 3, papers: ["paper-1", "paper-2", "paper-3"] });
+    expect(keeps(data, [])).toEqual({ rows: 8, ofRows: 8, ofPapers: 3, papers: ["paper-1", "paper-2", "paper-3"] });
     expect(keeps(data, [...clauses, filter("setting", ["inpatient"])]).papers).toEqual(["paper-1", "paper-3"]);
+  });
+
+  it("counts a paper when its kept rows keep every arm the reading sets", () => {
+    const row = (key: string, paperId: string, arm: string) => ({ entity: "arm", key, parentKey: "", paperId, cells: { arm: [arm] } });
+    const data: RunData = {
+      parents: { arm: "" },
+      fields: [{ name: "arm", type: "string", entity: "arm", description: "", required: false, derived: false, vocabulary: "a" }],
+      countFields: [],
+      defaultCounts: undefined,
+      rows: [row("a1", "p1", "x"), row("a2", "p1", "y"), row("b1", "p2", "x"), row("c1", "p3", "y")],
+      vocabularies: {},
+      retired: {},
+    };
+    const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])] };
+    const counts = { events: "e", total: "t" };
+    expect(keeps(data, both, true, counts)).toEqual({ rows: 4, ofRows: 4, papers: ["p1"], ofPapers: 3 });
+    expect(keeps(data, { ...both, arms: [both.arms[0]!] }, true, counts)).toMatchObject({ rows: 2, papers: ["p1", "p2"] });
+    expect(keeps(data, both, true, undefined)).toMatchObject({ rows: 4, papers: ["p1", "p2", "p3"] });
+    const held = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: true, filters: [], exposure: both.arms[0], comparator: both.arms[1], counts };
+    expect(checkCounts(data, held, undefined)).toMatchObject({ every: false, rowsKept: 4, papersKept: ["p1"] });
   });
 
   it("words a filter, labelled by its vocabulary", async () => {
@@ -172,9 +196,9 @@ describe("the run's data", () => {
       vocabularies: {},
       retired: {},
     };
-    expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, studies: 2, ofStudies: 2, papers: ["p1", "p2"] });
-    expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, studies: 1, ofStudies: 2 });
-    expect(keeps(data, [filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 2, studies: 1, ofStudies: 2 });
+    expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, ofPapers: 2, papers: ["p1", "p2"] });
+    expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, papers: ["p1"], ofPapers: 2 });
+    expect(keeps(data, [filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 2, papers: ["p1"], ofPapers: 2 });
   });
 
   it("reads at most a few results at once, keeping their order", async () => {
@@ -466,18 +490,49 @@ describe("the filter panel's model", () => {
     expect(usedBy(selection(counts), { kind: "clause", clause: "outcome" }, "exposure")).toBeUndefined();
   });
 
-  it("reads the working filter in the slot, and an arm alone under counts", async () => {
+  it("reads the selection a panel's close would leave, and the selection itself when it writes nothing", async () => {
     const data = await read();
-    const working = filter("setting", ["outpatient"]);
-    const reading = (s: AnalysisSelection, slot: Slot, w?: AnalysisFilter) => keeps(data, panelReading(s, slot, w), false, s.counts);
-    expect(reading(selection(), { kind: "filter", field: "setting" }, working).rows).toBe(0);
-    expect(reading(selection(), { kind: "filter", field: "setting" }).rows).toBe(0);
-    expect(panelReading(selection(), { kind: "add" }, filter("region", ["EU"])).filters.map((f) => f.field)).toContain("region");
-    expect(panelReading(selection(), { kind: "add" }, filter("region", [])).filters.map((f) => f.field)).not.toContain("region");
+    const outcomeSlot: Slot = { kind: "clause", clause: "outcome" };
+    const at = (s: AnalysisSelection, slot: Slot, opened: AnalysisFilter | undefined, w?: AnalysisFilter) => panelSelection(s, slot, opened, w);
+    const base = selection();
+    expect(at(base, outcomeSlot, base.outcome, base.outcome)).toBe(base);
+    expect(at(base, outcomeSlot, base.outcome, filter("outcome", []))).toBe(base);
+    expect(at(base, outcomeSlot, base.outcome, filter("outcome", ["toxicity", "response"]))?.outcome?.values).toEqual(["toxicity", "response"]);
+    expect(at(base, { kind: "filter", field: "setting" }, base.filters[0], filter("setting", ["outpatient"]))?.filters.map((f) => f.values)).toEqual([["outpatient"]]);
+    expect(at(base, { kind: "add" }, undefined, filter("region", ["EU"]))?.filters.map((f) => f.field)).toEqual(["setting", "region"]);
+    expect(at(base, { kind: "add" }, undefined, filter("region", []))).toBe(base);
+    // A saved slot a previewed proposal moved to another field is left as it stands.
+    expect(at(base, outcomeSlot, filter("region", ["EU"]), filter("region", ["US"]))).toBe(base);
+    const both = filter("outcome", ["toxicity", "response"]);
+    expect(selectionKeeps(data, at(base, outcomeSlot, base.outcome, both))).toEqual(selectionKeeps(data, { ...base, outcome: both }));
+    // Under counts an arm counts with the other arm and the whole selection, not alone.
     const under = selection(counts);
-    const arm = panelReading(under, exposureSlot, filter("exposure", ["variant"]));
-    expect(arm.arms.map((f) => f.values)).toEqual([["variant"]]);
-    expect(arm.filters.map((f) => f.field)).toEqual(["outcome", "setting"]);
+    expect(selectionKeeps(data, at(under, exposureSlot, under.exposure, filter("exposure", ["variant", "other"])))).toEqual(keeps(data, readingOf(under), false, counts));
+  });
+
+  it("reads a selection through the one count the Studies line and the panel share", async () => {
+    const data = await read();
+    for (const counts of [undefined, { events: "events", total: "total" }])
+      for (const includeDerived of [false, true]) {
+        const s = { ...selection(counts), includeDerived };
+        const kept = selectionKeeps(data, s);
+        expect(kept).toEqual(keeps(data, readingOf(s), includeDerived, counts));
+        expect(checkCounts(data, s, undefined)).toMatchObject({ rowsKept: kept.rows, papersKept: kept.papers });
+      }
+    expect(selectionKeeps(data, undefined)).toEqual(keeps(data, [], false));
+  });
+
+  it("shows the values with rows, the ones held and the ones a search matches, and how many it leaves out", async () => {
+    const data = await read();
+    const { values } = statsOf(data, fieldOf(data, "outcome")!);
+    expect(values.map((v) => [v.id, v.rows])).toEqual([["toxicity", 4], ["response", 4], ["survival", 0]]);
+    expect(valuesShown(values, [], "", false)).toMatchObject({ hidden: 1 });
+    expect(valuesShown(values, [], "", false).shown.map((v) => v.id)).toEqual(["toxicity", "response"]);
+    expect(valuesShown(values, ["survival"], "", false)).toMatchObject({ hidden: 0 });
+    expect(valuesShown(values, [], "surv", false)).toMatchObject({ hidden: 0 });
+    expect(valuesShown(values, [], "resp", false)).toMatchObject({ hidden: 1 });
+    expect(valuesShown(values, [], "", true)).toMatchObject({ hidden: 0 });
+    expect(valuesShown(values, [], "", true).shown.map((v) => v.id)).toEqual(["toxicity", "response", "survival"]);
   });
 
   describe("the filter a panel writes", () => {
