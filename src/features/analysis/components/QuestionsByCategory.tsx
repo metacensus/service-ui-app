@@ -79,7 +79,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       header: "Claim",
       render: (q) => (
         <span className="inline-flex flex-col items-start gap-1">
-          <HoldButton topicId={topicId} question={q} userId={userId} onSaved={onHeld} />
+          <HoldButton topicId={topicId} question={q} userId={userId} onSaved={onHeld} compact={narrow} />
           {failed?.has(q.id) && !holdOf(q, userId) && <span role="alert">{refusal(failed.get(q.id), HOLD_WORDS)}</span>}
         </span>
       ),
