@@ -10,6 +10,7 @@ const { useProps, createProp, useEvidenceQuestions } = vi.hoisted(() => ({
 vi.mock("../hooks/useEvidenceQuestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../hooks/useEvidenceQuestions")>()),
   useEvidenceQuestions,
+  useClaimAll: () => ({ isPending: false, data: undefined, mutate: vi.fn() }),
 }));
 vi.mock("@/features/members", () => ({
   useTopicMembers: () => ({ members: [] }),
@@ -41,6 +42,13 @@ describe("Analysis", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useEvidenceQuestions.mockReturnValue(loaded([]));
+  });
+
+  it("puts My queue above All questions", () => {
+    useProps.mockReturnValue(loaded([]));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup.indexOf("My queue")).toBeGreaterThan(-1);
+    expect(markup.indexOf("My queue")).toBeLessThan(markup.indexOf("All questions"));
   });
 
   it("heads the page, shows the topic's question and what the papers found", () => {

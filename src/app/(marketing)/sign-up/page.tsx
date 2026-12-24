@@ -51,8 +51,10 @@ export async function submitSignUp(
   { name, email, country }: SignUpFormInputs
 ): Promise<void> {
   pending.current ??= await registerPasskey({ name, email });
-  // The server ignores `password`, which the contract still requires.
-  await apiClient.signUp({ content: { name, email, country }, password: "" }, pending.current);
+  // The pinned contract still types `password` as required; the request omits it
+  // until library-api#346 reserves it and the pin moves past it.
+  const request = { content: { name, email, country } } as Parameters<typeof apiClient.signUp>[0];
+  await apiClient.signUp(request, pending.current);
   await storePasskey(pending.current);
 }
 
