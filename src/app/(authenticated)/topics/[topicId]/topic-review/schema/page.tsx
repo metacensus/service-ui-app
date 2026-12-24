@@ -4,8 +4,8 @@ import { useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { FramePicker } from "@/features/reviewer-workspace/components/schema/FramePicker";
 import { PapersFilter, useShownPapers } from "@/features/reviewer-workspace/components/schema/PapersFilter";
+import { SchemaLegend } from "@/features/reviewer-workspace/components/schema/SchemaLegend";
 import { SchemaTree } from "@/features/reviewer-workspace/components/schema/SchemaTree";
 import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
@@ -35,9 +35,13 @@ const TopicReviewSchema = ({ params }: Props) => {
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
-    <div>
+    // The legend is fixed over the page's foot, so the last row of the tree scrolls clear of it.
+    <div className="pb-28">
       <ReviewSubNav topicId={topicId} />
-      <RunName topicId={topicId} />
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <RunName topicId={topicId} />
+        {frame && <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />}
+      </div>
       {!runId && <NoExtraction topicId={topicId} />}
 
       {schema.isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
@@ -62,13 +66,7 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {frame && schema.frames && (
-        <FramePicker frames={schema.frames} frame={frame} topicId={topicId} onSelect={setPicked} />
-      )}
-
-      {frame && (
-        <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />
-      )}
+      {frame && schema.frames && <SchemaLegend frames={schema.frames} frame={frame} onSelect={setPicked} />}
 
       {frame && framePapers.length > 0 && paperIds.size === 0 && (
         <p className="mt-4 text-sm font-medium text-foreground" role="status">
