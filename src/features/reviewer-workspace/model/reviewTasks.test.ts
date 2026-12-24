@@ -214,6 +214,18 @@ describe("completion: every task decided", () => {
     expect(done.next).toBeNull();
   });
 
+  it("a non-empty scope whose papers have no tasks is all decided", () => {
+    const noTasks = { run_id: RUN, papers: [{ paper_id: "P1", fields: [], task_list: [] }] };
+    const view = buildReviewLanding({
+      tasks: reviewTasksFromIndex(noTasks),
+      scope: resolveReviewScope(noTasks, false, null),
+      judgments: [],
+      filters: REVIEW_TASK_DEFAULT_FILTERS,
+    });
+    expect(view.panel).toMatchObject({ made: 0, total: 0, allDecided: true });
+    expect(view.next).toBeNull();
+  });
+
   it("an empty scope is not all decided", () => {
     const empty = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P2", "P3"));
     expect(landing(empty).panel).toMatchObject({ made: 0, total: 0, allDecided: false });

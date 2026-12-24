@@ -168,7 +168,7 @@ export function reviewKindSections(
   });
 }
 
-/** No wrap-around; with `afterTaskId`, the walk starts after it even when it is not queued. */
+/** The first undecided row, after `afterTaskId` when given; no wrap-around. */
 export function nextUndecidedTask(
   rows: readonly ReviewTaskRow[],
   afterTaskId?: string | null

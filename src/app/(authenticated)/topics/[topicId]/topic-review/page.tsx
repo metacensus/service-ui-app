@@ -62,7 +62,7 @@ const TopicReview = ({ params }: Props) => {
     writeReviewExpansion
   );
   const setExpansion = (kind: ReviewTaskKind, open: boolean) =>
-    setExpansionValue({ sections: { ...expansion.sections, [kind]: open } });
+    setExpansionValue({ ...expansion, [kind]: open });
 
   const runParam = useRunParam();
   const run = useSelectedRun(topicId);
@@ -234,7 +234,7 @@ const TopicReview = ({ params }: Props) => {
               key={section.kind}
               section={section}
               taskHref={taskHref}
-              open={expansion.sections[section.kind] ?? false}
+              open={expansion[section.kind] ?? false}
               onOpen={(open) => setExpansion(section.kind, open)}
             />
           ))}

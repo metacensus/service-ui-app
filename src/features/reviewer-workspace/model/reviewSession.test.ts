@@ -61,18 +61,18 @@ describe("the landing's session toggles", () => {
 describe("the landing's open sections", () => {
   it("start closed, and read back what was written", () => {
     const storage = memoryStorage();
-    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
-    writeReviewExpansion(storage, { sections: { derived: true } });
-    expect(readReviewExpansion(storage)).toEqual({ sections: { derived: true } });
+    expect(readReviewExpansion(storage)).toEqual({});
+    writeReviewExpansion(storage, { derived: true });
+    expect(readReviewExpansion(storage)).toEqual({ derived: true });
     expect([...storage.items.keys()]).toEqual([REVIEW_EXPANSION_KEY]);
   });
 
   it("an unreadable or malformed stored value reads as all closed", () => {
     const storage = memoryStorage();
     storage.items.set(REVIEW_EXPANSION_KEY, "{not json");
-    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
-    storage.items.set(REVIEW_EXPANSION_KEY, JSON.stringify({ sections: ["derived"] }));
-    expect(readReviewExpansion(storage)).toEqual({ sections: {} });
+    expect(readReviewExpansion(storage)).toEqual({});
+    storage.items.set(REVIEW_EXPANSION_KEY, JSON.stringify(["derived"]));
+    expect(readReviewExpansion(storage)).toEqual({});
     const throwing = {
       getItem: () => {
         throw new Error("denied");
@@ -81,8 +81,8 @@ describe("the landing's open sections", () => {
         throw new Error("quota");
       },
     };
-    expect(readReviewExpansion(throwing)).toEqual({ sections: {} });
-    expect(() => writeReviewExpansion(throwing, { sections: {} })).not.toThrow();
-    expect(readReviewExpansion(null)).toEqual({ sections: {} });
+    expect(readReviewExpansion(throwing)).toEqual({});
+    expect(() => writeReviewExpansion(throwing, {})).not.toThrow();
+    expect(readReviewExpansion(null)).toEqual({});
   });
 });
