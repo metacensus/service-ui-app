@@ -7,6 +7,8 @@ import type { AnchorHTMLAttributes, ReactNode } from "react";
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
+  /** The destination's query, as TanStack Router takes it. */
+  search?: Record<string, unknown>;
   children?: ReactNode;
   // next/link props that are no-ops here:
   prefetch?: boolean;
@@ -18,6 +20,7 @@ type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 
 export default function Link({
   href,
+  search,
   children,
   prefetch: _prefetch,
   scroll: _scroll,
@@ -41,7 +44,7 @@ export default function Link({
   }
 
   return (
-    <RouterLink to={href} replace={replace} {...rest}>
+    <RouterLink to={href} search={search as never} replace={replace} {...rest}>
       {children}
     </RouterLink>
   );

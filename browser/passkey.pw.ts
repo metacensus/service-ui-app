@@ -56,7 +56,7 @@ async function expectOutcome(
         const text = (await said().catch(() => "")).trim();
         const others = await otherAlerts();
         const seen = `${JSON.stringify(call)}, url ${page.url()}, says "${text}", ${others} other alerts, ${after} ${sent ? "" : "not "}sent`;
-        if (call.outcome === "resolved" && /\/(dashboard|second-key)$/.test(page.url())) return "ok";
+        if (call.outcome === "resolved" && /\/(dashboard|account)$/.test(page.url())) return "ok";
         if (call.outcome !== "resolved" && reasons.includes(text) && !others) return "ok";
         const open = call.called && call.outcome === undefined && !sent && text === busy && !others;
         return open && Date.now() - start > 5_000 ? "ok" : seen;

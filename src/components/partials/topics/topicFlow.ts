@@ -3,13 +3,42 @@ export type TopicFlowStage = {
   href: string;
   /** Path prefixes that mark this stage active; defaults to `href`. */
   activePrefixes?: string[];
+  /** The address's query, when the stage reopens where it was left. */
+  search?: Record<string, string | number>;
 };
+
+export type StageSearch = NonNullable<TopicFlowStage["search"]>;
+
+const listKey = (topicId: string) => `analysis-list:${topicId}`;
+
+/** The Analysis list address this tab last used for the topic, as its query; empty when none is kept or storage fails. */
+export function readAnalysisList(topicId: string): StageSearch {
+  try {
+    const parsed: unknown = JSON.parse(window.sessionStorage.getItem(listKey(topicId)) ?? "{}");
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, v]) => typeof v === "string" || typeof v === "number")
+    );
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the Analysis list's query for the topic; storage that fails keeps nothing. */
+export function writeAnalysisList(topicId: string, search: StageSearch): void {
+  try {
+    if (Object.keys(search).length === 0) window.sessionStorage.removeItem(listKey(topicId));
+    else window.sessionStorage.setItem(listKey(topicId), JSON.stringify(search));
+  } catch {
+    // Without storage the link opens the bare address.
+  }
+}
 
 export type TopicFlowState = "past" | "current" | "future";
 
 /** The topic's stages in the order work moves through them. The dashboard is
  *  the overview of all of them, so it sits outside the flow. */
-export function topicFlowStages(topicId: string): TopicFlowStage[] {
+export function topicFlowStages(topicId: string, analysis: StageSearch = {}): TopicFlowStage[] {
   const base = `/topics/${topicId}`;
   return [
     { name: "Papers", href: `${base}/topic-papers` },
@@ -18,7 +47,11 @@ export function topicFlowStages(topicId: string): TopicFlowStage[] {
       href: `${base}/topic-review/schema`,
       activePrefixes: [`${base}/topic-review`],
     },
-    { name: "Analysis", href: `${base}/topic-analysis` },
+    {
+      name: "Analysis",
+      href: `${base}/topic-analysis`,
+      search: Object.keys(analysis).length > 0 ? analysis : undefined,
+    },
     { name: "Workbench", href: `${base}/topic-workbench` },
     { name: "Statements", href: `${base}/topic-consensus-statements` },
   ];
