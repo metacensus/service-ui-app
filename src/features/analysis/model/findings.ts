@@ -1,5 +1,5 @@
 import type { ForestRow } from "@metacensus/library-ui";
-import { cellSubject, cellText, newestFirst } from "@/features/extraction";
+import { cellSubject, cellText, newestFirst, runEntities } from "@/features/extraction";
 import {
   Provenance_Act,
   Value_Kind,
@@ -28,8 +28,8 @@ export async function latestFinished(
   return null;
 }
 
-/** A run amends its schema forward, so its latest frame resolves every result's fields. */
-export const frameEntities = (run: Run): RunFrame_Entity[] => run.frames.at(-1)?.entities ?? [];
+/** The entities of every frame of the run, so a field set in an earlier frame resolves too. */
+export const frameEntities = (run: Run): RunFrame_Entity[] => runEntities(run);
 
 const NUMERIC = new Set(["number", "integer", "quantity"]);
 

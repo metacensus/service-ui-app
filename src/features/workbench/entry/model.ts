@@ -1,3 +1,4 @@
+import { runEntities } from "@/features/extraction";
 import {
   Analysis_Status,
   AnalysisSandbox_Kind,
@@ -31,15 +32,14 @@ export type DataSet = {
   papers?: number;
 };
 
-/** The papers the run extracted, the fields of its latest schema version, and,
+/** The papers the run extracted, the fields of every schema it adopted, and,
  *  once its results are read, the rows they hold. */
 export const dataSetOf = (run: Run, results?: readonly ResultSummary[]): DataSet => {
-  const frame = run.frames.at(-1);
   return {
     runId: run.id,
     name: run.name,
     papers: run.papers.filter((p) => p.outcome === RunPaper_Outcome.Extracted).length,
-    fields: frame?.entities.reduce((sum, entity) => sum + entity.fields.length, 0),
+    fields: run.frames.length > 0 ? runEntities(run).reduce((sum, entity) => sum + entity.fields.length, 0) : undefined,
     rows: results?.reduce((sum, result) => sum + result.rows, 0),
   };
 };
