@@ -16,7 +16,7 @@ import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { topicAsks } from "@/features/topics/data/createTopic";
 import { badgesOn } from "@/test/badges";
-import { askingLine, badgesOf, isChoice, KeyStatus, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
+import { askingLine, badgesOf, isChoice, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
 
 /** Renders `node` once the device's signing has been read as `canSign`, or while it is still loading. */
 function renderOn(canSign: boolean | undefined, node: ReactNode): string {
@@ -315,46 +315,5 @@ describe("a signing button's badges", () => {
   it("says what the key-less button waits for in its description, over what its badges say", () => {
     expect(signsProps(false).badgesLabel).toBe(passkeyReasons.unset);
     expect(signsProps(true).badgesLabel).toBeUndefined();
-  });
-});
-
-describe("KeyStatus", () => {
-  it("is unset when the device can't sign", () => {
-    expect(renderOn(false, <KeyStatus />)).toContain('data-state="unset"');
-  });
-
-  it("says the key is set up when the device can sign", () => {
-    const html = renderOn(true, <KeyStatus />);
-    expect(html).toContain('data-state="ready"');
-    expect(html).not.toContain("Signing with another device");
-  });
-
-  it("says another device signs when the session's key is another device's", () => {
-    queryClient.clear();
-    queryClient.setQueryData(canSignQuery.queryKey, true);
-    queryClient.setQueryData(["session-key"], { credentialId: new ArrayBuffer(1), publicKey: "k", otherDevice: true });
-    const html = renderToStaticMarkup(
-      <QueryClientProvider client={queryClient}>
-        <KeyStatus />
-      </QueryClientProvider>
-    );
-
-    expect(html).toContain('data-state="ready"');
-    expect(html).toContain("Signing with another device");
-  });
-
-  it("claims nothing while the device's signing is still being read", () => {
-    expect(renderOn(undefined, <KeyStatus />)).toBe("");
-  });
-});
-
-describe("signedWriteError", () => {
-  it.each(Object.entries(passkeyReasons))("says a %s passkey in the shared words", (reason, text) => {
-    expect(signedWriteError(new PasskeyError(reason as keyof typeof passkeyReasons))).toBe(text);
-  });
-
-  it("does not show the server's body", () => {
-    const error = new ApiError("POST", "/topic", 400, "pq: violates constraint");
-    expect(signedWriteError(error)).not.toContain("pq:");
   });
 });

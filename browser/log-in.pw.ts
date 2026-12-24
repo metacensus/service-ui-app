@@ -145,7 +145,7 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
 
   await expect(page).toHaveURL(/\/dashboard$/);
   expect(await storedPasskey(page)).toEqual({ credentialId: expect.anything(), publicKey: expect.any(String) });
-  await expect(page.getByRole("button", { name: "Key set up" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Test User", exact: true })).toBeVisible();
   expect(challenges.served).toBe(1);
 });
 
@@ -196,7 +196,7 @@ test("a held challenge is fetched again as it nears its expiry", async ({ page }
 test.describe("over hybrid", () => {
   test.use({ tolerated: [`${api}/topic`] });
 
-  test("a phone signs in, this device keeps only which key signs, the key control says another device signs, and a write signs with it", async ({
+  test("a phone signs in, this device keeps only which key signs, the Account page says another device signs, and a write signs with it", async ({
     page,
   }) => {
     const phone = await passkey();
@@ -212,12 +212,11 @@ test.describe("over hybrid", () => {
       publicKey: expect.any(String),
       otherDevice: true,
     });
-    const key = page.getByRole("button", { name: "Signing with another device" });
-    await key.click();
-    await expect(page.getByRole("dialog", { name: "Your passkey" })).toContainText("asks it");
+    await expect(page.getByRole("banner").getByRole("button", { name: "Test User", exact: true })).toBeVisible();
+    await page.goto("/account");
+    await expect(page.getByRole("region", { name: "Signing on this session" })).toContainText("asks it");
     await settled(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
-    await page.keyboard.press("Escape");
 
     // A write signs with the key the login stored, under its keyId. The API refuses it, so the page stays put.
     const signed: string[] = [];

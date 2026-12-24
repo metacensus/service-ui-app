@@ -1,13 +1,14 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, type KeyRecord } from "@metacensus/library-api";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasskeyError, type Passkey } from "@/lib/passkey";
+import { keysQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { canSignQuery, recheckSigning, useCanSign } from "./useCanSign";
+import { canSignQuery, isSignUpKey, keyHeld, recheckSigning, useCanSign, useKeyAttention } from "./useCanSign";
 
 const { getPasskey } = vi.hoisted(() => ({
   getPasskey: vi.fn<() => Promise<Passkey | undefined>>(),
@@ -88,6 +89,51 @@ describe("canSignQuery", () => {
     signedUpWith("account-key", [other.passkey.publicKey]);
 
     await expect(canSign()).resolves.toBe(false);
+  });
+});
+
+describe("keyHeld", () => {
+  it("names the sign-up key without reading the list", async () => {
+    const mine = await storedKey();
+    signedUpWith(mine.kid);
+
+    await expect(isSignUpKey(mine.passkey)).resolves.toBe(true);
+    await expect(keyHeld(mine.passkey)).resolves.toBe("signUp");
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/self/key"))).toBe(false);
+  });
+
+  it("names a listed key, and none for a key the account does not hold", async () => {
+    const enrolled = await storedKey();
+    const stranger = await storedKey();
+    signedUpWith("account-key", [enrolled.passkey.publicKey]);
+
+    await expect(keyHeld(enrolled.passkey)).resolves.toBe("listed");
+    await expect(keyHeld(stranger.passkey)).resolves.toBeUndefined();
+    await expect(isSignUpKey(enrolled.passkey)).resolves.toBe(false);
+  });
+});
+
+describe("useKeyAttention", () => {
+  const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z" } as KeyRecord;
+  const read = (canSign?: boolean, listed?: KeyRecord[]) => {
+    queryClient.clear();
+    if (canSign !== undefined) queryClient.setQueryData(canSignQuery.queryKey, canSign);
+    if (listed) queryClient.setQueryData(keysQuery.queryKey, listed);
+    return renderToStaticMarkup(createElement(() => String(useKeyAttention())));
+  };
+
+  it("asks for a key on this device first, since a session without one cannot sign", () => {
+    expect(read(false, [])).toBe("no-device-key");
+    expect(read(false, [key])).toBe("no-device-key");
+  });
+
+  it("asks for a second key when the account lists none", () => {
+    expect(read(true, [])).toBe("second-key");
+  });
+
+  it("claims nothing for a session that signs on an account with a listed key, or while the reads load", () => {
+    expect(read(true, [key])).toBe("undefined");
+    expect(read(undefined, undefined)).toBe("undefined");
   });
 });
 

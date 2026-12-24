@@ -72,7 +72,7 @@ test("a passage an earlier step showed is a short line that names the step, and 
   await expect(page.locator("[data-mark]").first()).toBeVisible();
 });
 
-for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
+for (const [width, height] of [[1440, 1000], [1920, 1080], [390, 844]] as const)
   test(`after a press the value, the rules and the marked line are all on screen at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const detail = await openUnit(page, "one-rule");

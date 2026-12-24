@@ -2,7 +2,8 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
-test.use({ signedIn: true });
+// The Paper picker lists its options below the page, so the window is tall enough to hold the list.
+test.use({ signedIn: true, viewport: { width: 1280, height: 900 } });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, vocabulary = "") => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary });

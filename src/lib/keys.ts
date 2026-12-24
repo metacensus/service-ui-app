@@ -15,7 +15,6 @@ export const keysQuery = queryOptions({
   queryFn: () => apiClient.listKeys({}),
 });
 
-/** The redirect to the Keys section, carrying `href` to return to. */
 const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
 
 /** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */

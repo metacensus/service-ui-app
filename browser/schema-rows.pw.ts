@@ -81,10 +81,7 @@ test("a row is one mark per cell, a column per field with its printed field fold
   expect(await marks(page, 4)).toEqual(["number"]);
   expect(await marks(page, 5)).toEqual(["text"]);
   expect(await marks(page, 6)).toEqual([]);
-  // The grid ends above the key strip, which the drawer leaves room for.
   const grid = (await page.getByTestId("rows-grid").boundingBox())!;
-  const strip = (await page.locator("[data-key-strip]").boundingBox())!;
-  expect(grid.y + grid.height).toBeLessThanOrEqual(strip.y);
   expect(grid.height).toBeGreaterThan(150);
   // A mark is drawn at 14px and the cell carries no text.
   const box = (await gridRow(page, 0).getByRole("img").first().boundingBox())!;

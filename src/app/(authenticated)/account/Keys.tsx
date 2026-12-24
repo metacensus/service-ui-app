@@ -5,7 +5,7 @@ import { useRouter, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { sessionKeyQuery } from "@/components/shared/SignedWrite";
-import { keyHeld } from "@/hooks/useCanSign";
+import { isSignUpKey } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
@@ -18,7 +18,7 @@ const thisDeviceQuery = {
   queryKey: ["this-device-key"],
   queryFn: async (): Promise<ThisDevice> => {
     const passkey = await queryClient.ensureQueryData(sessionKeyQuery);
-    return passkey ? { publicKey: passkey.publicKey, signUp: (await keyHeld(passkey)) === "signUp" } : null;
+    return passkey ? { publicKey: passkey.publicKey, signUp: await isSignUpKey(passkey) } : null;
   },
   staleTime: Infinity,
 };
@@ -56,7 +56,7 @@ export function KeyList({
       <ul className="mt-2">
         <Row label="Signed up with" recorded={signedUp} here={device?.signUp === true} />
         {listed?.map((key) => (
-          <Row key={key.id} label="Added" recorded={key.recorded} here={device?.publicKey === key.publicKey && !device.signUp} />
+          <Row key={key.id} label="Added" recorded={key.recorded} here={device?.publicKey === key.publicKey} />
         ))}
       </ul>
     </>
@@ -80,7 +80,6 @@ export function Keys() {
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
-  // An account sent here to add a key goes on to where it was going once one is listed.
   const sentHere = useRef(false);
   useEffect(() => {
     if (sentToAdd(keys, carriesReturn)) sentHere.current = true;

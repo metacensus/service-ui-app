@@ -15,10 +15,12 @@ test("the account menu opens by keyboard and logs out", async ({ page }) => {
   await expect(account).toBeFocused();
   await page.keyboard.press("Enter");
   const logOut = page.getByRole("menuitem", { name: "Log out" });
-  await expect(logOut).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Account" })).toBeFocused();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
+  await page.keyboard.press("ArrowDown");
+  await expect(logOut).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/log-in$/);
   expect(calls).toContain(`${api}/logout`);

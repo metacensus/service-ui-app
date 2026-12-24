@@ -48,7 +48,7 @@ describe(routes.app.account, () => {
     expect(html).toContain("Log out");
   });
 
-  it("with one key opens Keys on the caution and the add-a-key controls, which sign twice", async () => {
+  it("with one key opens Keys on the caution and the add-a-key buttons, which sign twice", async () => {
     const html = await render([]);
 
     expect(html).toContain("Your account holds one key. If the device holding it is lost, so is the account.");

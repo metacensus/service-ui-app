@@ -83,7 +83,6 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await page.route(new RegExp(`${origin}${api}/topic/[^/]+/run/[^/]+/message(\\?.*)?$`), (route) =>
     route.request().method() === "GET" ? route.fulfill({ status: 200, ...json({ items: [] }) }) : route.abort()
   );
-  // `ListKeys` leaves out the sign-up key: an account holding a second key lists one.
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
   await page.route(`${origin}${api}/self/key`, (route) => {
