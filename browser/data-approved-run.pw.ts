@@ -157,7 +157,7 @@ test("a 503 on the approved version says so and offers Try again", async ({ page
 
 test("an unsealed run takes no change, and says only a sealed run can have an approved version", async ({ page }) => {
   await serveApprovedRun(page, { revision: 1, removed: [removed("p2", "A letter, not a study")], unsealed: true });
-  await page.goto(TABLE);
+  await page.goto(`${TABLE}&run=r1`);
   await expect(page.getByText(/this run isn’t sealed\. Choose another run\./)).toBeVisible();
   await expect(page.getByLabel("Select 2021\u00a0Synthetic study 1", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Remove \d+ from approved version/ })).toHaveCount(0);
@@ -262,7 +262,7 @@ test.describe("the chat", () => {
   test("an unsealed run's proposal shows the sealed-run line and no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [], unsealed: true });
     served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } });
-    await page.goto(CHAT);
+    await page.goto(`${CHAT}&run=r1`);
     await expect(page.getByText("this run isn’t sealed. Choose another run.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
   });

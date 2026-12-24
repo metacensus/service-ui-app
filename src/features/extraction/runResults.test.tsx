@@ -86,6 +86,18 @@ describe("selectRun", () => {
     expect(selectRun([older, run], older.id)?.id).toBe(older.id);
   });
 
+  it("reads the newest sealed run, not a newer one still being written", () => {
+    const writing = { ...run, id: "run-writing", recorded: "2026-12-20T00:00:00Z", seal: undefined };
+    expect(selectRun([older, run, writing])?.id).toBe(run.id);
+    expect(selectRun([older, run, writing], writing.id)?.id).toBe(writing.id);
+  });
+
+  it("reads no run when none is sealed, and names the unsealed run an id picks", () => {
+    const writing = { ...run, seal: undefined };
+    expect(selectRun([writing, { ...older, seal: undefined }])).toBeNull();
+    expect(selectRun([writing], writing.id)?.id).toBe(writing.id);
+  });
+
   it("ranks a run with no recorded time last, however early it is listed", () => {
     const unrecorded = { ...run, id: "run-unrecorded", recorded: undefined };
     expect(selectRun([unrecorded, older])?.id).toBe(older.id);

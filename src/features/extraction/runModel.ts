@@ -1,4 +1,4 @@
-import { latestRecorded, type Evidence, type Place } from "@metacensus/library-ui";
+import { latestSealed, type Evidence, type Place } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
@@ -44,10 +44,10 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-/** The run `runId` names, or without one the most recently recorded; `null` when there is no such run. */
+/** The run `runId` names, sealed or not, or without one the most recently recorded sealed run; `null` when there is no such run. */
 export function selectRun(runs: Run[], runId?: string): Run | null {
   if (runId) return runs.find((r) => r.id === runId) ?? null;
-  return latestRecorded(runs);
+  return latestSealed(runs);
 }
 
 export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);

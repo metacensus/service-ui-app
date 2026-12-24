@@ -36,6 +36,7 @@ const run = (id: string, name: string, recorded: string) =>
     id,
     name,
     recorded,
+    seal: {},
     topicId: "t1",
     engine: { name: "any-engine", version: "9.1" },
     papers: [...Array(5).fill("Extracted"), ...Array(2).fill("Failed")].map((outcome, i) => ({ paperId: `p${i}`, outcome })),
@@ -131,6 +132,21 @@ describe.each([
 describe("the run and members panel's states", () => {
   const runs = [run("r1", "pass-1", "2026-01-01T00:00:00Z")];
 
+  it("says the run is unknown when the URL names one the topic lacks, sealed runs or not", () => {
+    reads.extraction = extraction({ run: null, unknownRun: true, noneSealed: true });
+    const html = render({});
+    expect(html).toContain("Unknown run.");
+    expect(html).not.toContain("No sealed run yet.");
+    expect(html).not.toContain("No run yet.");
+  });
+
+  it("says no sealed run yet when the topic has runs and none is sealed", () => {
+    reads.extraction = extraction({ run: null, noneSealed: true });
+    const html = render({});
+    expect(html).toContain("No sealed run yet.");
+    expect(html).not.toContain("No run yet.");
+  });
+
   it("says no review item is selected rather than drawing an empty meter", () => {
     reads.extraction = extraction({ review: part({ ...progress, overall: { judged: 0, total: 0 } }) });
     const html = render({ runs });
@@ -140,10 +156,10 @@ describe("the run and members panel's states", () => {
 
   it("loads the run while it is pending, and offers a retry when its read fails", () => {
     reads.extraction = extraction({ run: undefined, read: part(undefined, { isPending: true }) });
-    expect(render({})).toContain("Loading the latest run");
+    expect(render({})).toContain("Loading the run");
     reads.extraction = extraction({ run: undefined, read: part(undefined, { isError: true }) });
     const html = render({});
-    expect(html).toContain("Could not load the latest run.");
+    expect(html).toContain("Could not load the run.");
     expect(html).toContain("Try again");
   });
 
@@ -154,7 +170,7 @@ describe("the run and members panel's states", () => {
     expect(html).toContain("3 of 12 review items judged");
     expect(html).toContain("Could not load the rows.");
     expect(html).toContain("Try again");
-    expect(html).not.toContain("Could not load the latest run.");
+    expect(html).not.toContain("Could not load the run.");
   });
 
   it("draws the run and its rows when the review fails, and offers a retry for the review", () => {
