@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Menu, SearchInput } from "@metacensus/library-ui";
+import { Menu, Preview, SearchInput } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import {
@@ -24,10 +24,11 @@ import { KINDS, KindTip } from "./kinds";
 /** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
 const GUTTER = 72;
-const COLUMNS: Record<GraphKind, { head: string; unit: [string, string] }> = {
-  wording: { head: "Printed", unit: ["wording", "wordings"] },
-  field: { head: "Field", unit: ["field", "fields"] },
-  value: { head: "Value", unit: ["value", "values"] },
+/** Each column's name, its unit, and what it holds, which its head previews. */
+const COLUMNS: Record<GraphKind, { head: string; unit: [string, string]; about: string }> = {
+  wording: { head: "Printed", unit: ["wording", "wordings"], about: "The words each paper printed, as the run found them." },
+  field: { head: "Field", unit: ["field", "fields"], about: "The fields that read those words." },
+  value: { head: "Value", unit: ["value", "values"], about: "What each field read the words as: an entry of the field's list, or one waiting to join it." },
 };
 /** What each order is called. */
 const ORDERS: Record<ColumnOrder, string> = { most: "Most rows", fewest: "Fewest rows", fields: "Field order" };
@@ -51,11 +52,62 @@ type NodeProps = {
   onPoint: (on: boolean) => void;
 };
 
-/** A box fills its slot; the icon, where it has one, sits beside the button, which names it by `aria-describedby`. */
+/** What a value's preview shows: its name, then its entry's scope and excludes, or that it waits. */
+function ValueDetails({ node }: { node: GraphNode }) {
+  return (
+    <>
+      <p className="m-0 font-medium">{node.name}</p>
+      {node.waiting ? (
+        <p className="m-0">Waiting for a value: no entry of its list holds it yet.</p>
+      ) : (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          {node.scope && (
+            <>
+              <dt className="text-muted-foreground">Covers</dt>
+              <dd className="m-0">{node.scope}</dd>
+            </>
+          )}
+          {node.excludes && (
+            <>
+              <dt className="text-muted-foreground">Does not cover</dt>
+              <dd className="m-0">{node.excludes}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </>
+  );
+}
+
+/**
+ * A box fills its slot; the icon, where it has one, sits beside the button,
+ * which names it by `aria-describedby`. A value that waits, or whose entry has
+ * a scope or excludes, previews them on hover or focus; any other box names
+ * itself by its title.
+ */
 function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
   const tip = useId();
   const rows = `${node.rows} ${node.rows === 1 ? "row" : "rows"}`;
   const note = node.shared > 1 ? `${rows} · ${node.shared} fields at once` : rows;
+  const previewed = node.waiting || node.scope !== "" || node.excludes !== "";
+  const button = (
+    <button
+      aria-describedby={node.waiting ? tip : undefined}
+      aria-pressed={state === "selected"}
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
+      data-node={node.key}
+      data-pointed={pointed}
+      data-state={state}
+      title={previewed ? undefined : node.name}
+      type="button"
+      onBlur={() => onPoint(false)}
+      onClick={onSelect}
+      onFocus={() => onPoint(true)}
+    >
+      <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
+      <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
+    </button>
+  );
   return (
     <div
       className={cn(
@@ -71,22 +123,13 @@ function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
       onPointerLeave={() => onPoint(false)}
     >
       {node.waiting && <KindTip id={tip} of="waiting" />}
-      <button
-        aria-describedby={node.waiting ? tip : undefined}
-        aria-pressed={state === "selected"}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
-        data-node={node.key}
-        data-pointed={pointed}
-        data-state={state}
-        title={node.name}
-        type="button"
-        onBlur={() => onPoint(false)}
-        onClick={onSelect}
-        onFocus={() => onPoint(true)}
-      >
-        <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
-        <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
-      </button>
+      {previewed ? (
+        <Preview className="grid max-w-sm gap-1 text-sm" details={<ValueDetails node={node} />}>
+          {button}
+        </Preview>
+      ) : (
+        button
+      )}
     </div>
   );
 }
@@ -135,8 +178,9 @@ type Props = {
 
 /**
  * An entity's printed wordings, the fields that read them and the values those
- * read, in three columns joined by curved lines. Each head holds the kind's icon,
- * the name and the count, a search and an ordering; a column shows its first
+ * read, in three columns joined by curved lines. Each head holds the kind's icon
+ * and the name, one button previewing what the column holds, then the count, a
+ * search and an ordering; a column shows its first
  * `COLUMN_SHOWN` items in that order; "+n more" opens the rest and the foot the
  * items with no rows.
  *
@@ -178,15 +222,24 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
     <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
       {GRAPH_KINDS.flatMap((kind, i) => {
         const spec = COLUMNS[kind];
+        const Icon = KINDS[kind].Icon;
         const total = all[kind].length;
         const unit = spec.unit[total === 1 ? 0 : 1];
         const orders: ColumnOrder[] = kind === "field" ? ["most", "fewest"] : ["most", "fewest", "fields"];
         const head = (
           <div className="flex flex-col" data-head={kind} key={kind}>
-            <div className="flex h-8 items-center gap-1.5">
-              <KindTip of={kind} />
-              <h3 className="m-0 min-w-0 truncate text-sm font-medium">
-                {spec.head}{" "}
+            <div className="flex h-8 items-center">
+              <h3 className="-m-0.5 min-w-0 truncate p-0.5 text-sm font-medium">
+                <Preview details={<p className="m-0 max-w-xs text-sm">{spec.about}</p>}>
+                  <button
+                    className="inline-flex cursor-help items-center gap-1.5 rounded-sm bg-transparent p-0 align-middle font-medium focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-mc-ink-accent"
+                    data-head-name={kind}
+                    type="button"
+                  >
+                    <Icon className={KINDS[kind].className} />
+                    {spec.head}
+                  </button>
+                </Preview>{" "}
                 <span className="font-normal text-muted-foreground">
                   · {searching ? `${kept[kind]} of ${total}` : total} {unit}
                 </span>

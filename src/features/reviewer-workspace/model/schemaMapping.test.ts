@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 
 import type { FrameRead } from "../data/api-schema";
-import { COLUMN_SHOWN, emptyViews, isMore, keptOf, layoutOf, lineId, mappingGraphOf, mappingOf, traceOf, type ColumnOrder, type GraphKind, type GraphNode, type MappingGraph, type Slot } from "./schemaMapping";
+import {
+  COLUMN_SHOWN,
+  emptyViews,
+  isMore,
+  keptOf,
+  layoutOf,
+  lineId,
+  mappingGraphOf,
+  mappingOf,
+  traceOf,
+  type ColumnOrder,
+  type GraphKind,
+  type GraphNode,
+  type MappingGraph,
+  type MappingRun,
+  type Slot,
+} from "./schemaMapping";
 
 const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string } = {}) => ({
   name,
@@ -90,22 +106,16 @@ const graphEntities: FrameRead["entities"] = [
     ],
   },
 ];
-const graphFrame = (results: unknown[]) =>
-  ({
-    entities: graphEntities,
-    groups: [
-      {
-        name: "sample",
-        labels: [
-          { vocabulary: "labels", id: "a", label: "Alpha", aliases: [], fields: ["label"] },
-          { vocabulary: "labels", id: "b", label: "Beta", aliases: [], fields: ["label"] },
-        ],
-      },
-    ],
-    // "old" was retired in favour of "a"; "gone" was retired with no replacement.
-    currentId: (_vocabulary: string, id: string) => (id === "old" ? "a" : id),
-    results,
-  }) as unknown as FrameRead;
+const graphFrame = (results: unknown[]) => ({ entities: graphEntities, results }) as unknown as FrameRead;
+const entry = (id: string, label: string, scope = "", excludes = "") => ({ id, label, scope, excludes });
+const retired = (oldId: string, replacedBy: string) => ({ oldId, reason: "duplicate", replacedBy });
+// "old" was retired in favour of "a"; "gone" was retired with no replacement.
+const run = {
+  vocabularies: [
+    { name: "labels", entries: [entry("a", "Alpha", "Alpha grades of every kind.", "Beta grades."), entry("b", "Beta")], retired: [retired("old", "a"), retired("gone", "")] },
+    { name: "sizes", entries: [], retired: [] },
+  ],
+} as unknown as MappingRun;
 
 describe("mappingGraphOf", () => {
   const shown = new Set(["p1", "p2"]);
@@ -123,7 +133,8 @@ describe("mappingGraphOf", () => {
       result("p3", row("5", cell("label", term("labels", "b", "hidden paper"))))
     ]),
     "sample",
-    shown
+    shown,
+    run
   );
 
   it("lists each wording, the fields that read a printed field and the values they read, most rows first, over the shown papers", () => {
@@ -150,10 +161,10 @@ describe("mappingGraphOf", () => {
   });
 
   it("is empty for papers it holds no result of, and keeps its readers as fields", () => {
-    const none = mappingGraphOf(graphFrame([]), "sample", shown);
+    const none = mappingGraphOf(graphFrame([]), "sample", shown, run);
     expect([none.wordings, none.values, none.links]).toEqual([[], [], []]);
     expect(none.fields.map((n) => n.name)).toEqual(["label", "label_alt", "size"]);
-    expect(mappingGraphOf(graphFrame([]), "nowhere", shown).fields).toEqual([]);
+    expect(mappingGraphOf(graphFrame([]), "nowhere", shown, run).fields).toEqual([]);
   });
 
   it("traces a field both ways, a wording on to values, a value back to wordings, and a printed field's wordings", () => {
@@ -170,7 +181,8 @@ describe("mappingGraphOf", () => {
     const g = mappingGraphOf(
       graphFrame([result("p1", row("1", cell("label_printed", text("M")), cell("label", term("labels", "a", "M"), term("labels", "b", "F"))), row("2", cell("label", term("labels", "b", "F"))))]),
       "sample",
-      shown
+      shown,
+      run
     );
     const keys = (key: string) => [...traceOf(g, key)!.nodes].sort();
     expect(keys("w:M")).toEqual(["f:label", "v:labels:a", "w:M"]);
@@ -182,20 +194,60 @@ describe("mappingGraphOf", () => {
   });
 
   it("holds a wording that has a '>' in it", () => {
-    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label_printed", text(">5 mm")), cell("label", term("labels", "a", ">5 mm"))))]), "sample", shown);
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label_printed", text(">5 mm")), cell("label", term("labels", "a", ">5 mm"))))]), "sample", shown, run);
     expect(g.links).toContainEqual({ from: "w:>5 mm", to: "f:label", rows: 1 });
     expect(g.links).toContainEqual({ from: "f:label", to: "v:labels:a", rows: 1 });
     expect([...traceOf(g, "w:>5 mm")!.links].sort()).toEqual(["f:label>v:labels:a", "w:>5 mm>f:label"]);
   });
 
   it("keeps a retired id with no replacement as a box of its own, never folded onto another entry", () => {
-    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "gone", "lost wording"))))]), "sample", shown);
-    expect(g.values.map((n) => [n.key, n.name])).toEqual([["v:labels:gone", "lost wording"]]);
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "gone", "lost wording"))))]), "sample", shown, run);
+    expect(g.values.map((n) => [n.key, n.name, n.scope, n.excludes])).toEqual([["v:labels:gone", "lost wording", "", ""]]);
+  });
+
+  it("reads a value as its entry's label, with the entry's scope and excludes", () => {
+    const alpha = graph.values.find((n) => n.key === "v:labels:a")!;
+    expect([alpha.name, alpha.scope, alpha.excludes]).toEqual(["Alpha", "Alpha grades of every kind.", "Beta grades."]);
+    const beta = graph.values.find((n) => n.key === "v:labels:b")!;
+    expect([beta.name, beta.scope, beta.excludes]).toEqual(["Beta", "", ""]);
+  });
+
+  it("folds a retired id onto its replacement's box, name, scope and excludes", () => {
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "old", "old alpha"))))]), "sample", shown, run);
+    expect(g.values.map((n) => [n.key, n.name, n.scope, n.excludes])).toEqual([["v:labels:a", "Alpha", "Alpha grades of every kind.", "Beta grades."]]);
+  });
+
+  it("keeps an unknown id as a box of its own, named by its printed text, else never by its id", () => {
+    const g = mappingGraphOf(
+      graphFrame([result("p1", row("1", cell("label", term("labels", "zzz", "odd wording"))), row("2", cell("label", term("labels", "qqq", ""))))]),
+      "sample",
+      shown,
+      run
+    );
+    expect(g.values.map((n) => [n.key, n.scope, n.excludes]).sort()).toEqual([
+      ["v:labels:qqq", "", ""],
+      ["v:labels:zzz", "", ""],
+    ]);
+    expect(g.values.find((n) => n.key === "v:labels:zzz")!.name).toBe("odd wording");
+    expect(g.values.find((n) => n.key === "v:labels:qqq")!.name).not.toContain("qqq");
+  });
+
+  it("waits a pending request, keyed by its printed text", () => {
+    const tiny = graph.values.find((n) => n.waiting)!;
+    expect([tiny.key, tiny.name, tiny.scope, tiny.excludes]).toEqual(["v:sizes:?tiny", "tiny", "", ""]);
+  });
+
+  it("keeps each term's own id's box, named by its printed text, where the vocabularies were not read", () => {
+    const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "old", "old alpha"))), row("2", cell("label", term("labels", "a", "grade 3"))))]), "sample", shown, {});
+    expect(g.values.map((n) => [n.key, n.name, n.scope]).sort()).toEqual([
+      ["v:labels:a", "grade 3", ""],
+      ["v:labels:old", "old alpha", ""],
+    ]);
   });
 
   it("holds hundreds of wordings, each counted, for a column to cut", () => {
     const rows = Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label_printed", text(`wording ${i}`)), cell("label")));
-    const big = mappingGraphOf(graphFrame([result("p1", ...rows)]), "sample", shown);
+    const big = mappingGraphOf(graphFrame([result("p1", ...rows)]), "sample", shown, run);
     expect(big.wordings).toHaveLength(300);
     expect(big.wordings.length).toBeGreaterThan(COLUMN_SHOWN);
   });
@@ -213,7 +265,7 @@ const ordered = (kind: GraphKind, order: ColumnOrder) => {
 };
 
 describe("keptOf and layoutOf", () => {
-  const box = (kind: GraphKind, name: string, rows = 1): GraphNode => ({ key: `${kind[0]}:${name}`, kind, name, rows, waiting: false, shared: 1, printed: [] });
+  const box = (kind: GraphKind, name: string, rows = 1): GraphNode => ({ key: `${kind[0]}:${name}`, kind, name, rows, waiting: false, shared: 1, printed: [], scope: "", excludes: "" });
   const names = (slots: Slot[]) => slots.map((slot) => ("node" in slot ? slot.node.name : slot.toggle));
   const lineIds = (lines: ReturnType<typeof layoutOf>["lines"]) => lines.map(lineId).sort();
 
