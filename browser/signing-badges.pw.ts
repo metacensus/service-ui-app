@@ -106,7 +106,7 @@ const scenes: Scene[] = [
     open: async (page) => {
       await page.goto("/topics/t1/topic-consensus-statements");
       await page.getByRole("button", { name: "Vote", exact: true }).click();
-      return { scope: page.getByRole("dialog"), badges: 1 };
+      return { scope: page.locator("#statement-s1"), badges: 1 };
     },
   },
   {
