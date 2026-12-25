@@ -65,7 +65,7 @@ describe("statement card", () => {
         onViewVotes={noop}
       />
     );
-    expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
+    expect(html).toMatch(/<h2 class="mc-card-title[^"]*">Statement s1<\/h2>/);
     expect(html).toContain("1 of 2 votes");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");

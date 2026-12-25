@@ -88,7 +88,7 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await serve(page);
   await page.goto("/topics/t1/topic-analysis");
   const table = page.getByRole("grid", { name: "Questions" });
-  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Rows 1–25 of 30")).toBeVisible();
@@ -102,7 +102,7 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
   await expect(page.getByText("Rows 1–1 of 1")).toBeVisible();
 
-  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).uncheck();
   await page.keyboard.press("Escape");
   await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(25);

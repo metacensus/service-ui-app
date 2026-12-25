@@ -18,7 +18,6 @@ import { usePaperPdf } from "@/features/reviewer-workspace/hooks/usePaperPdf";
 import {
   dataWorkspaceFieldValue,
   dataWorkspaceValueText,
-  humanizeDataWorkspaceField,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { ruleGroupsFor, sameSource, showsMigration, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
@@ -149,7 +148,6 @@ export default function CleanEvidence({
     setPressed({ on: here, rule, button: button !== null });
     paperRef.current?.scrollIntoView({ block: "nearest", behavior });
   };
-  const onSourceSelect = (source: ProvSource) => press(source, null);
   const backToRules = () => {
     const button = pressedRef.current;
     if (!button?.isConnected) return;
