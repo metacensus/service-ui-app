@@ -52,13 +52,16 @@ type NodeProps = {
   onPoint: (on: boolean) => void;
 };
 
+/** The hourglass's words, so the mark and the preview say the same. */
+const WAITING = KINDS.waiting.label.charAt(0).toUpperCase() + KINDS.waiting.label.slice(1);
+
 /** What a value's preview shows: its name, then its entry's scope and excludes, or that it waits. */
 function ValueDetails({ node }: { node: GraphNode }) {
   return (
     <>
       <p className="m-0 font-medium">{node.name}</p>
       {node.waiting ? (
-        <p className="m-0">Waiting for a value: no entry of its list holds it yet.</p>
+        <p className="m-0">{WAITING}: no entry of its list holds it yet.</p>
       ) : (
         <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
           {node.scope && (

@@ -521,4 +521,3 @@ test("the page reads the run's vocabularies once, shared by every drawer", async
   await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
   expect(reads).toBe(1);
 });
-
