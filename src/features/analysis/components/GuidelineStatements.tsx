@@ -100,7 +100,7 @@ type CardProps = {
 const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
   const guideline = statement.content.guideline ?? blankGuideline;
-  const rests = guideline.questionIds.map((id) => ({ id, question: questions.find((q) => q.id === id) }));
+  const rests = (statement.content.guideline?.evidence ?? []).map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
   const methodology = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = methodology ? scalesOf(methodology) : noScales;
   const mine = findVoteForUser(votes, userId);

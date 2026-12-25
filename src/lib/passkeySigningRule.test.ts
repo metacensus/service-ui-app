@@ -169,6 +169,7 @@ const reads = {
   listUserKeyRevocationsSigned: () => apiClient.listUserKeyRevocationsSigned({ userId: "u" }),
   getSelf: () => apiClient.getSelf({}),
   getSelfSigned: () => apiClient.getSelfSigned({}),
+  listAnalysisCalls: () => apiClient.listAnalysisCalls({}),
 };
 
 const clientWrites = Object.keys(signed).filter((name) => name in Client.prototype);

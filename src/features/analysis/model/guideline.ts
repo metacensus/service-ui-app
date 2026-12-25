@@ -4,7 +4,7 @@ import { stateOf } from "./evidenceQuestion";
 import { gradeOptions } from "./review";
 
 /** A guideline statement as its proposer drafts it. */
-export type GuidelineDraft = PropGuideline & { text: string };
+export type GuidelineDraft = Omit<PropGuideline, "evidence"> & { text: string; questionIds: string[] };
 
 export const blankGuideline: GuidelineDraft = {
   text: "",
@@ -52,7 +52,7 @@ export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Sc
 }
 
 /** The CreateProp request for a draft. */
-export const guidelineRequest = (topicId: string, { text, ...guideline }: GuidelineDraft) => ({
+export const guidelineRequest = (topicId: string, { text, questionIds, ...guideline }: GuidelineDraft) => ({
   topicId,
   content: {
     topicId,
@@ -60,6 +60,7 @@ export const guidelineRequest = (topicId: string, { text, ...guideline }: Guidel
     description: text,
     guideline: {
       ...guideline,
+      evidence: questionIds.map((questionId) => ({ questionId })),
       reason: needsGuidelineReason(guideline) ? guideline.reason : "",
     },
   },
