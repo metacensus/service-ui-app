@@ -34,9 +34,22 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   useEffect(() => {
     if (drawerOpen) section.current?.scrollIntoView({ block: "start" });
   }, [drawerOpen]);
-  // The card the drawer shows is brought into view inside the canvas.
+  // The card the drawer shows, its outline and margin with it, is scrolled into view inside the canvas alone, so the
+  // page's one scroll is the tree's to the top.
+  const canvas = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (drawn !== null) section.current?.querySelector(`[data-card="${CSS.escape(drawn)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const view = canvas.current;
+    const outline = drawn === null ? undefined : view?.querySelector(`[data-card="${CSS.escape(drawn)}"] [data-outline]`);
+    if (!view || !outline) return;
+    const shown = view.getBoundingClientRect();
+    const card = outline.getBoundingClientRect();
+    /** The least scroll along one axis that brings `start` to `end`, each `MARGIN` out, into a box `size` long. */
+    const nearest = (scroll: number, start: number, end: number, size: number) =>
+      Math.min(Math.max(scroll, scroll + end + MARGIN - size), scroll + start - MARGIN);
+    view.scrollTo({
+      left: nearest(view.scrollLeft, card.left - shown.left, card.right - shown.left, view.clientWidth),
+      top: nearest(view.scrollTop, card.top - shown.top, card.bottom - shown.top, view.clientHeight),
+    });
   }, [drawn]);
   /** Gives focus back to a table's card, where the drawer opened from. */
   const focusCard = useCallback((name: string) => {
@@ -105,7 +118,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
       {/* The tree's top sits 6rem down when brought to the top (`scroll-mt-24`), and the page's foot leaves the legend
           7rem (its `pb-28`), so the canvas fits between them, and above the drawer's 45vh while one is open; it always
           holds a card and its margin, 6rem. */}
-      <div className={cn("overflow-auto", drawerOpen ? "max-h-[max(calc(55vh-13rem),6rem)]" : "max-h-[max(calc(100vh-13rem),6rem)]")} data-testid="schema-canvas">
+      <div className={cn("overflow-auto", drawerOpen ? "max-h-[max(calc(55vh-13rem),6rem)]" : "max-h-[max(calc(100vh-13rem),6rem)]")} data-testid="schema-canvas" ref={canvas}>
         <div className="relative" style={{ width, height }}>
           <svg className="pointer-events-none absolute inset-0" height={height} width={width}>
             {shown.map((name, index) => {
@@ -177,8 +190,8 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
                 className="absolute"
                 data-card={name}
                 key={name}
-                // A card arriving fades in as it moves, and one scrolled into view brings its margin, so its outline shows whole.
-                style={{ left: place.x, top: place.y, width: CARD_WIDTH, height: CARD_HEIGHT, opacity: now.from.has(name) ? 1 : now.t, scrollMargin: MARGIN }}
+                // A card arriving fades in as it moves.
+                style={{ left: place.x, top: place.y, width: CARD_WIDTH, height: CARD_HEIGHT, opacity: now.from.has(name) ? 1 : now.t }}
               >
                 <TableCard opened={opened.has(name)} selected={selected === key("table", name)} table={tree.tables.get(name)!} onSelect={() => pickTable(name)} onToggle={() => toggle(name)} />
               </div>

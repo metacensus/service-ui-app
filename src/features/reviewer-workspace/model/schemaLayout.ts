@@ -68,8 +68,8 @@ export function sizeOf(tree: RecordTree, opened: ReadonlySet<string>, places: Ma
 
 /**
  * The shown tables' places, left to right by depth and laid out from the children up: an opened table sits centred on
- * its children, and the roots stack as siblings under no card. Toggling a table moves only its subtree, its ancestors
- * and what comes after them.
+ * its children, and the roots stack as siblings under no card. Toggling a table holds every card of the root subtrees
+ * before its own; a subtree whose contour changes moves as one against those above it.
  */
 export function layoutOf(tree: RecordTree, opened: ReadonlySet<string>): Map<string, Place> {
   const stacked = stack(tree.roots.map((root) => subtreeOf(tree, opened, root)));
@@ -96,13 +96,14 @@ export function initialOpened(tree: RecordTree): Set<string> {
 
 /**
  * The places at `t`, from 0 to 1, of the motion from `from` to `to`: a table in both moves between them, and one newly
- * shown starts at its own x on its parent's y in `from`. A table only in `from` has gone.
+ * shown starts at its own x on the y its nearest ancestor has in `from`. A table only in `from` has gone.
  */
 export function between(tree: RecordTree, from: Map<string, Place>, to: Map<string, Place>, t: number): Map<string, Place> {
   return new Map(
     [...to].map(([name, end]) => {
-      const parent = tree.tables.get(name)!.parent;
-      const start = from.get(name) ?? { x: end.x, y: (parent === undefined ? undefined : from.get(parent)?.y) ?? end.y };
+      let ancestor = tree.tables.get(name)!.parent;
+      while (ancestor !== undefined && !from.has(ancestor)) ancestor = tree.tables.get(ancestor)!.parent;
+      const start = from.get(name) ?? { x: end.x, y: ancestor === undefined ? end.y : from.get(ancestor)!.y };
       return [name, { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t }];
     })
   );

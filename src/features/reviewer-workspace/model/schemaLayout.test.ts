@@ -69,11 +69,14 @@ describe("layoutOf", () => {
     expect(Math.min(...[...places.values()].map(({ y }) => y))).toBe(MARGIN);
   });
 
-  it("holds every card before a toggled table but its ancestors", () => {
-    const opened = placesOf(ALL);
-    // Folding b, the last root, moves none of a's subtree.
-    const folded = placesOf(["a", "a1"]);
-    for (const name of ["a", "a1", "a2", "a11", "a12", "a13"]) expect(folded.get(name)).toEqual(opened.get(name));
+  it("holds every card of the root subtrees before the toggled table's own, which moves where its contour changes", () => {
+    const leaves = (parent: string, count: number) => Array.from({ length: count }, (_, i) => `${parent}_${i}`);
+    const deep = treeOf({ a: ["a1"], a1: ["a11", "a12", "a13", "a14"], a11: leaves("a11", 5), b: ["b1", "b2"], b2: leaves("b2", 6) });
+    const shut = layoutOf(deep, new Set(["a", "a1", "a11", "b"]));
+    const open = layoutOf(deep, new Set(["a", "a1", "a11", "b", "b2"]));
+    for (const name of ["a", "a1", "a11", "a12", "a13", "a14", ...leaves("a11", 5)]) expect(open.get(name)).toEqual(shut.get(name));
+    // b2's leaves meet a11's at their depth, so b's subtree moves down against a's.
+    expect(open.get("b1")!.y).toBeGreaterThan(shut.get("b1")!.y);
   });
 
   it("sizes the canvas to its cards, their tabs and a folded parent's stubs, with a margin round them", () => {
@@ -133,5 +136,13 @@ describe("between", () => {
   it("starts a newly shown card at its own x on its parent's y", () => {
     const start = between(tree, to, from, 0).get("a12")!;
     expect(start).toEqual({ x: from.get("a12")!.x, y: to.get("a1")!.y });
+  });
+
+  it("starts a card whose parent also arrives on its nearest ancestor's y", () => {
+    // a reopens with a1 still opened, so a1's children arrive with it.
+    const folded = placesOf(["a1", "b"]);
+    const start = between(tree, folded, from, 0);
+    expect(start.get("a11")).toEqual({ x: from.get("a11")!.x, y: folded.get("a")!.y });
+    expect(start.get("a1")!.y).toBe(folded.get("a")!.y);
   });
 });

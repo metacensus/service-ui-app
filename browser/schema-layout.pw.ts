@@ -8,8 +8,11 @@ const json = (body: unknown) => ({ status: 200, contentType: "application/json",
 const field = (name: string) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "" });
 const entity = (name: string, parent = "") => ({ name, parent, key: [`${name}_id`], fields: [field(`${name}_id`)] });
 
-// Three levels with uneven branches: region holds site (three children) and depot; crate holds label.
-const small = [entity("region"), entity("site", "region"), entity("plot", "site"), entity("bed", "site"), entity("row", "site"), entity("depot", "region"), entity("crate"), entity("label", "crate")];
+// Three levels with uneven branches: region holds site (three children) and depot; crate holds label, which holds hinge.
+const small = [
+  entity("region"), entity("site", "region"), entity("plot", "site"), entity("bed", "site"), entity("row", "site"), entity("depot", "region"),
+  entity("crate"), entity("label", "crate"), entity("hinge", "label"),
+];
 // 29 tables: a root, four children, six under each.
 const wide = [
   entity("farm"),
@@ -33,6 +36,9 @@ const tables = (page: Page) => page.locator("button[data-table]");
 const box = async (page: Page, name: string) => (await page.locator(`[data-card="${name}"]`).boundingBox())!;
 const middle = ({ y, height }: { y: number; height: number }) => y + height / 2;
 const canvas = (page: Page) => page.getByTestId("schema-canvas");
+
+/** The first root's subtree, which every toggle under crate holds still. */
+const region = ["region", "site", "plot", "bed", "row", "depot"];
 
 type Frame = { cards: Record<string, { left: number; top: number }>; ends: Record<string, { x: number; y: number }> };
 /** Clicks a table's tab and records, every frame for half a second, each card's place and each line's end, in the canvas's coordinates. */
@@ -82,9 +88,9 @@ test("folding a table moves only what must, through the places between, every li
   await serve(page, small);
   const frames = await sampleToggle(page, "crate");
   const [first, last] = [frames[0]!, frames.at(-1)!];
-  // The label goes at once; every card before crate holds still in every frame.
+  // The label and hinge go at once; every card before crate holds still in every frame.
   expect(Object.keys(last.cards)).not.toContain("label");
-  for (const name of ["region", "site", "plot", "bed", "row", "depot"]) for (const frame of frames) expect(frame.cards[name]).toEqual(first.cards[name]);
+  for (const name of region) for (const frame of frames) expect(frame.cards[name]).toEqual(first.cards[name]);
   // Crate rises, passing through places between where it starts and where it ends.
   const tops = frames.map((frame) => frame.cards.crate!.top);
   expect(last.cards.crate!.top).toBeLessThan(first.cards.crate!.top);
@@ -96,8 +102,12 @@ test("folding a table moves only what must, through the places between, every li
       expect(end.y).toBeCloseTo(card.top + 32, 0);
     }
 
-  // Opening it again brings the label in from crate's level, beside it all the way.
-  for (const frame of await sampleToggle(page, "crate")) if (frame.cards.label) expect(frame.cards.label.top).toBeCloseTo(frame.cards.crate!.top, 0);
+  // Opening it again brings the label, and the hinge under it, in from crate's level, beside it all the way.
+  for (const frame of await sampleToggle(page, "crate"))
+    for (const name of ["label", "hinge"]) if (frame.cards[name]) expect(frame.cards[name].top).toBeCloseTo(frame.cards.crate!.top, 0);
+
+  // Folding a table inside the later root's subtree holds every card of region's.
+  for (const frame of await sampleToggle(page, "label")) for (const name of region) expect(frame.cards[name]).toEqual(first.cards[name]);
 });
 
 test("under reduced motion, a moving card takes only its two places", async ({ page }) => {
