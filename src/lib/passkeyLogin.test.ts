@@ -1,3 +1,4 @@
+import { ApiError } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -252,21 +253,27 @@ describe("logInWithPasskey under the Signal API", () => {
     await expect(refusedAs(refusal(401, "unknown_key"))).resolves.toMatchObject({ reason: "unknownKey" });
   });
 
+  const offline = new TypeError("Failed to fetch");
+
   it.each([
-    ["a plain unauthenticated refusal", refusal(401, "unauthenticated")],
-    ["a 401 with no code", () => new Response("unauthenticated", { status: 401 })],
-    ["the rate limit", refusal(429, "rate_limited")],
-    ["an unavailable server", refusal(503, "unavailable")],
-    [
-      "a login that never reaches the API",
-      () => {
-        throw new TypeError("Failed to fetch");
-      },
-    ],
-  ])("sends no signal on %s, and surfaces its own error", async (_, login) => {
+    ["a plain unauthenticated refusal", refusal(401, "unauthenticated"), { status: 401, failure: { code: "unauthenticated" } }],
+    ["a 401 with no code", () => new Response("unauthenticated", { status: 401 }), { status: 401, failure: undefined }],
+    ["the rate limit", refusal(429, "rate_limited"), { status: 429 }],
+    ["an unavailable server", refusal(503, "unavailable"), { status: 503 }],
+  ])("sends no signal on %s, and surfaces the API's refusal", async (_, login, surfaced) => {
     const error = await refusedAs(login);
 
-    expect(error).not.toBeInstanceOf(PasskeyError);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject(surfaced);
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("sends no signal on a login that never reaches the API, and surfaces its failure", async () => {
+    const error = await refusedAs(() => {
+      throw offline;
+    });
+
+    expect(error).toBe(offline);
     expect(signal).not.toHaveBeenCalled();
   });
 

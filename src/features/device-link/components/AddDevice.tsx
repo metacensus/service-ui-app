@@ -115,7 +115,7 @@ export default function AddDevice() {
       } catch (error) {
         // A challenge a login carried is spent, whatever its answer.
         void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });
-        if (automatic && error instanceof PasskeyError) return setRefused(true);
+        if (automatic && error instanceof PasskeyError && error.reason === "cancelled") return setRefused(true);
         throw error;
       }
       router.push("/dashboard");
