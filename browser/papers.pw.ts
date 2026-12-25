@@ -10,7 +10,7 @@ import {
   type PublicationVersion,
   type VoteSigned,
 } from "@metacensus/library-api";
-import type { BrowserContext, Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
 import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
 
