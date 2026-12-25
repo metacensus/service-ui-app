@@ -6,10 +6,8 @@ import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
   readAnalysisList,
-  stageState,
   topicFlowStages,
   type StageSearch,
-  type TopicFlowState,
 } from "./topicFlow";
 import { Link, useLocation } from "@tanstack/react-router";
 
@@ -18,11 +16,9 @@ import { Link, useLocation } from "@tanstack/react-router";
 const CHEVRON = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)";
 const CHEVRON_FIRST = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)";
 
-const STATE_CLASSES: Record<TopicFlowState, string> = {
-  past: "bg-mc-tint-purple-fill text-mc-tint-purple-ink",
-  current: "bg-mc-fill-solid text-mc-ink-on-fill",
-  future: "bg-secondary text-muted-foreground hover:text-foreground",
-};
+// The bar is a way between pages, not a record of progress: a stage before the current one is not done for being earlier.
+export const CURRENT = "bg-mc-fill-solid text-mc-ink-on-fill";
+export const OTHER = "bg-secondary text-muted-foreground hover:text-foreground";
 
 type TopicFlowNavViewProps = {
   topicId: string;
@@ -63,14 +59,14 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
     <nav
       ref={nav}
       aria-label="Topic stages"
-      className="mt-6 flex items-center gap-3 overflow-x-auto py-1"
+      className="mt-3 flex items-center gap-3 overflow-x-auto py-1"
     >
       <Link
         to={dashboardHref}
         aria-current={onDashboard ? "page" : undefined}
         className={cn(
-          "shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-xs font-bold transition-colors",
-          STATE_CLASSES[onDashboard ? "current" : "future"]
+          "flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-md px-4 text-sm font-semibold transition-colors",
+          onDashboard ? CURRENT : OTHER
         )}
       >
         Dashboard
@@ -78,17 +74,16 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
       {/* The final pixel lets the bar scroll past a fractional last edge. */}
       <ol className="flex min-w-[320px] flex-1 items-stretch gap-px">
         {stages.map((stage, index) => {
-          const state = stageState(index, active);
+          const current = index === active;
           return (
             <li key={stage.href} className="flex flex-1 last:pr-px">
               <Link
                 to={stage.href}
                 search={stage.search}
-                aria-current={state === "current" ? "page" : undefined}
-                data-state={state}
+                aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex w-full items-center justify-center whitespace-nowrap py-2 pl-4 pr-3 sm:px-6 text-center text-xs font-bold transition-colors hover:brightness-95",
-                  STATE_CLASSES[state]
+                  "flex min-h-11 w-full items-center justify-center whitespace-nowrap pl-4 pr-3 sm:px-6 text-center text-sm font-semibold transition-colors hover:brightness-95",
+                  current ? CURRENT : OTHER
                 )}
                 style={{ clipPath: index === 0 ? CHEVRON_FIRST : CHEVRON }}
               >
