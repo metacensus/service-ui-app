@@ -344,6 +344,7 @@ const topicResultsRoute = createRoute({
 const topicReviewRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review",
+  head: topicHead("Review"),
   component: function TopicReviewRoute() {
     const { topicId } = topicReviewRoute.useParams();
     return <TopicReview params={{ topicId }} />;
@@ -353,6 +354,7 @@ const topicReviewRoute = createRoute({
 const topicReviewUnitRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/units/$unitId",
+  head: topicHead("Review"),
   component: function TopicReviewUnitRoute() {
     const { topicId, unitId } = topicReviewUnitRoute.useParams();
     return <TopicReviewUnit params={{ topicId, unitId }} />;
@@ -378,6 +380,7 @@ const topicReviewSchemaRoute = createRoute({
 const topicReviewDataRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/data",
+  head: topicHead("Data"),
   validateSearch: (search: Record<string, unknown>) => ({
     // The rest of the address (the run) rides through untouched.
     ...search,

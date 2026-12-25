@@ -67,8 +67,10 @@ describe("MembersPage", () => {
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
-  it("labels the contributors' filter with a visible line", () => {
-    expect(render()).toContain("Search contributors.");
+  it("names the contributors' filter once, by its label", () => {
+    const markup = render();
+    expect(markup).toContain('aria-label="Search contributors"');
+    expect(markup).not.toContain("Search contributors.");
   });
 
   it("lists a pending admission by the user it names and its author, with its votes", () => {

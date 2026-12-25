@@ -2,6 +2,22 @@ import { useMemo } from "react";
 import type { VoteSigned } from "@metacensus/library-api";
 import { citationsFromVotes } from "./statementCitations";
 
+/** The statement in runs of equal weight: a run's weight is how many citations cover it. */
+export const runsOf = (statement: string, citations: readonly { start: number; end: number }[]) => {
+  const runs: { text: string; weight: number }[] = [];
+  let at = 0;
+  while (at < statement.length) {
+    // Half-open [start, end): a citation covers the index when start <= index < end.
+    const weightAt = (index: number) => citations.filter((c) => index >= c.start && index < c.end).length;
+    const weight = weightAt(at);
+    let end = at + 1;
+    while (end < statement.length && weightAt(end) === weight) end += 1;
+    runs.push({ text: statement.slice(at, end), weight });
+    at = end;
+  }
+  return runs;
+};
+
 export const StatementHeatmap = ({
   statement = "",
   votes = [],
@@ -10,43 +26,24 @@ export const StatementHeatmap = ({
   votes: readonly VoteSigned[];
 }) => {
   const citations = useMemo(() => citationsFromVotes(votes), [votes]);
-
-  const statementAsArray = statement.split("");
-
-  const hue = 255;
+  const runs = useMemo(() => runsOf(statement, citations), [statement, citations]);
 
   return (
-    <div>
-      <p className="tracking-wide">
-        {statementAsArray.map((char, index) => {
-          // how many times is this index in a citation? half-open [start, end)
-          const weight = citations.reduce((acc, citation) => {
-            if (index >= citation.start && index < citation.end) {
-              return acc + 1;
-            }
-            return acc;
-          }, 0);
-
-          const lightness =
-            citations.length === 0 || weight === 0
-              ? 100
-              : Math.max(
-                  15,
-                  Math.min(90, 100 - (weight / citations.length) * 70)
-                );
-
-          return (
-            <span
-              key={index}
-              style={{
-                backgroundColor: `hsla(${hue}, 100%, ${lightness}%, 0.5)`,
-              }}
-            >
-              {char}
-            </span>
-          );
-        })}
-      </p>
-    </div>
+    <p className="tracking-wide">
+      {runs.map(({ text, weight }, index) =>
+        weight === 0 ? (
+          text
+        ) : (
+          <span
+            key={index}
+            style={{
+              backgroundColor: `color-mix(in srgb, var(--mc-fill-emphasis) ${Math.max(25, Math.round((weight / citations.length) * 100))}%, transparent)`,
+            }}
+          >
+            {text}
+          </span>
+        )
+      )}
+    </p>
   );
 };

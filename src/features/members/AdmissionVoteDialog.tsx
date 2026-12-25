@@ -84,7 +84,7 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
         if (position) cast.mutate(position);
       }}
     >
-      <p className="rounded-md border border-dashed border-mc-ink-secondary px-4 py-3">{admission.content.description}</p>
+      <blockquote className="border-s-4 border-mc-ink-secondary ps-4 italic">{admission.content.description}</blockquote>
       <ChoiceCards
         label="Your position"
         options={POSITIONS}

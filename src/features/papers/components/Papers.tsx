@@ -126,7 +126,6 @@ export function Papers({ topicId }: { topicId: string }) {
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Search papers.</p>
           <DataTable
             label="Papers"
             filterLabel="Search papers"

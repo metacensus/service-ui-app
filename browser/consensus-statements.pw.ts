@@ -314,9 +314,13 @@ test.describe("signed out until it signs up", () => {
     });
     await stubMembers(page, origin, [{ id: "u1" }]);
     await signUp(page);
+    // A short window puts the second card below the fold, so the link has to scroll to it.
+    await page.setViewportSize({ width: 1280, height: 320 });
     await page.goto("/topics/t1/topic-consensus-statements#statement-s1");
     await expect(page.getByRole("heading", { name: "Waiting on your vote (2)" })).toBeVisible();
     await settled(page);
+    await expect(page.locator("#statement-s1")).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollY > 0)).toBe(true);
     expect((await axe(page).analyze()).violations).toEqual([]);
     await page.setViewportSize({ width: 375, height: 800 });
     await settled(page);
@@ -326,8 +330,6 @@ test.describe("signed out until it signs up", () => {
     // Newest first: s2, then s1.
     const waiting = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Vote", exact: true }) });
     await expect(waiting.first()).toContainText("sprint time");
-    // The #statement-s1 link lands on its card in the sorted list.
-    await expect(page.locator("#statement-s1")).toBeInViewport();
 
     const dialog = page.getByRole("dialog");
     await waiting.first().getByRole("button", { name: "Vote", exact: true }).click();

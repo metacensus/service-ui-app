@@ -40,7 +40,6 @@ export function MembersPage({ topicId }: { topicId: string }) {
         <ErrorState onRetry={() => void refetch()}>The contributors did not load.</ErrorState>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Search contributors.</p>
           <DataTable
             label="Contributors"
             filterLabel="Search contributors"
@@ -117,7 +116,7 @@ function Admissions({ topicId }: { topicId: string }) {
             value: (a: Admission) => positionLabel(mineOf(a)?.content?.position) ?? "",
             render: (a: Admission) => (
               <Button variant="text" onClick={() => setVoting(a)}>
-                {positionLabel(mineOf(a)?.content?.position) ?? "Vote"}
+                {mineOf(a)?.content ? `Change vote: ${positionLabel(mineOf(a)?.content?.position)}` : "Vote"}
               </Button>
             ),
           },

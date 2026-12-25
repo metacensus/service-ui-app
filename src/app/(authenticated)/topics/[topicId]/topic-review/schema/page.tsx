@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
-import { LoadingState } from "@metacensus/library-ui";
+import { EmptyState, LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { PapersFilter, useShownPapers } from "@/features/reviewer-workspace/components/schema/PapersFilter";
 import { SchemaLegend } from "@/features/reviewer-workspace/components/schema/SchemaLegend";
@@ -47,8 +47,8 @@ const TopicReviewSchema = ({ params }: Props) => {
       {schema.isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
 
       {schema.isError && (
-        <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No extraction schema is available for this topic yet.
+        <div className="mt-6">
+          <EmptyState title="No extraction schema">The topic has no extraction schema available yet.</EmptyState>
         </div>
       )}
 

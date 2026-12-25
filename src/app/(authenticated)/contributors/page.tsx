@@ -31,7 +31,6 @@ const Contributors = () => {
         </ErrorState>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Search contributors.</p>
           <DataTable
             label="Contributors"
             filterLabel="Search contributors"

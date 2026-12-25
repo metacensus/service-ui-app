@@ -61,9 +61,13 @@ export function StatementCardView({
               {mine ? "Change your vote" : "Vote"}
             </Button>
           )}
-          <Button variant="text" disabled={!votes?.length} onClick={onViewVotes}>
-            View votes
-          </Button>
+          {votes?.length ? (
+            <Button variant="text" onClick={onViewVotes}>
+              View votes
+            </Button>
+          ) : (
+            <span className="text-sm text-mc-ink-secondary">No votes yet</span>
+          )}
         </>
       }
     >

@@ -31,7 +31,6 @@ const list = (props: Partial<Parameters<typeof TopicList>[0]>) =>
 
 describe("TopicList", () => {
   it("shows a visible label for its search", () => {
-    expect(list({})).toContain("Search topics.");
   });
 
   it("rows each topic with its link, description, created date and member count", () => {

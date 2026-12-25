@@ -36,6 +36,9 @@ type VoteDialogProps = {
   onCast?: () => void;
 };
 
+/** The statement's first words, for a message that names it. */
+const named = (text: string) => (text.length > 60 ? `${text.slice(0, 57).trimEnd()}…` : text);
+
 /** Casting a vote: a second vote replaces the first, so the submit is the confirmation. */
 export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
   const [busy, setBusy] = useState(false);
@@ -99,7 +102,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy, onCast }: 
       setCasting(true);
       clearVoteDraft(statement.id);
       await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
-      toast({ title: "Vote recorded", description: `You voted ${positionOf(chosen)?.label}.` });
+      toast({ title: "Vote recorded", description: `You voted ${positionOf(chosen)?.label} on \u201c${named(statement.content.description)}\u201d.` });
       onDone();
       onCast?.();
     },
@@ -201,27 +204,28 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy, onCast }: 
         disabled={cast.isPending}
       />
 
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {excerpt ? (
-          <>
-            <span>Citing &ldquo;{excerpt}&rdquo;</span>
-            <Button variant="text" onClick={() => setCitation(undefined)}>
-              Clear citation
-            </Button>
-          </>
-        ) : (
-          <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
-        )}
+      <div className="grid gap-2">
+        <Field>
+          <Label>Explanation</Label>
+          <Textarea
+            value={explanation}
+            onChange={(event) => setExplanation(event.target.value)}
+            placeholder="Why this position?"
+          />
+        </Field>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {excerpt ? (
+            <>
+              <span>Citing &ldquo;{excerpt}&rdquo;</span>
+              <Button variant="text" onClick={() => setCitation(undefined)}>
+                Clear citation
+              </Button>
+            </>
+          ) : (
+            <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
+          )}
+        </div>
       </div>
-
-      <Field>
-        <Label>Explanation</Label>
-        <Textarea
-          value={explanation}
-          onChange={(event) => setExplanation(event.target.value)}
-          placeholder="Why this position?"
-        />
-      </Field>
 
       <StatusLine
         state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}

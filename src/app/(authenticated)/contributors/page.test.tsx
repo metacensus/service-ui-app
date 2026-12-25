@@ -17,7 +17,6 @@ describe("Contributors", () => {
     state.users = { ...state.users, data: [ada, { id: "u2", name: "", email: "bo@example.org", country: "FR" }] };
     const markup = renderToStaticMarkup(<Contributors />);
     expect(markup).toContain("Contributors");
-    expect(markup).toContain("Search contributors.");
     for (const text of ["u1 · \u2068Ada\u2069", "GB", ">u2<", "FR"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
   });

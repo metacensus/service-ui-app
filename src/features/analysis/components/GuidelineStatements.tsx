@@ -109,13 +109,15 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
     <>
       <Card
         level={3}
-        title={
-          <>
-            {statement.content.description}
-            <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
-          </>
+        title={statement.content.description}
+        meta={
+          statement.recorded && (
+            <>
+              {`Proposed ${formatDate(statement.recorded)}`}
+              <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
+            </>
+          )
         }
-        meta={statement.recorded && `Proposed ${formatDate(statement.recorded)}`}
         tags={
           <>
             <Chip family="grey">Level: {labelOf(levels, guideline.level)}</Chip>
@@ -137,22 +139,24 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
               {guideline.reason && `: ${guideline.reason}`}
             </p>
           )}
-          <div className="text-sm">
-            <p className="font-bold">Rests on</p>
-            <ul className="flex list-disc flex-col gap-2 pl-5">
-              {rests.map(({ id, question }) => (
-                <li key={id}>
-                  {question?.text ?? id}
-                  <RestingGrades
-                    topicId={topicId}
-                    questionId={id}
-                    people={people}
-                    methodology={question && methodologyOf(question.methodologyId)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
+          <dl className="text-sm">
+            <dt className="font-bold">Rests on</dt>
+            <dd>
+              <ul className="flex list-disc flex-col gap-2 pl-5">
+                {rests.map(({ id, question }) => (
+                  <li key={id}>
+                    {question?.text ?? id}
+                    <RestingGrades
+                      topicId={topicId}
+                      questionId={id}
+                      people={people}
+                      methodology={question && methodologyOf(question.methodologyId)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </dd>
+          </dl>
           {votes ? (
             <VoteMeters votes={votes} />
           ) : votesFailed ? (
@@ -202,7 +206,7 @@ const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGrad
       {grades.data.map((grade) => (
         <li key={grade.userId}>
           {personName(people, grade.userId)}: {labelOf(options, grade.grade)}
-          {grade.reason && <span className="text-muted-foreground"> — {grade.reason}</span>}
+          {grade.reason && <span className="text-mc-ink-secondary"> — {grade.reason}</span>}
         </li>
       ))}
     </ul>

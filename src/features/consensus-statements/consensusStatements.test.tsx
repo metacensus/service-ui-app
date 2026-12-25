@@ -161,7 +161,8 @@ describe("statement card", () => {
       />
     );
     expect(html).toContain(">Vote</button>");
-    expect(html).toContain("disabled=\"\">View votes</button>");
+    expect(html).not.toContain("View votes");
+    expect(html).toContain("No votes yet");
     expect(html).not.toContain("Your vote");
   });
 
@@ -227,16 +228,15 @@ describe("statement heat map", () => {
   it("shades the words that For and Abstain votes cite", () => {
     const shaded = (votes: VoteSigned[]) =>
       [...renderToStaticMarkup(<StatementHeatmap statement="Aspirin lowers risk." votes={votes} />)
-        .matchAll(/<span style="background-color:hsla\(255, 100%, (\d+)%, 0.5\)">(.)<\/span>/g)]
-        .filter(([, lightness]) => lightness !== "100")
-        .map(([, , char]) => char)
-        .join("");
+        .matchAll(/<span style="background-color:color-mix\(in srgb, var\(--mc-fill-emphasis\) \d+%, transparent\)">([^<]*)<\/span>/g)]
+        .map(([, run]) => run)
+        .join("|");
     expect(
       shaded([
         vote("user:1", Vote_Position.For, { citations: [{ start: 0, end: 7 }] }),
         vote("user:2", Vote_Position.Abstain, { citations: [{ start: 15, end: 19 }] }),
       ])
-    ).toBe("Aspirinrisk");
+    ).toBe("Aspirin|risk");
   });
 });
 
