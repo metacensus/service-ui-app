@@ -39,7 +39,7 @@ const matching = (text: string | null) => Number(/(\d+) rows? match/.exec(text ?
 
 for (const [name, names] of FIXTURES) {
   test.describe(name, () => {
-    test("the total reads the Studies line's rows at rest, moves as a value is ticked, and the Studies line then reads the last total", async ({ page }) => {
+    test("the total reads the Studies line's rows at rest, moves as a value is ticked, and the Studies line reads the last total once Done saves it", async ({ page }) => {
       const { yourData, studies, papers, panel } = await open(page, names);
       const line = studies.getByText(/rows? match/);
       await expect(line).toBeVisible();
@@ -55,7 +55,7 @@ for (const [name, names] of FIXTURES) {
       expect(matching(await line.textContent())).toBe(atRest);
 
       const last = kept(await total.textContent());
-      await page.keyboard.press("Escape");
+      await panel.getByRole("button", { name: "Done" }).click();
       await expect(panel).toBeHidden();
       await expect.poll(async () => matching(await line.textContent())).toBe(last);
     });
