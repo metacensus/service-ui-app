@@ -1,7 +1,7 @@
-import { propsQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesKey } from "@/hooks/useProps";
 import { taggedName } from "@/lib/accountTag";
 import { apiClient } from "@/lib/apiClient";
-import { Prop_Type, type Member, type PropSigned, type PropTarget } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Member, type PropSigned, type PropTarget } from "@metacensus/library-api";
 import type { Prop } from "../../../types/Prop";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 
@@ -53,4 +53,38 @@ export const proposeAdmissionMutation = (queryClient: QueryClient, topicId: stri
         content: { topicId, type: Prop_Type.UserAdmit, description, target: { userId } },
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey }),
+  });
+
+/**
+ * Proposes admitting `userId` and then votes For it, each signed. A proposal already made (`proposedId`) is not made again,
+ * so a vote that failed after it is retried alone; `onProposed` hands the new proposal's id back as soon as it exists.
+ */
+export const proposeAndVoteMutation = (queryClient: QueryClient, topicId: string, self: string) =>
+  mutationOptions({
+    mutationFn: async ({
+      admission,
+      proposedId,
+      onProposed,
+    }: {
+      admission: NewAdmission;
+      proposedId?: string;
+      onProposed: (id: string) => void;
+    }) => {
+      let propId = proposedId;
+      if (!propId) {
+        const prop = await apiClient.createProp({
+          topicId,
+          content: { topicId, type: Prop_Type.UserAdmit, description: admission.description, target: { userId: admission.userId } },
+        });
+        propId = prop.id;
+        onProposed(propId);
+        await queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey });
+      }
+      await apiClient.setVote({
+        topicId,
+        propId,
+        content: { topicId, propId, userId: self, position: Vote_Position.For, explanation: "", citations: [] },
+      });
+      await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
+    },
   });

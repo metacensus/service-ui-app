@@ -53,7 +53,7 @@ import {
   QuestionReview,
 } from "@/features/analysis";
 import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
-import { TopicDetailsPage, TopicsPage } from "@/features/topics";
+import { TopicsPage } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
@@ -237,19 +237,12 @@ const topicDashboardRoute = createRoute({
   },
 });
 
-const topicDetailsTab = topicTab("Details");
+// The old Details address opens the dashboard, which holds what it showed.
 const topicDetailsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-details",
-  head: topicDetailsTab.head,
-  component: function TopicDetailsRoute() {
-    const { topicId } = topicDetailsRoute.useParams();
-    return (
-      <>
-        {topicDetailsTab.heading}
-        <TopicDetailsPage topicId={topicId} />
-      </>
-    );
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/topics/$topicId/topic-dashboard", params, replace: true });
   },
 });
 
