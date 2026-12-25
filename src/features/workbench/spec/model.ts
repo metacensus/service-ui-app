@@ -59,6 +59,7 @@ export const draftFor = (
     measure: AnalysisMeasure_Kind.Unspecified,
     includeDerived: false,
     filters: [],
+    tally: "",
     counts,
   },
   comparability: EMPTY_COMPARABILITY,

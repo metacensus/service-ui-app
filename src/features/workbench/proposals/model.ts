@@ -204,6 +204,7 @@ export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly Ana
             measure: one(Part.Measure, b.measure, a.measure),
             includeDerived: one(Part.Derived, b.includeDerived, a.includeDerived),
             counts: one(Part.Counts, b.counts, a.counts),
+            tally: one(Part.Tally, b.tally, a.tally),
             filters: pickKeyed((f) => f.field, takes(Part.Filter), b.filters, a.filters),
           }
         : b,
