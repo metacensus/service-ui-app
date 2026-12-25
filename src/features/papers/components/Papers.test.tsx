@@ -185,7 +185,7 @@ describe("add paper", () => {
     const markup = render(new QueryClient(), <AddPaperForm topicId="t1" onDone={() => {}} />);
 
     expect(markup).not.toContain('data-badge="user-signature"');
-    expect(markup).not.toContain('data-badge="org-signature"');
+    expect(markup).not.toContain('data-badge="org-seal"');
   });
 });
 
