@@ -137,6 +137,7 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
   comparability: { variants: [], studies: [], overlaps: [], exclusions: [] },
   plan: PLAN,
   sandbox: options.sandbox ?? AnalysisSandbox_Kind.Unspecified,
+  fromProposal: 0,
   preview: {
     inclusion: { papers: 4, candidates: 9, studies: 4, dropped: [] },
     notPoolable: [],
@@ -394,6 +395,8 @@ export type Fixture = {
   runs: Run[];
   results: Result[];
   vocabularies: Vocabulary[];
+  /** The fields a row's effect rests on, which the fake's preview needs a row to hold one of; unset, every row holds one. */
+  effects?: string[];
 };
 
 export type RunOptions = {
@@ -594,6 +597,7 @@ const message = (seq: number, role: AnalysisChatMessage_Role, text: string, more
   role,
   userId: role === AnalysisChatMessage_Role.Member ? "u1" : "",
   text,
+  inReplyTo: 0,
   ...more,
 });
 

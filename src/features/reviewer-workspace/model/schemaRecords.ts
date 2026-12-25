@@ -57,18 +57,3 @@ export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): R
 
 /** A row count with its unit: "1 row", "212 rows". */
 export const rowsLabel = (rows: number) => `${rows.toLocaleString("en-US")} ${rows === 1 ? "row" : "rows"}`;
-
-/**
- * The levels the tree shows left to right: the roots, then the children of
- * each opened table in the level before it, in that level's order. A table
- * is opened by its name, and one whose parent is folded or not shown is not
- * reached.
- */
-export function levelsOf(tree: RecordTree, opened: ReadonlySet<string>): string[][] {
-  const levels: string[][] = [];
-  for (let level = tree.roots; level.length > 0; ) {
-    levels.push(level);
-    level = level.filter((name) => opened.has(name)).flatMap((name) => tree.tables.get(name)!.children);
-  }
-  return levels;
-}

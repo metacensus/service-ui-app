@@ -48,7 +48,7 @@ test("a forest plot row's estimate opens its source, and Open passage its PDF wi
   const popover = page.getByRole("dialog");
   await expect(popover.getByText(`Odds ratio · ${NAMES.p1}`)).toBeVisible();
   await expect(popover.getByText(ESTIMATE)).toBeVisible();
-  await expect(popover.getByText("Rebuilt by step s0 from the row's effect size")).toBeVisible();
+  await expect(popover.getByText("Rebuilt by step s0 from the row's estimate")).toBeVisible();
   await expect(popover.getByText(PASSAGE)).toBeVisible();
   await expect(popover.getByText(WHERE)).toBeVisible();
   const anchored = [(await estimate.boundingBox())!, (await popover.boundingBox())!];
@@ -79,10 +79,6 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   const { canvas, chat } = await open(page, [explained("1.8")]);
 
   await canvas.getByRole("button", { name: "Show studies" }).click();
-  await canvas.getByRole("button", { name: "1.8 (95% CI 1.1–2.9)" }).click();
-  await expect(page.getByRole("dialog").getByText(`effect size · ${NAMES.p1}`)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   await canvas.getByRole("button", { name: `Expand ${NAMES.p1}` }).click();
   const quote = canvas.getByRole("region", { name: `Data drawn from ${NAMES.p1}` }).getByRole("button", { name: new RegExp(PASSAGE.slice(0, 20)) });
   await quote.click();
@@ -91,7 +87,7 @@ test("a study row's quote opens its cell's source, and Explain this answers in t
   await popover.getByRole("button", { name: "Explain this" }).click();
 
   await expect(popover).toHaveCount(0);
-  const sourced = canvas.locator(`[data-wb-element="${NAMES.p1}, effect size"][data-wb-pulse]`);
+  const sourced = canvas.locator(`[data-wb-element="${NAMES.p1}, estimate"][data-wb-pulse]`);
   await expect(sourced).toHaveCount(1);
   expect(await sourced.evaluate((el) => el.getAnimations().length)).toBe(1);
   await expect(chat.getByText("Explain this: “1.8”")).toBeVisible();

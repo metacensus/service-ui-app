@@ -5,14 +5,16 @@ const api = vi.hoisted(() => ({
   listUserKeys: vi.fn<(request: { userId: string }) => Promise<KeyRecord[]>>(),
   getUserSigned: vi.fn<(request: { userId: string }) => Promise<UserSigned>>(),
   listInstitutionKeys: vi.fn<() => Promise<InstitutionKey[]>>(),
+  healthcheck: vi.fn<() => Promise<{ status: string; ledger?: boolean }>>(),
 }));
 vi.mock("@/lib/apiClient", () => ({
-  apiClient: { listUserKeys: api.listUserKeys, getUserSigned: api.getUserSigned, unsigned: { listInstitutionKeys: api.listInstitutionKeys } },
+  apiClient: { healthcheck: api.healthcheck, listUserKeys: api.listUserKeys, getUserSigned: api.getUserSigned, unsigned: { listInstitutionKeys: api.listInstitutionKeys } },
   is4xx: () => true,
 }));
 
 import queryClient from "@/lib/queryClient";
 import { countersigned, sealed, signed, signer, type Signer } from "./fixtures";
+import { isAnchored } from "./ledger";
 import { protect, verifyRecord } from "./verifyRecord";
 
 const origin = "http://localhost:4173";
@@ -48,6 +50,7 @@ beforeEach(() => {
   api.listUserKeys.mockResolvedValue([listed(enrolled)]);
   api.getUserSigned.mockResolvedValue(account);
   api.listInstitutionKeys.mockResolvedValue([{ keyId: org.keyId, publicKey: org.publicKey }]);
+  api.healthcheck.mockResolvedValue({ status: "ok", ledger: false });
 });
 
 describe("protect", () => {
@@ -178,5 +181,79 @@ describe("verifyRecord", () => {
     const record = await sealed(org, await statement(enrolled), "metacensus.v1.Prop");
     expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["org-signature"]);
     expect(api.listUserKeys).not.toHaveBeenCalled();
+  });
+
+  describe("an anchored record", () => {
+    beforeEach(() => {
+      api.healthcheck.mockResolvedValue({ status: "ok", ledger: true });
+    });
+
+    const vote = async () => ({ id: "v1", ...(await signed(enrolled, { userId: "u1", topicId: "t1", propId: "s1", position: 1 }, "metacensus.v1.Vote", { origin })) });
+
+    it("draws the ledger's mark beside its signature where the server keeps a ledger, reading Healthcheck once", async () => {
+      expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature", "hash-chain"]);
+      expect(await verifyRecord(await vote(), "metacensus.v1.Vote")).toEqual(["user-signature", "hash-chain"]);
+      expect(api.healthcheck).toHaveBeenCalledOnce();
+    });
+
+    it("draws as signed where the server keeps no ledger", async () => {
+      api.healthcheck.mockResolvedValue({ status: "ok", ledger: false });
+      expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature"]);
+    });
+
+    it("draws as signed where the healthcheck answers without the field", async () => {
+      api.healthcheck.mockResolvedValue({ status: "ok" });
+      expect(await verifyRecord(await statement(enrolled), "metacensus.v1.Prop")).toEqual(["user-signature"]);
+    });
+
+    it("draws nothing once removed, or unverified, and reads no healthcheck for it", async () => {
+      const record = await statement(enrolled);
+      const removed = { ...record, content: undefined, removal: { userId: "u1", recorded: "2026-12-02T00:00:00Z" } };
+      expect(await verifyRecord(removed, "metacensus.v1.Prop")).toEqual([]);
+      api.listUserKeys.mockResolvedValue([]);
+      expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual([]);
+      expect(api.healthcheck).not.toHaveBeenCalled();
+    });
+
+    it("remembers a failed healthcheck for a minute, asking again after it", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const record = await statement(enrolled);
+        api.healthcheck.mockRejectedValue(new ApiError("GET", "/healthcheck", 500, ""));
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(api.healthcheck).toHaveBeenCalledOnce();
+
+        api.healthcheck.mockResolvedValue({ status: "ok", ledger: true });
+        vi.advanceTimersByTime(59_000);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature"]);
+        expect(api.healthcheck).toHaveBeenCalledOnce();
+
+        vi.advanceTimersByTime(2_000);
+        expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["user-signature", "hash-chain"]);
+        expect(api.healthcheck).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves a sealed record as it was, reading no healthcheck for it", async () => {
+      expect(await verifyRecord(await sealed(org, await statement(enrolled), "metacensus.v1.Prop"), "metacensus.v1.Prop")).toEqual(["org-signature"]);
+      expect(api.healthcheck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("isAnchored", () => {
+    const route = (response: string, form: string) => ({ signed: true, response, form });
+
+    it("reads the form of the signed routes answering the type's Signed record", () => {
+      expect(isAnchored("metacensus.v1.Prop")).toBe(true);
+      expect(isAnchored("metacensus.v1.Prop", [route("PropSigned", "Signed")])).toBe(false);
+      expect(isAnchored("metacensus.v1.Prop", [route("TopicSigned", "Anchored")])).toBe(false);
+    });
+
+    it("reads a type whose signed routes disagree as not anchored", () => {
+      expect(isAnchored("metacensus.v1.Prop", [route("PropSigned", "Anchored"), route("PropSigned", "Signed")])).toBe(false);
+    });
   });
 });
