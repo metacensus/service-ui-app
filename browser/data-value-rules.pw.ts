@@ -1,6 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { axe, expect, settled, test } from "./app";
+import { settledBox, shown } from "./pdf";
 import { alias, arm1, arm2, cases, citrate, enrolled1, enrolled2, followUp, eventsFromArms, matchCitrate, mg, number, printed, serve, sizesCheck, total, totalFromArms, unprinted, type Cell, type File, type Rule } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
@@ -221,22 +222,20 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
     // The paper finds the passage by its quote and marks it; the mark is the line itself.
     const line = page.getByRole("img", { name: `Cited passage: ${citrate}` });
     await expect(line).toBeVisible();
-    await expect(line).toBeInViewport({ ratio: 0.99 });
+    await shown(line);
     await expect(page.getByText("Not found")).toHaveCount(0);
     // The value and the rule stay with the paper, and Back returns to the pressed line.
     const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
     await expect(strip).toContainText("Intervention Magnesium · vocabulary_match");
-    await expect(strip).toBeInViewport({ ratio: 0.99 });
+    await shown(strip);
     if (process.env.SHOTS) {
       await drawn(page);
-      // Settled: the scroll has stopped.
-      let last = "";
-      await expect.poll(async () => { const now = JSON.stringify(await line.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
+      await settledBox(line);
       await page.screenshot({ path: `${process.env.SHOTS}/open-${width}x${height}.png` });
     }
     await strip.getByRole("button", { name: "Back to the rules" }).click();
     await expect(own).toBeFocused();
-    await expect(own).toBeInViewport({ ratio: 0.99 });
+    await shown(own);
   });
 
 test("pressing a source shows the value without a rule, and Back returns to the sources", async ({ page }) => {
@@ -247,7 +246,7 @@ test("pressing a source shows the value without a rule, and Back returns to the 
   const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
   await expect(strip).toContainText("Intervention Magnesium");
   await expect(strip).not.toContainText("·");
-  await expect(strip).toBeInViewport({ ratio: 0.99 });
+  await shown(strip);
   await strip.getByRole("button", { name: "Back to the sources" }).click();
   await expect(source).toBeFocused();
 });
@@ -261,11 +260,10 @@ test("a source the paper does not print is marked not found, and its card says o
   await expect(page.getByText("Not found")).toBeVisible();
   await expect(page.getByRole("img", { name: /Cited passage/ })).toHaveCount(0);
   const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
-  await expect(strip).toBeInViewport({ ratio: 0.99 });
+  await shown(strip);
   if (process.env.SHOTS) {
     await drawn(page);
-    let last = "";
-    await expect.poll(async () => { const now = JSON.stringify(await strip.boundingBox()); const same = now === last; last = now; return same; }).toBe(true);
+    await settledBox(strip);
     await page.screenshot({ path: `${process.env.SHOTS}/open-not-found-1440x900.png` });
   }
 });

@@ -5,19 +5,19 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { useSelectedRun } from "@/features/extraction";
 import { LoadingState } from "@metacensus/library-ui";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseDataMode,
   resolveDataMode,
   readLastDataMode,
 } from "@/features/reviewer-workspace/model/dataMode";
+import { useLocation } from "@tanstack/react-router";
 
 interface Props {
   params: { topicId: string };
 }
 
 const TopicReviewData = ({ params }: Props) => {
-  const searchParams = useSearchParams();
+  const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const mode = resolveDataMode(
     parseDataMode(searchParams.get("mode")),
     readLastDataMode(localStorage)

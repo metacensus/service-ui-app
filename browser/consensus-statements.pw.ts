@@ -198,22 +198,24 @@ test("a selection changed without a pointer is cited once it settles, and extend
 const markText = (card: Locator) => expect.poll(() => card.locator("mark").evaluate((node) => node.textContent));
 
 test("a settled selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  await page.clock.install();
   const { card, quoted } = await openVote(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 9, 17);
   await page.keyboard.press("Shift+ArrowRight");
   await markText(card).toBe("improves ");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await page.keyboard.press("Shift+ArrowLeft");
   await markText(card).toBe("improves");
 });
 
 test("a settled backward selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  await page.clock.install();
   const { card, quoted } = await openVote(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 17, 9);
   await markText(card).toBe("improves");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await page.keyboard.press("Shift+ArrowLeft");
   await markText(card).toBe(statement.slice(8, 17));
 });
@@ -240,13 +242,14 @@ for (const touch of [false, true]) {
     });
 
     test("pressing Cast vote leaves a settled citation as it was", async ({ page, baseURL }) => {
+      await page.clock.install();
       const { card, quoted } = await openVote(page, new URL(baseURL!).origin);
       await card.getByRole("radio", { name: /^For\b/ }).check();
       await selectWords(quoted, 10, 18);
       await expect(card.locator("mark")).toHaveText(statement.slice(10, 18));
       await tap(page, card.getByRole("button", { name: "Cast vote" }));
-      // Past the selection's settle timer, so a delayed re-capture shows.
-      await page.waitForTimeout(400);
+      // Past the selection's settle timer on the page's clock, so a delayed re-capture shows.
+      await page.clock.runFor(400);
       await expect(card.locator("mark")).toHaveText(statement.slice(10, 18));
       await expect(card.getByText(`Citing “${statement.slice(10, 18)}”`)).toBeVisible();
     });

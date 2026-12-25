@@ -1,5 +1,5 @@
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, test } from "./app";
+import { axe, expect, frames, test } from "./app";
 
 // The signed-in session here holds no passkey, so it can't sign.
 test.use({ signedIn: true });
@@ -23,7 +23,7 @@ test("a signing button on a device without the key stays focusable, says why, an
   // Without the swallowed press, the write would fail at the signer and show an alert.
   await submit.click({ force: true });
   await page.getByLabel("Name").press("Enter");
-  await page.waitForTimeout(500);
+  await frames(page, 2);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "Signing" })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);

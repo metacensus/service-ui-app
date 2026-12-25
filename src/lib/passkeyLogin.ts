@@ -1,4 +1,4 @@
-import { decodeBase64 } from "@metacensus/library-api";
+import { ApiError, decodeBase64, encodeBase64 } from "@metacensus/library-api";
 import { candidateKeys, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { queryOptions } from "@tanstack/react-query";
 
@@ -53,21 +53,48 @@ export const loginChallengeQuery = queryOptions({
   refetchOnWindowFocus: true,
 });
 
+/** Tells the password manager, where the browser has WebAuthn's Signal API, that no account holds this passkey; best-effort. */
+function signalUnknown(rawId: ArrayBuffer): void {
+  if (typeof PublicKeyCredential === "undefined" || !("signalUnknownCredential" in PublicKeyCredential)) return;
+  try {
+    PublicKeyCredential.signalUnknownCredential({
+      rpId: location.hostname,
+      credentialId: encodeBase64(new Uint8Array(rawId), true),
+    }).catch(() => {});
+  } catch {}
+}
+
 /**
  * Logs in over `challenge` with whichever passkey the browser offers, this
- * device's or a phone's over its QR code, and stores the key that signed the
- * login as the session's: of the keys the assertion's signature recovers, the
- * one `/self` says the account signed up with, or one `ListKeys` lists. The prompt opens before
- * anything awaits. A login that stores no key, by a key the account does not hold
- * or because a read after it failed, is logged out at once.
+ * device's or a phone's over its QR code, or only `linking`'s, the credential id
+ * of a device link's new passkey. A refusal as `unknown_key` asks the browser to
+ * forget the passkey or, when linking, says the passkey joined no account. It
+ * stores the key that signed the login as the session's: of the keys the
+ * assertion's signature recovers, the one `/self` says the account signed up
+ * with, or one `ListKeys` lists. The prompt opens before anything awaits. A
+ * login that stores no key, by a key the account does not hold or because a
+ * read after it failed, is logged out at once.
  */
-export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
+export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { linking }: { linking?: ArrayBuffer } = {}): Promise<void> {
   const credential = await passkeyCeremony(() =>
-    navigator.credentials.get({ publicKey: { challenge, userVerification: "required" } })
+    navigator.credentials.get({
+      publicKey: {
+        challenge,
+        userVerification: "required",
+        ...(linking && { allowCredentials: [{ type: "public-key", id: linking }] }),
+      },
+    })
   );
   const assertion = assertionOf(credential.response as AuthenticatorAssertionResponse);
   const candidates = await candidateKeys(assertion);
-  await apiClient.login({ assertion });
+  try {
+    await apiClient.login({ assertion });
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401 && error.failure?.code === "unknown_key")) throw error;
+    if (linking) throw new PasskeyError("unlinked", { cause: error });
+    signalUnknown(credential.rawId);
+    throw new PasskeyError("unknownKey", { cause: error });
+  }
 
   try {
     const account = await accountKeyId();

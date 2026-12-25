@@ -1,7 +1,7 @@
 import { Field, Label, Select } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
-import { useRouter } from "@/lib/next-navigation-compat";
+import { useNavigate } from "@tanstack/react-router";
 import { pickerRuns, runLabel, selectRun } from "./runModel";
 import { runSearch, runsQuery, useRunParam, useSortParam } from "./runQueries";
 
@@ -12,7 +12,7 @@ export function RunControl({ topicId, to }: { topicId: string; to: string }) {
   const runId = useRunParam();
   const selected = selectRun(runs, runId);
   const sort = useSortParam();
-  const router = useRouter();
+  const navigate = useNavigate();
   if (runs.length === 0) return null;
   if (runs.length === 1)
     return (
@@ -34,7 +34,7 @@ export function RunControl({ topicId, to }: { topicId: string; to: string }) {
         id="extraction-run"
         className="max-w-full"
         value={selected?.id ?? ""}
-        onChange={(event) => router.push(to + runSearch(event.target.value, sort))}
+        onChange={(event) => void navigate({ to: to + runSearch(event.target.value, sort) })}
       >
         {!selected && (
           <option value="" disabled>

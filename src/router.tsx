@@ -53,7 +53,7 @@ import {
   QuestionReview,
 } from "@/features/analysis";
 import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
-import { TopicsPage } from "@/features/topics";
+import { TopicsPage, topicsSearch } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
@@ -223,6 +223,7 @@ const contributorsRoute = createRoute({
 const topicsRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/topics",
+  validateSearch: topicsSearch,
   head: () => pageHead({ title: "Topics" }),
   component: TopicsPage,
 });
