@@ -8,14 +8,13 @@ import {
   LoadingState,
   PageHeader,
   type DataTableColumn,
-  type LinkProps,
 } from "@metacensus/library-ui";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { LINE_NAMES } from "@/features/topic-dashboard/model/open";
 import { formatDate } from "@/lib/date";
 import { useState } from "react";
-import { OpenLine } from "./OpenLine";
-import { type TopicOpen, type TopicRef, type TopicRow } from "./model";
+import { OpenLine, type Link } from "./OpenLine";
+import { HOME_LINES, type TopicOpen, type TopicRef, type TopicRow } from "./model";
 
 export type DashboardState =
   | { kind: "loading" }
@@ -26,12 +25,9 @@ export type DashboardState =
       rows: TopicRow[];
       /** Per topic, by name. */
       open: TopicOpen[];
-      /** Asks again for every topic's failed reads. */
       retryOpen: () => void;
       recent: TopicRef[];
     };
-
-type Link = (to: string) => { href: string; linkProps: LinkProps };
 
 const topicPath = (id: string) => `/topics/${id}/topic-dashboard`;
 
@@ -44,7 +40,8 @@ const TopicLink = ({ topic, link }: { topic: TopicRef; link: Link }) => (
   </span>
 );
 
-const sentence = (items: string[]) => items.join(", ");
+const and = (items: string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 
 function OpenCard({
   open,
@@ -56,13 +53,12 @@ function OpenCard({
   link: Link;
 }) {
   const sections = open.filter((item) => item.lines.length > 0 || item.lost.length > 0);
-  const title = "Open for you";
-  const outage = open.length > 0 && open.every((item) => item.lost.length > 0 && item.lines.length === 0);
+  const outage = open.length > 0 && open.every((item) => item.lost.length === HOME_LINES.length);
   const arriving = open.some((item) => item.arriving);
   const settled = !arriving && sections.length === 0;
   const goToTopics = link("/topics");
   return (
-    <Card title={title} level={2} className="mt-6">
+    <Card title="Open for you" level={2} className="mt-6">
       <div className="flex flex-col gap-4">
         {outage ? (
           <ErrorState onRetry={retryOpen}>Could not load what is open for you.</ErrorState>
@@ -81,7 +77,7 @@ function OpenCard({
               )}
               {lost.length > 0 && (
                 <ErrorState onRetry={retry}>
-                  Could not load {sentence(lost.map(({ key }) => LINE_NAMES[key]))}.
+                  Could not load {and(lost.map((key) => LINE_NAMES[key]))}.
                 </ErrorState>
               )}
             </section>

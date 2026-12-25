@@ -2,9 +2,8 @@ import { PaperLink } from "@/features/papers";
 import type { OpenLine as Line } from "@/features/topic-dashboard/model/open";
 import type { LinkProps } from "@metacensus/library-ui";
 
-type Link = (to: string) => { href: string; linkProps: LinkProps };
+export type Link = (to: string) => { href: string; linkProps: LinkProps };
 
-/** A line's count and unit open the entries it counts; its page's name leads to where they are done. */
 export function OpenLine({ topicId, line, link }: { topicId: string; line: Line; link: Link }) {
   const page = link(line.to);
   return (
