@@ -174,6 +174,39 @@ describe("ClaimAllShown", () => {
   });
 });
 
+describe("a bulk claim with several failures", () => {
+  it("announces once, with each reason described from its row", () => {
+    const list = [
+      ...questions,
+      question({ id: "q4", text: "Is the fourth measure stated?", category: "Alpha", paperIds: [], holders: [] }),
+    ];
+    const failed = new Map<string, unknown>([["q1", new Error("no")], ["q4", new Error("no")]]);
+    const claim = { isPending: false, data: failed, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
+    const markup = markupOf(
+      <>
+        <ClaimAllShown shown={list} onPage={list} userId="u1" claim={claim} />
+        <QuestionsByCategory
+          topicId="t1"
+          questions={list}
+          shown={shownQuestions(list, people, INITIAL_TABLE)}
+          people={people}
+          userId="u1"
+          table={INITIAL_TABLE}
+          onTableChange={() => {}}
+          failed={failed}
+          onHeld={() => {}}
+        />
+      </>,
+    );
+    // The table's own row count is a status of the library's; the bulk claim adds exactly one.
+    expect(markup.match(/role="status"[^>]*>[^<]*could not be claimed/g)).toHaveLength(1);
+    expect(markup.match(/role="status"/g)).toHaveLength(2);
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).toContain("2 questions could not be claimed");
+    expect(markup.match(/aria-describedby="claim-reason-q[14]"/g)).toHaveLength(2);
+  });
+});
+
 describe("CategoryHue", () => {
   it("draws the swatch alone, with the category's name read aloud", () => {
     const markup = markupOf(<CategoryHue category="Beta" hue={CATEGORY_HUES[1]} />);
