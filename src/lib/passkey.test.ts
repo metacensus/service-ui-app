@@ -4,6 +4,7 @@ import {
   generateKeyPair,
   keyId,
 } from "@metacensus/library-api/signing";
+import { encodeBase64 } from "@metacensus/library-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, unknown>();
@@ -56,7 +57,7 @@ describe("registerPasskey", () => {
   it("asks for an ES256 resident passkey on any authenticator, verified, with the RP ID left to the origin", async () => {
     create.mockResolvedValue(credential((await generatedKey()).spki));
 
-    await registerPasskey(user);
+    const { userHandle } = await registerPasskey(user);
 
     const options = create.mock.calls[0][0]?.publicKey;
     expect(options).toMatchObject({
@@ -72,6 +73,7 @@ describe("registerPasskey", () => {
     expect(options?.rp).not.toHaveProperty("id");
     expect(options?.attestation).toBeUndefined();
     expect(options?.user.id).toHaveLength(32);
+    expect(userHandle).toBe(encodeBase64(new Uint8Array(options?.user.id as ArrayBuffer), true));
     expect(options?.challenge).toHaveLength(32);
   });
 
@@ -84,13 +86,13 @@ describe("registerPasskey", () => {
     await registered;
   });
 
-  it("returns only the credential id and the public key that keyId hashes, and stores nothing", async () => {
+  it("returns the credential id, the public key that keyId hashes and the user handle, and stores nothing", async () => {
     const { publicKey, encoded, spki } = await generatedKey();
     create.mockResolvedValue(credential(spki));
 
     const passkey = await registerPasskey(user);
 
-    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded });
+    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded, userHandle: expect.any(String) });
     expect(await keyId(await decodePublicKey(passkey.publicKey))).toBe(
       await keyId(publicKey)
     );
