@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Tooltip } from "@metacensus/library-ui";
 
 import { useClock, useReducedMotion } from "@/lib/motion";
@@ -21,7 +21,8 @@ const inView = (selection: string | null, shown: Map<string, Place>) =>
   selection !== null && [...shown.keys()].some((name) => selection === key("table", name) || selection === key("line", name));
 
 /** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. */
-export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: ReadonlySet<string> }) {
+/** `header` is the page line above the tree: an expanded drawer takes the view below it. */
+export function SchemaTree({ frame, paperIds, header }: { frame: FrameRead; paperIds: ReadonlySet<string>; header?: RefObject<HTMLElement | null> }) {
   const tree = useMemo(() => recordTreeOf(frame, paperIds), [frame, paperIds]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => initialOpened(tree));
   const [selected, setSelected] = useState<string | null>(null);
@@ -114,11 +115,14 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
   const line = lines.find((entry) => key("line", entry.child.name) === selected);
 
   return (
-    <section aria-label="Tables" className={cn("mt-6 scroll-mt-24", drawerOpen && "pb-[45vh]")} ref={section} data-testid="schema-tree">
+    <section aria-label="Tables" className={cn("group mt-6 scroll-mt-24", drawerOpen && "pb-(--schema-drawer)")} ref={section} data-testid="schema-tree">
       {/* The tree's top sits 6rem down when brought to the top (`scroll-mt-24`), and the page's foot leaves the legend
-          7rem (its `pb-28`), so the canvas fits between them, and above the drawer's 45vh while one is open; it always
+          7rem (its `pb-28`), so the canvas fits between them, and above the drawer while one is open; it always
           holds a card and its margin, 6rem. */}
-      <div className={cn("overflow-auto", drawerOpen ? "max-h-[max(calc(55vh-13rem),6rem)]" : "max-h-[max(calc(100vh-13rem),6rem)]")} data-testid="schema-canvas" ref={canvas}>
+      <div className={cn(
+          "overflow-auto group-has-[[data-expanded]]:invisible",
+          drawerOpen ? "max-h-[max(calc(100vh_-_var(--schema-drawer)_-_13rem),6rem)]" : "max-h-[max(calc(100vh-13rem),6rem)]"
+        )} data-testid="schema-canvas" ref={canvas}>
         <div className="relative" style={{ width, height }}>
           <svg className="pointer-events-none absolute inset-0" height={height} width={width}>
             {shown.map((name, index) => {
@@ -200,11 +204,11 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
         </div>
       </div>
       {line && (
-        <p className="mt-2 text-sm" role="status">
+        <p className="mt-2 text-sm group-has-[[data-expanded]]:invisible" role="status">
           {explains(line)}
         </p>
       )}
-      {drawn !== null && <TableDrawer frame={frame} key={drawn} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} header={header} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
     </section>
   );
 }
