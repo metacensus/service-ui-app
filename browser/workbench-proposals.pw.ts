@@ -62,7 +62,7 @@ test("a proposal titles its changes, ticks each, states its effect and offers Us
 test("hovering a proposal previews it and dims the rest of the canvas; leaving restores it", async ({ page }) => {
   const { block, yourData } = await open(page);
   await away(page);
-  const steps = page.getByRole("region", { name: "Agent's model" });
+  const steps = page.getByRole("region", { name: "Model", exact: true });
 
   await block.hover();
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
@@ -146,7 +146,7 @@ test("a newer proposal supersedes the older, and only the newer previews", async
   await block.first().hover();
   await expect(yourData.getByRole("button", { name: /Measure Odds ratio/ })).toBeVisible();
 
-  const steps = page.getByRole("region", { name: "Agent's model" });
+  const steps = page.getByRole("region", { name: "Model", exact: true });
   await block.last().hover();
   await expect(steps.locator("li[data-proposed]")).toHaveCount(1);
   await expect(steps).toContainText("pool(method=fixed_effect)");
@@ -170,7 +170,7 @@ test("Undo stands only while the revision the Apply wrote is the latest", async 
 test("a previewed step takes the agent fill with one pulse of its ring, and the rest dims over 120ms", async ({ page }) => {
   const { block, yourData } = await open(page, [STEP]);
   await block.hover();
-  const step = page.getByRole("region", { name: "Agent's model" }).locator("li[data-proposed]");
+  const step = page.getByRole("region", { name: "Model", exact: true }).locator("li[data-proposed]");
   await expect(step).toHaveCSS("animation-name", "wb-ring");
   await expect(step).toHaveCSS("animation-iteration-count", "1");
   await expect(yourData).toHaveCSS("opacity", "0.45");
@@ -183,7 +183,7 @@ test.describe("under reduced motion", () => {
   test("a previewed step keeps its fill without the pulse, and a use does not flash", async ({ page }) => {
     const { block, yourData } = await open(page, [STEP, MEASURE]);
     await block.hover();
-    const step = page.getByRole("region", { name: "Agent's model" }).locator("li[data-proposed]");
+    const step = page.getByRole("region", { name: "Model", exact: true }).locator("li[data-proposed]");
     await expect(step).toHaveCSS("outline-style", "solid");
     await expect(step).toHaveCSS("animation-name", "none");
 

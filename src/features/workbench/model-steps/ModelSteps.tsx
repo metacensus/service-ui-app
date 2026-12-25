@@ -1,7 +1,7 @@
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
 import { Button, Chip, Notice, Popover, SegmentedControl } from "@metacensus/library-ui";
-import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
+import { changeOf, type SectionChat, type SectionProps } from "../shell/section";
 import { MEASURES, measureOfParam, mismatches } from "../spec/measure";
 import { sentenceOf, type Part } from "./sentences";
 import { askToChange, callOf, planCode, quoteOf } from "./steps";
@@ -67,12 +67,16 @@ const was = (call: string) => <span className="col-start-2 block text-xs">was {c
 const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   const saved = spec.latest?.plan ?? [];
   const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === AnalysisSpec_Change_Kind.Removed);
+  const id = useId();
   const [shown, setShown] = useState("readable");
   const measure = view.content.selection?.measure ?? AnalysisMeasure_Kind.Unspecified;
   const apart = mismatches(view.content.plan, measure);
   const labelOf = (param: string | undefined) => MEASURES[measureOfParam(param)];
   return (
-    <Section title="Agent's model">
+    <section aria-labelledby={id} className="flex min-w-0 flex-col gap-3">
+      <h3 id={id} className="text-base font-semibold">
+        Model
+      </h3>
       <p className="text-sm">{CAPTION}</p>
       {apart.map(({ step, has, wants, known }) => (
         <Notice key={step} tone="alert">
@@ -125,7 +129,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
           )}
         </>
       )}
-    </Section>
+    </section>
   );
 };
 

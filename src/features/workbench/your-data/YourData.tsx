@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { Notice, RadioGroup } from "@metacensus/library-ui";
-import { changeOf, Section, type SectionProps } from "../shell/section";
+import { changeOf, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
 import { isComplete, type SpecContent, type SpecPatch } from "../spec/model";
@@ -111,7 +111,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   );
 
   return (
-    <Section title="Your data">
+    <section aria-label="Your data" className="flex min-w-0 flex-col gap-3">
       {failure && <Notice tone="alert">{failure}</Notice>}
       {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
@@ -202,7 +202,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           </LabelledValue>
         </Group>
       </div>
-    </Section>
+    </section>
   );
 };
 
