@@ -11,7 +11,7 @@ import type { Column } from "../../model/schemaColumns";
 import { labelsOf, rowsOfEntity } from "../../model/schemaMarks";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
-import { linesOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Tools } from "../../model/schemaTable";
+import { linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Tools } from "../../model/schemaTable";
 import { choiceLabel, ColumnPanel } from "./ColumnPanel";
 import { FOCUS, RowCell } from "./RowCell";
 import { RowPanel } from "./RowPanel";
@@ -287,7 +287,7 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
                   setFilter(column, undefined);
                 }}
               >
-                {headOf.get(column)}: {[...filter.marks.map(choiceLabel), ...filter.values].join(" or ")}
+                {headOf.get(column)}: {[...filter.marks.map(choiceLabel), ...filter.values.map((value) => nameOf(read, column, value))].join(" or ")}
               </Chip>
             ))}
             {filters.size > 1 && (
@@ -335,7 +335,7 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
                     count={line.rows}
                     index={index}
                     key={index}
-                    label={line.group ?? "No value"}
+                    label={line.group === undefined ? "No value" : nameOf(read, groupBy!, line.group)}
                     tabIndex={cursor.row === index ? 0 : -1}
                   />
                 );

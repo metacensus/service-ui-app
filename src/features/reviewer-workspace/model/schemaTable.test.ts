@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { cellKey } from "./fieldNames";
 import type { Column, ColumnKind } from "./schemaColumns";
-import { choicesOf, linesOf, PAPER, readTable, type Filter, type Line, type Tools } from "./schemaTable";
+import { choicesOf, linesOf, nameOf, PAPER, readTable, type Filter, type Line, type Tools } from "./schemaTable";
 
 type Row = Result["rows"][number];
 
@@ -55,7 +55,15 @@ describe("readTable", () => {
       ["text", ["loose"]],
     ]);
     expect(table.columns.get(id("amount"))!.cells.map((cell) => cell.values)).toEqual([["12"], ["2"], ["n"], [], [], ["12"], []]);
-    expect(table.columns.get(PAPER)!.cells.map((cell) => cell.values[0])).toEqual(["2021 Okafor", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist"]);
+    expect(table.columns.get(PAPER)!.cells.map((cell) => nameOf(table, PAPER, cell.values[0]))).toEqual(["2021 Okafor", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist"]);
+  });
+  it("keys the paper column by paper id, so papers named alike stay apart", () => {
+    const alike = readTable(rows.slice(0, 3), "e", columns, { labels, currentId: (_vocabulary, id) => id, papers: papers.map((paper) => ({ ...paper, name: "Same" })) });
+    expect(choicesOf(alike, PAPER, new Map()).values).toEqual([
+      { value: "p2", count: 1 },
+      { value: "p1", count: 2 },
+    ]);
+    expect(linesOf(alike, { filters: new Map([[PAPER, { marks: [], values: ["p2"] }]]) }).shown).toBe(1);
   });
 });
 
@@ -94,8 +102,8 @@ describe("linesOf groups", () => {
   it("by paper in paper order, rows within a group in the sort's order", () => {
     const { lines } = linesOf(table, tools({ groupBy: PAPER, sort: { column: id("amount"), direction: "ascending" } }));
     expect(heads(lines)).toEqual([
-      ["2019 Lindqvist", 4],
-      ["2021 Okafor", 3],
+      ["p2", 4],
+      ["p1", 3],
     ]);
     expect(lines.map((line) => ("row" in line ? line.row : "head"))).toEqual(["head", 5, 2, 3, 6, "head", 1, 0, 4]);
   });
@@ -148,8 +156,8 @@ describe("choicesOf", () => {
     expect(choicesOf(table, PAPER, new Map())).toEqual({
       marks: [],
       values: [
-        { value: "2019 Lindqvist", count: 4 },
-        { value: "2021 Okafor", count: 3 },
+        { value: "p2", count: 4 },
+        { value: "p1", count: 3 },
       ],
     });
   });

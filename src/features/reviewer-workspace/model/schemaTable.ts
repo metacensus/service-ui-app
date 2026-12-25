@@ -22,8 +22,8 @@ export type Line = { group: string | undefined; rows: number } | { row: number }
 type Key = number | string;
 /** One cell as the tools read it: its mark, "empty" for none and undefined in the paper column; its values; and its rank and key for sorting. */
 type Cell = { choice: Choice | undefined; values: string[]; rank: number; key: Key | undefined };
-/** A column as the tools read it: each row's cell, and each of its values' sort key. */
-type ReadColumn = { cells: Cell[]; keys: Map<string, Key> };
+/** A column as the tools read it: each row's cell, each of its values' sort key, and the name a value shows by where it is not its own, as a paper's id. */
+type ReadColumn = { cells: Cell[]; keys: Map<string, Key>; names?: Map<string, string> };
 /** A table's rows as the tools read them, by column id. */
 export type ReadTable = { size: number; columns: Map<string, ReadColumn> };
 
@@ -46,7 +46,8 @@ const finite = (decimal: string | undefined) => (decimal ? Number(decimal) : NaN
 
 /**
  * Every cell as the tools read it, by column id: `cellKey(table, field)` for a
- * column and `PAPER` for the paper column; built once per table's rows. A read
+ * column and `PAPER` for the paper column, whose values are paper ids, so two
+ * papers named alike stay apart; built once per table's rows. A read
  * cell's values are its read terms' labels; a number or text cell's are its
  * values as `display` shows them; any other cell has none. A Quantity sorts by
  * its number where every Quantity in its column shares one scale, else as
@@ -63,12 +64,12 @@ export function readTable(
 
   const order = new Map(show.papers.map((paper, i) => [paper.id, i]));
   const names = new Map(show.papers.map((paper) => [paper.id, paper.name]));
-  const papers: ReadColumn = { cells: [], keys: new Map() };
+  const papers: ReadColumn = { cells: [], keys: new Map(), names: new Map() };
   for (const { paperId } of rows) {
-    const name = names.get(paperId) ?? paperId;
     const key = order.get(paperId) ?? show.papers.length;
-    papers.cells.push({ choice: undefined, values: [name], rank: 1, key });
-    papers.keys.set(name, key);
+    papers.cells.push({ choice: undefined, values: [paperId], rank: 1, key });
+    papers.keys.set(paperId, key);
+    papers.names!.set(paperId, names.get(paperId) ?? paperId);
   }
   read.set(PAPER, papers);
 
@@ -97,6 +98,9 @@ export function readTable(
   }
   return { size: rows.length, columns: read };
 }
+
+/** The name a column's value shows by: a paper's name for its id, else the value itself. */
+export const nameOf = (table: ReadTable, column: string, value: string) => table.columns.get(column)?.names?.get(value) ?? value;
 
 /** Whether row `index` passes every filter: within a column, any of its choices; across columns, every column. */
 function passes(table: ReadTable, filters: Tools["filters"], index: number): boolean {
