@@ -1,5 +1,5 @@
 import { ApiError, Vote_Position, type VoteSigned } from "@metacensus/library-api";
-import { Button } from "@metacensus/library-ui";
+import { Button, ToastProvider } from "@metacensus/library-ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -22,7 +22,7 @@ import { askingLine, badgesOf, isChoice, saveFailure, SignPrompt, signedWriteErr
 function renderOn(canSign: boolean | undefined, node: ReactNode): string {
   queryClient.clear();
   if (canSign !== undefined) queryClient.setQueryData(canSignQuery.queryKey, canSign);
-  return renderToStaticMarkup(<QueryClientProvider client={queryClient}>{node}</QueryClientProvider>);
+  return renderToStaticMarkup(<QueryClientProvider client={queryClient}><ToastProvider>{node}</ToastProvider></QueryClientProvider>);
 }
 
 const fakeStorage = (): Storage => {

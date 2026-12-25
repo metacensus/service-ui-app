@@ -4,11 +4,11 @@ import { findVoteForUser } from "@/lib/entityId";
 import type { VoteSigned } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, type ReactNode, type Ref } from "react";
 import type { Prop } from "../../../types/Prop";
-import { positionOf, votesOfProp } from "./positions";
-import { VoteDialog } from "./VoteDialog";
-import { VotesDrawer } from "./VotesDrawer";
+import { positionOf, voteSubject, votesOfProp } from "./positions";
+import { VoteForm } from "./VoteForm";
+import { VoteReasons } from "./VoteReasons";
 
 type StatementCardViewProps = {
   statement: Prop;
@@ -20,7 +20,10 @@ type StatementCardViewProps = {
   onRetry: () => void;
   mine: VoteSigned | undefined;
   onVote: () => void;
-  onViewVotes: () => void;
+  /** The vote form, open in the card beside the members' reasons. */
+  form?: ReactNode;
+  /** Receives the card's Vote button, which takes focus back when the form closes. */
+  voteRef?: Ref<HTMLButtonElement>;
   /** Whether the reader may vote; a non-member's page says how to join once. */
   canVote?: boolean;
   /** A statement the reader has voted on: its text, their position and the split. */
@@ -36,7 +39,8 @@ export function StatementCardView({
   onRetry,
   mine,
   onVote,
-  onViewVotes,
+  form,
+  voteRef,
   canVote = true,
   compact = false,
 }: StatementCardViewProps) {
@@ -44,7 +48,7 @@ export function StatementCardView({
   return (
     <Card
       level={2}
-      title={statement.content.description}
+      title={form ? `Vote on ${voteSubject(statement.content.type).noun}` : statement.content.description}
       meta={
         statement.recorded && (
           <>
@@ -56,17 +60,10 @@ export function StatementCardView({
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
       actions={
         <>
-          {canVote && (
-            <Button variant={mine ? "secondary" : "primary"} onClick={onVote}>
+          {canVote && !form && (
+            <Button ref={voteRef} variant={mine ? "secondary" : "primary"} onClick={onVote}>
               {mine ? "Change your vote" : "Vote"}
             </Button>
-          )}
-          {votes?.length ? (
-            <Button variant="text" onClick={onViewVotes}>
-              View votes
-            </Button>
-          ) : (
-            <span className="text-sm text-mc-ink-secondary">No votes yet</span>
           )}
         </>
       }
@@ -78,7 +75,21 @@ export function StatementCardView({
           Could not load the votes: {error}
         </ErrorState>
       ) : (
-        <VoteMeters votes={votes ?? []} />
+        <div className="grid gap-4">
+          <VoteMeters votes={votes ?? []} />
+          {form ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <section aria-label="Members' reasons" className="grid content-start gap-3">
+                <VoteReasons statement={statement.content.description} votes={votes ?? []} />
+              </section>
+              {form}
+            </div>
+          ) : (
+            !canVote && !!votes?.length && (
+              <VoteReasons statement={statement.content.description} votes={votes} />
+            )
+          )}
+        </div>
       )}
     </Card>
   );
@@ -93,49 +104,52 @@ type StatementCardProps = {
   userId: string | undefined;
   /** Whether the reader may vote. */
   canVote: boolean;
+  /** The vote form is open in this card. */
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
   /** Called once a vote on this statement is cast. */
   onCast: () => void;
 };
 
-export function StatementCard({ topicId, statement, author, votes: topicVotes, userId, canVote, onCast }: StatementCardProps) {
+export function StatementCard({ topicId, statement, author, votes: topicVotes, userId, canVote, open, onOpen, onClose, onCast }: StatementCardProps) {
   const votes = {
     ...topicVotes,
     data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
   };
-  const [voting, setVoting] = useState(false);
-  const [viewing, setViewing] = useState(false);
   const mine = findVoteForUser(votes.data, userId);
+  const voteButton = useRef<HTMLButtonElement>(null);
 
   return (
-    <>
-      <StatementCardView
-        statement={statement}
-        author={author}
-        votes={votes.data}
-        status={votes.status}
-        error={votes.error?.message}
-        onRetry={() => void votes.refetch()}
-        mine={mine}
-        canVote={canVote}
-        compact={!!mine}
-        onVote={() => setVoting(true)}
-        onViewVotes={() => setViewing(true)}
-      />
-      <VoteDialog
-        open={voting}
-        onClose={() => setVoting(false)}
-        topicId={topicId}
-        statement={statement}
-        userId={userId}
-        mine={mine}
-        onCast={onCast}
-      />
-      <VotesDrawer
-        open={viewing}
-        onClose={() => setViewing(false)}
-        statement={statement}
-        votes={votes.data ?? []}
-      />
-    </>
+    <StatementCardView
+      statement={statement}
+      author={author}
+      votes={votes.data}
+      status={votes.status}
+      error={votes.error?.message}
+      onRetry={() => void votes.refetch()}
+      mine={mine}
+      canVote={canVote}
+      compact={!!mine && !open}
+      onVote={onOpen}
+      voteRef={voteButton}
+      form={
+        open && canVote ? (
+          <VoteForm
+            topicId={topicId}
+            statement={statement}
+            userId={userId}
+            mine={mine}
+            autoFocus
+            onCancel={() => {
+              onClose();
+              // The Vote button is back once the card closes.
+              window.requestAnimationFrame(() => voteButton.current?.focus());
+            }}
+            onCast={onCast}
+          />
+        ) : undefined
+      }
+    />
   );
 }

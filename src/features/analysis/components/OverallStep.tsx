@@ -1,14 +1,17 @@
 import {
   Button,
   ChoiceCards,
+  DataTable,
   EmptyState,
   StickyBar,
+  type DataTableColumn,
 } from "@metacensus/library-ui";
 import type { Methodology } from "@metacensus/library-api";
 import { Link } from "@tanstack/react-router";
 import { useTopicPapers } from "@/features/papers";
 import {
   ACROSS,
+  answerCell,
   asksReason,
   draftOf,
   gradeOptions,
@@ -22,6 +25,7 @@ import {
   type WalkQuestion,
 } from "../model/review";
 import { choicesFrom, CriterionAnswer, ReasonField } from "./Criterion";
+import { SubmittedEnd } from "./SubmittedEnd";
 import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 type OverallStepProps = {
@@ -38,9 +42,10 @@ type OverallStepProps = {
   saving?: SaveState;
 };
 
-/** A question answered across its papers: the methodology's own criteria for
- *  the question, then its grade and the grade's reason, beside the member's
- *  answers on each paper, each open to revision until submitted. */
+/** A question answered across its papers: the member's answers on each paper
+ *  as a table, each cell leading to its criterion in the walk, then the
+ *  methodology's own criteria for the question and the grade with its reason.
+ *  Once submitted, it ends on what comes next. */
 export function OverallStep({
   topicId,
   question,
@@ -67,6 +72,57 @@ export function OverallStep({
         <h2 className="text-lg font-bold">{question.text}</h2>
       </header>
       <Submitted submitted={submitted} />
+      {submitted !== undefined && <SubmittedEnd topicId={topicId} question={question} methodology={methodology} />}
+      {perPaper.length > 0 && (
+        <section aria-labelledby="overall-papers" className="flex flex-col gap-3">
+          <h3 id="overall-papers" className="font-bold">
+            Your answers, paper by paper
+          </h3>
+          <DataTable
+            label="Your answers, paper by paper"
+            filterLabel="Filter papers"
+            rows={question.paperIds.map((paperId) => ({ paperId }))}
+            rowKey={(row) => row.paperId}
+            columns={[
+              {
+                key: "paper",
+                header: "Paper",
+                value: ({ paperId }) => name(paperId),
+                render: ({ paperId }) => (
+                  <Link
+                    to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
+                    params={{ topicId, questionId: question.id, paperId }}
+                  >
+                    {name(paperId)}
+                  </Link>
+                ),
+              },
+              ...perPaper.map((asked): DataTableColumn<{ paperId: string }> => {
+                const { criterion } = asked;
+                const cell = ({ paperId }: { paperId: string }) => answerCell(asked, choices, paperId);
+                return {
+                  key: criterion.criterionId,
+                  header: criterion.label,
+                  value: (row) => cell(row).label ?? "",
+                  render: (row) => {
+                    const { label, open } = cell(row);
+                    return (
+                      <Link
+                        to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
+                        params={{ topicId, questionId: question.id, paperId: row.paperId }}
+                        search={{ criterion: criterion.criterionId }}
+                      >
+                        {label ?? "Open"}
+                        {open && label !== undefined && " · open"}
+                      </Link>
+                    );
+                  },
+                };
+              }),
+            ]}
+          />
+        </section>
+      )}
       {methodology.groups
         .filter((group) => across.some((asked) => asked.group === group))
         .map((group) => (
@@ -109,6 +165,7 @@ export function OverallStep({
             />
             <ReasonField
               id="grade-reason"
+              criterion={overall.label}
               asks={asksReason(overall)}
               required={needsReason(overall, true, grade.grade)}
               value={grade.reason}
@@ -117,34 +174,6 @@ export function OverallStep({
             />
           </>
         )}
-      </section>
-      <section aria-labelledby="overall-papers" className="flex flex-col gap-6">
-        <h3 id="overall-papers" className="font-bold">
-          Your answers, paper by paper
-        </h3>
-        {question.paperIds.map((paperId) => (
-          <section key={paperId} aria-label={name(paperId)} className="flex flex-col gap-3">
-            <h4 className="font-semibold">
-              <Link
-                to="/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId"
-                params={{ topicId, questionId: question.id, paperId }}
-              >
-                {name(paperId)}
-              </Link>
-            </h4>
-            {perPaper.map(({ criterion, options }) => (
-              <CriterionAnswer
-                key={criterion.criterionId}
-                name={`${paperId}:${criterion.criterionId}`}
-                criterion={criterion}
-                options={options}
-                draft={draftOf(choices, paperId, criterion.criterionId)}
-                disabled={submitted !== undefined}
-                onChange={(change, save) => onChoose(paperId, criterion.criterionId, change, save)}
-              />
-            ))}
-          </section>
-        ))}
       </section>
       {submitted === undefined && (
         <StickyBar side="bottom" className="flex flex-wrap items-center gap-3">

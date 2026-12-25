@@ -37,7 +37,7 @@ import { CriterionAnswer } from "./Criterion";
 import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
 const nextLabel = (step: Step | undefined) =>
-  step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : "Next";
+  step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : step?.to === "criterion" ? "Next criterion" : "Next";
 
 /** Each data element's evidence as the PDF's marks, by element. */
 const marksOf = (data: QuestionData | null): Map<string, PdfMark[]> =>
@@ -78,7 +78,7 @@ function DataElements({
               {(marks.get(element.elementId) ?? []).map(({ id, anchor }) => (
                 <dd key={id}>
                   <Excerpt place={{ id, source: anchor.target.source.sha256, anchor }}>
-                    <Button type="button" variant="text" onClick={() => onShow(id)}>
+                    <Button type="button" variant="text" aria-label={`Show ${element.label} in the PDF`} onClick={() => onShow(id)}>
                       Show in the PDF
                     </Button>
                   </Excerpt>
@@ -155,6 +155,7 @@ export function PaperStep({
 
   const start = (
     <div className="flex flex-col gap-6 p-4">
+      <p className="font-semibold">{question.text}</p>
       <header className="flex flex-col gap-1">
         {at >= 0 && (
           <p className="text-sm text-muted-foreground">
@@ -166,7 +167,6 @@ export function PaperStep({
         </h2>
         <p className="text-sm">{heading?.title ?? "Loading the paper"}</p>
       </header>
-      <p className="font-semibold">{question.text}</p>
       <Submitted submitted={submitted} />
       {at === -1 ? (
         <EmptyState>This paper is not among the question&rsquo;s papers.</EmptyState>

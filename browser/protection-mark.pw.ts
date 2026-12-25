@@ -1,3 +1,4 @@
+import { methodology } from "../src/features/analysis/model/fixtures";
 import {
   apiPrefix as api,
   Prop_Type,
@@ -99,17 +100,16 @@ test("a signature the browser verifies shows its key; a changed or unsigned stat
   await page.goto("/topics/t1/topic-consensus-statements");
   const card = (text: string) => page.getByRole("listitem").filter({ hasText: text });
 
-  await expect(card(words.signed).getByRole("img", protectedBy)).toBeVisible();
-  await expect(card(words.signed)).toContainText("by Grace Hopper");
+  // The card holds the statement's mark, then the vote's in the members' reasons.
+  await expect(card(words.signed).first().getByRole("img", protectedBy)).toHaveCount(2);
+  await expect(card(words.signed).first()).toContainText("by Grace Hopper");
 
-  await card(words.signed).getByRole("button", { name: "View votes" }).click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText("Grace Hopper")).toBeVisible();
-  await expect(drawer.getByRole("img", protectedBy)).toBeVisible();
+  // A non-member reads the members' reasons in the card itself.
+  const reasons = card(words.signed).getByRole("list").filter({ hasText: "Two trials agree." });
+  await expect(reasons.getByText("Grace Hopper")).toBeVisible();
+  await expect(reasons.getByRole("img", protectedBy)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
 
   // Both checks above have answered, and the changed statement's ran over the same keys.
   await expect(card(words.tampered)).toBeVisible();
@@ -209,7 +209,12 @@ async function servePaper(page: Page, origin: string) {
   });
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }, { id: "u2" }] })));
-  await page.route(`${origin}${api}/topic/t1/question`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/question`, (route) =>
+    route.fulfill(json({ items: [{ id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "Alpha", paperIds: [], holders: [] }] }))
+  );
+  await page.route(`${origin}${api}/methodology/*`, (route) =>
+    route.fulfill(json({ ...methodology, id: "m1" }))
+  );
   await page.route(`${origin}${api}/topic/t1/question/q1/grade`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
   await page.route(`${origin}${api}/topic/t1/paper/p1`, (route) => route.fulfill(json(paper)));

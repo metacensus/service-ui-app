@@ -133,6 +133,17 @@ export const firstOpen = (criteria: readonly Asked[], choices: Choices, paperId:
 export const paperDone = (criteria: readonly Asked[], choices: Choices, paperId: string) =>
   !criteria.some((asked) => lacks(asked, choices, paperId));
 
+/** One answer as the overall step's table shows it: the chosen option's label,
+ *  or `undefined` while the criterion has none; `open` while it still lacks
+ *  something a submission needs. */
+export const answerCell = (asked: Asked, choices: Choices, paperId: string) => {
+  const { value } = draftOf(choices, paperId, asked.criterion.criterionId);
+  return {
+    label: value === "" ? undefined : (asked.options.find((option) => option.value === value)?.label ?? value),
+    open: open(asked, choices, paperId),
+  };
+};
+
 export const firstOpenPaper = (criteria: readonly Asked[], choices: Choices, paperIds: readonly string[]) =>
   paperIds.find((paperId) => criteria.some((asked) => open(asked, choices, paperId)));
 

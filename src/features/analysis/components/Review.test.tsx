@@ -1,4 +1,4 @@
-import { MethodologyCriterion_Reason, type Answer, type Grade } from "@metacensus/library-api";
+import { MethodologyCriterion_Reason, type Answer, type Grade, type Hold } from "@metacensus/library-api";
 import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -20,6 +20,7 @@ const { api, navigate, seen } = vi.hoisted(() => ({
       listGrades: vi.fn(),
       setAnswer: vi.fn(),
       setGrade: vi.fn(),
+      setHold: vi.fn(() => Promise.resolve()),
     },
   },
   navigate: vi.fn(() => Promise.resolve()),
@@ -32,7 +33,9 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({ children, search }: { children: ReactNode; search?: { criterion?: string } }) => (
+    <a data-criterion={search?.criterion}>{children}</a>
+  ),
   Navigate: ({ to, params }: { to: string; params: Record<string, string> }) => (
     <a data-navigate={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)} />
   ),
@@ -57,6 +60,7 @@ vi.mock("@/features/papers", () => {
   const name = (id: string) => (id === "papr:1" ? "2021 Smith" : id);
   return { PaperLink: ({ paperId }: { paperId: string }) => <a>{name(paperId)}</a>, useTopicPapers: () => ({ name }) };
 });
+vi.mock("./SubmittedEnd", () => ({ SubmittedEnd: () => <p>What comes next</p> }));
 vi.mock("@metacensus/library-ui/pdf", () => ({
   PdfReader: ({ marks, target }: { marks: PdfMark[]; target?: PdfTarget }) => (
     <ul data-testid="reader" data-target={target && "mark" in target ? target.mark : ""}>
@@ -182,7 +186,7 @@ describe("PaperStep", () => {
   it("steps where Next leads", () => {
     const onStep = vi.fn();
     step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { onStep });
-    click("Next");
+    click("Next criterion");
     expect(onStep).toHaveBeenCalledWith({ to: "criterion", index: 1 });
   });
 
@@ -220,7 +224,7 @@ describe("PaperStep", () => {
   it("lets an optional criterion stay blank, and asks no reason the methodology omits", () => {
     const html = step({}, 0);
     expect(disabledSubmit(html)).toBe(false);
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
+    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next criterion<\/button>/);
     expect(html).not.toContain("Its reason");
   });
 
@@ -307,12 +311,18 @@ describe("OverallStep", () => {
     expect(html).toMatch(/<textarea[^>]*id="grade-reason"[^>]*required=""/);
   });
 
-  it("lists the member's answers on every paper, each open to revision", () => {
-    const html = overall(choose({}, "papr:1", "crit:own", { value: "yes" }));
+  it("leads with a table of the member's answers, a row per paper and a column per criterion", () => {
+    const html = overall(choose({}, "papr:1", "crit:bias", { value: "low" }));
+    expect(html).toContain('aria-label="Your answers, paper by paper"');
+    expect(html.indexOf("Your answers, paper by paper")).toBeLessThan(html.indexOf("Across the papers"));
+    expect(html.indexOf("Across the papers")).toBeLessThan(html.indexOf("From all its papers"));
     expect(html).toContain("2021 Smith");
     expect(html).toContain("papr:2");
-    expect(html).toMatch(/<input[^>]*name="papr:1:crit:own" checked="" value="yes"/);
-    expect(html).toMatch(/<input[^>]*name="papr:2:crit:own"/);
+    for (const { criterion } of ordered) expect(html).toContain(criterion.label);
+    // The chosen label links to its criterion, and an unanswered cell says it is open.
+    expect(html).toMatch(/<a data-criterion="crit:bias">Low/);
+    expect(html).toMatch(/<a data-criterion="crit:own">Open<\/a>/);
+    expect(html).not.toMatch(/<input[^>]*name="papr:1:crit:own"/);
   });
 
   it("names what is still to give, and holds Submit until nothing is", () => {
@@ -334,15 +344,16 @@ describe("OverallStep", () => {
   it("offers no Submit once submitted", () => {
     const html = overall(complete, { grade: "strong", reason: "Three trials agree." }, { submitted: "2026-12-01T00:00:00Z" });
     expect(html).not.toContain("Submit your review");
+    expect(html).toContain("What comes next");
     expect(html).toMatch(/<fieldset[^>]*disabled=""/);
   });
 });
 
 /** A query client holding the walk's question and methodology. */
-const served = () => {
+const served = (holders: Hold[] = [{ topicId: "topc:1", questionId: "evq:1", userId: "u1", held: true }]) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
   client.setQueryData(["user-self"], { id: "u1" });
-  client.setQueryData(walkQuestionQuery("topc:1", "evq:1").queryKey, { ...question, topicId: "topc:1", category: "", holders: [] });
+  client.setQueryData(walkQuestionQuery("topc:1", "evq:1").queryKey, { ...question, topicId: "topc:1", category: "", holders });
   client.setQueryData(methodologyQuery("mthd:1").queryKey, methodology);
   return client;
 };
@@ -377,7 +388,7 @@ describe("the walk's pages", () => {
 
   it("replaces the entry on Next criterion, and adds one on Next paper", () => {
     render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
-    click("Next");
+    click("Next criterion");
     expect(navigate).toHaveBeenLastCalledWith(
       expect.objectContaining({ search: { criterion: "crit:own" }, replace: true }),
     );
@@ -441,6 +452,30 @@ describe("OpenWalkPage", () => {
 
   it("opens at the overall answer once every paper is done", () => {
     expect(opens(answered(question.paperIds))).toContain(`data-navigate="${walk}/answer"`);
+  });
+
+  it("lands a member who has submitted on the end", () => {
+    const html = render(served(), held(<OpenWalkPage />, answered(question.paperIds), "2026-12-01T00:00:00Z"));
+    expect(html).toContain(`data-navigate="${walk}/answer"`);
+  });
+
+  it("opens a cover for a member who does not hold the question, with Claim", () => {
+    const html = render(served([{ topicId: "topc:1", questionId: "evq:1", userId: "u2", held: true }]), held(<OpenWalkPage />));
+    expect(html).not.toContain("data-navigate");
+    expect(html).toContain(question.text);
+    expect(html).toContain("Papers:");
+    expect(html).toContain("Held by");
+    expect(html).toContain("Evidence review asks 3 criteria on each of 2 papers: 6 answers.");
+    expect(html).toContain("Claim</button>");
+    expect(html).not.toContain("Start");
+  });
+
+  it("claims the question for the member", async () => {
+    render(served([]), held(<OpenWalkPage />));
+    click("Claim");
+    await vi.waitFor(() =>
+      expect(api.unsigned.setHold).toHaveBeenCalledWith({ topicId: "topc:1", questionId: "evq:1", held: true }),
+    );
   });
 });
 

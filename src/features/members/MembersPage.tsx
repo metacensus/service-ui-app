@@ -116,7 +116,7 @@ function Admissions({ topicId }: { topicId: string }) {
             value: (a: Admission) => positionLabel(mineOf(a)?.content?.position) ?? "",
             render: (a: Admission) => (
               <Button variant="text" onClick={() => setVoting(a)}>
-                {mineOf(a)?.content ? `Change vote: ${positionLabel(mineOf(a)?.content?.position)}` : "Vote"}
+                {positionLabel(mineOf(a)?.content?.position) ? `Change vote: ${positionLabel(mineOf(a)?.content?.position)}` : "Vote"}
               </Button>
             ),
           },
@@ -167,6 +167,10 @@ function Admissions({ topicId }: { topicId: string }) {
           name={nameOf(voting.content.target.userId)}
           self={self}
           mine={mineOf(voting)}
+          user={users.data?.find((user) => user.id === voting.content.target.userId)}
+          proposer={nameOf(voting.authorId)}
+          votes={votes.data ?? []}
+          members={members ?? []}
         />
       )}
     </section>
