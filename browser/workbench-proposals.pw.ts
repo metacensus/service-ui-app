@@ -42,7 +42,7 @@ const away = async (page: Page) => {
   await page.mouse.move(1400, 880);
 };
 
-test("a proposal titles its changes, ticks each, states its effect and offers Use in my filters, Preview and Dismiss", async ({ page }) => {
+test("a proposal titles its changes, ticks each, states its effect and offers Use in my data, Preview and Dismiss", async ({ page }) => {
   const { block, yourData } = await open(page);
   const group = block.getByRole("group", { name: "Proposal · 2 changes" });
   await expect(group.getByRole("checkbox")).toHaveCount(2);
@@ -51,7 +51,7 @@ test("a proposal titles its changes, ticks each, states its effect and offers Us
   await expect(group).toContainText(EFFECT);
   await expect(group.getByRole("button", { name: "Preview" })).toHaveAttribute("aria-pressed", "false");
   await expect(group.getByRole("button", { name: "Dismiss" })).toBeVisible();
-  await expect(group.getByRole("button", { name: "Use 2 in my filters" })).toBeVisible();
+  await expect(group.getByRole("button", { name: "Use 2 in my data" })).toBeVisible();
   await expect(group.getByRole("button", { name: "Apply and run" })).toHaveCount(0);
 
   await away(page);
@@ -102,9 +102,9 @@ test("the Preview toggle pins the preview until it is pressed again, and an unti
 test("Apply writes the ticked changes as a new revision and folds to Undo, which writes the last one back", async ({ page }) => {
   const { block, yourData, latest } = await open(page);
   await block.getByRole("checkbox", { name: /^Values Reported and derived/ }).click();
-  await block.getByRole("button", { name: "Use 1 in my filters" }).click();
+  await block.getByRole("button", { name: "Use 1 in my data" }).click();
 
-  await expect(block).toContainText("Used 1 of 2 in your filters");
+  await expect(block).toContainText("Used 1 of 2 in your data");
   await expect(block).toContainText("rev 4 · Values Reported and derived left out");
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
   await expect(yourData.locator("[data-applied]")).toHaveCount(1);
@@ -155,7 +155,7 @@ test("a newer proposal supersedes the older, and only the newer previews", async
 
 test("Undo stands only while the revision the Apply wrote is the latest", async ({ page }) => {
   const { block, yourData, latest } = await open(page);
-  await block.getByRole("button", { name: "Use 2 in my filters" }).click();
+  await block.getByRole("button", { name: "Use 2 in my data" }).click();
   await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
 
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -163,7 +163,7 @@ test("Undo stands only while the revision the Apply wrote is the latest", async 
   await page.keyboard.press("Escape");
   await expect(yourData.getByRole("button", { name: /Outcome toxicity, response/ })).toBeVisible();
   expect(latest().revision).toBe(5);
-  await expect(block).toContainText("Used 2 of 2 in your filters");
+  await expect(block).toContainText("Used 2 of 2 in your data");
   await expect(block.getByRole("button", { name: "Undo" })).toHaveCount(0);
 });
 
@@ -191,7 +191,7 @@ test.describe("under reduced motion", () => {
     await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
     await chat.getByRole("button", { name: "Send" }).click();
     await expect(block).toHaveCount(2);
-    await block.last().getByRole("button", { name: "Use 2 in my filters" }).click();
+    await block.last().getByRole("button", { name: "Use 2 in my data" }).click();
     await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
   });
 });
@@ -215,7 +215,7 @@ test("tabbing to a proposal previews it, Escape unpins it, and Enter on it appli
   await expect(group).toBeFocused();
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(block).toContainText("Used 2 of 2 in your filters");
+  await expect(block).toContainText("Used 2 of 2 in your data");
   expect(latest().selection?.includeDerived).toBe(true);
 });
 
