@@ -61,10 +61,22 @@ describe("a selection change", () => {
     expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["high"], AnalysisFilter_Operator.Unspecified)] }).patch)).toEqual(["p2", "p3"]);
   });
 
-  it("drops a study whose key a paper holds twice, or whose parent it holds twice", () => {
-    const twice: RunData = { ...data, rows: [...data.rows, row("p2", "a2", "arm", {}, "g2"), row("p1", "g1", "group", { size: ["small"] })] };
+  it("drops a study whose key a paper holds twice", () => {
+    const twice: RunData = { ...data, rows: [...data.rows, row("p2", "a2", "arm", {}, "g2")] };
     const c = content();
-    expect(papers(c, selectionChange(c, twice, { filters: [clause("size", ["big"], AnalysisFilter_Operator.NotIn)] }).patch)).toEqual(["p3"]);
+    const filters = [clause("size", ["big"], AnalysisFilter_Operator.NotIn)];
+    expect(papers(c, selectionChange(c, data, { filters }).patch)).toEqual(["p2", "p3"]);
+    expect(papers(c, selectionChange(c, twice, { filters }).patch)).toEqual(["p3"]);
+  });
+
+  it("drops a study whose parent a paper holds twice", () => {
+    const rows = data.rows.map((r) => (r.key === "g3" ? row("p3", "g3", "group", { size: ["small"] }) : r));
+    const once: RunData = { ...data, rows };
+    const twice: RunData = { ...data, rows: [...rows, row("p3", "g3", "group", { size: ["small"] })] };
+    const c = content();
+    const filters = [clause("size", ["big"], AnalysisFilter_Operator.NotIn)];
+    expect(papers(c, selectionChange(c, once, { filters }).patch)).toEqual(["p2", "p3"]);
+    expect(papers(c, selectionChange(c, twice, { filters }).patch)).toEqual(["p2"]);
   });
 
   it("reads the outcome and an arm's clause the same way, and writes nothing but the selection where all stay", () => {
