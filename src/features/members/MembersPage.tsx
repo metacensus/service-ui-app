@@ -12,15 +12,9 @@ import { memberName, type Contributor, type TopicMember } from "./queries";
 
 const day = (iso: string | undefined) => (iso ? formatDate(iso) : "");
 
-const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
+const memberColumns: DataTableColumn<Contributor & TopicMember>[] = [
   // Sorted and searched by the self-chosen name, shown with its tag.
   { key: "name", header: "Name", value: (person) => person.user?.name || person.id, render: memberName, sortable: true },
-  {
-    key: "member",
-    header: "Member",
-    value: (person) => (person.member ? "Member" : "Not a member"),
-    sortable: true,
-  },
   {
     key: "joined",
     header: "Joined",
@@ -30,31 +24,32 @@ const contributorColumns: DataTableColumn<Contributor & TopicMember>[] = [
   },
 ];
 
-/** A topic's contributors, and the admissions its members vote on. */
+/** A topic's members, and the admissions they vote on. */
 export function MembersPage({ topicId }: { topicId: string }) {
   const { contributors, isPending, isError, refetch } = useContributors(topicId);
 
   return (
     <div className="mt-6 flex w-full flex-col gap-8">
-      {isError && !contributors ? (
-        <ErrorState onRetry={() => void refetch()}>The contributors did not load.</ErrorState>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Search contributors.</p>
-          <DataTable
-            label="Contributors"
-            filterLabel="Search contributors"
-            rows={contributors ?? []}
-            columns={contributorColumns}
-            rowKey={(person) => person.id}
-            // "Member" sorts before "Not a member", so members come first.
-            defaultSort={{ column: "member", direction: "ascending" }}
-            loading={isPending}
-            empty="No one has proposed or voted on this topic yet."
-          />
-        </div>
-      )}
       <Admissions topicId={topicId} />
+      <section className="flex flex-col gap-4" aria-labelledby="members">
+        <h2 id="members" className="text-xl font-bold">
+          Members
+        </h2>
+        {isError && !contributors ? (
+          <ErrorState onRetry={() => void refetch()}>The members did not load.</ErrorState>
+        ) : (
+          <DataTable
+            label="Members"
+            filterLabel="Search members"
+            rows={(contributors ?? []).filter((person) => person.member)}
+            columns={memberColumns}
+            rowKey={(person) => person.id}
+            defaultSort={{ column: "name", direction: "ascending" }}
+            loading={isPending}
+            empty="No one has joined this topic yet."
+          />
+        )}
+      </section>
     </div>
   );
 }
