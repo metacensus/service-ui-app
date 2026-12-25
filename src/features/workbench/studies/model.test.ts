@@ -7,7 +7,7 @@ import {
   agentChoices,
   armsOf,
   countText,
-  fieldIn,
+  modeIn,
   isAgentAct,
   leaveOut,
   putBack,
@@ -70,9 +70,11 @@ describe("the study rows", () => {
   });
 
   it("describes how a field is obtained only from the frame of the result's version", () => {
-    expect(fieldIn(run, EFFECT, "s001")?.name).toBe(EFFECT);
-    expect(fieldIn(run, EFFECT, "other")).toBeUndefined();
-    expect(fieldIn(run, "no_such_field", "s001")).toBeUndefined();
+    expect(modeIn(run, terms, EFFECT, "s001")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "finding")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "other_entity")).toBe("");
+    expect(modeIn(run, terms, EFFECT, "other")).toBe("");
+    expect(modeIn(run, terms, "no_such_field", "s001")).toBe("");
   });
 
   it("lists the row standing for a study and each candidate not used with its reason", () => {

@@ -17,7 +17,7 @@ import {
   panelSelection,
   readingOf,
   refusedOf,
-  refusedKind,
+  refusedLabels,
   refusedText,
   selectionKeeps,
   slotFilter,
@@ -103,6 +103,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const pickedStats = picked && stats.get(picked);
   const used = picked && usedBy(selection, slot, picked.name);
   const refused = working ? refusedOf(data, working) : [];
+  const refusedNames = refusedLabels(data, picked, refused);
   const { shown, hidden } = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle) : { shown: [], hidden: 0 };
   const listing = listed && hidden > 0;
 
@@ -189,11 +190,11 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   </tr>
                 </thead>
                 <tbody>
-                  {refused.map((value) => (
+                  {refused.map((value, at) => (
                     <tr key={value.id}>
                       <td className="py-1 wrap-anywhere">
                         <Checkbox
-                          label={`${refusedKind(value)} · not in the list`}
+                          label={`${refusedNames[at]} · not in the list`}
                           checked={working.values.includes(value.id)}
                           disabled={tickedOffered(data, working, value.id, false).length === 0}
                           onChange={() => tick(value.id)}

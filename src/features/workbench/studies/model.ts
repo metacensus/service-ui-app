@@ -222,12 +222,15 @@ export const cellOf = (row: ResultRow | undefined, names: readonly string[]): Re
 export const printedCell = (cell: ResultCell | undefined, terms: RunTerms) =>
   cell ? cell.values.map((value) => terms.value(value, { term: "printed" })).filter(Boolean).join(", ") : "";
 
-/** The field of the frame of `schemaVersion` that bears `name`; none where the frame or the field is not there. */
-export const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
-  run?.frames
+/** How a field's values come to be, in the run's words, from the frame of `schemaVersion`; empty where the frame or the field is not there. The field is found by `entity` where it is known. */
+export const modeIn = (run: Run | undefined, terms: RunTerms, name: string, schemaVersion: string | undefined, entity?: string): string => {
+  const found = run?.frames
     .find((f) => f.version === schemaVersion)
-    ?.entities.flatMap((entity) => entity.fields)
+    ?.entities.filter((e) => entity === undefined || e.name === entity)
+    .flatMap((e) => e.fields)
     .find((f) => f.name === name);
+  return found ? terms.mode(found) : "";
+};
 
 /** A study's arm rows under counts, each the row read, or undefined where it is not read or the study names none. */
 export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({

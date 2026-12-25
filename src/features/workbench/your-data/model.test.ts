@@ -468,12 +468,13 @@ describe("the filter panel's model", () => {
     expect(topText({ top: [], more: 0 })).toBe("No rows hold a value");
   });
 
-  it("matches a field by its name, reader name, description or a value's label", async () => {
+  it("matches a field by its reader name, description or a value's label", async () => {
     const data = await read();
     const named: RunData = { ...data, fields: data.fields.map((f) => (f.name === "setting" ? { ...f, name: "care_setting" } : f)) };
     const field = fieldOf(named, "care_setting")!;
     const stats = statsOf(named, field);
-    for (const needle of ["care_set", "care set", "treated", "outpat", ""]) expect(fieldMatches(field, stats, needle)).toBe(true);
+    for (const needle of ["care set", "treated", "outpat", ""]) expect(fieldMatches(field, stats, needle)).toBe(true);
+    expect(fieldMatches(field, stats, "care_set")).toBe(false);
     expect(fieldMatches(field, stats, "toxicity")).toBe(false);
   });
 

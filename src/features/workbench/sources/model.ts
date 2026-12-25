@@ -4,7 +4,7 @@ import { placeOf } from "@/lib/evidencePlace";
 import type { Names, Quote } from "../chat/seam";
 import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
-import { fieldIn, printedCell } from "../studies/model";
+import { modeIn, printedCell } from "../studies/model";
 
 /** A place a paper prints a value: the evidence a result's cell rests on. */
 export type Printed = { paperId: string; evidence: ResultEvidence };
@@ -33,7 +33,6 @@ export type SourceContext = {
   analysis?: Analysis;
   run?: Run;
   results: ReadonlyMap<string, Result>;
-  /** The run's terms, in a member's words. */
   terms: RunTerms;
 };
 
@@ -146,12 +145,12 @@ function cellSource(reference: string, { run, results, terms }: SourceContext): 
   const cell = cellOf(result, rowId, field);
   if (!result || !cell) return undefined;
   const value = printedCell(cell, terms);
-  const found = fieldIn(run, field, result.schemaVersion);
+  const entity = rowOf(result, rowId)?.entity;
   return {
-    label: runFieldName(rowOf(result, rowId)?.entity ?? "", field),
+    label: runFieldName(entity ?? "", field),
     paperId: result.paperId,
     value,
-    how: (found && terms.mode(found)) || "As the run recorded it",
+    how: modeIn(run, terms, field, result.schemaVersion, entity) || "As the run recorded it",
     printed: cellEvidence(result, rowId, field),
     rests: cellRests(result, rowId, field),
     sought: [value],

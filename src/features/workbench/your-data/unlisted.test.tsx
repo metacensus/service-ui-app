@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TOPIC } from "../fake/fixtures";
 import { contentOf } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import { dataOf, fieldOf, refusedAlert, refusedOf, refusedText, statsOf, tickedOffered, unlistedText, type RunData } from "./model";
+import { dataOf, fieldOf, labelOf, refusedAlert, refusedLabels, refusedOf, refusedText, statsOf, tickedOffered, unlistedText, type RunData } from "./model";
 import { UNLISTED_SPECS, unlistedFixture } from "./unlistedFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
@@ -58,6 +58,20 @@ describe("values a field's list does not offer", () => {
     expect(refusedText({ id: "home", reason: "never" })).toBe("A value was never in the list. Tick a value to replace it: no change to this analysis saves while it holds it.");
   });
 
+  it("reads an id no vocabulary lists as Unknown term, not as the id", () => {
+    expect(labelOf(data, fieldOf(data, "outcome"), "zzz")).toBe("Unknown term");
+    expect(labelOf(data, fieldOf(data, "outcome"), "tox")).toBe("toxicity");
+  });
+
+  it("tells refused values apart by the paper's spelling, else by kind and number", () => {
+    const outcome = fieldOf(data, "outcome");
+    const refused = refusedOf(data, keeps("outcome", ["tox"]));
+    expect(refusedLabels(data, outcome, refused)).toEqual(["tox"]);
+    const bare = { ...data, rows: [] };
+    const two = [{ id: "a", reason: "retired" as const }, { id: "b", reason: "retired" as const }, { id: "c", reason: "never" as const }];
+    expect(refusedLabels(bare, outcome, two)).toEqual(["Retired value 1", "Retired value 2", "Unlisted value"]);
+  });
+
   it("refuses nothing of a field with no vocabulary, or before the data loads", () => {
     const free: RunData = { ...data, fields: data.fields.map((f) => (f.name === "setting" ? { ...f, vocabulary: "" } : f)) };
     expect(refusedOf(free, keeps("setting", ["home"]))).toEqual([]);
@@ -106,18 +120,17 @@ describe("a panel holding a refused value", () => {
   it("lists it first, ticked and marked, with its line and the rows line", () => {
     const markup = list(keeps("outcome", ["tox"]));
     expect([...markup.matchAll(/<span>([^<]*)<\/span><\/label>/g)].map((m) => m[1])).toEqual([
-      "Retired value · not in the list",
+      "tox · not in the list",
       "toxicity",
       "response",
     ]);
     expect(markup).toContain("A value was retired from the list (Duplicate of another entry), and “toxicity” replaces it.");
-    expect(markup).not.toMatch(/\btox\b/);
     expect(markup).toContain("2 rows hold a value that can&#x27;t be picked: it was retired from the list.");
   });
 
   it("disables the refused value when it is the only one", () => {
     const markup = list(keeps("outcome", ["tox"]));
-    expect(markup).toContain('disabled="" checked=""/><span>Retired value · not in the list');
+    expect(markup).toContain('disabled="" checked=""/><span>tox · not in the list');
     expect(markup.match(/disabled=""/g)).toHaveLength(1);
   });
 });

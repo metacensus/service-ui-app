@@ -55,7 +55,6 @@ export type RunData = {
   rows: Row[];
   /** Each vocabulary's entries, in order: `Vocabulary.name` to `[id, label]`. */
   vocabularies: Record<string, [string, string][]>;
-  /** The run's terms: each entry, retired ids folded, in a member's words. */
   terms: RunTerms;
 };
 
@@ -102,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: derived(frame!, entity.name, field.name),
+        derived: frame !== undefined && derived(frame, entity.name, field.name),
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),
@@ -245,8 +244,24 @@ export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
   return `${counted(rows, "row holds", "rows hold")} ${one ? "a value" : "values"} that can't be picked: ${why}.`;
 };
 
-/** The kind of value a filter holds that the API refuses, as a member names it without its id. */
-export const refusedKind = ({ reason }: Refused) => (reason === "retired" ? "Retired value" : "Unlisted value");
+/** Each refused value as a member tells it apart, without its id: the paper's own printed spelling where a row holding only that value carries one,
+ *  else its kind, numbered among the refused values of that kind when there are several. */
+export function refusedLabels(data: RunData, field: Field | undefined, refused: Refused[]): string[] {
+  const kind = ({ reason }: Refused) => (reason === "retired" ? "Retired value" : "Unlisted value");
+  const spelled = (id: string) =>
+    data.rows
+      .filter((row) => field !== undefined && row.entity === field.entity && row.cells[field.name]?.length === 1 && row.cells[field.name]![0] === id)
+      .flatMap((row) => row.printed?.[field!.name] ?? [])
+      .find(Boolean);
+  const seen = new Map<string, number>();
+  return refused.map((r) => {
+    const own = spelled(r.id);
+    if (own) return own;
+    const n = (seen.get(kind(r)) ?? 0) + 1;
+    seen.set(kind(r), n);
+    return refused.filter((o) => kind(o) === kind(r)).length > 1 ? `${kind(r)} ${n}` : kind(r);
+  });
+}
 
 /** What a member reads of a value a saved filter holds that the API refuses. */
 export const refusedText = ({ reason, why, replacement }: Refused): string =>
@@ -683,7 +698,7 @@ export const topText = ({ top, more }: { top: FieldValue[]; more: number }): str
 /** Whether a field answers the panel's search: by its name, reader name or description, or by any of its values' labels. */
 export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
   needle === "" ||
-  [field.name, runFieldName(field.entity, field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
+  [runFieldName(field.entity, field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
 /** A field's values in vocabulary order, less those with no rows that `held` and `needle` don't call for, and how many that leaves out. */
 export const valuesShown = (values: FieldValue[], held: string[], needle: string): { shown: FieldValue[]; hidden: number } => {

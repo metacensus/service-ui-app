@@ -29,7 +29,7 @@ import {
   agentChoices,
   armsOf,
   cellOf,
-  fieldIn,
+  modeIn,
   countText,
   leaveOut,
   printedCell,
@@ -106,7 +106,6 @@ export type StudiesViewProps = {
   topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
-  /** The run's terms: its entries, values, fields and modes in a member's words. */
   terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
@@ -149,8 +148,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
-                const field = fieldIn(view.run, cell.field, result?.schemaVersion);
-                const how = field ? view.terms.mode(field) : "";
+                const how = modeIn(view.run, view.terms, cell.field, result?.schemaVersion, candidate.row!.entity);
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
