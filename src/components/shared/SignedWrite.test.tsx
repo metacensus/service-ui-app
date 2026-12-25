@@ -4,7 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
 import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
@@ -240,7 +240,7 @@ describe("signed write controls", () => {
   it.each([
     ["create topic", <CreateTopicDialog open onClose={noop} />],
     ["propose a statement", <ProposeStatementDialog open onClose={noop} topicId="t" topicName="T" />],
-    ["propose a question", <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
+    ["propose a question", <ProposeQuestion topicId="t" setDrawerOpen={noop} />],
     [
       "cast a vote",
       <VoteDialog
@@ -264,7 +264,7 @@ describe("a signing button's badges", () => {
   it.each([
     ["Create topic", 2, <CreateTopicDialog open onClose={noop} />],
     ["Propose", 1, <ProposeStatementDialog open onClose={noop} topicId="t" topicName="T" />],
-    ["Propose question", 1, <CreateMetaAnalysisQuestion topicId="t" setDrawerOpen={noop} />],
+    ["Propose question", 1, <ProposeQuestion topicId="t" setDrawerOpen={noop} />],
     [
       "Cast vote",
       1,

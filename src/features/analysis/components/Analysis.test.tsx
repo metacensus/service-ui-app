@@ -32,7 +32,7 @@ vi.mock("@/hooks/useProps", () => ({
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
-import { createQuestion } from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import { createQuestion } from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { codedFailure } from "@/test/codedFailure";
 import Analysis from "./Analysis";
 
@@ -136,7 +136,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("<form");
-    expect(markup).toContain("Meta Analysis Question");
+    expect(markup).toContain("Scientific question");
     expect(markup).toContain("What the papers found");
   });
 });
