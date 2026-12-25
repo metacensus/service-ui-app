@@ -1,4 +1,5 @@
 import type { SignedRecordShape, Protection } from "@metacensus/library-ui";
+import { isAnchored, keepsLedger } from "./ledger";
 import { directoryHolding, institutionKeysQuery, userKeysQuery } from "./keys";
 import { sealProtect, type SealedRecord } from "./seal";
 import { checkable, isContentType, protectionsOf, type ContentType, type SignedRecord } from "./verify";
@@ -35,11 +36,13 @@ type Served = SignedRecord & SealedRecord & { authorId?: string; content?: { use
 /**
  * The app's `VerifyRecord`: a record the organization sealed is checked as `sealProtect` checks it; any other as `protect` does,
  * against the keys of its signer, the `authorId` the API names or a vote's `content.userId`. A `readAs` neither reads protects nothing.
+ * An anchored record whose signatures verify also draws `hash-chain` where the server keeps a ledger.
  */
 export async function verifyRecord(record: SignedRecordShape, readAs: string): Promise<readonly Protection[]> {
   const served = record as Served;
   if (served.seal) return served.id ? sealProtect(served, readAs) : [];
   if (!isContentType(readAs)) return [];
   const signerId = readAs === "metacensus.v1.Vote" ? served.content?.userId : served.authorId;
-  return protect(served, readAs, signerId, window.location.origin);
+  const protections = await protect(served, readAs, signerId, window.location.origin);
+  return protections.length > 0 && isAnchored(readAs) && (await keepsLedger()) ? [...protections, "hash-chain"] : protections;
 }
