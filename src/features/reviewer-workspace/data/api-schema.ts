@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import {
-  queryOptions,
   useQueries,
   useQuery,
   useQueryClient,
@@ -15,10 +14,9 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { runEntityName, runTerms, type RunTerms } from "@metacensus/library-ui";
+import { runEntityName, type RunTerms } from "@metacensus/library-ui";
 
-import { apiClient } from "@/lib/apiClient";
-import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
+import { resultQuery, resultsQuery, runsQuery, useRunTerms, vocabulariesQuery } from "@/features/extraction";
 import type {
   NumericStats,
   SchemaField,
@@ -33,16 +31,6 @@ export const TOP_N = 10;
 
 /** How many results are read at once: each is large and slow to serve. */
 export const RESULT_READS = 6;
-
-/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
-export const vocabulariesQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-vocabularies", topicId, runId],
-    queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
-    retry: retryUnlessRefused,
-    staleTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
-  });
 
 /** A label's key, and the key its reported forms are held under. */
 const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
@@ -135,6 +123,7 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   const queryClient = useQueryClient();
   const id = runId ?? "";
   const { run, vocabularies, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
+  const { terms } = useRunTerms(topicId, run);
   const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
@@ -150,8 +139,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const adopted = useMemo(
-    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, vocabulariesFailed),
-    [run, summaries.data, loaded, vocabularies, vocabulariesFailed]
+    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, terms),
+    [run, summaries.data, loaded, vocabularies, terms]
   );
   const latest = adopted?.frames.at(-1);
   return {
@@ -313,9 +302,8 @@ export function schemaFramesOf(
   summaries: ResultSummary[],
   results: Result[],
   vocabularies: Vocabulary[],
-  vocabulariesFailed = false
+  terms: RunTerms
 ): { frames: FrameRead[]; stray: Stray } {
-  const terms = runTerms({ vocabularies: vocabulariesFailed ? undefined : vocabularies, engineVersion: run.engine?.version });
   const versions = new Set(run.frames.map((frame) => frame.version));
   const strayRows = results.reduce((sum, result) => {
     const frame = run.frames.find((entry) => entry.version === result.schemaVersion);

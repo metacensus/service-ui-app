@@ -132,8 +132,8 @@ const content = (field: Field): Record<Panel, string | RegExp> => ({
   members: field.people[1],
 });
 
-/** The dashboard over `field`'s records, with the read named `failing` answering with an error, as the text of each panel. */
-function render(field: Field, failing?: string) {
+/** The dashboard over `field`'s records, with the reads named in `failing` answering with an error, as its markup and the text of each panel. */
+function draw(field: Field, failing: readonly string[] = []) {
   // A failed read stays failed on mount, as one that has been retried in the page does.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   const d = data(field);
@@ -153,7 +153,7 @@ function render(field: Field, failing?: string) {
     questionVotes: [voteKey(T, "q"), d.questionVotes],
   };
   for (const [name, [key, value]] of Object.entries(reads)) {
-    if (name === failing) client.getQueryCache().build(client, { queryKey: key }).setState({ status: "error", error: new Error("500") });
+    if (failing.includes(name)) client.getQueryCache().build(client, { queryKey: key }).setState({ status: "error", error: new Error("500") });
     else client.setQueryData(key, value);
   }
   field.people.forEach((person, i) => client.setQueryData(userQuery(String(i + 7)).queryKey, { id: String(i + 7), name: person } as never));
@@ -162,6 +162,12 @@ function render(field: Field, failing?: string) {
       <TopicDashboard topicId={T} />
     </QueryClientProvider>
   ).replaceAll("<!-- -->", "");
+  return html;
+}
+
+/** The dashboard over `field`'s records, with the read named `failing` answering with an error, as the text of each panel. */
+function render(field: Field, failing?: string) {
+  const html = draw(field, failing ? [failing] : []);
   const starts = PANELS.map(({ opens }) => html.indexOf(opens));
   const text = (markup: string) => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   return Object.fromEntries(
@@ -172,6 +178,14 @@ function render(field: Field, failing?: string) {
 const says = (text: string, what: string | RegExp) => (typeof what === "string" ? text.includes(what) : what.test(text));
 
 describe.each(fields)("the dashboard of $name, read by read", (field) => {
+  it("says once that the topic could not load, with one retry and no panel, when every record read fails", () => {
+    const html = draw(field, ["papers", "props", "votes", "runs", "questions", "members"]);
+    expect(html.match(/Could not load/g)).toHaveLength(1);
+    expect(html).toContain("Could not load this topic");
+    expect(html.match(/Try again/g)).toHaveLength(1);
+    for (const { opens } of PANELS) expect(html).not.toContain(opens);
+  });
+
   it("draws every panel from its reads when none fails", () => {
     const panels = render(field);
     for (const { panel } of PANELS) {

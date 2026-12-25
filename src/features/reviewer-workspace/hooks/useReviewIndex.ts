@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
-import { resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
+import { resultQuery, resultsQuery, reviewSetsQuery, runsQuery, useRunTerms } from "@/features/extraction";
 import { openReads } from "../data/api-schema";
 import { reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
 import { reviewTasksFromIndex } from "../model/reviewTasks";
@@ -63,9 +63,10 @@ export function useReviewTasksDocument(topicId: string, runId: string | null, pa
   const result = useQuery({ ...resultQuery(topicId, id, summary?.id ?? ""), enabled: summary !== undefined });
   // The run says which fields the paper prints; a run that fails to read leaves that unsaid.
   const run = useQuery({ ...runsQuery(topicId), enabled, select: (runs) => runs.find((r) => r.id === runId) }).data;
+  const { terms } = useRunTerms(topicId, run);
   const data = useMemo(
-    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data, run) : undefined),
-    [paperId, sets.data, result.data, run]
+    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data, run, terms) : undefined),
+    [paperId, sets.data, result.data, run, terms]
   );
   return {
     data,

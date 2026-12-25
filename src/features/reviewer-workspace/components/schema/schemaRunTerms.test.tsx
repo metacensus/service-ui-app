@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -54,7 +55,7 @@ const termRows = ["crimson", "scarlet", "red"].map((id, i) => ({
 const gapRow = { entity: "colour_batch", key: "k3", parentKey: "", cells: [{ field: "colour_batch_tint", values: [{ kind: "Missing", text: "", number: "", flag: false, missing: "not_reported" }] }] };
 const rows = [...termRows, gapRow];
 const results = [{ id: "x", paperId: "p1", schemaVersion: "v1", rows }];
-const { frames } = schemaFramesOf(run as never, [], results as never, [vocabulary] as never);
+const { frames } = schemaFramesOf(run as never, [], results as never, [vocabulary] as never, runTerms({ vocabularies: [vocabulary], engineVersion: "9.9.9" }));
 const frame = frames[0]!;
 const papers = new Set(["p1"]);
 const rawWords = ["crimson", "scarlet", "not_reported", "colour_batch", "tint_printed"];

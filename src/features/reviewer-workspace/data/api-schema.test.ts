@@ -242,7 +242,7 @@ describe("schemaFramesOf", () => {
     under("s002", "p2", [armRow("a1"), doseRow("d1"), doseRow("d2")]),
     under("s002", "p3", [armRow("a1"), doseRow("d1")]),
   ];
-  const read = schemaFramesOf(adopted, summaries, results, []);
+  const read = schemaFramesOf(adopted, summaries, results, [], termsOf([]));
   const sizeOf = (index: number) => byName(read.frames[index]!.summary).size!;
 
   it("keeps a frame for each schema the run adopted, by digest, in the order adopted", () => {
@@ -265,20 +265,20 @@ describe("schemaFramesOf", () => {
 
   it("keeps each frame's results read so far, those naming its version", () => {
     expect(read.frames.map((f) => f.results.map((r) => r.paperId))).toEqual([["p1"], ["p2", "p3"]]);
-    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.results)).toEqual([[], []]);
+    expect(schemaFramesOf(adopted, summaries, [], [], termsOf([])).frames.map((f) => f.results)).toEqual([[], []]);
   });
 
   it("carries the run's terms: a retired id settles on the end of the replacement chain, and one with none on no entry", () => {
     const retired = (oldId: string, replacedBy: string) => ({ oldId, reason: "duplicate", version: "v001", replacedBy, consider: [], targetField: "", migrationRule: "" });
     const vocabulary = { ...vocabularies[0], name: "colour", entries: [{ ...vocabularies[0].entries[0], id: "c2" }], retired: [retired("c0", "c1"), retired("c1", "c2"), retired("gone", "")] };
-    const { terms } = schemaFramesOf(adopted, summaries, [], [vocabulary]).frames[0]!;
+    const { terms } = schemaFramesOf(adopted, summaries, [], [vocabulary], termsOf([vocabulary])).frames[0]!;
     expect(terms.entry("colour", "c0").id).toBe("c2");
     expect(terms.entry("colour", "gone").id).toBe("");
     expect(terms.entry("colour", "gone").text).not.toBe("gone");
   });
 
   it("lists the papers each frame holds from the result list, before any result is read", () => {
-    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
+    expect(schemaFramesOf(adopted, summaries, [], [], termsOf([])).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
   });
 
   it("groups each frame by its own entities", () => {
@@ -290,7 +290,8 @@ describe("schemaFramesOf", () => {
       adopted,
       [...summaries, { id: "r4", paperId: "p4", schemaVersion: "s009", recorded: "", rows: 1 }],
       [...results, under("s001", "p5", [doseRow("d9")]), under("s009", "p4", [armRow("a1")])],
-      []
+      [],
+      termsOf([])
     ).stray;
     expect(stray).toEqual({ results: 1, rows: 1 });
     expect(read.stray).toEqual({ results: 0, rows: 0 });

@@ -12,23 +12,18 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { Prose } from "@metacensus/library-ui";
+import { Prose, runFieldName, type RunTerms } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
 import { usePaperPdf } from "@/features/reviewer-workspace/hooks/usePaperPdf";
-import {
-  dataWorkspaceFieldValue,
-  dataWorkspaceValueText,
-  humanizeDataWorkspaceField,
-} from "@/features/reviewer-workspace/model/dataWorkspace";
-import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
+import type { PaperMeta, ProvSource, Row } from "@/features/reviewer-workspace/types";
 import { ruleGroupsFor, sameSource, showsMigration, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
 import { useReducedMotion } from "@/lib/motion";
 import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
-import { fieldLabel, isPopulated, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { identityOf, leafLevel, valueText } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { displayText, isPopulated, missingText, sharedSourcesFor } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import { fieldNameOf, identityOf, leafLevel } from "@/features/reviewer-workspace/model/drilldown/shape";
 
 /** How the value relates to the paper. Glosses are authored presentation text. */
 const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
@@ -113,7 +108,7 @@ export default function CleanEvidence({
   paper,
   selection,
   rowsByIndex,
-  labels,
+  terms,
   activeSource,
   onSourceSelect: select,
   onClose,
@@ -121,7 +116,7 @@ export default function CleanEvidence({
   paper: PaperMeta;
   selection: Selection;
   rowsByIndex: Map<number, Row>;
-  labels: RunLabels;
+  terms: RunTerms;
   activeSource: ProvSource | null;
   onSourceSelect: (source: ProvSource) => void;
   onClose: () => void;
@@ -157,14 +152,14 @@ export default function CleanEvidence({
     button.focus({ preventScroll: true });
   };
 
-  const value = anchor
-    ? dataWorkspaceValueText(dataWorkspaceFieldValue(anchor, field), provenance ?? undefined)
-    : "No value extracted";
+  const value = anchor ? displayText(terms, anchor, field) : "No value extracted";
+  const fieldName = anchor ? fieldNameOf(anchor, field) : runFieldName("", field);
+  const missingReason = anchor ? missingText(terms, anchor, field) : "";
 
   // Which finding this is, in the tree's own words.
   const findingContext =
     selection.kind === "row" && anchor
-      ? identityOf(labels, anchor, leafLevel(anchor))
+      ? identityOf(terms, anchor, leafLevel(anchor))
           .filter((entry) => entry.field !== field)
           .map((entry) => entry.text)
           .join(" · ")
@@ -204,11 +199,12 @@ export default function CleanEvidence({
           total={scopeRows.length}
           shared={Boolean(shared)}
           stated={provenance?.stated}
-          missing={Boolean(provenance?.missing_reason)}
+          missing={missingReason !== ""}
           noun={noun}
           shown={listed}
+          entity={anchor ? leafLevel(anchor).entity : ""}
           column={(name) =>
-            anchor && isPopulated(anchor, name) ? valueText(labels, anchor, name) : undefined
+            anchor && isPopulated(anchor, name) ? displayText(terms, anchor, name) : undefined
           }
           passage={(passage, where, rule) =>
             where.kind === "again" ? (
@@ -227,10 +223,10 @@ export default function CleanEvidence({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{fieldLabel(labels, field)}</span>
+              <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{fieldName}</span>
             </div>
             <div className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground">
-              {anchor && isPopulated(anchor, field) ? valueText(labels, anchor, field) : value}
+              {value}
             </div>
             {findingContext && <div className="mt-1 text-sm text-muted-foreground">{findingContext}</div>}
             {selection.kind === "shared" && (
@@ -313,7 +309,7 @@ export default function CleanEvidence({
             </Prose>
           </Section>
         )}
-        {provenance?.missing_reason && <Section label="Why there is no value">{provenance.missing_reason}</Section>}
+        {missingReason && <Section label="Why there is no value">{missingReason}</Section>}
       </section>
 
       <div ref={paperRef} className="flex min-h-[620px] scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
@@ -322,7 +318,7 @@ export default function CleanEvidence({
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="font-semibold text-foreground">
-                  {fieldLabel(labels, field)} {value}
+                  {fieldName} {value}
                 </span>
                 {pressed.rule && <span className="text-muted-foreground"> · {pressed.rule}</span>}
               </p>
