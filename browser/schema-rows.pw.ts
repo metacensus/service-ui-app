@@ -23,7 +23,8 @@ const sample = {
     field("site"),
   ],
 };
-const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value")] };
+// "measured_concentration_at_baseline" is longer than a head shows whole.
+const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value"), field("measured_concentration_at_baseline")] };
 const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
@@ -98,8 +99,9 @@ const preview = (page: Page) => page.locator(".mc-preview");
 const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
 const widths = (page: Page) => grid(page).getByRole("columnheader").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
 const heights = (page: Page) => page.locator("[data-row]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-// A preview's panel is a dialog named by nothing but its trigger's description.
-const checked = (page: Page) => axe(page).disableRules(["aria-dialog-name"]).analyze();
+const checked = (page: Page) => axe(page).analyze();
+// An open preview's panel is a dialog named only by its trigger, which is library-ui's to name.
+const checkedPreviewing = (page: Page) => axe(page).disableRules(["aria-dialog-name"]).analyze();
 
 test("the tab opens quiet: horizontal heads read whole without their table's name, and each filled cell is a mark", async ({ page }) => {
   await open(page, "sample");
@@ -146,7 +148,7 @@ test("hovering or focusing a cell previews it, and Escape closes the preview bef
   await expect(preview(page)).toContainText("label");
   await expect(preview(page)).toContainText("read into a value");
   await expect(preview(page)).toContainText("Pale shade“pale one”");
-  expect((await checked(page)).violations).toEqual([]);
+  expect((await checkedPreviewing(page)).violations).toEqual([]);
 
   await page.mouse.move(0, 0);
   await expect(preview(page)).toHaveCount(0);
@@ -237,6 +239,43 @@ test("the grid is one tab stop whose arrows move a cell at a time, the head the 
   expect((await checked(page)).violations).toEqual([]);
 });
 
+test("Home and ArrowUp to the head scroll the grid back on their own axis alone, and modified arrows are left to the browser", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await open(page, "sample");
+  await dial(page).focus();
+  await page.keyboard.press("End");
+  await at(page, 5, 4).focus();
+  const panel = drawer(page).getByRole("tabpanel");
+  // The page is still before it is read.
+  let last = -1;
+  await expect.poll(async () => last === (last = await page.evaluate(() => window.scrollY))).toBe(true);
+  const before = last;
+  const panelBefore = await panel.evaluate((el) => el.scrollTop);
+  const scrolled = await grid(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    el.scrollTop = el.scrollHeight;
+    return [el.scrollLeft, el.scrollTop];
+  });
+  expect(scrolled.every((by) => by > 0)).toBe(true);
+
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(at(page, 5, 4)).toBeFocused();
+  // Up to the head scrolls the grid to its top, and sideways only by what shows the head.
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowUp");
+  await expect(head(page, "note")).toBeFocused();
+  await expect(head(page, "note")).toBeInViewport();
+  expect(await grid(page).evaluate((el) => el.scrollTop)).toBe(0);
+  // Home scrolls the grid to its start.
+  await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await expect(at(page, 0, 0)).toBeFocused();
+  expect(await grid(page).evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  expect(await panel.evaluate((el) => el.scrollTop)).toBe(panelBefore);
+});
+
 test("pointing at a row shows its values beside the grid, and a press keeps them until another", async ({ page }) => {
   await open(page, "sample");
   const panel = page.getByTestId("row-panel");
@@ -259,11 +298,17 @@ test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End f
   await expect(drawer(page).getByRole("heading")).toHaveText("Reading · 5,000 rows");
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2019 Lindqvist");
+  // A name longer than a head holds clips, and names itself on hover.
+  const longHead = head(page, "measured_concentration_at_baseline");
+  expect(await longHead.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await longHead.hover();
+  await expect(page.locator(".mc-tooltip")).toHaveText("measured_concentration_at_baseline");
 
   await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(gridRow(page, 4999)).toBeVisible();
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   // The tab stop's row, the first, stays drawn; the rows after it are not.
+  await expect(gridRow(page, 0)).toHaveCount(1);
   await expect(gridRow(page, 1)).toHaveCount(0);
   await at(page, 4999, 1).click();
   await expect(page.getByTestId("row-panel")).toContainText("Row 5,000");
@@ -273,8 +318,11 @@ test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End f
   await page.keyboard.press("Control+End");
   await expect(at(page, 4999, 1)).toBeFocused();
   await expect(at(page, 4999, 1)).toBeInViewport();
+  // The cell sits clear of the sticky head.
+  const headBox = (await grid(page).locator("[data-head]").boundingBox())!;
+  expect((await at(page, 4999, 1).boundingBox())!.y).toBeGreaterThanOrEqual(headBox.y + headBox.height);
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
-  expect((await checked(page)).violations).toEqual([]);
+  expect((await checkedPreviewing(page)).violations).toEqual([]);
 });
 
 test("Mapping keeps its list and graph side by side in the drawer's flex panel, and only its own panel is shown", async ({ page }) => {

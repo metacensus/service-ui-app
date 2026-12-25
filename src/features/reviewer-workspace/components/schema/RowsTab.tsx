@@ -78,13 +78,21 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
     setPinned(undefined);
     setCursor(startOf(columns));
   }, [rows, columns]);
-  // A key move focuses the cell it reached once that cell is drawn, and brings it into view clear of the sticky head and paper column.
+  // A key move focuses the cell it reached once that cell is drawn, and scrolls the grid alone by the least that shows it clear of the sticky head and paper column.
   useLayoutEffect(() => {
-    if (!focusing.current) return;
+    const grid = scroller.current;
+    if (!focusing.current || !grid) return;
     focusing.current = false;
-    const el = scroller.current?.querySelector<HTMLElement>(`${cursor.row < 0 ? "[data-head]" : `[data-row="${cursor.row}"]`} [data-col="${cursor.col}"]`);
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const el = grid.querySelector<HTMLElement>(`${cursor.row < 0 ? "[data-head]" : `[data-row="${cursor.row}"]`} [data-col="${cursor.col}"]`);
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const paper = grid.querySelector<HTMLElement>('[data-head] [data-col="0"]')!.offsetWidth;
+    if (cursor.col === 0) grid.scrollLeft = 0;
+    else if (el.offsetLeft - paper < grid.scrollLeft) grid.scrollLeft = el.offsetLeft - paper;
+    else if (el.offsetLeft + el.offsetWidth > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = el.offsetLeft + el.offsetWidth - grid.clientWidth;
+    if (cursor.row < 0) grid.scrollTop = 0;
+    else if (cursor.row * ROW < grid.scrollTop) grid.scrollTop = cursor.row * ROW;
+    else if (HEAD + (cursor.row + 1) * ROW > grid.scrollTop + grid.clientHeight) grid.scrollTop = HEAD + (cursor.row + 1) * ROW - grid.clientHeight;
   }, [cursor]);
 
   const id = useId();
@@ -99,6 +107,8 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
     const page = Math.max(1, Math.floor((height - HEAD) / ROW));
     const { row, col } = cursor;
     const ctrl = event.ctrlKey || event.metaKey;
+    // A modified key is the browser's or the reader's, but Ctrl or Meta with Home or End.
+    if (event.altKey || event.shiftKey || (ctrl && event.key !== "Home" && event.key !== "End")) return;
     const to = {
       ArrowRight: { row, col: col + 1 },
       ArrowLeft: { row, col: col - 1 },
