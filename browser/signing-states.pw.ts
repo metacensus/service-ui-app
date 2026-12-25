@@ -105,7 +105,7 @@ test("a topic whose question is not saved offers only the question, and says wha
   );
   await signUp(page);
   await page.goto("/topics");
-  await page.getByRole("button", { name: "Create topic" }).click();
+  await page.getByRole("button", { name: "Create topic" }).first().click();
   const dialog = page.getByRole("dialog");
   await expect(
     dialog.getByText(
@@ -136,7 +136,7 @@ test("pressing Enter in a single-line field is the press: nothing opens on an em
   await signUp(page);
   const device = await holdDevice(page);
   await page.goto("/topics");
-  await page.getByRole("button", { name: "Create topic" }).click();
+  await page.getByRole("button", { name: "Create topic" }).first().click();
   const dialog = page.getByRole("dialog");
 
   await dialog.getByLabel("Name").press("Enter");
@@ -163,7 +163,7 @@ test("leaving the page closes an open explanation and reads as a cancel", async 
   await signUp(page);
   const device = await holdDevice(page);
   await page.goto("/topics");
-  await page.getByRole("button", { name: "Create topic" }).click();
+  await page.getByRole("button", { name: "Create topic" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");
@@ -218,7 +218,7 @@ test("after signing up, the first record's press says it is getting ready, not t
   // No reload from here: the page still holds what signing up left behind.
   const device = await holdDevice(page);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
-  await page.getByRole("button", { name: "Create topic" }).click();
+  await page.getByRole("button", { name: "Create topic" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");

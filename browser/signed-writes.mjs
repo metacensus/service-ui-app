@@ -136,7 +136,7 @@ export async function checkWrites(browser, origin, api) {
   const { userId } = account;
   await checkReload(page, origin, userId);
   await page.getByRole("link", { name: "Topics", exact: true }).first().click();
-  await page.getByRole("button", { name: "Create topic", exact: true }).click();
+  await page.getByRole("button", { name: "Create topic", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   const name = `Browser topic ${randomUUID()}`;
   const description = "Topic signed in Chromium and read back from Postgres.";

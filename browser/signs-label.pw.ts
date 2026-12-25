@@ -6,7 +6,7 @@ test.use({ signedIn: true });
 
 test("a signing button on a device without the key stays focusable, says why, and passes axe", async ({ page }) => {
   await page.goto("/topics");
-  await page.getByRole("button", { name: "Create topic" }).click();
+  await page.getByRole("button", { name: "Create topic" }).first().click();
 
   const submit = page.getByRole("dialog").getByRole("button", { name: "Create topic" });
   await expect(submit).toHaveAttribute("aria-disabled", "true");

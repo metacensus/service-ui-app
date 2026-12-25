@@ -188,7 +188,7 @@ for (const width of [1200, 400]) {
       await signUp(page);
       const { scope } = await scenes[0].open(page);
       await settled(page);
-      await scope.getByRole("button", { name: "Create topic" }).evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await scope.getByRole("button", { name: "Create topic" }).first().evaluate((el) => el.scrollIntoView({ block: "end" }));
       const seen = await hidden(scope, false);
       expect(seen.count).toBe(2);
       expect(seen.faults).toEqual([]);

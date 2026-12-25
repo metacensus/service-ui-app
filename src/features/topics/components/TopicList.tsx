@@ -79,7 +79,7 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
           <EmptyState
             title="No topics yet"
             action={
-              <Button onClick={onCreate}>
+              <Button variant="secondary" onClick={onCreate}>
                 <PlusIcon /> Create topic
               </Button>
             }

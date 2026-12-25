@@ -226,7 +226,7 @@ test.describe("over hybrid", () => {
       return route.fulfill({ status: 500, contentType: "text/plain", body: "refused" });
     });
     await page.goto("/topics");
-    await page.getByRole("button", { name: "Create topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Sleep");
     await dialog.getByLabel("Description").fill("How sleep shapes memory.");
