@@ -630,7 +630,7 @@ const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined
 /** Whether `working` differs from the filter its panel opened on. */
 export const changedBy = (opened: AnalysisFilter | undefined, working: AnalysisFilter | undefined) => !sameFilter(opened, working);
 
-/** The filter a panel writes when it closes, or undefined for no write. A field the member chose gives the working filter
+/** The filter a panel's Done writes, or undefined for no write. A field the member chose gives the working filter
  *  whole, unless another clause or filter now uses it (`usedElsewhere`) or the slot, empty when the panel opened, has been
  *  filled since. The field the panel opened on gives the saved filter with the values the member ticked added, those they
  *  unticked removed, and the operator replaced only if they flipped it, unless the saved slot holds another field now, as
