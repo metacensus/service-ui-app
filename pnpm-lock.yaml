@@ -198,8 +198,8 @@ importers:
         specifier: 0.70.0
         version: 0.70.0
       '@metacensus/library-ui':
-        specifier: 0.46.0
-        version: 0.46.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        specifier: 0.49.0
+        version: 0.49.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@radix-ui/react-toast':
         specifier: ^1.3.6
         version: 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -428,22 +428,28 @@ packages:
     resolution: {integrity: sha512-cBsx0yRb7YD7CCObBxpQIOVDgF/cMm+HkGE8Sv1NrqzePfv4yX2iBJ3Ctegc8VGfzMTuz7vRFQY3NInjmTq9jQ==}
     engines: {node: '>=26'}
 
-  '@metacensus/library-ui@0.46.0':
-    resolution: {integrity: sha512-fhLbGeMkQTywblShY2A48P6sbp83R38D3InYUJKbpmmgT2ioWOkHKF8o9VvabwngupcoEoCFaIOXM5+fkX77uw==}
+  '@metacensus/library-ui@0.49.0':
+    resolution: {integrity: sha512-Tcd7qJj+qsZASOKzB+XQrldKbL7T8XYMj4A9QAve5LbYQ3VShcgkKyIs3rv//2iMDqfININEepPzhmX/nnDKNg==}
     engines: {node: '>=26'}
     peerDependencies:
+      '@tanstack/react-router': ^1.171.0
       '@tesseract.js-data/eng': ^1.0.0
       pdf-lib: ^1.17.1
       react: ^19
       react-dom: ^19
       tesseract.js: ~7.0.0
+      vite: ^8
       zod: ^4.6.7
     peerDependenciesMeta:
+      '@tanstack/react-router':
+        optional: true
       '@tesseract.js-data/eng':
         optional: true
       pdf-lib:
         optional: true
       tesseract.js:
+        optional: true
+      vite:
         optional: true
       zod:
         optional: true
@@ -1699,6 +1705,12 @@ packages:
       '@types/react':
         optional: true
 
+  react-aria@3.53.1:
+    resolution: {integrity: sha512-dikisyOjJd3D2fFrIDWmVWzqiLz5B86GzZv1zxs7xI4dVc0JIz/1Wa52I20gYvVL2WXeFXlygYsle/QcOMhtcg==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
+      react-dom: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
+
   react-aria@3.54.0:
     resolution: {integrity: sha512-i87UGNJbmto2Zz2ZNxWqnU1ajuR33K4FixxaYGl/BbkluBlllj0xRhz4S6F0+N5846NTbONquF0OytIaBeGQJA==}
     peerDependencies:
@@ -1723,6 +1735,11 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  react-stately@3.51.0:
+    resolution: {integrity: sha512-YJcmkAXu2XOQP97hO/qz/cC3qv9kni3oVhwBlxWr358BHePJUpY15XwL3YSRMKxYt4EkslPqAz11JRirMfANGw==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
 
   react-stately@3.52.0:
     resolution: {integrity: sha512-Qubi31XB+08TlfpHY3H9U7SSGTOcCixvXcm2FsMhJzZdYgJDkVoEAOGPrVqgp+PX3Ohk2h3WWaTySX7HyhjW5Q==}
@@ -2039,15 +2056,19 @@ snapshots:
 
   '@metacensus/library-api@0.70.0': {}
 
-  '@metacensus/library-ui@0.46.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@metacensus/library-ui@0.49.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@fontsource/inter': 5.3.2
       '@pdf-lib/fontkit': 1.1.1
       pdfjs-dist: 6.5.438
       react: 19.3.1
+      react-aria: 3.53.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-aria-components: 1.23.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-dom: 19.3.1(react@19.3.1)
+      react-stately: 3.51.0(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
+      '@tanstack/react-router': 1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      vite: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@types/react'
@@ -2990,6 +3011,22 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
+  react-aria@3.53.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+    dependencies:
+      '@internationalized/date': 3.12.4
+      '@internationalized/number': 3.6.10
+      '@internationalized/string': 3.2.10
+      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.3.1)
+      '@swc/helpers': 0.5.24
+      aria-hidden: 1.2.6
+      clsx: 2.1.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-stately: 3.51.0(@types/react@19.3.4)(react@19.3.1)
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    transitivePeerDependencies:
+      - '@types/react'
+
   react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@internationalized/date': 3.12.4
@@ -3016,6 +3053,18 @@ snapshots:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.4
+
+  react-stately@3.51.0(@types/react@19.3.4)(react@19.3.1):
+    dependencies:
+      '@internationalized/date': 3.12.4
+      '@internationalized/number': 3.6.10
+      '@internationalized/string': 3.2.10
+      '@react-types/shared': 3.37.1(@types/react@19.3.4)(react@19.3.1)
+      '@swc/helpers': 0.5.24
+      react: 19.3.1
+      use-sync-external-store: 1.7.0(react@19.3.1)
+    transitivePeerDependencies:
+      - '@types/react'
 
   react-stately@3.52.0(@types/react@19.3.4)(react@19.3.1):
     dependencies:
