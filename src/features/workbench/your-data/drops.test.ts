@@ -50,10 +50,20 @@ describe("a selection change", () => {
     expect(patch.comparability).toBeUndefined();
   });
 
-  it("drops a study the clause's value contradicts under NotIn, and counts a value of no vocabulary entry as none", () => {
+  it("drops a study the clause's value contradicts under NotIn", () => {
     const c = content();
     expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["high"], AnalysisFilter_Operator.NotIn)] }).patch)).toEqual(["p2", "p3"]);
-    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["gone"])] }).patch)).toEqual([]);
+  });
+
+  it("reads a term id the loaded vocabulary lacks, or of a vocabulary not loaded, as the row's value", () => {
+    const c = content();
+    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["gone"])] }).patch)).toEqual(["p3"]);
+    expect(papers(c, selectionChange(c, { ...data, vocabularies: {} }, { filters: [clause("dose", ["high"])] }).patch)).toEqual(["p1"]);
+  });
+
+  it("reads a clause whose operator is unset as NotIn", () => {
+    const c = content();
+    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["high"], AnalysisFilter_Operator.Unspecified)] }).patch)).toEqual(["p2", "p3"]);
   });
 
   it("reads the outcome and an arm's clause the same way, and writes nothing but the selection where all stay", () => {

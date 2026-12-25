@@ -1,24 +1,20 @@
-import { AnalysisFilter_Operator, type AnalysisComparability, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
+import type { AnalysisComparability, AnalysisFilter, AnalysisSelection } from "@metacensus/library-api";
 import { counted } from "@metacensus/library-ui";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
-import { chainOf, fieldOf, idsOf, type Row, type RunData } from "./model";
+import { chainOf, clauseKeeps, fieldOf, idsOf, type Row, type RunData } from "./model";
 
-/** The entries a row's value for a field holds, as the API reads them: the vocabulary entries its own cells name, else
- *  those of the nearest ancestor that names one. */
+/** The term ids a row's value for a field holds, as the API reads them: those its own cells name, else those of the
+ *  nearest ancestor that names one. */
 const valueOf = (data: RunData, byKey: Map<string, Row>, row: Row, name: string): string[] => {
   const field = fieldOf(data, name);
-  const listed = new Set((data.vocabularies[field?.vocabulary ?? ""] ?? []).map(([id]) => id));
   for (const at of chainOf(byKey, row)) {
-    const ids = idsOf(at, field, true).filter((id) => listed.has(id));
+    const ids = idsOf(at, field, true);
     if (ids.length > 0) return ids;
   }
   return [];
 };
 
-const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => {
-  const hit = valueOf(data, byKey, row, filter.field).some((id) => filter.values.includes(id));
-  return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
-};
+const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => clauseKeeps(filter, valueOf(data, byKey, row, filter.field));
 
 type StudyRows = Pick<AnalysisComparability["studies"][number], "paperId" | "rowId" | "exposedRowId" | "comparatorRowId">;
 

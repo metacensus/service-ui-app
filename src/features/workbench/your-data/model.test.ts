@@ -115,6 +115,7 @@ describe("the run's data", () => {
     const inpatient = keeps(data, [...clauses, filter("setting", ["inpatient"])]);
     expect(keepsText(inpatient)).toBe("Keeps 3 of 8 rows · 2 of 3 papers");
     expect(keeps(data, [filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn)]).rows).toBe(4);
+    expect(keeps(data, [filter("outcome", ["toxicity"], AnalysisFilter_Operator.Unspecified)])).toEqual(keeps(data, [filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn)]));
     expect(keeps(data, [])).toEqual({ rows: 8, ofRows: 8, ofPapers: 3, papers: ["paper-1", "paper-2", "paper-3"] });
     expect(keeps(data, [...clauses, filter("setting", ["inpatient"])]).papers).toEqual(["paper-1", "paper-3"]);
   });

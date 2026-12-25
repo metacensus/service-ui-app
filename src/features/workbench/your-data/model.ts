@@ -168,6 +168,12 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
+/** Whether a clause keeps a row whose value is `ids`, as the API decides: `In` keeps a value holding one of the clause's
+ *  values, and any other operator a value holding none. The contract exports no keep rule, so this is the Workbench's
+ *  one copy of it. */
+export const clauseKeeps = (filter: AnalysisFilter, ids: string[]): boolean =>
+  ids.some((id) => filter.values.includes(id)) === (filter.operator === AnalysisFilter_Operator.In);
+
 /** A field's fill, its vocabulary's entries with the rows and papers that hold
  *  each, and the rows holding any other id, counted from the run's results. */
 export function statsOf(data: RunData, field: Field, includeDerived = true): FieldStats {
@@ -344,9 +350,7 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
   const ancestorIn = (row: Row, entity: string): Row | undefined => chainOf(byKey, row).find((at) => at.entity === entity);
   const keeps = (row: Row, filter: AnalysisFilter) => {
     const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
-    if (!at) return true;
-    const hit = idsOf(at, fieldOf(data, filter.field), includeDerived).some((id) => filter.values.includes(id));
-    return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
+    return !at || clauseKeeps(filter, idsOf(at, fieldOf(data, filter.field), includeDerived));
   };
   const passed = rows.filter(
     (row) =>
@@ -530,9 +534,8 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
           unsaid.push({ side, text: `${label} has no value.${then}`, field: plain, under: others });
           continue;
         }
-        const hit = ids.some((id) => filter.values.includes(id));
-        const drops = filter.operator === AnalysisFilter_Operator.NotIn;
-        if (hit === drops) {
+        const drops = filter.operator !== AnalysisFilter_Operator.In;
+        if (!clauseKeeps(filter, ids)) {
           fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value the run derived" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
         } else if (derivedOff) {
           unread.push({ side, text: `${cap(plain)} is derived from the paper rather than reported in it, and Values is set to Reported, so the app can't check it.` });
