@@ -69,6 +69,9 @@ function PaperBand({ run, paper, result }: { run: Run; paper: FoundPaper; result
   );
 }
 
+/** The id of the findings a paper's count opens. */
+const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+
 type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
 
 export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
@@ -90,6 +93,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
         type="button"
         className="underline"
         aria-expanded={open}
+        aria-controls={open ? findingsId(p.paperId) : undefined}
         onClick={() => void setPlace({ found: open ? place.found.filter((id) => id !== p.paperId) : [...place.found, p.paperId] })}
       >
         {counted(n, one, many)}
@@ -124,10 +128,11 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
     },
     {
       key: "values",
-      header: "Values found",
+      description: "A cell holding a value counts once, however many values it lists.",
+      header: "Answers found",
       sortable: true,
       value: (p) => counts(p)?.values ?? 0,
-      render: (p) => countButton(p, counts(p)?.values, "value", "values"),
+      render: (p) => countButton(p, counts(p)?.values, "answer", "answers"),
     },
     {
       key: "data",
@@ -151,7 +156,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
       rows={papers}
       columns={columns}
       rowKey={(p) => p.paperId}
-      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} /> : null)}
+      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <div id={findingsId(p.paperId)}><PaperBand run={run} paper={p} result={p.result} /></div> : null)}
       detailLabel={(p) => `Show findings for ${p.name}`}
       expanded={place.found}
       onExpandedChange={(keys) => void setPlace({ found: keys.map(String) })}
