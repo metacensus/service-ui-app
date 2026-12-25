@@ -91,7 +91,8 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).check();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Rows 1–25 of 30")).toBeVisible();
+  await expect(page.getByText("1–25", { exact: true })).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(25);
 
   const all = page.getByRole("button", { name: "Claim all shown · 30" });
   await all.click();
@@ -100,7 +101,7 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   // Every other question is held now, so the Unclaimed filter leaves the refused one alone.
   const failed = table.getByRole("row").filter({ hasText: "Is measure 29 stated?" });
   await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
-  await expect(page.getByText("Rows 1–1 of 1")).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(1);
 
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).uncheck();
