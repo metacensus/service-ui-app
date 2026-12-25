@@ -52,7 +52,8 @@ export async function submitSignUp(
 ): Promise<void> {
   pending.current ??= await registerPasskey({ name, email });
   // The pinned contract still types `password` as required; the request omits it
-  // until library-api#346 reserves it and the pin moves past it.
+  // until library-api#346 reserves it and the pin moves past it. It omits
+  // `credentialId` and `userHandle` too, which #678 sends.
   const request = { content: { name, email, country } } as Parameters<typeof apiClient.signUp>[0];
   await apiClient.signUp(request, pending.current);
   await storePasskey(pending.current);

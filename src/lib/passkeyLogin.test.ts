@@ -1,3 +1,4 @@
+import { ApiError } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -197,6 +198,110 @@ describe("logInWithPasskey", () => {
 
     await expect(rejection()).resolves.toMatchObject({ status: 401 });
     expect(store.size).toBe(0);
+  });
+});
+
+describe("logInWithPasskey under the Signal API", () => {
+  const signal = vi.fn<(options: { rpId: string; credentialId: string }) => Promise<void>>();
+  const refusal = (status: number, code: string) => () =>
+    new Response(JSON.stringify({ error: "refused", code }), { status, headers: { "Content-Type": "application/json" } });
+
+  const refusedAs = async (login: () => Response) => {
+    get.mockImplementation(holding(await generateKeyPair()));
+    serving("any", login);
+    return rejection();
+  };
+
+  beforeEach(() => {
+    signal.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal("PublicKeyCredential", { signalUnknownCredential: signal });
+    vi.stubGlobal("location", { hostname: "localhost" });
+  });
+
+  it("signals once, with the page's host and the passkey's rawId, when no account holds the passkey, and says so", async () => {
+    const error = await refusedAs(refusal(401, "unknown_key"));
+
+    expect(error).toBeInstanceOf(PasskeyError);
+    expect(error).toMatchObject({ reason: "unknownKey", cause: { status: 401 } });
+    expect(signal).toHaveBeenCalledOnce();
+    expect(signal).toHaveBeenCalledWith({ rpId: "localhost", credentialId: Buffer.from(rawId).toString("base64url") });
+    expect(store.size).toBe(0);
+  });
+
+  it.each([
+    ["refuses the signal", () => signal.mockRejectedValue(new DOMException("no", "SecurityError"))],
+    [
+      "throws as the signal is called",
+      () =>
+        signal.mockImplementation(() => {
+          throw new TypeError("no");
+        }),
+    ],
+  ])("still says no account holds the passkey when the browser %s", async (_, browser) => {
+    browser();
+
+    await expect(refusedAs(refusal(401, "unknown_key"))).resolves.toMatchObject({ reason: "unknownKey" });
+    expect(signal).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["a browser without the Signal API", {}],
+    ["a browser without WebAuthn's PublicKeyCredential", undefined],
+  ])("on %s, says no account holds the passkey, and nothing throws from the check", async (_, global) => {
+    vi.stubGlobal("PublicKeyCredential", global);
+
+    await expect(refusedAs(refusal(401, "unknown_key"))).resolves.toMatchObject({ reason: "unknownKey" });
+  });
+
+  const offline = new TypeError("Failed to fetch");
+
+  it.each([
+    ["a plain unauthenticated refusal", refusal(401, "unauthenticated"), { status: 401, failure: { code: "unauthenticated" } }],
+    ["a 401 with no code", () => new Response("unauthenticated", { status: 401 }), { status: 401, failure: undefined }],
+    ["the rate limit", refusal(429, "rate_limited"), { status: 429 }],
+    ["an unavailable server", refusal(503, "unavailable"), { status: 503 }],
+  ])("sends no signal on %s, and surfaces the API's refusal", async (_, login, surfaced) => {
+    const error = await refusedAs(login);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject(surfaced);
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("sends no signal on a login that never reaches the API, and surfaces its failure", async () => {
+    const error = await refusedAs(() => {
+      throw offline;
+    });
+
+    expect(error).toBe(offline);
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("asks a device link's sign-in for the link's passkey alone, and on unknown_key sends no signal and says it joined no account", async () => {
+    get.mockImplementation(holding(await generateKeyPair()));
+    serving("any", refusal(401, "unknown_key"));
+
+    const error = await logInWithPasskey(challenge, { linking: rawId }).catch((e: unknown) => e);
+
+    expect(get.mock.calls[0][0]?.publicKey?.allowCredentials).toEqual([{ type: "public-key", id: rawId }]);
+    expect(error).toMatchObject({ reason: "unlinked" });
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("sends no signal on a cancelled prompt", async () => {
+    get.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+    serving("any");
+
+    await expect(rejection()).resolves.toMatchObject({ reason: "cancelled" });
+    expect(signal).not.toHaveBeenCalled();
+  });
+
+  it("sends no signal on a login by a key the account does not hold", async () => {
+    get.mockImplementation(holding(await generateKeyPair()));
+    serving(await keyId((await generateKeyPair()).publicKey));
+
+    await expect(rejection()).resolves.toMatchObject({ reason: "notAccount" });
+    expect(signal).not.toHaveBeenCalled();
   });
 });
 
