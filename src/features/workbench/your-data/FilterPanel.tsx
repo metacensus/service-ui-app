@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { useMemo, useState } from "react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, Popover, SearchInput, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Checkbox, SearchInput, SegmentedControl } from "@metacensus/library-ui";
 import {
-  changedBy,
   derivedChange,
   derivedReason,
   fieldMatches,
@@ -14,13 +12,12 @@ import {
   keepsText,
   labelOf,
   panelSelection,
-  plainOf,
+  fieldName,
   readableBy,
   refusedOf,
   refusedText,
   selectionKeeps,
   selectionLeftOut,
-  slotFilter,
   statsOf,
   takenBy,
   tickedOffered,
@@ -36,9 +33,6 @@ import {
   type Slot,
 } from "./model";
 
-/** The popover's width, set on its class since library-ui's `Popover` caps its surface at 480px. */
-export const PANEL_WIDTH = "w-[min(51rem,100vw-1.5rem)] max-w-none";
-
 const OPERATORS = [
   { value: AnalysisFilter_Operator.In, label: "is" },
   { value: AnalysisFilter_Operator.NotIn, label: "is not" },
@@ -51,13 +45,20 @@ type PanelProps = {
   slot: Slot;
   title: string;
   includeDerived: boolean;
-  /** Called once as the panel closes holding a changed filter with a value, with the filter it opened on. */
-  onCommit: (opened: AnalysisFilter | undefined, working: AnalysisFilter) => void;
+  /** The filter the editor opened on. */
+  opened: AnalysisFilter | undefined;
+  /** The filter as the member has ticked it, which the parent holds so its lines count it before Done. */
+  working: AnalysisFilter | undefined;
+  onWorking: (working: AnalysisFilter | undefined) => void;
+  /** Done: the parent writes the working filter once. */
+  onDone: () => void;
   onRemove?: () => void;
-  close: () => void;
 };
 
-/** What the selection keeps once the panel closes, through the count the Studies line reads: with nothing ticked, the
+/** What the editor says of when it saves. */
+export const SAVE_RULE = "Done saves · Escape or choosing another part discards";
+
+/** What the selection keeps once Done saves, through the count the Studies line reads: with nothing ticked, the
  *  selection as it stands. */
 const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<PanelProps, "data" | "selection" | "slot"> & { opened: AnalysisFilter | undefined; working: AnalysisFilter | undefined; note?: string }) => {
   const placed = panelSelection(selection, slot, opened, working);
@@ -73,26 +74,12 @@ const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<Panel
   );
 };
 
-/** The panel a clause, a filter and **+ Add filter** open in place: the fields with their top values, and the chosen
- *  field's values under an is / is not switch. Ticks change the panel's working filter only; the panel writes once, as
- *  it closes, from its unmount, since library-ui's `Popover` reports no close and unmounts its content when it closes. */
-export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCommit, onRemove, close }: PanelProps) => {
-  const [opened] = useState(() => slotFilter(selection, slot));
-  const [working, setWorking] = useState<AnalysisFilter | undefined>(opened);
+/** The editor a clause, a filter and **+ Add filter** open: the fields with their top values, and the chosen
+ *  field's values under an is / is not switch. Ticks change the working filter, which the parent holds; nothing is
+ *  written until Done. */
+export const FilterPanel = ({ data, selection, slot, title, includeDerived, opened, working, onWorking: setWorking, onDone, onRemove }: PanelProps) => {
   const [query, setQuery] = useState("");
   const [listed, setListed] = useState(false);
-  const leaving = useRef({ working, onCommit });
-  const removed = useRef(false);
-  useEffect(() => {
-    leaving.current = { working, onCommit };
-  });
-  useEffect(
-    () => () => {
-      const { working, onCommit } = leaving.current;
-      if (!removed.current && working && working.values.length > 0 && changedBy(opened, working)) onCommit(opened, working);
-    },
-    [opened],
-  );
 
   const taken = useMemo(() => takenBy(selection, slot), [selection, slot]);
   const stats = useMemo(() => new Map(data.fields.map((field): [Field, FieldStats] => [field, statsOf(data, field, includeDerived)])), [data, includeDerived]);
@@ -119,15 +106,15 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   };
   const note =
     working && picked && working.values.length === 0
-      ? `No value ticked: closing ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}`
+      ? `No value ticked: Done ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}`
       : undefined;
 
   return (
-    <div className="flex max-h-[inherit] flex-col gap-3 overflow-y-auto p-3">
+    <div className="@container flex flex-col gap-3">
       <h2 className="text-sm font-semibold">{title}</h2>
       <SearchInput aria-label="Field or value" value={query} onChange={setQuery} />
-      <div className="grid min-h-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="flex max-h-48 min-h-0 flex-col gap-3 overflow-y-auto sm:max-h-[min(28rem,60vh)]" role="group" aria-label="Fields">
+      <div className="grid min-h-0 grid-cols-1 gap-4 @xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="flex max-h-48 min-h-0 flex-col gap-3 overflow-y-auto @xl:max-h-[min(28rem,60vh)]" role="group" aria-label="Fields">
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title} className="flex flex-col gap-1">
               <h3 className="text-sm font-semibold wrap-anywhere">{group.title}</h3>
@@ -137,7 +124,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   if (group.reason)
                     return (
                       <li key={field.name} className="rounded border border-dashed border-(--mc-hairline) p-2 text-sm wrap-anywhere">
-                        {plainOf(field.name)}
+                        {fieldName(data, field.name)}
                       </li>
                     );
                   const fieldStats = stats.get(field)!;
@@ -152,7 +139,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                         className={`flex w-full flex-col gap-1 rounded border border-(--mc-hairline) p-2 text-left ${on ? "bg-(--wb-code)" : ""} ${sparse ? "border-dashed bg-(--mc-grey-tint)" : ""}`}
                         onClick={() => choose(field)}
                       >
-                        <span className="text-sm font-medium wrap-anywhere">{plainOf(field.name)}</span>
+                        <span className="text-sm font-medium wrap-anywhere">{fieldName(data, field.name)}</span>
                         <span className="text-xs">
                           {fieldStats.fill !== undefined && filledText(fieldStats.fill)}
                           {field.derived ? " · derived" : ""}
@@ -167,16 +154,16 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
           ))}
           {groups.length === 0 && <p className="text-sm">No field matches.</p>}
         </div>
-        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto sm:max-h-[min(28rem,60vh)]">
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto @xl:max-h-[min(28rem,60vh)]">
           {working && picked && pickedStats && unreadPicked ? (
             <>
-              <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
+              <h3 className="text-sm font-semibold wrap-anywhere">{fieldName(data, picked.name)}</h3>
               <p className="text-sm">{unreadText(working, slot.kind === "clause")}</p>
             </>
           ) : working && picked && pickedStats ? (
             <>
               <div className="flex flex-col gap-1">
-                <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
+                <h3 className="text-sm font-semibold wrap-anywhere">{fieldName(data, picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
               <SegmentedControl
@@ -186,7 +173,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 value={working.operator}
                 onChange={(operator) => setWorking({ ...working, operator })}
               />
-              <table aria-label={`${plainOf(picked.name)} values`} className="w-full table-fixed text-sm">
+              <table aria-label={`${fieldName(data, picked.name)} values`} className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
                   <col className="w-14" />
@@ -266,42 +253,19 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--mc-hairline) pt-3">
         <PanelTotal data={data} selection={selection} slot={slot} opened={opened} working={working} note={note} />
         <div className="flex items-center gap-3">
-          <span className="text-xs">Applies when closed</span>
+          <span className="text-xs">{SAVE_RULE}</span>
           {onRemove && (
             <button
               type="button"
               className="text-sm underline"
-              onClick={() => {
-                removed.current = true;
-                onRemove();
-                close();
-              }}
+              onClick={onRemove}
             >
               Remove filter
             </button>
           )}
-          <Button onClick={close}>Done</Button>
+          <Button onClick={onDone}>Done</Button>
         </div>
       </div>
     </div>
   );
 };
-
-type AddFilterProps = Pick<PanelProps, "data" | "selection" | "includeDerived" | "onCommit">;
-
-/** **+ Add filter**, which opens the panel beneath it. */
-const AddFilter = ({ data, selection, includeDerived, onCommit }: AddFilterProps) => (
-  <Popover
-    className={PANEL_WIDTH}
-    variant="secondary"
-    trigger={
-      <>
-        <Plus aria-hidden className="size-4" /> Add filter
-      </>
-    }
-  >
-    {(close) => <FilterPanel data={data} selection={selection} slot={{ kind: "add" }} title="Add filter" includeDerived={includeDerived} onCommit={onCommit} close={close} />}
-  </Popover>
-);
-
-export default AddFilter;

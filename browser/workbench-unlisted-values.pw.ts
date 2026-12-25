@@ -11,6 +11,9 @@ test.beforeEach(({ page }) =>
   page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })),
 );
 
+/** The open editor, which a part's line and + Add filter open beside the list. */
+const editor = (page: Page) => page.getByRole("region", { name: /^(Edit .+|Add filter)$/ });
+
 async function open(page: Page, spec: string, clause: RegExp) {
   const fake = createFake({ fixture: unlistedFixture() });
   await serveFake(page, fake);
@@ -28,11 +31,12 @@ test("a clause's panel and + Add filter's list the current entries only, and say
   const outcome = page.getByRole("table", { name: "outcome values" });
   await expect(outcome.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response22"]);
   await expect(page.getByText("2 rows hold a value that can't be picked: it was retired from the list.")).toBeVisible();
+  await outcome.getByRole("checkbox", { name: "toxicity" }).focus();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(editor(page)).toBeHidden();
 
   await yourData.getByRole("button", { name: "Add filter" }).click();
-  const panel = page.getByRole("dialog");
+  const panel = editor(page);
   await panel.getByRole("button", { name: /^setting/ }).click();
   await expect(panel.getByRole("table", { name: "setting values" }).getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["inpatient42", "outpatient21"]);
   await expect(panel).toContainText("2 rows hold values that can't be picked: some were retired from the list, and some were never in it.");
@@ -52,7 +56,7 @@ test("a saved analysis holding a retired id names it and its replacement, and ti
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await values.getByRole("checkbox", { name: "toxicity" }).click();
-  await page.keyboard.press("Escape");
+  await editor(page).getByRole("button", { name: "Done" }).click();
   await expect(alert).toHaveCount(0);
   expect(saved().revision).toBe(before + 1);
   expect(saved().selection?.outcome?.values).toEqual(["toxicity"]);
@@ -66,7 +70,7 @@ test("a filter whose only value was never listed is replaced by ticking a curren
   await expect(values.getByRole("checkbox", { name: "home · not in the list" })).toBeDisabled();
   await expect(page.getByText("“home” was never in the list.")).toBeVisible();
   await values.getByRole("checkbox", { name: "inpatient" }).click();
-  await page.keyboard.press("Escape");
+  await editor(page).getByRole("button", { name: "Done" }).click();
   await expect(yourData.getByRole("note")).toHaveCount(0);
   expect(saved().selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient"]]]);
 });

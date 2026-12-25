@@ -32,6 +32,7 @@ vi.mock("@/features/papers", async (importOriginal) =>
   (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => id),
 );
 
+import { atRest } from "./partsFixtures";
 import YourData from "./YourData";
 
 const filter = (field: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field, operator, values, acts: [] });
@@ -123,7 +124,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
   });
 
   it("says why in the panel, listing the field as text and not as a button", () => {
-    const panel = (slot: Slot, selection = counted.selection) => renderToStaticMarkup(<FilterPanel data={data} selection={selection} slot={slot} title="Add filter" includeDerived={false} onCommit={() => {}} close={() => {}} />);
+    const panel = (slot: Slot, selection = counted.selection) => renderToStaticMarkup(<FilterPanel data={data} selection={selection} slot={slot} title="Add filter" includeDerived={false} {...atRest(selection, slot)} />);
     const add = panel({ kind: "add" }, withFilters(counted.selection!, []));
     expect(add).toContain(escaped(UNREAD_TITLE));
     expect(add).toContain(escaped(UNREAD_REASON));

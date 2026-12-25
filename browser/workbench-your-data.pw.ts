@@ -1,5 +1,5 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api, type AnalysisSpec } from "@metacensus/library-api";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -25,10 +25,9 @@ async function open(page: Page, counts: string[] = []) {
 
 const filter = (field: string, values: string[]) => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
 
-/** The open panel, which a clause's chip, a filter's chip and + Add filter each open in place. */
-const panelOf = (page: Page) => page.getByRole("dialog");
+/** The open editor, which a part's line and + Add filter open beside the list. */
+const panelOf = (page: Page) => page.getByRole("region", { name: /^(Edit .+|Add filter)$/ });
 
-/** Closes the open panel, which writes what was ticked. */
 /** Starts a new exploration of the first data set in R, as the entry page does, and lands on its Workbench. */
 async function start(page: Page) {
   await page.goto("/topics/t1/topic-workbench");
@@ -38,25 +37,15 @@ async function start(page: Page) {
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
 }
 
+/** Done saves what was ticked, and closes the editor. */
 async function closePanel(page: Page) {
-  await page.keyboard.press("Escape");
+  await panelOf(page).getByRole("button", { name: "Done" }).click();
   await expect(panelOf(page)).toBeHidden();
-}
-
-/** The panel opened in place. Where the viewport leaves room below the trigger for the whole panel, its top edge meets the
- *  trigger's bottom edge. Where it does not, as for a trigger low on the page or at 390px, React Aria flips it, and its
- *  bottom edge meets the trigger's top edge. */
-async function expectInPlace(page: Page, trigger: Locator) {
-  const at = (await trigger.boundingBox())!;
-  const surface = (await page.locator(".mc-popover-surface").boundingBox())!;
-  const roomBelow = page.viewportSize()!.height - (at.y + at.height);
-  if (roomBelow >= surface.height + 16) expect(Math.abs(surface.y - (at.y + at.height)), "the panel opens below the trigger").toBeLessThan(16);
-  else expect(Math.abs(surface.y + surface.height - at.y), `the panel is ${Math.round(surface.height)}px tall with ${Math.round(roomBelow)}px below the trigger, so it opens above it`).toBeLessThan(16);
 }
 
 const savedOf = (fake: ReturnType<typeof createFake>) => () => fake.state().specs.filter((s) => s.id === "as2");
 
-test("each control shows its name above its value, and one click opens a panel of fields with top values beneath it", async ({ page }) => {
+test("each control shows its name above its value, and one click opens an editor of fields with top values beside it", async ({ page }) => {
   const { yourData } = await open(page);
   const groups = { question: yourData.getByRole("group", { name: "The question" }), filters: yourData.getByRole("group", { name: "Filters" }), reading: yourData.getByRole("group", { name: "Reading" }) };
   await expect(groups.question).toHaveAccessibleDescription("ready");
@@ -69,10 +58,8 @@ test("each control shows its name above its value, and one click opens a panel o
     for (const name of names) await expect(group.getByRole("button", { name })).toBeVisible();
 
   const outcome = yourData.getByRole("button", { name: /Outcome toxicity/ });
-  const box = (await outcome.boundingBox())!;
-  expect(box.height).toBeGreaterThan(36);
-
   await outcome.click();
+  await expect(outcome).toHaveAttribute("aria-pressed", "true");
   const panel = panelOf(page);
   await expect(panel.getByRole("button", { name: /^setting/ })).toContainText("inpatient 5 · outpatient 3");
   await expect(panel.getByRole("button", { name: /^outcome/ })).toHaveAttribute("aria-pressed", "true");
@@ -81,12 +68,11 @@ test("each control shows its name above its value, and one click opens a panel o
   await expect(values.getByRole("row").filter({ has: page.getByRole("checkbox") })).toHaveText(["toxicity43", "response43"]);
   await expect(values.getByRole("checkbox", { name: "toxicity" })).toBeChecked();
   await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 papers · whole selection");
-  await expectInPlace(page, outcome);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a new measure sets the plan's effect_sizes steps with it, says so, and the popover shows the new measure", async ({ page }) => {
+test("a new measure sets the plan's effect_sizes steps with it, says so, and the editor shows the new measure", async ({ page }) => {
   const fixture = yourDataFixture();
   const plan = [{ step: "s1", call: "effect_sizes", params: [{ name: "measure", value: "odds_ratio" }], why: "" }];
   fixture.specs = fixture.specs.map((spec) => (spec.id === "as2" ? { ...spec, plan } : spec));
@@ -306,6 +292,7 @@ test("under counts the arms may share a field, and the other arm's value is disa
   await page.getByLabel("Total", { exact: true }).selectOption("total");
   await page.getByRole("button", { name: "Save counts" }).click();
   await expect(yourData.getByRole("button", { name: /Counts events of total/ })).toBeVisible();
+  await page.getByLabel("Events", { exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("Events", { exact: true })).toBeHidden();
   await setClause(page, yourData, "Comparator", /^exposure/, /^other/);
@@ -317,19 +304,27 @@ test("under counts the arms may share a field, and the other arm's value is disa
   await expect(values.getByRole("checkbox", { name: "other · used by Comparator" })).toBeDisabled();
 });
 
-test("in a tall viewport the panel opens below its trigger, its top edge meeting the trigger's bottom edge", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1600 });
+test("the editor sits beside the list at 1440 and below it at 390", async ({ page }) => {
   const { yourData } = await open(page);
   const outcome = yourData.getByRole("button", { name: /Outcome toxicity/ });
   await outcome.click();
-  await expect(panelOf(page).getByRole("table", { name: "outcome values" })).toBeVisible();
-  const at = (await outcome.boundingBox())!;
-  const surface = (await page.locator(".mc-popover-surface").boundingBox())!;
-  expect(surface.y).toBeGreaterThan(at.y);
-  await expectInPlace(page, outcome);
+  const editor = panelOf(page);
+  await expect(editor.getByRole("table", { name: "outcome values" })).toBeVisible();
+  const line = (await outcome.boundingBox())!;
+  const beside = (await editor.boundingBox())!;
+  expect(beside.x, "beside the list").toBeGreaterThan(line.x + line.width - 1);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  const lineAt = (await outcome.boundingBox())!;
+  const below = (await editor.boundingBox())!;
+  expect(below.y, "below the list").toBeGreaterThan(lineAt.y);
+  expect(below.x).toBeLessThan(lineAt.x + 40);
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("ticks write nothing while the panel is open, and closing it writes one revision", async ({ page }) => {
+test("ticks write nothing while the editor is open, and Done writes one revision", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const revisions = savedOf(fake);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -364,7 +359,7 @@ test("closing a panel unchanged writes nothing, and neither does one with no val
   await closePanel(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await page.getByRole("checkbox", { name: "toxicity" }).click();
-  await expect(panelOf(page).getByRole("status")).toContainText("No value ticked: closing leaves Outcome as it was");
+  await expect(panelOf(page).getByRole("status")).toContainText("No value ticked: Done leaves Outcome as it was");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(panelOf(page)).toBeHidden();
   await expect(yourData.getByRole("button", { name: /Outcome toxicity$/ })).toBeVisible();
@@ -417,7 +412,6 @@ test("a filter's chip opens its panel, the search leaves the fields holding a va
   await yourData.getByRole("button", { name: /setting inpatient/ }).click();
   const panel = panelOf(page);
   await expect(panel.getByRole("table", { name: "setting values" })).toBeVisible();
-  await expectInPlace(page, yourData.getByRole("button", { name: /setting inpatient/ }));
 
   await panel.getByRole("searchbox", { name: "Field or value" }).fill("EU");
   await expect(panel.getByRole("button", { name: /^region/ })).toBeVisible();
@@ -429,13 +423,14 @@ test("a filter's chip opens its panel, the search leaves the fields holding a va
   expect(savedOf(fake)()).toHaveLength(4);
 });
 
-test("at 390px the Outcome panel lies within the viewport, with no sideways overflow", async ({ page }) => {
+test("at 390px the Outcome editor lies within the viewport, with no sideways overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { yourData } = await open(page);
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   const panel = panelOf(page);
   await expect(panel.getByRole("table", { name: "outcome values" })).toBeVisible();
-  const box = (await page.locator(".mc-popover-surface").boundingBox())!;
+  const box = (await panel.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -558,13 +553,12 @@ test("a new exploration whose fields are not named after its clauses is complete
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toBeUndefined();
 });
 
-test("+ Add filter opens the panel in place: fields with top values, values ticked, and one filter written on close", async ({ page }) => {
+test("+ Add filter opens the editor beside the list: fields with top values, values ticked, and one filter written by Done", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const add = yourData.getByRole("button", { name: "Add filter" });
   await add.click();
   const panel = panelOf(page);
   await expect(panel).toBeVisible();
-  await expectInPlace(page, add);
   await expect(panel.getByRole("status")).toHaveText("Keeps 4 of 8 rows · 3 of 3 papers · whole selection");
   await expect(panel.getByText("Pick a field to see its values.")).toBeVisible();
   await expect(panel.getByRole("button", { name: /^setting/ })).toContainText("100% of rows");
@@ -592,12 +586,12 @@ test("+ Add filter opens the panel in place: fields with top values, values tick
   expect(savedOf(fake)().at(-1)!.selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient"]]]);
 });
 
-test("closing + Add filter with a field chosen and no value ticked writes nothing", async ({ page }) => {
+test("Done on + Add filter with a field chosen and no value ticked writes nothing", async ({ page }) => {
   const { fake, yourData } = await open(page);
   await yourData.getByRole("button", { name: "Add filter" }).click();
   const panel = panelOf(page);
   await panel.getByRole("button", { name: /^setting/ }).click();
-  await expect(panel.getByRole("status")).toContainText("No value ticked: closing adds no filter");
+  await expect(panel.getByRole("status")).toContainText("No value ticked: Done adds no filter");
   await closePanel(page);
   expect(savedOf(fake)()).toHaveLength(3);
 });
@@ -622,4 +616,23 @@ test("at 390px the three groups stack within the canvas, with no sideways overfl
   expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("Escape and choosing another part discard what was ticked, and write nothing", async ({ page }) => {
+  const { fake, yourData } = await open(page);
+  const revisions = savedOf(fake);
+  const before = revisions().length;
+  const outcome = yourData.getByRole("button", { name: /Outcome toxicity/ });
+  await outcome.click();
+  await page.getByRole("checkbox", { name: "response" }).click();
+  await page.keyboard.press("Escape");
+  await expect(panelOf(page)).toBeHidden();
+  await expect(outcome).toBeFocused();
+
+  await outcome.click();
+  await page.getByRole("checkbox", { name: "response" }).click();
+  await yourData.getByRole("button", { name: /Exposure variant/ }).click();
+  await expect(panelOf(page)).toHaveAccessibleName("Edit Exposure");
+  expect(revisions()).toHaveLength(before);
+  await expect(yourData.getByRole("button", { name: /Outcome toxicity$/ })).toBeVisible();
 });

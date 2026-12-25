@@ -1,4 +1,4 @@
-import { counted } from "@metacensus/library-ui";
+import { counted, runFieldName, runTerms, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -160,8 +160,30 @@ export async function readRunResults(
 
 export const fieldOf = (data: RunData, name: string): Field | undefined => data.fields.find((field) => field.name === name);
 
-export const labelOf = (data: RunData | undefined, field: Field | undefined, id: string): string =>
-  data?.vocabularies[field?.vocabulary ?? ""]?.find(([entry]) => entry === id)?.[1] ?? id;
+/** Each run's terms, read once from its vocabularies. */
+const termsOfRun = new WeakMap<RunData, RunTerms>();
+const termsOf = (data: RunData): RunTerms => {
+  const held = termsOfRun.get(data);
+  if (held) return held;
+  const terms = runTerms({
+    vocabularies: Object.entries(data.vocabularies).map(([name, entries]) => ({
+      name,
+      entries: entries.map(([id, label]) => ({ id, label })),
+      retired: Object.entries(data.retired?.[name] ?? {}).map(([oldId, replacedBy]) => ({ oldId, reason: "", replacedBy })),
+    })),
+  });
+  termsOfRun.set(data, terms);
+  return terms;
+};
+
+/** A value's label as the run's terms read it; an id its vocabulary does not list stays the id. */
+export const labelOf = (data: RunData | undefined, field: Field | undefined, id: string): string => {
+  const reading = data && field?.vocabulary ? termsOf(data).entry(field.vocabulary, id) : undefined;
+  return reading?.status === "listed" ? reading.text : id;
+};
+
+/** A field's name for a member, as the run's terms word it; its entity is unknown while the data is unread. */
+export const fieldName = (data: RunData | undefined, name: string): string => runFieldName((data && fieldOf(data, name)?.entity) || "", name);
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
@@ -438,6 +460,19 @@ export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includ
 export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
   keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts);
 
+/** What each group's info button says. */
+export const QUESTION_INFO =
+  "Outcome, exposure and comparator say what is counted and which two groups are compared: the outcome's events in the exposure's rows, against the comparator's.";
+export const FILTERS_INFO =
+  "A filter narrows which rows count at all, in both groups. A row it leaves out is in neither the exposure nor the comparator.";
+
+/** What one arm keeps under the whole selection: the selection with the other arm set aside, read as `selectionKeeps` reads it. */
+export const armKeeps = (data: RunData, selection: AnalysisSelection | undefined, clause: "exposure" | "comparator"): Counts =>
+  selectionKeeps(data, selection && { ...selection, [clause === "exposure" ? "comparator" : "exposure"]: undefined });
+
+/** An arm's keeps as a line says it: "812 rows · 31 papers". */
+export const armText = ({ rows, papers }: Counts): string => `${counted(rows, "row", "rows")} · ${counted(papers.length, "paper", "papers")}`;
+
 /** The derived counts that leave out a row the reading keeps. */
 export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): DerivedCount[] {
   const { passed, refusedBy } = read(data, reading, includeDerived, counts);
@@ -679,6 +714,16 @@ const pairOf = (selection: AnalysisSelection, clause: Clause) =>
 
 /** What a filter panel edits: a clause, a filter by its field, or a filter yet to be added. */
 export type Slot = { kind: "clause"; clause: Clause } | { kind: "filter"; field: string } | { kind: "add" };
+
+/** The part an editor is open on: a filter's slot, or the measure, the counts or the values. */
+export type Chosen = Slot | { kind: "measure" | "counts" | "values" };
+
+export const sameChosen = (a: Chosen | undefined, b: Chosen | undefined): boolean =>
+  a === b || (a !== undefined && b !== undefined && chosenKey(a) === chosenKey(b));
+
+/** A part's identity, for keys and for finding its line. */
+export const chosenKey = (chosen: Chosen): string =>
+  chosen.kind === "clause" ? `clause:${chosen.clause}` : chosen.kind === "filter" ? `filter:${chosen.field}` : chosen.kind;
 
 /** The filter a slot holds in `selection`. */
 export const slotFilter = (selection: AnalysisSelection | undefined, slot: Slot): AnalysisFilter | undefined =>

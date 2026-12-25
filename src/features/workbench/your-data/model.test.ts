@@ -7,7 +7,10 @@ import { createSpec } from "../spec/write";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
+import { partsData, partsSelection } from "./partsFixtures";
 import {
+  armKeeps,
+  armText,
   changedBy,
   fieldMatches,
   fieldOf,
@@ -581,5 +584,33 @@ describe("the filter panel's model", () => {
       expect(changedBy(opened, filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn))).toBe(true);
       expect(changedBy(undefined, undefined)).toBe(false);
     });
+  });
+});
+
+describe("what one arm keeps", () => {
+  const data = partsData();
+  const counted = { ...partsSelection(), counts: { events: "events", total: "total" } };
+
+  it("is what the selection keeps when the other arm is unset", () => {
+    const alone = { ...partsSelection(), comparator: undefined };
+    expect(armKeeps(data, alone, "exposure")).toEqual(selectionKeeps(data, alone));
+    expect(armKeeps(data, alone, "exposure").rows).toBe(2);
+  });
+
+  it("sets the other arm aside, so each arm reads its own rows under counts, rows and papers alike", () => {
+    const exposure = armKeeps(data, counted, "exposure");
+    const comparator = armKeeps(data, counted, "comparator");
+    expect([exposure.rows, exposure.papers]).toEqual([2, ["paper-1", "paper-3"]]);
+    expect([comparator.rows, comparator.papers.length]).toEqual([3, 3]);
+  });
+
+  it("applies the outcome and every filter", () => {
+    expect(armKeeps(data, { ...counted, filters: [] }, "comparator").rows).toBe(4);
+    expect(armKeeps(data, { ...counted, outcome: { ...counted.outcome!, values: ["unripe"] } }, "comparator").rows).toBe(0);
+  });
+
+  it("says the rows and the papers", () => {
+    expect(armText(armKeeps(data, counted, "exposure"))).toBe("2 rows · 2 papers");
+    expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2 })).toBe("1 row · 1 paper");
   });
 });
