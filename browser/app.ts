@@ -146,6 +146,17 @@ export const settled = (page: Page) =>
     document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
   );
 
+/** Waits `count` animation frames of the page. */
+export const frames = (page: Page, count: number) =>
+  page.evaluate(
+    (count) =>
+      new Promise<void>((done) => {
+        const next = (left: number) => (left === 0 ? done() : requestAnimationFrame(() => next(left - 1)));
+        next(count);
+      }),
+    count,
+  );
+
 /** An axe run against WCAG 2.0 to 2.2 A and AA. */
 export const axe = (page: Page) =>
   new AxeBuilder({ page }).withTags([
