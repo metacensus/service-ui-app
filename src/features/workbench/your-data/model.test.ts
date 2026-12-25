@@ -135,7 +135,7 @@ describe("the run's data", () => {
     expect(keeps(data, both, true, counts)).toEqual({ rows: 4, ofRows: 4, papers: ["p1"], ofPapers: 3 });
     expect(keeps(data, { ...both, arms: [both.arms[0]!] }, true, counts)).toMatchObject({ rows: 2, papers: ["p1", "p2"] });
     expect(keeps(data, both, true, undefined)).toMatchObject({ rows: 4, papers: ["p1", "p2", "p3"] });
-    const held = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: true, filters: [], exposure: both.arms[0], comparator: both.arms[1], counts };
+    const held = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: true, filters: [], tally: "", exposure: both.arms[0], comparator: both.arms[1], counts };
     expect(checkCounts(data, held, undefined)).toMatchObject({ every: false, rowsKept: 4, papersKept: ["p1"] });
   });
 
@@ -156,7 +156,7 @@ describe("the run's data", () => {
   });
 
   it("orders a selection's clauses before its filters", () => {
-    const selection = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: false, filters: [filter("setting", ["a"])], outcome: filter("outcome", ["x"]) };
+    const selection = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: false, filters: [filter("setting", ["a"])], tally: "", outcome: filter("outcome", ["x"]) };
     expect(filtersOf(selection).map((f) => f.field)).toEqual(["outcome", "setting"]);
   });
 
@@ -261,6 +261,7 @@ describe("the fit of a study to the question", () => {
     measure: AnalysisMeasure_Kind.OddsRatio,
     includeDerived: true,
     filters: [],
+    tally: "",
     ...over,
   });
   const study = (paperId: string, rowId: string, exposedRowId = "", comparatorRowId = "") => ({ paperId, rowId, why: "", acts: [], exposedRowId, comparatorRowId });
@@ -444,6 +445,7 @@ describe("the filter panel's model", () => {
     exposure,
     comparator,
     counts,
+    tally: "",
   });
   const counts = { events: "events", total: "total" };
   const exposureSlot: Slot = { kind: "clause", clause: "exposure" };
