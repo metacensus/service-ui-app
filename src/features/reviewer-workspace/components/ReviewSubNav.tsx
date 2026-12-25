@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { Tabs, type NavLink } from "@metacensus/library-ui";
-import { usePathname, useSearchParams } from "@/lib/next-navigation-compat";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
 import {
@@ -18,6 +17,7 @@ import {
   writeExtractionTab,
 } from "@/features/extraction";
 import { reviewSearchFromData } from "@/features/reviewer-workspace/model/returnContext";
+import { useLocation } from "@tanstack/react-router";
 
 type ReviewSubNavProps = {
   topicId: string;
@@ -25,8 +25,8 @@ type ReviewSubNavProps = {
 };
 
 const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
+  const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const routerLink = useRouterLink();
   const base = `/topics/${topicId}/topic-review`;
   const reviewSearch = reviewSearchFromData(dataMode, searchParams);

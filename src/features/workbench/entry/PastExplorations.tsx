@@ -2,11 +2,11 @@ import { useState } from "react";
 import { format } from "date-fns";
 import { EmptyState, ErrorState, LoadingState, SegmentedControl } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
-import Link from "@/components/shared/Link";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import { forWhose, sandboxLabel, type Exploration, type Whose } from "./model";
 import { useDataSets } from "./useDataSets";
 import { useExplorations } from "./useExplorations";
+import { Link } from "@tanstack/react-router";
 
 const VIEWS = [
   { value: "yours", label: "Yours" },
@@ -32,7 +32,9 @@ const Row = ({ topicId, exploration, dataSet, owner }: { topicId: string; explor
   return (
     <li className="py-3">
       <Link
-        href={`/topics/${topicId}/topic-workbench/${exploration.id}`}
+        to="/topics/$topicId/topic-workbench/$analysisSpecId"
+        params={{ topicId, analysisSpecId: exploration.id }}
+        search={{ sandbox: undefined }}
         className="font-semibold underline-offset-2 hover:underline"
       >
         {exploration.name}

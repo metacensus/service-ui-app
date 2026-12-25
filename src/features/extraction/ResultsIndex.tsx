@@ -6,7 +6,7 @@ import {
   LoadingState,
   type DataTableColumn,
 } from "@metacensus/library-ui";
-import { usePathname, useRouter } from "@/lib/next-navigation-compat";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRouterLink } from "@/lib/routerLink";
 import { PaperLink } from "@/features/papers";
 import { sortedEntries, type ResultsEntry } from "./runModel";
@@ -25,8 +25,8 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
   const { data, error, isPending, refetch } = useResultsIndex(topicId);
   const runId = useRunParam();
   const sort = useSortParam();
-  const pathname = usePathname();
-  const router = useRouter();
+  const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
+  const navigate = useNavigate();
   if (error) return <ErrorState onRetry={refetch}>The papers with results could not be loaded.</ErrorState>;
   if (isPending || !data) return <LoadingState label="Loading the papers with results" />;
   if (data.length === 0) return <EmptyState title="No results yet">This run holds no results.</EmptyState>;
@@ -49,7 +49,7 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
         columns={columns}
         rowKey={(row) => row.paperId}
         sort={sort && { column: "paper", direction: sort }}
-        onSortChange={(next) => router.replace(pathname + runSearch(runId, next?.direction))}
+        onSortChange={(next) => void navigate({ to: pathname + runSearch(runId, next?.direction), replace: true })}
         // A single column leaves the Columns menu nothing to choose; the browser spec holds that no Columns button shows.
         className="[&_.mc-data-table-toolbar>:last-child]:hidden"
       />

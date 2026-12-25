@@ -12,7 +12,6 @@ import {
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
-import { useRouter } from "@/lib/next-navigation-compat";
 import { useRunParam, type JudgmentDecision } from "@/features/extraction";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
@@ -48,6 +47,7 @@ import ReviewTaskQuestionList, {
 } from "./ReviewTaskQuestionList";
 import ReviewValueDetail from "./ReviewValueDetail";
 import SourceText from "./SourceText";
+import { useNavigate } from "@tanstack/react-router";
 
 type ReviewTaskViewProps = {
   topicId: string;
@@ -97,7 +97,7 @@ const ReviewTaskView = ({
   reviewerName,
   addComment,
 }: ReviewTaskViewProps) => {
-  const router = useRouter();
+  const navigate = useNavigate();
   const runParam = useRunParam();
   const paperId = doc.paper_id;
   const { name } = useTopicPapers(topicId);
@@ -142,9 +142,7 @@ const ReviewTaskView = ({
     if (decision.act === "rejected") return;
     const rest = queue.filter((row) => row.task.id === detail.id || row.task.itemKey !== decision.itemKey);
     const next = nextUndecidedTask(rest, detail.id);
-    router.push(
-      next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref,
-    );
+    void navigate({ to: next ? unitHrefWithOrigin(base, next.task.id, origin, runParam) : backHref });
   };
 
   const taskComments = comments.filter(

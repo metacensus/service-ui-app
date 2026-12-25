@@ -10,7 +10,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import TopicDashboard from "./TopicDashboard";
 
-vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/", searchStr: "" }),
+}));
 vi.mock("@/lib/routerLink", async () => (await import("./queryFixtures")).routerLinkStub());
 vi.mock("@/hooks/useGetUserId", async () => {
   const { loaded } = await import("./queryFixtures");
