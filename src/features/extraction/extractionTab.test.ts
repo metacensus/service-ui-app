@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from "vitest";
+import { extractionTabPath, parseExtractionTab, readExtractionTab, tabOfPath, writeExtractionTab } from "./extractionTab";
+
+const store = (initial?: string) => {
+  const items = new Map<string, string>(initial ? [["metacensus:extraction-tab:t1", initial]] : []);
+  return { items, getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
+};
+
+describe("extraction tab", () => {
+  it("parses only the four tabs", () => {
+    for (const tab of ["review", "results", "data", "schema"]) expect(parseExtractionTab(tab)).toBe(tab);
+    expect(parseExtractionTab("units")).toBeNull();
+    expect(parseExtractionTab(3)).toBeNull();
+    expect(parseExtractionTab(null)).toBeNull();
+  });
+
+  it("builds each tab's path, Review by default", () => {
+    expect(extractionTabPath("t1")).toBe("/topics/t1/topic-review");
+    expect(extractionTabPath("t1", "results")).toBe("/topics/t1/topic-review/results");
+    expect(extractionTabPath("t1", "data")).toBe("/topics/t1/topic-review/data");
+    expect(extractionTabPath("t1", "schema")).toBe("/topics/t1/topic-review/schema");
+  });
+
+  it("finds the tab a path is under", () => {
+    const at = (p: string) => tabOfPath(p, "t1");
+    expect(at("/topics/t1/topic-review")).toBe("review");
+    expect(at("/topics/t1/topic-review/units/u1")).toBe("review");
+    expect(at("/topics/t1/topic-review/results")).toBe("results");
+    expect(at("/topics/t1/topic-review/results/p1")).toBe("results");
+    expect(at("/topics/t1/topic-review/data")).toBe("data");
+    expect(at("/topics/t1/topic-review/schema")).toBe("schema");
+    expect(at("/topics/t2/topic-review/data")).toBeNull();
+    expect(at("/topics/t1/topic-papers")).toBeNull();
+  });
+
+  it("reads Review when nothing usable is kept", () => {
+    expect(readExtractionTab(store(), "t1")).toBe("review");
+    expect(readExtractionTab(store("garbage"), "t1")).toBe("review");
+    expect(readExtractionTab({ getItem: () => { throw new Error("denied"); } }, "t1")).toBe("review");
+    expect(readExtractionTab(store("data"), "t1")).toBe("data");
+    expect(readExtractionTab(store("data"), "t2")).toBe("review");
+  });
+
+  it("writes under the topic's key and survives failing storage", () => {
+    const s = store();
+    writeExtractionTab(s, "t1", "data");
+    expect(s.items.get("metacensus:extraction-tab:t1")).toBe("data");
+    const failing = { setItem: vi.fn(() => { throw new Error("quota"); }) };
+    expect(() => writeExtractionTab(failing, "t1", "data")).not.toThrow();
+  });
+});
