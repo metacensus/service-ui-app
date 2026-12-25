@@ -1,8 +1,8 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, json, test } from "./app";
 
-// React reports the caught render error on the console from the app's bundle.
-test.use({ signedIn: true, tolerated: [".js"] });
+// React reports the caught render error on the console from the app's bundle, and the browser logs the protocol's 404.
+test.use({ signedIn: true, tolerated: [".js", `${api}/topic/t1/protocol`] });
 
 const paper = (identifiers: unknown) => ({
   id: "p1",
@@ -16,8 +16,9 @@ const paper = (identifiers: unknown) => ({
 test("a page that throws keeps the shell and the topic's stages, says so, and draws again on Try again", async ({ page }) => {
   // An identifier with no scheme is a record the page cannot draw.
   let broken = true;
-  // The dashboard's other reads, each empty.
-  await page.route(new RegExp(`${api}/topic/t1/(prop|vote|question|protocol)(/.*)?(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
+  // The dashboard's other reads, each empty; a topic with no protocol reads as a 404.
+  await page.route(new RegExp(`${api}/topic/t1/(prop|vote|question)(/.*)?(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, ...json({}) }));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
     route.fulfill(json({ items: [paper(broken ? [{ value: "10.1/x" }] : [])] })),
   );
@@ -31,5 +32,8 @@ test("a page that throws keeps the shell and the topic's stages, says so, and dr
 
   broken = false;
   await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  // A section that throws once its read lands puts the error back, so the page holds after the protocol draws.
+  await expect(page.getByText("This topic has no protocol yet.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
 });
