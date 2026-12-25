@@ -34,6 +34,8 @@ const words = {
 };
 const statement = (description: string) => ({ topicId: "t1", type: Prop_Type.Statement, description });
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const noLedger = (page: Page, origin: string) =>
+  page.route(`${origin}${api}/healthcheck`, (route) => route.fulfill(json({ status: "ok", ledger: false })));
 
 /**
  * Serves a topic whose statements Grace signed in this test's Node, with the sign-up key the browser recovers from her
@@ -76,6 +78,7 @@ async function serve(page: Page, origin: string) {
   const users: UserList = { items: [grace, { id: "u3", recorded, content: { name: "Ada Byron", email: "", country: "GB" } }] };
 
   let keyReads = 0;
+  await noLedger(page, origin);
   await page.route(`${origin}${api}/topic/t1/prop`, (route) => route.fulfill(json(props)));
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json(votes)));
   await page.route(`${origin}${api}/user`, (route) => route.fulfill(json(users)));
@@ -138,6 +141,7 @@ test("a topic's name shows the key in the list, the header and the details once 
     authorId: "u2",
     ...(await signed(signUp, { name: "Creatine and memory", description: "Does it help?" }, "metacensus.v1.Topic", { origin })),
   };
+  await noLedger(page, origin);
   await page.route(`${origin}${api}/topic/t1`, (route) => route.fulfill(json(topic)));
   await page.route(new RegExp(`${origin}${api}/topic(\\?.*)?$`), (route) => route.fulfill(json({ items: [topic] })));
   await page.route(`${origin}${api}/topic/t1/prop*`, (route) => route.fulfill(json({ items: [] })));
@@ -191,6 +195,7 @@ async function servePaper(page: Page, origin: string) {
   const version = { id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "2024" };
   const users: UserList = { items: [grace, { id: "u1", recorded, content: { name: "Test User", email: "", country: "US" } }] };
 
+  await noLedger(page, origin);
   await page.route(`${origin}${api}/topic/t1/prop*`, (route) => {
     const query = new URL(route.request().url()).searchParams;
     const items = query.get("paperId") === "p1" || query.get("type") === Prop_Type.PaperScreen

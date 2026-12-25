@@ -1,7 +1,7 @@
 import { ResultEvidence_Kind } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { FixtureBuilder } from "../fake/fixtures";
+import { EFFECT } from "../studies/fixtures";
 import { PASSAGE, sourcedFixture } from "./fixtures";
 import { quoteOf, soughtOf, sourceOf, sourceReads, whereOf, type SourceContext } from "./model";
 
@@ -28,7 +28,7 @@ describe("a sourced value", () => {
 
   it("of a study, is rebuilt from the cells it names, and printed where they rest", () => {
     const source = sourceOf("s0/ci95_upper/p1", context)!;
-    expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s0 from the row's effect size" });
+    expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s0 from the row's estimate" });
     expect(source.printed.map((p) => [p.paperId, whereOf(p.evidence)])).toEqual([["p1", "Table 2, Row 1, odds ratio"]]);
     expect(source.rests).toEqual([]);
     // Focus mode searches for the cell as the paper prints it, not the receipt's two places.
@@ -63,7 +63,7 @@ describe("a sourced value", () => {
   });
 
   it("a row's cell reads as printed, says how its field is obtained, and where it rests", () => {
-    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, context)!;
+    const source = sourceOf(`p1-0/${EFFECT}`, context)!;
     expect(source).toMatchObject({ paperId: "p1", value: "1.8", how: "Printed in the paper" });
     expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
     expect(source.rests).toEqual([]);
@@ -83,7 +83,7 @@ describe("a sourced value", () => {
   });
 
   it("is quoted under the row and field of a cell", () => {
-    expect(quoteOf(sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, context)!, name).names).toEqual({ cell: { rowId: "p1-0", field: RESULT_FIELDS.estimate } });
+    expect(quoteOf(sourceOf(`p1-0/${EFFECT}`, context)!, name).names).toEqual({ cell: { rowId: "p1-0", field: EFFECT } });
   });
 });
 
@@ -132,7 +132,7 @@ describe("a row's cell whose rules used the passages", () => {
   };
 
   it("rests on them, prints none of its own, and searches each by its own words alone", () => {
-    const source = sourceOf(`p1-0/${RESULT_FIELDS.estimate}`, ruled)!;
+    const source = sourceOf(`p1-0/${EFFECT}`, ruled)!;
     expect(source.printed).toEqual([]);
     expect(source.rests.map((p) => p.evidence.text)).toEqual([PASSAGE]);
     expect(source.sought.length).toBeGreaterThan(0);
@@ -153,7 +153,7 @@ describe("a row's cell whose rules used the passages", () => {
         {
           ...result,
           rows: result.rows.map((row) => {
-            const own = row.cells.find((c) => c.field === RESULT_FIELDS.estimate);
+            const own = row.cells.find((c) => c.field === EFFECT);
             if (!own) return row;
             const second = { ...own, field: "second", evidenceKeys: [], derivations: [{ rule: "r", version: "1", fields: [], evidenceKeys: own.evidenceKeys }] };
             return { ...row, cells: [...row.cells, second] };
@@ -164,7 +164,7 @@ describe("a row's cell whose rules used the passages", () => {
     const analysis = structuredClone(context.analysis!);
     for (const finding of analysis.findings)
       for (const row of finding.pooledEstimate?.rows ?? []) {
-        const own = { rowId: row.rowId, field: RESULT_FIELDS.estimate };
+        const own = { rowId: row.rowId, field: EFFECT };
         row.from = from(own, { ...own, field: "second" });
       }
     return { ...context, analysis, results };

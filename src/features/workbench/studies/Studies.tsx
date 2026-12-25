@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AnalysisNotPoolable_Reason,
+  type AnalysisCounts,
   type AnalysisComparability_Exclusion,
   type AnalysisConfirmation,
   type AnalysisInclusion,
@@ -11,14 +12,13 @@ import {
 } from "@metacensus/library-api";
 import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
-import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
 import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
-import { checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
+import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
@@ -27,16 +27,16 @@ import {
   DROP_REASONS,
   NO_STUDY,
   agentChoices,
-  estimateText,
+  armsOf,
+  cellOf,
+  countText,
   leaveOut,
-  nText,
   obtained,
   printedCell,
   putBack,
-  reportedOrDerived,
-  standing,
   studyRows,
   touches,
+  type Arm,
   type StudyRow,
 } from "./model";
 import { useStudyData } from "./useStudyData";
@@ -94,6 +94,8 @@ export type StudiesViewProps = {
   derived?: DerivedCount[];
   /** No study the analysis would read is left. */
   every?: boolean;
+  /** The fields the selection pools its counts from; the list shows each arm's events of total from them, and shows no number without them. */
+  counts?: AnalysisCounts;
   /** Why the selection's counts could not be checked against the studies, where they are at stake. */
   unchecked?: string;
   notPoolable: AnalysisNotPoolable_Reason[];
@@ -138,7 +140,9 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
               : candidate.reason
                 ? `Not used: ${DROP_REASONS[candidate.reason]}`
                 : "Not used"}
-            <span className="font-normal text-(--mc-ink-secondary)"> · row {candidate.rowId}</span>
+            <span className="font-normal text-(--mc-ink-secondary)">
+              {candidate.arm ? ` · ${candidate.arm} arm` : ""} · row {candidate.rowId}
+            </span>
           </p>
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
@@ -178,10 +182,20 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
   );
 };
 
-/** A study's number, drawn through the source slot as the cell of its standing row that `field` names. */
-const sourced = (view: StudiesViewProps, row: StudyRow, field: string, text: string) => {
-  const key = standing(row)?.key;
-  return view.source && key && text !== "—" ? view.source({ reference: `${key}/${field}`, children: text }) : text;
+/** The arms a counts study stands for, in column order. */
+const ARMS: Arm[] = ["exposure", "comparator"];
+
+/** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
+const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
+  const armRow = armsOf(row)[arm];
+  const text = countText(armRow, counts);
+  if (!view.source || !armRow || text === "—") return <>{text}</>;
+  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
+  return (
+    <>
+      {number(counts.events)} of {number(counts.total)}
+    </>
+  );
 };
 
 /** Each field in which a study holds no value: how many studies, and where the others record it. */
@@ -265,18 +279,14 @@ export function StudiesView(view: StudiesViewProps) {
         </span>
       ),
     },
-    {
-      key: "estimate",
-      header: "Estimate (interval)",
-      value: (row) => estimateText(standing(row)),
-      render: (row) => sourced(view, row, RESULT_FIELDS.estimate, estimateText(standing(row))),
-    },
-    { key: "n", header: "n", value: (row) => nText(standing(row)), render: (row) => sourced(view, row, RESULT_FIELDS.total, nText(standing(row))) },
-    {
-      key: "value",
-      header: "Value",
-      value: (row) => reportedOrDerived(view.run, standing(row), view.results.get(row.paperId)?.schemaVersion) ?? "—",
-    },
+    ...(view.counts
+      ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
+          key: arm,
+          header: CLAUSES.find(([clause]) => clause === arm)![1],
+          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
+        }))
+      : []),
     {
       key: "state",
       header: "State",
@@ -551,6 +561,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       preview={preview}
       derived={counting?.derived}
       every={counting?.every}
+      counts={selection?.counts}
       unchecked={unchecked}
       unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
       notPoolable={latest.preview?.notPoolable ?? []}
@@ -576,8 +587,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   );
 };
 
-/** One list of studies that is also the confirmation: each study with its
- *  estimate, expanding to the data drawn from it, and at its foot the member's
+/** One list of studies that is also the confirmation: each study with
+ *  its arms' counts, expanding to the data drawn from it, and at its foot the member's
  *  confirmation of the revision as the run's inputs. A study a proposal
  *  changes shows the proposed state, and what it was; at rest, `marks` dots
  *  what the live proposal touches and flashes what an Apply wrote. */

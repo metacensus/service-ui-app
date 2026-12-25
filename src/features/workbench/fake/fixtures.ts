@@ -394,6 +394,8 @@ export type Fixture = {
   runs: Run[];
   results: Result[];
   vocabularies: Vocabulary[];
+  /** The fields a row's effect rests on, which the fake's preview needs a row to hold one of; unset, every row holds one. */
+  effects?: string[];
 };
 
 export type RunOptions = {
