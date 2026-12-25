@@ -96,7 +96,7 @@ export function SourceCard({
 }
 
 /** What pressing a passage does, and that it is what the paper is showing now; it says nothing of whether the paper finds the passage. */
-export function ShowInPaper({ active }: { active: boolean }) {
+function ShowInPaper({ active }: { active: boolean }) {
   return (
     <span className="flex items-center gap-1 text-xs font-semibold leading-4 text-mc-ink-accent">
       {!active && <FileText aria-hidden className="h-3.5 w-3.5" />}

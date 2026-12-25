@@ -4,7 +4,7 @@ import { PdfReader } from "@metacensus/library-ui/pdf";
 import { passageQuery, usePaperSource, type PaperFile } from "./data";
 import { whereOf, type Printed } from "./model";
 
-export const PASSAGE_MARK = "passage";
+const PASSAGE_MARK = "passage";
 
 export type FocusModeProps = {
   open: boolean;

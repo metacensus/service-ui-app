@@ -51,11 +51,11 @@ const keptText = (rows: number | undefined, unread: string | undefined, every: b
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
-export type Tally = { rows: number; papers: number };
+type Tally = { rows: number; papers: number };
 
 /** What a previewed proposal does to the count of the rows the filters keep: the count it makes, the saved content's,
  *  and the papers that count gains and loses. `now` is undefined until the run's rows are read. */
-export type PreviewCount = { now: Tally | undefined; was: Tally | undefined; added: string[]; dropped: string[] };
+type PreviewCount = { now: Tally | undefined; was: Tally | undefined; added: string[]; dropped: string[] };
 
 const tallyText = ({ rows, papers }: Tally) => `${counted(rows, "row", "rows")} from ${counted(papers, "paper", "papers")}`;
 
@@ -458,7 +458,7 @@ export function StudiesView(view: StudiesViewProps) {
 }
 
 /** The section's props, and what its foot hands on once the studies are confirmed. */
-export type StudiesProps = SectionProps & {
+type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 

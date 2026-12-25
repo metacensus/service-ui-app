@@ -1,1 +1,1 @@
-export { pdfAssetsBase } from "./assets";
+import "./assets";

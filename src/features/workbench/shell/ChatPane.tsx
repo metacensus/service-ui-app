@@ -1,4 +1,4 @@
-// stand-in: library-ui#607
+// stand-in: https://github.com/metacensus/library-ui/issues/607
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button, ChevronLeftIcon, ChevronRightIcon, Field, IconButton, Label, Textarea } from "@metacensus/library-ui";
 import { cn } from "@/lib/utils";

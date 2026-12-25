@@ -97,7 +97,7 @@ export function resolveReviewScope(
 // ---- progress, filters, sections, queue ------------------------------------
 
 /** A decided task's latest judgment: its state, the member who judged and when. */
-export type TaskDecision = {
+type TaskDecision = {
   state: RowReviewState;
   userId: string;
   at: string;

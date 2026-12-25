@@ -4,7 +4,7 @@ import { fileOf, type FakePaper } from "../fake/papers";
 import { studiesOf } from "../fake/preview";
 import { EFFECT, SPEC, TITLES, studiesFixture } from "../studies/fixtures";
 
-export const ANALYSIS = "an-sourced";
+const ANALYSIS = "an-sourced";
 
 /** Where the first study prints its estimate, and the words it prints there. */
 export const TABLE = { ref: "2", at: "Row 1, odds ratio" };

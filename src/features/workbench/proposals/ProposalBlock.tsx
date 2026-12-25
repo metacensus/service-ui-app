@@ -41,7 +41,7 @@ export type ProposalBlockProps = {
   onRestore: () => void;
 };
 
-export const titleOf = (lines: readonly unknown[]) => `Proposal · ${counted(lines.length, "change", "changes")}`;
+const titleOf = (lines: readonly unknown[]) => `Proposal · ${counted(lines.length, "change", "changes")}`;
 
 /** What a fold says beneath it: the revision written, and the lines left out. */
 const detailOf = ({ leftOut }: Applied, revision: number | undefined) =>

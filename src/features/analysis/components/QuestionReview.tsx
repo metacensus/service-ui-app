@@ -53,7 +53,7 @@ export const useReview = (): Review => {
   return review;
 };
 
-export const ReviewNotAvailable = () => <ErrorState>Reviews are not available yet.</ErrorState>;
+const ReviewNotAvailable = () => <ErrorState>Reviews are not available yet.</ErrorState>;
 
 /** A walk's question and its methodology once both are read; until then, the
  *  gate a step shows in their place. */

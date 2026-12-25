@@ -31,8 +31,8 @@ env:
   AWS_REGION: us-east-2
 
 jobs:
-  checks:
-    timeout-minutes: 20
+  unit:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -46,11 +46,48 @@ jobs:
       - name: Install dependencies
         run: make deps
 
-      - name: Install the browser
-        run: make browsers
+      - name: Type-check and run the Vitest tests
+        run: make typecheck test
 
-      - name: Run the gate
-        run: make check
+  browser:
+    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    permissions:
+      contents: read
+    with:
+      command: make test-browser
+      append-args: false
+      engines: '["chromium"]'
+      shards: 4
+      report-name: chromium
+      timeout-minutes: 15
+
+  engines:
+    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    permissions:
+      contents: read
+    with:
+      command: make test-browser
+      append-args: false
+      engines: '["firefox", "webkit"]'
+      shards: 1
+      report-name: engines
+      timeout-minutes: 15
+
+  # `always()`: a skipped need must fail the gate, not skip it.
+  gate:
+    if: always()
+    needs: [unit, browser, engines]
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every test job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "unit, browser, engines: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
 
   e2e:
     name: Chromium against the standard API
@@ -112,7 +149,7 @@ jobs:
   # re-running the head's run catches them up.
   publish:
     name: Publish main to ECR and restart staging
-    needs: [checks, build-and-smoke-test]
+    needs: [gate, build-and-smoke-test]
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45

@@ -6,7 +6,7 @@
 // image still serves every environment: `app.staging.example.test` links to
 // `staging.example.test`, `app.metacensus.org` to `metacensus.org`. Any other
 // host (localhost, a preview URL) falls back to production.
-export const PRODUCTION_PUBLIC_ORIGIN = "https://metacensus.org";
+const PRODUCTION_PUBLIC_ORIGIN = "https://metacensus.org";
 
 const APP_HOST_PREFIX = "app.";
 

@@ -2,7 +2,6 @@ export { RunControl } from "./RunControl";
 export {
   EXTRACTION_TABS,
   extractionTabPath,
-  parseExtractionTab,
   readExtractionTab,
   tabOfPath,
   writeExtractionTab,
@@ -24,12 +23,10 @@ export {
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
-export { cellSubject, cellText, newestFirst, pickerRuns, runEntities, runEvidence, runLabel, selectRun } from "./runModel";
+export { cellSubject, cellText, pickerRuns, runEntities, runEvidence, runLabel, selectRun } from "./runModel";
 export {
   judgedState,
-  judgmentRequest,
   judgmentsQuery,
-  latestJudgments,
   useCreateJudgment,
   type JudgedState,
   type JudgmentDecision,
@@ -47,12 +44,9 @@ export {
   saveApprovedRun,
   saveFailedMessage,
   isNotServed,
-  isUnfinished,
   UNSEALED_MESSAGE,
-  type SaveAction,
   withoutRemovals,
   withRemovals,
   type Removal,
-  type RemovalDetail,
   type SaveOutcome,
 } from "./approvedRun";

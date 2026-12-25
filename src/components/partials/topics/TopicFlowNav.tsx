@@ -15,10 +15,10 @@ import { Link, useLocation } from "@tanstack/react-router";
 
 // Interlocking chevrons, after a pipeline-spine diagram:
 // each segment points right and is notched on the left so the next one nests.
-export const CHEVRON = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)";
-export const CHEVRON_FIRST = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)";
+const CHEVRON = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)";
+const CHEVRON_FIRST = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)";
 
-export const STATE_CLASSES: Record<TopicFlowState, string> = {
+const STATE_CLASSES: Record<TopicFlowState, string> = {
   past: "bg-mc-tint-purple-fill text-mc-tint-purple-ink",
   current: "bg-mc-fill-solid text-mc-ink-on-fill",
   future: "bg-secondary text-muted-foreground hover:text-foreground",
