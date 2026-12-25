@@ -53,8 +53,8 @@ export async function approveDevice(link: DeviceLink): Promise<void> {
 }
 
 /** The new device, once approved: logs in with its new key over a challenge held before the press, which stores the key, and leaves the session's reads fresh. */
-export async function signInWithNewKey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
-  await logInWithPasskey(challenge);
+export async function signInWithNewKey(challenge: Uint8Array<ArrayBuffer>, passkey: Passkey): Promise<void> {
+  await logInWithPasskey(challenge, { linking: passkey.credentialId });
   queryClient.clear();
   queryClient.setQueryData(canSignQuery.queryKey, true);
 }

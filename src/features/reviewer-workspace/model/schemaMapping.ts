@@ -13,7 +13,7 @@ export type MappingEntry = {
 };
 
 /** A field holding printed wording, with the fields that read it. */
-export type PrintedEntry = MappingEntry & { readers: MappingEntry[] };
+type PrintedEntry = MappingEntry & { readers: MappingEntry[] };
 
 export type Mapping = {
   /** Fields some field names as its `printed_field`, each with its readers, in the entity's order. */
@@ -73,16 +73,16 @@ export type GraphNode = {
 };
 
 /** A line: a field read from a wording, or a value a field read, in `rows` rows. */
-export type GraphLink = { from: string; to: string; rows: number };
+type GraphLink = { from: string; to: string; rows: number };
 
 /** One field's reading of one wording into one value in a row; either end is absent where the row holds none. */
-export type GraphRead = { wording?: string; field: string; value?: string };
+type GraphRead = { wording?: string; field: string; value?: string };
 
 /** An entity's printed wordings, the fields that read them and the values those read, most rows first, with each reading the rows held. */
 export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values: GraphNode[]; links: GraphLink[]; reads: GraphRead[] };
 
 const linkKey = (from: string, to: string) => `${from}>${to}`;
-export const linkId = (link: GraphLink) => linkKey(link.from, link.to);
+const linkId = (link: GraphLink) => linkKey(link.from, link.to);
 const readId = (read: GraphRead) => `${read.wording ?? ""}|${read.field}|${read.value ?? ""}`;
 
 /** How many of a column's entries show before "+n more". */
@@ -235,7 +235,7 @@ export type PlacedLine = {
   rows: number;
 };
 
-export const moreKey = (kind: GraphKind) => `more:${kind}`;
+const moreKey = (kind: GraphKind) => `more:${kind}`;
 
 /**
  * Where each column's items sit and which lines join them. A column holds,

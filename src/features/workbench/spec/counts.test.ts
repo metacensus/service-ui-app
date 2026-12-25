@@ -1,6 +1,6 @@
 import type { AnalysisComparability, RunFrame_Entity } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { countFieldsOf, countsChange, countsMisfits, defaultCounts } from "./counts";
+import { countFieldsOf, countsChange, countsMisfits } from "./counts";
 import { draftFor } from "./model";
 
 const entity = (name: string, fields: [string, string][]): RunFrame_Entity => ({
@@ -29,36 +29,6 @@ describe("counts fields", () => {
 
   it("name a field two entities hold once", () => {
     expect(countFieldsOf([arm, entity("cohort", [["n", "integer"], ["deaths", "integer"]])])).toEqual(["n", "cases", "deaths"]);
-  });
-
-  it("default to the last entity holding two, events by its name and the total by its", () => {
-    expect(defaultCounts([study, arm])).toEqual({ events: "cases", total: "n" });
-    expect(defaultCounts([arm, study])).toEqual({ events: "cases", total: "n" });
-  });
-
-  it("default to the last entity that names an events field, over a later one that only holds counts", () => {
-    const arm2 = entity("arm", [["events", "integer"], ["non_events", "integer"], ["n", "integer"]]);
-    const result = entity("result", [["ordinal", "integer"], ["estimate", "quantity"]]);
-    expect(defaultCounts([arm2, result])).toEqual({ events: "events", total: "n" });
-  });
-
-  it("name events loosely, and never by a non-events or percent field", () => {
-    const result = entity("result", [["ordinal", "integer"], ["estimate", "quantity"]]);
-    const arm2 = entity("arm", [["non_events", "integer"], ["event_count", "integer"], ["sample_size", "integer"]]);
-    expect(defaultCounts([arm2, result])).toEqual({ events: "event_count", total: "sample_size" });
-  });
-
-  it("take a denominator as the total", () => {
-    const arm2 = entity("arm", [["ordinal", "integer"], ["events", "integer"], ["denominator", "integer"], ["non_events", "integer"]]);
-    expect(defaultCounts([arm2])).toEqual({ events: "events", total: "denominator" });
-  });
-
-  it("default to the first two when none is named for events or a total", () => {
-    expect(defaultCounts([entity("arm", [["a", "integer"], ["b", "integer"], ["c", "integer"]])])).toEqual({ events: "a", total: "b" });
-  });
-
-  it("are not defaulted when no entity holds two", () => {
-    expect(defaultCounts([study, entity("arm", [["label", "string"]])])).toBeUndefined();
   });
 });
 

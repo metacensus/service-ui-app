@@ -23,7 +23,7 @@ const COLUMNS: DataTableColumn<HistoryRow>[] = [
   { key: "when", header: "When" },
 ];
 
-// stand-in: library-ui#613
+// stand-in: https://github.com/metacensus/library-ui/issues/613
 /** Every result of the exploration in a drawer on the end edge, a row each,
  *  ticked to compare as the shelf's tabs are. DataTable's own selection
  *  cannot disable one row, so each row's checkbox is a cell of its own,

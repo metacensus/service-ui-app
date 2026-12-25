@@ -176,7 +176,7 @@ export function sharedSourcesFor(
   };
 }
 
-export { humanizeDataWorkspaceField, dataWorkspaceValueText };
+export { humanizeDataWorkspaceField };
 
 /* ------------------------------------------------------------ study tree */
 

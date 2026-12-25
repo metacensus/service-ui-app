@@ -223,7 +223,7 @@ test.describe("the chat", () => {
   test("an answer shows its cites, opens a proposal against the approved version, and applies it on one click", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [removed("p2", "A letter, not a study")] });
     served.messages.push(
-      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Member" as never, text: "Which papers should leave?", cites: [] },
+      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Member" as never, text: "Which papers should leave?", cites: [], inReplyTo: 0 },
       {
         topicId: "t1",
         runId: "r1",
@@ -232,6 +232,7 @@ test.describe("the chat", () => {
         role: "Agent" as never,
         text: "Two papers report no outcome of interest.",
         cites: [{ rowId: "s4", field: "Sample size" }],
+        inReplyTo: 1,
         proposal: {
           baseRevision: 3,
           removed: [removed("p2", "A letter, not a study"), { paperId: "p4", why: "No outcome of interest", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }],
@@ -260,7 +261,7 @@ test.describe("the chat", () => {
 
   test("a put-back in a proposal shows who removed the paper and why", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [removed("p2", "A letter, not a study")] });
-    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Put p2 back.", cites: [], proposal: { baseRevision: 3, removed: [] } });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Put p2 back.", cites: [], inReplyTo: 0, proposal: { baseRevision: 3, removed: [] } });
     await page.goto(CHAT);
     const putBack = page.getByRole("region", { name: "Papers to put back" });
     await expect(putBack).toContainText(`${tagged("u2", "Dana Ortiz")} removed it`);
@@ -269,7 +270,7 @@ test.describe("the chat", () => {
 
   test("an unsealed run's proposal shows the sealed-run line and no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, removed: [], unsealed: true });
-    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], inReplyTo: 0, proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } });
     await page.goto(`${CHAT}&run=r1`);
     await expect(page.getByText("this run isn’t sealed. Choose another run.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Apply" })).toHaveCount(0);
@@ -277,7 +278,7 @@ test.describe("the chat", () => {
 
   test("a cite names its paper with the clash letter", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 3, surname: "Smith" });
-    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "One value.", cites: [{ rowId: "s4", field: "Sample size" }] });
+    served.messages.push({ topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "One value.", cites: [{ rowId: "s4", field: "Sample size" }], inReplyTo: 0 });
     await page.goto(CHAT);
     await expect(page.getByRole("button", { name: /2021d\sSmith: Sample size/ })).toBeVisible();
   });
@@ -285,7 +286,7 @@ test.describe("the chat", () => {
   test("a proposal made against an older version offers no Apply", async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 4, removed: [] });
     served.messages.push(
-      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } },
+      { topicId: "t1", runId: "r1", userId: "u1", seq: 1, role: "Agent" as never, text: "Remove p4.", cites: [], inReplyTo: 0, proposal: { baseRevision: 3, removed: [{ paperId: "p4", why: "Off topic", acts: [act("u1", "Produced", "2026-12-05T09:00:00Z")] }] } },
     );
     await page.goto(CHAT);
     await expect(page.getByTestId("proposal-stale")).toBeVisible();

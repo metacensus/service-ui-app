@@ -6,12 +6,12 @@ import { type KeyAttention, useKeyAttention } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { del } from "@/lib/indexdb";
-import { usePathname, useRouter } from "@/lib/next-navigation-compat";
 import queryClient from "@/lib/queryClient";
 import { publicUrl } from "@/lib/publicUrl";
 import { routes } from "@/lib/routes";
 import { useRouterLink } from "@/lib/routerLink";
 import { LOGIN_PATH } from "@/lib/session";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 
 export const APP_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -56,8 +56,8 @@ const attentionWords: Record<KeyAttention, string> = {
 };
 
 const Navbar: FC = () => {
-  const pathName = usePathname();
-  const router = useRouter();
+  const pathName = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
+  const navigate = useNavigate();
 
   const routerLink = useRouterLink();
   const userName = useSelf().data?.name;
@@ -96,7 +96,7 @@ const Navbar: FC = () => {
             { id: "account", label: words ? `Account: ${words}` : "Account" },
             { id: "log-out", label: "Log out" },
           ]}
-          onAction={(id) => (id === "account" ? router.push(routes.app.account) : void logOut(() => router.push(LOGIN_PATH)))}
+          onAction={(id) => (id === "account" ? void navigate({ to: routes.app.account }) : void logOut(() => void navigate({ to: LOGIN_PATH })))}
         />
       }
     />

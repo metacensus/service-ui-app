@@ -23,7 +23,7 @@ export const passkeySigner: Signer = async (content, contentType) => {
 };
 
 /**
- * The signing rule (#63): one assertion per verified write, nothing batched.
+ * The signing rule: one assertion per verified write, nothing batched.
  * Every signed write, the Client's and the protocol's, calls its signer once
  * for the one record it writes, and each call runs its own passkey ceremony
  * over that record's digest, so no write is sent unsigned and no assertion
@@ -40,7 +40,7 @@ export const signWith = (passkey: Passkey): Signer => async (content, contentTyp
   const interp = interpretation(contentType);
   const kid = await passkeyKeyId(passkey);
   // Whole seconds: the server re-emits `time` through protojson, which drops a
-  // `.000` and breaks the digest (metacensus/library-api#109).
+  // `.000` and breaks the digest (https://github.com/metacensus/library-api/issues/109).
   const time = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const challenge = await userChallenge(content, interp, kid, time);
 

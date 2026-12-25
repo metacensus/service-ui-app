@@ -11,7 +11,6 @@ const data: RunData = {
   parents: { group: "", arm: "group" },
   fields: [field("size", "group"), field("dose", "arm"), { ...field("calc", "arm"), derived: true }],
   countFields: [],
-  defaultCounts: undefined,
   rows: [
     row("p1", "g1", "group", { size: ["big"] }),
     row("p1", "a1", "arm", { dose: ["high"] }, "g1"),

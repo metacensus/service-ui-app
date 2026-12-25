@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import DataWorkspace from "@/features/reviewer-workspace/components/data/DataWorkspace";
 import DataChat from "@/features/reviewer-workspace/components/chat/DataChat";
 import { cn } from "@/lib/utils";
@@ -17,7 +17,6 @@ import {
   tableStateParams,
   type TableState,
 } from "@/features/reviewer-workspace/model/returnContext";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 
 /** The search with the table's params gone and the mode on the table; everything else is kept. */
 export const withoutTableState = (prev: Record<string, unknown>): Record<string, unknown> => {
@@ -37,7 +36,7 @@ const DataModeShell = ({
   mode: DataMode;
 }) => {
   const navigate = useNavigate();
-  const searchParams = useSearchParams();
+  const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
 
   const [tableMounted, setTableMounted] = useState(mode === "table");
   useEffect(() => {

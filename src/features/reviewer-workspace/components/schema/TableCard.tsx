@@ -1,13 +1,11 @@
-import { Card } from "@metacensus/library-ui";
+import { Card, Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
+import { CARD_HEIGHT, TAB_WIDTH } from "../../model/schemaLayout";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
-import { TICK_GAP } from "../../model/strip";
+import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
 import { COLUMN_KINDS } from "./kinds";
-
-/** A card's height, which no content changes. */
-export const CARD_HEIGHT = 64;
 
 /** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
 export const tickClass = (kind: ColumnKind, filled: boolean) =>
@@ -23,12 +21,29 @@ export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
   return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}; ${kinds.join(", ")}`;
 }
 
+/** How far along the tab its body runs before its point. */
+const TAB_BODY = 0.76;
+/** A pentagon pointing right: the tab's body, then its point. */
+const TAB_SHAPE = `polygon(0 0, ${TAB_BODY * 100}% 0, 100% 50%, ${TAB_BODY * 100}% 100%, 0 100%)`;
+/** The card's corner radius, `--mc-radius`. */
+const RADIUS = 6;
+
+/** The card's one outline, half a pixel inside its box: a rounded rectangle whose right side, where it has a tab, runs into the tab's point. */
+function outline(tabbed: boolean) {
+  const [left, top, bottom, r] = [0.5, 0.5, CARD_HEIGHT - 0.5, RADIUS];
+  const right = tabbed
+    ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - 0.5} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
+    : `H${CARD_WIDTH - left - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left} ${top + r} V${bottom - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left - r} ${bottom}`;
+  return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
+}
+
 type TableCardProps = {
   table: RecordTable;
-  /** Whether the table's child tables are shown: a quiet mark beside selection's. */
+  /** Whether the table's child tables are shown. */
   opened: boolean;
   selected: boolean;
   onSelect: () => void;
+  onToggle: () => void;
 };
 
 /**
@@ -36,46 +51,89 @@ type TableCardProps = {
  * of one tick per column, coloured by the column's kind: solid and tall where
  * the shown papers filled it, hollow and short where they never did. Every
  * tick has the frame's one width, so the strip's length shows the column
- * count, and a strip past the card clips. The name
- * is the card's one button, stretched over it, and selecting is its only
- * action; opening child tables belongs to the arrow beside the card.
+ * count, and a strip past the card clips. The name is the card's one button,
+ * stretched over it, and selecting is its only action; a table with child
+ * tables has a tab on its right edge holding their count, which opens and
+ * folds them. Card and tab share one outline, which the pointer over either
+ * strokes, and which shows the card's state on the lines' scale.
  */
-export function TableCard({ table, opened, selected, onSelect }: TableCardProps) {
+export function TableCard({ table, opened, selected, onSelect, onToggle }: TableCardProps) {
+  const count = table.children.length;
+  const state = selected ? "selected" : opened ? "opened" : "rest";
   return (
-    <Card
-      level={2}
-      className={cn(
-        "h-full [&_.mc-card-box]:h-full [&_.mc-card-box]:content-center [&_.mc-card-box]:gap-0.5 [&_.mc-card-box]:px-3 [&_.mc-card-box]:py-2",
-        selected
-          ? "[&_.mc-card-box]:border-mc-line-accent [&_.mc-card-box]:ring-2 [&_.mc-card-box]:ring-mc-line-accent"
-          : opened && "[&_.mc-card-box]:border-mc-blue-mid"
-      )}
-      meta={rowsLabel(table.rows)}
-      title={
-        <button
-          aria-pressed={selected}
-          className="block w-full cursor-pointer truncate bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:rounded-[var(--mc-radius)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-mc-ink-accent"
-          data-table={table.name}
-          type="button"
-          onClick={onSelect}
-        >
-          {table.title}
-        </button>
-      }
-    >
-      {table.columns.length > 0 && (
-        <div aria-label={columnsLabel(table.columns)} className="flex h-3 items-end overflow-hidden" data-strip role="img" style={{ gap: TICK_GAP }}>
-          {table.columns.map((column) => (
+    <div className="group/card relative h-full" data-state={state}>
+      <Card
+        level={2}
+        className={cn(
+          "h-full [&_.mc-card-box]:h-full [&_.mc-card-box]:content-center [&_.mc-card-box]:gap-0.5 [&_.mc-card-box]:border-transparent [&_.mc-card-box]:px-3 [&_.mc-card-box]:py-2",
+          count > 0 && "[&_.mc-card-box]:rounded-r-none"
+        )}
+        meta={rowsLabel(table.rows)}
+        title={
+          <button
+            aria-pressed={selected}
+            className="block w-full cursor-pointer truncate bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:rounded-[var(--mc-radius)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-mc-ink-accent"
+            data-table={table.name}
+            type="button"
+            onClick={onSelect}
+          >
+            {table.title}
+          </button>
+        }
+      >
+        {table.columns.length > 0 && (
+          <div aria-label={columnsLabel(table.columns)} className="flex h-3 items-end overflow-hidden" data-strip role="img" style={{ gap: TICK_GAP }}>
+            {table.columns.map((column) => (
+              <span
+                className={tickClass(column.kind, column.filled)}
+                data-filled={column.filled}
+                data-kind={column.kind}
+                key={column.field}
+                style={{ width: table.tickWidth }}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+      {count > 0 && (
+        <Tooltip label={`${opened ? "Fold" : "Open"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}>
+          <button
+            aria-expanded={opened}
+            className={cn("group absolute top-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:bg-current focus-visible:outline-hidden", opened ? "text-mc-ink-accent" : "text-mc-ink-secondary")}
+            data-tab={table.name}
+            data-opened={opened}
+            style={{ left: CARD_WIDTH, width: TAB_WIDTH, height: CARD_HEIGHT, clipPath: TAB_SHAPE }}
+            type="button"
+            onClick={onToggle}
+          >
+            {/* The fill is a chevron of its own, so focus shows the button's colour as a ring around it inside the clip. */}
             <span
-              className={tickClass(column.kind, column.filled)}
-              data-filled={column.filled}
-              data-kind={column.kind}
-              key={column.field}
-              style={{ width: table.tickWidth }}
-            />
-          ))}
-        </div>
+              className={cn(
+                "absolute inset-0 flex items-center justify-center pr-2.5 text-sm font-semibold tabular-nums group-focus-visible:inset-[2px]",
+                opened ? "bg-mc-tint-blue-fill" : "bg-mc-tint-grey-fill"
+              )}
+              data-tab-fill
+              style={{ clipPath: TAB_SHAPE }}
+            >
+              {count}
+            </span>
+          </button>
+        </Tooltip>
       )}
-    </Card>
+      {/* Drawn over both parts, so the one stroke shows above the tab's fill; selected wins over hovered, hovered over opened. */}
+      <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" height={CARD_HEIGHT} width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}>
+        <path
+          className={cn(
+            "fill-none",
+            state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
+            state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
+            state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
+            state === "rest" && "stroke-mc-hairline [stroke-width:1]"
+          )}
+          d={outline(count > 0)}
+          data-outline
+        />
+      </svg>
+    </div>
   );
 }

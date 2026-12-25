@@ -71,7 +71,7 @@ export const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
 export type Estimate = { pooled: AnalysisPooledEstimate; heterogeneity?: AnalysisHeterogeneity };
 
 /** One of the server's cautions, with the name of what its finding is about where the result has a name for it. */
-export type NamedCaution = { about?: string; caution: AnalysisCaution_Kind };
+type NamedCaution = { about?: string; caution: AnalysisCaution_Kind };
 
 /** The analysis's findings, sorted by what the result draws from each. */
 export type Findings = {
@@ -229,7 +229,7 @@ export function narrativeAbout(text: string, estimates: readonly Estimate[]): Es
 export const estimatesWord = (n: number) => `${n} estimates`;
 
 /** The pooled estimate as its value line: "OR 1.80 (1.30–2.40)". */
-export const estimateLine = (pooled: AnalysisPooledEstimate, values: Values) =>
+const estimateLine = (pooled: AnalysisPooledEstimate, values: Values) =>
   `${MEASURES[pooled.measure].short} ${resolve(values, pooled.estimate)} (${resolve(values, pooled.ci95Lower)}–${resolve(values, pooled.ci95Upper)})`;
 
 /** How many estimates beyond the headline: "+1 more", nothing for none. */

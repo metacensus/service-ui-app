@@ -27,6 +27,7 @@ import LogIn from "@/app/(marketing)/log-in/page";
 import SignUp from "@/app/(marketing)/sign-up/page";
 import AddDevicePage from "@/app/(marketing)/device/page";
 import NotFoundPage from "@/app/(marketing)/not-found/page";
+import ErrorPage from "@/app/(marketing)/error/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
@@ -53,7 +54,7 @@ import {
   QuestionReview,
 } from "@/features/analysis";
 import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
-import { TopicDetailsPage, TopicsPage } from "@/features/topics";
+import { TopicDetailsPage, TopicsPage, topicsSearch } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
@@ -223,6 +224,7 @@ const contributorsRoute = createRoute({
 const topicsRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/topics",
+  validateSearch: topicsSearch,
   head: () => pageHead({ title: "Topics" }),
   component: TopicsPage,
 });
@@ -550,6 +552,7 @@ export const router = createRouter({
   routeTree,
   notFoundMode: "root",
   defaultNotFoundComponent: NotFoundPage,
+  defaultErrorComponent: ErrorPage,
 });
 
 declare module "@tanstack/react-router" {

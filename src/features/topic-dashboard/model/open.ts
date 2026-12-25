@@ -10,7 +10,7 @@ import { standingStatements } from "./tally";
 import { plural } from "@metacensus/library-ui";
 
 /** One thing a line counts. A `paperId` leads the entry with that paper's short cite; `label` is what is asked of it, or the record's own text. */
-export type OpenEntry = {
+type OpenEntry = {
   key: string;
   label: string;
   paperId?: string;

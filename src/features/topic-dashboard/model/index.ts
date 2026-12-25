@@ -47,9 +47,9 @@ export function voteMeters(votes: readonly VoteSigned[]) {
 }
 
 /** Items judged of the items a count covers. */
-export type Progress = { judged: number; total: number };
+type Progress = { judged: number; total: number };
 
-export type PaperProgress = { paperId: string; overall: Progress };
+type PaperProgress = { paperId: string; overall: Progress };
 
 /** How far the review of the topic's selected run has come. */
 export type ReviewProgress = {
