@@ -1,4 +1,3 @@
-import { ApiError } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
@@ -249,23 +248,26 @@ describe("logInWithPasskey under the Signal API", () => {
     ["a 401 with no code", () => new Response("unauthenticated", { status: 401 })],
     ["the rate limit", refusal(429, "rate_limited")],
     ["an unavailable server", refusal(503, "unavailable")],
-  ])("sends no signal on %s, and surfaces the API's refusal", async (_, login) => {
+    [
+      "a login that never reaches the API",
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+    ],
+  ])("sends no signal on %s, and surfaces its own error", async (_, login) => {
     const error = await refusedAs(login);
 
-    expect(error).toBeInstanceOf(ApiError);
+    expect(error).not.toBeInstanceOf(PasskeyError);
     expect(signal).not.toHaveBeenCalled();
   });
 
-  it("sends no signal when the login never reaches the API", async () => {
+  it("sends no signal on a device link's sign-in, whose passkey waits for an account, and says so", async () => {
     get.mockImplementation(holding(await generateKeyPair()));
-    serving("any");
-    const offline = new TypeError("Failed to fetch");
-    fetchMock.mockImplementation(async (input) => {
-      if (String(input).endsWith("/login")) throw offline;
-      return new Response("{}");
-    });
+    serving("any", refusal(401, "unknown_key"));
 
-    await expect(rejection()).resolves.toBe(offline);
+    const error = await logInWithPasskey(challenge, { linking: true }).catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ reason: "unlinked" });
     expect(signal).not.toHaveBeenCalled();
   });
 

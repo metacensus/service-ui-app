@@ -23,6 +23,7 @@ export const passkeyReasons = {
   unset: "This device holds no key to sign with.",
   notAccount: "That passkey isn't one your account holds.",
   unknownKey: "No account here holds that passkey. Choose another, or get started if you're new to MetaCensus.",
+  unlinked: "No account holds this device's passkey yet. Wait for the approval, then sign in.",
 } as const;
 
 export class PasskeyError extends Error {
@@ -61,25 +62,19 @@ export async function passkeyCeremony(
 
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
-/** A passkey just created, with the `user.id` it was created under: the user handle sign-up sends. */
-export interface CreatedPasskey extends Passkey {
-  userHandle: Uint8Array<ArrayBuffer>;
-}
-
 /** A new passkey, on this device, a phone or a security key, held unstored: storing it replaces the session's key, so that waits for an account to accept it. */
 export async function registerPasskey(
   user: { name: string; email: string },
   authenticatorAttachment?: AuthenticatorAttachment
-): Promise<CreatedPasskey> {
-  const userHandle = randomBytes();
+): Promise<Passkey> {
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
         rp: { name: "MetaCensus" },
-        // The handle is random, and sign-up sends it as the account's. Nothing
-        // verifies this response: signUp proves possession with an assertion.
+        // Nothing reads the handle or verifies this response: signUp proves
+        // possession with an assertion, so both are random and unstored.
         user: {
-          id: userHandle,
+          id: randomBytes(),
           name: user.email,
           displayName: user.name,
         },
@@ -109,7 +104,6 @@ export async function registerPasskey(
     credentialId: credential.rawId,
     publicKey: await encodePublicKey(publicKey),
     ...held(credential),
-    userHandle,
   };
 }
 

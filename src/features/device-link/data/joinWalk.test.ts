@@ -15,7 +15,7 @@ import {
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import type { CreatedPasskey } from "@/lib/passkey";
+import type { Passkey } from "@/lib/passkey";
 import { joinStep } from "../model/step";
 import { approveDevice, JOIN_SIGNATURES, openDeviceLink, proveDevice } from "./flow";
 
@@ -30,7 +30,7 @@ const buffer = (base64url: string) => new Uint8Array(Buffer.from(base64url, "bas
 const { Pending, Claimed, Proven, Approved } = DeviceLink_State;
 
 let keys: CryptoKeyPair;
-let passkey: CreatedPasskey;
+let passkey: Passkey;
 let stored: DeviceLink | undefined;
 let keyContent: unknown;
 let keySignature: unknown;
@@ -39,7 +39,7 @@ let prompts = 0;
 
 beforeAll(async () => {
   keys = await generateKeyPair();
-  passkey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: await encodePublicKey(keys.publicKey), userHandle: new Uint8Array([4]) };
+  passkey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: await encodePublicKey(keys.publicKey) };
 });
 
 beforeEach(async () => {

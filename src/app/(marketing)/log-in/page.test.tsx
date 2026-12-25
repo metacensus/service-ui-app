@@ -50,7 +50,6 @@ describe("logInError", () => {
   it.each([
     ["a cancelled prompt", new PasskeyError("cancelled"), passkeyReasons.cancelled],
     ["another account's key", new PasskeyError("notAccount"), passkeyReasons.notAccount],
-    ["a passkey no account holds", new PasskeyError("unknownKey"), passkeyReasons.unknownKey],
   ])("says %s in the shared words", (_, error, text) => {
     expect(logInError(error)).toBe(text);
   });

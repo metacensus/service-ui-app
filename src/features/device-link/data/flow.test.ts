@@ -3,7 +3,7 @@ import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { type CreatedPasskey, registerPasskey } from "@/lib/passkey";
+import { type Passkey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
@@ -19,7 +19,7 @@ vi.mock("@/lib/passkeyLogin", async (importOriginal) => ({
   logInWithPasskey: vi.fn(),
 }));
 
-const created: CreatedPasskey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", userHandle: new Uint8Array([4]) };
+const created: Passkey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key" };
 const assertion = { authenticatorData: "a", clientDataJson: "c", signature: "s" };
 const sign = vi.fn();
 
@@ -126,10 +126,10 @@ describe("approveDevice", () => {
 });
 
 describe("signInWithNewKey", () => {
-  it("logs in over a fresh challenge and leaves the session able to sign", async () => {
+  it("logs in over a fresh challenge as a device link, which never asks the browser to forget its passkey, and leaves the session able to sign", async () => {
     await signInWithNewKey(new Uint8Array([1, 2, 3]));
 
-    expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+    expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), { linking: true });
     expect(queryClient.getQueryData(["can-sign"])).toBe(true);
   });
 });

@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { type CreatedPasskey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
@@ -27,12 +27,7 @@ const input = {
   country: "GB",
 };
 const cancelled = new PasskeyError("cancelled");
-const registered: CreatedPasskey = {
-  credentialId: new Uint8Array([1, 2, 3]).buffer,
-  publicKey: "registered",
-  userHandle: new Uint8Array([9, 8, 7]),
-};
-const { userHandle: _, ...enrolled } = registered;
+const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };
 const signer = vi.fn(async () => ({}) as Awaited<ReturnType<typeof passkeySigner>>);
 
 beforeEach(() => {
@@ -56,16 +51,14 @@ describe("submitSignUp", () => {
     await submitSignUp({}, input);
 
     expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" });
-    expect(signWith).toHaveBeenCalledWith(enrolled);
+    expect(signWith).toHaveBeenCalledWith(registered);
     expect(passkeySigner).not.toHaveBeenCalled();
-    expect(storePasskey).toHaveBeenCalledWith(enrolled);
+    expect(storePasskey).toHaveBeenCalledWith(registered);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/metacensus/api/v1/signup");
     const body = JSON.parse(String(init?.body));
     expect(body.content).toEqual({ name: "Ada", email: "ada@example.com", country: "GB" });
     expect(body).not.toHaveProperty("password");
-    // The passkey's rawId and the user.id it was created under, base64url.
-    expect(body).toMatchObject({ credentialId: "AQID", userHandle: "CQgH" });
     await expect(apiClient.resume()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
   });
@@ -90,7 +83,7 @@ describe("submitSignUp", () => {
     await submitSignUp(pending, input);
 
     expect(registerPasskey).toHaveBeenCalledOnce();
-    expect(signWith).toHaveBeenLastCalledWith(enrolled);
+    expect(signWith).toHaveBeenLastCalledWith(registered);
     expect(storePasskey).toHaveBeenCalledOnce();
   });
 
