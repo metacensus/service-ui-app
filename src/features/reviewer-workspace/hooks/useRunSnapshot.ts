@@ -32,7 +32,6 @@ export function useRunSnapshot(topicId: string) {
     enabled,
   });
 
-  // A failed vocabulary read settles at once: the page shows the terms as unread rather than waiting on retries.
   const { terms, isPending: termsPending } = useRunTerms(topicId, run);
 
   return {

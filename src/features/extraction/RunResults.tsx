@@ -23,8 +23,7 @@ import {
   itemSubject,
   runEvidence,
   runResultsUnavailable,
-  cellTextIn,
-  termsOf,
+  cellText,
   type RunResultsData,
 } from "./runModel";
 import { usePaperPdf, useRunResults, useRunTerms } from "./runQueries";
@@ -38,7 +37,6 @@ type RunResultsProps = {
 type RunResultsViewProps = Pick<RunResultsProps, "paperId" | "paperTitle"> & { paperName: string };
 
 function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; terms: RunTerms }) {
-  const text = cellTextIn(terms);
   return (
     <div className={row.parentKey ? "ml-6" : undefined}>
       <Card
@@ -51,7 +49,7 @@ function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; ter
             label: runFieldName(row.entity, cell.field),
             value: (
               <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
-                {text(cell)}
+                {cellText(cell, terms)}
               </SourceRef>
             ),
           }))}
@@ -99,8 +97,8 @@ export function RunResultsView({
   paperName,
   pdf,
   withheld,
-  terms = termsOf(data.run),
-}: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[]; terms?: RunTerms } & RunResultsViewProps) {
+  terms,
+}: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[]; terms: RunTerms } & RunResultsViewProps) {
   if (withheld)
     return (
       <section aria-labelledby="run-rows" className="flex flex-col gap-3">

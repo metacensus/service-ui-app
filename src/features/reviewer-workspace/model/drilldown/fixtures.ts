@@ -1,7 +1,7 @@
 // A synthetic run whose schema is not a topic's: batches of samples, both holding `n`, and colour batches whose colour a vocabulary lists.
 
-import { Value_Kind, type Run, type Value } from "@metacensus/library-api";
-import { runTerms } from "@metacensus/library-ui";
+import { Value_Kind, type Run, type Value, type Vocabulary } from "@metacensus/library-api";
+import { termsOf, UNREAD } from "@/features/extraction";
 import type { Row, RowLevel } from "@/features/reviewer-workspace/types";
 
 const value = (kind: Value_Kind, fields: Partial<Value>): Value => ({ kind, text: "", number: "", flag: false, missing: "", ...fields });
@@ -46,11 +46,10 @@ export const sampleRow = (rowIndex: number, code: string, n: number): Row => ({
 export const samples = [sampleRow(0, "S-1", 12), sampleRow(1, "S-2", 9)];
 
 /** The terms of a run whose vocabularies are not read. */
-export const unreadTerms = runTerms({});
+export const unreadTerms = UNREAD;
 
 /** A vocabulary whose entry `crimson` was retired for `scarlet`. */
-export const colourTerms = runTerms({
-  vocabularies: [
+export const colourTerms = termsOf(undefined, [
     {
       name: "colour",
       entries: [
@@ -59,8 +58,7 @@ export const colourTerms = runTerms({
       ],
       retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }],
     },
-  ],
-});
+] as unknown as Vocabulary[]);
 
 export const colourLevel: RowLevel = { entity: "colour_batch", key: "c1", keyFields: ["colour"], fields: ["colour", "note"] };
 

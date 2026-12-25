@@ -148,6 +148,13 @@ export const withCategoryCounts = (
   }),
 });
 
+/** A quantity's stored text: as printed, else its bounds, else its value. */
+function quantityStored({ asPrinted, value, lower, upper }: NonNullable<Value["quantity"]>): string | null {
+  const bound = (b: { asPrinted: string; value: string } | undefined) => b?.asPrinted || b?.value || "";
+  const range = [bound(lower), bound(upper)].filter(Boolean).join("–");
+  return asPrinted || range || value || null;
+}
+
 /** What a cell stores, for matching and filtering, never for showing: a term's id, else what was printed. */
 function storedOf(v: Value): unknown {
   switch (v.kind) {
@@ -162,7 +169,7 @@ function storedOf(v: Value): unknown {
     case Value_Kind.Term:
       return v.term?.id || v.term?.printed || null;
     case Value_Kind.Quantity:
-      return v.quantity?.asPrinted || v.quantity?.value || null;
+      return v.quantity ? quantityStored(v.quantity) : null;
     default:
       return null;
   }

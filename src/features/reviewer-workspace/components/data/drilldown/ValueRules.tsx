@@ -28,6 +28,8 @@ interface Props {
   shown: Passage[];
   /** The present value of a column a rule used, formatted as the page formats values; unset where the row does not hold the column. */
   column: (field: string) => string | undefined;
+  /** The entity of the finding's own row, whose fields the rules name. */
+  entity: string;
   /** One passage a rule used: `where` is "new" for the first time it shows on the page, else the words of a short line naming where it shows. */
   passage: (passage: Passage, where: Where, rule: ValueRule) => ReactNode;
 }
@@ -110,6 +112,7 @@ function Steps({
   wheres,
   passage,
   column,
+  entity,
 }: {
   /** Names the list: "Rules in the order applied", with the findings when they differ. */
   label: string;
@@ -118,6 +121,7 @@ function Steps({
   wheres: (Where | null)[][];
   passage: Props["passage"];
   column: Props["column"];
+  entity: string;
 }) {
   return (
     <ol aria-label={label} className="space-y-3">
@@ -140,7 +144,7 @@ function Steps({
                 {rule.fields
                   .map((field) => {
                     const value = column(field);
-                    const name = runFieldName("", field);
+                    const name = runFieldName(entity, field);
                     return value === undefined ? name : `${name} ${value}`;
                   })
                   .join(" · ")}
@@ -185,6 +189,7 @@ export function RulesList({
   shown,
   passage,
   column,
+  entity,
 }: Props) {
   const split =
     groups.length > 1 ||
@@ -212,6 +217,7 @@ export function RulesList({
             wheres={wheres[g]!}
             passage={passage}
             column={column}
+            entity={entity}
           />
         </div>
       ))}

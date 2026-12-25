@@ -1,8 +1,7 @@
 // Findings of one paper as a library-ui Tree: a node per ancestor row of the run's schema, a line per finding.
 
 import { Fragment, type ReactNode } from "react";
-import { Chip, SearchInput, Tree, type TreeNodeState } from "@metacensus/library-ui";
-import { runEntityName, type RunTerms } from "@metacensus/library-ui";
+import { Chip, SearchInput, Tree, runEntityName, type RunTerms, type TreeNodeState } from "@metacensus/library-ui";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import { selectionKey, type Selection } from "./selection";
 import {

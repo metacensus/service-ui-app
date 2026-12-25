@@ -17,7 +17,7 @@ export {
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
-export { cellSubject, cellText, pickerRuns, runEntities, runEvidence, runLabel, selectRun } from "./runModel";
+export { cellSubject, cellText, pickerRuns, runEntities, runEvidence, runLabel, selectRun, termsOf, UNREAD } from "./runModel";
 export {
   judgedState,
   judgmentsQuery,

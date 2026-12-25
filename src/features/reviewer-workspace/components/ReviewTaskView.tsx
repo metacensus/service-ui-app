@@ -12,7 +12,7 @@ import {
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
-import { useRunParam, type JudgmentDecision } from "@/features/extraction";
+import { useRunParam, useRunTerms, useSelectedRun, type JudgmentDecision } from "@/features/extraction";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
@@ -101,6 +101,7 @@ const ReviewTaskView = ({
   const runParam = useRunParam();
   const paperId = doc.paper_id;
   const { name } = useTopicPapers(topicId);
+  const { terms } = useRunTerms(topicId, useSelectedRun(topicId).data);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;
@@ -131,7 +132,7 @@ const ReviewTaskView = ({
   // Any member's latest judgment is the task's state; the member's own is their decision.
   const taskState = reviewState(judgments, itemKey);
   const ownState = userId ? reviewState(judgments, itemKey, userId) : "open";
-  const history = useMemo(() => taskHistory(judgments, itemKey), [judgments, itemKey]);
+  const history = useMemo(() => taskHistory(judgments, itemKey, terms), [judgments, itemKey, terms]);
   // A "value" item covers one cell, whose kind its correction keeps.
   const cell = detail.kind === "value" ? (detail.questions[0]?.values[0]?.cell ?? null) : null;
 

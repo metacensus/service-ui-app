@@ -19,6 +19,7 @@ const read = (stated: boolean | undefined, missing: boolean, noun: string, rules
       shown={[]}
       passage={() => null}
       column={() => undefined}
+      entity=""
     />,
   ).replace(/<[^>]+>/g, "|");
 
@@ -81,6 +82,7 @@ describe("a rule's columns", () => {
         shown={[]}
         passage={() => null}
         column={column}
+        entity=""
       />,
     );
 

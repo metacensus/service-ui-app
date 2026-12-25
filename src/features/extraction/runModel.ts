@@ -88,17 +88,14 @@ export const runResultsUnavailable = (error: unknown) =>
   error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
 
 /** The terms of a run whose vocabularies are not read, so every entry shows as unread. */
-const UNREAD = runTerms({});
+export const UNREAD = runTerms({});
 
 /** A run's terms: its vocabularies' entries and the engine's fixed words, read for `engineVersion`. */
 export const termsOf = (run: Run | undefined, vocabularies?: readonly Vocabulary[]): RunTerms =>
   runTerms({ vocabularies, engineVersion: run?.engine?.version });
 
 /** A cell's values as words, in the run's terms. */
-export const cellTextIn = (terms: RunTerms) => (c: ResultCell) => c.values.map((v) => terms.value(v)).join(", ");
-
-/** A cell's values as words where the run's vocabularies are not read. */
-export const cellText = cellTextIn(UNREAD);
+export const cellText = (c: ResultCell, terms: RunTerms) => c.values.map((v) => terms.value(v)).join(", ");
 /** The subject a cell's SourceRef names, and the cell a review item covers. */
 export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
@@ -111,7 +108,7 @@ type EvidenceOf = {
   result: Result | null | undefined;
   items?: readonly ReviewItem[];
   pdf?: PdfSource;
-  terms?: RunTerms;
+  terms: RunTerms;
 };
 
 /** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. The source is keyed by the PDF's digest, or the paper's id without one. */
@@ -144,7 +141,7 @@ export function runEvidence({ paperId, title, name, result, items = [], pdf, ter
   };
   for (const row of result?.rows ?? [])
     for (const cell of row.cells)
-      add(cellSubject(row.key, cell.field), cellTextIn(terms ?? UNREAD)(cell), cell.field, cellEvidenceKeys(cell));
+      add(cellSubject(row.key, cell.field), cellText(cell, terms), cell.field, cellEvidenceKeys(cell));
   for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
   return evidence;
 }

@@ -202,6 +202,7 @@ export default function CleanEvidence({
           missing={missingReason !== ""}
           noun={noun}
           shown={listed}
+          entity={anchor ? leafLevel(anchor).entity : ""}
           column={(name) =>
             anchor && isPopulated(anchor, name) ? displayText(terms, anchor, name) : undefined
           }

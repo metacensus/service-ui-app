@@ -1,5 +1,5 @@
 import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
-import { Excerpt, runEntityName } from "@metacensus/library-ui";
+import { Excerpt, runEntityName, runTerms } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -32,11 +32,10 @@ import {
   pickerRuns,
   resultsIndex,
   resultsPapers,
-  runEvidence,
+  runEvidence as evidenceIn,
   runResultsData,
   selectRun,
   cellText,
-  cellTextIn,
   termsOf,
   type RunResultsData,
 } from "./runModel";
@@ -47,6 +46,9 @@ const result = resultJson as Result;
 const summaries = resultListJson.items as ResultSummary[];
 const paperId = result.paperId;
 const sets = [reviewSetJson, runWideJson] as ReviewSet[];
+
+const unread = runTerms({});
+const runEvidence = (args: Omit<Parameters<typeof evidenceIn>[0], "terms">) => evidenceIn({ ...args, terms: unread });
 
 const ready = (id = paperId) => runResultsData(run, id === paperId ? result : null, sets, id);
 
@@ -171,20 +173,20 @@ describe("cellText", () => {
 
   it("says the quantity as printed, and a missing value's reason in words", () => {
     const quantity = result.rows[0].cells.find((c) => c.values[0].quantity)!;
-    expect(cellText(quantity as never)).toContain(quantity.values[0].quantity!.asPrinted);
-    expect(cellText(cell([word({ kind: "Missing", missing: "not_reported" })]))).toBe("Not reported");
+    expect(cellText(quantity as never, unread)).toContain(quantity.values[0].quantity!.asPrinted);
+    expect(cellText(cell([word({ kind: "Missing", missing: "not_reported" })]), unread)).toBe("Not reported");
   });
 
   it("reads a retired entry as the one that replaced it", () => {
     const terms = termsOf(run, colours as never);
     const crimson = cell([word({ kind: "Term", term: { vocabulary: "colour", id: "crimson", printed: "" } })]);
-    expect(cellTextIn(terms)(crimson)).toBe("Scarlet");
+    expect(cellText(crimson, terms)).toBe("Scarlet");
   });
 });
 
 describe("RunResultsView", () => {
   it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />);
+    const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" terms={unread} />);
     expect(markup).toContain(runEntityName(result.rows[0].entity));
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
@@ -214,7 +216,7 @@ describe("RunResultsView", () => {
   });
 
   it("says the paper has no rows when the run has no result for it", () => {
-    const markup = renderToStaticMarkup(<RunResultsView data={ready("other")} paperId="other" paperTitle="B" paperName="2021 Other" />);
+    const markup = renderToStaticMarkup(<RunResultsView data={ready("other")} paperId="other" paperTitle="B" paperName="2021 Other" terms={unread} />);
     expect(markup).toContain("No rows for this paper");
   });
 });
