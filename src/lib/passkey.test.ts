@@ -86,7 +86,7 @@ describe("registerPasskey", () => {
     await registered;
   });
 
-  it("returns only the credential id and the public key that keyId hashes, and stores nothing", async () => {
+  it("returns the credential id, the public key that keyId hashes and the user handle, and stores nothing", async () => {
     const { publicKey, encoded, spki } = await generatedKey();
     create.mockResolvedValue(credential(spki));
 
