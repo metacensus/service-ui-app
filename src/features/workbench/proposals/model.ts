@@ -74,6 +74,8 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper }: 
       return selection ? VALUES[selection.includeDerived ? "derived" : "reported"] : undefined;
     case Part.Counts:
       return selection?.counts && countsText(selection.counts);
+    case Part.Tally:
+      return selection?.tally || undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
       return filter && `${filter.field} is ${filterText(data, filter)}`;
