@@ -186,8 +186,8 @@ test("a proposal's steps are one Model line, ticked and dropped together", async
   await group.getByRole("checkbox", { name: /Model/ }).uncheck();
   await expect(group.getByRole("button", { name: /^Use|Apply/ })).toBeDisabled();
   await group.getByRole("checkbox", { name: /Model/ }).check();
-  await group.getByRole("button", { name: /^Apply and run|^Use 1/ }).click();
-  await expect(block).toContainText("1 change");
+  await group.getByRole("button", { name: /^Use 1/ }).click();
+  await expect(block).toContainText("Used 1 of 1");
 });
 
 test("a previewed step takes the agent fill with one pulse of its ring, and the rest dims over 120ms", async ({ page }) => {
