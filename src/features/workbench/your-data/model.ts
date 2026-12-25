@@ -789,7 +789,10 @@ export const panelSelection = (
 /** The selection with the slot's own filter set aside, and under counts a clause's pair too, which is an alternative to it. */
 export const restOf = (selection: AnalysisSelection | undefined, slot: Slot): AnalysisSelection | undefined => {
   if (!selection) return selection;
-  if (slot.kind === "clause") return { ...selection, [slot.clause]: undefined, ...(selection.counts && { [slot.clause === "exposure" ? "comparator" : "exposure"]: undefined }) };
+  if (slot.kind === "clause") {
+    const pair = slot.clause === "exposure" ? "comparator" : slot.clause === "comparator" ? "exposure" : undefined;
+    return { ...selection, [slot.clause]: undefined, ...(selection.counts && pair && { [pair]: undefined }) };
+  }
   return slot.kind === "filter" ? { ...selection, filters: selection.filters.filter((filter) => filter.field !== slot.field) } : selection;
 };
 
