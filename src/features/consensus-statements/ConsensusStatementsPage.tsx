@@ -22,13 +22,15 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const users = useUsers();
   const topic = useTopic(topicId);
   const { userId } = useGetUserId();
-  const { members } = useTopicMembers(topicId);
+  const { members, isPending: membersPending, isError: membersError, refetch: refetchMembers } = useTopicMembers(topicId);
   const member = !!members && !!userId && isMember(members, userId);
   const [proposing, setProposing] = useState(false);
   const [cast, setCast] = useState(false);
   const [voted, setVoted] = useState(false);
   const dashboard = useRouterLink()(`/topics/${topicId}/topic-dashboard`);
 
+  // The list draws once who may vote, and what they voted, are known, so it sorts into its sections once.
+  const settling = props.isPending || membersPending || (member && votes.isPending);
   const statements = props.data ? statementsOf(props.data) : [];
   const sections = member ? sectionsOf(statements, votes.data, userId) : undefined;
   const waiting = sections?.waiting ?? [];
@@ -44,9 +46,9 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
     return () => window.clearTimeout(timer);
   }, [cast, firstWaiting]);
 
-  // A link ending `#statement-<id>` finds its card once the list has been read.
+  // A link ending `#statement-<id>` finds its card once the list is in its final layout.
   const scrolled = useRef(false);
-  const listed = statements.length > 0;
+  const listed = !settling && statements.length > 0;
   useEffect(() => {
     if (scrolled.current || !listed) return;
     const id = decodeURIComponent(window.location.hash.slice(1));
@@ -54,10 +56,10 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
     if (!card) return;
     scrolled.current = true;
     card.scrollIntoView();
-  }, [listed, sections]);
+  }, [listed]);
 
   const card = (statement: Prop) => (
-    <li key={statement.id} id={statementAnchor(statement.id)} tabIndex={-1} className="scroll-mt-4 outline-none">
+    <li key={statement.id} id={statementAnchor(statement.id)} tabIndex={-1} className="scroll-mt-4 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
       <StatementCard
         topicId={topicId}
         statement={statement}
@@ -88,7 +90,13 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         </div>
       )}
 
-      {props.isPending ? (
+      {membersError && (
+        <ErrorState onRetry={() => void refetchMembers()}>
+          Could not read this topic&apos;s members, so Vote is hidden.
+        </ErrorState>
+      )}
+
+      {settling ? (
         <LoadingState label="Loading statements" />
       ) : props.isError ? (
         <ErrorState onRetry={() => props.refetch()}>

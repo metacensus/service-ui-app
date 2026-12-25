@@ -1,7 +1,6 @@
 import {
   apiPrefix as api,
   Prop_Type,
-  Vote_Position,
   type PropList,
   type VoteList,
 } from "@metacensus/library-api";
@@ -327,6 +326,8 @@ test.describe("signed out until it signs up", () => {
     // Newest first: s2, then s1.
     const waiting = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Vote", exact: true }) });
     await expect(waiting.first()).toContainText("sprint time");
+    // The #statement-s1 link lands on its card in the sorted list.
+    await expect(page.locator("#statement-s1")).toBeInViewport();
 
     const dialog = page.getByRole("dialog");
     await waiting.first().getByRole("button", { name: "Vote", exact: true }).click();
