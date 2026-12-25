@@ -10,7 +10,7 @@ import {
 import { changesOf } from "../spec/changes";
 import { applyPatch, draftFor, type SpecContent, type SpecPatch } from "../spec/model";
 import type { RunData } from "../your-data/model";
-import { buttonText, changesModel, lineOf, linesOf, picked, runsOnApply, statusOf, undoable, whole, type Line } from "./model";
+import { buttonText, changesModel, lineOf, linesOf, picked, rowsOf, runsOnApply, statusOf, undoable, whole, type Line } from "./model";
 
 const keeps = (field: string, values: string[]): AnalysisFilter => ({ field, operator: AnalysisFilter_Operator.In, values, acts: [] });
 const step = (id: string, method: string): AnalysisStep => ({ step: id, call: "pool", params: [{ name: "method", value: method }], why: "" });
@@ -123,6 +123,27 @@ describe("the ticked changes", () => {
     expect(applyPatch(base, picked(base, patch, []))).toEqual(base);
   });
 });
+
+describe("a proposal's model", () => {
+  const model = { plan: [step("s1", "random_effects"), step("s2", "fixed"), { ...step("s3", "fixed"), params: [{ name: "input", value: "s2" }] }] };
+  const lines = linesOf(base, model).map((change) => ({ change, ...lineOf(change, base, applyPatch(base, model), { data: undefined, paper: String }) }));
+
+  it("is one Model line in place of a line per step", () => {
+    expect(lines).toHaveLength(3);
+    const rows = rowsOf([lineOf0(Part.Measure), ...lines]);
+    expect(rows.map((row) => row.line.where)).toEqual(["Measure", "Model"]);
+    expect(rows[1]?.changes).toEqual(lines.map((line) => line.change));
+  });
+
+  it("is written whole when any of its changes is ticked, and not at all when none is", () => {
+    const whole = applyPatch(base, picked(base, model, rowsOf(lines)[0]!.changes));
+    expect(whole.plan).toEqual(applyPatch(base, model).plan);
+    expect(applyPatch(base, picked(base, model, [lines[0]!.change])).plan).toEqual(applyPatch(base, model).plan);
+    expect(applyPatch(base, picked(base, model, [])).plan).toEqual(base.plan);
+  });
+});
+
+const lineOf0 = (part: Part): Line => ({ change: { part, key: "", kind: Kind.Changed }, where: "Measure", what: "x" });
 
 describe("writing a revision back whole", () => {
   it("clears a clause the content leaves unset", () => {
