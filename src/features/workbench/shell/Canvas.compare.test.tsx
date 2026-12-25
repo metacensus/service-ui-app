@@ -1,3 +1,4 @@
+import { ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -21,7 +22,9 @@ const render = (shelf: ShelfState) => {
   const spec = { view: { content: draftFor("run-1", "s001") }, latest: undefined, isPending: false, error: null } as unknown as SpecHandle;
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <Canvas topicId="t1" spec={spec} chat={{ fill: vi.fn(), explain: vi.fn() }} shelf={shelf} />
+      <ToastProvider>
+        <Canvas topicId="t1" spec={spec} chat={{ fill: vi.fn(), explain: vi.fn() }} shelf={shelf} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
   return mounted;
