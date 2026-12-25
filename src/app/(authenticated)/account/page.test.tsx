@@ -6,14 +6,14 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signer, type Signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
-import { keysQuery } from "@/lib/keys";
+import { keysQuery, revocationsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
 import { ENROL_SIGNATURES } from "./AddKey";
-import { custodyOf, custodyQuery, KeyList, readCustodies, sentToAdd } from "./Keys";
+import { custodyOf, endings, KeyList, readSignedKeys, sentToAdd, signedKeysQuery } from "./Keys";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
 const listed = [
@@ -61,6 +61,25 @@ describe(routes.app.account, () => {
     expect(html).toContain("Use your phone");
     expect(badgesOn(html, "Add a key on another device")).toBe(ENROL_SIGNATURES);
     expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
+  });
+
+  it("with three live keys offers Revoke on each, naming the key it revokes", async () => {
+    const three = [...listed, { id: "key:2", publicKey: "pk-2", credentialId: "BAUG", userId: "u1", recorded: "2026-03-04T00:00:00Z" }];
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1", "key:2": "kid-2" } }, custody: { listed: {} } });
+    queryClient.setQueryData(revocationsQuery.queryKey, []);
+    const html = await render(three);
+
+    expect(html.match(/>Revoke</g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Revoke the sign-up passkey made 2 Jan 2026"');
+    expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026"');
+  });
+
+  it("with two live keys offers no Revoke", async () => {
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
+    queryClient.setQueryData(revocationsQuery.queryKey, []);
+    const html = await render(listed);
+
+    expect(html).not.toContain(">Revoke<");
   });
 
   it("with two keys lists them, dated, under a count, and adds another beneath", async () => {
@@ -133,7 +152,7 @@ const signature = async (keyId: string, flags: number, time = "2026-12-01T09:00:
 describe("a key's row", () => {
   it("leads with its kind, then custody, then the date", () => {
     const html = renderToString(
-      <KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} custody={{ signUp: "Synced", listed: { "key:1": "One device only" } }} />
+      <KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} signed={{ ids: { listed: {} }, custody: { signUp: "Synced", listed: { "key:1": "One device only" } } }} />
     );
     expect(html.indexOf("Sign-up passkey")).toBeLessThan(html.indexOf("Synced"));
     expect(html.indexOf("Synced")).toBeLessThan(html.indexOf("Made 2 Jan 2026"));
@@ -167,28 +186,28 @@ describe("custody when the signatures cannot be read", () => {
   it("rejects the query, which the list never waits on", async () => {
     vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([]);
     vi.spyOn(apiClient, "getSelfSigned").mockRejectedValue(new Error("down"));
-    await expect(readCustodies()).rejects.toThrow("down");
+    await expect(readSignedKeys()).rejects.toThrow("down");
 
     vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({} as never);
     vi.spyOn(apiClient, "listKeysSigned").mockRejectedValue(new Error("down"));
-    await expect(readCustodies()).rejects.toThrow("down");
+    await expect(readSignedKeys()).rejects.toThrow("down");
   });
 
   it("leaves the rows and the count as they are", () => {
-    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} custody={undefined} />);
+    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={null} signed={undefined} />);
     expect(html).toContain("2 keys");
     expect(html).toContain("Sign-up passkey");
     expect(html).toContain("Added passkey");
   });
 });
 
-describe("custodyQuery", () => {
+describe("signedKeysQuery", () => {
   it("sits under keysQuery's key, so its invalidations reach it", () => {
-    expect(custodyQuery.queryKey.slice(0, keysQuery.queryKey.length)).toEqual(keysQuery.queryKey);
+    expect(signedKeysQuery.queryKey.slice(0, keysQuery.queryKey.length)).toEqual(keysQuery.queryKey);
   });
 });
 
-describe("readCustodies", () => {
+describe("readSignedKeys", () => {
   let signers: Awaited<ReturnType<typeof signer>>[];
 
   beforeAll(async () => {
@@ -203,7 +222,7 @@ describe("readCustodies", () => {
       { id: "key:2", content: { publicKey: second.publicKey }, userSignature: await signature(first.keyId, UP_UV) },
     ] as never);
 
-    expect(await readCustodies()).toEqual({ signUp: "Synced", listed: { "key:1": "One device only" } });
+    expect((await readSignedKeys()).custody).toEqual({ signUp: "Synced", listed: { "key:1": "One device only" } });
   });
 
   it("takes a key's custody from the newest signature it made, whatever the list order", async () => {
@@ -216,7 +235,7 @@ describe("readCustodies", () => {
     ] as never);
 
     // The sign-up key's newest signature is the later, unsynced one; the first key's is its newest, unsynced too.
-    expect(await readCustodies()).toEqual({ signUp: "Not yet synced", listed: { "key:1": "Not yet synced" } });
+    expect((await readSignedKeys()).custody).toEqual({ signUp: "Not yet synced", listed: { "key:1": "Not yet synced" } });
   });
 
   it("loses only the row of a key that will not decode", async () => {
@@ -228,6 +247,68 @@ describe("readCustodies", () => {
       { id: "key:2", content: { publicKey: second.publicKey }, userSignature: await signature(first.keyId, UP_UV | FLAG_BE) },
     ] as never);
 
-    expect(await readCustodies()).toEqual({ signUp: "One device only", listed: { "key:1": "Not yet synced" } });
+    expect((await readSignedKeys()).custody).toEqual({ signUp: "One device only", listed: { "key:1": "Not yet synced" } });
+  });
+
+  it("names each key by the id its signatures carry, and none for a record that will not decode", async () => {
+    const [signUp, first] = signers;
+    vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV) } as never);
+    vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
+      { id: "key:bad", content: { publicKey: "not a key" }, userSignature: await signature(signUp.keyId, UP_UV) },
+      { id: "key:1", content: { publicKey: first.publicKey }, userSignature: await signature(signUp.keyId, UP_UV) },
+    ] as never);
+
+    expect((await readSignedKeys()).ids).toEqual({ signUp: signUp.keyId, listed: { "key:1": first.keyId } });
+  });
+});
+
+const revocation = (keyIds: string[], recorded = "2026-12-20T00:00:00Z") => ({ id: `key-revocation:${keyIds[0]}`, recorded, keyIds, userId: "u1" });
+
+describe("endings", () => {
+  it("offers Revoke on each live key while three or more are live, and on none with two", () => {
+    expect(endings(["a", "b", "c"], [])).toEqual(Array(3).fill({ revoked: false, revocable: true }));
+    expect(endings(["a", "b"], [])).toEqual(Array(2).fill({ revoked: false, revocable: false }));
+    expect(endings(["a", "b", "c", "d"], [revocation(["d"])]).map((row) => row.revoked || row.revocable)).toEqual([true, true, true, true]);
+    expect(endings(["a", "b", "c"], [revocation(["c"])])).toEqual([
+      { revoked: false, revocable: false },
+      { revoked: false, revocable: false },
+      { revoked: true, on: "2026-12-20T00:00:00Z" },
+    ]);
+  });
+
+  it("marks a revoked key with its revocation's date, whichever revocation named it", () => {
+    expect(endings(["a", "b", "c"], [revocation(["x"], "2026-12-01T00:00:00Z"), revocation(["b", "c"])]).slice(1)).toEqual([
+      { revoked: true, on: "2026-12-20T00:00:00Z" },
+      { revoked: true, on: "2026-12-20T00:00:00Z" },
+    ]);
+  });
+
+  it("offers none while the revocations are unread, nor on a key whose id is unread, which counts live", () => {
+    expect(endings(["a", "b", "c"], undefined).some((row) => !row.revoked && row.revocable)).toBe(false);
+    expect(endings([undefined, "b", "c"], [])).toEqual([
+      { revoked: false, revocable: false },
+      { revoked: false, revocable: true },
+      { revoked: false, revocable: true },
+    ]);
+  });
+});
+
+describe("a revoked key's row", () => {
+  it("stays listed, marked Revoked with its date, and the count says how many are", () => {
+    const html = renderToString(
+      <KeyList
+        signedUp={self.recorded}
+        listed={listed as never}
+        failed={false}
+        device={null}
+        signed={{ ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } }}
+        revocations={[revocation(["kid-1"])] as never}
+      />
+    );
+    expect(html).toContain("2 keys, 1 revoked");
+    expect(html.match(/Revoked</g)).toHaveLength(1);
+    expect(html.indexOf("Revoked<")).toBeGreaterThan(html.indexOf("Added passkey"));
+    expect(html).toContain("Made 3 Feb 2026 · Revoked 20 Dec 2026");
+    expect(html).not.toContain(">Revoke<");
   });
 });

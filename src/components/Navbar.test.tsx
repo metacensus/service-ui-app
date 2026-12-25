@@ -1,3 +1,4 @@
+import { ApiError } from "@metacensus/library-api";
 import type { ReactElement } from "react";
 import {
   afterEach,
@@ -105,6 +106,15 @@ describe("logOut", () => {
     expect(toastCalls()[1]).toMatchObject({ title: "Failed to log out." });
     expect(action(1).props.altText).toBe("Try again");
     expectSignedIn();
+  });
+
+  it("clears and goes to log-in without a toast when the server had already ended the session", async () => {
+    logout.mockRejectedValueOnce(new ApiError("POST", "/api/v1/logout", 401, "unauthenticated"));
+    await logOut(toLogIn);
+    expect(clear).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith("recentlyViewedTopics");
+    expect(toLogIn).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it("clears and goes to log-in without a toast when accepted first time", async () => {

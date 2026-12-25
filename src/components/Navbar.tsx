@@ -1,3 +1,4 @@
+import { ApiError } from "@metacensus/library-api";
 import { Header, KeyIcon, Menu, Nav } from "@metacensus/library-ui";
 import { FC } from "react";
 import { ToastAction } from "@/components/ui/toast";
@@ -19,23 +20,28 @@ export const APP_LINKS = [
   { href: "/contributors", label: "Contributors" },
 ];
 
-// Clearing local state after an accepted logout is best effort; a refused logout offers a retry.
+/**
+ * Clearing local state after an accepted logout is best effort; a refused logout offers a retry. A 401 is a session
+ * the server already ended, as a key revocation ends every session of its account, so it logs out as accepted.
+ */
 export const logOut = async (toLogIn: () => void): Promise<void> => {
   try {
     await apiClient.logout();
   } catch (error) {
-    console.error(error);
-    toast({
-      variant: "destructive",
-      title: "Failed to log out.",
-      description: "You are still signed in. Try again in a moment.",
-      action: (
-        <ToastAction altText="Try again" onClick={() => void logOut(toLogIn)}>
-          Try again
-        </ToastAction>
-      ),
-    });
-    return;
+    if (!(error instanceof ApiError && error.status === 401)) {
+      console.error(error);
+      toast({
+        variant: "destructive",
+        title: "Failed to log out.",
+        description: "You are still signed in. Try again in a moment.",
+        action: (
+          <ToastAction altText="Try again" onClick={() => void logOut(toLogIn)}>
+            Try again
+          </ToastAction>
+        ),
+      });
+      return;
+    }
   }
   try {
     queryClient.clear();
