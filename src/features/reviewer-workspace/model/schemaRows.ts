@@ -9,11 +9,15 @@ export type Level = 0 | 1 | 2;
 /** The most characters a head's width grows to; a longer head clips. */
 export const HEAD_CHARS = 24;
 
-/** Each column's head: its field without the table's leading name, or its whole field name where that would read as another column's. */
-export function headsOf(table: string, columns: readonly Column[]): string[] {
-  const stripped = columns.map((column) => fieldDisplayName(table, column.field));
+/**
+ * Each column's head: its field without its own table's leading name, or its
+ * whole field name where that would read as another column's of the same
+ * table. Columns of different tables may share a head.
+ */
+export function headsOf(columns: readonly Column[]): string[] {
+  const stripped = columns.map((column) => fieldDisplayName(column.table, column.field));
   return columns.map((column, i) => {
-    const taken = columns.some((other, j) => j !== i && (stripped[j] === stripped[i] || other.field === stripped[i]));
+    const taken = columns.some((other, j) => j !== i && other.table === column.table && (stripped[j] === stripped[i] || other.field === stripped[i]));
     return taken ? column.field : stripped[i];
   });
 }

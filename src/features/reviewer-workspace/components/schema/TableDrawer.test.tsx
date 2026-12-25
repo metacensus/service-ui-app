@@ -14,7 +14,7 @@ const frame = {
 const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200, columns: [], tickWidth: 3 };
 
 describe("TableDrawer", () => {
-  const html = renderToString(<TableDrawer frame={frame} paperIds={new Set()} table={table} onClose={() => {}} />);
+  const html = renderToString(<TableDrawer frame={frame} paperIds={new Set()} table={table} tree={{ tables: new Map([["sample", table]]), roots: ["sample"] }} onClose={() => {}} />);
 
   it("heads with the table's name and row count, and an expand and a close control, contracted", () => {
     expect(html).toContain("Sample");

@@ -208,7 +208,7 @@ export function SchemaTree({ frame, paperIds, header }: { frame: FrameRead; pape
           {explains(line)}
         </p>
       )}
-      {drawn !== null && <TableDrawer frame={frame} key={drawn} header={header} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} header={header} paperIds={paperIds} table={tree.tables.get(drawn)!} tree={tree} onClose={closeDrawer} />}
     </section>
   );
 }

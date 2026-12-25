@@ -2,8 +2,9 @@ import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 
 import { cellKey } from "./fieldNames";
-import type { Column, ColumnKind } from "./schemaColumns";
-import { choicesOf, linesOf, PAPER, readTable, type Filter, type Line, type Tools } from "./schemaTable";
+import { columnId, type Column, type ColumnKind } from "./schemaColumns";
+import { rowsOfEntity } from "./schemaMarks";
+import { choicesOf, dropColumns, linesOf, PAPER, readTable, type Filter, type Line, type Tools } from "./schemaTable";
 
 type Row = Result["rows"][number];
 
@@ -14,8 +15,8 @@ const term = (id: string, printed = "") => value(Value_Kind.Term, { term: { voca
 const missing = (reason: string) => value(Value_Kind.Missing, { missing: reason });
 const quantity = (asPrinted: string, scale: string, decimal: string, lower?: string) =>
   value(Value_Kind.Quantity, { quantity: { asPrinted, scale, value: decimal, ...(lower && { lower: { asPrinted: lower, value: lower }, upper: { asPrinted: "9", value: "9" } }) } });
-const row = (cells: Record<string, Value[]>): Row => ({ entity: "e", key: "k", parentKey: "", cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
-const column = (field: string, kind: ColumnKind = "text", printed?: string): Column => ({ field, name: field, kind, printed, filled: true });
+const row = (cells: Record<string, Value[]>, entity = "e", key = "k", parentKey = ""): Row => ({ entity, key, parentKey, cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
+const column = (field: string, kind: ColumnKind = "text", printed?: string, table = "e"): Column => ({ table, field, name: field, kind, printed, filled: true });
 
 const columns = [column("label", "term", "label_printed"), column("amount", "number"), column("one", "number"), column("two", "number"), column("note")];
 const labels = new Map([
@@ -27,7 +28,8 @@ const papers = [
   { id: "p1", name: "2021 Okafor" },
 ];
 // Row 0 holds two read values; row 1 waits for one; row 2 is printed and not read; row 3 is a gap; row 4 is empty; row 5 holds a value that is not a term.
-const rows = [
+const rows = (
+  [
   { paperId: "p1", row: row({ label: [term("b", "deep one"), term("a", "pale one")], amount: [number("12")], one: [quantity("3%", "percent", "3")], two: [quantity("a 40 mg", "mass", "40")], note: [text("Beta")] }) },
   { paperId: "p1", row: row({ label: [term("", "an unlisted shade")], amount: [number("2")], one: [quantity("1.2-3.4%", "percent", "", "1.2")], two: [quantity("b 3%", "percent", "3")], note: [text("alpha")] }) },
   { paperId: "p2", row: row({ label: [missing("not_reported")], label_printed: [text("the printed shade")], amount: [text("n")], one: [quantity("20%", "percent", "20")], note: [missing("not_applicable")] }) },
@@ -35,8 +37,9 @@ const rows = [
   { paperId: "p1", row: row({}) },
   { paperId: "p2", row: row({ label: [term("a", "pale one")], amount: [number("12")], note: [text("Beta")] }) },
   { paperId: "p2", row: row({ label: [text("loose")] }) },
-];
-const table = readTable(rows, "e", columns, { labels, currentId: (_vocabulary, id) => id, papers });
+  ] as const
+).map((entry) => ({ ...entry, up: new Map<string, Row>() }));
+const table = readTable(rows, columns, { labels, currentId: (_vocabulary, id) => id, papers });
 const id = (field: string) => cellKey("e", field);
 const tools = (rest: Partial<Tools> = {}): Tools => ({ filters: new Map(), ...rest });
 const sorted = (field: string, direction: "ascending" | "descending" = "ascending") => linesOf(table, tools({ sort: { column: field === PAPER ? PAPER : id(field), direction } })).lines.map((line) => (line as { row: number }).row);
@@ -152,5 +155,67 @@ describe("choicesOf", () => {
         { value: "2021 Okafor", count: 3 },
       ],
     });
+  });
+});
+
+describe("parent tables' columns", () => {
+  // site → plot → sample; sample "c" names no plot, and plot "pl2" no site.
+  const results = [
+    {
+      paperId: "p1",
+      rows: [
+        row({ name: [text("North")] }, "site", "s1"),
+        row({ name: [text("South")] }, "site", "s2"),
+        row({ cover: [term("a")] }, "plot", "pl1", "s1"),
+        row({ cover: [term("b")] }, "plot", "pl2", "gone"),
+        row({ cover: [term("b")] }, "plot", "pl3", "s2"),
+        row({ amount: [number("1")] }, "sample", "a", "pl1"),
+        row({ amount: [number("2")] }, "sample", "b", "pl3"),
+        row({ amount: [number("3")] }, "sample", "c", "nowhere"),
+        row({ amount: [number("4")] }, "sample", "d", "pl2"),
+        row({ amount: [number("5")] }, "sample", "e", "pl1"),
+      ],
+    },
+  ] as unknown as Result[];
+  const joinedRows = rowsOfEntity(results, new Set(["p1"]), "sample", ["plot", "site"]);
+  const amount = column("amount", "number", undefined, "sample");
+  const cover = column("cover", "term", undefined, "plot");
+  const site = column("name", "text", undefined, "site");
+  const joined = readTable(joinedRows, [amount, cover, site], { labels, currentId: (_vocabulary, id) => id, papers });
+  const keys = (lines: Line[]) => lines.map((line) => ("row" in line ? joinedRows[line.row].row.key : `[${line.group ?? "No value"}]`));
+
+  it("reads a sample row's ancestor cells from its own chain, and a missing parent's as empty", () => {
+    expect(joined.columns.get(columnId(cover))!.cells.map((cell) => cell.values)).toEqual([["Pale"], ["Deep"], [], ["Deep"], ["Pale"]]);
+    expect(joined.columns.get(columnId(site))!.cells.map((cell) => cell.choice)).toEqual(["text", "text", "empty", "empty", "text"]);
+  });
+  it("sorts sample rows by a site column, an empty cell last", () => {
+    expect(keys(linesOf(joined, tools({ sort: { column: columnId(site), direction: "descending" } })).lines)).toEqual(["b", "a", "e", "c", "d"]);
+  });
+  it("groups sample rows under a plot's labels", () => {
+    expect(keys(linesOf(joined, tools({ groupBy: columnId(cover) })).lines)).toEqual(["[Deep]", "b", "d", "[Pale]", "a", "e", "[No value]", "c"]);
+  });
+  it("narrows sample rows by a site value, a parent's value counting once per row under it", () => {
+    const filters = new Map([[columnId(site), { marks: [], values: ["North"] }]]);
+    expect(keys(linesOf(joined, tools({ filters })).lines)).toEqual(["a", "e"]);
+    expect(choicesOf(joined, columnId(site), new Map()).values).toEqual([
+      { value: "North", count: 2 },
+      { value: "South", count: 1 },
+    ]);
+  });
+});
+
+describe("dropColumns", () => {
+  const filter = { marks: [], values: ["x"] };
+  const all: Tools = { sort: { column: "plot", direction: "ascending" }, groupBy: "site", filters: new Map([["own", filter], ["plot", filter], ["site", filter]]) };
+  it("drops the given columns' filters, sort and grouping, keeps the rest, and counts what it removed", () => {
+    const { tools: kept, removed } = dropColumns(all, new Set(["plot", "site"]));
+    expect(kept).toEqual({ sort: undefined, groupBy: undefined, filters: new Map([["own", filter]]) });
+    expect(removed).toEqual({ filters: 2, sort: true, groupBy: true });
+  });
+  it("keeps a sort and a grouping on other columns", () => {
+    const { tools: kept, removed } = dropColumns(all, new Set(["own"]));
+    expect(kept.sort).toEqual(all.sort);
+    expect(kept.groupBy).toBe("site");
+    expect(removed).toEqual({ filters: 1, sort: false, groupBy: false });
   });
 });

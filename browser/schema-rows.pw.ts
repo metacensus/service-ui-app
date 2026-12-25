@@ -25,7 +25,13 @@ const sample = {
 };
 // "measured_concentration_at_baseline" is longer than a head shows whole.
 const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value"), field("measured_concentration_at_baseline")] };
-const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading] };
+// A chain, site → plot → core, with photo a sibling of core and point a 5,000-row table under plot.
+const site = { name: "site", parent: "", key: ["site_id"], fields: [field("site_id"), field("name")] };
+const plot = { name: "plot", parent: "site", key: ["plot_id"], fields: [field("plot_id"), field("cover", { vocabulary: "shades" })] };
+const core = { name: "core", parent: "plot", key: ["core_id"], fields: [field("core_id"), field("depth")] };
+const photo = { name: "photo", parent: "plot", key: ["photo_id"], fields: [field("photo_id")] };
+const point = { name: "point", parent: "plot", key: ["point_id"], fields: [field("point_id")] };
+const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading, site, plot, core, photo, point] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
@@ -38,7 +44,7 @@ const text = (t: string) => value("Text", { text: t });
 const term = (id: string, printed: string) => value("Term", { term: { vocabulary: "shades", id, printed } });
 const missing = (reason: string) => value("Missing", { missing: reason });
 const cell = (name: string, ...values: unknown[]) => ({ field: name, values });
-const row = (entity: string, key: string, cells: unknown[]) => ({ entity, key, parentKey: "", cells });
+const row = (entity: string, key: string, cells: unknown[], parentKey = "") => ({ entity, key, parentKey, cells });
 
 const long = "free words that run on well past the width of any column the grid draws, and on again";
 // One row per mark, a row of nothing, then a row holding two read values and an amount of 2 beside the 12.
@@ -52,9 +58,22 @@ const sampleRows = [
   row("sample", "empty-row", []),
   row("sample", "two-row", [cell("label", term("a", "pale one"), term("b", "deep one")), cell("amount", value("Number", { number: "2" }))]),
 ];
+// Core "c3" names no plot.
+const chainRows = [
+  row("site", "s1", [cell("site_id", text("S1")), cell("name", text("North"))]),
+  row("site", "s2", [cell("site_id", text("S2")), cell("name", text("South"))]),
+  row("plot", "pl1", [cell("plot_id", text("P1")), cell("cover", term("a", "pale one"))], "s1"),
+  row("plot", "pl2", [cell("plot_id", text("P2")), cell("cover", term("b", "deep one"))], "s2"),
+  row("photo", "ph1", [cell("photo_id", text("F1"))], "pl1"),
+  row("core", "c1", [cell("core_id", text("C1")), cell("depth", text("10"))], "pl1"),
+  row("core", "c2", [cell("core_id", text("C2")), cell("depth", text("20"))], "pl2"),
+  row("core", "c3", [cell("core_id", text("C3")), cell("depth", text("30"))]),
+  row("core", "c4", [cell("core_id", text("C4")), cell("depth", text("40"))], "pl1"),
+  ...Array.from({ length: 5000 }, (_, i) => row("point", `pt${i}`, [cell("point_id", text(`T${i}`))], "pl2")),
+];
 const manyRows = Array.from({ length: 5000 }, (_, i) => row("reading", `r${i}`, [cell("value", value("Number", { number: String(i) }))]));
 const results = [
-  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: sampleRows },
+  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: [...sampleRows, ...chainRows] },
   { id: "res2", paperId: "p2", schemaVersion: "s001", rows: manyRows },
 ].map((result) => ({ ...result, topicId: "t1", runId: "r1", evidence: [] }));
 
@@ -497,4 +516,92 @@ test("Mapping keeps its list and graph side by side in the drawer's flex panel, 
   const right = (await panel.locator('[data-testid="mapping-graph"], [data-testid="mapping-graph-empty"]').first().boundingBox())!;
   expect(right.x).toBeGreaterThan(list.x + list.width);
   expect(Math.abs(right.y - list.y)).toBeLessThan(40);
+});
+
+const including = (page: Page) => drawer(page).getByRole("checkbox", { name: "Include parent tables" });
+const band = (page: Page) => grid(page).locator("[data-band] > span");
+const heads = (page: Page) => grid(page).getByRole("columnheader").getByRole("button").evaluateAll((els) => els.filter((el) => el.hasAttribute("aria-pressed")).map((el) => el.textContent));
+
+test("parent tables are off by default, and a root table offers none", async ({ page }) => {
+  await open(page, "core");
+  await expect(including(page)).not.toBeChecked();
+  expect(await heads(page)).toEqual(["core_id", "depth"]);
+  await expect(band(page)).toHaveCount(0);
+  expect((await checked(page)).violations).toEqual([]);
+  await page.locator('button[data-table="site"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await expect(grid(page)).toBeVisible();
+  await expect(including(page)).toHaveCount(0);
+});
+
+test("including parent tables adds each ancestor's columns under its name, from each row's own chain", async ({ page }) => {
+  await open(page, "core");
+  await including(page).check();
+  await expect(band(page)).toHaveText(["", "Core", "Plot", "Site"]);
+  expect(await heads(page)).toEqual(["core_id", "depth", "plot_id", "cover", "site_id", "name"]);
+  await expect(grid(page).getByRole("columnheader").nth(3)).toHaveAccessibleName(/^Plot, plot_id/);
+  await expect(page.locator("[data-row]")).toHaveCount(4);
+  await dial(page).fill("1");
+  expect(await shownText(page, 6)).toEqual(["North", "South", "", "North"]);
+  expect(await shownText(page, 4)).toEqual(["Pale shade", "Deep shade", "", "Pale shade"]);
+  // The core with no plot keeps its place with its ancestor cells empty.
+  await expect(at(page, 2, 2)).toHaveText("30");
+  await expect(gridRow(page, 2).getByRole("button")).toHaveCount(2);
+  await expect(grid(page)).not.toContainText("F1");
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the tools reach parent tables' columns, each named by its table outside its head", async ({ page }) => {
+  await open(page, "core");
+  await including(page).check();
+  await dial(page).fill("1");
+  const name = await openPanel(page, "Site · name");
+  await name.getByRole("radio", { name: "Descending" }).check();
+  expect(await shownText(page, 1)).toEqual(["C2", "C1", "C4", "C3"]);
+  await page.keyboard.press("Escape");
+  await groupBy(page, "Plot · cover");
+  await expect(page.locator("[data-group]")).toHaveText(["Deep shade · 1 row", "Pale shade · 2 rows", "No value · 1 row"]);
+  await groupBy(page, "None");
+  await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
+  await page.keyboard.press("Escape");
+  await expect(tokens(page).getByText("Site · name: North")).toBeVisible();
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("turning parent tables off removes the tools on their columns and says what went", async ({ page }) => {
+  await open(page, "core");
+  await including(page).check();
+  await dial(page).fill("1");
+  await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
+  await page.keyboard.press("Escape");
+  await (await openPanel(page, "Plot · cover")).getByRole("checkbox", { name: "Pale shade" }).check();
+  await page.keyboard.press("Escape");
+  await (await openPanel(page, "Core · depth")).getByRole("checkbox", { name: "10" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+
+  await including(page).uncheck();
+  await expect(including(page)).toBeFocused();
+  await expect(drawer(page).getByRole("status")).toHaveText("Removed 2 filters on parent tables' columns.");
+  await expect(tokens(page).getByRole("button", { name: /^Remove filter/ })).toHaveCount(1);
+  await expect(tokens(page)).toContainText("depth: 10");
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  expect(await heads(page)).toEqual(["core_id", "depth"]);
+  expect((await checked(page)).violations).toEqual([]);
+  // The next change to the tools clears what was said.
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  await expect(drawer(page).getByRole("status")).toHaveText("");
+});
+
+test("5,000 joined rows draw under 100 row elements, and Ctrl+End focuses the last with its ancestor cell marked", async ({ page }) => {
+  await open(page, "point");
+  await including(page).check();
+  expect(await page.locator("[data-row]").count()).toBeLessThan(100);
+  await at(page, 0, 1).click();
+  await page.keyboard.press("Control+End");
+  await expect(at(page, 4999, 1)).toBeFocused();
+  expect(await page.locator("[data-row]").count()).toBeLessThan(100);
+  expect(await marks(page, 4999)).toEqual(["text", "text", "read into a value", "text", "text"]);
+  expect((await checked(page)).violations).toEqual([]);
 });

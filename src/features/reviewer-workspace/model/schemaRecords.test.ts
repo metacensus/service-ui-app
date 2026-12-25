@@ -3,7 +3,7 @@ import type { Result } from "@metacensus/library-api";
 import type { FrameRead } from "../data/api-schema";
 import { describe, expect, it } from "vitest";
 
-import { recordTreeOf, rowsLabel } from "./schemaRecords";
+import { ancestorsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
 import { tickWidthOf } from "./strip";
 import type { SchemaGroup } from "../types";
 
@@ -97,5 +97,18 @@ describe("rowsLabel", () => {
     expect(rowsLabel(1)).toBe("1 row");
     expect(rowsLabel(0)).toBe("0 rows");
     expect(rowsLabel(2120)).toBe("2,120 rows");
+  });
+});
+
+describe("ancestorsOf", () => {
+  const tree = recordTreeOf(frameOf(groups), new Set());
+  const names = (name: string) => ancestorsOf(tree, name).map((table) => table.name);
+  it("gives the tables above one, nearest first, to its root", () => {
+    expect(names("sample")).toEqual(["trial", "batch"]);
+    expect(names("reading")).toEqual(["batch"]);
+  });
+  it("gives a root none, an entity the frame places as a root out of a cycle among them", () => {
+    expect(names("batch")).toEqual([]);
+    expect(names("site")).toEqual([]);
   });
 });

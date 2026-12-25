@@ -55,5 +55,12 @@ export function recordTreeOf(frame: FrameRead, paperIds: ReadonlySet<string>): R
   return { tables, roots };
 }
 
+/** The tables above one, nearest first, to its root; none for a root, an entity the frame places as a root out of a cycle among them. */
+export function ancestorsOf(tree: RecordTree, name: string): RecordTable[] {
+  const ancestors: RecordTable[] = [];
+  for (let table = tree.tables.get(tree.tables.get(name)?.parent ?? ""); table; table = tree.tables.get(table.parent ?? "")) ancestors.push(table);
+  return ancestors;
+}
+
 /** A row count with its unit: "1 row", "212 rows". */
 export const rowsLabel = (rows: number) => `${rows.toLocaleString("en-US")} ${rows === 1 ? "row" : "rows"}`;

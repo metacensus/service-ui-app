@@ -1,14 +1,11 @@
-import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
+import { Value_Kind, type Value } from "@metacensus/library-api";
 
 import type { Mark } from "../components/schema/kinds";
 import { display } from "../data/api-schema";
-import { cellKey } from "./fieldNames";
-import type { Column } from "./schemaColumns";
-import { markOf, present, shownOf, valuesOf } from "./schemaMarks";
+import { columnId, type Column } from "./schemaColumns";
+import { markOf, present, rowFor, shownOf, valuesOf, type TableRow } from "./schemaMarks";
 
-type Row = Result["rows"][number];
-
-/** The paper column's id among a table's columns, which no `cellKey` equals. */
+/** The paper column's id among a table's columns, which no `columnId` equals. */
 export const PAPER = "paper";
 export type Direction = "ascending" | "descending";
 export type Choice = Mark | "empty";
@@ -45,16 +42,16 @@ function compareKeys(a: Key | undefined, b: Key | undefined): number {
 const finite = (decimal: string | undefined) => (decimal ? Number(decimal) : NaN);
 
 /**
- * Every cell as the tools read it, by column id: `cellKey(table, field)` for a
- * column and `PAPER` for the paper column; built once per table's rows. A read
+ * Every cell as the tools read it, by column id: `columnId` for a column and
+ * `PAPER` for the paper column; built once per table's rows. Each cell is read
+ * from the row its column reads, `rowFor`; where none joined, it is empty. A read
  * cell's values are its read terms' labels; a number or text cell's are its
  * values as `display` shows them; any other cell has none. A Quantity sorts by
  * its number where every Quantity in its column shares one scale, else as
  * printed. `papers` are in paper order.
  */
 export function readTable(
-  rows: readonly { paperId: string; row: Row }[],
-  table: string,
+  rows: readonly TableRow[],
   columns: readonly Column[],
   show: { labels: Map<string, string>; currentId: (vocabulary: string, id: string) => string; papers: readonly { id: string; name: string }[] },
 ): ReadTable {
@@ -73,7 +70,9 @@ export function readTable(
   read.set(PAPER, papers);
 
   for (const column of columns) {
-    const all = rows.map(({ row }) => {
+    const reads = rows.map((entry) => rowFor(entry, column));
+    const all = reads.map((row) => {
+      if (!row) return [];
       const { field, printed } = valuesOf(row, column);
       return [...field, ...printed];
     });
@@ -84,16 +83,16 @@ export function readTable(
       return Number.isFinite(number) ? number : shown(value);
     };
     const target: ReadColumn = { cells: [], keys: new Map() };
-    rows.forEach(({ row }, i) => {
-      const mark = markOf(row, column)?.mark;
-      if (!mark) return target.cells.push({ choice: "empty", values: [], rank: RANKS.empty, key: undefined });
+    reads.forEach((row, i) => {
+      const mark = row && markOf(row, column)?.mark;
+      if (!row || !mark) return target.cells.push({ choice: "empty", values: [], rank: RANKS.empty, key: undefined });
       const held = mark === "read" ? all[i].filter((value) => value.kind === Value_Kind.Term && value.term?.id) : mark === "number" || mark === "text" ? present(all[i]) : [];
       const values = [...new Set(held.map(shown))];
       held.forEach((value) => target.keys.has(shown(value)) || target.keys.set(shown(value), keyOf(value)));
       const key = held.length > 0 ? keyOf(held[0]) : RANKS[mark] === 2 ? shownOf(row, column, show.labels, show.currentId)?.wording : undefined;
       target.cells.push({ choice: mark, values, rank: RANKS[mark], key });
     });
-    read.set(cellKey(table, column.field), target);
+    read.set(columnId(column), target);
   }
   return { size: rows.length, columns: read };
 }
@@ -163,4 +162,18 @@ export function choicesOf(table: ReadTable, column: string, filters: Tools["filt
   const marks = column === PAPER ? [] : CHOICES.filter((choice) => held.has(choice)).map((choice) => ({ choice, count: byMark.get(choice) ?? 0 }));
   const values = [...keys.keys()].sort((a, b) => compareKeys(keys.get(a), keys.get(b))).map((value) => ({ value, count: byValue.get(value) ?? 0 }));
   return { marks, values };
+}
+
+/** What `dropColumns` removed: how many filters, and whether the sort and the grouping. */
+export type Removed = { filters: number; sort: boolean; groupBy: boolean };
+
+/** The tools without what reads the given columns: their filters, and a sort or a grouping by one; with what was removed. */
+export function dropColumns(tools: Tools, ids: ReadonlySet<string>): { tools: Tools; removed: Removed } {
+  const filters = new Map([...tools.filters].filter(([id]) => !ids.has(id)));
+  const sort = tools.sort !== undefined && ids.has(tools.sort.column);
+  const groupBy = tools.groupBy !== undefined && ids.has(tools.groupBy);
+  return {
+    tools: { sort: sort ? undefined : tools.sort, groupBy: groupBy ? undefined : tools.groupBy, filters },
+    removed: { filters: tools.filters.size - filters.size, sort, groupBy },
+  };
 }
