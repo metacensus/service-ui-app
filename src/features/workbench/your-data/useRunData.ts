@@ -6,7 +6,7 @@ import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/feat
 import { dataOf, readRunResults } from "./model";
 
 /** A stored result never changes, and the key names the run and its schema version; the results are read through the shared queries. */
-export const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: string, schemaVersion: string) =>
+const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: string, schemaVersion: string) =>
   queryOptions({
     queryKey: ["workbench-run-results", topicId, runId, schemaVersion],
     queryFn: () =>

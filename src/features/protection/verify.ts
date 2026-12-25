@@ -12,7 +12,7 @@ export type SignedRecord = {
 };
 
 /** The content types a user signature is read as. */
-export const CONTENT_TYPES = ["metacensus.v1.Prop", "metacensus.v1.Topic", "metacensus.v1.Vote"] as const;
+const CONTENT_TYPES = ["metacensus.v1.Prop", "metacensus.v1.Topic", "metacensus.v1.Vote"] as const;
 
 export type ContentType = (typeof CONTENT_TYPES)[number];
 

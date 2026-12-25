@@ -41,7 +41,7 @@ export type Options = {
   staleOnce?: { revision: number; removed: Removal[]; userId: string };
 };
 
-export const paperIdOf = (i: number) => `p${i + 1}`;
+const paperIdOf = (i: number) => `p${i + 1}`;
 
 export async function serveApprovedRun(page: Page, options: Options = {}): Promise<Served> {
   const { papers = 4, itemsPerPaper = 2, selectedPerPaper = 1 } = options;

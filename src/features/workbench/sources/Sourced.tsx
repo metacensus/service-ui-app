@@ -9,7 +9,7 @@ import { quoteOf, soughtOf, sourceOf, type Printed, type Source, type SourceRead
 import { SourceCard } from "./SourceCard";
 import "./sources.css";
 
-// stand-in: library-ui#613. SourceRef, which the Design names, previews a
+// stand-in: https://github.com/metacensus/library-ui/issues/613. SourceRef, which the Design names, previews a
 // value's places on hover and hands a click to `onOpen`, but no Popover opens
 // from there: library-ui's Popover opens only from its own trigger, so the
 // trigger is the Popover's, styled as SourceRef in sources.css.

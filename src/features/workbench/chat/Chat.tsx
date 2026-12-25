@@ -6,7 +6,7 @@ import "./pulse.css";
 import type { AgentReply } from "./seam";
 import { SUGGESTIONS, type ChatThread, type Entry } from "./thread";
 
-export const AGENT_NAME = "Stats agent";
+const AGENT_NAME = "Stats agent";
 
 /** Draws the proposal at `index` of the thread. */
 export type ProposalView = (reply: Extract<AgentReply, { kind: "proposal" }>, index: number) => ReactNode;

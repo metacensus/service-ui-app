@@ -23,7 +23,7 @@ export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
 /** The API's refusal for rate: a 429, its `retryAfter` saying when to try again if it names a time. */
-export const isRateLimited = (error: unknown): error is ApiError =>
+const isRateLimited = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status === 429;
 
 /** A refresh the server refused for the session itself, which ends it; a 429 refuses only the moment. */

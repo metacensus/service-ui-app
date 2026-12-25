@@ -19,13 +19,13 @@ import {
 import { changeOf, type Proposed } from "../shell/section";
 import type { Fit } from "../your-data/model";
 
-export type StudyState = "used" | "left out" | "not used";
+type StudyState = "used" | "left out" | "not used";
 
 /** The arm a counts study's row stands for. */
 export type Arm = "exposure" | "comparator";
 
 /** One candidate row of a study's paper: the row or arm rows standing for the study, or one not used and why. */
-export type Candidate = {
+type Candidate = {
   rowId: string;
   used: boolean;
   /** Set on the exposed and comparator rows of a study under counts. */
