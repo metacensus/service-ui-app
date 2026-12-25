@@ -115,7 +115,7 @@ export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }:
   );
   const proposing = routerLink(pagesOf(topicId).papers);
   return (
-    <Card title="Papers" level={2} actions={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
+    <Card title="Papers" level={2} action={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
       {state.kind === "loading" ? (
         <LoadingState label="Loading the papers" />
       ) : state.kind === "failed" ? (

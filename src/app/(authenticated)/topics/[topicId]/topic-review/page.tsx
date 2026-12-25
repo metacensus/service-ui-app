@@ -149,7 +149,7 @@ const TopicReview = ({ params }: Props) => {
           </>
           )
         }
-        actions={
+        action={
           startNext && (
             <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
               Start next task

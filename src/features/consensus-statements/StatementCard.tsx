@@ -48,7 +48,7 @@ export function StatementCardView({
         )
       }
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
-      actions={
+      action={
         <>
           <Button variant="secondary" onClick={onVote}>
             {mine ? "Change your vote" : "Vote"}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader, RadioGroup, SegmentedControl } from "@metacensus/library-ui";
+import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Choice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import { dataSetCounts, SANDBOXES, startTarget, type Sandbox } from "./model";
 import { useDataSets } from "./useDataSets";
@@ -38,10 +38,11 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
         </EmptyState>
       ) : (
         <>
-          <RadioGroup
+          <Choice
             label="Data set"
             name="data-set"
             value={runId}
+            visible={dataSets.length}
             onChange={setRunId}
             options={dataSets.map((dataSet) => ({
               value: dataSet.runId,
@@ -52,7 +53,8 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
                 dataSet.fields === undefined ? "No schema yet, so it can't be explored." : dataSetCounts(dataSet) || undefined,
             }))}
           />
-          <SegmentedControl
+          <Choice
+            look="segments"
             label="Sandbox"
             name="sandbox"
             value={sandbox}

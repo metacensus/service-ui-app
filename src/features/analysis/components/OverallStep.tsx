@@ -1,6 +1,6 @@
 import {
   Button,
-  ChoiceCards,
+  Choice,
   EmptyState,
   StickyBar,
 } from "@metacensus/library-ui";
@@ -99,7 +99,8 @@ export function OverallStep({
           <EmptyState>The methodology&rsquo;s grades are not set.</EmptyState>
         ) : (
           <>
-            <ChoiceCards
+            <Choice
+              look="cards"
               label={overall.prompt || overall.label}
               name="grade"
               options={choicesFrom(grades)}

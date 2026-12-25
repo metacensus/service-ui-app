@@ -1,5 +1,5 @@
 import type { Question } from "@metacensus/library-api";
-import { EmptyState, SegmentedControl } from "@metacensus/library-ui";
+import { EmptyState, Choice } from "@metacensus/library-ui";
 import { useState } from "react";
 import { useClaimAll } from "../hooks/useEvidenceQuestions";
 import type { SetPlace } from "../hooks/usePlace";
@@ -49,7 +49,7 @@ const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Pr
   return (
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
+        <Choice look="segments" label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
         {view === "category" && <ClaimAllShown shown={shown} userId={userId} claim={claim} />}
       </div>
       {view === "category" && (

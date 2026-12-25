@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, Popover, SearchInput, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Checkbox, Popover, SearchInput, Choice } from "@metacensus/library-ui";
 import {
   changedBy,
   derivedChange,
@@ -164,7 +164,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
-              <SegmentedControl
+              <Choice
+                look="segments"
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}

@@ -35,7 +35,7 @@ const TopicResults = ({
         <PageHeader
           title={<PaperLink topicId={topicId} paperId={paperId} />}
           breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam, sortParam)) }]}
-          actions={<RunPicker topicId={topicId} />}
+          action={<RunPicker topicId={topicId} />}
         />
         <ResultsPager topicId={topicId} paperId={paperId} />
         <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />

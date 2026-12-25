@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
-import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
@@ -269,7 +269,8 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         </Notice>
       )}
       {several && chosen && (
-        <SegmentedControl
+        <Choice
+          look="segments"
           label="Estimate shown below"
           value={chosen.pooled.step}
           onChange={setPicked}

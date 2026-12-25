@@ -6,7 +6,7 @@ import {
   FieldError,
   Input,
   Label,
-  RadioGroup,
+  Choice,
   StatusChip,
   Textarea,
 } from "@metacensus/library-ui";
@@ -28,12 +28,12 @@ type ActionControlsProps = {
   onDecide: (decision: JudgmentDecision) => Promise<unknown>;
 };
 
-type Choice = JudgmentDecision["act"];
+type Decision = JudgmentDecision["act"];
 
 // Confirm, correct or reject the task's item: each records one judgment. The
 // member's latest decision is always shown, so deciding again is explicit.
 const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControlsProps) => {
-  const [picked, setPicked] = useState<Choice | null>(null);
+  const [picked, setPicked] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [correctedValue, setCorrectedValue] = useState("");
@@ -94,7 +94,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
           Your latest decision <StatusChip tone={stateTone(state)}>{state}</StatusChip>
         </p>
       )}
-      <RadioGroup
+      <Choice
         label="Decision"
         name="decision"
         disabled={disabled}

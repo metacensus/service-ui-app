@@ -9,7 +9,7 @@ import {
   paperNamer,
   type PaperRefPaper,
   publicationDateText,
-  SegmentedControl,
+  Choice,
   Select,
   StatusLine,
   Textarea,
@@ -177,7 +177,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   return (
     <div className="grid grid-cols-1 gap-6">
       <form className="grid grid-cols-1 gap-4" onSubmit={search}>
-        <SegmentedControl
+        <Choice
+          look="segments"
           label="Join each clause with"
           options={OPERATORS.map((value) => ({ value, label: value }))}
           value={operator}
@@ -310,7 +311,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
               meta={[opened.publication.title, opened.publication.journal, publicationDateText(opened.publication.published)]
                 .filter(Boolean)
                 .join(" · ")}
-              actions={
+              action={
                 <Button
                   variant="secondary"
                   onClick={() => setOpened(undefined)}

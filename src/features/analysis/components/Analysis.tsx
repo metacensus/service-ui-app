@@ -72,7 +72,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
     <article className="mt-6 flex flex-col gap-6">
       <PageHeader
         title="Analysis"
-        actions={
+        action={
           <Button variant="secondary" href={workbench.href} {...workbench.linkProps}>
             Open the Workbench
           </Button>

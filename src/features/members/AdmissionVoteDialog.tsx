@@ -4,7 +4,7 @@ import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
 import { Vote_Position, type VoteSigned } from "@metacensus/library-api";
-import { Button, ChoiceCards, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { Button, Choice, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { Admission } from "./admissions";
@@ -85,7 +85,8 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
       }}
     >
       <p className="rounded-md border border-dashed border-mc-ink-secondary px-4 py-3">{admission.content.description}</p>
-      <ChoiceCards
+      <Choice
+        look="cards"
         label="Your position"
         options={POSITIONS}
         value={position}

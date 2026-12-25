@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { PropCitation, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
-  ChoiceCards,
+  Choice,
   Dialog,
   Field,
   Label,
@@ -177,7 +177,8 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
         )}
       </p>
 
-      <ChoiceCards
+      <Choice
+        look="cards"
         label="Your position"
         options={positionsFor(statement.content.type)}
         value={position}

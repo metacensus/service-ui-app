@@ -122,7 +122,7 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
             {guideline.strength && <Chip family="grey">Strength: {labelOf(strengths, guideline.strength)}</Chip>}
           </>
         }
-        actions={
+        action={
           member && (
             <Button variant="secondary" disabled={!userId} onClick={() => setVoting(true)}>
               {mine ? "Change your vote" : "Vote"}

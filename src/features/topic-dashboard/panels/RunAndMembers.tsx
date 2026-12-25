@@ -103,7 +103,7 @@ const SelectedRun = ({ topicId }: { topicId: string }) => {
     <Card
       title="Run"
       level={2}
-      actions={
+      action={
         <Button variant="secondary" href={workbench.href} {...workbench.linkProps}>
           Open the Workbench
         </Button>
@@ -216,7 +216,7 @@ const Members = ({ topicId }: { topicId: string }) => {
       title="Members"
       level={2}
       meta={members.members && counted(members.members.length, "member", "members")}
-      actions={
+      action={
         <Button variant="text" {...to}>
           Contributors
         </Button>

@@ -26,7 +26,7 @@ const TopicResultsIndex = ({ params: { topicId } }: { params: { topicId: string 
           <PageHeader
             title="Papers with results"
             description="Open a paper to read its extracted rows and the evidence behind them."
-            actions={<RunPicker topicId={topicId} />}
+            action={<RunPicker topicId={topicId} />}
           />
           <ResultsIndex topicId={topicId} />
         </div>

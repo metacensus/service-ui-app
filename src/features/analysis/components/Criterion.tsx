@@ -1,6 +1,6 @@
 import type { MethodologyCriterion, MethodologyOption } from "@metacensus/library-api";
-import { Field, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
-import { useState, type ComponentProps } from "react";
+import { Field, Label, Choice, type ChoiceOption, Textarea } from "@metacensus/library-ui";
+import { useState, type ReactNode } from "react";
 import { asksReason, needsReason, type Draft } from "../model/review";
 
 /** A scale's options as a choice's: a not-applicable option is one more choice, never a blank. */
@@ -9,7 +9,7 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
     value,
     label,
     description: definition,
-  })) satisfies ComponentProps<typeof RadioGroup>["options"];
+  })) satisfies readonly (ChoiceOption<string> & { description: ReactNode })[];
 
 /** A criterion's reason, where the methodology asks one: each keystroke changes
  *  the walk, and leaving the field after a change saves it. It is required
@@ -75,10 +75,11 @@ export function CriterionAnswer({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <RadioGroup
+      <Choice
         label={`${criterion.prompt}${criterion.required ? "" : " (optional)"}`}
         name={name}
         options={choicesFrom(options)}
+        visible={options.length}
         value={draft.value || null}
         disabled={disabled}
         onChange={(value) => onChange({ value }, true)}

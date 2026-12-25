@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Notice, RadioGroup } from "@metacensus/library-ui";
+import { Notice, Choice } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
@@ -134,7 +134,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             {...rest(AnalysisSpec_Part.Measure)}
           >
             <div className="p-2">
-              <RadioGroup
+              <Choice
                 label={MEASURE}
                 name="measure"
                 value={pendingMeasure ?? selection?.measure ?? null}
@@ -191,7 +191,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           </LabelledValue>
           <LabelledValue label={VALUES_LABEL} value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
             <div className="p-2">
-              <RadioGroup
+              <Choice
                 label={VALUES_LABEL}
                 name="values"
                 value={selection?.includeDerived ? "derived" : "reported"}

@@ -1,6 +1,6 @@
 import {
   Button,
-  ChoiceCards,
+  Choice,
   ErrorState,
   Field,
   Label,
@@ -61,7 +61,7 @@ function StartChooser({
         else if (copied) onStart(copyProtocol(copied, topicId));
       }}
     >
-      <ChoiceCards label="Start" options={STARTS} value={start} onChange={setStart} />
+      <Choice look="cards" label="Start" options={STARTS} value={start} onChange={setStart} />
       {start === "copy" && (
         <Field error={topics.isError ? "The topics could not be loaded." : undefined}>
           <Label>Topic to copy from</Label>

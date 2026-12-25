@@ -115,7 +115,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
       <Card
         title="Consensus statements"
         level={2}
-        actions={
+        action={
           statements &&
           statements.length > 0 && (
             <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
@@ -149,7 +149,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
       <Card
         title="Evidence questions"
         level={2}
-        actions={
+        action={
           evidence &&
           evidence.length > 0 && (
             <>

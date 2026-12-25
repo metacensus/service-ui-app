@@ -12,7 +12,7 @@ import {
   Field,
   Label,
   LoadingState,
-  SegmentedControl,
+  Choice,
   StatusLine,
   Textarea,
   useToast,
@@ -70,7 +70,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-                actions={
+                action={
                   <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
                     {vote ? "Change your vote" : "Vote"}
                   </Button>
@@ -149,7 +149,8 @@ function ProposeScreening({
 
   return (
     <form className="grid gap-4" onSubmit={submit}>
-      <SegmentedControl
+      <Choice
+        look="segments"
         label="Screening"
         options={SCREENINGS.map(({ type: value, label }) => ({ value, label }))}
         value={type}

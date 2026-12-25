@@ -16,7 +16,7 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit, member }: ProtocolP
   <Card
     title="Protocol"
     level={2}
-    actions={
+    action={
       protocolQuery.data && (
         <>
           <Button variant="secondary" onClick={onView}>
