@@ -17,7 +17,7 @@ export function TopicsPage() {
       ),
   });
   const navigate = useNavigate();
-  const { search } = useSearch({ strict: false }) as { search?: string };
+  const { search = "" } = useSearch({ strict: false }) as { search?: string };
   const setSearch = (next: string) =>
     void navigate({
       to: ".",
@@ -47,7 +47,7 @@ export function TopicsPage() {
           topics={topics.data ?? []}
           memberCounts={memberCounts}
           loading={topics.isPending}
-          filter={search ?? ""}
+          filter={search}
           onFilterChange={setSearch}
         />
       )}

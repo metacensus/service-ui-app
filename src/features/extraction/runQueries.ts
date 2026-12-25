@@ -72,13 +72,11 @@ export const runSearch = (runId?: string, sort?: TitleSort) => {
   return params.size > 0 ? `?${params}` : "";
 };
 
-const useSearchParams = () => new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
-
-export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
+export const useRunParam = () => new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(RUN_PARAM) ?? undefined;
 
 /** The order the member chose for the index's titles; `undefined` keeps the run's own. */
 export const useSortParam = (): TitleSort | undefined => {
-  const sort = useSearchParams().get(SORT_PARAM);
+  const sort = new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(SORT_PARAM);
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
