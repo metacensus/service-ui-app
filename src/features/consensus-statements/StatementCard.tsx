@@ -20,6 +20,8 @@ type StatementCardViewProps = {
   members: readonly Member[] | undefined;
   /** Of the votes and the members together. */
   status: "pending" | "error" | "success";
+  /** Which read failed, when `status` is `error`. */
+  failed?: "votes" | "members";
   error?: string;
   onRetry: () => void;
   mine: VoteSigned | undefined;
@@ -33,6 +35,7 @@ export function StatementCardView({
   votes,
   members,
   status,
+  failed,
   error,
   onRetry,
   mine,
@@ -65,10 +68,10 @@ export function StatementCardView({
       }
     >
       {status === "pending" ? (
-        <LoadingState label="Loading votes" lines={1} />
+        <LoadingState label="Loading the tally" lines={1} />
       ) : status === "error" ? (
         <ErrorState onRetry={onRetry}>
-          Could not load the votes: {error}
+          {failed === "members" ? "Could not load the members the votes are counted out of" : "Could not load the votes"}: {error}
         </ErrorState>
       ) : (
         <VoteMeters prop={statement} votes={votes ?? []} members={members ?? []} />
@@ -92,9 +95,13 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
     data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
   };
   const members = useQuery(memberListQuery(topicId));
-  const reads = [votes, members];
-  const failed = reads.find((read) => read.status === "error");
-  const status = failed ? "error" : reads.every((read) => read.status === "success") ? "success" : "pending";
+  const reads = [
+    { name: "votes", read: votes },
+    { name: "members", read: members },
+  ] as const;
+  // A failed refetch that still has data keeps the meter.
+  const failed = reads.find(({ read }) => read.status === "error" && read.data === undefined);
+  const status = failed ? "error" : reads.every(({ read }) => read.data !== undefined) ? "success" : "pending";
   const [voting, setVoting] = useState(false);
   const [viewing, setViewing] = useState(false);
   const mine = findVoteForUser(votes.data, userId);
@@ -107,8 +114,9 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
         votes={votes.data}
         members={members.data}
         status={status}
-        error={failed?.error?.message}
-        onRetry={() => reads.forEach((read) => void read.refetch())}
+        failed={failed?.name}
+        error={failed?.read.error?.message}
+        onRetry={() => reads.forEach(({ read }) => void read.refetch())}
         mine={mine}
         onVote={() => setVoting(true)}
         onViewVotes={() => setViewing(true)}
