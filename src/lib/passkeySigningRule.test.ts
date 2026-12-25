@@ -83,7 +83,7 @@ const signed = {
   // As sign-up does: with the passkey it enrols, not the stored one.
   signUp: async () =>
     apiClient.signUp(
-      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, password: "pw", credentialId: "c", userHandle: "h" },
+      { content: { name: "Ada", email: "ada@example.com", country: "GB" }, credentialId: "Ag", userHandle: "Aw" },
       { credentialId: new Uint8Array([2]).buffer, publicKey: await encodePublicKey(keys.publicKey) }
     ),
   createTopic: () => apiClient.createTopic({ content: { name: "Sleep", description: "" } }),
