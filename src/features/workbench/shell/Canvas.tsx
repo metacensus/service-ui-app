@@ -93,6 +93,7 @@ const Canvas = ({
             proposed={proposed}
             source={source}
             marks={marks}
+            onGoToCounts={goToCounts}
             footer={(confirmation) =>
               confirmation &&
               latest && (

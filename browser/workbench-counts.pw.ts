@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
+import { TITLES, SPEC as STUDIES, studiesFixture } from "../src/features/workbench/studies/fixtures";
 import { COUNT_NAMES, COUNT_TITLES, SPEC } from "../src/features/workbench/your-data/derivedFixtures";
 import { ARMS_SPEC, countsFixture } from "../src/features/workbench/your-data/countsFixtures";
 import { axe, expect, settled, test } from "./app";
@@ -10,7 +11,7 @@ import { axe, expect, settled, test } from "./app";
 test.use({
   signedIn: true,
   viewport: { width: 1440, height: 900 },
-  tolerated: [SPEC, ARMS_SPEC].map((id) => `${api}/topic/t1/analysis-spec/${id}/confirmation`),
+  tolerated: [SPEC, ARMS_SPEC, STUDIES].map((id) => `${api}/topic/t1/analysis-spec/${id}/confirmation`),
 });
 
 /** Opens `spec`'s Counts popover, and reads its revisions and studies as the fake holds them. */
@@ -88,4 +89,16 @@ test("No counts over studies that name a row for each group names them and saves
   expect((await axe(page).analyze()).violations).toEqual([]);
   expect(revisions()).toHaveLength(before);
   expect(latest().selection?.counts).toEqual({ events: "n_events", total: "n_total" });
+});
+
+test("with Counts unset the list says why it shows no number, and its link focuses the Counts control", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(TITLES) }) }));
+  await serveFake(page, createFake({ fixture: studiesFixture() }));
+  await page.goto(`/topics/t1/topic-workbench/${STUDIES}`);
+  const studies = page.getByRole("region", { name: "Studies and data" });
+  await expect(studies.getByText("No numbers are shown because", { exact: false })).toBeVisible();
+  await studies.getByRole("button", { name: "Counts", exact: true }).click();
+  await expect(page.locator("#wb-counts button")).toBeFocused();
+  await studies.locator("label", { hasText: "Data the model runs on" }).click();
+  await expect(studies.getByText("No numbers are shown because", { exact: false })).toBeVisible();
 });

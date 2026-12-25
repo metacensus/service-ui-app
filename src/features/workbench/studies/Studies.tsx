@@ -2,15 +2,28 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AnalysisNotPoolable_Reason,
-  type AnalysisCounts,
+  type AnalysisComparability,
   type AnalysisComparability_Exclusion,
+  type AnalysisCounts,
   type AnalysisConfirmation,
   type AnalysisInclusion,
   type AnalysisSpec,
   type Result,
   type Run,
+  type RunFrame,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
+import {
+  Button,
+  Chip,
+  DataTable,
+  Notice,
+  SegmentedControl,
+  StatusChip,
+  counted,
+  runTerms,
+  type DataTableColumn,
+  type RunTerms,
+} from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
@@ -25,15 +38,21 @@ import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
+  MISSING,
   NO_STUDY,
+  ONE_ROW,
   agentChoices,
+  armFields,
+  armHeader,
   armsOf,
   cellOf,
   countText,
+  dataRows,
   leaveOut,
   obtained,
   printedCell,
   putBack,
+  remaining,
   studyRows,
   touches,
   type Arm,
@@ -81,7 +100,26 @@ const AgentDot = ({ label = "Agent's choice" }: { label?: string }) => (
   />
 );
 
+/** The two views of the section: the studies, or the table the model runs on. */
+type View = "studies" | "data";
+
+const VIEWS = [
+  { value: "studies", label: "Studies" },
+  { value: "data", label: "Data the model runs on" },
+] as const;
+
 export type StudiesViewProps = {
+  /** The view shown; the toggle beside the heading sets it. */
+  view: View;
+  onViewChange: (view: View) => void;
+  /** Reads each term of the run's values in the member's words. */
+  terms: RunTerms;
+  /** The studies the model reads: those of the spec, none left out. */
+  studies: AnalysisComparability["studies"];
+  /** The frame of the selection's schema version, which says how each field is obtained. */
+  frame?: RunFrame;
+  /** Takes the member to the Counts control. */
+  onGoToCounts: () => void;
   /** The server's count of the studies; undefined while it serves no preview. */
   inclusion: AnalysisInclusion | undefined;
   /** Without `inclusion`, what stands for the count: the rows the filters keep, until read undefined. */
@@ -187,9 +225,10 @@ const ARMS: Arm[] = ["exposure", "comparator"];
 
 /** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
 const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
+  if (row.single) return <>{ONE_ROW}</>;
   const armRow = armsOf(row)[arm];
   const text = countText(armRow, counts);
-  if (!view.source || !armRow || text === "—") return <>{text}</>;
+  if (!view.source || !armRow || text === MISSING) return <>{text}</>;
   const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
   return (
     <>
@@ -241,6 +280,49 @@ const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & 
   );
 };
 
+/** Why the list shows no number, and where to choose the fields that give one. */
+const CountsUnset = ({ onGoToCounts }: { onGoToCounts: () => void }) => (
+  <p className="text-sm">
+    No numbers are shown because{" "}
+    <Button variant="text" size="compact" onClick={onGoToCounts}>
+      Counts
+    </Button>{" "}
+    is not set. Choose the fields under Counts.
+  </p>
+);
+
+const quiet = (text: string) => <span className="text-(--mc-ink-secondary)">{text}</span>;
+
+type DataLine = { paperId: string; single: boolean; table: ReturnType<typeof dataRows>[number] };
+
+/** The table the model runs on: a row per study with each arm's events and total and its two row ids, where a count not read is `missing`. */
+const DataView = ({ view }: { view: StudiesViewProps }) => {
+  const { counts } = view;
+  if (!counts) return <CountsUnset onGoToCounts={view.onGoToCounts} />;
+  const table = dataRows(view.studies, view.results, counts, view.terms);
+  const lines = table.map((row): DataLine => ({ paperId: row.paperId, single: Boolean(view.studies.find((s) => s.paperId === row.paperId)?.rowId), table: row }));
+  const arm = (kind: Arm, side: "exposed" | "comparator", field: "events" | "total"): DataTableColumn<DataLine> => {
+    const fields = armFields(view.rows, kind, counts, view.frame);
+    const mark = field === "events" ? fields.eventsDerived : fields.totalDerived;
+    return {
+      key: `${side}-${field}`,
+      header: `${CLAUSES.find(([clause]) => clause === kind)![1]}, ${fields[field]}${mark ? " · derived" : ""}`,
+      value: (line) => (line.single ? ONE_ROW : (line.table[side][field] ?? MISSING)),
+      render: (line) => (line.single ? quiet(ONE_ROW) : (line.table[side][field] ?? quiet(MISSING))),
+    };
+  };
+  const columns: DataTableColumn<DataLine>[] = [
+    { key: "study", header: "Study", value: (line) => view.name(line.paperId), render: (line) => <PaperLink topicId={view.topicId} paperId={line.paperId} /> },
+    arm("exposure", "exposed", "events"),
+    arm("exposure", "exposed", "total"),
+    arm("comparator", "comparator", "events"),
+    arm("comparator", "comparator", "total"),
+    { key: "exposedRow", header: "Exposure row", value: (line) => line.table.exposed.rowId || "—", render: (line) => quiet(line.table.exposed.rowId || "—") },
+    { key: "comparatorRow", header: "Comparator row", value: (line) => line.table.comparator.rowId || "—", render: (line) => quiet(line.table.comparator.rowId || "—") },
+  ];
+  return <DataTable label="Data the model runs on" rows={lines} columns={columns} rowKey={(line) => line.paperId} empty={NO_STUDY} />;
+};
+
 /** The list and its confirmation, from what has been read. With no `inclusion`
  *  the count is the rows the filters keep. */
 export function StudiesView(view: StudiesViewProps) {
@@ -282,8 +364,8 @@ export function StudiesView(view: StudiesViewProps) {
     ...(view.counts
       ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
           key: arm,
-          header: CLAUSES.find(([clause]) => clause === arm)![1],
-          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          header: `${CLAUSES.find(([clause]) => clause === arm)![1]}: ${armHeader(armFields(rows, arm, view.counts!, view.frame))}`,
+          value: (row) => (row.single ? ONE_ROW : countText(armsOf(row)[arm], view.counts!)),
           render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
         }))
       : []),
@@ -332,7 +414,13 @@ export function StudiesView(view: StudiesViewProps) {
   ];
 
   return (
-    <Section title="Studies">
+    <Section title="Studies and data">
+      <SegmentedControl label="Show" options={VIEWS} value={view.view} onChange={view.onViewChange} />
+      {view.view === "data" ? (
+        <DataView view={view} />
+      ) : (
+        <>
+      {!folded && !view.counts && <CountsUnset onGoToCounts={view.onGoToCounts} />}
       <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
         {view.preview ? (
           <PreviewLine {...view.preview} name={name} unread={view.unread} />
@@ -452,6 +540,8 @@ export function StudiesView(view: StudiesViewProps) {
           )}
         </>
       )}
+        </>
+      )}
       {view.footer}
     </Section>
   );
@@ -460,12 +550,15 @@ export function StudiesView(view: StudiesViewProps) {
 /** The section's props, and what its foot hands on once the studies are confirmed. */
 type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
+  /** Takes the member to the Counts control. */
+  onGoToCounts: () => void;
 };
 
-const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
+const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCounts }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
   const [reopened, setReopened] = useState(false);
+  const [showing, setShowing] = useState<View>("studies");
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<StudiesViewProps["message"]>();
 
@@ -481,6 +574,10 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
   const comparability = view.content.comparability;
   const counting = useMemo(() => kept.data && checkCounts(kept.data, selection, comparability), [kept.data, selection, comparability]);
   const rowsKept = counting?.rowsKept;
+  const terms = useMemo(
+    () => runTerms({ vocabularies: kept.vocabularies, engineVersion: data.run?.engine?.version }),
+    [kept.vocabularies, data.run?.engine?.version],
+  );
   const saved = spec.content;
   const savedData = useRunData(latest.topicId, proposed && saved ? saved.selection : undefined);
   const was = useMemo(
@@ -550,6 +647,12 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
 
   return (
     <StudiesView
+      view={showing}
+      onViewChange={setShowing}
+      terms={terms}
+      studies={remaining(comparability ?? { variants: [], overlaps: [], studies: [], exclusions: [] })}
+      frame={data.run?.frames.find((f) => f.version === latest.selection?.schemaVersion)}
+      onGoToCounts={onGoToCounts}
       inclusion={inclusion}
       rowsKept={rowsKept}
       preview={preview}

@@ -26,7 +26,8 @@ const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: strin
   });
 
 /** The fields, values and rows of the run a selection reads: its fields from
- *  the topic's cached runs, its values and rows from the run's results. */
+ *  the topic's cached runs, its values and rows from the run's results, and
+ *  the vocabularies those values name. */
 export function useRunData(topicId: string, selection: AnalysisSelection | undefined) {
   const queryClient = useQueryClient();
   const runs = useQuery(runsQuery(topicId));
@@ -42,5 +43,5 @@ export function useRunData(topicId: string, selection: AnalysisSelection | undef
   );
   /** The selection names a run the topic does not hold, or no schema version. */
   const unreadable = runs.isSuccess && (run === undefined || schemaVersion === "");
-  return { data, error: reads.error ?? runs.error, unreadable };
+  return { data, vocabularies: reads.data?.vocabularies, error: reads.error ?? runs.error, unreadable };
 }
