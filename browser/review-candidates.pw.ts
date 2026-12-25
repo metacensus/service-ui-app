@@ -80,7 +80,7 @@ test("Review lists mandatory, then selected items, and shows candidates on reque
   // The required task heads the list, tagged in text, and is the one Start next opens.
   await expect(list.first()).toContainText("Required");
   await expect(list.first()).toContainText("Mandatory judgment");
-  await expect(page.getByText("Required tasks come first, then those the run selected for a check.")).toBeVisible();
+  await expect(page.getByText("Tasks are grouped by kind; within each kind, required tasks come first, then those the run selected for a check.")).toBeVisible();
   await toggle.check();
   await expect(list).toHaveCount(3);
   await toggle.uncheck();

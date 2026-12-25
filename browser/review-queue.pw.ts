@@ -59,7 +59,7 @@ test("Review states its progress once, beside Start next task, over the open lis
   await page.goto("/topics/t1/topic-review");
   await expect(page.getByTestId("review-progress")).toContainText("2 left · 1 of 3 decided");
   await expect(page.getByText(/Progress|To check/)).toHaveCount(0);
-  await expect(page.getByText("Required tasks come first, then those the run selected for a check.")).toBeVisible();
+  await expect(page.getByText("Tasks are grouped by kind; within each kind, required tasks come first, then those the run selected for a check.")).toBeVisible();
   await expect(page.getByText(/Reviewing as/)).toBeVisible();
 
   // Status opens on Open, and the list is never collapsed.
