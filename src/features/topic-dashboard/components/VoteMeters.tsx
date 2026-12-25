@@ -12,7 +12,9 @@ type VoteMetersProps = {
 const VoteMeters = ({ prop, votes, members }: VoteMetersProps) => {
   const meters = voteMeters(prop, votes, members);
   return meters.length === 0 ? (
-    <p className="text-sm text-muted-foreground">No votes cast yet.</p>
+    <p className="text-sm text-muted-foreground">
+      {votes.some((vote) => !vote.removal) ? "No member has voted yet." : "No votes cast yet."}
+    </p>
   ) : (
     <div className="flex flex-col gap-2">
       {meters.map((meter) => (

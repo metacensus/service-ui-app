@@ -77,7 +77,9 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
             methodologyOf={methodologyOf}
             votes={votes.data?.filter((vote) => vote.content?.propId === statement.id)}
             members={members.data}
-            votesFailed={votes.isError || members.isError}
+            votesFailed={votes.isError}
+            membersFailed={members.isError}
+            onRetryMembers={() => void members.refetch()}
             userId={userId}
             member={member}
           />
@@ -97,13 +99,14 @@ type CardProps = {
   votes: readonly VoteSigned[] | undefined;
   /** The topic's members, whom the split is counted out of. */
   members: readonly Member[] | undefined;
-  /** The votes or the members. */
   votesFailed: boolean;
+  membersFailed: boolean;
+  onRetryMembers: () => void;
   userId: string | undefined;
   member: boolean;
 };
 
-const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, members, votesFailed, userId, member }: CardProps) => {
+const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, members, votesFailed, membersFailed, onRetryMembers, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
   const guideline = statement.content.guideline ?? blankGuideline;
   const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
@@ -161,10 +164,12 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
           </div>
           {votes && members ? (
             <VoteMeters prop={statement} votes={votes} members={members} />
+          ) : membersFailed ? (
+            <ErrorState onRetry={onRetryMembers}>Could not load the members the votes are counted out of.</ErrorState>
           ) : votesFailed ? (
             <p className="text-sm">The votes could not be loaded.</p>
           ) : (
-            <LoadingState label="Loading votes" lines={1} />
+            <LoadingState label="Loading the tally" lines={1} />
           )}
         </div>
       </Card>
