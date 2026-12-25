@@ -1,6 +1,6 @@
 import { AnalysisFilter_Operator, PaperFilter_Paper_Outcome, type AnalysisFilter, type AnalysisSelection, type PaperFilter_Paper } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { derivedChange, dataOf, panelSelection, selectionKeeps, VALUES, type RunData } from "./model";
+import { derivedChange, dataOf, panelSelection, selectionKeeps, VALUES, type Field, type RunData, type Row } from "./model";
 import { SPEC, derivedCountsFixture } from "./derivedFixtures";
 import { paperList, previewFilters, reasonOf } from "./papers";
 import { partsData, partsSelection } from "./partsFixtures";
@@ -108,5 +108,45 @@ describe("the papers a selection keeps", () => {
     const { kept: n, papers } = paperList(counted, selection, ["p1", "p2"].map(kept));
     expect(n).toBe(0);
     expect(papers.map((paper) => paper.reason)).toEqual(Array(2).fill(`Left out by Counts: its rows hold counts the run derived. ${derivedChange}`));
+  });
+
+  it("gives each paper its own reason where a derived count leaves out one paper's rows and another's arm is held by derived values", () => {
+    const field = (name: string, entity: string, type: string, vocabulary: string): Field => ({ name, type, entity, description: "", required: false, derived: name !== "e1", vocabulary });
+    const row = (paperId: string, entity: string, key: string, parentKey: string, cells: Row["cells"] = {}): Row => ({ paperId, entity, key, parentKey, cells });
+    const mixed: RunData = {
+      parents: { study: "", arm: "study", cohort: "study" },
+      fields: [field("e1", "study", "string", "v1"), field("e2", "study", "string", "v2"), field("n_events", "arm", "integer", ""), field("n_total", "arm", "integer", "")],
+      countFields: ["n_events", "n_total"],
+      rows: [
+        row("p1", "study", "p1/s", "", { e1: ["a"], e2: ["b"] }),
+        row("p1", "arm", "p1/a", "p1/s"),
+        row("p6", "study", "p6/s", "", { e1: ["a"], e2: ["b"] }),
+        row("p6", "cohort", "p6/c", "p6/s"),
+      ],
+      vocabularies: { v1: [["a", "a"]], v2: [["b", "b"]] },
+      retired: {},
+    };
+    const selection: AnalysisSelection = {
+      ...partsSelection(),
+      outcome: undefined,
+      exposure: keeps("e1", ["a"]),
+      comparator: keeps("e2", ["b"]),
+      filters: [],
+      counts: { events: "n_events", total: "n_total" },
+    };
+    expect(selectionKeeps(mixed, selection).papers).toEqual([]);
+    expect(selectionKeeps(mixed, { ...selection, includeDerived: true }).papers).toEqual(["p1", "p6"]);
+    const { papers } = paperList(mixed, selection, ["p1", "p6"].map(kept));
+    expect(papers.map((paper) => paper.reason)).toEqual([
+      `Left out by Counts: its rows hold counts the run derived. ${derivedChange}`,
+      "Kept by the filters, but no kept row holds the Comparator.",
+    ]);
+  });
+
+  it("says a paper the preview keeps is not counted in the studies where the parts list's rule does not keep it, under any cause above", () => {
+    const { papers } = paperList(data, { ...partsSelection(), filters: [keeps("colour", ["purple"]), keeps("result", ["unripe"])] }, ["paper-1", "paper-2", "paper-3", "paper-4"].map(kept));
+    const notCounted = papers.filter((paper) => !paper.kept);
+    expect(notCounted.length).toBeGreaterThan(0);
+    for (const paper of notCounted) expect(paper.reason).toBe("Kept by the filters, but not counted in the studies.");
   });
 });

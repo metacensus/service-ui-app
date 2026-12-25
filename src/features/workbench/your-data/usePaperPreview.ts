@@ -20,12 +20,13 @@ export type PaperPreview = { papers: PaperFilter_Paper[] | undefined; waiting: b
  *  of ticks is one request, and read again no more than once a minute for the same filters. The request stores nothing. */
 export function usePaperPreview(topicId: string, data: RunData | undefined, selection: AnalysisSelection | undefined): PaperPreview {
   const filters = data ? previewFilters(data, selection) : undefined;
-  const key = filters && JSON.stringify(filters);
-  const held = useDebounced(key, PREVIEW_DELAY);
-  const send = filters !== undefined && filters.length > 0 && held !== undefined && selection !== undefined;
+  /** The request as one value, so a run or schema version never pairs with filters it was not held with. */
+  const request = filters && selection && JSON.stringify({ runId: selection.runId, schemaVersion: selection.schemaVersion, filters });
+  const held = useDebounced(request, PREVIEW_DELAY);
+  const send = filters !== undefined && filters.length > 0 && held !== undefined;
   const query = useQuery({
-    queryKey: ["workbench-paper-preview", topicId, selection?.runId, selection?.schemaVersion, held],
-    queryFn: () => apiClient.unsigned.previewPaperFilter({ topicId, runId: selection!.runId, schemaVersion: selection!.schemaVersion, filters: JSON.parse(held!) as AnalysisFilter[] }),
+    queryKey: ["workbench-paper-preview", topicId, held],
+    queryFn: () => apiClient.unsigned.previewPaperFilter({ topicId, ...(JSON.parse(held!) as { runId: string; schemaVersion: string; filters: AnalysisFilter[] }) }),
     enabled: send,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
@@ -37,5 +38,5 @@ export function usePaperPreview(topicId: string, data: RunData | undefined, sele
   if (filters === undefined) return { ...none, unavailable: "A filter holds a value its list does not offer; replace it to see the papers." };
   if (filters.length === 0) return { ...none, unavailable: undefined };
   if (query.isError) return { ...none, unavailable: "The papers could not be read just now." };
-  return { papers: query.data?.papers, waiting: query.data === undefined, unavailable: undefined, busy: key !== held || query.isFetching };
+  return { papers: query.data?.papers, waiting: query.data === undefined, unavailable: undefined, busy: request !== held || query.isFetching };
 }

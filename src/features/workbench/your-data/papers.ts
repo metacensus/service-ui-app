@@ -28,15 +28,16 @@ export function reasonOf(data: RunData, paper: PaperFilter_Paper): string {
   }
 }
 
-/** Why a paper the filters keep is left out of the parts list's count, first match: a count the run derived refuses its
- *  rows, which Values would read; no kept row holds an arm, under Counts; or its rows pass only through values the run
+/** Why a paper the filters keep is left out of the parts list's count, first match: a count the run derived refuses this
+ *  paper's rows, which Values would read; no kept row holds an arm, under Counts; or its rows pass only through values the run
  *  derived, which Values leaves out. */
 function leftOutReason(data: RunData, selection: AnalysisSelection | undefined, paperId: string): string {
   const withDerived = Boolean(selection && !selection.includeDerived && selectionKeeps(data, { ...selection, includeDerived: true }).papers.includes(paperId));
-  if (selection && withDerived && leftOutByCounts(data, readingOf(data, selection), false, selection.counts).length > 0)
+  const own = { ...data, rows: data.rows.filter((row) => row.paperId === paperId) };
+  if (selection && withDerived && leftOutByCounts(own, readingOf(own, selection), false, selection.counts).length > 0)
     return `Left out by Counts: its rows hold counts the run derived. ${derivedChange}`;
   const arms = selection?.counts
-    ? CLAUSES.filter(([key]) => key !== "outcome").filter(([key]) => !armKeeps(data, selection, key as "exposure" | "comparator").papers.includes(paperId))
+    ? CLAUSES.filter(([key]) => key !== "outcome" && selection[key]).filter(([key]) => !armKeeps(data, selection, key as "exposure" | "comparator").papers.includes(paperId))
     : [];
   if (arms.length > 0) return arms.map(([, label]) => `Kept by the filters, but no kept row holds the ${label}.`).join(" ");
   if (withDerived) return `Kept only through values the run derived, and Values is set to ${VALUES.reported}.`;
