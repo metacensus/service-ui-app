@@ -144,7 +144,8 @@ test("a correction records one judgment on the item, with its value in the cell'
   });
   await page.goto(task);
 
-  await page.getByLabel("Correct").check();
+  await page.getByRole("button", { name: "Correct" }).click();
+  await expect(page.getByLabel("Corrected value")).toBeFocused();
   await page.getByLabel("Corrected value").fill("118");
   await page.getByLabel("Note (optional)").fill("Table 1 says 118.");
   await page.getByRole("button", { name: "Save correction" }).click();
@@ -169,7 +170,6 @@ test("a confirmation records one judgment on the item", async ({ page }) => {
   });
   await page.goto(task);
 
-  await page.getByLabel("Confirm").check();
   await page.getByRole("button", { name: "Confirm" }).click();
 
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
@@ -186,9 +186,10 @@ test("an item that is not a value offers no correction", async ({ page }) => {
   await serveTask(page, [], "reading");
   await page.goto(task);
 
-  await expect(page.getByLabel("Confirm")).toBeVisible();
-  await expect(page.getByLabel("Reject")).toBeVisible();
-  await expect(page.getByLabel("Correct")).toHaveCount(0);
+  const decision = page.getByRole("group", { name: "Decision" });
+  await expect(decision.getByRole("button", { name: "Confirm" })).toBeVisible();
+  await expect(decision.getByRole("button", { name: "Reject" })).toBeVisible();
+  await expect(decision.getByRole("button", { name: "Correct" })).toHaveCount(0);
 });
 
 test("the task shows every member's judgment by name, and the member's own as theirs", async ({ page }) => {
@@ -215,9 +216,9 @@ test.describe("when the topic refuses the member's judgment", () => {
     );
     await page.goto(task);
 
-    await page.getByLabel("Reject").check();
-    await page.getByLabel("Why is it wrong?").fill("Wrong row.");
     await page.getByRole("button", { name: "Reject" }).click();
+    await page.getByLabel("Why is it wrong?").fill("Wrong row.");
+    await page.getByRole("button", { name: "Save rejection" }).click();
     await expect(page.getByText("Only the topic's members decide review items.")).toBeVisible();
   });
 });
@@ -233,7 +234,66 @@ test.describe("when no API serves judgments", () => {
     await page.goto(task);
 
     // The read retries a 503 before it settles.
-    await expect(page.getByTestId("task-decision")).toContainText("read-only", { timeout: 10_000 });
-    await expect(page.getByRole("radiogroup", { name: "Decision" })).toHaveCount(0);
+    await expect(page.getByTestId("task-decide")).toContainText("read-only", { timeout: 10_000 });
+    await expect(page.getByRole("group", { name: "Decision" })).toHaveCount(0);
   });
 });
+
+test("Correct and Reject open their field under the row, and close back to their button", async ({ page }) => {
+  await serveTask(page);
+  await page.goto(task);
+
+  const reject = page.getByRole("button", { name: "Reject", exact: true });
+  const correct = page.getByRole("button", { name: "Correct", exact: true });
+  await expect(reject).toHaveAttribute("aria-expanded", "false");
+  await reject.click();
+  await expect(reject).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByLabel("Why is it wrong?")).toBeFocused();
+  await reject.click();
+  await expect(page.getByLabel("Why is it wrong?")).toHaveCount(0);
+  await expect(reject).toBeFocused();
+
+  await correct.click();
+  await expect(page.getByLabel("Corrected value")).toBeFocused();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByLabel("Corrected value")).toHaveCount(0);
+  await expect(correct).toBeFocused();
+});
+
+test("a rejection needs its reason, and Enter in the reason saves it", async ({ page }) => {
+  await serveTask(page);
+  let posted: JudgmentCreateRequest | undefined;
+  await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posted = route.request().postDataJSON();
+    return route.fulfill(json({ ...rejected, ...posted, id: "j2", userId: "u1" }));
+  });
+  await page.goto(task);
+
+  await page.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByRole("button", { name: "Save rejection" })).toBeDisabled();
+  await page.getByLabel("Why is it wrong?").fill("Wrong row.");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => posted?.acts[0]).toMatchObject({ act: "Rejected", note: "Wrong row." });
+  await expect(page).toHaveURL(/units\//);
+});
+
+for (const [width, height] of [[1440, 900], [375, 812]] as const)
+  test(`the question and its three buttons are in the first view at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await serveTask(page);
+    await page.goto(task);
+
+    const decide = page.getByTestId("task-decide");
+    await expect(page.getByTestId("task-focus-question")).toBeInViewport({ ratio: 1 });
+    for (const name of ["Confirm", "Correct", "Reject"])
+      await expect(decide.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(page.getByText("Should Sample size")).toHaveCount(1);
+    await expect(page.getByTestId("task-header")).not.toContainText(/question/i);
+    await expect(decide).toContainText("Should Sample size = 120");
+    await expect(decide.getByRole("group", { name: "Decision" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Reject" }).click();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });

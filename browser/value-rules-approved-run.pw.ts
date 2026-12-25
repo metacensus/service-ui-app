@@ -86,7 +86,6 @@ test("Review lists the approved papers only, and a decision is recorded, with a 
   await expect(detail.getByRole("heading", { name: "How the extraction reached this value" })).toBeVisible();
   await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.getByLabel("Confirm").check();
   await page.getByRole("button", { name: "Confirm" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
   expect(posted).toMatchObject({ topicId: "t1", runId: "r1", itemKey: "k0", acts: [{ act: "Confirmed" }] });
