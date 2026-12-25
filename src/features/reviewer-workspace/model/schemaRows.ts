@@ -25,9 +25,12 @@ export function headsOf(columns: readonly Column[]): string[] {
 /** The width of a head's sort-and-filter button, beside its name. */
 export const SLOT = "2.25rem";
 
-/** A column's CSS grid track at a level, as wide as its head up to `HEAD_CHARS` and its `SLOT`. */
+/** The width of a head's pin, after its `SLOT`. */
+const PIN = "2rem";
+
+/** A column's CSS grid track at a level, as wide as its head up to `HEAD_CHARS`, its `SLOT` and its `PIN`. */
 export function trackOf(column: Column, head: string, level: Level): string {
   const narrow = column.kind === "key" || column.kind === "number";
   const least = [2, narrow ? 6 : 10, narrow ? 8 : 20][level];
-  return `max(${least}rem, calc(${Math.min(head.length, HEAD_CHARS)}ch + 1rem + ${SLOT}))`;
+  return `max(${least}rem, calc(${Math.min(head.length, HEAD_CHARS)}ch + 1rem + ${SLOT} + ${PIN}))`;
 }
