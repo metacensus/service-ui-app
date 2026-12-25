@@ -458,15 +458,12 @@ function read(data: RunData, { filters, arms, unread = new Set() }: Reading, inc
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts, tally?: string): Counts {
   const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
   const kind = { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
-  return tally ? { ...kind, total: totalOf(data, kept, tally) } : kind;
+  return tally ? { ...kind, total: totalOf(kept, tally) } : kind;
 }
 
-/** The sum of a field's numbers over the rows: each row's own, else its nearest ancestor's that holds the field. A row with
- *  none adds nothing. */
-const totalOf = (data: RunData, rows: Row[], field: string): number => {
-  const byKey = new Map(data.rows.map((row) => [row.key, row]));
-  return rows.reduce((sum, row) => sum + (chainOf(byKey, row).find((at) => at.numbers?.[field]?.length)?.numbers?.[field] ?? []).reduce((a, b) => a + b, 0), 0);
-};
+/** The sum of a field's numbers over the rows, each row's own alone: a number a parent holds is not added once for each child. A
+ *  row with none adds nothing. */
+const totalOf = (rows: Row[], field: string): number => rows.reduce((sum, row) => sum + (row.numbers?.[field] ?? []).reduce((a, b) => a + b, 0), 0);
 
 export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
   keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts, selection?.tally || undefined);

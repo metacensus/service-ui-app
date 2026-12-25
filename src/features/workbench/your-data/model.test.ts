@@ -642,6 +642,17 @@ describe("the total a selection's tally keeps", () => {
     expect(all.total).toBe(1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11);
   });
 
+  it("adds a row's own number only, so a parent's is not counted once for each child", () => {
+    const rows = [
+      { paperId: "p", entity: "study", key: "a", parentKey: "", cells: {}, numbers: { [WEIGHT]: [5] } },
+      { paperId: "p", entity: "arm", key: "b", parentKey: "a", cells: {} },
+      { paperId: "p", entity: "arm", key: "c", parentKey: "a", cells: {} },
+    ];
+    const nested = { ...data, parents: { study: "", arm: "study" }, rows };
+    expect(keeps(nested, [], true, undefined, WEIGHT)).toMatchObject({ rows: 3, total: 5 });
+    expect(keeps({ ...nested, rows: rows.slice(1) }, [], true, undefined, WEIGHT).total).toBe(0);
+  });
+
   it("leaves the total absent when no field is chosen", () => {
     expect("total" in keeps(data, [], true)).toBe(false);
     expect("total" in selectionKeeps(data, partsSelection())).toBe(false);
