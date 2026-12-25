@@ -1,7 +1,7 @@
 // Findings of one paper as a library-ui Tree: a node per ancestor row of the run's schema, a line per finding.
 
 import { Fragment, type ReactNode } from "react";
-import { Chip, SearchInput, Tree, runEntityName, type RunTerms, type TreeNodeState } from "@metacensus/library-ui";
+import { Chip, SearchInput, Tree, runFieldName, type RunTerms, type TreeNodeState } from "@metacensus/library-ui";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import { selectionKey, type Selection } from "./selection";
 import {
@@ -89,7 +89,7 @@ export function CleanTree({
     const level = levelOfNode(node)!;
     const own = ownFieldsOf(terms, node.rows[0]!, level).slice(0, LINE_FIELDS);
     const count = shownRows(node).length;
-    const shown = [runEntityName(level.entity), node.valueText, ...ownText(own)].filter(Boolean);
+    const shown = [runFieldName("", level.entity), node.valueText, ...ownText(own)].filter(Boolean);
     return `${[...shown, count].join(" ")} ${count === 1 ? "finding" : "findings"}`;
   };
   const findingLabel = (row: Row) => {
@@ -173,7 +173,7 @@ function GroupLine({ node, state, count, query, terms }: { node: TreeNode; state
     <span className={`flex w-full items-baseline gap-2 ${state.level === 1 ? "py-1.5" : "py-0.5"}`}>
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
         <Chip className="inline-flex shrink-0 items-center self-center text-xs font-bold">
-          {runEntityName(level.entity)}
+          {runFieldName("", level.entity)}
         </Chip>{" "}
         <span className={`min-w-0 break-words ${state.level === 1 ? "text-[15px] font-semibold" : "font-medium"}`}>
           <Highlight text={node.valueText} query={query} />
