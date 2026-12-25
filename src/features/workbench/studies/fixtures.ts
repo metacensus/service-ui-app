@@ -9,7 +9,6 @@ import {
   type Result,
   type ResultRow,
 } from "@metacensus/library-api";
-import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { FixtureBuilder, RECORDED, RUN, type Fixture } from "../fake/fixtures";
 import { namesOf } from "../fake/papers";
 
@@ -61,15 +60,23 @@ const result = (paperId: string, rows: ResultRow[]): Result => ({
   rows,
 });
 
-const FIELDS = [RESULT_FIELDS.measureType, RESULT_FIELDS.estimate, RESULT_FIELDS.ciLower, RESULT_FIELDS.ciUpper, RESULT_FIELDS.total];
+/** The fixture's own names for its rows' fields. */
+const MEASURE = "measure";
+/** The field a row's effect rests on. */
+export const EFFECT = "estimate";
+const LOWER = "lower";
+const UPPER = "upper";
+const TOTAL = "total";
 
-const type = () => ({ field: RESULT_FIELDS.measureType, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [], derivations: [] });
+const FIELDS = [MEASURE, EFFECT, LOWER, UPPER, TOTAL];
+
+const type = () => ({ field: MEASURE, values: [{ kind: Value_Kind.Text, text: "odds_ratio", number: "", flag: false, missing: "" }], evidenceKeys: [], derivations: [] });
 const effect = (estimate: string, lower: string, upper: string, n: string, evidence: string[] = []): ResultRow["cells"] => [
   type(),
-  cell(RESULT_FIELDS.estimate, estimate, evidence),
-  cell(RESULT_FIELDS.ciLower, lower),
-  cell(RESULT_FIELDS.ciUpper, upper),
-  cell(RESULT_FIELDS.total, n),
+  cell(EFFECT, estimate, evidence),
+  cell(LOWER, lower),
+  cell(UPPER, upper),
+  cell(TOTAL, n),
 ];
 
 /** A topic whose spec `as-studies` keeps five papers' rows: p1's two rows with
@@ -126,7 +133,7 @@ export const studiesFixture = (): Fixture => {
       })),
     })),
   }));
-  return { ...built, specs: [spec], runs, results };
+  return { ...built, specs: [spec], runs, results, effects: [EFFECT] };
 };
 
 /** The outcome each paper's rows hold in `uncountedFixture`. */
