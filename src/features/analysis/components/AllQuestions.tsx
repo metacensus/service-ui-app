@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useClaimAll } from "../hooks/useEvidenceQuestions";
 import type { SetPlace } from "../hooks/usePlace";
 import { VIEWS, type AnalysisPlace, type AnalysisView } from "../model/place";
-import { pageOf, shownQuestions, type QuestionTableState } from "../model/questionTable";
+import type { QuestionTableState } from "../model/questionTable";
 import ClaimAllShown from "./ClaimAllShown";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
@@ -26,7 +26,7 @@ type Props = {
 const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Props) => {
   const { view } = place;
   const [pageSize, setPageSize] = useState(25);
-  const read: QuestionTableState = {
+  const table: QuestionTableState = {
     q: place.q,
     category: place.category,
     state: place.state,
@@ -35,12 +35,9 @@ const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Pr
     pageSize,
     open: place.open,
   };
-  const shown = shownQuestions(questions, people, read);
-  // A page past the last is the last, and the address takes it on its next write.
-  const table = { ...read, page: pageOf(shown, read).page };
   const onTableChange = ({ pageSize: size, ...change }: Partial<QuestionTableState>) => {
     if (size !== undefined) setPageSize(size);
-    onPlace({ page: table.page, ...change });
+    onPlace(change);
   };
   const claim = useClaimAll(topicId);
   if (questions.length === 0) {
@@ -48,21 +45,18 @@ const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Pr
   }
   return (
     <div className="mt-2 flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        {view === "category" && <ClaimAllShown shown={shown} userId={userId} claim={claim} />}
-      </div>
+      <SegmentedControl label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
       {view === "category" && (
         <QuestionsByCategory
           topicId={topicId}
           questions={questions}
-          shown={shown}
           people={people}
           userId={userId}
           table={table}
           onTableChange={onTableChange}
           failed={claim.data}
           onHeld={claim.reset}
+          actions={(shown) => <ClaimAllShown shown={shown} pageSize={pageSize} userId={userId} claim={claim} />}
         />
       )}
       {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} userId={userId} />}

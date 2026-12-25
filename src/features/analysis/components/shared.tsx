@@ -86,12 +86,14 @@ export const HoldButton = ({
   userId,
   onSaved,
   compact,
+  describedBy,
 }: {
   topicId: string;
   question: Question;
   userId: string | undefined;
   onSaved?: () => void;
   compact?: boolean;
+  describedBy?: string;
 }) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
@@ -104,6 +106,7 @@ export const HoldButton = ({
         variant="secondary"
         size={compact ? "compact" : "default"}
         aria-label={`${label}: ${question.text}`}
+        aria-describedby={describedBy}
         disabled={setHold.isPending}
         onClick={() => setHold.mutate({ questionId: question.id, held }, { onSuccess: onSaved })}
       >

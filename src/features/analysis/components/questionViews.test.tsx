@@ -22,7 +22,7 @@ vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
 import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { INITIAL_PLACE, type AnalysisPlace } from "../model/place";
-import { INITIAL_TABLE, shownQuestions, type QuestionTableState } from "../model/questionTable";
+import { INITIAL_TABLE, type QuestionTableState } from "../model/questionTable";
 import type { useClaimAll } from "../hooks/useEvidenceQuestions";
 import ClaimAllShown from "./ClaimAllShown";
 import AllQuestions from "./AllQuestions";
@@ -107,7 +107,6 @@ const category = (userId: string | undefined, table: QuestionTableState = INITIA
   <QuestionsByCategory
     topicId="t1"
     questions={questions}
-    shown={shownQuestions(questions, people, table)}
     people={people}
     userId={userId}
     table={table}
@@ -128,6 +127,26 @@ describe("QuestionsByCategory", () => {
     expect(markup.match(/aria-haspopup="dialog"/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("sorts Category by the topic's order and Status by the states' order", () => {
+    const order = (sort: QuestionTableState["sort"]) => {
+      const markup = markupOf(category("u1", { ...INITIAL_TABLE, sort }));
+      return ["first", "second", "third"].sort((a, b) => markup.indexOf(`the ${a} measure`) - markup.indexOf(`the ${b} measure`));
+    };
+    expect(order({ column: "category", direction: "descending" })).toEqual(["third", "first", "second"]);
+    expect(order({ column: "state", direction: "descending" })).toEqual(["third", "second", "first"]);
+    expect(order({ column: "state", direction: "ascending" })).toEqual(["first", "second", "third"]);
+  });
+
+  it("filters, facets and pages the rows it holds", () => {
+    const shown = (table: Partial<QuestionTableState>) => {
+      const markup = markupOf(category("u1", { ...INITIAL_TABLE, ...table }));
+      return ["first", "second", "third"].filter((n) => markup.includes(`Is the ${n} measure stated?`));
+    };
+    expect(shown({ q: "ADA" })).toEqual(["second", "third"]);
+    expect(shown({ category: ["Alpha"], state: ["held"] })).toEqual(["second"]);
+    expect(shown({ pageSize: 2, page: 1 })).toEqual(["third"]);
+  });
+
   it("opens a band with the papers and the holders", () => {
     const markup = markupOf(category("u1", { ...INITIAL_TABLE, open: ["q3"] }));
     expect(markup).toContain("<a>a</a> · <a>b</a> · <a>c</a>");
@@ -138,6 +157,9 @@ describe("QuestionsByCategory", () => {
     const failed = new Map<string, unknown>([["q1", new Error("no")], ["q2", new Error("no")]]);
     const markup = markupOf(category("u1", INITIAL_TABLE, failed));
     expect(markup.match(/We couldn&#x27;t save that\. Try again\./g)).toHaveLength(1);
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).toContain('aria-describedby="claim-reason-q1"');
+    expect(markup).toContain('id="claim-reason-q1"');
   });
 });
 
@@ -145,24 +167,61 @@ describe("ClaimAllShown", () => {
   const idle = { isPending: false, data: undefined, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
 
   it("counts the shown questions the member does not hold", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={idle} />)).toContain("Claim all shown · 1");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
+  });
+
+  it("says when the matching questions run past the page", () => {
+    const markup = markupOf(<ClaimAllShown shown={questions} pageSize={2} userId="u1" claim={idle} />);
+    expect(markup).toContain("Claim 1 question that matches, across all pages");
   });
 
   it("offers nothing without a member or with nothing to claim", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} userId={undefined} claim={idle} />)).toBe("");
-    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} userId="u1" claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId={undefined} claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} pageSize={25} userId="u1" claim={idle} />)).toBe("");
   });
 
   it("ignores a failure the member has since cleared", () => {
     const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
   });
 
   it("says how many could not be claimed", () => {
     const claim = { ...idle, data: new Map([["q1", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={claim} />)).toContain(
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={claim} />)).toContain(
       "1 question could not be claimed; each says why on its row.",
     );
+  });
+});
+
+describe("a bulk claim with several failures", () => {
+  it("announces once, with each reason described from its row", () => {
+    const list = [
+      ...questions,
+      question({ id: "q4", text: "Is the fourth measure stated?", category: "Alpha", paperIds: [], holders: [] }),
+    ];
+    const failed = new Map<string, unknown>([["q1", new Error("no")], ["q4", new Error("no")]]);
+    const claim = { isPending: false, data: failed, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
+    const markup = markupOf(
+      <>
+        <ClaimAllShown shown={list} pageSize={25} userId="u1" claim={claim} />
+        <QuestionsByCategory
+          topicId="t1"
+          questions={list}
+          people={people}
+          userId="u1"
+          table={INITIAL_TABLE}
+          onTableChange={() => {}}
+          failed={failed}
+          onHeld={() => {}}
+        />
+      </>,
+    );
+    // The table's own row count is a status of the library's; the bulk claim adds exactly one.
+    expect(markup.match(/role="status"[^>]*>[^<]*could not be claimed/g)).toHaveLength(1);
+    expect(markup.match(/role="status"/g)).toHaveLength(2);
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).toContain("2 questions could not be claimed");
+    expect(markup.match(/aria-describedby="claim-reason-q[14]"/g)).toHaveLength(2);
   });
 });
 
@@ -181,7 +240,7 @@ describe("claiming", () => {
     expect(table).toContain('aria-label="Claim: Is the first measure stated?"');
     expect(table).toContain('aria-label="Leave: Is the second measure stated?"');
     expect(table).not.toContain("Leave: Is the third measure stated?");
-    expect(markupOf(all(placeOf()))).toContain("Claim all shown · 1");
+    expect(markupOf(all(placeOf()))).toContain("Claim 1 question that matches");
     const other = markupOf(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u2" />);
     expect(other).toContain('aria-label="Join: Is the second measure stated?"');
   });
@@ -274,7 +333,7 @@ describe("the address's place", () => {
     expect(markup).toContain("Is the fourth measure stated?");
     expect(markup).not.toContain("Is the second measure stated?");
     expect(markup).not.toContain("Is the third measure stated?");
-    expect(markup).toContain("Claim all shown · 2");
+    expect(markup).toContain("Claim 2 questions that match");
   });
 
   it("shows the last page for a page past the end", () => {

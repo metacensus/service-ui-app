@@ -3,22 +3,28 @@ import { Button } from "@metacensus/library-ui";
 import type { useClaimAll } from "../hooks/useEvidenceQuestions";
 import { claimable } from "../model/questionTable";
 
-type Props = { shown: readonly Question[]; userId: string | undefined; claim: ReturnType<typeof useClaimAll> };
+type Props = {
+  /** The rows the table's search and facets pass, across every page. */
+  shown: readonly Question[];
+  pageSize: number;
+  userId: string | undefined;
+  claim: ReturnType<typeof useClaimAll>;
+};
 
-const ClaimAllShown = ({ shown, userId, claim }: Props) => {
+const ClaimAllShown = ({ shown, pageSize, userId, claim }: Props) => {
   const ids = claimable(shown, userId).map((q) => q.id);
   if (!userId || ids.length === 0) return null;
   const failed = ids.filter((id) => claim.data?.has(id)).length;
   return (
-    <span className="inline-flex items-center gap-2">
-      <Button variant="secondary" disabled={claim.isPending} onClick={() => claim.mutate(ids)}>
-        Claim all shown · {ids.length}
+    <span className="inline-flex max-w-full flex-wrap items-center gap-2">
+      <Button variant="secondary" className="h-auto max-w-full whitespace-normal text-left" disabled={claim.isPending} onClick={() => claim.mutate(ids)}>
+        Claim {ids.length} {ids.length === 1 ? "question that matches" : "questions that match"}
+        {shown.length > pageSize && ", across all pages"}
       </Button>
-      {failed > 0 && (
-        <span role="status">
-          {failed} {failed === 1 ? "question" : "questions"} could not be claimed; each says why on its row.
-        </span>
-      )}
+      <span role="status">
+        {failed > 0 &&
+          `${failed} ${failed === 1 ? "question" : "questions"} could not be claimed; each says why on its row.`}
+      </span>
     </span>
   );
 };
