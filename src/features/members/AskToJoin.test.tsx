@@ -7,7 +7,12 @@ import { markSigned } from "@/lib/signingActivity";
 import { badgesOn } from "@/test/badges";
 import type { Standing } from "./hooks";
 
-const state = vi.hoisted(() => ({ standing: undefined as Standing | undefined, error: undefined as Error | undefined }));
+const state = vi.hoisted(() => ({
+  standing: undefined as Standing | undefined,
+  error: undefined as Error | undefined,
+  readFailed: false,
+  refetch: vi.fn(),
+}));
 // A server render runs no press, so a failed one is set on the mutation's result.
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
@@ -23,7 +28,7 @@ const api = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u3", name: "Cy" } }) }));
-vi.mock("./hooks", () => ({ useAdmissions: () => ({ standing: state.standing }) }));
+vi.mock("./hooks", () => ({ useAdmissions: () => ({ standing: state.standing, isError: state.readFailed, refetch: state.refetch }) }));
 
 import { AskToJoin } from "./AskToJoin";
 
@@ -49,9 +54,26 @@ describe("AskToJoin", () => {
     expect(markup).not.toContain("Ask to join");
   });
 
-  it("shows a member nothing", () => {
+  it("says a member is one, with no action", () => {
     state.standing = "member";
+    const markup = render();
+    expect(markup).toContain("Member");
+    expect(markup).not.toContain("Ask to join");
+  });
+
+  it("shows nothing while standing is still being read", () => {
+    state.standing = undefined;
     expect(render()).toBe("");
+  });
+
+  it("says when the reads behind standing failed, and offers to try again", () => {
+    state.standing = undefined;
+    state.readFailed = true;
+    const markup = render();
+    state.readFailed = false;
+    expect(markup).toContain("Couldn&#x27;t check your membership");
+    expect(markup).toContain("Try again");
+    expect(markup).not.toContain("Ask to join");
   });
 
   describe("after a press", () => {

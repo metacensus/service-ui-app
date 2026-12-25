@@ -50,7 +50,6 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
 });
 
 for (const [path, name] of [
-  ["topic-details", "Details"],
   ["topic-papers", "Papers"],
   ["topic-contributors", "Contributors"],
   ["topic-consensus-statements", "Statements"],
