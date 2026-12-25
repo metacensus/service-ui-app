@@ -1,4 +1,5 @@
-import { ApiError, type PropSigned, Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import { ApiError, type Member, type PropSigned, Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import { type Majority, tally } from "@/features/topic-dashboard/model/tally";
 import type { Prop } from "../../../../types/Prop";
 
 /** The screening props, in the order a paper passes them. */
@@ -34,6 +35,46 @@ const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
 export const proposalLine = (prop: Prop | undefined): string => lineOf(prop && screeningOf(prop.content.type));
 
 export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
+
+/** What a screening's majority is, a tally and not a decision: "passing" holds while more than half of those counted vote For. */
+const STATES: Record<Majority, string> = { for: "passing", against: "failing", open: "open" };
+
+/** The facet value of a paper nothing is proposed on. */
+export const NOT_PROPOSED = "Not proposed";
+
+const stateOf = (screening: (typeof SCREENINGS)[number], majority: Majority) => `${screening.label}: ${STATES[majority]}`;
+
+/** Every state a paper's Screening column takes, in the order a paper moves through them. */
+export const OUTCOME_STATES = [
+  NOT_PROPOSED,
+  ...SCREENINGS.flatMap((screening) => (Object.keys(STATES) as Majority[]).map((majority) => stateOf(screening, majority))),
+];
+
+export type ScreeningOutcome = {
+  /** One of `OUTCOME_STATES`. */
+  state: string;
+  /** The state with its For–Against counts, as the list shows it. */
+  line: string;
+};
+
+/** Where a paper's screening stands: its latest proposal's stage and the majority of those who were members when it was made. */
+export function outcomeOf(prop: Prop | undefined, votes: readonly VoteSigned[], members: readonly Member[]): ScreeningOutcome {
+  const screening = prop && screeningOf(prop.content.type);
+  if (!prop || !screening) return { state: NOT_PROPOSED, line: NOT_PROPOSED };
+  const counted = tally(prop, votes, members);
+  const state = stateOf(screening, counted.majority);
+  return { state, line: `${state} (${counted.for}–${counted.against})` };
+}
+
+/** The screening a paper's next proposal is of: the stage after the latest of its stages that is passing, the first when none is. */
+export function nextScreening(props: readonly PropSigned[], votes: readonly VoteSigned[], members: readonly Member[]): ScreeningType {
+  const passing = SCREENINGS.map((screening) => {
+    const latest = latestScreening(props.filter((prop) => prop.content?.type === screening.type));
+    return !!latest && tally(latest, votes, members).majority === "for";
+  });
+  const reached = passing.lastIndexOf(true);
+  return SCREENINGS[Math.min(reached + 1, SCREENINGS.length - 1)].type;
+}
 
 /**
  * Props by the paper their subject names. The server stores a subject

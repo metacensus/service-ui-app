@@ -96,16 +96,18 @@ describe("the papers list", () => {
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
     expect(markup).toContain("Search papers.");
-    expect(markup).toContain("No screening proposed");
+    expect(markup).toContain("Not proposed");
   });
 
-  it("shows each paper's latest screening proposal and its votes", () => {
+  it("shows each paper's latest stage with its majority and counts, and not proposed where none is", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
+    queryClient.setQueryData(memberListQuery("t1").queryKey, [{ id: "u1" }, { id: "u2" }, { id: "u3" }]);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Voted on", "Voted") },
       { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", publication: publication("b2", "Proposed", "Proposed") },
       { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", publication: publication("b3", "Not proposed", "Idle") },
+      { id: "p4", topicId: "t1", publicationId: "b4", authorId: "u1", publication: publication("b4", "Against", "Against") },
     ]);
     const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
       ({ id, authorId: "u1", recorded, content: { topicId: "t1", type, description: "", subject: { paperId } } });
@@ -113,6 +115,7 @@ describe("the papers list", () => {
       proposal("s1", Prop_Type.PaperScreen, "p1", "2026-03-01T00:00:00Z"),
       proposal("e1", Prop_Type.PaperEligible, "p1", "2026-03-02T00:00:00Z"),
       proposal("s2", Prop_Type.PaperScreen, "p2", "2026-03-01T00:00:00Z"),
+      proposal("s4", Prop_Type.PaperScreen, "p4", "2026-03-01T00:00:00Z"),
       proposal("e9", Prop_Type.PaperEligible, "p9", "2026-03-03T00:00:00Z"),
     ]);
     const vote = (propId: string, userId: string, position: Vote_Position) =>
@@ -122,17 +125,21 @@ describe("the papers list", () => {
       vote("e1", "u2", Vote_Position.For),
       vote("e1", "u3", Vote_Position.Against),
       vote("s1", "u1", Vote_Position.For),
+      vote("s2", "u1", Vote_Position.For),
+      vote("s2", "u2", Vote_Position.Against),
+      vote("s4", "u1", Vote_Position.Against),
+      vote("s4", "u2", Vote_Position.Against),
     ]);
 
-    const rows = render(queryClient, <Papers topicId="t1" />)
-      .split("<tbody")[1]
-      .split("<tr")
-      .slice(1);
+    const markup = render(queryClient, <Papers topicId="t1" />);
+    const rows = markup.split("<tbody")[1].split("<tr").slice(1);
     const row = (family: string) => rows.find((tr) => tr.includes(`2021\u00a0${family}`));
 
-    expect(row("Voted")).toContain(">Full text proposed · 2 for · 1 against<");
-    expect(row("Proposed")).toContain(">Title and abstract proposed · no votes<");
-    expect(row("Idle")).toContain(">No screening proposed<");
+    expect(row("Voted")).toContain(">Full text: passing (2–1)<");
+    expect(row("Proposed")).toContain(">Title and abstract: open (1–1)<");
+    expect(row("Against")).toContain(">Title and abstract: failing (0–2)<");
+    expect(row("Idle")).toContain(">Not proposed<");
+    expect(markup).not.toContain("passed");
   });
 
   it.each([
@@ -209,11 +216,13 @@ describe("screening", () => {
     expect(markup).toContain("1 for · Your vote: For");
     expect(markup).toContain(">Change your vote<");
     expect(markup).toContain(">Propose another screening<");
-    expect(markup).not.toContain(">Propose<");
+    expect(markup).not.toContain(">Propose and vote<");
   });
 
   it("says when the paper is not screened yet, and offers the form in its name's words", () => {
     const queryClient = new QueryClient();
+    signedIn(queryClient, true);
+    queryClient.setQueryData(topicVotesQuery("t1").queryKey, []);
     queryClient.setQueryData(papersQuery("t1").queryKey, [paper]);
     queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, []);
 
@@ -221,6 +230,7 @@ describe("screening", () => {
 
     expect(markup).toContain("Not screened yet");
     expect(markup).toContain("2021\u00a0Smith meets the topic&#x27;s criteria on its title and abstract.");
-    expect(markup).toContain(">Propose<");
+    expect(markup).toContain(">Propose and vote<");
+    expect(markup).toContain("Your position");
   });
 });
