@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { FrameRead } from "../data/api-schema";
-import { COLUMN_SHOWN, emptyViews, isMore, keptOf, layoutOf, lineId, mappingGraphOf, mappingOf, traceOf, type ColumnOrder, type GraphKind, type GraphNode, type GraphRead, type MappingGraph, type Slot } from "./schemaMapping";
+import { COLUMN_SHOWN, emptyViews, isMore, keptOf, layoutOf, lineId, mappingGraphOf, mappingOf, traceOf, type ColumnOrder, type GraphKind, type GraphNode, type MappingGraph, type Slot } from "./schemaMapping";
 
 const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string } = {}) => ({
   name,
@@ -219,7 +219,7 @@ describe("keptOf and layoutOf", () => {
 
   describe("a small graph", () => {
     // "grade 3" is read by two fields, "grade 4" and "grade 5" by one each; "tiny" is read by `size` with no value; `idle` is read in no row.
-    const reads: GraphRead[] = [
+    const reads: MappingGraph["reads"] = [
       { wording: "w:grade 3", field: "f:label", value: "v:Alpha" },
       { wording: "w:grade 3", field: "f:label_alt", value: "v:Beta" },
       { wording: "w:grade 4", field: "f:label", value: "v:Alpha" },

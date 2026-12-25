@@ -113,7 +113,7 @@ export const needsReason = (criterion: MethodologyCriterion, required: boolean, 
   criterion.reason === MethodologyCriterion_Reason.Required && (required || value !== "");
 
 /** What a submission refuses: a required criterion left blank, or a reason it needs left empty. */
-export const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
+const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
   (criterion.required && value === "") || (needsReason(criterion, criterion.required, value) && reason === "");
 
 const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
@@ -130,7 +130,7 @@ export const firstOpen = (criteria: readonly Asked[], choices: Choices, paperId:
 };
 
 /** Nothing on the paper lacks what a submission needs. */
-export const paperDone = (criteria: readonly Asked[], choices: Choices, paperId: string) =>
+const paperDone = (criteria: readonly Asked[], choices: Choices, paperId: string) =>
   !criteria.some((asked) => lacks(asked, choices, paperId));
 
 export const firstOpenPaper = (criteria: readonly Asked[], choices: Choices, paperIds: readonly string[]) =>

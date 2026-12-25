@@ -2,9 +2,9 @@ import { encodeBase64 } from "@metacensus/library-api";
 import { authenticatorData, FLAG_BE, FLAG_BS, FLAG_UP, FLAG_UV } from "@metacensus/library-api/signing";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { signer } from "@/features/protection/fixtures";
+import { signer, type Signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
 import { keysQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
@@ -189,8 +189,14 @@ describe("custodyQuery", () => {
 });
 
 describe("readCustodies", () => {
+  let signers: Awaited<ReturnType<typeof signer>>[];
+
+  beforeAll(async () => {
+    signers = await Promise.all([signer(), signer(), signer(), signer()]);
+  });
+
   it("takes the sign-up key's from /self and an added key's only from the later key it vouched for", async () => {
-    const [signUp, first, second] = await Promise.all([signer(), signer(), signer()]);
+    const [signUp, first, second] = signers;
     vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS) } as never);
     vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
       { id: "key:1", content: { publicKey: first.publicKey }, userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS) },
@@ -201,7 +207,7 @@ describe("readCustodies", () => {
   });
 
   it("takes a key's custody from the newest signature it made, whatever the list order", async () => {
-    const [signUp, first, second, third] = await Promise.all([signer(), signer(), signer(), signer()]);
+    const [signUp, first, second, third] = signers;
     vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV | FLAG_BE | FLAG_BS, "2026-01-01T00:00:00Z") } as never);
     vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
       { id: "key:3", content: { publicKey: third.publicKey }, userSignature: await signature(first.keyId, UP_UV | FLAG_BE, "2026-03-01T00:00:00Z") },
@@ -214,7 +220,7 @@ describe("readCustodies", () => {
   });
 
   it("loses only the row of a key that will not decode", async () => {
-    const [signUp, first, second] = await Promise.all([signer(), signer(), signer()]);
+    const [signUp, first, second] = signers;
     vi.spyOn(apiClient, "getSelfSigned").mockResolvedValue({ userSignature: await signature(signUp.keyId, UP_UV) } as never);
     vi.spyOn(apiClient, "listKeysSigned").mockResolvedValue([
       { id: "key:bad", content: { publicKey: "not a key" }, userSignature: await signature(signUp.keyId, UP_UV) },

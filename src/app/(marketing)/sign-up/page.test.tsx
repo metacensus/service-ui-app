@@ -4,7 +4,7 @@ import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { type Passkey, PasskeyError, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { PasskeyError, type RegisteredPasskey, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
@@ -27,7 +27,7 @@ const input = {
   country: "GB",
 };
 const cancelled = new PasskeyError("cancelled");
-const registered: Passkey = { credentialId: new ArrayBuffer(1), publicKey: "registered" };
+const registered: RegisteredPasskey = { credentialId: new Uint8Array([251, 255]).buffer, publicKey: "registered", userHandle: "dXNlcg" };
 const signer = vi.fn(async () => ({}) as Awaited<ReturnType<typeof passkeySigner>>);
 
 beforeEach(() => {
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("SignUpFormSchema", () => {
-  it("reports a short name and a missing country together, and asks for no password", () => {
+  it("reports a short name and a missing country together", () => {
     const result = SignUpFormSchema.safeParse({ ...input, name: "", country: "" });
 
     expect(result.error?.issues.map(({ message }) => message)).toEqual(["Name is too short", "Country is required"]);
@@ -47,7 +47,7 @@ describe("SignUpFormSchema", () => {
 });
 
 describe("submitSignUp", () => {
-  it("registers a passkey, then signs up with no password, into a session the guard passes", async () => {
+  it("registers a passkey, then signs up with its credential id and user handle, into a session the guard passes", async () => {
     await submitSignUp({}, input);
 
     expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" });
@@ -58,7 +58,7 @@ describe("submitSignUp", () => {
     expect(url).toBe("/metacensus/api/v1/signup");
     const body = JSON.parse(String(init?.body));
     expect(body.content).toEqual({ name: "Ada", email: "ada@example.com", country: "GB" });
-    expect(body).not.toHaveProperty("password");
+    expect(body).toMatchObject({ credentialId: "-_8", userHandle: "dXNlcg" });
     await expect(apiClient.resume()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
   });

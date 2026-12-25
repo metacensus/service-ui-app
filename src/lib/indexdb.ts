@@ -5,7 +5,7 @@ const STORE_NAME = "metacensus-store";
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
-export const getPromise = async () => {
+const getPromise = async () => {
   if (!dbPromise) {
     dbPromise = openDB(STORE_NAME, 1, {
       upgrade(db) {
@@ -33,12 +33,12 @@ export async function del(key: string) {
   return db.delete(DB_NAME, key);
 }
 
-export async function clear() {
+async function clear() {
   const db = await getPromise();
   return db.clear(DB_NAME);
 }
 
-export async function keys() {
+async function keys() {
   const db = await getPromise();
   return db.getAllKeys(DB_NAME);
 }

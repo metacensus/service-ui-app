@@ -3,7 +3,6 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSandbox_Kind, AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused, runsQuery } from "@/features/extraction";
-import { defaultCounts } from "./counts";
 import { draftFor, type SpecChange, type SpecContent, type SpecPatch, type SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteBase, WriteOutcome } from "./write";
@@ -67,7 +66,7 @@ export function useSpec(source: SpecSource): SpecHandle {
       id !== undefined
         ? spec.data && { spec: spec.data }
         : run && schemaVersion
-          ? { draft: draftFor(run.id, schemaVersion, sandbox, defaultCounts(run.frames.at(-1)?.entities ?? [])) }
+          ? { draft: draftFor(run.id, schemaVersion, sandbox) }
           : undefined,
     [id, spec.data, run, schemaVersion, sandbox],
   );

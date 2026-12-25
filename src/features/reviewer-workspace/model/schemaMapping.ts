@@ -13,7 +13,7 @@ export type MappingEntry = {
 };
 
 /** A field holding printed wording, with the fields that read it. */
-export type PrintedEntry = MappingEntry & { readers: MappingEntry[] };
+type PrintedEntry = MappingEntry & { readers: MappingEntry[] };
 
 export type Mapping = {
   /** Fields some field names as its `printed_field`, each with its readers, in the entity's order. */
@@ -76,10 +76,10 @@ export type GraphNode = {
 };
 
 /** A line: a field read from a wording, or a value a field read, in `rows` rows. */
-export type GraphLink = { from: string; to: string; rows: number };
+type GraphLink = { from: string; to: string; rows: number };
 
 /** One field's reading of one wording into one value in a row; either end is absent where the row holds none. */
-export type GraphRead = { wording?: string; field: string; value?: string };
+type GraphRead = { wording?: string; field: string; value?: string };
 
 /** An entity's printed wordings, the fields that read them and the values those read, most rows first, with each reading the rows held. */
 export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values: GraphNode[]; links: GraphLink[]; reads: GraphRead[] };
@@ -88,7 +88,7 @@ export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values:
 export const itemsOf = (graph: MappingGraph): Record<GraphKind, GraphNode[]> => ({ wording: graph.wordings, field: graph.fields, value: graph.values });
 
 const linkKey = (from: string, to: string) => `${from}>${to}`;
-export const linkId = (link: GraphLink) => linkKey(link.from, link.to);
+const linkId = (link: GraphLink) => linkKey(link.from, link.to);
 const readId = (read: GraphRead) => `${read.wording ?? ""}|${read.field}|${read.value ?? ""}`;
 
 /** How many of a column's entries show before "+n more". */
@@ -276,7 +276,7 @@ export type PlacedLine = {
 
 const MORE = "more:";
 /** The key a toggle's end of a placed line carries. */
-export const moreKey = (kind: GraphKind) => `${MORE}${kind}`;
+const moreKey = (kind: GraphKind) => `${MORE}${kind}`;
 /** Whether a placed line's end is a toggle. */
 export const isMore = (end: string) => end.startsWith(MORE);
 /** A placed line's id: its ends. */

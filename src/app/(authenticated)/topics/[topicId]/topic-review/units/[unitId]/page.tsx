@@ -4,7 +4,6 @@ import { useMemo, type ReactNode } from "react";
 import { Button } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseReviewOrigin,
   reviewBackHref,
@@ -24,6 +23,7 @@ import {
 import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import { useReviewSessionFlag } from "@/features/reviewer-workspace/hooks/useSessionValue";
+import { useLocation } from "@tanstack/react-router";
 
 interface Props {
   params: { topicId: string; unitId: string };
@@ -32,7 +32,7 @@ interface Props {
 const TopicReviewUnit = ({ params }: Props) => {
   const { topicId, unitId: taskId } = params;
   const base = `/topics/${topicId}/topic-review`;
-  const searchParams = useSearchParams();
+  const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const runParam = useRunParam();
   const backHref = reviewBackHref(base, origin, runParam);

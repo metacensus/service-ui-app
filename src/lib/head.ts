@@ -1,4 +1,4 @@
-export const SITE_NAME = "MetaCensus";
+const SITE_NAME = "MetaCensus";
 
 /** The title of any route that declares none. */
 export const DEFAULT_TITLE = `${SITE_NAME}: Evidence becomes consensus`;
