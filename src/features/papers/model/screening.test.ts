@@ -1,7 +1,7 @@
-import { ApiError, Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-api";
+import { ApiError, Prop_Type, type PropSigned, Vote_Position, type VoteSigned } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
 import { describe, expect, it } from "vitest";
-import { byPaper, latestScreening, nextScreening, NOT_PROPOSED, outcomeOf, proposalLine, screeningRefusal, tallyLine } from "./screening";
+import { byPaper, latestScreening, nextScreening, NOT_PROPOSED, outcomeOf, papersWaitingOn, proposalLine, screeningRefusal, tallyLine } from "./screening";
 
 const prop = (id: string, type: Prop_Type, paperId?: string, recorded?: string): Prop => ({
   id,
@@ -112,5 +112,39 @@ describe("nextScreening", () => {
     const eligible = prop("b", Prop_Type.PaperEligible, "p1", "2026-03-02T00:00:00Z");
 
     expect(nextScreening([eligible], votes("b", Vote_Position.For), members)).toBe(Prop_Type.PaperEligible);
+  });
+});
+
+describe("papersWaitingOn", () => {
+  const rows = [
+    { id: "p1", recorded: "2026-03-01T00:00:00Z" },
+    { id: "p2", recorded: "2026-03-02T00:00:00Z" },
+    { id: "p3", recorded: "2026-03-03T00:00:00Z" },
+  ];
+  const screenings = [
+    prop("s1", Prop_Type.PaperScreen, "p1", "2026-03-01T00:00:00Z"),
+    prop("s2", Prop_Type.PaperScreen, "p2", "2026-03-01T00:00:00Z"),
+  ] as PropSigned[];
+  const by = (userId: string, propId: string): VoteSigned => ({
+    content: { topicId: "t1", propId, userId, position: Vote_Position.For, explanation: "", citations: [] },
+  });
+  const ids = (list: { id: string }[]) => list.map((row) => row.id);
+
+  it("holds the papers with a screening the user has not voted on, the paper added last first, and none without a screening", () => {
+    expect(ids(papersWaitingOn(rows, screenings, [], "u1"))).toEqual(["p2", "p1"]);
+  });
+
+  it("drops a paper once the user votes, and counts no one else's vote", () => {
+    expect(ids(papersWaitingOn(rows, screenings, [by("u1", "s2")], "u1"))).toEqual(["p1"]);
+    expect(ids(papersWaitingOn(rows, screenings, [by("u2", "s2")], "u1"))).toEqual(["p2", "p1"]);
+  });
+
+  it("waits on the latest screening only, so a vote on an older stage does not release the paper", () => {
+    const later = prop("e1", Prop_Type.PaperEligible, "p1", "2026-03-05T00:00:00Z") as PropSigned;
+    expect(ids(papersWaitingOn(rows, [...screenings, later], [by("u1", "s1"), by("u1", "s2")], "u1"))).toEqual(["p1"]);
+  });
+
+  it("is empty for no user", () => {
+    expect(papersWaitingOn(rows, screenings, [], undefined)).toEqual([]);
   });
 });
