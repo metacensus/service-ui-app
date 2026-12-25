@@ -41,7 +41,7 @@ const cell = (name: string, ...values: unknown[]) => ({ field: name, values });
 const row = (entity: string, key: string, cells: unknown[]) => ({ entity, key, parentKey: "", cells });
 
 const long = "free words that run on well past the width of any column the grid draws, and on again";
-// One row per mark, a row of nothing, then a row holding two read values.
+// One row per mark, a row of nothing, then a row holding two read values and an amount of 2 beside the 12.
 const sampleRows = [
   row("sample", "read-row", [cell("label", term("a", "pale one")), cell("amount", text("n")), cell("sample.batch", text("B-7")), cell("sample.site", text("north")), cell("site", text("south"))]),
   row("sample", "waiting-row", [cell("label", term("", "an unlisted shade"))]),
@@ -50,7 +50,7 @@ const sampleRows = [
   row("sample", "number-row", [cell("amount", value("Number", { number: "12" }))]),
   row("sample", "text-row", [cell("note", text(long))]),
   row("sample", "empty-row", []),
-  row("sample", "two-row", [cell("label", term("a", "pale one"), term("b", "deep one"))]),
+  row("sample", "two-row", [cell("label", term("a", "pale one"), term("b", "deep one")), cell("amount", value("Number", { number: "2" }))]),
 ];
 const manyRows = Array.from({ length: 5000 }, (_, i) => row("reading", `r${i}`, [cell("value", value("Number", { number: String(i) }))]));
 const results = [
@@ -94,6 +94,10 @@ const open = async (page: Page, table: string) => {
 const gridRow = (page: Page, index: number) => page.locator(`[data-row="${index}"]`);
 const at = (page: Page, index: number, col: number) => gridRow(page, index).locator(`[data-col="${col}"]`);
 const head = (page: Page, name: string) => grid(page).getByRole("columnheader").getByRole("button", { name, exact: true });
+const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: `Sort and filter ${name}`, exact: true });
+const lineOf = (page: Page, index: number) => page.locator(`[data-line="${index}"]`);
+const grouping = (page: Page) => drawer(page).getByLabel("Group rows");
+const groupBy = (page: Page, option: string) => grouping(page).selectOption({ label: option });
 const marks = (page: Page, index: number) => gridRow(page, index).getByRole("img").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
 const preview = (page: Page) => page.locator(".mc-preview");
 const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
@@ -152,7 +156,7 @@ test("hovering or focusing a cell previews it, and Escape closes the preview bef
 
   await page.mouse.move(0, 0);
   await expect(preview(page)).toHaveCount(0);
-  await dial(page).focus();
+  await grouping(page).focus();
   await page.keyboard.press("Tab");
   for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
   await expect(at(page, 3, 4)).toBeFocused();
@@ -208,7 +212,7 @@ test("the grid is one tab stop whose arrows move a cell at a time, the head the 
   await open(page, "sample");
   const panel = page.getByTestId("row-panel");
   await expect(panel).toContainText("Point at a row to see its values.");
-  await dial(page).focus();
+  await grouping(page).focus();
   await page.keyboard.press("Tab");
   await expect(at(page, 0, 1)).toBeFocused();
   await expect(gridRow(page, 0)).toHaveAttribute("aria-selected", "true");
@@ -227,13 +231,16 @@ test("the grid is one tab stop whose arrows move a cell at a time, the head the 
   await page.keyboard.press("Control+Home");
   await page.keyboard.press("ArrowUp");
   await expect(grid(page).locator('[data-head] [data-col="0"]')).toBeFocused();
-  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  // Each head is two stops, its name and then its slot.
+  await page.keyboard.press("ArrowRight");
+  await expect(slot(page, "Paper")).toBeFocused();
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
   await expect(head(page, "note")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(head(page, "note")).toHaveAttribute("aria-pressed", "true");
   // Tab leaves the grid in one step, and returns to the cell it left.
   await page.keyboard.press("Shift+Tab");
-  await expect(dial(page)).toBeFocused();
+  await expect(grouping(page)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(head(page, "note")).toBeFocused();
   expect((await checked(page)).violations).toEqual([]);
@@ -323,6 +330,44 @@ test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End f
   expect((await at(page, 4999, 1).boundingBox())!.y).toBeGreaterThanOrEqual(headBox.y + headBox.height);
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   expect((await checkedPreviewing(page)).violations).toEqual([]);
+});
+
+test("the rows group by a vocabulary field under heads with their counts, No value last, a row of two values under each", async ({ page }) => {
+  await open(page, "sample");
+  await groupBy(page, "label");
+  const groups = page.locator("[data-group]");
+  await expect(groups).toHaveText(["Deep shade · 1 row", "Pale shade · 2 rows", "No value · 6 rows"]);
+  // The two-shade row sits under both its values.
+  await expect(lineOf(page, 1).getByRole("rowheader")).toHaveText("2021 Okafor");
+  expect(await page.locator("[data-line]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))).toEqual(Array(12).fill(20));
+  await expect(grid(page)).toHaveAttribute("aria-rowcount", "13");
+  await expect(groups.first().getByRole("rowheader")).toHaveAttribute("aria-colspan", "8");
+  // A group head is a stop that keeps the column moved through it.
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(groups.first().getByRole("rowheader")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 1, 1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(groups.nth(1).getByRole("rowheader")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 3, 2)).toBeFocused();
+  expect((await checked(page)).violations).toEqual([]);
+
+  await groupBy(page, "None");
+  await expect(groups).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+});
+
+test("grouping 5,000 rows by paper still draws under 100 lines to the last", async ({ page }) => {
+  await open(page, "reading");
+  await groupBy(page, "Paper");
+  await expect(page.locator("[data-group]").first()).toHaveText("2019 Lindqvist · 5,000 rows");
+  await at(page, 1, 1).focus();
+  await page.keyboard.press("Control+End");
+  await expect(at(page, 5000, 1)).toBeFocused();
+  expect(await page.locator("[data-line]").count()).toBeLessThan(100);
 });
 
 test("Mapping keeps its list and graph side by side in the drawer's flex panel, and only its own panel is shown", async ({ page }) => {
