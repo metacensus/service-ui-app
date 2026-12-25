@@ -1,3 +1,4 @@
+import { methodology } from "../src/features/analysis/model/fixtures";
 import {
   apiPrefix as api,
   Prop_Type,
@@ -207,7 +208,12 @@ async function servePaper(page: Page, origin: string) {
   });
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }, { id: "u2" }] })));
-  await page.route(`${origin}${api}/topic/t1/question`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/question`, (route) =>
+    route.fulfill(json({ items: [{ id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "Alpha", paperIds: [], holders: [] }] }))
+  );
+  await page.route(`${origin}${api}/methodology/*`, (route) =>
+    route.fulfill(json({ ...methodology, id: "m1" }))
+  );
   await page.route(`${origin}${api}/topic/t1/question/q1/grade`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
   await page.route(`${origin}${api}/topic/t1/paper/p1`, (route) => route.fulfill(json(paper)));
