@@ -138,12 +138,13 @@ type Props = {
  * read, in three columns joined by curved lines. Each head holds the kind's icon,
  * the name and the count, a search and an ordering; a column shows its first
  * `COLUMN_SHOWN` items in that order; "+n more" opens the rest and the foot the
- * items with no rows. Each gap is
- * `GUTTER` wide and holds an SVG at that size, a line running from the edge of
- * one column to the edge of the next, and a slot is `ROW` tall in its column and
- * in the line: a box and a line meet at every width. A box and a line never move:
- * the selection fades what lies off its path, and pointing traces a path in a
- * second colour on top.
+ * items with no rows.
+ *
+ * Each gap is `GUTTER` wide and holds an SVG at that size, a line running from the
+ * edge of one column to the edge of the next, and a slot is `ROW` tall in its
+ * column and in the line: a box and a line meet at every width. A box and a line
+ * never move: the selection fades what lies off its path, and pointing traces a
+ * path in a second colour on top.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
   const [views, setViews] = useState(emptyViews);

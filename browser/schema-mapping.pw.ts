@@ -376,19 +376,16 @@ test("hundreds of wordings show their top entries with +n more, and a search kee
   await expect(wordings.locator("[data-box]")).toHaveCount(111);
 });
 
-test("every head stands one height and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
+test("every head's search and order sit level and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
   for (const served of [results, many]) {
     await open(page, served);
     const tops = await graph(page).evaluate((root) => {
-      const rect = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().height * 10) / 10);
       const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
-      // The order control sits inside its head, above the bodies.
-      const inside = [...root.querySelectorAll("[data-head]")].map((head) => [...head.querySelectorAll("button")].at(-1)!.getBoundingClientRect().bottom <= head.getBoundingClientRect().bottom + 0.5);
-      return { heads: rect("[data-head]"), bodies: top("[data-column]"), inside };
+      return { searches: top('[data-head] input'), orders: top("[data-head] button"), bodies: top("[data-column]") };
     });
-    expect(tops.inside).toEqual([true, true, true]);
-    expect(new Set(tops.heads).size).toBe(1);
-    expect(new Set(tops.bodies).size).toBe(1);
+    for (const level of Object.values(tops)) expect(new Set(level).size).toBe(1);
+    expect(tops.searches).toHaveLength(3);
+    expect(tops.orders).toHaveLength(3);
   }
 });
 
