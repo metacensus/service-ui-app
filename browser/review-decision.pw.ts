@@ -57,7 +57,14 @@ const rejected: Judgment = {
 };
 
 /** A run whose one paper has one item over its sample size, of `kind`, and the run's `judgments`. */
-async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value", papers: Paper[] = [{ ...paper, publication } as Paper]) {
+async function serveTask(
+  page: Page,
+  judgments: Judgment[] = [],
+  kind = "value",
+  papers: Paper[] = [{ ...paper, publication } as Paper],
+  { summary = "Sample size", rows = 1 }: { summary?: string; rows?: number } = {},
+) {
+  const keys = Array.from({ length: rows }, (_, i) => `s${i + 1}`);
   await page.route(`**${api}/topic/t1/run`, (route) =>
     route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
   );
@@ -70,14 +77,12 @@ async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value",
         id: "res1",
         paperId: "p1",
         evidence: [{ key: "a1", kind: "Quote", ref: "", at: "Methods", text: "We enrolled 120 adults." }],
-        rows: [
-          {
-            entity: "Study",
-            key: "s1",
-            parentKey: "",
-            cells: [{ field: "Sample size", values: [{ kind: "Number", number: "120" }], evidenceKeys: ["a1"] }],
-          },
-        ],
+        rows: keys.map((key) => ({
+          entity: "Study",
+          key,
+          parentKey: "",
+          cells: [{ field: "Sample size", values: [{ kind: "Number", number: "120" }], evidenceKeys: ["a1"] }],
+        })),
       }),
     ),
   );
@@ -98,9 +103,9 @@ async function serveTask(page: Page, judgments: Judgment[] = [], kind = "value",
                 selected: true,
                 mandatory: true,
                 seconds: 0,
-                summary: "Sample size",
+                summary,
                 evidenceKeys: ["a1"],
-                covers: [{ rowKey: "s1", field: "Sample size" }],
+                covers: keys.map((rowKey) => ({ rowKey, field: "Sample size" })),
               },
             ],
           },
@@ -276,6 +281,55 @@ test("a rejection needs its reason, and Enter in the reason saves it", async ({ 
   await page.keyboard.press("Enter");
   await expect.poll(() => posted?.acts[0]).toMatchObject({ act: "Rejected", note: "Wrong row." });
   await expect(page).toHaveURL(/units\//);
+  await expect(page.getByRole("button", { name: "Reject", exact: true })).toBeFocused();
+});
+
+test("Enter with no reason posts nothing, and Shift+Enter breaks the line", async ({ page }) => {
+  await serveTask(page);
+  const posts: string[] = [];
+  await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts.push(route.request().postData() ?? "");
+    return route.fulfill(json({ ...rejected, id: "j2", userId: "u1" }));
+  });
+  await page.goto(task);
+
+  await page.getByRole("button", { name: "Reject" }).click();
+  const reason = page.getByLabel("Why is it wrong?");
+  await page.keyboard.press("Enter");
+  await expect(reason).toBeFocused();
+  await expect(reason).toHaveValue("");
+  await reason.fill("Line one");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("line two");
+  await expect(reason).toHaveValue("Line one\nline two");
+  expect(posts).toEqual([]);
+});
+
+test.describe("a refused Confirm", () => {
+  test.use({ tolerated: [`${api}/topic/t1/run/r1/judgment`] });
+
+test("shows under the row, not in the correction form it closed", async ({ page }) => {
+  await serveTask(page);
+  await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill(json({ error: "not a member", code: "not_member" }, 403))
+      : route.fallback(),
+  );
+  await page.goto(task);
+
+  await page.getByRole("button", { name: "Correct", exact: true }).click();
+  await page.getByLabel("Corrected value").fill("118");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByText("Only the topic's members decide review items.")).toBeVisible();
+  await expect(page.getByLabel("Corrected value")).toHaveCount(0);
+});
+});
+
+test("the scope line says how many rows one decision covers, and how many questions", async ({ page }) => {
+  await serveTask(page, [], "value", undefined, { rows: 3 });
+  await page.goto(task);
+  await expect(page.getByTestId("task-scope")).toHaveText("Applies to 3 rows; the decision covers every one.");
 });
 
 for (const [width, height] of [[1440, 900], [375, 812]] as const)
@@ -297,3 +351,18 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const)
     await page.getByRole("button", { name: "Reject" }).click();
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
+
+test("a three-line title and an earlier own decision still leave the three buttons in the first view at 375x812", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const earlier: Judgment = { ...rejected, id: "j0", userId: "u1", acts: [{ ...rejected.acts[0]!, act: Provenance_Act.Confirmed, note: "" }] };
+  const summary = "Total adult participants randomised across every site of the multicentre trial";
+  await serveTask(page, [earlier], "value", undefined, { summary });
+  await page.goto(task);
+
+  await expect(page.getByText("Your latest decision")).toBeVisible();
+  const lines = await page.getByTestId("task-header-title").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)));
+  expect(lines).toBeGreaterThanOrEqual(3);
+  const decide = page.getByTestId("task-decide");
+  for (const name of ["Confirm", "Correct", "Reject"])
+    await expect(decide.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
