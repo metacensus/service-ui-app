@@ -1,5 +1,6 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, apiPrefix as api, type AnalysisSpec } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
+import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -496,9 +497,9 @@ test.describe("while a proposal is previewed", () => {
     await page.goto("/topics/t1/topic-workbench/as2");
     const yourData = page.getByRole("region", { name: "Your data" });
     await expect(yourData.getByRole("button", { name: /setting inpatient/ })).toBeVisible();
-    const chat = page.getByRole("complementary", { name: "Stats agent" });
-    await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-    const preview = chat.getByRole("listitem", { name: "Proposal" }).getByRole("button", { name: "Preview" });
+    const chat = page.getByRole("region", { name: "Stats agent" });
+    await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+    const preview = chat.getByRole("group", { name: "Proposal", exact: true }).getByRole("button", { name: "Preview" });
     await preview.click();
     const written = () => fake.state().specs.filter((s) => s.id === "as2" && s.revision > as2.revision);
     return { yourData, preview, written };

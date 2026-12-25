@@ -52,7 +52,7 @@ test("Start creates the exploration and opens the Workbench at its id, and Back 
   await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench\/as-new-1$/);
-  await expect(page.getByRole("complementary", { name: "Stats agent" }).getByText("R · fixed")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Stats agent" }).getByText("R · fixed")).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench$/);

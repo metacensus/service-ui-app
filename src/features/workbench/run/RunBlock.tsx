@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Analysis_Status, type Analysis } from "@metacensus/library-api";
-import { Button } from "@metacensus/library-ui";
-import { ChatBlock } from "../shell/ChatPane";
+import { Button, ChatBlock } from "@metacensus/library-ui";
 import { sandboxLabel } from "../entry/model";
 import { AFTER_EARLIER_RESULT } from "../result/model";
 import { isRunning } from "./query";
@@ -93,11 +92,11 @@ export function RunEnded({ analysis }: { analysis: Analysis }) {
   // Focusing the block scrolls the thread to it.
   const goTo = () => document.getElementById(runBlockId(analysis))?.focus();
   return (
-    <li aria-label="Run ended" className="flex flex-wrap items-center gap-2 self-stretch text-sm text-(--mc-ink-secondary)">
+    <div role="group" aria-label="Run ended" className="flex flex-wrap items-center gap-2 self-stretch text-sm text-(--mc-ink-secondary)">
       <span>{runLine(analysis)}</span>
       <Button variant="text" size="compact" onClick={goTo}>
         Go to run
       </Button>
-    </li>
+    </div>
   );
 }

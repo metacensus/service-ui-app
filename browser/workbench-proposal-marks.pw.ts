@@ -28,10 +28,10 @@ async function open(page: Page) {
   const steps = page.getByRole("region", { name: "Agent's model" });
   const studies = page.getByRole("region", { name: "Studies" });
   await expect(studies.getByRole("grid", { name: "Studies" })).toBeVisible();
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  const chat = page.getByRole("region", { name: "Stats agent" });
   await chat.getByRole("textbox", { name: "Message the agent" }).fill("Pool them with a fixed effect?");
   await chat.getByRole("button", { name: "Send" }).click();
-  const block = chat.getByRole("listitem", { name: "Proposal" });
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
   await expect(block).toBeVisible();
   await page.getByRole("heading", { level: 1 }).click();
   await page.mouse.move(1400, 880);
