@@ -201,6 +201,8 @@ for (const width of [375, 1280])
     await first.getByRole("button", { name: /^More for/ }).click();
     await expect(page.getByRole("menuitem", { name: "Leave" })).toBeVisible();
     await page.keyboard.press("Escape");
+    // The popover fades out; axe reads its colours only once it is gone.
+    await expect(page.getByRole("menuitem", { name: "Leave" })).toHaveCount(0);
     expect(await overflow(page)).toBe(false);
     expect((await axe(page).analyze()).violations).toEqual([]);
     await queue.getByRole("link", { name: "Continue: Is the first measure stated?" }).click();
