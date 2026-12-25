@@ -25,7 +25,7 @@ const reasonText = (reason: MisfitReason) => {
 const same = (a: Partial<AnalysisCounts> | undefined, b: Partial<AnalysisCounts> | undefined) => a?.events === b?.events && a?.total === b?.total;
 
 /** The two fields a pooled-from-counts selection reads off each arm row. The picks are a draft, from the saved pair
- *  or else the frame's default, and Save counts writes both in one revision. A draft, or No counts, that studies the
+ *  or else no pick, and Save counts writes both in one revision. A draft, or No counts, that studies the
  *  spec names cannot be read with is not saved: the alert names each, and offers to remove them in the same save. */
 export const CountsPicker = ({
   data,
@@ -41,14 +41,14 @@ export const CountsPicker = ({
   onSave: (counts: AnalysisCounts | undefined, removed: string[]) => Promise<void>;
 }) => {
   const [saved, setSaved] = useState(counts);
-  const [draft, setDraft] = useState<Partial<AnalysisCounts>>(counts ?? data.defaultCounts ?? {});
+  const [draft, setDraft] = useState<Partial<AnalysisCounts>>(counts ?? {});
   /** No counts was pressed, and studies stand in its way. */
   const [clearing, setClearing] = useState(false);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   if (!same(saved, counts)) {
     setSaved(counts);
-    setDraft(counts ?? data.defaultCounts ?? {});
+    setDraft(counts ?? {});
     setClearing(false);
   }
   const complete = draft.events && draft.total ? { events: draft.events, total: draft.total } : undefined;

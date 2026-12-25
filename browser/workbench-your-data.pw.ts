@@ -243,28 +243,37 @@ test.describe("a refused measure change", () => {
   });
 });
 
-test("the counts show the frame's default preselected, a pick saves nothing, and Save counts writes the pair in one revision", async ({ page }) => {
-  const { fake, yourData } = await open(page, ["events", "total", "n_other"]);
+test("the counts preselect nothing, list every count field, and Save counts writes the pair in one revision", async ({ page }) => {
+  const { fake, yourData } = await open(page, ["x1", "überlebt", "stichprobe"]);
   const revisions = () => fake.state().specs.filter((s) => s.id === "as2");
   const latest = () => revisions().at(-1)!;
   const before = revisions().length;
   expect(latest().selection?.counts).toBeUndefined();
 
   await yourData.getByRole("button", { name: /Counts Not set/ }).click();
-  await expect(page.getByLabel("Events", { exact: true })).toHaveValue("events");
-  await expect(page.getByLabel("Total", { exact: true })).toHaveValue("total");
+  const events = page.getByLabel("Events", { exact: true });
+  const total = page.getByLabel("Total", { exact: true });
+  await expect(events).toHaveValue("");
+  await expect(total).toHaveValue("");
+  await expect(events.getByRole("option")).toHaveText(["Choose a field", "x1", "überlebt", "stichprobe"]);
+  await expect(page.getByRole("button", { name: "Save counts" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "No counts" })).toHaveCount(0);
+
+  await events.selectOption("überlebt");
+  await total.selectOption("stichprobe");
+  expect(revisions()).toHaveLength(before);
   await page.getByRole("button", { name: "Save counts" }).click();
-  await expect(yourData.getByRole("button", { name: /Counts events of total/ })).toBeVisible();
-  expect(latest().selection?.counts).toEqual({ events: "events", total: "total" });
+  await expect(yourData.getByRole("button", { name: /Counts überlebt of stichprobe/ })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "überlebt", total: "stichprobe" });
   expect(revisions()).toHaveLength(before + 1);
 
-  await page.getByLabel("Events", { exact: true }).selectOption("n_other");
-  await page.getByLabel("Total", { exact: true }).selectOption("events");
-  await expect(page.getByLabel("Total", { exact: true })).toHaveValue("events");
+  await events.selectOption("x1");
+  await total.selectOption("überlebt");
+  await expect(total).toHaveValue("überlebt");
   expect(revisions()).toHaveLength(before + 1);
   await page.getByRole("button", { name: "Save counts" }).click();
-  await expect(yourData.getByRole("button", { name: /Counts n_other of events/ })).toBeVisible();
-  expect(latest().selection?.counts).toEqual({ events: "n_other", total: "events" });
+  await expect(yourData.getByRole("button", { name: /Counts x1 of überlebt/ })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "x1", total: "überlebt" });
   expect(revisions()).toHaveLength(before + 2);
   await expect(page.getByRole("button", { name: "Save counts" })).toBeDisabled();
 
@@ -292,6 +301,13 @@ test("under counts the arms may share a field, and the other arm's value is disa
 
   await setClause(page, yourData, "Outcome", /^outcome/, /^toxicity/);
   await setClause(page, yourData, "Exposure", /^exposure/, /^variant/);
+  await yourData.getByRole("button", { name: /Counts Not set/ }).click();
+  await page.getByLabel("Events", { exact: true }).selectOption("events");
+  await page.getByLabel("Total", { exact: true }).selectOption("total");
+  await page.getByRole("button", { name: "Save counts" }).click();
+  await expect(yourData.getByRole("button", { name: /Counts events of total/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Events", { exact: true })).toBeHidden();
   await setClause(page, yourData, "Comparator", /^exposure/, /^other/);
   await expect(yourData.getByRole("button", { name: /^Comparator other/ })).toBeVisible();
 
@@ -539,7 +555,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   // Created as revision 1, then one revision per clause, at the one address.
   expect(fake.state().specs.filter((s) => s.id === "as-new-1").map((s) => s.revision)).toEqual([1, 2, 3, 4, 5]);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
-  expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toEqual({ events: "events", total: "total" });
+  expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toBeUndefined();
 });
 
 test("+ Add filter opens the panel in place: fields with top values, values ticked, and one filter written on close", async ({ page }) => {

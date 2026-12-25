@@ -126,7 +126,6 @@ describe("the run's data", () => {
       parents: { arm: "" },
       fields: [{ name: "arm", type: "string", entity: "arm", description: "", required: false, derived: false, vocabulary: "a" }],
       countFields: [],
-      defaultCounts: undefined,
       rows: [row("a1", "p1", "x"), row("a2", "p1", "y"), row("b1", "p2", "x"), row("c1", "p3", "y")],
       vocabularies: {},
       retired: {},
@@ -186,7 +185,6 @@ describe("the run's data", () => {
         { name: "outcome", type: "string", entity: "finding", description: "", required: false, derived: false, vocabulary: "o" },
       ],
       countFields: [],
-      defaultCounts: undefined,
       rows: [
         row("study", "s1", "", "p1", { region: ["EU"] }),
         row("finding", "f1", "s1", "p1", { outcome: ["tox"] }),
@@ -240,7 +238,6 @@ describe("the fit of a study to the question", () => {
     parents: { finding: "", arm: "finding" },
     fields: [field("outcome", "finding"), field("group", "arm"), field("setting", "finding")],
     countFields: [],
-    defaultCounts: undefined,
     vocabularies: {},
     retired: {},
     rows: [

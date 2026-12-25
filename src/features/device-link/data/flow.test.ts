@@ -126,10 +126,10 @@ describe("approveDevice", () => {
 });
 
 describe("signInWithNewKey", () => {
-  it("logs in over a fresh challenge and leaves the session able to sign", async () => {
-    await signInWithNewKey(new Uint8Array([1, 2, 3]));
+  it("logs in with the link's passkey alone, as a device link, and leaves the session able to sign", async () => {
+    await signInWithNewKey(new Uint8Array([1, 2, 3]), created);
 
-    expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+    expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), { linking: created.credentialId });
     expect(queryClient.getQueryData(["can-sign"])).toBe(true);
   });
 });

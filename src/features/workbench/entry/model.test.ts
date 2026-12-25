@@ -70,12 +70,12 @@ describe("a data set from a run", () => {
 });
 
 describe("what Start creates and where it goes", () => {
-  it("creates the run at its latest schema version, in the sandbox chosen, with the frame's counts and an empty question", () => {
-    const dataSet = { runId: "run-2", name: "R", schemaVersion: "s002", counts: { events: "events", total: "total" } };
+  it("creates the run at its latest schema version, in the sandbox chosen, and an empty question", () => {
+    const dataSet = { runId: "run-2", name: "R", schemaVersion: "s002" };
     expect(startContent(dataSet, "r")).toMatchObject({
       question: "",
       sandbox: AnalysisSandbox_Kind.StatsR,
-      selection: { runId: "run-2", schemaVersion: "s002", counts: { events: "events", total: "total" } },
+      selection: { runId: "run-2", schemaVersion: "s002" },
     });
     expect(startContent(dataSet, "r").selection?.outcome).toBeUndefined();
   });

@@ -130,10 +130,10 @@ describe("the spec's writes", () => {
     store.read(read);
     await api.updateAnalysisSpec({
       ...contentOf(read),
-      fromProposal: 0,
       topicId: TOPIC,
       analysisSpecId: "as2",
       expectedRevision: read.revision,
+      fromProposal: 0,
       question: "Elsewhere",
     });
 
