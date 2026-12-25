@@ -1,6 +1,7 @@
 import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import type { ChoiceCards, Chip } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
+import { findVoteForUser } from "@/lib/entityId";
 import type { Prop } from "../../../types/Prop";
 
 /** A position a voter takes; `Unspecified` is the wire's zero value, never cast. */
@@ -82,6 +83,23 @@ export const statementsOf = (props: readonly PropSigned[]) =>
       (a, b) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
+
+/**
+ * The statements split by whether `userId` has voted on them, each newest first.
+ * Until the votes are read, nothing is known to wait or to be voted.
+ */
+export const sectionsOf = (
+  statements: readonly Prop[],
+  votes: readonly VoteSigned[] | undefined,
+  userId: string | undefined
+) => {
+  if (!votes) return undefined;
+  const voted = (statement: Prop) => !!findVoteForUser(votesOfProp(votes, statement.id), userId);
+  return {
+    waiting: statements.filter((statement) => !voted(statement)),
+    voted: statements.filter(voted),
+  };
+};
 
 /** One prop's votes out of a topic's. */
 export const votesOfProp = (votes: readonly VoteSigned[], propId: string) =>

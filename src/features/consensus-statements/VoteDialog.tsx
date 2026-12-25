@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Prop } from "../../../types/Prop";
 import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
+import { clearVoteDraft, keepVoteDraft, readVoteDraft, type VoteDraft } from "./voteDraft";
 import {
   excerptForCitation,
   selectCitation,
@@ -31,6 +32,8 @@ type VoteDialogProps = {
   statement: Prop;
   userId: string | undefined;
   mine: VoteSigned | undefined;
+  /** Called once the vote is cast and the topic's votes are read again. */
+  onCast?: () => void;
 };
 
 /** Casting a vote: a second vote replaces the first, so the submit is the confirmation. */
@@ -55,16 +58,26 @@ type VoteFormProps = Omit<VoteDialogProps, "open" | "onClose"> & {
   onBusy: (busy: boolean) => void;
 };
 
-function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteFormProps) {
+function VoteForm({ topicId, statement, userId, mine, onDone, onBusy, onCast }: VoteFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const canSign = useCanSign();
   const statementRef = useRef<HTMLParagraphElement>(null);
-  const [position, setPosition] = useState<Position | null>(
-    (mine?.content && positionOf(mine.content.position)?.value) ?? null
-  );
-  const [explanation, setExplanation] = useState(mine?.content?.explanation ?? "");
-  const [citation, setCitation] = useState<PropCitation | undefined>(mine?.content?.citations?.[0]);
+  const saved: VoteDraft = {
+    position: (mine?.content && positionOf(mine.content.position)?.value) ?? null,
+    explanation: mine?.content?.explanation ?? "",
+    citation: mine?.content?.citations?.[0],
+  };
+  // What the form opens with is kept, and what the voter then changes is kept until it is cast.
+  const [opened] = useState(saved);
+  const [kept] = useState(() => readVoteDraft(statement.id));
+  const [position, setPosition] = useState<Position | null>((kept ?? opened).position);
+  const [explanation, setExplanation] = useState((kept ?? opened).explanation);
+  const [citation, setCitation] = useState<PropCitation | undefined>((kept ?? opened).citation);
+  const [casting, setCasting] = useState(false);
+  useEffect(() => {
+    if (!casting) keepVoteDraft(statement.id, { position, explanation, citation }, opened);
+  }, [statement.id, position, explanation, citation, opened, casting]);
 
   const cast = useMutation({
     mutationFn: (chosen: Position) =>
@@ -83,9 +96,12 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
     onMutate: () => onBusy(true),
     onSettled: () => onBusy(false),
     onSuccess: async (_, chosen) => {
+      setCasting(true);
+      clearVoteDraft(statement.id);
       await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
       toast({ title: "Vote recorded", description: `You voted ${positionOf(chosen)?.label}.` });
       onDone();
+      onCast?.();
     },
   });
 
@@ -215,6 +231,7 @@ function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteForm
           : mine?.content
               ? `You voted ${positionOf(mine.content.position)?.label}. A new vote replaces it.`
               : "You have not voted."}
+        {kept && !cast.isError && " Draft kept."}
       </StatusLine>
 
       <div className={signRow}>

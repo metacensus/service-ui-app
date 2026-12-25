@@ -21,6 +21,10 @@ type StatementCardViewProps = {
   mine: VoteSigned | undefined;
   onVote: () => void;
   onViewVotes: () => void;
+  /** Whether the reader may vote; a non-member's page says how to join once. */
+  canVote?: boolean;
+  /** A statement the reader has voted on: its text, their position and the split. */
+  compact?: boolean;
 };
 
 export function StatementCardView({
@@ -33,6 +37,8 @@ export function StatementCardView({
   mine,
   onVote,
   onViewVotes,
+  canVote = true,
+  compact = false,
 }: StatementCardViewProps) {
   const own = mine?.content && positionOf(mine.content.position);
   return (
@@ -40,6 +46,7 @@ export function StatementCardView({
       level={2}
       title={statement.content.description}
       meta={
+        !compact &&
         statement.recorded && (
           <>
             {`Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
@@ -50,9 +57,11 @@ export function StatementCardView({
       tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
       actions={
         <>
-          <Button variant="secondary" onClick={onVote}>
-            {mine ? "Change your vote" : "Vote"}
-          </Button>
+          {canVote && (
+            <Button variant={mine ? "secondary" : "primary"} onClick={onVote}>
+              {mine ? "Change your vote" : "Vote"}
+            </Button>
+          )}
           <Button variant="text" disabled={!votes?.length} onClick={onViewVotes}>
             View votes
           </Button>
@@ -79,9 +88,13 @@ type StatementCardProps = {
   /** The topic's votes, from the page's one read. */
   votes: Pick<UseQueryResult<readonly VoteSigned[]>, "data" | "status" | "error" | "refetch">;
   userId: string | undefined;
+  /** Whether the reader may vote. */
+  canVote: boolean;
+  /** Called once a vote on this statement is cast. */
+  onCast: () => void;
 };
 
-export function StatementCard({ topicId, statement, author, votes: topicVotes, userId }: StatementCardProps) {
+export function StatementCard({ topicId, statement, author, votes: topicVotes, userId, canVote, onCast }: StatementCardProps) {
   const votes = {
     ...topicVotes,
     data: topicVotes.data && votesOfProp(topicVotes.data, statement.id),
@@ -100,6 +113,8 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
         error={votes.error?.message}
         onRetry={() => void votes.refetch()}
         mine={mine}
+        canVote={canVote}
+        compact={!!mine}
         onVote={() => setVoting(true)}
         onViewVotes={() => setViewing(true)}
       />
@@ -110,6 +125,7 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
         statement={statement}
         userId={userId}
         mine={mine}
+        onCast={onCast}
       />
       <VotesDrawer
         open={viewing}

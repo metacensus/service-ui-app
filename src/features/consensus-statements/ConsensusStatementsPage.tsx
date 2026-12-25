@@ -1,13 +1,20 @@
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { isMember, useTopicMembers, useUsers } from "@/features/members";
+import { AskToJoin, isMember, useTopicMembers, useUsers } from "@/features/members";
 import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { sameEntityId } from "@/lib/entityId";
+import { useRouterLink } from "@/lib/routerLink";
 import { useTopic } from "@/hooks/useTopics";
+import type { Prop } from "../../../types/Prop";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
-import { useState } from "react";
-import { statementsOf } from "./positions";
+import { useEffect, useRef, useState } from "react";
+import { sectionsOf, statementsOf } from "./positions";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
+
+/** The anchor of a statement's card on this page. */
+export const statementAnchor = (id: string) => `statement-${id}`;
+
+const noun = (count: number) => `${count} ${count === 1 ? "statement" : "statements"}`;
 
 export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const props = useProps(topicId);
@@ -18,14 +25,66 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const { members } = useTopicMembers(topicId);
   const member = !!members && !!userId && isMember(members, userId);
   const [proposing, setProposing] = useState(false);
+  const [cast, setCast] = useState(false);
+  const [voted, setVoted] = useState(false);
+  const dashboard = useRouterLink()(`/topics/${topicId}/topic-dashboard`);
 
   const statements = props.data ? statementsOf(props.data) : [];
+  const sections = member ? sectionsOf(statements, votes.data, userId) : undefined;
+  const waiting = sections?.waiting ?? [];
+  const firstWaiting = waiting[0]?.id;
+
+  // Once a vote is cast, the next card that waits takes focus, after the dialog has handed focus back.
+  useEffect(() => {
+    if (!cast) return;
+    const timer = window.setTimeout(() => {
+      setCast(false);
+      if (firstWaiting) document.getElementById(statementAnchor(firstWaiting))?.focus();
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [cast, firstWaiting]);
+
+  // A link ending `#statement-<id>` finds its card once the list has been read.
+  const scrolled = useRef(false);
+  const listed = statements.length > 0;
+  useEffect(() => {
+    if (scrolled.current || !listed) return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    const card = id ? document.getElementById(id) : null;
+    if (!card) return;
+    scrolled.current = true;
+    card.scrollIntoView();
+  }, [listed, sections]);
+
+  const card = (statement: Prop) => (
+    <li key={statement.id} id={statementAnchor(statement.id)} tabIndex={-1} className="scroll-mt-4 outline-none">
+      <StatementCard
+        topicId={topicId}
+        statement={statement}
+        author={users.data?.find((user) => sameEntityId(user.id, statement.authorId))?.name}
+        votes={votes}
+        userId={userId}
+        canVote={member}
+        onCast={() => {
+          setCast(true);
+          setVoted(true);
+        }}
+      />
+    </li>
+  );
+
+  const propose = (
+    <Button variant="secondary" onClick={() => setProposing(true)}>
+      Propose a statement
+    </Button>
+  );
 
   return (
     <div className="mt-6 grid gap-4">
-      {member && (
-        <div className="flex justify-end">
-          <Button onClick={() => setProposing(true)}>Propose a statement</Button>
+      {members && !member && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-sm">Members vote on statements.</p>
+          <AskToJoin topicId={topicId} />
         </div>
       )}
 
@@ -36,24 +95,43 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
           Could not load this topic&apos;s statements: {props.error.message}
         </ErrorState>
       ) : statements.length === 0 ? (
-        <EmptyState title="No statements yet">
+        <EmptyState title="No statements yet" action={member ? propose : undefined}>
           Propose a statement for the topic&apos;s members to vote on.
         </EmptyState>
+      ) : sections ? (
+        <>
+          <section aria-labelledby="statements-waiting" className="grid gap-4">
+            <h2 id="statements-waiting" className="text-lg font-semibold">
+              Waiting on your vote ({waiting.length})
+            </h2>
+            <p role="status" className="text-sm">
+              {waiting.length > 0
+                ? voted && `${noun(waiting.length)} left to vote on.`
+                : (
+                  <>
+                    You have voted on every statement.{" "}
+                    <a href={dashboard.href} {...dashboard.linkProps}>
+                      Back to the topic dashboard
+                    </a>
+                  </>
+                )}
+            </p>
+            {waiting.length > 0 && <ul className="grid gap-4">{waiting.map(card)}</ul>}
+          </section>
+          {sections.voted.length > 0 && (
+            <section aria-labelledby="statements-voted" className="grid gap-4">
+              <h2 id="statements-voted" className="text-lg font-semibold">
+                You voted ({sections.voted.length})
+              </h2>
+              <ul className="grid gap-4">{sections.voted.map(card)}</ul>
+            </section>
+          )}
+        </>
       ) : (
-        <ul className="grid gap-4">
-          {statements.map((statement) => (
-            <li key={statement.id}>
-              <StatementCard
-                topicId={topicId}
-                statement={statement}
-                author={users.data?.find((user) => sameEntityId(user.id, statement.authorId))?.name}
-                votes={votes}
-                userId={userId}
-              />
-            </li>
-          ))}
-        </ul>
+        <ul className="grid gap-4">{statements.map(card)}</ul>
       )}
+
+      {member && statements.length > 0 && <div>{propose}</div>}
 
       <ProposeStatementDialog
         open={proposing}
