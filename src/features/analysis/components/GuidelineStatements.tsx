@@ -1,4 +1,4 @@
-import type { Methodology, MethodologyOption, Question, VoteSigned } from "@metacensus/library-api";
+import type { Methodology, MethodologyOption, PropGuideline, Question, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -99,8 +99,8 @@ type CardProps = {
 
 const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
-  const guideline = statement.content.guideline ?? blankGuideline;
-  const rests = (statement.content.guideline?.evidence ?? []).map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
+  const guideline: PropGuideline = statement.content.guideline ?? { ...blankGuideline, evidence: [] };
+  const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
   const methodology = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = methodology ? scalesOf(methodology) : noScales;
   const mine = findVoteForUser(votes, userId);

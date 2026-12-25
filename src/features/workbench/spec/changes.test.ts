@@ -29,4 +29,8 @@ describe("a proposal's changes", () => {
       { part: Part.Step, key: "s1", kind: Kind.Removed },
     ]);
   });
+
+  it("names a tally edit as the selection's one tally", () => {
+    expect(changesOf(before, applyPatch(before, { selection: { tally: "dose" } }))).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
+  });
 });
