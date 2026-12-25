@@ -1,0 +1,3 @@
+# seal.test.ts goKey is a throwaway P-256 public key (SPKI, base64url) in a test fixture, not a credential.
+0914deb721b5f320fe8ff756064a1fbacdf2fd21:src/features/protection/seal.test.ts:generic-api-key:70
+21d5fd3d871bf90362e3df1d94ceba8abf7436f9:src/features/protection/seal.test.ts:generic-api-key:70

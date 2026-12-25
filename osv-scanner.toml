@@ -1,0 +1,8 @@
+# @metacensus/library-ui states "AGPL-3.0-only AND LicenseRef-MetaCensus-Marks". The LicenseRef covers the
+# MetaCensus marks files, under the organization's own reserved terms, which its own software may carry;
+# osv-scanner cannot parse it, so the scan reads the code license. The version stays pinned so each bump is re-read.
+[[PackageOverrides]]
+name = "@metacensus/library-ui"
+ecosystem = "npm"
+version = "0.45.0"
+license.override = ["AGPL-3.0-only"]

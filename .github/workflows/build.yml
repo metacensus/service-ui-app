@@ -14,13 +14,12 @@ on:
   schedule:
     - cron: "43 4 * * 1"
 
-# A newer run on a pull request cancels an older one. On main runs are
-# serialised: a newer one waits instead, so it never stops a rollout midway, and
-# the publish job's read of the `main` tag, its move and the staging restart
-# never race another run.
+# A newer run on a pull request cancels an older one. Every other run is its own
+# group, so a merge's checks start at once and `cancel-in-progress` acts only on
+# pull requests; only the publish job waits, in its own group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 # The checks build the image with `load: true` and never push it; on a push to
 # main, or on the weekly schedule, once they pass, the publish job builds it
@@ -99,20 +98,29 @@ jobs:
 
   # Main builds go to this app's private registry repository, for environments
   # that track main; releases go to public Docker Hub (release.yml).
+  # One job holds the whole rollout, from the read of the `main` tag to the
+  # staging restart. A running rollout is never cancelled; a pending one gives
+  # way to whichever run's checks pass next, which may be an older commit, a
+  # re-run or the weekly run. The tag never moves back, but `main` and staging
+  # can then sit behind main's head until the next push or weekly run;
+  # re-running the head's run catches them up.
   publish:
-    name: Publish main to ECR
+    name: Publish main to ECR and restart staging
     needs: [checks, build-and-smoke-test]
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      advance: ${{ steps.advance.outputs.advance }}
-      move: ${{ steps.advance.outputs.move }}
+    timeout-minutes: 45
+    concurrency:
+      group: ${{ github.workflow }}-rollout
+      cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
     env:
       ECR_REPOSITORY: metacensus/service-ui-app
+      CLUSTER: metacensus-main
+      NAMESPACE: staging
+      DEPLOYMENT: service-ui-app
     steps:
       - name: Require the push role
         env:
@@ -222,23 +230,10 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  # The rollout role may only restart this app's Deployment in its environment; with
-  # pull Always, the restart runs the image `main` holds. A run that did not
-  # advance main skips it.
-  restart-staging:
-    name: Restart staging
-    needs: publish
-    if: needs.publish.outputs.advance == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      id-token: write
-    env:
-      CLUSTER: metacensus-main
-      NAMESPACE: staging
-      DEPLOYMENT: service-ui-app
-    steps:
+      # The rollout role may only restart this app's Deployment in its
+      # environment; with pull Always, the restart runs the image `main` holds.
       - name: Require the rollout role
+        if: steps.advance.outputs.advance == 'true'
         env:
           STAGING_ROLLOUT_ROLE_ARN: ${{ vars.STAGING_ROLLOUT_ROLE_ARN }}
         run: |
@@ -248,16 +243,20 @@ jobs:
           fi
 
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        if: steps.advance.outputs.advance == 'true'
         with:
           role-to-assume: ${{ vars.STAGING_ROLLOUT_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Connect to the cluster
+        if: steps.advance.outputs.advance == 'true'
         run: aws eks update-kubeconfig --name "$CLUSTER" --region "$AWS_REGION"
 
-      - name: Restart
+      - name: Restart staging
+        if: steps.advance.outputs.advance == 'true'
         run: kubectl --namespace "$NAMESPACE" rollout restart "deployment/$DEPLOYMENT"
 
       # The Deployment's progress deadline fails a rollout that stalls.
       - name: Wait for the rollout
+        if: steps.advance.outputs.advance == 'true'
         run: kubectl --namespace "$NAMESPACE" rollout status "deployment/$DEPLOYMENT" --timeout=10m

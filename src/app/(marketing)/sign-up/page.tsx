@@ -1,10 +1,10 @@
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
-import { type Passkey, PasskeyError, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { PasskeyError, type RegisteredPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { badgesOf } from "@/components/shared/SignedWrite";
 import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, encodeBase64 } from "@metacensus/library-api";
 import {
   Button,
   Field,
@@ -47,15 +47,15 @@ const countryList = countryOptions();
  * rejected sign-up leaves the device signing for whichever account it did.
  */
 export async function submitSignUp(
-  pending: { current?: Passkey },
+  pending: { current?: RegisteredPasskey },
   { name, email, country }: SignUpFormInputs
 ): Promise<void> {
   pending.current ??= await registerPasskey({ name, email });
-  // The pinned contract still types `password` as required; the request omits it
-  // until library-api#346 reserves it and the pin moves past it. It omits
-  // `credentialId` and `userHandle` too, which #678 sends.
-  const request = { content: { name, email, country } } as Parameters<typeof apiClient.signUp>[0];
-  await apiClient.signUp(request, pending.current);
+  const { credentialId, userHandle } = pending.current;
+  await apiClient.signUp(
+    { content: { name, email, country }, credentialId: encodeBase64(new Uint8Array(credentialId), true), userHandle },
+    pending.current
+  );
   await storePasskey(pending.current);
 }
 
@@ -80,7 +80,7 @@ export function signUpNotice(error: unknown): { text: string; isError: boolean; 
 export default function SignUp() {
   const router = useRouter();
   const passkey = useLoaderData({ from: "/sign-up" });
-  const pending = useRef<Passkey>(undefined);
+  const pending = useRef<RegisteredPasskey>(undefined);
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
 
   const form = useForm<SignUpFormInputs>({
