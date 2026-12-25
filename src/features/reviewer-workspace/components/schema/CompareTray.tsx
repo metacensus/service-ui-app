@@ -151,7 +151,7 @@ export function CompareTray({ rows, lines, columns, view, only, onOnly, onUnpinR
               ))}
             </tbody>
           </table>
-          {shown.length === 0 && <p className="p-1.5 text-muted-foreground">No field differs among these rows.</p>}
+          {shown.length === 0 && <p className="p-1.5 text-muted-foreground">{lines.length > 0 ? "No field differs among these rows." : `${rows.length === 1 ? "This row has" : "These rows have"} no field to show.`}</p>}
         </div>
       )}
       {columns.length > 0 && (

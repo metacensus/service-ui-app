@@ -97,6 +97,7 @@ export function rowsOfEntity(results: readonly Result[], paperIds: ReadonlySet<s
   return results
     .filter((result) => paperIds.has(result.paperId))
     .flatMap((result) => {
+      // A result's keys are unique per entity, so a table and a key name one row.
       const byKey = new Map<string, Row>();
       if (ancestors.length > 0) for (const row of result.rows) if (wanted.has(row.entity)) byKey.set(cellKey(row.entity, row.key), row);
       return result.rows

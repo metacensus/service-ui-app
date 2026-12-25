@@ -25,15 +25,15 @@ const sample = {
 };
 // "measured_concentration_at_baseline" is longer than a head shows whole.
 const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value"), field("measured_concentration_at_baseline")] };
+// "visit" has rows in each paper to compare: v1's and v2's labels read one entry printed two ways, their notes one gap's reason, and v3 reads as v2 does.
+const visit = { name: "visit", parent: "", key: ["visit_id"], fields: [field("visit_id"), field("label", { vocabulary: "shades" }), field("note"), field("place")] };
 // A chain, site → plot → core, with photo a sibling of core and point a 5,000-row table under plot.
 const site = { name: "site", parent: "", key: ["site_id"], fields: [field("site_id"), field("name")] };
 const plot = { name: "plot", parent: "site", key: ["plot_id"], fields: [field("plot_id"), field("cover", { vocabulary: "shades" })] };
 const core = { name: "core", parent: "plot", key: ["core_id"], fields: [field("core_id"), field("depth")] };
 const photo = { name: "photo", parent: "plot", key: ["photo_id"], fields: [field("photo_id")] };
 const point = { name: "point", parent: "plot", key: ["point_id"], fields: [field("point_id")] };
-// Rows on both papers to compare: v1's and v2's labels read one entry printed two ways, their notes one gap's reason, and v3 reads as v2 does.
-const visit = { name: "visit", parent: "", key: ["visit_id"], fields: [field("visit_id"), field("label", { vocabulary: "shades" }), field("note")] };
-const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading, site, plot, core, photo, point, visit] };
+const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading, visit, site, plot, core, photo, point] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
@@ -74,10 +74,10 @@ const chainRows = [
   ...Array.from({ length: 5000 }, (_, i) => row("point", `pt${i}`, [cell("point_id", text(`T${i}`))], "pl2")),
 ];
 const manyRows = Array.from({ length: 5000 }, (_, i) => row("reading", `r${i}`, [cell("value", value("Number", { number: String(i) }))]));
-const visitRow = (key: string, printed: string) => row("visit", key, [cell("label", term("a", printed)), cell("note", missing("not_reported"))]);
+const visitRow = (key: string, printed: string, place: string) => row("visit", key, [cell("label", term("a", printed)), cell("note", missing("not_reported")), cell("place", text(place))]);
 const results = [
-  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: [...sampleRows, ...chainRows, visitRow("v1", "pale one")] },
-  { id: "res2", paperId: "p2", schemaVersion: "s001", rows: [...manyRows, visitRow("v2", "pale"), visitRow("v3", "pale")] },
+  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: [...sampleRows, visitRow("v1", "pale one", "north"), ...chainRows] },
+  { id: "res2", paperId: "p2", schemaVersion: "s001", rows: [...manyRows, visitRow("v2", "pale", "south"), visitRow("v3", "pale", "south")] },
 ].map((result) => ({ ...result, topicId: "t1", runId: "r1", evidence: [] }));
 
 const serve = async (page: Page) => {
@@ -125,6 +125,11 @@ const openPanel = async (page: Page, name: string) => {
   await slot(page, name).click();
   await expect(panelOf(page, name)).toBeVisible();
   return panelOf(page, name);
+};
+// A panel fades as it closes; it is gone before anything is read beneath it.
+const closePanel = async (page: Page) => {
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".mc-popover")).toHaveCount(0);
 };
 const tokens = (page: Page) => drawer(page).getByRole("group", { name: "Filters" });
 const shownText = (page: Page, col: number) => page.locator("[data-row]").evaluateAll((els, col) => els.map((el) => el.querySelector(`[data-col="${col}"]`)?.textContent ?? ""), col);
@@ -383,8 +388,7 @@ test("each column sorts up or down from its panel, gaps and empties last either 
   expect((await checked(page)).violations).toEqual([]);
   await panel.getByRole("radio", { name: "Descending" }).check();
   expect((await shownText(page, 3)).slice(0, 4)).toEqual(["n", "12", "2", ""]);
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
+  await closePanel(page);
   await expect(slot(page, "amount")).toBeFocused();
   // A click on the name still opens the column, and never sorts.
   await head(page, "amount").click();
@@ -397,7 +401,7 @@ test("a filter narrows the rows and every other column's counts, shows as a toke
   await open(page, "sample");
   const note = await openPanel(page, "note");
   await note.getByRole("checkbox", { name: "gap with a reason" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(1);
   await expect(tokens(page).getByText("note: gap with a reason")).toBeVisible();
   await expect(page.getByTestId("rows-shown")).toHaveText("Showing 1 of 8 rows");
@@ -406,9 +410,9 @@ test("a filter narrows the rows and every other column's counts, shows as a toke
   await expect(label.getByRole("checkbox", { name: "gap with a reason" })).toHaveAccessibleDescription("1");
   await expect(label.getByRole("checkbox", { name: "read into a value" })).toHaveAccessibleDescription("0");
   // A column's own filter never narrows its counts.
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect((await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" })).toHaveAccessibleDescription("6");
-  await page.keyboard.press("Escape");
+  await closePanel(page);
 
   await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
   await expect(tokens(page)).toHaveCount(0);
@@ -419,20 +423,22 @@ test("a filter narrows the rows and every other column's counts, shows as a toke
 });
 
 test("the paper column filters by paper with a token of its own", async ({ page }) => {
-  await open(page, "sample");
+  await open(page, "visit");
+  await expect(page.locator("[data-row]")).toHaveCount(3);
   const panel = await openPanel(page, "Paper");
-  await expect(panel.getByRole("checkbox")).toHaveCount(1);
+  await expect(panel.getByRole("checkbox")).toHaveCount(2);
   await panel.getByRole("checkbox", { name: "2021 Okafor" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(tokens(page).getByText("Paper: 2021 Okafor")).toBeVisible();
-  await expect(page.locator("[data-row]")).toHaveCount(8);
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2021 Okafor");
   expect((await checked(page)).violations).toEqual([]);
 });
 
 test("the filters clear when the drawer shows another table", async ({ page }) => {
   await open(page, "sample");
   await (await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(tokens(page)).toBeVisible();
   await page.locator('button[data-table="reading"]').click();
   await page.locator('button[data-table="sample"]').click();
@@ -458,8 +464,7 @@ test("the keyboard reaches a slot after its name, opens its panel, and Escape cl
   await panel.getByRole("radio", { name: "None" }).focus();
   await page.keyboard.press("ArrowDown");
   await expect(panel.getByRole("radio", { name: "Ascending" })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(panel).toHaveCount(0);
+  await closePanel(page);
   await expect(drawer(page)).toBeVisible();
   await expect(slot(page, "sample_id")).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -471,9 +476,9 @@ test("the keyboard reaches a slot after its name, opens its panel, and Escape cl
 test("filters that leave no row say so, and Clear filters restores them", async ({ page }) => {
   await open(page, "sample");
   await (await openPanel(page, "amount")).getByRole("checkbox", { name: "2", exact: true }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap with a reason" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(0);
   await expect(drawer(page).getByText("No row matches these filters.")).toBeVisible();
   await expect(grid(page).getByRole("columnheader")).toHaveCount(8);
@@ -609,7 +614,7 @@ test("pinned rows stand side by side in the tray, a line per filled field at ful
   await pin(page, V2).click();
   await expect(tray(page).getByRole("columnheader")).toHaveText(["Field", V1, V2]);
   await expect(tray(page).getByRole("heading")).toHaveText("Compare · 2 rows · 0 columns pinned");
-  await expect(tray(page).locator("[data-field]")).toHaveCount(2);
+  await expect(tray(page).locator("[data-field]")).toHaveCount(3);
   await expect(trayLine(page, "label").getByRole("cell")).toHaveText(["Pale shade“pale one”", "Pale shade“pale”"]);
   await expect(gridRow(page, 2)).not.toHaveClass(/bg-mc-tint-blue-fill/);
   expect((await checked(page)).violations).toEqual([]);
@@ -622,15 +627,15 @@ test("a field the pinned rows read differently says so, and Only fields that dif
   await expect(trayLine(page, "label")).toContainText("differs");
   await expect(trayLine(page, "note")).not.toContainText("differs");
   await only(page).check();
-  await expect(tray(page).locator("[data-field]")).toHaveCount(1);
-  await expect(tray(page).getByTestId("differing")).toHaveText("1 of 2 fields");
+  await expect(tray(page).locator("[data-field]")).toHaveCount(2);
+  await expect(tray(page).getByTestId("differing")).toHaveText("2 of 3 fields");
   expect((await checked(page)).violations).toEqual([]);
   // The choice holds while pins come and go.
   await unpin(page, V1).click();
   await pin(page, V3).click();
   await expect(only(page)).toBeChecked();
   await expect(tray(page)).toContainText("No field differs among these rows.");
-  await expect(tray(page).getByTestId("differing")).toHaveText("0 of 2 fields");
+  await expect(tray(page).getByTestId("differing")).toHaveText("0 of 3 fields");
 });
 
 test("a pinned column reads the grid's rows in view at full text, and follows the grid's scroll", async ({ page }) => {
@@ -679,7 +684,7 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await open(page, "visit");
   await pin(page, V1).click();
   await (await openPanel(page, "Paper")).getByRole("checkbox", { name: "2019 Lindqvist" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(tray(page).getByRole("columnheader", { name: V1 })).toContainText("Hidden by a filter");
   await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
@@ -708,7 +713,7 @@ test("turning parent tables off drops the pins on their columns, and says so wit
   await pin(page, "Site · name").click();
   await pin(page, "Core · depth").click();
   await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
-  await page.keyboard.press("Escape");
+  await closePanel(page);
   await expect(tray(page).locator("[data-pane=columns]").getByRole("columnheader")).toHaveText(["Paper", "Site · name", "Core · depth"]);
   await including(page).uncheck();
   await expect(drawer(page).getByRole("status")).toHaveText("Removed 1 filter and 1 pin on parent tables' columns.");

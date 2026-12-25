@@ -12,7 +12,7 @@ import { compareLines } from "../../model/schemaCompare";
 import { labelsOf, rowFor, rowsOfEntity, shownOf, type TableRow } from "../../model/schemaMarks";
 import { ancestorsOf, rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
-import { dropColumns, linesOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
+import { dropColumns, linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
 import { choiceLabel, ColumnPanel } from "./ColumnPanel";
 import { CompareTray, type TrayView } from "./CompareTray";
 import { FOCUS, RowCell } from "./RowCell";
@@ -390,7 +390,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
                   setFilter(column, undefined);
                 }}
               >
-                {headOf.get(column)}: {[...filter.marks.map(choiceLabel), ...filter.values].join(" or ")}
+                {headOf.get(column)}: {[...filter.marks.map(choiceLabel), ...filter.values.map((value) => nameOf(read, column, value))].join(" or ")}
               </Chip>
             ))}
             {filters.size > 1 && (
@@ -458,7 +458,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
                     count={line.rows}
                     index={index}
                     key={index}
-                    label={line.group ?? "No value"}
+                    label={line.group === undefined ? "No value" : nameOf(read, groupBy!, line.group)}
                     tabIndex={cursor.row === index ? 0 : -1}
                   />
                 );
