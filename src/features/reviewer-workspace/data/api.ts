@@ -8,7 +8,6 @@ import {
   type Paper,
   type UnsignedClient,
   type Result,
-  type ResultEvidence,
   type ResultRow,
   type ResultSummary,
   type Run,
@@ -19,7 +18,7 @@ import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
 import type { Catalog, PaperIndex, SchemaIndex } from "../model/schemaSelect";
 import { isStated, passageFrom, rulesOf, type Provenance } from "../model/valueRules";
-import type { Manifest, PaperMeta, ProvSource, QuantityValue, Row, RowLevel, RunLabels } from "../types";
+import type { Manifest, PaperMeta, QuantityValue, Row, RowLevel, RunLabels } from "../types";
 import { cellKey, fieldNames, fieldNamer } from "../model/fieldNames";
 import { vocabulariesQuery } from "./api-schema";
 
