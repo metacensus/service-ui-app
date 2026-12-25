@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient, Value_Kind, type AnalysisComparability, type AnalysisFilter, type AnalysisSelection, type Result, type Run, type Value } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -127,7 +128,7 @@ describe("the run's data", () => {
       countFields: [],
       rows: [row("a1", "p1", "x"), row("a2", "p1", "y"), row("b1", "p2", "x"), row("c1", "p3", "y")],
       vocabularies: {},
-      retired: {},
+      terms: runTerms({ vocabularies: [] }),
     };
     const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])] };
     const counts = { events: "e", total: "t" };
@@ -192,7 +193,7 @@ describe("the run's data", () => {
         row("finding", "f3", "s2", "p2", { outcome: ["tox"] }),
       ],
       vocabularies: {},
-      retired: {},
+      terms: runTerms({ vocabularies: [] }),
     };
     expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, ofPapers: 2, papers: ["p1", "p2"] });
     expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, papers: ["p1"], ofPapers: 2 });
@@ -238,7 +239,13 @@ describe("the fit of a study to the question", () => {
     fields: [field("outcome", "finding"), field("group", "arm"), field("setting", "finding")],
     countFields: [],
     vocabularies: {},
-    retired: {},
+    terms: runTerms({
+      vocabularies: Object.entries({ outcome: ["toxicity", "response", "survival"], group: ["variant", "wild"], setting: ["inpatient", "outpatient"] }).map(([name, ids]) => ({
+        name,
+        entries: ids.map((id) => ({ id, label: id })),
+        retired: [],
+      })),
+    }),
     rows: [
       row("a/f", "finding", "", { outcome: ["toxicity"], setting: ["inpatient"] }),
       row("a/f/x", "arm", "a/f", { group: ["variant"] }),

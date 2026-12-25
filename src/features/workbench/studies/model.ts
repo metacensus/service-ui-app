@@ -3,7 +3,6 @@ import {
   AnalysisSpec_Change_Kind,
   AnalysisSpec_Part,
   Provenance_Act,
-  Value_Kind,
   type AnalysisComparability,
   type AnalysisComparability_Exclusion,
   type AnalysisCounts,
@@ -14,8 +13,8 @@ import {
   type ResultCell,
   type ResultRow,
   type Run,
-  type Value,
 } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import { changeOf, type Proposed } from "../shell/section";
 import type { Fit } from "../your-data/model";
 
@@ -219,48 +218,16 @@ export const putBack = (exclusions: readonly AnalysisComparability_Exclusion[], 
 export const cellOf = (row: ResultRow | undefined, names: readonly string[]): ResultCell | undefined =>
   names.map((name) => row?.cells.find((cell) => cell.field === name)).find(Boolean);
 
-/** A value as the paper printed it. */
-export function printed(value: Value): string {
-  switch (value.kind) {
-    case Value_Kind.Text:
-      return value.text;
-    case Value_Kind.Number:
-      return value.number;
-    case Value_Kind.Flag:
-      return value.flag ? "yes" : "no";
-    case Value_Kind.Term:
-      return value.term?.printed || value.term?.id || "";
-    case Value_Kind.Quantity:
-      return value.quantity?.asPrinted || value.quantity?.value || "";
-    case Value_Kind.Missing:
-      return value.missing ? `not given (${value.missing.replaceAll("_", " ")})` : "not given";
-    default:
-      return "";
-  }
-}
+/** A cell's values as the paper printed them, read through the run's terms. */
+export const printedCell = (cell: ResultCell | undefined, terms: RunTerms) =>
+  cell ? cell.values.map((value) => terms.value(value, { term: "printed" })).filter(Boolean).join(", ") : "";
 
-export const printedCell = (cell: ResultCell | undefined) =>
-  cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
-
-/** Whether the run calculated or inferred a field's values rather than the paper reporting them: its frame marks it read or computed, or sets `computed`. The one place the Workbench decides this. */
-export const isDerived = (field: { mode: string; computed?: unknown }): boolean => field.mode === "computed" || field.mode === "read" || field.computed !== undefined;
-
-const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
+/** The field of the frame of `schemaVersion` that bears `name`; none where the frame or the field is not there. */
+export const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
   run?.frames
     .find((f) => f.version === schemaVersion)
     ?.entities.flatMap((entity) => entity.fields)
     .find((f) => f.name === name);
-
-/** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
-export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
-  const found = fieldIn(run, field, schemaVersion);
-  if (!found) return "";
-  if (found.computed || found.mode === "computed") return "Derived by a rule";
-  if (found.mode === "read") return "Read from the paper's words";
-  if (found.mode === "stated") return "Printed in the paper";
-  if (found.mode === "free") return "Chosen by the extractor";
-  return "";
-}
 
 /** A study's arm rows under counts, each the row read, or undefined where it is not read or the study names none. */
 export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({
@@ -269,8 +236,8 @@ export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({
 });
 
 /** "12 of 80": an arm row's events of total, from the cells `counts` names; a dash where either cell is not read. */
-export function countText(row: ResultRow | undefined, counts: AnalysisCounts): string {
-  const events = printedCell(cellOf(row, [counts.events]));
-  const total = printedCell(cellOf(row, [counts.total]));
+export function countText(row: ResultRow | undefined, counts: AnalysisCounts, terms: RunTerms): string {
+  const events = printedCell(cellOf(row, [counts.events]), terms);
+  const total = printedCell(cellOf(row, [counts.total]), terms);
   return events && total ? `${events} of ${total}` : "—";
 }

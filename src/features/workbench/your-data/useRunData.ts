@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
 import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
+import { vocabulariesQuery } from "../terms";
 import { dataOf, readRunResults } from "./model";
 
 /** A stored result never changes, and the key names the run and its schema version; the results are read through the shared queries. */
@@ -12,7 +12,7 @@ const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: strin
     queryFn: () =>
       readRunResults(
         {
-          listVocabularies: (req) => apiClient.unsigned.listVocabularies(req),
+          listVocabularies: (req) => queryClient.fetchQuery(vocabulariesQuery(req.topicId, req.runId)),
           getResult: (req) => queryClient.fetchQuery(resultQuery(req.topicId, req.runId, req.resultId)),
           listResults: (req) => queryClient.fetchQuery(resultsQuery(req.topicId, req.runId)),
         },

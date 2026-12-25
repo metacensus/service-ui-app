@@ -103,7 +103,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     pending: Boolean(changeOf(marks?.pending, part, key)),
     applied: Boolean(changeOf(marks?.applied, part, key)),
   });
-  const refusals = [...CLAUSES.map(([key, label]) => ({ label, filter: selection?.[key] })), ...filters.map((filter) => ({ label: filter.field, filter }))].flatMap(
+  const refusals = [...CLAUSES.map(([key, label]) => ({ label, filter: selection?.[key] })), ...filters.map((filter) => ({ label: plainOf(data, filter.field), filter }))].flatMap(
     ({ label, filter }) => {
       const refused = filter ? refusedOf(data, filter) : [];
       return refused.length > 0 ? [{ label, refused }] : [];
@@ -152,7 +152,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           {filters.map((filter) => (
             <LabelledValue
               key={filter.field}
-              label={plainOf(filter.field)}
+              label={plainOf(data, filter.field)}
               value={filterText(data, filter)}
               proposed={mark(
                 AnalysisSpec_Part.Filter,
@@ -162,7 +162,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
               className={PANEL_WIDTH}
               {...rest(AnalysisSpec_Part.Filter, filter.field)}
             >
-              {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
+              {panel({ kind: "filter", field: filter.field }, plainOf(data, filter.field), () =>
                 select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
               )}
             </LabelledValue>

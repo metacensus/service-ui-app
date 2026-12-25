@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import {
   AnalysisFilter_Operator,
@@ -32,13 +33,17 @@ const data: RunData = {
   fields: [
     { name: "outcome", type: "term", entity: "finding", description: "", required: true, derived: false, vocabulary: "v.outcome" },
     { name: "dose", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.dose" },
+    { name: "setting", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.setting" },
   ],
   countFields: [],
   rows: [],
-  vocabularies: {
-    "v.outcome": [["g2", "Grade 2"], ["sev", "Severe"], ["life", "Life-threatening"]],
-    "v.dose": [["std", "Standard"], ["low", "Low"]],
-  },
+  terms: runTerms({
+    vocabularies: [
+      { name: "v.outcome", entries: [{ id: "g2", label: "Grade 2" }, { id: "sev", label: "Severe" }, { id: "life", label: "Life-threatening" }], retired: [] },
+      { name: "v.setting", entries: [{ id: "inpatient", label: "inpatient" }], retired: [] },
+      { name: "v.dose", entries: [{ id: "std", label: "Standard" }, { id: "low", label: "Low" }], retired: [] },
+    ],
+  }),
 } as unknown as RunData;
 const names = { data, paper: (id: string) => `Paper ${id.toUpperCase()}` };
 const read = (before: SpecContent, change: SpecPatch) => {

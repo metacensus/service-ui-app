@@ -2,9 +2,9 @@ import { type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type Res
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
 import type { Names, Quote } from "../chat/seam";
-import { counted } from "@metacensus/library-ui";
+import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
-import { obtained, printedCell } from "../studies/model";
+import { fieldIn, printedCell } from "../studies/model";
 
 /** A place a paper prints a value: the evidence a result's cell rests on. */
 export type Printed = { paperId: string; evidence: ResultEvidence };
@@ -33,6 +33,8 @@ export type SourceContext = {
   analysis?: Analysis;
   run?: Run;
   results: ReadonlyMap<string, Result>;
+  /** The run's terms, in a member's words. */
+  terms: RunTerms;
 };
 
 /** What a section's sourced values are read against. */
@@ -90,7 +92,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
       // Until the paper's result is read, where its cells are printed is not known.
       if (row.from.length > 0 && !result) return undefined;
       const printed = distinct(row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field)));
-      const fields = [...new Set(row.from.map((cell) => cell.field.replaceAll("_", " ")))];
+      const fields = [...new Set(row.from.map((cell) => runFieldName(rowOf(result, cell.rowId)?.entity ?? "", cell.field)))];
       return {
         label: measure,
         paperId: row.paperId,
@@ -101,7 +103,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
           row.from.flatMap((cell) => cellRests(result, cell.rowId, cell.field)),
           new Set(printed.map((p) => p.evidence.key)),
         ),
-        sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field))).filter(Boolean),
+        sought: row.from.map((cell) => printedCell(cellOf(result, cell.rowId, cell.field), context.terms)).filter(Boolean),
         names,
       };
     }
@@ -136,19 +138,20 @@ const evidenceOf = (result: Result | undefined, keys: readonly string[]): Printe
   });
 
 /** A cell of a run's row, as `${rowId}/${field}` names it. */
-function cellSource(reference: string, { run, results }: SourceContext): Source | undefined {
+function cellSource(reference: string, { run, results, terms }: SourceContext): Source | undefined {
   const at = reference.lastIndexOf("/");
   if (at < 0) return undefined;
   const [rowId, field] = [reference.slice(0, at), reference.slice(at + 1)];
   const result = [...results.values()].find((r) => rowOf(r, rowId));
   const cell = cellOf(result, rowId, field);
   if (!result || !cell) return undefined;
-  const value = printedCell(cell);
+  const value = printedCell(cell, terms);
+  const found = fieldIn(run, field, result.schemaVersion);
   return {
-    label: field.replaceAll("_", " "),
+    label: runFieldName(rowOf(result, rowId)?.entity ?? "", field),
     paperId: result.paperId,
     value,
-    how: obtained(run, field, result.schemaVersion) || "As the run recorded it",
+    how: (found && terms.mode(found)) || "As the run recorded it",
     printed: cellEvidence(result, rowId, field),
     rests: cellRests(result, rowId, field),
     sought: [value],

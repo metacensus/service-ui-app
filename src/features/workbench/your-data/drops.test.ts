@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, type AnalysisFilter } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { draftFor, type SpecContent } from "../spec/model";
@@ -21,7 +22,13 @@ const data: RunData = {
     row("p3", "a3", "arm", { dose: ["gone"], calc: ["yes"] }, "g3"),
   ],
   vocabularies: { "v.size": [["big", "Big"], ["small", "Small"]], "v.dose": [["high", "High"], ["low", "Low"]], "v.calc": [["yes", "Yes"]] },
-  retired: {},
+  terms: runTerms({
+    vocabularies: [
+      { name: "v.size", entries: [{ id: "big", label: "Big" }, { id: "small", label: "Small" }], retired: [] },
+      { name: "v.dose", entries: [{ id: "high", label: "High" }, { id: "low", label: "Low" }], retired: [] },
+      { name: "v.calc", entries: [{ id: "yes", label: "Yes" }], retired: [] },
+    ],
+  }),
 };
 
 const clause = (name: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field: name, operator, values, acts: [] });
