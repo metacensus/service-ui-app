@@ -1,4 +1,3 @@
-import type { PaperRow } from "@/features/papers";
 import {
   Prop_Type,
   RunPaper_Outcome,
@@ -21,15 +20,6 @@ const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: st
   recorded,
   content: { topicId: "t1", type, description: `${id} text`, ...(paperId && { subject: { paperId } }) },
 });
-
-const vote = (propId: string, removed?: string): VoteSigned => ({
-  recorded: "2026-01-01",
-  content: { propId, topicId: "t1", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
-  ...(removed && { removal: { userId: "7", recorded: removed } }),
-});
-
-const paper = (id: string) =>
-  ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01", publication: { id: `pub-${id}`, title: `Paper ${id}` } }) as PaperRow;
 
 describe("questionOf", () => {
   it("finds the topic question among its props", () => {
