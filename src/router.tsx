@@ -27,6 +27,7 @@ import LogIn from "@/app/(marketing)/log-in/page";
 import SignUp from "@/app/(marketing)/sign-up/page";
 import AddDevicePage from "@/app/(marketing)/device/page";
 import NotFoundPage from "@/app/(marketing)/not-found/page";
+import ErrorPage from "@/app/(marketing)/error/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
@@ -530,6 +531,7 @@ export const router = createRouter({
   routeTree,
   notFoundMode: "root",
   defaultNotFoundComponent: NotFoundPage,
+  defaultErrorComponent: ErrorPage,
 });
 
 declare module "@tanstack/react-router" {

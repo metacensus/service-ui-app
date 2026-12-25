@@ -34,6 +34,21 @@ describe("a live proposal", () => {
     expect(html).toContain("Keeps all three studies poolable; leaves none out.");
   });
 
+  it("ticks a proposal's steps as one Model line", () => {
+    const step = (key: string): ProposalBlockProps["lines"][number] => ({
+      change: { part: Part.Step, key, kind: Kind.Added },
+      where: "Step",
+      what: `pool(${key})`,
+      now: "new",
+    });
+    const model = render({ lines: [...props().lines, step("s1"), step("s2")] });
+    expect(model).toContain('aria-label="Proposal · 3 changes"');
+    expect(model.match(/type="checkbox"/g)).toHaveLength(3);
+    expect(model).toContain("Model");
+    expect(model).toContain("pool(s1), pool(s2)");
+    expect(model).not.toContain(">Step<");
+  });
+
   it("offers Use in my filters, a Preview toggle and Dismiss, and is reached by tab", () => {
     expect(html).toContain('tabindex="0"');
     expect(html).toMatch(/>Use 2 in my filters</);
