@@ -43,7 +43,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
       <TopicTabHeading>Dashboard</TopicTabHeading>
       {down ? (
         <ErrorState onRetry={() => topic.retry(kinds)}>
-          Could not load this topic: its papers, propositions, votes, runs, evidence questions and members all failed to load.
+          Could not load this topic: every one of its reads failed.
         </ErrorState>
       ) : (
         <>

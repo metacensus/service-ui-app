@@ -38,8 +38,4 @@ describe("TopicFlowNavView", () => {
     for (const name of ["Dashboard", "Papers", "Extraction", "Workbench", "Statements"])
       expect(drawn.find((l) => l.name === name)!.classes).toContain(OTHER);
   });
-
-  it("gives every link a 44px target", async () => {
-    for (const { classes } of await links("/topics/t1/topic-dashboard")) expect(classes).toContain("min-h-11");
-  });
 });

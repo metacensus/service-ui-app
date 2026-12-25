@@ -33,6 +33,8 @@ test("a page that throws keeps the shell and the topic's stages, says so, and dr
   broken = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
+  // The paper whose record threw is drawn, in the Papers card and in the recent events.
+  await expect(page.getByRole("link", { name: "Paper: 2021 Smith" })).toHaveCount(2);
   // A section that throws once its read lands puts the error back, so the page holds after the protocol draws.
   await expect(page.getByText("This topic has no protocol yet.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dashboard", level: 1 })).toBeVisible();
