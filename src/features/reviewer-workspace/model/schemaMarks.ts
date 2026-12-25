@@ -1,6 +1,6 @@
 import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
-
 import type { RunTerms } from "@metacensus/library-ui";
+
 import type { Mark } from "../components/schema/kinds";
 import { cellKey } from "./fieldNames";
 import type { Column } from "./schemaColumns";
@@ -65,8 +65,10 @@ export function shownOf(row: Row, column: Column, terms: RunTerms): CellShown | 
       return { ...marked, wording: values.find((value) => value.kind === Value_Kind.Term && value.term)!.term!.printed };
     case "printed":
       return { ...marked, wording: joined(printed) };
-    case "gap":
-      return marked;
+    case "gap": {
+      const gap = values.find(isMissing);
+      return gap ? { ...marked, reason: terms.value(gap) } : marked;
+    }
     default:
       return { ...marked, text: joined(values) };
   }

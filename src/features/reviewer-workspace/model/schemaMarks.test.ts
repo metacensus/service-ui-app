@@ -84,8 +84,11 @@ describe("shownOf", () => {
     expect(shownOf(row({ f: [term("", "asked")] }), column, terms)).toEqual({ mark: "waiting", wording: "asked" });
     expect(shownOf(row({ f: [missing("m")], p: [value(Value_Kind.Text, { text: "w" })] }), column, terms)).toEqual({ mark: "printed", wording: "w" });
   });
-  it("shows a gap's reason and a number or text as printed", () => {
-    expect(shownOf(row({ f: [missing("not_reported")] }), column, terms)).toEqual({ mark: "gap", reason: "not_reported" });
+  it("shows a gap's reason in a member's words", () => {
+    expect(shownOf(row({ f: [missing("not_reported")] }), column, terms)).toEqual({ mark: "gap", reason: "Not reported" });
+    expect(shownOf(row({ f: [missing("r1")], p: [missing("r2")] }), column, terms)?.reason).toBe("R1");
+  });
+  it("shows a number or text as printed", () => {
     expect(shownOf(row({ f: [value(Value_Kind.Quantity, { quantity: { asPrinted: "33.3%", scale: "", value: "33.3" } as never })] }), column, terms)?.text).toBe("33.3%");
     expect(shownOf(row({ f: [value(Value_Kind.Text, { text: "t" })] }), column, terms)).toEqual({ mark: "text", text: "t" });
   });

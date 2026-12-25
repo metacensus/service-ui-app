@@ -1,7 +1,8 @@
 import { Value_Kind, type Result } from "@metacensus/library-api";
 
-import type { FrameRead } from "../data/api-schema";
 import { runFieldName } from "@metacensus/library-ui";
+
+import type { FrameRead } from "../data/api-schema";
 import { cellKey } from "./fieldNames";
 
 /** What a column holds, for the strip's colour: the first of these that holds, in this order. */
