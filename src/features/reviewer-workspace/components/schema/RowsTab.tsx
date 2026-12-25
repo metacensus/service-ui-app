@@ -1,6 +1,6 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Chip, Field, Label, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Chip, Field, Label, Popover, Select, Tooltip } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
@@ -12,7 +12,7 @@ import { labelsOf, rowsOfEntity } from "../../model/schemaMarks";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
 import { linesOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Tools } from "../../model/schemaTable";
-import { choiceLabel } from "./ColumnPanel";
+import { choiceLabel, ColumnPanel } from "./ColumnPanel";
 import { FOCUS, RowCell } from "./RowCell";
 import { RowPanel } from "./RowPanel";
 
@@ -411,9 +411,9 @@ type SlotProps = {
  * sorted, and a funnel, muted, or filled in the accent while it is filtered.
  * It opens the column's panel.
  */
-function Slot({ head, col, tabIndex, sort, filter }: SlotProps) {
+function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort, onFilter }: SlotProps) {
   const Arrow = sort === "descending" ? ArrowDown : ArrowUp;
-  return (
+  const opener = (
     <button
       aria-label={`Sort and filter ${head}`}
       className={`flex h-full shrink-0 cursor-pointer items-center justify-center gap-0.5 bg-transparent ${FOCUS}`}
@@ -425,6 +425,11 @@ function Slot({ head, col, tabIndex, sort, filter }: SlotProps) {
       {sort && <Arrow aria-hidden="true" className="size-3 text-mc-ink-accent" />}
       <Funnel aria-hidden="true" className={cn("size-3", filter ? "fill-current text-mc-ink-accent" : "text-muted-foreground")} />
     </button>
+  );
+  return (
+    <Popover align="end" label={head} opener={opener}>
+      <ColumnPanel column={column} filters={filters} sort={sort} table={read} onFilter={onFilter} onSort={onSort} />
+    </Popover>
   );
 }
 

@@ -98,6 +98,14 @@ const slot = (page: Page, name: string) => grid(page).getByRole("button", { name
 const lineOf = (page: Page, index: number) => page.locator(`[data-line="${index}"]`);
 const grouping = (page: Page) => drawer(page).getByLabel("Group rows");
 const groupBy = (page: Page, option: string) => grouping(page).selectOption({ label: option });
+const panelOf = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
+const openPanel = async (page: Page, name: string) => {
+  await slot(page, name).click();
+  await expect(panelOf(page, name)).toBeVisible();
+  return panelOf(page, name);
+};
+const tokens = (page: Page) => drawer(page).getByRole("group", { name: "Filters" });
+const shownText = (page: Page, col: number) => page.locator("[data-row]").evaluateAll((els, col) => els.map((el) => el.querySelector(`[data-col="${col}"]`)?.textContent ?? ""), col);
 const marks = (page: Page, index: number) => gridRow(page, index).getByRole("img").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
 const preview = (page: Page) => page.locator(".mc-preview");
 const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
@@ -368,6 +376,115 @@ test("grouping 5,000 rows by paper still draws under 100 lines to the last", asy
   await page.keyboard.press("Control+End");
   await expect(at(page, 5000, 1)).toBeFocused();
   expect(await page.locator("[data-line]").count()).toBeLessThan(100);
+});
+
+test("each column sorts up or down from its panel, gaps and empties last either way", async ({ page }) => {
+  await open(page, "sample");
+  await dial(page).fill("1");
+  const panel = await openPanel(page, "amount");
+  await panel.getByRole("radio", { name: "Ascending" }).check();
+  expect((await shownText(page, 3)).slice(0, 4)).toEqual(["2", "12", "n", ""]);
+  await expect(grid(page).getByRole("columnheader", { name: /^amount/ })).toHaveAttribute("aria-sort", "ascending");
+  expect((await checked(page)).violations).toEqual([]);
+  await panel.getByRole("radio", { name: "Descending" }).check();
+  expect((await shownText(page, 3)).slice(0, 4)).toEqual(["n", "12", "2", ""]);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(slot(page, "amount")).toBeFocused();
+  // A click on the name still opens the column, and never sorts.
+  await head(page, "amount").click();
+  await expect(head(page, "amount")).toHaveAttribute("aria-pressed", "true");
+  await expect(grid(page).getByRole("columnheader", { name: /^amount/ })).toHaveAttribute("aria-sort", "descending");
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("a filter narrows the rows and every other column's counts, shows as a token, and its removal restores them", async ({ page }) => {
+  await open(page, "sample");
+  const note = await openPanel(page, "note");
+  await note.getByRole("checkbox", { name: "gap with a reason" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(tokens(page).getByText("note: gap with a reason")).toBeVisible();
+  await expect(page.getByTestId("rows-shown")).toHaveText("Showing 1 of 8 rows");
+  await expect(slot(page, "note").locator("svg.fill-current")).toHaveCount(1);
+  const label = await openPanel(page, "label");
+  await expect(label.getByRole("checkbox", { name: "gap with a reason" })).toHaveAccessibleDescription("1");
+  await expect(label.getByRole("checkbox", { name: "read into a value" })).toHaveAccessibleDescription("0");
+  // A column's own filter never narrows its counts.
+  await page.keyboard.press("Escape");
+  await expect((await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" })).toHaveAccessibleDescription("6");
+  await page.keyboard.press("Escape");
+
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  // Focus goes back to the grid's tab stop, the slot the last panel closed to.
+  await expect(slot(page, "note")).toBeFocused();
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the paper column filters by paper with a token of its own", async ({ page }) => {
+  await open(page, "sample");
+  const panel = await openPanel(page, "Paper");
+  await expect(panel.getByRole("checkbox")).toHaveCount(1);
+  await panel.getByRole("checkbox", { name: "2021 Okafor" }).check();
+  await page.keyboard.press("Escape");
+  await expect(tokens(page).getByText("Paper: 2021 Okafor")).toBeVisible();
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the filters clear when the drawer shows another table", async ({ page }) => {
+  await open(page, "sample");
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" }).check();
+  await page.keyboard.press("Escape");
+  await expect(tokens(page)).toBeVisible();
+  await page.locator('button[data-table="reading"]').click();
+  await page.locator('button[data-table="sample"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the keyboard reaches a slot after its name, opens its panel, and Escape closes the panel before the drawer", async ({ page }) => {
+  await open(page, "sample");
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(at(page, 0, 1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(head(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(slot(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const panel = panelOf(page, "sample_id");
+  await expect(panel).toBeVisible();
+  // Arrows inside the panel are its own.
+  await panel.getByRole("radio", { name: "None" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("radio", { name: "Ascending" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(drawer(page)).toBeVisible();
+  await expect(slot(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 0, 1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+});
+
+test("filters that leave no row say so, and Clear filters restores them", async ({ page }) => {
+  await open(page, "sample");
+  await (await openPanel(page, "amount")).getByRole("checkbox", { name: "2", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap with a reason" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-row]")).toHaveCount(0);
+  await expect(drawer(page).getByText("No row matches these filters.")).toBeVisible();
+  await expect(grid(page).getByRole("columnheader")).toHaveCount(8);
+  expect((await checked(page)).violations).toEqual([]);
+  await drawer(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.locator("[data-row]")).toHaveCount(8);
 });
 
 test("Mapping keeps its list and graph side by side in the drawer's flex panel, and only its own panel is shown", async ({ page }) => {
