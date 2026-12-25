@@ -14,41 +14,43 @@ async function open(page: Page, replies?: AgentMessage[][]) {
 
 const steps = (page: Page) => page.getByRole("region", { name: "Agent's model" });
 
-test("each step reads as its call, numbered in plan order, under the caption", async ({ page }) => {
+const POOL = /^Pools the studies of step 1 into one estimate/;
+
+test("each step reads as a sentence with its why beneath, and Calls shows the plan as written", async ({ page }) => {
   await open(page);
   const list = steps(page);
-  await expect(list).toContainText("Steps the agent chose. Click a step for why; ask to change it.");
+  await expect(list).toContainText("One sentence per step, with the agent's why beneath. Click a step to ask to change it or have it explained.");
   const items = list.getByRole("listitem");
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toContainText("pool(method=random_effects)");
-  await expect(items.nth(1)).toContainText("leave_one_out()");
+  await expect(items).toHaveCount(6);
+  await expect(items.nth(0)).toContainText("Works out the odds ratio of each study in input.csv.");
+  await expect(items.nth(0)).toContainText("The studies report counts, so a ratio puts them on one scale.");
+  await expect(items.nth(1)).toContainText("Sets aside row 2 of step 1, because its odds ratio can't be computed without the agent's agreement to include it.");
+  await expect(items.nth(2)).toContainText("restricted maximum likelihood");
+  await expect(items.nth(4)).toContainText("Draws each study's odds ratio and the pooled estimate of step 3, and saves the plot as plot.svg.");
+  await expect(items.nth(5)).toContainText("leave_one_out()");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await list.getByRole("radio", { name: "Calls" }).check({ force: true });
+  await expect(items).toHaveCount(0);
+  const calls = list.locator("pre");
+  await expect(calls).toContainText("s1 = effect_sizes(input=input.csv, measure=odds_ratio)");
+  await expect(calls).toContainText("s6 = leave_one_out()");
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a step opens a popover with its why and three actions", async ({ page }) => {
+test("a step opens a popover with two actions and no View code", async ({ page }) => {
   await open(page);
-  await steps(page).getByRole("button", { name: "pool(method=random_effects)" }).click();
+  await steps(page).getByRole("button", { name: POOL }).click();
   const popover = page.getByRole("dialog");
-  await expect(popover).toContainText("Studies differ in dose, so effects are not assumed equal.");
-  for (const name of ["Ask to change", "View code", "Explain this"]) await expect(popover.getByRole("button", { name })).toBeVisible();
+  for (const name of ["Ask to change", "Explain this"]) await expect(popover.getByRole("button", { name })).toBeVisible();
+  await expect(popover.getByRole("button", { name: "View code" })).toHaveCount(0);
 });
 
 test("Ask to change fills the composer with a sentence naming the step", async ({ page }) => {
   await open(page);
   await steps(page).getByRole("button", { name: "leave_one_out()" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Ask to change" }).click();
-  await expect(page.getByRole("textbox", { name: "Message the agent" })).toHaveValue(/change step 2, leave_one_out\(\)/);
-});
-
-test("View code opens a drawer with the call and its parameters", async ({ page }) => {
-  await open(page);
-  await steps(page).getByRole("button", { name: "pool(method=random_effects)" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "View code" }).click();
-  const drawer = page.getByRole("dialog", { name: "Step 1" });
-  await expect(drawer).toContainText("method=random_effects");
-  await drawer.getByRole("button", { name: "Close" }).click();
-  await expect(drawer).toHaveCount(0);
-  await expect(steps(page).getByRole("button", { name: "pool(method=random_effects)" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Message the agent" })).toHaveValue(/change step 6, leave_one_out\(\)/);
 });
 
 test("Explain this sends the step to the agent, whose answer arrives quoting it", async ({ page }) => {
@@ -56,13 +58,30 @@ test("Explain this sends the step to the agent, whose answer arrives quoting it"
     [
       {
         text: "Random effects lets each study have its own true effect.",
-        about: { analysisId: "", step: "", ref: "", quote: "pool(method=random_effects)" },
+        about: { analysisId: "", step: "", ref: "", quote: "pool(effect_sizes=s1, method=random_effects, tau_squared=reml)" },
       },
     ],
   ]);
-  await steps(page).getByRole("button", { name: "pool(method=random_effects)" }).click();
+  await steps(page).getByRole("button", { name: POOL }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Explain this" }).click();
   const thread = page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" });
-  await expect(thread).toContainText("pool(method=random_effects)");
+  await expect(thread).toContainText("pool(effect_sizes=s1, method=random_effects, tau_squared=reml)");
   await expect(thread).toContainText("Random effects lets each study have its own true effect.");
+});
+
+test("a wrapped line of a sentence starts at the sentence's left edge, not the number's", async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 900 });
+  await open(page);
+  const row = steps(page).getByRole("listitem").nth(2);
+  const number = (await row.locator("span").first().boundingBox())!;
+  const starts = await row.getByRole("button").evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = new Map<number, number>();
+    for (const r of range.getClientRects()) lines.set(Math.round(r.top / 4), Math.min(lines.get(Math.round(r.top / 4)) ?? Infinity, r.left));
+    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, left]) => left);
+  });
+  expect(starts.length).toBeGreaterThan(1);
+  expect(starts[0]).toBeGreaterThanOrEqual(number.x + number.width);
+  for (const left of starts) expect(Math.abs(left - starts[0]!)).toBeLessThan(3);
 });
