@@ -64,7 +64,7 @@ export type ShelfViewProps = {
 const CELL = "h-24 w-56 shrink-0";
 const TAB = "ml-9 h-24 w-[188px] shrink-0";
 
-// stand-in: library-ui#612
+// stand-in: https://github.com/metacensus/library-ui/issues/612
 /** Tabs that each hold a title over a value line, a running one with a progress
  *  line beneath; each shows a checkbox on hover or focus, ticked to compare. */
 export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, most, onCompare, onAllResults }: ShelfViewProps) {

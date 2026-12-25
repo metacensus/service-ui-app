@@ -1,4 +1,4 @@
-// stand-in: library-ui#606
+// stand-in: https://github.com/metacensus/library-ui/issues/606
 import type { ReactNode } from "react";
 import { Axis, ChartFrame, ChartMark, IntervalMark, PointMark, ReferenceLine, scaleBand, scaleLinear, scaleLog } from "@metacensus/library-ui";
 

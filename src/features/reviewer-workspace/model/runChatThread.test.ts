@@ -12,6 +12,7 @@ const message = (seq: number, role: AnalysisChatMessage_Role, text: string): Run
   role,
   text,
   cites: [],
+  inReplyTo: 0,
 });
 const mine = (seq: number, text: string) => message(seq, AnalysisChatMessage_Role.Member, text);
 const agents = (seq: number, text: string) => message(seq, AnalysisChatMessage_Role.Agent, text);

@@ -1,7 +1,7 @@
 import { ApiError, type KeyRecord } from "@metacensus/library-api";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { QueryClient } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasskeyError, type Passkey } from "@/lib/passkey";
 import { keysQuery } from "@/lib/keys";
@@ -25,6 +25,13 @@ async function storedKey() {
   const passkey: Passkey = { credentialId: new ArrayBuffer(1), publicKey: await encodePublicKey(publicKey) };
   return { passkey, kid: await keyId(publicKey) };
 }
+
+let mine: Awaited<ReturnType<typeof storedKey>>;
+let other: Awaited<ReturnType<typeof storedKey>>;
+
+beforeAll(async () => {
+  [mine, other] = await Promise.all([storedKey(), storedKey()]);
+});
 
 /** `GET /self`, signed at sign-up by the key `kid` names, and `GET /self/key`, listing `enrolled`. */
 const signedUpWith = (kid: string, enrolled: string[] = []) =>
@@ -56,8 +63,7 @@ describe("canSignQuery", () => {
   });
 
   it("is false when the stored passkey is another account's", async () => {
-    const mine = await storedKey();
-    const theirs = await storedKey();
+    const theirs = other;
     getPasskey.mockResolvedValue(theirs.passkey);
     signedUpWith(mine.kid);
 
@@ -65,7 +71,6 @@ describe("canSignQuery", () => {
   });
 
   it("is true when the stored passkey is the one the account signed up with", async () => {
-    const mine = await storedKey();
     getPasskey.mockResolvedValue(mine.passkey);
     signedUpWith(mine.kid);
 
@@ -75,7 +80,7 @@ describe("canSignQuery", () => {
   });
 
   it("is true when the stored passkey is one the account enrolled", async () => {
-    const enrolled = await storedKey();
+    const enrolled = mine;
     getPasskey.mockResolvedValue(enrolled.passkey);
     signedUpWith("account-key", [enrolled.passkey.publicKey]);
 
@@ -83,8 +88,6 @@ describe("canSignQuery", () => {
   });
 
   it("is false when the account enrolled other keys than the stored passkey", async () => {
-    const mine = await storedKey();
-    const other = await storedKey();
     getPasskey.mockResolvedValue(mine.passkey);
     signedUpWith("account-key", [other.passkey.publicKey]);
 
@@ -94,7 +97,6 @@ describe("canSignQuery", () => {
 
 describe("keyHeld", () => {
   it("names the sign-up key without reading the list", async () => {
-    const mine = await storedKey();
     signedUpWith(mine.kid);
 
     await expect(keyHeld(mine.passkey)).resolves.toBe("signUp");
@@ -102,8 +104,8 @@ describe("keyHeld", () => {
   });
 
   it("names a listed key, and none for a key the account does not hold", async () => {
-    const enrolled = await storedKey();
-    const stranger = await storedKey();
+    const enrolled = mine;
+    const stranger = other;
     signedUpWith("account-key", [enrolled.passkey.publicKey]);
 
     await expect(keyHeld(enrolled.passkey)).resolves.toBe("listed");
@@ -138,7 +140,7 @@ describe("useKeyAttention", () => {
 
 describe("useCanSign", () => {
   it("stays true when /self fails, as it does signed out", async () => {
-    getPasskey.mockResolvedValue((await storedKey()).passkey);
+    getPasskey.mockResolvedValue(mine.passkey);
     fetchMock.mockImplementation(async () => new Response("", { status: 401 }));
     // A 401 the refresh can't mend sends the page to log in.
     vi.stubGlobal("window", { location: { assign: vi.fn() } });

@@ -7,10 +7,19 @@ import { columnsLabel, TableCard } from "./TableCard";
 
 const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [], tickWidth: 3 };
 const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ field, name: field, printed: undefined, filled, kind });
-const render = (over: { opened?: boolean; selected?: boolean; rows?: number; columns?: ReturnType<typeof column>[]; tickWidth?: number } = {}) =>
+type Over = { opened?: boolean; selected?: boolean; rows?: number; columns?: ReturnType<typeof column>[]; tickWidth?: number; children?: string[] };
+const render = (over: Over = {}) =>
   renderToString(
-    <TableCard opened={over.opened ?? false} selected={over.selected ?? false} table={{ ...table, rows: over.rows ?? table.rows, columns: over.columns ?? table.columns, tickWidth: over.tickWidth ?? table.tickWidth }} onSelect={() => undefined} />
+    <TableCard
+      opened={over.opened ?? false}
+      selected={over.selected ?? false}
+      table={{ ...table, rows: over.rows ?? table.rows, columns: over.columns ?? table.columns, tickWidth: over.tickWidth ?? table.tickWidth, children: over.children ?? table.children }}
+      onSelect={() => undefined}
+      onToggle={() => undefined}
+    />
   );
+/** The outline's classes, from the one path drawn round card and tab. */
+const outline = (html: string) => html.match(/<path class="([^"]*)"[^>]*data-outline/)![1];
 
 describe("TableCard", () => {
   it("shows the table's name and its rows with the unit, and no strip without columns", () => {
@@ -29,13 +38,33 @@ describe("TableCard", () => {
     expect(render({ selected: true })).toMatch(/aria-pressed="true"/);
   });
 
-  it("marks selection more strongly than opening", () => {
-    const opened = render({ opened: true });
-    const selected = render({ selected: true });
-    expect(opened).toContain("border-mc-blue-mid");
-    expect(opened).not.toContain("mc-card-box]:ring-2");
-    expect(selected).toContain("mc-card-box]:ring-mc-line-accent");
-    expect(selected).not.toContain("border-mc-blue-mid");
+  it("strokes one outline on the lines' scale: hairline at rest, blue opened, accent selected, and the pointer over either part hovers it", () => {
+    const rest = outline(render());
+    const opened = outline(render({ opened: true }));
+    const selected = outline(render({ selected: true, opened: true }));
+    expect(rest).toContain("stroke-mc-hairline [stroke-width:1]");
+    expect(opened).toContain("stroke-mc-blue-mid [stroke-width:1.5]");
+    expect(selected).toContain("stroke-mc-line-accent [stroke-width:3]");
+    expect(selected).not.toContain("hover");
+    for (const state of [rest, opened]) expect(state).toContain("group-has-[button:hover]/card:stroke-mc-ink-accent");
+    expect(render()).toContain("mc-card-box]:border-transparent");
+  });
+
+  it("gives a parent a tab inside its outline, a grey chevron holding the count with no glyph, and a childless table none", () => {
+    expect(render()).not.toContain("data-tab=");
+    const html = render({ children: ["arm_dose"] });
+    const tab = html.slice(html.lastIndexOf("<button", html.indexOf("data-tab=")), html.indexOf("</button>", html.indexOf("data-tab=")));
+    expect(tab).toContain("clip-path:polygon(0 0, 76% 0, 100% 50%, 76% 100%, 0 100%)");
+    expect(tab).toContain("bg-mc-tint-grey-fill");
+    expect(tab).toContain("text-mc-ink-secondary");
+    expect(tab).toContain('aria-expanded="false"');
+    expect(tab).toContain('aria-label="Open the 1 child table of Study Arm"');
+    expect(tab).toContain(">1<");
+    for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(tab).not.toContain(glyph);
+    // The outline runs past the card's right edge to the tab's point.
+    expect(html).toMatch(/<svg[^>]*width="252"/);
+    expect(render()).toMatch(/<svg[^>]*width="200"/);
+    expect(render({ children: ["arm_dose"], opened: true })).toContain('aria-label="Fold the 1 child table of Study Arm"');
   });
 
   it("draws one tick per column at the table's tick width, tall and solid where filled, short and hollow where not", () => {

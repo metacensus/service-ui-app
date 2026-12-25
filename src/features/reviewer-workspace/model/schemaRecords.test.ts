@@ -3,7 +3,7 @@ import type { Result } from "@metacensus/library-api";
 import type { FrameRead } from "../data/api-schema";
 import { describe, expect, it } from "vitest";
 
-import { levelsOf, recordTreeOf, rowsLabel } from "./schemaRecords";
+import { recordTreeOf, rowsLabel } from "./schemaRecords";
 import { tickWidthOf } from "./strip";
 import type { SchemaGroup } from "../types";
 
@@ -89,23 +89,6 @@ describe("recordTreeOf", () => {
 
   it("holds an empty tree for a frame with no entities", () => {
     expect(recordTreeOf(frameOf([], results), all)).toEqual({ tables: new Map(), roots: [] });
-  });
-});
-
-describe("levelsOf", () => {
-  const tree = recordTreeOf(frameOf(groups), new Set());
-
-  it("shows the roots until a table is opened", () => {
-    expect(levelsOf(tree, new Set())).toEqual([["batch", "site"]]);
-  });
-
-  it("adds the children of each opened table, and keeps opened siblings open", () => {
-    expect(levelsOf(tree, new Set(["batch"]))).toEqual([["batch", "site"], ["trial", "reading"]]);
-    expect(levelsOf(tree, new Set(["batch", "trial", "reading"]))).toEqual([["batch", "site"], ["trial", "reading"], ["sample"]]);
-  });
-
-  it("does not reach a table under a folded parent", () => {
-    expect(levelsOf(tree, new Set(["trial"]))).toEqual([["batch", "site"]]);
   });
 });
 

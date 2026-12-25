@@ -5,7 +5,7 @@ import { expect, test } from "./app";
 
 type Call = { called: boolean; outcome?: "resolved" | "rejected" };
 
-// Chromium (light), Firefox and WebKit run this spec without a virtual authenticator.
+// Every project that matches this spec runs it without a virtual authenticator.
 // The init script records what `navigator.credentials[method]` did. A ceremony passes when
 // it resolved and the page reached the dashboard; when it rejected or was never called and
 // the page shows one of the app's passkey reasons, not a field error or an API error; or

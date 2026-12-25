@@ -49,7 +49,7 @@ export type Row = {
   segments: Segment[];
 };
 
-export type NewestPaper = { paperId: string; isNew: boolean };
+type NewestPaper = { paperId: string; isNew: boolean };
 
 export type Pipeline = {
   /** The topic's papers: the scale every row shares. */

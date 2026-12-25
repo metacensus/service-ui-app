@@ -75,7 +75,7 @@ describe("the spec's writes", () => {
     const step = { step: "s2", call: "pool", params: [], why: "" };
     // Another member saves a revision that adds a step.
     const other = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
-    await other.updateAnalysisSpec({ topicId: TOPIC, analysisSpecId: spec.id, expectedRevision: spec.revision, ...contentOf(spec), plan: [...spec.plan, step] });
+    await other.updateAnalysisSpec({ topicId: TOPIC, analysisSpecId: spec.id, expectedRevision: spec.revision, fromProposal: 0, ...contentOf(spec), plan: [...spec.plan, step] });
     let worked = false;
     await Promise.all([
       store.write({ selection: { includeDerived: true } }),
@@ -105,7 +105,7 @@ describe("the spec's writes", () => {
     store.read({ spec });
     const first = store.write({ question: "Mine" });
     const second = store.write({ selection: { includeDerived: true } });
-    const theirs = await api.updateAnalysisSpec({ ...contentOf(spec), topicId: TOPIC, analysisSpecId: "as2", expectedRevision: spec.revision, question: "Theirs" });
+    const theirs = await api.updateAnalysisSpec({ ...contentOf(spec), topicId: TOPIC, analysisSpecId: "as2", expectedRevision: spec.revision, fromProposal: 0, question: "Theirs" });
     store.read({ spec: theirs });
     fail();
 
@@ -167,6 +167,7 @@ describe("the spec's writes", () => {
       topicId: TOPIC,
       analysisSpecId: "as2",
       expectedRevision: read.revision,
+      fromProposal: 0,
       question: "Elsewhere",
     });
 

@@ -41,7 +41,7 @@ export type Options = {
   staleOnce?: { revision: number; removed: Removal[]; userId: string };
 };
 
-export const paperIdOf = (i: number) => `p${i + 1}`;
+const paperIdOf = (i: number) => `p${i + 1}`;
 
 export async function serveApprovedRun(page: Page, options: Options = {}): Promise<Served> {
   const { papers = 4, itemsPerPaper = 2, selectedPerPaper = 1 } = options;
@@ -144,7 +144,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
       return route.fulfill({ ...json({ error: "no", code }, status), headers: { "Content-Type": "application/json", ...headers } });
     }
     const text = (route.request().postDataJSON() as { text: string }).text;
-    const sent: RunChatMessage = { topicId: "t1", runId: "r1", userId: "u1", seq: served.messages.length + 1, role: "Member" as never, text, cites: [] };
+    const sent: RunChatMessage = { topicId: "t1", runId: "r1", userId: "u1", seq: served.messages.length + 1, role: "Member" as never, text, cites: [], inReplyTo: 0 };
     served.messages.push(sent);
     return route.fulfill(json(sent));
   });

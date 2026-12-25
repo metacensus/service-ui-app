@@ -1,4 +1,4 @@
-/* stand-in: library-ui#613. SourceRef takes an Evidence and opens its own
+/* stand-in: https://github.com/metacensus/library-ui/issues/613. SourceRef takes an Evidence and opens its own
    hover preview, and library-ui's Popover opens only from its own trigger, so
    a sourced value's trigger is the Popover's, read as the value it wraps, in
    the section's own type, underlined as SourceRef marks a value whose
