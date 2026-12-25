@@ -261,6 +261,9 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const { source, noSource } = usePaperSource(heading.data?.publicationId, heading.isPending);
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
+  // The criterion the page last wrote to the address, standing in for it until the address names it,
+  // so an answer that completes the criterion under way does not move the form off it.
+  const [held, setHeld] = useState<string>();
 
   if (walk.gate !== null) return walk.gate;
   if (heading.isError)
@@ -268,26 +271,17 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
   const criteria = paperCriteria(walk.methodology);
-  const named = criteria.findIndex((asked) => asked.criterion.criterionId === criterion);
+  const named = criteria.findIndex((asked) => asked.criterion.criterionId === (criterion ?? held));
   const current = named !== -1 ? named : firstOpen(criteria, choices, paperId);
-  const setIndex = (to: number, keepFocus = false) => {
+  const setIndex = (to: number) => {
     const id = criteria[to]?.criterion.criterionId;
     if (!id) return;
-    const held =
-      keepFocus && document.activeElement instanceof HTMLInputElement && document.activeElement.type === "radio"
-        ? document.activeElement
-        : null;
+    setHeld(id);
     void navigate({
       to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
       params: { topicId, questionId, paperId },
       search: { criterion: id },
       replace: true,
-    }).then(() => {
-      // The address change redraws the form; the control the member is on keeps focus.
-      if (held && !held.isConnected && (!document.activeElement || document.activeElement === document.body))
-        document
-          .querySelector<HTMLInputElement>(`input[type="radio"][name="${CSS.escape(held.name)}"][value="${CSS.escape(held.value)}"]`)
-          ?.focus();
     });
   };
 
@@ -304,7 +298,7 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       saving={saving}
       onChoose={(criterionId, change, save) => {
         // The address holds the criterion under way, so answering it does not move on, and a reload returns to it.
-        if (named === -1) setIndex(current, true);
+        if (named === -1) setIndex(current);
         setChoice(paperId, criterionId, change, save);
       }}
       onJump={(to) => setIndex(to)}
