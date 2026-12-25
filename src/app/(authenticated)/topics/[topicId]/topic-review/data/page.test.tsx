@@ -30,6 +30,7 @@ describe("The data page", () => {
     held.selection = settled({ run: null, why });
     const html = renderToStaticMarkup(<Data params={{ topicId: "t1" }} />);
     expect(html).toContain(words);
+    expect(html).toContain("[RunPicker]");
     expect(html).not.toContain("[NoExtraction]");
   });
 

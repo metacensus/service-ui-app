@@ -39,6 +39,7 @@ describe("The review landing", () => {
     held.selection = settled({ run: null, why });
     const html = renderToStaticMarkup(<TopicReview params={{ topicId: "t1" }} />);
     expect(html).toContain(words);
+    expect(html).toContain("[RunPicker]");
     expect(html).not.toContain("[NoExtraction]");
   });
 
