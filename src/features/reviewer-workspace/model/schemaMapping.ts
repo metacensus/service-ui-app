@@ -196,7 +196,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
 export type Trace = { nodes: ReadonlySet<string>; links: ReadonlySet<string> };
 
 /** The boxes and lines the readings hold. */
-export function pathOf(reads: GraphRead[]): Trace {
+function pathOf(reads: GraphRead[]): Trace {
   const nodes = new Set<string>();
   const links = new Set<string>();
   for (const read of reads) {
