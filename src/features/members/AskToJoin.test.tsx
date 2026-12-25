@@ -32,10 +32,10 @@ vi.mock("./hooks", () => ({ useAdmissions: () => ({ standing: state.standing, is
 
 import { AskToJoin } from "./AskToJoin";
 
-const render = (inRow = false) =>
+const render = (inRow = false, withNote = false) =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <AskToJoin topicId="t1" inRow={inRow} />
+      <AskToJoin topicId="t1" inRow={inRow} withNote={withNote} />
     </QueryClientProvider>
   );
 
@@ -45,6 +45,14 @@ describe("AskToJoin", () => {
     expect(render()).toContain("Ask to join");
     expect(badgesOn(render(), "Ask to join")).toBe(1);
     expect(badgesOn(render(true), "Ask to join")).toBe(1);
+  });
+
+  it("offers a note for the members only where asked, and the button stays one", () => {
+    state.standing = "outside";
+    expect(render()).not.toContain("Note for the members");
+    const markup = render(false, true);
+    expect(markup).toContain("Note for the members (optional)");
+    expect(badgesOn(markup, "Ask to join")).toBe(1);
   });
 
   it("shows a pending request in place of the action", () => {

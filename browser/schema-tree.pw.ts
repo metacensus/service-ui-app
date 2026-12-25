@@ -156,6 +156,8 @@ test("the tab is blue and accent-inked when opened, and keyboard focus draws a r
 
 test("a line and a card share one selection style, and a line says each child row belongs to one parent row", async ({ page }) => {
   await serve(page);
+  // A member sees no join band, which would move the tree after the pointer found it.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "u1" }] }) }));
   await page.goto("/topics/t1/topic-review/schema");
 
   const stroke = (child: string) => page.locator(`path[data-line="${child}"]`).evaluate((el) => getComputedStyle(el).stroke);
