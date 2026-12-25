@@ -103,22 +103,23 @@ describe("Findings", () => {
     const columnsOf = (markup: string, paperId: string) => {
       const row = markup.split("<tr").find((tr) => tr.includes(`data-key="row·${paperId}"`)) ?? "";
       const cells = [...row.matchAll(/data-column-index="(\d)"[^>]*><span class="mc-data-table-cell">(.*?)<\/span><\/td>/g)];
-      return [cells.find((m) => m[1] === "2")?.[2], cells.find((m) => m[1] === "3")?.[2]];
+      const text = (column: string) => cells.find((m) => m[1] === column)?.[2]?.replace(/<[^>]*>/g, "");
+      return [text("2"), text("3")];
     };
 
     it("counts a read paper's rows and values, a list cell once and Missing not at all, with a toggle", () => {
       const markup = view();
       expect(markup).toContain("Show findings for read");
-      expect(columnsOf(markup, "read")).toEqual(["2", "3"]);
+      expect(columnsOf(markup, "read")).toEqual(["2 records", "3 values"]);
     });
 
-    it("gives an unread paper its reason and no toggle, and a paper with no rows a zero and none", () => {
+    it("gives an unread paper its reason and no toggle, and a paper with no rows a zero and no button", () => {
       const markup = view();
       expect(markup).toContain("The run could not read it.");
       expect(markup).not.toContain("Show findings for failed");
       expect(markup).not.toContain("Show findings for empty");
-      expect(columnsOf(markup, "failed")).toEqual(["·", "·"]);
-      expect(columnsOf(markup, "empty")).toEqual(["0", "0"]);
+      expect(columnsOf(markup, "failed")).toEqual(["Not read", "Not read"]);
+      expect(columnsOf(markup, "empty")).toEqual(["0 records", "0 values"]);
     });
 
     it("links each paper to its place in Data over the run", () => {

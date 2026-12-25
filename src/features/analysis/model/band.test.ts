@@ -44,10 +44,10 @@ describe("bandOf", () => {
     ]);
   });
 
-  it("names a child row's parent by its key fields, by its position when it has none, else by the parent key", () => {
+  it("names a child row's parent by its key fields, by its position when it has none, else as not found", () => {
     const { tables } = bandOf(runOf(v1), result);
     expect(tables[1]!.rows[0]!.within).toBe("A");
-    expect(tables[3]!.rows.map((r) => r.within)).toEqual(["2", "gone"]);
+    expect(tables[3]!.rows.map((r) => r.within)).toEqual(["2", "parent not found"]);
     expect(tables[0]!.rows[0]!.within).toBeUndefined();
   });
 

@@ -1,17 +1,16 @@
 import "@/features/pdf-reader";
-import { DataTable, SourceRef, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, SourceRef, counted, type DataTableColumn } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
 import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
+import { dataTableHref } from "@/features/reviewer-workspace/model/returnContext";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
 import { UNREAD } from "../model/findings";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
-
-const NONE = "·";
 
 function EntityTable({ table, paper, evidence }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence> }) {
   const columns: DataTableColumn<BandRow>[] = [
@@ -76,11 +75,27 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
-    const params = new URLSearchParams({ mode: "table", open: paperId, paper: paperId, run: run.id });
-    return link(`/topics/${topicId}/topic-review/data?${params}`);
+    return link(dataTableHref(`/topics/${topicId}/topic-review`, { open: [paperId], paper: paperId }, run.id));
   };
   const noRead = (p: FoundPaper) => withheld.has(p.paperId) || !!p.unread;
   const counts = (p: FoundPaper) => (noRead(p) || !p.result ? undefined : countsOf(p.result));
+
+  /** A count that opens the paper's findings, which list the records and values it counts; a paper with none to open, or none read, says so. */
+  const countButton = (p: FoundPaper, n: number | undefined, one: string, many: string) => {
+    if (n === undefined) return <span className="text-muted-foreground">Not read</span>;
+    if (n === 0) return counted(n, one, many);
+    const open = place.found.includes(p.paperId);
+    return (
+      <button
+        type="button"
+        className="underline"
+        aria-expanded={open}
+        onClick={() => void setPlace({ found: open ? place.found.filter((id) => id !== p.paperId) : [...place.found, p.paperId] })}
+      >
+        {counted(n, one, many)}
+      </button>
+    );
+  };
 
   const columns: DataTableColumn<FoundPaper>[] = [
     {
@@ -102,17 +117,17 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
     },
     {
       key: "rows",
-      header: "Rows",
+      header: "Records",
       sortable: true,
       value: (p) => counts(p)?.rows ?? 0,
-      render: (p) => counts(p)?.rows ?? NONE,
+      render: (p) => countButton(p, counts(p)?.rows, "record", "records"),
     },
     {
       key: "values",
-      header: "Values",
+      header: "Values found",
       sortable: true,
       value: (p) => counts(p)?.values ?? 0,
-      render: (p) => counts(p)?.values ?? NONE,
+      render: (p) => countButton(p, counts(p)?.values, "value", "values"),
     },
     {
       key: "data",
