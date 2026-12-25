@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { runLabel } from "../src/features/extraction/runModel";
-import { axe, expect, settled, test } from "./app";
+import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -146,7 +146,5 @@ test("a long vocabulary leads with the categories papers hold, holds the rest be
   await chip(page, "Route 0").click();
   await page.getByRole("searchbox", { name: "Search categories" }).fill("");
   await expect(chip(page, "Route 0")).toHaveAttribute("aria-pressed", "true");
-  // The chosen chip fades from the card to its colour; in dark, axe mid-fade reads a blend of the two.
-  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
