@@ -420,124 +420,124 @@ export function StudiesView(view: StudiesViewProps) {
         <DataView view={view} />
       ) : (
         <>
-      {!folded && !view.counts && <CountsUnset onGoToCounts={view.onGoToCounts} />}
-      <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
-        {view.preview ? (
-          <PreviewLine {...view.preview} name={name} unread={view.unread} />
-        ) : inclusion ? (
-          <>
-            <span>
-              <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
-              {counted(inclusion.candidates, "candidate row", "candidate rows")} in {counted(inclusion.papers, "paper", "papers")}
-            </span>
-            <StatusChip tone={poolable ? "positive" : "caution"}>
-              {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
-            </StatusChip>
-          </>
-        ) : (
-          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
-        )}
-        {confirmation ? (
-          <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
-            confirmed · rev {confirmation.revision}
-          </span>
-        ) : (
-          <Chip family="grey">Not confirmed</Chip>
-        )}
-      </p>
-      {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
-      {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
-      {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
-        <Notice tone="alert">
-          {view.every
-            ? left.length === 1
-              ? "The study is left out"
-              : "Every study is left out"
-            : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
-          : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
-        </Notice>
-      )}
-      {unfit.length > 0 && (
-        <Notice tone="alert">
-          <span className="flex flex-col items-start gap-2">
-            <span>
-              {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
-            </span>
-            <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
-              {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
-            </Button>
-          </span>
-        </Notice>
-      )}
-      {valueless.length > 0 && (
-        <Notice tone="info">
-          <span className="flex flex-col gap-1">
-            {valueless.map(({ field, studies, under }) => (
-              <span key={field}>
-                {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
-                {under.length > 0 ? `: the same printed words are coded under ${under.map(([other, n]) => `${other} for ${n}`).join(" and under ")}` : ""}.
+          {!folded && !view.counts && <CountsUnset onGoToCounts={view.onGoToCounts} />}
+          <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
+            {view.preview ? (
+              <PreviewLine {...view.preview} name={name} unread={view.unread} />
+            ) : inclusion ? (
+              <>
+                <span>
+                  <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
+                  {counted(inclusion.candidates, "candidate row", "candidate rows")} in {counted(inclusion.papers, "paper", "papers")}
+                </span>
+                <StatusChip tone={poolable ? "positive" : "caution"}>
+                  {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
+                </StatusChip>
+              </>
+            ) : (
+              <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
+            )}
+            {confirmation ? (
+              <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
+                confirmed · rev {confirmation.revision}
               </span>
-            ))}
-            <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
-          </span>
-        </Notice>
-      )}
-      {folded ? (
-        <p className="flex flex-wrap items-center gap-3 text-sm">
-          <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
-          {rows.some((row) => touches(view.marks?.pending, row.paperId)) && <AgentDot label="A proposal is pending" />}
-          <Button variant="text" size="compact" onClick={view.onReopen}>
-            Show studies
-          </Button>
-        </p>
-      ) : (
-        <>
-          <ExpandableTable
-            label="Studies"
-            rows={rows}
-            columns={columns}
-            rowKey={(row) => row.paperId}
-            rowLabel={(row) => name(row.paperId)}
-            detail={(row) => <Band row={row} view={view} />}
-            defaultExpanded={view.defaultExpanded}
-            empty={inclusion ? "No study is in the selection." : NO_STUDY}
-            action={(row) =>
-              row.state === "used" ? (
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  disabled={view.busy}
-                  aria-label={`Leave out ${name(row.paperId)}`}
-                  onClick={() => view.onLeaveOut(row.paperId)}
-                >
-                  Leave out
-                </Button>
-              ) : row.state === "left out" && !row.refused ? (
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  disabled={view.busy}
-                  aria-label={`Put back ${name(row.paperId)}`}
-                  onClick={() => view.onPutBack(row.paperId)}
-                >
-                  Put back
-                </Button>
-              ) : null
-            }
-          />
-          {!confirmation && (
-            <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
-              <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
-                {inclusion ? `Confirm ${counted(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
-              </Button>
-              <p className="text-sm">{`You agree these rows stand for each study. ${counted(choices, "agent choice", "agent choices")} inside.`}</p>
-              {unclear.length > 0 && (
-                <p className="text-sm">
-                  {`${unclear.length} of these couldn't be checked against the question.`}
-                </p>
-              )}
-            </div>
+            ) : (
+              <Chip family="grey">Not confirmed</Chip>
+            )}
+          </p>
+          {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
+          {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
+          {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
+            <Notice tone="alert">
+              {view.every
+                ? left.length === 1
+                  ? "The study is left out"
+                  : "Every study is left out"
+                : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+              : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+            </Notice>
           )}
+          {unfit.length > 0 && (
+            <Notice tone="alert">
+              <span className="flex flex-col items-start gap-2">
+                <span>
+                  {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+                </span>
+                <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
+                  {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
+                </Button>
+              </span>
+            </Notice>
+          )}
+          {valueless.length > 0 && (
+            <Notice tone="info">
+              <span className="flex flex-col gap-1">
+                {valueless.map(({ field, studies, under }) => (
+                  <span key={field}>
+                    {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
+                    {under.length > 0 ? `: the same printed words are coded under ${under.map(([other, n]) => `${other} for ${n}`).join(" and under ")}` : ""}.
+                  </span>
+                ))}
+                <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
+              </span>
+            </Notice>
+          )}
+          {folded ? (
+            <p className="flex flex-wrap items-center gap-3 text-sm">
+              <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
+              {rows.some((row) => touches(view.marks?.pending, row.paperId)) && <AgentDot label="A proposal is pending" />}
+              <Button variant="text" size="compact" onClick={view.onReopen}>
+                Show studies
+              </Button>
+            </p>
+          ) : (
+            <>
+              <ExpandableTable
+                label="Studies"
+                rows={rows}
+                columns={columns}
+                rowKey={(row) => row.paperId}
+                rowLabel={(row) => name(row.paperId)}
+                detail={(row) => <Band row={row} view={view} />}
+                defaultExpanded={view.defaultExpanded}
+                empty={inclusion ? "No study is in the selection." : NO_STUDY}
+                action={(row) =>
+                  row.state === "used" ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      disabled={view.busy}
+                      aria-label={`Leave out ${name(row.paperId)}`}
+                      onClick={() => view.onLeaveOut(row.paperId)}
+                    >
+                      Leave out
+                    </Button>
+                  ) : row.state === "left out" && !row.refused ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      disabled={view.busy}
+                      aria-label={`Put back ${name(row.paperId)}`}
+                      onClick={() => view.onPutBack(row.paperId)}
+                    >
+                      Put back
+                    </Button>
+                  ) : null
+                }
+              />
+              {!confirmation && (
+                <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
+                  <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
+                    {inclusion ? `Confirm ${counted(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
+                  </Button>
+                  <p className="text-sm">{`You agree these rows stand for each study. ${counted(choices, "agent choice", "agent choices")} inside.`}</p>
+                  {unclear.length > 0 && (
+                    <p className="text-sm">
+                      {`${unclear.length} of these couldn't be checked against the question.`}
+                    </p>
+                  )}
+                </div>
+              )}
         </>
       )}
         </>

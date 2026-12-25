@@ -68,7 +68,7 @@ describe("the study rows", () => {
     expect(countText(arms.exposure, counted)).toBe("12 of 80");
     expect(countText(arms.comparator, counted)).toBe("7 of 80");
     expect(countText(arms.exposure, { events: "n_events", total: "missing" })).toBe("missing");
-    expect(countText(undefined, counted)).toBe("—");
+    expect(countText(undefined, counted)).toBe("missing");
   });
 
   it("describes how a field is obtained only from the frame of the result's version", () => {
@@ -182,15 +182,23 @@ describe("the table the model runs on", () => {
     expect(armHeader(armFields([], "exposure", wanted, calculated))).toBe("n events · derived of n total");
   });
 
+  it("does not call a field derived where no entity holds it", () => {
+    const calculated = derivedCountsFixture({ mode: "computed" }).runs[0]!.frames[0];
+    expect(armFields([], "exposure", { events: "no_such_field", total: "n_total" }, calculated)).toMatchObject({ eventsDerived: false });
+  });
+
   it("reads an arm that was never read as no arm, and a cell it leaves empty as missing", () => {
-    expect(countText(undefined, wanted)).toBe("—");
+    expect(countText(undefined, wanted)).toBe("missing");
     const arm = byPaper.get("p1")!.rows[0]!;
     expect(countText({ ...arm, cells: [] }, wanted)).toBe("missing");
   });
 
-  it("marks a derived field from the frame's own rule, whichever mode makes it so", () => {
-    for (const mode of ["computed", "read"])
-      expect(obtained(derivedCountsFixture({ mode }).runs[0], "n_events", "s001")).not.toBe("Printed in the paper");
-    expect(obtained(derivedCountsFixture({ mode: "stated" }).runs[0], "n_events", "s001")).toBe("Printed in the paper");
+  it("words a field by whether the frame calls it derived, and otherwise by its mode", () => {
+    const words = (mode: string) => obtained(derivedCountsFixture({ mode }).runs[0], "n_events", "s001");
+    expect(words("computed")).toBe("Derived by a rule");
+    expect(words("read")).toBe("Derived by a rule");
+    expect(words("stated")).toBe("Printed in the paper");
+    expect(words("free")).toBe("Chosen by the extractor");
+    expect(words("other")).toBe("");
   });
 });

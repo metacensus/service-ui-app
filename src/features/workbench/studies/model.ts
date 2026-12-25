@@ -260,7 +260,7 @@ export function obtained(run: Run | undefined, name: string, schemaVersion: stri
   const frame = run?.frames.find((f) => f.version === schemaVersion);
   const found = fieldIn(frame, name);
   if (!frame || !found) return "";
-  if (derived(frame, found.entity, name)) return found.field.mode === "read" ? "Read from the paper's words" : "Derived by a rule";
+  if (derived(frame, found.entity, name)) return "Derived by a rule";
   if (found.field.mode === "stated") return "Printed in the paper";
   if (found.field.mode === "free") return "Chosen by the extractor";
   return "";
@@ -278,9 +278,9 @@ export const ONE_ROW = "One row, no arm counts";
 /** What a count reads where its arm row or cell is not read. */
 export const MISSING = "missing";
 
-/** "12 of 80": an arm row's events of total, from the cells `counts` names; a dash with no arm row, and `missing` where either cell is not read. */
+/** "12 of 80": an arm row's events of total, from the cells `counts` names; `missing` with no arm row, and where either cell is not read. */
 export function countText(row: ResultRow | undefined, counts: AnalysisCounts): string {
-  if (!row) return "—";
+  if (!row) return MISSING;
   const events = printedCell(cellOf(row, [counts.events]));
   const total = printedCell(cellOf(row, [counts.total]));
   return events && total ? `${events} of ${total}` : MISSING;
@@ -293,8 +293,8 @@ export type ArmFields = { events: string; total: string; eventsDerived: boolean;
 export function armFields(rows: readonly StudyRow[], arm: Arm, counts: AnalysisCounts, frame: RunFrame | undefined): ArmFields {
   const entity = rows.map((row) => armsOf(row)[arm]?.entity).find(Boolean);
   const named = (field: string) => {
-    const holder = entity ?? fieldIn(frame, field)?.entity ?? "";
-    return { words: runFieldName(holder, field), derived: Boolean(frame) && derived(frame!, holder, field) };
+    const holder = entity ?? fieldIn(frame, field)?.entity;
+    return { words: runFieldName(holder ?? "", field), derived: Boolean(frame && holder) && derived(frame!, holder!, field) };
   };
   const events = named(counts.events);
   const total = named(counts.total);
