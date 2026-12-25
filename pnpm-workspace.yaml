@@ -1,0 +1,7 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@metacensus/*'
+overrides:
+  postcss-selector-parser: ^6.1.5
+allowBuilds:
+  '@tanstack/react-router': false
