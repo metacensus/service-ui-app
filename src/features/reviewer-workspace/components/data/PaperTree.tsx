@@ -114,8 +114,11 @@ export default function PaperTree({ topicId, paper, terms, rowFilter, initialSta
 
   const fieldGroups = useMemo(
     () =>
-      buildDataWorkspaceFieldOptionGroups(schemaFields ?? []),
-    [schemaFields]
+      buildDataWorkspaceFieldOptionGroups(
+        schemaFields ?? [],
+        run?.frames.flatMap((frame) => frame.entities.map((entity) => entity.name))
+      ),
+    [schemaFields, run]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
