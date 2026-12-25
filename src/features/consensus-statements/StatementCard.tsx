@@ -46,11 +46,10 @@ export function StatementCardView({
       level={2}
       title={statement.content.description}
       meta={
-        !compact &&
         statement.recorded && (
           <>
-            {`Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
-            <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className="ms-1.5" />
+            {!compact && `Proposed ${formatDate(statement.recorded)}${author ? ` by ${author}` : ""}`}
+            <SignedRecordMark record={statement} readAs="metacensus.v1.Prop" className={compact ? undefined : "ms-1.5"} />
           </>
         )
       }
