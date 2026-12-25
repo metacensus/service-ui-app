@@ -14,8 +14,11 @@ import {
   type ResultCell,
   type ResultRow,
   type Run,
+  type RunFrame,
   type Value,
 } from "@metacensus/library-api";
+import { derived } from "@metacensus/library-api/analysis";
+import { modelTable, runFieldName, type ModelTableStudyRow, type RunTerms } from "@metacensus/library-ui";
 import { changeOf, type Proposed } from "../shell/section";
 import type { Fit } from "../your-data/model";
 
@@ -39,6 +42,8 @@ export type StudyRow = {
   state: StudyState;
   /** Why it is left out or not used. */
   reason: string;
+  /** The study names one row, not an arm each, so it has no arm counts. */
+  single: boolean;
   /** Whether the state or the row standing for it is an agent's act. */
   agent: boolean;
   /** The one line of why, from the study's or the exclusion's own. */
@@ -157,6 +162,7 @@ export function studyRows(
       paperId,
       state: out ? "left out" : stateIn(view, paperId),
       refused: out === undefined ? undefined : true,
+      single: Boolean(study?.rowId),
       reason: exclusion
         ? exclusion.why || "Left out"
         : out
@@ -242,23 +248,21 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
-/** Whether the run calculated or inferred a field's values rather than the paper reporting them: its frame marks it read or computed, or sets `computed`. The one place the Workbench decides this. */
-export const isDerived = (field: { mode: string; computed?: unknown }): boolean => field.mode === "computed" || field.mode === "read" || field.computed !== undefined;
-
-const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
-  run?.frames
-    .find((f) => f.version === schemaVersion)
-    ?.entities.flatMap((entity) => entity.fields)
-    .find((f) => f.name === name);
+/** The frame's entity and field of `name`: the first entity that holds it. */
+const fieldIn = (frame: RunFrame | undefined, name: string) => {
+  const entity = frame?.entities.find((candidate) => candidate.fields.some((f) => f.name === name));
+  const field = entity?.fields.find((f) => f.name === name);
+  return entity && field ? { entity: entity.name, field } : undefined;
+};
 
 /** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
-export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
-  const found = fieldIn(run, field, schemaVersion);
-  if (!found) return "";
-  if (found.computed || found.mode === "computed") return "Derived by a rule";
-  if (found.mode === "read") return "Read from the paper's words";
-  if (found.mode === "stated") return "Printed in the paper";
-  if (found.mode === "free") return "Chosen by the extractor";
+export function obtained(run: Run | undefined, name: string, schemaVersion: string | undefined): string {
+  const frame = run?.frames.find((f) => f.version === schemaVersion);
+  const found = fieldIn(frame, name);
+  if (!frame || !found) return "";
+  if (derived(frame, found.entity, name)) return found.field.mode === "read" ? "Read from the paper's words" : "Derived by a rule";
+  if (found.field.mode === "stated") return "Printed in the paper";
+  if (found.field.mode === "free") return "Chosen by the extractor";
   return "";
 }
 
@@ -268,9 +272,46 @@ export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({
   comparator: row.candidates.find((c) => c.arm === "comparator")?.row,
 });
 
-/** "12 of 80": an arm row's events of total, from the cells `counts` names; a dash where either cell is not read. */
+/** What an arm cell says where the study names one row. */
+export const ONE_ROW = "One row, no arm counts";
+
+/** What a count reads where its arm row or cell is not read. */
+export const MISSING = "missing";
+
+/** "12 of 80": an arm row's events of total, from the cells `counts` names; a dash with no arm row, and `missing` where either cell is not read. */
 export function countText(row: ResultRow | undefined, counts: AnalysisCounts): string {
+  if (!row) return "—";
   const events = printedCell(cellOf(row, [counts.events]));
   const total = printedCell(cellOf(row, [counts.total]));
-  return events && total ? `${events} of ${total}` : "—";
+  return events && total ? `${events} of ${total}` : MISSING;
+}
+
+/** The two fields an arm column reads, in the member's words, each marked where the frame calls it derived. */
+export type ArmFields = { events: string; total: string; eventsDerived: boolean; totalDerived: boolean };
+
+/** `counts`' fields as an arm column names them: the entity of the arm's first row read, else the frame's first entity that holds the field. */
+export function armFields(rows: readonly StudyRow[], arm: Arm, counts: AnalysisCounts, frame: RunFrame | undefined): ArmFields {
+  const entity = rows.map((row) => armsOf(row)[arm]?.entity).find(Boolean);
+  const named = (field: string) => {
+    const holder = entity ?? fieldIn(frame, field)?.entity ?? "";
+    return { words: runFieldName(holder, field), derived: Boolean(frame) && derived(frame!, holder, field) };
+  };
+  const events = named(counts.events);
+  const total = named(counts.total);
+  return { events: events.words, total: total.words, eventsDerived: events.derived, totalDerived: total.derived };
+}
+
+/** An arm column's header: "events of total", with `· derived` after a derived field's words. */
+export const armHeader = (fields: ArmFields) =>
+  `${fields.events}${fields.eventsDerived ? " · derived" : ""} of ${fields.total}${fields.totalDerived ? " · derived" : ""}`;
+
+/** The table the model runs on: a row per study, in the studies' order, from the rows the page holds. */
+export function dataRows(
+  studies: readonly AnalysisComparability["studies"][number][],
+  results: ReadonlyMap<string, Result>,
+  counts: AnalysisCounts,
+  terms: RunTerms,
+): ModelTableStudyRow[] {
+  const rows = new Map([...results.values()].flatMap((result) => result.rows).map((row) => [row.key, { id: row.key, cells: row.cells }] as const));
+  return modelTable({ studies, rows, counts, terms });
 }

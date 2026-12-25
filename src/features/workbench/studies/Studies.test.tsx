@@ -1,4 +1,5 @@
-import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -18,6 +19,11 @@ const results = new Map(fixture.results.map((r) => [r.paperId, r]));
 const known = { comparability: spec.comparability, inclusion: spec.preview?.inclusion };
 
 const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
+  view: "studies",
+  onViewChange: vi.fn(),
+  terms: runTerms({}),
+  studies: spec.comparability!.studies,
+  onGoToCounts: vi.fn(),
   inclusion: spec.preview!.inclusion!,
   notPoolable: [],
   confirmation: undefined,
@@ -352,5 +358,93 @@ describe("the studies that no longer fit the question", () => {
     expect(markup({ rows: fitted(), onLeaveOutAll })).toContain("Leave out these 2");
     expect(markup()).not.toContain("match this question");
     expect(markup()).not.toContain("no value in");
+  });
+});
+
+describe("the studies and the data the model runs on", () => {
+  const counts = derivedCountsFixture({ mode: "stated" });
+  const countsSpec = counts.specs.find((s) => s.id === COUNTS)!;
+  const countsResults = new Map(counts.results.map((r) => [r.paperId, r]));
+  const under = (over: Partial<StudiesViewProps> = {}, from: AnalysisSpec = countsSpec) =>
+    markup({
+      inclusion: from.preview!.inclusion,
+      rows: studyRows(from.comparability, { comparability: from.comparability }, countsResults),
+      studies: from.comparability!.studies,
+      results: countsResults,
+      counts: from.selection!.counts,
+      frame: counts.runs[0]!.frames[0],
+      ...over,
+    });
+  const oneRow: AnalysisSpec = {
+    ...countsSpec,
+    comparability: {
+      ...countsSpec.comparability!,
+      studies: countsSpec.comparability!.studies.map((study) =>
+        study.paperId === "p2" ? { ...study, rowId: armKey("p2", "exposed"), exposedRowId: "", comparatorRowId: "" } : study,
+      ),
+    },
+  };
+
+  it("names the section Studies and data, and offers the two views, the studies by default", () => {
+    const html = markup();
+    expect(html).toContain(">Studies and data</h2>");
+    expect(html).toMatch(/<input[^>]*type="radio"[^>]*checked=""[^>]*>[^]*?Studies<\/span>/);
+    expect(html).toContain("Data the model runs on");
+    expect(html).toContain("Confirm 3 studies as inputs");
+    expect(html).not.toContain('aria-label="Data the model runs on"');
+  });
+
+  it("draws in the data view the table alone: a row per study with each arm's events and total and the two row ids", () => {
+    const html = under({ view: "data" });
+    expect(html).toContain("Data the model runs on");
+    expect(html).not.toContain("Confirm");
+    expect(html).not.toContain("studies found");
+    const headers = [...html.matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map((m) => m[1]);
+    expect(headers).toEqual(expect.arrayContaining(["Study", "Exposure, n events", "Exposure, n total", "Comparator, n events", "Comparator, n total", "Exposure row", "Comparator row"]));
+    expect(html).toContain("12");
+    expect(html).toContain("7");
+    expect(html).toContain(armKey("p1", "exposed"));
+    expect(html).toContain(armKey("p1", "unexposed"));
+  });
+
+  it("reads a count the run does not hold as missing, never 0", () => {
+    const html = under({ view: "data", results: new Map([...countsResults].filter(([id]) => id !== "p2")) });
+    expect(html).toContain("missing");
+    expect(html).not.toMatch(/>0</);
+  });
+
+  it("says a one-row study has no arm counts, in both views", () => {
+    const rows = studyRows(oneRow.comparability, { comparability: oneRow.comparability }, countsResults);
+    expect(under({}, oneRow).match(/One row, no arm counts/g)).toHaveLength(2);
+    expect(markup({ view: "data", rows, studies: oneRow.comparability!.studies, results: countsResults, counts: oneRow.selection!.counts, frame: counts.runs[0]!.frames[0] }).match(/One row, no arm counts/g)).toHaveLength(4);
+  });
+
+  it("reads a cell the arm row leaves empty as missing, not a dash", () => {
+    const bare = new Map([...countsResults].map(([id, result]) => [id, { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.filter((c) => c.field !== "n_events") })) }]));
+    const html = under({ results: bare, rows: studyRows(countsSpec.comparability, { comparability: countsSpec.comparability }, bare) });
+    expect(html.match(/>missing</g)).toHaveLength(8);
+  });
+
+  it("names the two fields each arm reads, in the member's words", () => {
+    const html = under();
+    expect(html).toContain("Exposure: n events of n total");
+    expect(html).toContain("Comparator: n events of n total");
+  });
+
+  it("marks a derived count as derived, and a reported one not", () => {
+    const derived = derivedCountsFixture({ mode: "computed" });
+    const html = under({ frame: derived.runs[0]!.frames[0] });
+    expect(html).toContain("Exposure: n events · derived of n total");
+    expect(html).not.toContain("n total · derived");
+    expect(under()).not.toContain("derived of");
+  });
+
+  it("says why no number is shown while Counts is unset, and links to Counts, naming no field", () => {
+    const onGoToCounts = vi.fn();
+    const html = markup({ onGoToCounts });
+    expect(html).toContain("No numbers are shown because");
+    expect(html).toMatch(/<button[^>]*>Counts<\/button>\s*is not set\. Choose the fields under Counts\./);
+    expect(under()).not.toContain("No numbers are shown");
+    expect(markup({ view: "data" })).toContain("No numbers are shown because");
   });
 });

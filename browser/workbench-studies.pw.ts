@@ -4,6 +4,7 @@ import { createFake } from "../src/features/workbench/fake/fake";
 import { papersOf } from "../src/features/workbench/fake/papers";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { NAMES, SPEC, TITLES, studiesFixture, uncountedFixture } from "../src/features/workbench/studies/fixtures";
+import { COUNT_NAMES, COUNT_TITLES, SPEC as COUNTS, armKey, derivedCountsFixture } from "../src/features/workbench/your-data/derivedFixtures";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 }, tolerated: [`${api}/topic/t1/analysis-spec/${SPEC}/confirmation`, `${api}/topic/t1/run/run-gone/result`] });
@@ -15,7 +16,7 @@ async function open(page: Page, { fixture = studiesFixture(), uncounted = false 
   );
   await serveFake(page, fake);
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
-  await expect(page.getByRole("heading", { name: "Studies", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Studies and data", level: 2 })).toBeVisible();
   return { fake, studies: page.getByRole("region", { name: "Studies" }) };
 }
 
@@ -146,4 +147,34 @@ test.describe("a revision the server serves uncounted", () => {
     await expect(studies.getByText(/Counting/)).toHaveCount(0);
     await expect(studies.getByRole("button", { name: "Confirm these rows as inputs" })).toBeDisabled();
   });
+});
+
+test("the toggle shows the table the model runs on: a row per study, each arm's events and total, the row ids, and missing where an arm is not read", async ({ page }) => {
+  const counts = derivedCountsFixture({ mode: "stated", includeDerived: true });
+  const bare = { ...counts, results: counts.results.map((result) => (result.paperId === "p5" ? { ...result, rows: result.rows.map((row) => ({ ...row, cells: row.cells.filter((cell) => cell.field !== "n_events") })) } : result)) };
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: papersOf(COUNT_TITLES) }) }),
+  );
+  await serveFake(page, createFake({ fixture: bare }));
+  await page.goto(`/topics/t1/topic-workbench/${COUNTS}`);
+  const section = page.getByRole("region", { name: "Studies and data" });
+  await expect(section.getByRole("grid", { name: "Studies" })).toBeVisible();
+
+  await section.locator("label", { hasText: "Data the model runs on" }).click();
+  const table = section.getByRole("grid", { name: "Data the model runs on" });
+  await expect(section.getByRole("grid", { name: "Studies" })).toHaveCount(0);
+  await expect(section.getByText("Confirm", { exact: false })).toHaveCount(0);
+  await expect(table.getByRole("row")).toHaveCount(4);
+  const first = table.getByRole("row").filter({ hasText: COUNT_NAMES.p1 });
+  await expect(first).toContainText("12");
+  await expect(first).toContainText("7");
+  await expect(first).toContainText("80");
+  await expect(first).toContainText(armKey("p1", "exposed"));
+  await expect(first).toContainText(armKey("p1", "unexposed"));
+  await expect(table.getByRole("row").filter({ hasText: COUNT_NAMES.p5 }).getByText("missing").first()).toBeVisible();
+  await page.mouse.move(0, 0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await section.locator("label", { hasText: /^Studies$/ }).click();
+  await expect(section.getByRole("grid", { name: "Studies" })).toBeVisible();
 });
