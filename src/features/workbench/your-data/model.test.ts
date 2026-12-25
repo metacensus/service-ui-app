@@ -7,7 +7,7 @@ import { createSpec } from "../spec/write";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
-import { partsData, partsSelection } from "./partsFixtures";
+import { WEIGHT, partsData, partsSelection } from "./partsFixtures";
 import {
   armKeeps,
   armText,
@@ -621,6 +621,49 @@ describe("what one arm keeps", () => {
   it("says the rows and the papers", () => {
     expect(armText(armKeeps(data, counted, "exposure"))).toBe("2 rows · 2 papers");
     expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2 })).toBe("1 row · 1 paper");
+  });
+});
+
+describe("the total a selection's tally keeps", () => {
+  const data = partsData(true);
+  const weigh = (over: Partial<AnalysisSelection> = {}) => ({ ...partsSelection(), tally: WEIGHT, ...over });
+  const sumOf = (keys: string[]) => keys.reduce((sum, key) => sum + (data.rows.find((row) => row.key === key)?.numbers?.[WEIGHT]?.[0] ?? 0), 0);
+
+  it("sums the field over the kept rows alone", () => {
+    const loose = selectionKeeps(data, weigh());
+    const red = selectionKeeps(data, weigh({ filters: [filter("colour", ["red"])] }));
+    expect([loose.rows, loose.total]).toEqual([2, sumOf(["row-1", "row-7"])]);
+    expect([red.rows, red.total]).toEqual([1, sumOf(["row-1"])]);
+  });
+
+  it("adds nothing for a row with no value", () => {
+    const all = keeps(data, [], true, undefined, WEIGHT);
+    expect(all.rows).toBe(12);
+    expect(all.total).toBe(1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11);
+  });
+
+  it("leaves the total absent when no field is chosen", () => {
+    expect("total" in keeps(data, [], true)).toBe(false);
+    expect("total" in selectionKeeps(data, partsSelection())).toBe(false);
+  });
+
+  it("carries the total through each arm and each value, without moving a row", () => {
+    const withTotal = weigh();
+    const exposure = armKeeps(data, withTotal, "exposure");
+    expect(exposure.total).toBeGreaterThan(0);
+    expect(exposure.rows).toBe(armKeeps(data, partsSelection(), "exposure").rows);
+    const slot = { kind: "filter", field: "colour" } as const;
+    const values = valueKeeps(data, withTotal, slot, data.fields.find((f) => f.name === "colour")!);
+    const plain = valueKeeps(data, partsSelection(), slot, data.fields.find((f) => f.name === "colour")!);
+    expect(values.map(({ id, rows, papers }) => [id, rows, papers])).toEqual(plain.map(({ id, rows, papers }) => [id, rows, papers]));
+    expect(values.some((value) => value.total !== undefined && value.total > 0)).toBe(true);
+    expect(plain.every((value) => value.total === undefined)).toBe(true);
+  });
+
+  it("says the total in a line only when it is there", () => {
+    expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2, total: 7 }, "weight kg")).toBe("1 row · 1 paper · 7 weight kg");
+    expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2 }, "weight kg")).toBe("1 row · 1 paper");
+    expect(keepsText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2, total: 7 }, "weight kg")).toBe("Keeps 1 of 4 rows · 1 of 2 papers · 7 weight kg");
   });
 });
 

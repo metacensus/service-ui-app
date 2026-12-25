@@ -21,6 +21,7 @@ import {
   selectionLeftOut,
   statsOf,
   takenBy,
+  tallyWords,
   topText,
   topValues,
   unlistedText,
@@ -34,6 +35,7 @@ import {
   type RunData,
   type Slot,
 } from "./model";
+import { TallyPicker } from "./TallyPicker";
 import { filterOf, idsAt, ruleText, setStance, stancesOf, type Stance, type Stances } from "./stance";
 
 const STANCES: [Stance, string][] = [
@@ -56,6 +58,8 @@ type PanelProps = {
   /** Done: the parent writes the working filter once. */
   onDone: () => void;
   onRemove?: () => void;
+  /** Writes the selection's tally at once, from the value table's total column; without it the panel offers no total. */
+  onTally?: (tally: string) => void;
 };
 
 /** What the editor says of when it saves. */
@@ -69,7 +73,7 @@ const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<Panel
   const derived = selectionLeftOut(data, placed);
   return (
     <p role="status" className="text-sm">
-      {keepsText(counts)}
+      {keepsText(counts, tallyWords(data, placed))}
       <span className="text-xs"> · whole selection</span>
       {derived.length > 0 && ` · Left out: ${derivedReason(derived)} ${derivedChange}`}
       {note && ` · ${note}`}
@@ -80,7 +84,7 @@ const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<Panel
 /** The editor a clause, a filter and **+ Add filter** open: the fields with their top values, and the chosen
  *  field's values, each is or is not. Choices change the working filter, which the parent holds; nothing is
  *  written until Done. */
-export const FilterPanel = ({ data, selection, slot, title, includeDerived, opened, working, onWorking: setWorking, onDone, onRemove }: PanelProps) => {
+export const FilterPanel = ({ data, selection, slot, title, includeDerived, opened, working, onWorking: setWorking, onDone, onRemove, onTally }: PanelProps) => {
   const [query, setQuery] = useState("");
   const [listed, setListed] = useState(false);
 
@@ -103,6 +107,9 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
   const refusedIds = new Set(refused.map(({ id }) => id));
   const { shown, hidden } = picked ? valuesShown(keeps, [...stances.keys()], needle) : { shown: [], hidden: 0 };
   const listing = listed && hidden > 0;
+  const tally = selection?.tally ?? "";
+  /** With a total column, the table has no room for the stance column: its buttons sit under each value. */
+  const stacked = tally !== "";
 
   const hold = (field: string, next: Stances) => {
     setStances(next);
@@ -199,36 +206,46 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
                   })}
                 </ul>
               )}
+              {tally === "" && onTally && <TallyPicker data={data} tally="" onChange={onTally} />}
               <table aria-label={`${fieldName(data, picked.name)} values`} className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
-                  <col className="w-24" />
-                  <col className="w-14" />
-                  <col className="w-14" />
+                  {!stacked && <col className="w-24" />}
+                  <col className={stacked ? "w-12" : "w-14"} />
+                  <col className={stacked ? "w-12" : "w-14"} />
+                  {stacked && <col className="w-20" />}
                 </colgroup>
                 <thead>
                   <tr className="text-left text-xs">
                     <th scope="col">
                       <span className="sr-only">Value</span>
                     </th>
-                    <th scope="col">
-                      <span className="sr-only">Is or is not</span>
-                    </th>
+                    {!stacked && (
+                      <th scope="col">
+                        <span className="sr-only">Is or is not</span>
+                      </th>
+                    )}
                     <th scope="col" className="text-right">
                       Rows
                     </th>
                     <th scope="col" className="text-right">
                       Papers
                     </th>
+                    {stacked && (
+                      <th scope="col" className="text-right font-normal">
+                        {onTally ? <TallyPicker data={data} tally={tally} onChange={onTally} /> : fieldName(data, tally)}
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {refused.map(({ id }) => (
                     <tr key={id}>
                       <td className="py-1 wrap-anywhere">{id} · not in the list</td>
+                      {!stacked && <td />}
                       <td />
                       <td />
-                      <td />
+                      {stacked && <td />}
                     </tr>
                   ))}
                   {(listing ? keepersFirst(keeps) : shown).map((value) => {
@@ -236,30 +253,33 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
                     const stance = stances.get(value.id);
                     const other = used !== undefined && used.values.includes(value.id) && stance === undefined;
                     const empty = value.rows === 0;
+                    const choice = (
+                      <div role="group" aria-label={label} className="flex gap-1">
+                        {STANCES.map(([kind, words]) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            aria-pressed={stance === kind}
+                            disabled={other}
+                            className={`rounded border border-(--mc-hairline) px-1.5 text-xs ${stance === kind ? "bg-(--wb-code) font-semibold" : ""}`}
+                            onClick={() => set(value.id, stance === kind ? undefined : kind)}
+                          >
+                            {words}
+                          </button>
+                        ))}
+                      </div>
+                    );
                     return (
                       <tr key={value.id} data-empty={empty ? "" : undefined} className={empty ? "text-(--mc-ink-secondary)" : undefined}>
                         <td className="py-1 wrap-anywhere">
                           {other ? `${label} · used by ${used.arm}` : label}
                           {empty && <span className="sr-only"> keeps no rows under the rest of the selection</span>}
+                          {stacked && choice}
                         </td>
-                        <td className="py-1">
-                          <div role="group" aria-label={label} className="flex gap-1">
-                            {STANCES.map(([kind, words]) => (
-                              <button
-                                key={kind}
-                                type="button"
-                                aria-pressed={stance === kind}
-                                disabled={other}
-                                className={`rounded border border-(--mc-hairline) px-1.5 text-xs ${stance === kind ? "bg-(--wb-code) font-semibold" : ""}`}
-                                onClick={() => set(value.id, stance === kind ? undefined : kind)}
-                              >
-                                {words}
-                              </button>
-                            ))}
-                          </div>
-                        </td>
+                        {!stacked && <td className="py-1">{choice}</td>}
                         <td className="py-1 text-right tabular-nums">{value.rows}</td>
                         <td className="py-1 text-right tabular-nums">{value.papers}</td>
+                        {stacked && <td className="py-1 text-right tabular-nums">{value.total}</td>}
                       </tr>
                     );
                   })}

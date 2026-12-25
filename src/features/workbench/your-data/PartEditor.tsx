@@ -4,6 +4,7 @@ import { Button, RadioGroup } from "@metacensus/library-ui";
 import { MEASURES } from "../spec/measure";
 import { CountsPicker } from "./CountsPicker";
 import { FilterPanel } from "./FilterPanel";
+import { TallyPicker } from "./TallyPicker";
 import { VALUES, type Chosen, type RunData, type Slot } from "./model";
 
 const NOT_CHOSEN = "Choose a part to see and change its values.";
@@ -25,12 +26,14 @@ export type PartEditorProps = {
   measure: { value: AnalysisMeasure_Kind | null; onChange: (measure: AnalysisMeasure_Kind) => void };
   counts: { comparability: AnalysisComparability | undefined; topicId: string; onSave: (counts: AnalysisCounts | undefined, removed: string[]) => Promise<void> };
   values: { value: keyof typeof VALUES; onChange: (value: keyof typeof VALUES) => void };
+  /** Writes the selection's tally at once; "" is none. */
+  onTally: (tally: string) => void;
 };
 
 const NOT_LOADED = <p className="text-sm">The data set's fields are not loaded.</p>;
 
-/** The editor of the chosen part, beside the list of parts at `lg` and below it under that. A filter's edits wait for Done; the measure and the values write as they change, and the counts with Save counts. */
-export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, onDone, onRemove, onDiscard, measure, counts, values }: PartEditorProps) => {
+/** The editor of the chosen part, beside the list of parts at `lg` and below it under that. A filter's edits wait for Done; the measure, the values and the tally write as they change, and the counts with Save counts. */
+export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, onDone, onRemove, onDiscard, measure, counts, values, onTally }: PartEditorProps) => {
   if (!chosen) return <p className="text-sm">{NOT_CHOSEN}</p>;
   const escape = (event: KeyboardEvent) => {
     if (event.key === "Escape" && !event.defaultPrevented) {
@@ -54,6 +57,7 @@ export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, o
             onWorking={onWorking}
             onDone={onDone}
             onRemove={onRemove}
+            onTally={onTally}
           />
         ) : (
           NOT_LOADED
@@ -73,6 +77,15 @@ export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, o
           {chosen.kind === "counts" &&
             (data ? (
               <CountsPicker data={data} counts={selection?.counts} comparability={counts.comparability} topicId={counts.topicId} onSave={counts.onSave} />
+            ) : (
+              NOT_LOADED
+            ))}
+          {chosen.kind === "tally" &&
+            (data ? (
+              <>
+                {data.countFields.length === 0 && <p className="text-sm">The data set has no number field to total.</p>}
+                <TallyPicker data={data} tally={selection?.tally ?? ""} onChange={onTally} />
+              </>
             ) : (
               NOT_LOADED
             ))}

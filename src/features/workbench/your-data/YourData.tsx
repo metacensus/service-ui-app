@@ -103,7 +103,9 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             ? PART_NAMES[AnalysisSpec_Part.Measure]
             : part.kind === "counts"
               ? PART_NAMES[AnalysisSpec_Part.Counts]
-              : PART_NAMES[AnalysisSpec_Part.Derived];
+              : part.kind === "tally"
+                ? PART_NAMES[AnalysisSpec_Part.Tally]
+                : PART_NAMES[AnalysisSpec_Part.Derived];
   const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
     changeOf(proposed, part, key) ? { was: before } : undefined;
   const rest = (part: AnalysisSpec_Part, key = "") => ({
@@ -159,6 +161,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           onDiscard={close}
           measure={{ value: pendingMeasure ?? selection?.measure ?? null, onChange: setMeasure }}
           counts={{ comparability: view.content.comparability, topicId, onSave: (counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) })) }}
+          onTally={(tally) => select(() => ({ tally }))}
           values={{ value: includeDerived ? "derived" : "reported", onChange: (chosen) => select(() => ({ includeDerived: chosen === "derived" })) }}
         />
       </div>

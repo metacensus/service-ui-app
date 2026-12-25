@@ -29,4 +29,10 @@ describe("a proposal's changes", () => {
       { part: Part.Step, key: "s1", kind: Kind.Removed },
     ]);
   });
+
+  it("names the tally when a field is chosen or cleared", () => {
+    const chosen = applyPatch(before, { selection: { tally: "weight_kg" } });
+    expect(changesOf(before, chosen)).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
+    expect(changesOf(chosen, before)).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
+  });
 });
