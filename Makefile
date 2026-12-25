@@ -16,7 +16,7 @@ typecheck: ## — tsc without emit
 	pnpm -s tsc
 
 knip: ## — fail on a file, dependency or export nothing imports
-	npx knip
+	pnpm exec knip
 
 test: ## — the Vitest tests
 	pnpm test
