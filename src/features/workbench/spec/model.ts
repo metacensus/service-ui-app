@@ -74,13 +74,13 @@ export const applyPatch = (content: SpecContent, patch: SpecPatch): SpecContent 
   sandbox: patch.sandbox ?? content.sandbox,
 });
 
-/** The parts of the question still unset, in the order the canvas lists them: an absent clause or an `Unspecified` measure. */
+/** The parts of the question still unset, in the order the canvas lists them: an absent clause, or a measure absent from the wire or `Unspecified`. */
 export const missingParts = ({ selection }: SpecContent): AnalysisSpec_Part[] =>
   [
     [AnalysisSpec_Part.Outcome, selection?.outcome],
     [AnalysisSpec_Part.Exposure, selection?.exposure],
     [AnalysisSpec_Part.Comparator, selection?.comparator],
-    [AnalysisSpec_Part.Measure, selection && selection.measure !== AnalysisMeasure_Kind.Unspecified],
+    [AnalysisSpec_Part.Measure, selection?.measure && selection.measure !== AnalysisMeasure_Kind.Unspecified],
   ].flatMap(([part, set]) => (set ? [] : [part as AnalysisSpec_Part]));
 
 /** Whether the question's outcome, exposure, comparator and measure are all set. */

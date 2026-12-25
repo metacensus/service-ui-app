@@ -37,6 +37,12 @@ describe("the spec model", () => {
     expect(missingParts({ ...draft, selection: undefined })).toHaveLength(4);
   });
 
+  it("counts a measure the wire leaves out, as protojson does an Unspecified enum, as unset", () => {
+    const set = applyPatch(draftFor("run-1", "s001"), { selection: { measure: AnalysisMeasure_Kind.OddsRatio } });
+    const { measure: _measure, ...bare } = set.selection!;
+    expect(missingParts({ ...set, selection: bare as typeof set.selection })).toContain(AnalysisSpec_Part.Measure);
+  });
+
   it("is complete once outcome, exposure, comparator and measure are set", () => {
     const partial = applyPatch(draftFor("run-1", "s001"), {
       selection: { outcome: filter("outcome"), exposure: filter("exposure"), comparator: filter("comparator") },
