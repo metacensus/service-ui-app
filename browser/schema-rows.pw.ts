@@ -72,7 +72,7 @@ const marks = (page: Page, index: number) => gridRow(page, index).getByRole("img
 
 test("a row is one mark per cell, a column per field with its printed field folded in, and an empty cell draws none", async ({ page }) => {
   await open(page, "sample");
-  await expect(page.getByTestId("rows-grid").getByRole("columnheader")).toHaveText(["Row", "sample_id", "label", "amount", "note"]);
+  await expect(page.getByTestId("rows-grid").getByRole("columnheader")).toHaveText(["Row", "sample id", "label", "amount", "note"]);
   await expect(page.locator("[data-row]")).toHaveCount(7);
   expect(await marks(page, 0)).toEqual(["read into a value", "text"]);
   expect(await marks(page, 1)).toEqual(["waiting for a value"]);
@@ -130,7 +130,7 @@ test("pointing at a row shows its values beside the grid, and a click keeps them
 
 test("5,000 rows draw under 100 row elements, and the grid scrolls to the last", async ({ page }) => {
   await open(page, "reading");
-  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Reading · 5,000 rows");
+  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("reading · 5,000 rows");
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   await expect(gridRow(page, 0)).toBeVisible();
 

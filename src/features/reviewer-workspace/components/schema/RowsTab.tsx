@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
-import { labelsOf, markOf, rowsOfEntity } from "../../model/schemaMarks";
+import { markOf, rowsOfEntity } from "../../model/schemaMarks";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { KindIcon } from "./kinds";
 import { RowPanel } from "./RowPanel";
@@ -24,7 +24,6 @@ const NUMBER = 48;
  */
 export function RowsTab({ frame, paperIds, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
   const rows = useMemo(() => rowsOfEntity(frame.results, paperIds, table.name), [frame.results, paperIds, table.name]);
-  const labels = useMemo(() => labelsOf(frame.groups), [frame.groups]);
   const columns = table.columns;
   const scroller = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -141,7 +140,7 @@ export function RowsTab({ frame, paperIds, table }: { frame: FrameRead; paperIds
         </div>
       </div>
       <section aria-label="Row values" aria-live="polite" className="min-h-0 w-72 shrink-0 overflow-auto" data-testid="row-panel" tabIndex={0}>
-        <RowPanel columns={columns} currentId={frame.currentId} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active]} />
+        <RowPanel columns={columns} terms={frame.terms} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active]} />
       </section>
     </div>
   );

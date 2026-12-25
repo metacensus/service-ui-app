@@ -1,13 +1,13 @@
 import { Value_Kind, type Value } from "@metacensus/library-api";
+import { runFieldName } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../data/api-schema";
-import { cellKey, fieldNames } from "./fieldNames";
 
 /** One line of an entity's mapping list: a field, or a field's printed wording. */
 export type MappingEntry = {
   /** Identifies the line among its entity's: the field's own name. */
   key: string;
-  /** The name `fieldNames` gives. */
+  /** The name `runFieldName` gives. */
   name: string;
   kind: "field" | "wording";
 };
@@ -34,8 +34,7 @@ export function mappingOf(frame: FrameRead, entityName: string): Mapping {
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: Mapping = { printed: [], unprinted: [], unread: [] };
   if (!entity) return empty;
-  const names = fieldNames(frame.entities);
-  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: names.get(cellKey(entityName, name)) ?? name, kind });
+  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: runFieldName(entityName, name), kind });
 
   const readers = new Map<string, MappingEntry[]>();
   for (const field of entity.fields)
@@ -95,7 +94,7 @@ const distinct = (texts: string[]) => [...new Set(texts.map((text) => text.trim(
  * What an entity's readers read in the shown papers' rows. A term's wording is
  * its printed text, or, where it prints none, the text of the printed field its
  * reader names. A term's value is its vocabulary entry, a retired id resolved
- * by `frame.currentId`; one with no replacement is a box of its own, and a
+ * by `frame.terms`; one with no replacement is a box of its own, and a
  * request with no id is a value that waits. Each term pairs its own wording
  * with its own value, so a path follows what was read and nothing else.
  */
@@ -103,16 +102,12 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: MappingGraph = { wordings: [], fields: [], values: [], links: [], reads: [] };
   if (!entity) return empty;
-  const names = fieldNames(frame.entities);
   const readers = entity.fields.filter((field) => field.printedField);
 
-  const labels = new Map<string, string>();
-  for (const group of frame.groups ?? []) for (const label of group.labels) labels.set(`${label.vocabulary}:${label.id}`, label.label);
   const valueOf = (term: { vocabulary: string; id: string; printed: string }) => {
     if (!term.id) return { key: `v:${term.vocabulary}:?${term.printed}`, name: term.printed, waiting: true };
-    const id = frame.currentId(term.vocabulary, term.id);
-    const label = labels.get(`${term.vocabulary}:${id}`);
-    return { key: `v:${term.vocabulary}:${id}`, name: label ?? (term.printed || term.id), waiting: false };
+    const read = frame.terms.entry(term.vocabulary, term.id);
+    return { key: `v:${term.vocabulary}:${read.id || term.id}`, name: read.text, waiting: false };
   };
 
   const nodes = new Map<string, GraphNode>();
@@ -123,7 +118,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
     if (!found) nodes.set(key, (found = { key, kind, name, rows: 0, waiting, shared: 0, printed: [] }));
     return found;
   };
-  for (const field of readers) node(`f:${field.name}`, "field", names.get(cellKey(entityName, field.name)) ?? field.name);
+  for (const field of readers) node(`f:${field.name}`, "field", runFieldName(entityName, field.name));
 
   for (const result of frame.results ?? []) {
     if (!paperIds.has(result.paperId)) continue;

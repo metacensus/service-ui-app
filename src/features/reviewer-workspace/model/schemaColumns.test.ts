@@ -28,9 +28,9 @@ describe("columnsOf", () => {
     ]);
   });
 
-  it("names a field as the summary does, qualified where two entities share it", () => {
-    expect(sample([]).find((c) => c.field === "note")!.name).toBe("sample.note");
-    expect(columnsOf(entities, [], shown()).get("other")![0].name).toBe("other.note");
+  it("names a field for a member, through runFieldName", () => {
+    expect(sample([]).find((c) => c.field === "note")!.name).toBe("note");
+    expect(columnsOf(entities, [], shown()).get("other")![0].name).toBe("note");
   });
 
   it("fills a column from its field or from its folded printed field", () => {

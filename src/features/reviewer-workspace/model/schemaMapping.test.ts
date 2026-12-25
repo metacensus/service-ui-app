@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { runTerms } from "@metacensus/library-ui";
+
 import type { FrameRead } from "../data/api-schema";
 import { COLUMN_SHOWN, layoutOf, mappingGraphOf, mappingOf, traceOf, type ColumnView, type GraphKind, type GraphNode, type MappingGraph, type Slot } from "./schemaMapping";
 
@@ -60,9 +62,9 @@ describe("mappingOf", () => {
     ]);
   });
 
-  it("names a field qualified by its entity where two entities share the name", () => {
-    expect(mapping.unprinted.map((e) => e.name)).toEqual(["sample.id", "sample.note", "count", "unit"]);
-    expect(mapping.printed[0]!.name).toBe("label_printed");
+  it("names a field for a member, through runFieldName", () => {
+    expect(mapping.unprinted.map((e) => e.name)).toEqual(["id", "note", "count", "unit"]);
+    expect(mapping.printed[0]!.name).toBe("label printed");
   });
 
   it("is empty for an entity the frame does not hold", () => {
@@ -103,7 +105,21 @@ const graphFrame = (results: unknown[]) =>
       },
     ],
     // "old" was retired in favour of "a"; "gone" was retired with no replacement.
-    currentId: (_vocabulary: string, id: string) => (id === "old" ? "a" : id),
+    terms: runTerms({
+      vocabularies: [
+        {
+          name: "labels",
+          entries: [
+            { id: "a", label: "Alpha" },
+            { id: "b", label: "Beta" },
+          ],
+          retired: [
+            { oldId: "old", reason: "merged", replacedBy: "a" },
+            { oldId: "gone", reason: "merged", replacedBy: "" },
+          ],
+        },
+      ],
+    }),
     results,
   }) as unknown as FrameRead;
 
@@ -128,7 +144,7 @@ describe("mappingGraphOf", () => {
 
   it("lists each wording, the fields that read a printed field and the values they read, most rows first, over the shown papers", () => {
     expect(graph.wordings.map((n) => [n.name, n.rows])).toEqual([["grade 3", 2], ["grade 4", 1], ["old alpha", 1], ["tiny", 1]]);
-    expect(graph.fields.map((n) => [n.name, n.rows])).toEqual([["label", 4], ["label_alt", 1], ["size", 1]]);
+    expect(graph.fields.map((n) => [n.name, n.rows])).toEqual([["label", 4], ["label alt", 1], ["size", 1]]);
     expect(graph.values.map((n) => [n.name, n.rows, n.waiting])).toEqual([["Alpha", 3, false], ["Beta", 1, false], ["tiny", 1, true]]);
   });
 
@@ -152,7 +168,7 @@ describe("mappingGraphOf", () => {
   it("is empty for papers it holds no result of, and keeps its readers as fields", () => {
     const none = mappingGraphOf(graphFrame([]), "sample", shown);
     expect([none.wordings, none.values, none.links]).toEqual([[], [], []]);
-    expect(none.fields.map((n) => n.name)).toEqual(["label", "label_alt", "size"]);
+    expect(none.fields.map((n) => n.name)).toEqual(["label", "label alt", "size"]);
     expect(mappingGraphOf(graphFrame([]), "nowhere", shown).fields).toEqual([]);
   });
 
@@ -190,7 +206,7 @@ describe("mappingGraphOf", () => {
 
   it("keeps a retired id with no replacement as a box of its own, never folded onto another entry", () => {
     const g = mappingGraphOf(graphFrame([result("p1", row("1", cell("label", term("labels", "gone", "lost wording"))))]), "sample", shown);
-    expect(g.values.map((n) => [n.key, n.name])).toEqual([["v:labels:gone", "lost wording"]]);
+    expect(g.values.map((n) => [n.key, n.name])).toEqual([["v:labels:gone", "Retired term"]]);
   });
 
   it("holds hundreds of wordings, each counted, for a column to cut", () => {

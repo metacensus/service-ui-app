@@ -1,8 +1,7 @@
 import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
 
-import { display } from "../data/api-schema";
+import type { RunTerms } from "@metacensus/library-ui";
 import type { Mark } from "../components/schema/kinds";
-import type { SchemaGroup } from "../types";
 import { cellKey } from "./fieldNames";
 import type { Column } from "./schemaColumns";
 
@@ -47,16 +46,11 @@ export function markOf(row: Row, column: Column): CellMark | undefined {
 /** A cell as the side panel shows it: a value's label, a wording to quote, a gap's reason, or a number or text as printed. */
 export type CellShown = CellMark & { label?: string; wording?: string; text?: string };
 
-/** The entries of every group, by vocabulary and id, as `display` reads them. */
-export function labelsOf(groups: readonly SchemaGroup[]): Map<string, string> {
-  return new Map(groups.flatMap((group) => group.labels.map((entry) => [cellKey(entry.vocabulary, entry.id), entry.label] as const)));
-}
-
 /** What the side panel shows for one cell, by the rule that marks it; undefined where no mark is drawn. */
-export function shownOf(row: Row, column: Column, labels: Map<string, string>, currentId: (vocabulary: string, id: string) => string): CellShown | undefined {
+export function shownOf(row: Row, column: Column, terms: RunTerms): CellShown | undefined {
   const marked = markOf(row, column);
   if (!marked) return undefined;
-  const show = (value: Value) => display(value, labels, currentId, false);
+  const show = (value: Value) => terms.value(value);
   const { field, printed } = valuesOf(row, column);
   const values = [...field, ...printed];
   const joined = (list: Value[]) => present(list).map(show).join(", ");

@@ -1,7 +1,8 @@
 import { Value_Kind, type Result } from "@metacensus/library-api";
 
 import type { FrameRead } from "../data/api-schema";
-import { cellKey, fieldNames } from "./fieldNames";
+import { runFieldName } from "@metacensus/library-ui";
+import { cellKey } from "./fieldNames";
 
 /** What a column holds, for the strip's colour: the first of these that holds, in this order. */
 export type ColumnKind = "key" | "term" | "computed" | "number" | "text";
@@ -10,7 +11,7 @@ export type ColumnKind = "key" | "term" | "computed" | "number" | "text";
 export type Column = {
   /** The field's name, which identifies it within its entity. */
   field: string;
-  /** The field's name in the summary, as `fieldNames` gives it. */
+  /** The field's name for a member, as `runFieldName` gives it. */
   name: string;
   /** The field's kind. */
   kind: ColumnKind;
@@ -39,7 +40,6 @@ export function kindOf(entity: Entities[number], field: Entities[number]["fields
  * has a value in its field or its printed field that is not `Missing`.
  */
 export function columnsOf(entities: Entities, results: readonly Result[], paperIds: ReadonlySet<string>): Map<string, Column[]> {
-  const names = fieldNames(entities);
   const held = new Set<string>();
   for (const result of results)
     if (paperIds.has(result.paperId))
@@ -54,7 +54,7 @@ export function columnsOf(entities: Entities, results: readonly Result[], paperI
         .filter((field) => !folded(field.name))
         .map((field) => ({
           field: field.name,
-          name: names.get(cellKey(entity.name, field.name))!,
+          name: runFieldName(entity.name, field.name),
           kind: kindOf(entity, field),
           printed: field.printedField === "" ? undefined : field.printedField,
           filled: held.has(cellKey(entity.name, field.name)) || (field.printedField !== "" && held.has(cellKey(entity.name, field.printedField))),
