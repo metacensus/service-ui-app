@@ -76,7 +76,7 @@ export function ApprovedSummary({
         </span>
       </div>
       {open && removedHere.length > 0 && (
-        <ul id={listId} className="mt-1 max-h-64 divide-y overflow-y-auto rounded-md border bg-white">
+        <ul id={listId} className="mt-1 max-h-64 divide-y overflow-y-auto rounded-md border bg-card">
           {removedHere.map((id) => (
             <li key={id} className="px-3 py-2 text-xs">
               <span className="font-medium text-foreground">{titleFor(id)}</span>

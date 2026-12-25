@@ -18,7 +18,7 @@
 [data-wb-canvas][data-previewing] li[data-proposed],
 [data-wb-canvas][data-previewing] tr:has(> td [data-proposed]) {
   background: var(--wb-agent);
-  color: var(--mc-ink-on-fill);
+  color: var(--mc-ink-on-agent);
   outline: 2px solid var(--wb-agent);
   outline-offset: 2px;
 }

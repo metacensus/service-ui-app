@@ -44,13 +44,13 @@ const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
   inferred: {
     label: "Inferred",
     gloss: "interpreted by the extractor, not printed as such",
-    tone: "bg-amber-50 text-amber-800",
+    tone: "bg-mc-tone-caution-fill text-mc-tone-caution-ink",
   },
 };
 
 const CERTAINTY: Record<string, { label: string; tone: string }> = {
   clean: { label: "Clean", tone: "bg-mc-tint-grey-fill text-mc-tint-grey-ink" },
-  ambiguous: { label: "Ambiguous", tone: "bg-amber-50 text-amber-800" },
+  ambiguous: { label: "Ambiguous", tone: "bg-mc-tone-caution-fill text-mc-tone-caution-ink" },
   abstained: { label: "Abstained", tone: "bg-mc-alert-fill text-mc-alert-ink" },
 };
 
@@ -221,7 +221,7 @@ export default function CleanEvidence({
 
   return (
     <div className="flex flex-col gap-4 xl:sticky xl:top-4">
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -251,9 +251,9 @@ export default function CleanEvidence({
             {kind && <Tag tone={kind.tone}>{kind.label}</Tag>}
             {kind && <span>{kind.gloss}</span>}
             {certainty && <Tag tone={certainty.tone}>{certainty.label}</Tag>}
-            {kindSpread && <span className="basis-full text-xs text-amber-800">Across these findings: {kindSpread}</span>}
+            {kindSpread && <span className="basis-full text-xs text-mc-tone-caution-ink">Across these findings: {kindSpread}</span>}
             {certaintySpread && (
-              <span className="basis-full text-xs text-amber-800">Certainty across these findings: {certaintySpread}</span>
+              <span className="basis-full text-xs text-mc-tone-caution-ink">Certainty across these findings: {certaintySpread}</span>
             )}
           </div>
         )}
@@ -296,7 +296,7 @@ export default function CleanEvidence({
               ruled.groups.length === 0 && <p className="text-muted-foreground">No source quote recorded.</p>
             )}
             {shared && shared.rowsWithoutSource.length > 0 && shared.sources.length > 0 && (
-              <p className="text-xs text-amber-800">
+              <p className="text-xs text-mc-tone-caution-ink">
                 {noOwnSource(shared.rowsWithoutSource, scopeRows, field)}
               </p>
             )}
@@ -316,7 +316,7 @@ export default function CleanEvidence({
 
       <div ref={paperRef} className="flex min-h-[620px] scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
         {pressed && (
-          <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-col gap-0.5 rounded-lg border bg-white px-3 py-2 text-sm shadow-sm">
+          <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-col gap-0.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="font-semibold text-foreground">
