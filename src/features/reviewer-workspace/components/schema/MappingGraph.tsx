@@ -43,6 +43,9 @@ const GAPS = [
 ] as const;
 const gapOf = (kind: GraphKind) => GAPS.find((gap) => gap.from === kind)!;
 const inRows = (rows: number) => `in ${rows} ${rows === 1 ? "row" : "rows"}`;
+/** The readings the path line names before it counts the rest. */
+const SAID = 5;
+const readings = (n: number, more = false) => `${n} ${more ? "more " : ""}${n === 1 ? "reading" : "readings"}`;
 
 /** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
 const isSelf = (node: GraphNode, key: string | null) =>
@@ -266,7 +269,8 @@ type Props = {
  * column and in the line: a box and a line meet at every width. A box and a line
  * never move: the selection fades what lies off its path, and pointing traces a
  * path in a second colour on top. Under the columns, a status line says the
- * selection's path in words, every reading of it, held-back ones included.
+ * selection's path in words: its first `SAID` readings, held-back ones
+ * included, then how many more.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
   const [views, setViews] = useState(emptyViews);
@@ -400,7 +404,9 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         ];
       })}
       <p className="col-span-full mt-2 text-sm text-muted-foreground" data-testid="mapping-path" role="status">
-        {told.length === 0 ? "Select a box to read its path in words." : `Path · ${told.length} ${told.length === 1 ? "reading" : "readings"}: ${told.join("; ")}`}
+        {told.length === 0
+          ? "Select a box to read its path in words."
+          : `Path · ${readings(told.length)}: ${[...told.slice(0, SAID), ...(told.length > SAID ? [`and ${readings(told.length - SAID, true)}`] : [])].join("; ")}`}
       </p>
     </div>
   );

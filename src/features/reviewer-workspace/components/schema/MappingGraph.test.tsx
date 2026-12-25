@@ -150,6 +150,29 @@ describe("MappingGraph", () => {
     expect(render("f:id", null)).not.toContain('data-state="dim"');
   });
 
+  it("says a line into held-back fields with the field end counted, one or many", () => {
+    const many = (n: number) => {
+      const fields = Array.from({ length: 12 + n }, (_, i) => node("field", `field ${i}`, { rows: 100 - i }));
+      const links = fields.flatMap((f) => [{ from: "w:grade 3", to: f.key, rows: 1 }, { from: f.key, to: "v:Alpha", rows: 1 }]);
+      return render(null, null, { ...graph, fields, links });
+    };
+    expect(many(1)).toContain('aria-label="1 more field read “grade 3”"');
+    expect(many(1)).toContain('aria-label="1 more field became Alpha"');
+    expect(many(4)).toContain('aria-label="4 more fields read “grade 3”"');
+    expect(many(4)).toContain('aria-label="4 more fields became Alpha"');
+  });
+
+  it("names a path's first five readings, then counts the rest", () => {
+    const wordings = Array.from({ length: 7 }, (_, i) => node("wording", `wording ${i}`, { rows: 10 - i }));
+    const links = [...wordings.map((w, i) => ({ from: w.key, to: "f:label", rows: 10 - i })), { from: "f:label", to: "v:Alpha", rows: 4 }];
+    const reads = wordings.map((w) => ({ wording: w.key, field: "f:label", value: "v:Alpha" }));
+    const html = render("f:label", null, { ...graph, wordings, links, reads });
+    const status = html.match(/<p[^>]*role="status"[^>]*>(.*?)<\/p>/)![1]!.replace(/<!-- -->/g, "");
+    expect(status).toBe(
+      "Path · 8 readings: label read “wording 0” in 10 rows; label read “wording 1” in 9 rows; label read “wording 2” in 8 rows; label read “wording 3” in 7 rows; label read “wording 4” in 6 rows; and 3 more readings"
+    );
+  });
+
   it("shows a column's top 12 with +n more as a button, for 300 wordings", () => {
     const wordings = Array.from({ length: 300 }, (_, i) => node("wording", `wording ${i}`, { rows: 300 - i }));
     const links = wordings.map((w) => ({ from: w.key, to: "f:label", rows: 1 }));

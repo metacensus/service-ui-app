@@ -563,9 +563,13 @@ test("a selected box says its path in words, and each line says what it joins on
   await page.keyboard.press("ArrowDown");
   await expect(lines.nth(1)).toBeFocused();
   await expect(lines.nth(1)).toHaveAccessibleName(/ read “/);
+  await page.keyboard.press("ArrowUp");
+  await expect(lines.first()).toBeFocused();
   await page.keyboard.press("End");
   await expect(lines.last()).toBeFocused();
   await expect(gap.locator('[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press("Home");
+  await expect(lines.first()).toBeFocused();
   // No line or gap carries a title.
   expect(await graph(page).locator("title, [title]").evaluateAll((els) => els.filter((el) => el.closest("svg")).length)).toBe(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
