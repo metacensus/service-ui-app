@@ -244,13 +244,6 @@ export function refusedOf(data: RunData | undefined, filter: AnalysisFilter): Re
   });
 }
 
-/** The filter's values with `id` ticked when `on` and not otherwise, and each value the API refuses dropped: ticking a current value replaces a refused one. */
-export const tickedOffered = (data: RunData | undefined, filter: AnalysisFilter, id: string, on: boolean): string[] => {
-  const refused = new Set(refusedOf(data, filter).map((r) => r.id));
-  const kept = filter.values.filter((value) => !refused.has(value) && (on || value !== id));
-  return on && !kept.includes(id) ? [...kept, id] : kept;
-};
-
 const quoted = (text: string) => `“${text}”`;
 
 const listedText = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -269,14 +262,14 @@ const REASONS: Record<Refused["reason"], string> = { retired: "was retired from 
 
 /** What a member reads of a value a saved filter holds that the API refuses. */
 export const refusedText = ({ id, reason, replacement }: Refused): string =>
-  `${quoted(id)} ${REASONS[reason]}${replacement ? `, and ${quoted(replacement.label)} replaces it` : ""}. Tick a value to replace it: no change to this analysis saves while it holds ${quoted(id)}.`;
+  `${quoted(id)} ${REASONS[reason]}${replacement ? `, and ${quoted(replacement.label)} replaces it` : ""}. Choose a value to replace it: no change to this analysis saves while it holds ${quoted(id)}.`;
 
 /** What a member reads of the clauses and filters, each by its label, that hold values the API refuses. */
 export const refusedAlert = (held: { label: string; refused: Refused[] }[]): string =>
   cap(
     `${listedText(held.map(({ label, refused }) => `${label} holds ${listedText(refused.map((r) => quoted(r.id)))}`))}, which ${
       held.length === 1 ? "its list doesn't" : "their lists don't"
-    } offer. No change to this analysis saves until ${held.flatMap((h) => h.refused).length === 1 ? "it is" : "each is"} replaced: open it and tick another value.`,
+    } offer. No change to this analysis saves until ${held.flatMap((h) => h.refused).length === 1 ? "it is" : "each is"} replaced: open it and choose another value.`,
   );
 
 /** The selection's clauses and filters, in the order the canvas shows them. */
@@ -774,8 +767,15 @@ export const panelChange = (
   return values.length === 0 || sameFilter(saved, next) ? undefined : next;
 };
 
-/** The selection a panel's close would leave: `panelChange` applied to the slot, a clause set, a filter replaced in
- *  place, or one appended. When it writes nothing, the selection as it stands. */
+/** `selection` with `filter` standing in the slot: a clause set, a filter replaced in place or, when the slot's field is
+ *  not among them yet, appended. */
+export const place = (selection: AnalysisSelection, slot: Slot, filter: AnalysisFilter): AnalysisSelection => {
+  if (slot.kind === "clause") return { ...selection, [slot.clause]: filter };
+  const at = slot.kind === "filter" ? selection.filters.findIndex((held) => held.field === slot.field) : -1;
+  return { ...selection, filters: at < 0 ? [...selection.filters, filter] : selection.filters.map((held, i) => (i === at ? filter : held)) };
+};
+
+/** The selection a panel's close would leave: `panelChange` applied to the slot. When it writes nothing, the selection as it stands. */
 export const panelSelection = (
   selection: AnalysisSelection | undefined,
   slot: Slot,
@@ -783,9 +783,29 @@ export const panelSelection = (
   working: AnalysisFilter | undefined,
 ): AnalysisSelection | undefined => {
   const next = selection && working && panelChange(slotFilter(selection, slot), opened, working, takenBy(selection, slot));
-  if (!selection || !next) return selection;
-  if (slot.kind === "clause") return { ...selection, [slot.clause]: next };
-  return { ...selection, filters: slot.kind === "add" ? [...selection.filters, next] : selection.filters.map((filter) => (filter.field === slot.field ? next : filter)) };
+  return !selection || !next ? selection : place(selection, slot, next);
+};
+
+/** The selection with the slot's own filter set aside, and under counts a clause's pair too, which is an alternative to it. */
+export const restOf = (selection: AnalysisSelection | undefined, slot: Slot): AnalysisSelection | undefined => {
+  if (!selection) return selection;
+  if (slot.kind === "clause") return { ...selection, [slot.clause]: undefined, ...(selection.counts && { [slot.clause === "exposure" ? "comparator" : "exposure"]: undefined }) };
+  return slot.kind === "filter" ? { ...selection, filters: selection.filters.filter((filter) => filter.field !== slot.field) } : selection;
+};
+
+/** A listed value with the rows and papers it would keep, and whether the run holds it at all. */
+export type ValueKeeps = FieldValue & { held: boolean };
+
+/** Each of a field's listed values with the rows and papers it would keep standing in the slot under `restOf`, which
+ *  `selectionKeeps` counts as it counts the panel's total. With no selection, the run's own counts. */
+export const valueKeeps = (data: RunData, selection: AnalysisSelection | undefined, slot: Slot, field: Field): ValueKeeps[] => {
+  const rest = restOf(selection, slot);
+  return statsOf(data, field, selection?.includeDerived ?? false).values.map((value) => {
+    const held = value.rows > 0;
+    if (!rest) return { ...value, held };
+    const kept = selectionKeeps(data, place(rest, slot, { field: field.name, operator: AnalysisFilter_Operator.In, values: [value.id], acts: [] }));
+    return { ...value, rows: kept.rows, papers: kept.papers.length, held };
+  });
 };
 
 /** A field's values in the order a card lists them: those matching `needle` first, then by rows, the ones holding none left out. */
@@ -805,8 +825,11 @@ export const fieldMatches = (field: Field, stats: FieldStats, needle: string): b
   needle === "" ||
   [field.name, plainOf(field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
-/** A field's values in vocabulary order, less those with no rows that `held` and `needle` don't call for, and how many that leaves out. */
-export const valuesShown = (values: FieldValue[], held: string[], needle: string): { shown: FieldValue[]; hidden: number } => {
-  const shown = values.filter((value) => value.rows > 0 || held.includes(value.id) || (needle !== "" && value.label.toLowerCase().includes(needle)));
-  return { shown, hidden: values.length - shown.length };
+/** The values that keep rows, then those that keep none, each in the order given. */
+export const keepersFirst = <T extends FieldValue>(values: T[]): T[] => [...values.filter((value) => value.rows > 0), ...values.filter((value) => value.rows === 0)];
+
+/** A field's values, those keeping rows first, less those the run holds no row of that `picked` and `needle` don't call for, and how many that leaves out. */
+export const valuesShown = (values: ValueKeeps[], picked: string[], needle: string): { shown: ValueKeeps[]; hidden: number } => {
+  const shown = values.filter((value) => value.held || picked.includes(value.id) || (needle !== "" && value.label.toLowerCase().includes(needle)));
+  return { shown: keepersFirst(shown), hidden: values.length - shown.length };
 };

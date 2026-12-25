@@ -175,22 +175,25 @@ describe("the filter panel", () => {
   it("opens on a set clause's field, with its values in a table of rows and papers", () => {
     const markup = panel(clause("outcome"));
     expect(markup).toContain('aria-label="outcome values"');
-    expect(markup).toMatch(/<th[^>]*>Value<\/th><th[^>]*>Rows<\/th><th[^>]*>Papers<\/th>/);
+    expect(markup).toMatch(/<th[^>]*><span class="sr-only">Value<\/span><\/th><th[^>]*><span class="sr-only">Is or is not<\/span><\/th><th[^>]*>Rows<\/th><th[^>]*>Papers<\/th>/);
+    for (const gone of ["checkbox", "Keep rows where the value", "Applies when closed", 'name="operator"']) expect(markup).not.toContain(gone);
     expect(markup).toContain("What happened to the patient.");
-    expect(markup).toMatch(/<span>toxicity<\/span><\/label><\/td><td[^>]*>4<\/td><td[^>]*>3<\/td>/);
-    expect(markup).not.toContain("<span>survival</span>");
+    expect(markup).toMatch(/<td[^>]*>toxicity<\/td><td[^>]*><div role="group" aria-label="toxicity"[^>]*><button[^>]*aria-pressed="true"[^>]*>is<\/button><button[^>]*aria-pressed="false"[^>]*>is not<\/button><\/div><\/td><td[^>]*>4<\/td><td[^>]*>3<\/td>/);
+    expect(markup).not.toContain('aria-label="survival"');
     expect(markup).toContain("Values with no rows are hidden");
-    expect(markup).toMatch(/<input[^>]*checked=""[^>]*value="In"/);
+    expect(markup).toContain("Keeps rows where the value is toxicity.");
     expect(markup).not.toContain("Pick a field to see its values.");
   });
 
-  it("checks is not for a filter that drops its values", () => {
+  it("sets is not on each value of a filter that drops its values, and states the rule", () => {
     const selection = { ...latest.selection!, outcome: { ...latest.selection!.outcome!, operator: AnalysisFilter_Operator.NotIn } };
-    expect(panel(clause("outcome"), selection)).toMatch(/<input[^>]*checked=""[^>]*value="NotIn"/);
+    const markup = panel(clause("outcome"), selection);
+    expect(markup).toMatch(/aria-label="toxicity"[^>]*><button[^>]*aria-pressed="false"[^>]*>is<\/button><button[^>]*aria-pressed="true"[^>]*>is not<\/button>/);
+    expect(markup).toContain("Leaves out rows where the value is toxicity.");
   });
 
   it("offers the fields the other clauses leave, and the field its pair uses only under counts", () => {
-    const offers = (markup: string, field: string) => markup.includes(`<span class="text-sm font-medium wrap-anywhere">${field}</span>`);
+    const offers = (markup: string, field: string) => markup.includes(`${field}</span>`);
     const plain = panel(clause("comparator"));
     expect(offers(plain, "exposure")).toBe(false);
     expect(offers(plain, "comparator")).toBe(true);
@@ -221,9 +224,9 @@ describe("the filter panel", () => {
 
     it("disables the other arm's value, naming it, and leaves the arm's own value enabled", () => {
       const markup = panel(clause("exposure"), shared(withCounts));
-      expect(markup).toMatch(/<input[^>]*disabled=""[^>]*\/><span>other · used by Comparator<\/span>/);
-      expect(markup).toMatch(/<input[^>]*checked=""[^>]*\/><span>variant<\/span>/);
-      expect(markup.match(/disabled=""/g)).toHaveLength(1);
+      expect(markup).toMatch(/<td[^>]*>other · used by Comparator(<span[^>]*>[^<]*<\/span>)?<\/td><td[^>]*><div[^>]*><button[^>]*disabled=""[^>]*>is<\/button><button[^>]*disabled=""[^>]*>is not<\/button>/);
+      expect(markup).toMatch(/aria-label="variant"[^>]*><button[^>]*aria-pressed="true"/);
+      expect(markup.match(/disabled=""/g)).toHaveLength(2);
     });
 
     it("holds each arm to the other's only under counts, and only on a shared field", () => {
