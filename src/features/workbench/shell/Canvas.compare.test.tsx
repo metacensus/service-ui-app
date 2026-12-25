@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -8,7 +9,9 @@ import { draftFor } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
 const { mounted } = vi.hoisted(() => ({ mounted: [] as [string, unknown][] }));
-vi.mock("../shelf/Shelf", () => ({ default: ({ shelf }: { shelf: ShelfState }) => (mounted.push(["shelf", shelf.most]), null) }));
+vi.mock("../shelf/Shelf", () => ({
+  default: ({ shelf, children }: { shelf: ShelfState; children: ReactNode }) => (mounted.push(["shelf", shelf.most]), children),
+}));
 vi.mock("../compare/Compare", () => ({ default: () => (mounted.push(["compare", undefined]), null) }));
 vi.mock("../result/Result", () => ({ default: () => (mounted.push(["result", undefined]), null) }));
 
@@ -28,7 +31,7 @@ const render = (shelf: ShelfState) => {
 };
 
 describe("the canvas while results are compared", () => {
-  it("mounts the comparison in the result's place, as many at once as the shelf compares", () => {
+  it("mounts the comparison inside the Results section, in the result's place, as many at once as the shelf compares", () => {
     expect(render(shelfOf(analyses, analyses.slice(0, 2), 2))).toEqual([["shelf", 2], ["compare", undefined]]);
     expect(render(shelfOf(analyses, analyses.slice(0, 3), 3))).toEqual([["shelf", 3], ["compare", undefined]]);
   });
