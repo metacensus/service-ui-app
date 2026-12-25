@@ -142,7 +142,7 @@ async function proposeAndVote({ context, page }: { context: BrowserContext; page
   await dialog.getByRole("button", { name: "Propose and vote for" }).click();
 
   await expect(dialog.getByText(/The admission is proposed\./)).toBeVisible();
-  expect(posts).toEqual(["prop", "vote"]);
+  await expect.poll(() => posts).toEqual(["prop", "vote"]);
   await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await noOverflow(page);
