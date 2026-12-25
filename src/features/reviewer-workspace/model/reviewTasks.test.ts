@@ -19,12 +19,11 @@ import { kindsOf } from "./unitMeta";
 import {
   buildReviewLanding,
   computeReviewPanelStats,
-  decidedTaskHistory,
+  sortDecidedNewest,
   filterReviewTaskRows,
   nextUndecidedTask,
   resolveReviewScope,
   REVIEW_TASK_DEFAULT_FILTERS,
-  reviewKindSections,
   reviewTaskRows,
   reviewTasksFromIndex,
   type ReviewTask,
@@ -38,7 +37,7 @@ const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.
 function landing(
   scope: ReturnType<typeof resolveReviewScope>,
   judgments: Judgment[] = [],
-  filters: ReviewTaskFilters = REVIEW_TASK_DEFAULT_FILTERS
+  filters: ReviewTaskFilters = EVERY
 ) {
   return buildReviewLanding({ tasks, scope, judgments, filters });
 }
@@ -60,6 +59,8 @@ describe("tasks from the index", () => {
   });
 });
 
+const EVERY: ReviewTaskFilters = { paperId: "all", kind: "all", status: "all" };
+
 describe("scope: only approved papers' tasks enter the queue, panel and sections", () => {
   it("only approved papers' tasks enter the queue, stats and sections; filters apply after scope", () => {
     const scope = resolveReviewScope(fixtureIndex(), true, removedOf("P2"));
@@ -69,17 +70,17 @@ describe("scope: only approved papers' tasks enter the queue, panel and sections
     expect(papersOf(view.rows)).toEqual(["P1", "P3"]);
     expect(ids(view.rows)).toEqual([T1.id, T2.id, T3.id, T4.id, V1.id]);
     expect(view.panel.total).toBe(5);
-    expect(view.sections.flatMap((s) => s.rows).every((r) => r.task.paperId !== "P2")).toBe(true);
+    expect(view.list.every((r) => r.task.paperId !== "P2")).toBe(true);
     expect(view.next?.task.id).toBe(T1.id);
 
     // Filters narrow the listed tasks after scope; the queue and panel keep the scope.
-    const listedPerKind = (v: typeof view) => v.sections.map((s) => s.rows.length);
-    const filtered = landing(scope, [], { paperId: "P3", status: "all" });
+    const listedPerKind = (v: typeof view) => v.kinds.map((k) => v.list.filter((r) => r.task.kind === k).length);
+    const filtered = landing(scope, [], { paperId: "P3", kind: "all", status: "all" });
     expect(listedPerKind(filtered)).toEqual([0, 0, 1]);
     expect(filtered.rows).toHaveLength(5);
     expect(filtered.panel).toEqual(view.panel);
     // A filter naming a paper out of scope lists nothing: it never widens scope.
-    expect(listedPerKind(landing(scope, [], { paperId: "P2", status: "all" }))).toEqual([0, 0, 0]);
+    expect(listedPerKind(landing(scope, [], { paperId: "P2", kind: "all", status: "all" }))).toEqual([0, 0, 0]);
   });
 });
 
@@ -88,7 +89,7 @@ describe("scope: turning approved papers only off and on changes no removal or d
     const removed = removedOf("P1", "P3");
     const actions = approve(U1.id);
     const before = JSON.parse(JSON.stringify({ removed: [...removed], actions }));
-    const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
+    const filters: ReviewTaskFilters = { paperId: "all", kind: "all", status: "open" };
 
     const on = landing(resolveReviewScope(fixtureIndex(), true, removed), actions, filters);
     const off = landing(resolveReviewScope(fixtureIndex(), false, removed), actions, filters);
@@ -98,7 +99,7 @@ describe("scope: turning approved papers only off and on changes no removal or d
     expect(off.scope).toEqual({ paperIds: ["P1", "P2", "P3"], emptyApproved: false });
     expect(off.rows).toHaveLength(7);
     // The status filter still applies with the toggle off: U1 is decided, so not listed.
-    const listed = (v: typeof off) => v.sections.flatMap((s) => s.rows);
+    const listed = (v: typeof off) => v.list;
     expect(ids(listed(off))).not.toContain(U1.id);
     expect(listed(off)).toHaveLength(6);
     expect(onAgain).toEqual(on);
@@ -120,7 +121,7 @@ describe("scope: an empty or unread approved version never becomes all papers", 
     expect(view.rows).toEqual([]);
     expect(view.next).toBeNull();
     expect(view.panel).toMatchObject({ made: 0, total: 0, allDecided: false });
-    expect(view.sections.map((s) => s.total)).toEqual([0, 0, 0]);
+    expect(view.list).toEqual([]);
     // "Approved papers only" off shows every paper.
     expect(landing(resolveReviewScope(fixtureIndex(), false, removedOf("P1", "P2", "P3"))).rows).toHaveLength(7);
   });
@@ -154,48 +155,45 @@ describe("tasks come only from the index task list", () => {
 describe("the panel counts every task in scope", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
 
-  it("counts every task, by kind", () => {
+  it("counts every task", () => {
     const actions = approve(T2.id, U1.id);
     expect(landing(all, actions).panel).toMatchObject({
       made: 2,
       total: 7,
       remaining: 5,
       allDecided: false,
-      byKind: { inferred: { made: 1, total: 2 }, derived: { made: 1, total: 3 }, verbatim: { made: 0, total: 2 } },
     });
   });
 
   it("panel counts ignore the filters", () => {
     const rows = reviewTaskRows(tasks, all, []);
-    const listed = filterReviewTaskRows(rows, { paperId: "P1", status: "decided" });
+    const listed = filterReviewTaskRows(rows, { paperId: "P1", kind: "all", status: "decided" });
     expect(listed).toEqual([]);
     expect(computeReviewPanelStats(rows, all).total).toBe(7);
-    expect(reviewKindSections(listed, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
   });
 });
 
-describe("kind headers count the listed tasks", () => {
+describe("the kind filter and the default status", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
-  const header = (view: ReturnType<typeof landing>) =>
-    view.sections.map((s) => [s.heading, s.decided, s.total, s.rows.length]);
 
-  it("count every listed task", () => {
-    const actions = approve(T2.id, U1.id);
-    expect(header(landing(all, actions))).toEqual([
-      ["Inferred", 1, 2, 2],
-      ["Derived", 1, 3, 3],
-      ["Verbatim", 0, 2, 2],
-    ]);
+  it("a run opens on its open tasks, every kind and paper", () => {
+    expect(REVIEW_TASK_DEFAULT_FILTERS).toEqual({ paperId: "all", kind: "all", status: "open" });
+    const view = landing(all, approve(T2.id, U1.id), REVIEW_TASK_DEFAULT_FILTERS);
+    expect(view.list.some((r) => r.progress.cleared)).toBe(false);
+    expect(view.list).toHaveLength(5);
+    expect(view.kinds).toEqual(["inferred", "derived", "verbatim"]);
   });
 
-  it("count over the filtered rows", () => {
-    const actions = approve(T2.id, U1.id);
-    const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
-    expect(header(landing(all, actions, filters))).toEqual([
-      ["Inferred", 0, 1, 1],
-      ["Derived", 0, 2, 2],
-      ["Verbatim", 0, 2, 2],
-    ]);
+  it("a kind narrows the list and nothing else", () => {
+    const view = landing(all, approve(T2.id, U1.id), { paperId: "all", kind: "derived", status: "all" });
+    expect(view.list.every((r) => r.task.kind === "derived")).toBe(true);
+    expect(view.list).toHaveLength(3);
+    expect(view.panel.total).toBe(7);
+  });
+
+  it("the list keeps Start next's order, so its first open row is the next task", () => {
+    const view = landing(all, approve(T1.id), REVIEW_TASK_DEFAULT_FILTERS);
+    expect(view.list[0]!.task.id).toBe(view.next!.task.id);
   });
 });
 
@@ -257,7 +255,7 @@ describe("the queue, in display order", () => {
   });
 
   it("the status filter does not change the queue", () => {
-    const open = landing(all, approve(T1.id), { paperId: "P2", status: "open" });
+    const open = landing(all, approve(T1.id), { paperId: "P2", kind: "all", status: "open" });
     expect(open.next?.task.id).toBe(T2.id);
     expect(ids(open.rows)).toEqual(DISPLAY_ORDER);
   });
@@ -273,23 +271,38 @@ describe("the queue, in display order", () => {
   });
 });
 
-describe("decided history", () => {
+describe("decided tasks", () => {
   const all = resolveReviewScope(fixtureIndex(), false, null);
+  const decided: ReviewTaskFilters = { paperId: "all", kind: "all", status: "decided" };
 
-  it("lists every decided task in scope, in display order, with its latest judgment", () => {
-    expect(decidedTaskHistory(landing(all).rows, [])).toEqual([]);
+  it("carry their latest judgment, and none while open", () => {
+    expect(landing(all).rows.every((r) => r.decision === null)).toBe(true);
     const flagged = [
       ...approve(T3.id, T2.id),
       judgment(T3.item_key, Provenance_Act.Corrected, "u2", "2026-07-14T00:00:00Z"),
       judgment(U1.item_key, Provenance_Act.Rejected),
     ];
-    const entries = decidedTaskHistory(landing(all, flagged).rows, flagged);
-    expect(entries.map((e) => [e.row.task.id, e.state, e.userId, e.at])).toEqual([
-      [T2.id, "approved", "u1", "2026-07-13T00:00:00Z"],
-      [T3.id, "corrected", "u2", "2026-07-14T00:00:00Z"],
+    const view = landing(all, flagged, decided);
+    expect(view.list.map((r) => [r.task.id, r.decision])).toEqual([
+      [T3.id, { state: "corrected", userId: "u2", at: "2026-07-14T00:00:00Z" }],
+      [T2.id, { state: "approved", userId: "u1", at: "2026-07-13T00:00:00Z" }],
     ]);
-    const p2Only = resolveReviewScope(fixtureIndex(), true, removedOf("P1", "P3"));
-    expect(decidedTaskHistory(landing(p2Only, flagged).rows, flagged)).toEqual([]);
+  });
+
+  it("list newest first under the Decided status, in queue order otherwise", () => {
+    const actions = [
+      judgment(T1.item_key, Provenance_Act.Confirmed, "u1", "2026-07-10T00:00:00Z"),
+      judgment(T2.item_key, Provenance_Act.Confirmed, "u1", "2026-07-12T00:00:00Z"),
+      judgment(T3.item_key, Provenance_Act.Confirmed, "u1", "2026-07-11T00:00:00Z"),
+    ];
+    expect(ids(landing(all, actions, decided).list)).toEqual([T2.id, T3.id, T1.id]);
+    expect(ids(landing(all, actions, { ...decided, status: "all" }).list)).toEqual(DISPLAY_ORDER);
+    expect(ids(sortDecidedNewest(landing(all, actions, decided).list))).toEqual([T2.id, T3.id, T1.id]);
+  });
+
+  it("narrow by kind as well", () => {
+    const actions = approve(T1.id, T3.id);
+    expect(ids(landing(all, actions, { ...decided, kind: "derived" }).list)).toEqual([T3.id]);
   });
 });
 
@@ -365,14 +378,14 @@ describe("the default list", () => {
   });
 });
 
-describe("the whole the tasks to check are counted against", () => {
-  it("is every item of the run, whether or not candidates are shown", () => {
+describe("the candidates the toggle adds", () => {
+  it("count the unselected tasks in scope, whether or not they are shown", () => {
     const many = Array.from({ length: 8000 }, (_, i): ReviewTask => ({ ...tasks[0]!, id: `p1 k${i}`, itemKey: `k${i}`, paperId: "p1", mandatory: i < 80, selected: i < 80 }));
     const scope = { paperIds: ["p1"], emptyApproved: false };
     const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS };
-    expect(buildReviewLanding(base).whole).toBe(8000);
-    expect(buildReviewLanding(base).toCheck).toBe(80);
-    expect(buildReviewLanding({ ...base, showCandidates: true }).toCheck).toBe(80);
-    expect(buildReviewLanding({ ...base, showCandidates: true }).whole).toBe(8000);
+    expect(buildReviewLanding(base).candidates).toBe(7920);
+    expect(buildReviewLanding(base).panel.total).toBe(80);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).candidates).toBe(7920);
+    expect(buildReviewLanding({ ...base, showCandidates: true }).panel.total).toBe(8000);
   });
 });
