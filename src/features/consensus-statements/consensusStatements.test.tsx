@@ -9,7 +9,7 @@ import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
-import { nextWaiting, POSITIONS, type Position, positionOf, sectionsOf, statementsOf, votesOfProp } from "./positions";
+import { kindOf, nextWaiting, POSITIONS, type Position, positionOf, sectionsOf, statementsOf, votesOfProp } from "./positions";
 import { clearVoteDraft, keepVoteDraft, readVoteDraft } from "./voteDraft";
 import { StatementCardView } from "./StatementCard";
 import { VoteForm } from "./VoteForm";
@@ -34,14 +34,20 @@ const withApp = (node: ReactNode) => (
 );
 
 describe("statements", () => {
-  it("lists only statements, newest first", () => {
+  it("lists statements and guideline statements, newest first", () => {
     const rows = [
       prop("q", Prop_Type.TopicQuestion, "2026-01-04"),
+      prop("g", Prop_Type.GuidelineStatement, "2026-01-05"),
       prop("s1", Prop_Type.Statement, "2026-01-01"),
       prop("s3", Prop_Type.Statement, "2026-01-03"),
       prop("s2", Prop_Type.Statement, "2026-01-02"),
     ];
-    expect(statementsOf(rows).map((p) => p.id)).toEqual(["s3", "s2", "s1"]);
+    expect(statementsOf(rows).map((p) => p.id)).toEqual(["g", "s3", "s2", "s1"]);
+  });
+
+  it("names each kind", () => {
+    expect(kindOf(prop("s", Prop_Type.Statement, "2026-01-01"))).toBe("Statement");
+    expect(kindOf(prop("g", Prop_Type.GuidelineStatement, "2026-01-01"))).toBe("Guideline statement");
   });
 });
 
@@ -126,6 +132,19 @@ describe("statement card", () => {
     expect(html).toContain("1 of 2 votes");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
+  });
+
+  it("marks its kind beside the caller's position and draws a kind's detail above the tally", () => {
+    const html = (node: Prop, extra = {}) =>
+      renderToStaticMarkup(
+        <StatementCardView statement={node} votes={votes} status="success" onRetry={noop} mine={votes[1]} onVote={noop} {...extra} />
+      );
+    expect(html(statement)).toContain(">Statement</span>");
+    const guideline = prop("g1", Prop_Type.GuidelineStatement, "2026-01-01T00:00:00.000Z");
+    const marked = html(guideline, { detail: <p>Rests on facts</p> });
+    expect(marked).toContain(">Guideline statement</span>");
+    expect(marked).toContain("Your vote: Against");
+    expect(marked.indexOf("Rests on facts")).toBeLessThan(marked.indexOf("1 of 2 votes"));
   });
 
   it("takes only its own prop's votes from the topic's one read", () => {

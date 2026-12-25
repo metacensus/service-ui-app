@@ -4,7 +4,7 @@ import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { heldBy, holdsOf } from "../model/evidenceQuestion";
-import { RestingGrades } from "./GuidelineStatements";
+import { RestingGrades } from "./RestingGrades";
 
 /** What follows a submit: the next question in the member's queue, and where
  *  the other holders stand, their grades once every one has submitted and the
