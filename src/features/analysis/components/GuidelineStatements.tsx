@@ -15,7 +15,7 @@ import {
   SignedRecordMark,
 } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
 import { VoteMeters } from "@/features/topic-dashboard";
@@ -47,9 +47,11 @@ type Props = {
   people: readonly Person[];
   userId: string | undefined;
   member: boolean;
+  /** The question to open the proposal on. */
+  propose?: string;
 };
 
-const GuidelineStatements = ({ topicId, questions, people, userId, member }: Props) => {
+const GuidelineStatements = ({ topicId, questions, people, userId, member, propose }: Props) => {
   const guidelines = useGuidelines(topicId);
   const votes = useTopicVotes(topicId);
   const methodologyIds = [...new Set(questions.map((q) => q.methodologyId))];
@@ -80,7 +82,7 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
           />
         ))
       )}
-      {member && <ProposeGuideline topicId={topicId} questions={answeredQuestions(questions)} />}
+      {member && <ProposeGuideline topicId={topicId} questions={answeredQuestions(questions)} chosen={propose} />}
     </div>
   );
 };
@@ -183,7 +185,7 @@ type RestingGradesProps = {
   methodology: Methodology | undefined;
 };
 
-const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGradesProps) => {
+export const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGradesProps) => {
   const grades = useQuery(questionGradesQuery(topicId, questionId));
   const options = methodology ? gradeOptions(methodology) : [];
   if (grades.isPending) return <LoadingState label="Loading the members' grades" lines={1} />;
@@ -212,12 +214,20 @@ const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGrad
 type ProposeProps = {
   topicId: string;
   questions: readonly Question[];
+  /** A question to start with chosen. */
+  chosen?: string;
 };
 
-const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
+const ProposeGuideline = ({ topicId, questions, chosen: start }: ProposeProps) => {
   const { toast } = useToast();
   const canSign = useCanSign();
-  const [draft, setDraft] = useState<GuidelineDraft>(blankGuideline);
+  const [draft, setDraft] = useState<GuidelineDraft>(() =>
+    start && questions.some((q) => q.id === start) ? { ...blankGuideline, questionIds: [start] } : blankGuideline,
+  );
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (start) form.current?.scrollIntoView({ block: "start" });
+  }, [start]);
   const [checked, setChecked] = useState(false);
   const propose = useProposeGuideline(topicId, () => {
     setDraft(blankGuideline);
@@ -254,6 +264,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
 
   return (
     <form
+      ref={form}
       aria-labelledby="propose-guideline"
       className="grid max-w-xl gap-4"
       onSubmit={(event) => {

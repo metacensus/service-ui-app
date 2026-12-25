@@ -10,11 +10,13 @@ export type AnalysisPlace = Omit<QuestionTableState, "pageSize"> & {
   view: AnalysisView;
   at: string;
   found: string[];
+  /** The question a guideline statement is proposed from. */
+  propose: string;
 };
 
-export const INITIAL_PLACE: AnalysisPlace = { view: "category", q: "", category: [], state: [], page: 0, open: [], at: "", found: [] };
+export const INITIAL_PLACE: AnalysisPlace = { view: "category", q: "", category: [], state: [], page: 0, open: [], at: "", found: [], propose: "" };
 
-const PLACE_KEYS = ["view", "q", "state", "category", "sort", "page", "open", "at", "found"] as const;
+const PLACE_KEYS = ["view", "q", "state", "category", "sort", "page", "open", "at", "found", "propose"] as const;
 /** The run the address names, which every page of the topic reads; a patch to the place leaves it as it is. */
 const RUN_KEY = "run";
 /** Effects' keys, which Effects reads and writes itself. */
@@ -79,6 +81,7 @@ export function parsePlace(search: AnalysisSearch): AnalysisPlace {
     open: decodeList(search.open ?? ""),
     at: search.at ?? "",
     found: decodeList(search.found ?? ""),
+    propose: search.propose ?? "",
   };
 }
 
@@ -94,6 +97,7 @@ export function placeSearch(place: AnalysisPlace): AnalysisSearch {
   if (place.open.length > 0) search.open = encodeList(place.open);
   if (place.at !== "") search.at = place.at;
   if (place.found.length > 0) search.found = encodeList(place.found);
+  if (place.propose !== "") search.propose = place.propose;
   return search;
 }
 

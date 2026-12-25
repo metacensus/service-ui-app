@@ -1,6 +1,6 @@
 import type { MethodologyCriterion, MethodologyOption } from "@metacensus/library-api";
 import { Field, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
-import { useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, type ComponentProps } from "react";
 import { asksReason, needsReason, type Draft } from "../model/review";
 
 /** A scale's options as a choice's: a not-applicable option is one more choice, never a blank. */
@@ -11,9 +11,13 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
     description: definition,
   })) satisfies ComponentProps<typeof RadioGroup>["options"];
 
+/** How long a reason sits unchanged before it saves. */
+export const REASON_IDLE_MS = 800;
+
 /** A criterion's reason, where the methodology asks one: each keystroke changes
- *  the walk, and leaving the field after a change saves it. It is required
- *  only where a submission needs it. */
+ *  the walk, and the change saves once typing pauses, on leaving the field, on
+ *  leaving the page and when the field goes. It is required only where a
+ *  submission needs it. */
 export function ReasonField({
   id,
   asks,
@@ -31,7 +35,25 @@ export function ReasonField({
   disabled?: boolean;
   onChange: (reason: string, save: boolean) => void;
 }) {
-  const [edited, setEdited] = useState(false);
+  const unsaved = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const reason = unsaved.current;
+    unsaved.current = null;
+    if (reason !== null) latest.current(reason, true);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [flush]);
   if (!asks) return null;
   return (
     <Field>
@@ -42,14 +64,12 @@ export function ReasonField({
         disabled={disabled}
         value={value}
         onChange={(event) => {
-          setEdited(true);
+          unsaved.current = event.target.value;
           onChange(event.target.value, false);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(flush, REASON_IDLE_MS);
         }}
-        onBlur={() => {
-          if (!edited) return;
-          setEdited(false);
-          onChange(value, true);
-        }}
+        onBlur={flush}
       />
     </Field>
   );
