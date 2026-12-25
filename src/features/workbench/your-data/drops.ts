@@ -15,7 +15,8 @@ const valueOf = (data: RunData, byKey: Map<string, Row>, row: Row, name: string)
   return [];
 };
 
-const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => {
+/** Whether a row keeps a filter: the entries its value holds are among the filter's, or for a `NotIn` are not. */
+export const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => {
   const hit = valueOf(data, byKey, row, filter.field).some((id) => filter.values.includes(id));
   return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
 };
