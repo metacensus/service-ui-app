@@ -157,15 +157,38 @@ export const frames = (page: Page, count: number) =>
     count,
   );
 
-/** An axe run against WCAG 2.0 to 2.2 A and AA. */
-export const axe = (page: Page) =>
-  new AxeBuilder({ page }).withTags([
-    "wcag2a",
-    "wcag2aa",
-    "wcag21a",
-    "wcag21aa",
-    "wcag22aa",
-  ]);
+class BothSchemes extends AxeBuilder {
+  constructor(private readonly scanned: Page) {
+    super({ page: scanned });
+    this.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+  }
+
+  override async analyze() {
+    const was = await this.scanned.evaluate(() => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+    try {
+      const light = await this.under("light");
+      const dark = await this.under("dark");
+      return { ...light, violations: [...light.violations, ...dark.violations] };
+    } finally {
+      await this.scanned.emulateMedia({ colorScheme: was });
+      await settled(this.scanned);
+    }
+  }
+
+  /** A scheme switch can start colour transitions, so the scan waits them out. */
+  private async under(scheme: "light" | "dark") {
+    await this.scanned.emulateMedia({ colorScheme: scheme });
+    await settled(this.scanned);
+    const results = await super.analyze();
+    return { ...results, violations: results.violations.map((v) => ({ ...v, scheme })) };
+  }
+}
+
+/**
+ * An axe run against WCAG 2.0 to 2.2 A and AA, under `prefers-color-scheme: light` and then `dark` in the same load, each violation tagged with its scheme.
+ * Axe checks both schemes, so a walk that does not depend on colour runs in light only.
+ */
+export const axe = (page: Page) => new BothSchemes(page);
 
 /**
  * A write is signed, so signing up registers a passkey on this authenticator.
