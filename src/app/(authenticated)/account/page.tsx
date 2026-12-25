@@ -8,11 +8,11 @@ import { canSignQuery } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { countryName } from "@/lib/countries";
 import { useRouterLink } from "@/lib/routerLink";
-import { useRouter } from "@/lib/next-navigation-compat";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
 import { Keys, recordedDate } from "./Keys";
+import { useNavigate } from "@tanstack/react-router";
 
 /** The member's details, as `GetSelf` holds them. */
 function You({ self }: { self?: UserRecord }) {
@@ -68,7 +68,7 @@ function SigningState() {
 }
 
 export default function Account() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { data: self } = useSelf();
   return (
     <main className="mx-auto w-full max-w-lg">
@@ -81,7 +81,7 @@ export default function Account() {
           Session
         </h2>
         <div className="mt-2">
-          <Button onClick={() => void logOut(() => router.push(LOGIN_PATH))}>Log out</Button>
+          <Button onClick={() => void logOut(() => void navigate({ to: LOGIN_PATH }))}>Log out</Button>
         </div>
       </section>
     </main>

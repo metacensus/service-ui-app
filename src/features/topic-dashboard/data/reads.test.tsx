@@ -6,7 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useExtraction } from "./reads";
 
 const search = vi.hoisted(() => ({ value: "" }));
-vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams(search.value) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/", searchStr: search.value }),
+}));
 
 const run = (id: string, recorded: string, sealed: boolean) => ({ id, name: `run ${id}`, recorded, ...(sealed && { seal: {} }) }) as unknown as Run;
 

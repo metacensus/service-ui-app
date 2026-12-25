@@ -1,6 +1,5 @@
 "use client";
-import Link from "@/components/shared/Link";
-import { usePathname } from "@/lib/next-navigation-compat";
+import { Link, useLocation } from "@tanstack/react-router";
 
 type PageNavbarLink = {
   name: string;
@@ -22,7 +21,7 @@ const NavbarLink = ({
   isActive: boolean;
 }) => {
   return (
-    <Link href={href} className="w-full min-w-1/2 flex-1">
+    <Link to={href} className="w-full min-w-1/2 flex-1">
       <span>
         <div
           className={`rounded-sm  text-muted-foreground text-xs font-bold flex justify-center items-center py-1 px-6 hover:text-foreground cursor-pointer ${
@@ -37,7 +36,7 @@ const NavbarLink = ({
 };
 
 const PageNavbar = ({ links }: PageNavbarProps) => {
-  const pathName = usePathname();
+  const pathName = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
   const activeHref = links
     .map((link) => ({
       link,

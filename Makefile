@@ -21,8 +21,8 @@ test: ## — the Vitest tests
 build: ## — compile to dist
 	npm run -s build
 
-test-browser: build ## — the browser specs, against the build, in light Chromium, Firefox for the passkey spec, and WebKit for the passkey and vote dialog specs
-	npm run -s test:browser
+test-browser: build ## — the browser specs against the build; PLAYWRIGHT_ARGS go to playwright test
+	npm run -s test:browser -- $(PLAYWRIGHT_ARGS)
 
 test-image: ## — run the image SERVICE_IMAGE and probe what it serves
 	scripts/test-image.sh $(SERVICE_IMAGE)
