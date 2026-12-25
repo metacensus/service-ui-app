@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/types";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
+import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import {
   allFieldNames,
   cellText,
-  humanizeDataWorkspaceField,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { levelFieldLabel, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { levelName, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { ColumnHeading, ValueButton } from "./parts";
 import { selectionKey, type Selection } from "./selection";
 
@@ -18,7 +18,7 @@ export default function RowDetail({
   query,
   selectedKey,
   onSelect,
-  labels,
+  terms,
   compact = false,
 }: {
   paper: PaperMeta;
@@ -26,7 +26,7 @@ export default function RowDetail({
   query: string;
   selectedKey: string;
   onSelect: SelectHandler;
-  labels: RunLabels;
+  terms: RunTerms;
   /** Narrow container (phone, or evidence pane open): one column, narrower labels. */
   compact?: boolean;
 }) {
@@ -35,12 +35,13 @@ export default function RowDetail({
     // A group per row of the finding's lineage, the finding's own first.
     const groups = [...levelsOf(row)].reverse().map((level) => ({
       id: level.key,
-      label: level.entity ? humanizeDataWorkspaceField(level.entity) : "Extracted fields",
+      label: levelName(level),
+      entity: level.entity,
       fields: level.fields,
     }));
     const listed = new Set(groups.flatMap((group) => group.fields));
     const rest = allFieldNames([row]).filter((field) => !listed.has(field));
-    return rest.length > 0 ? [...groups, { id: "other", label: "Other extracted fields", fields: rest }] : groups;
+    return rest.length > 0 ? [...groups, { id: "other", label: "Other extracted fields", entity: "", fields: rest }] : groups;
   }, [row]);
 
   const present = (field: string) =>
@@ -78,14 +79,13 @@ export default function RowDetail({
                   <div key={field} className="flex min-w-0 items-baseline gap-2">
                     <span
                       className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
-                      title={field}
                     >
-                      {levelFieldLabel(labels, field)}
+                      {runFieldName(group.entity, field)}
                     </span>
                     <ValueButton
                       row={row}
                       field={field}
-                      text={cellText(row, field)}
+                      text={cellText(terms, row, field)}
                       query={query}
                       wrap
                       selected={selectedKey === selectionKey(selection)}

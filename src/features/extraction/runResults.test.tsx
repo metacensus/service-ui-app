@@ -1,5 +1,5 @@
 import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
-import { Excerpt } from "@metacensus/library-ui";
+import { Excerpt, runEntityName } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -35,7 +35,9 @@ import {
   runEvidence,
   runResultsData,
   selectRun,
-  valueText,
+  cellText,
+  cellTextIn,
+  termsOf,
   type RunResultsData,
 } from "./runModel";
 
@@ -162,23 +164,53 @@ describe("runEvidence", () => {
   });
 });
 
-describe("valueText", () => {
-  it("says the quantity as printed, and a missing value's reason", () => {
-    const quantity = result.rows[0].cells.find((c) => c.values[0].quantity)!.values[0];
-    expect(valueText(quantity)).toContain(quantity.quantity!.asPrinted);
-    expect(valueText({ kind: "Missing", text: "", number: "", flag: false, missing: "not_reported" } as never)).toBe(
-      "Missing: not reported",
-    );
+describe("cellText", () => {
+  const cell = (values: object[]) => ({ field: "f", values, evidenceKeys: [], derivations: [] }) as never;
+  const word = (fields: object) => ({ kind: "Text", text: "", number: "", flag: false, missing: "", ...fields });
+  const colours = [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }];
+
+  it("says the quantity as printed, and a missing value's reason in words", () => {
+    const quantity = result.rows[0].cells.find((c) => c.values[0].quantity)!;
+    expect(cellText(quantity as never)).toContain(quantity.values[0].quantity!.asPrinted);
+    expect(cellText(cell([word({ kind: "Missing", missing: "not_reported" })]))).toBe("Not reported");
+  });
+
+  it("reads a retired entry as the one that replaced it", () => {
+    const terms = termsOf(run, colours as never);
+    const crimson = cell([word({ kind: "Term", term: { vocabulary: "colour", id: "crimson", printed: "" } })]);
+    expect(cellTextIn(terms)(crimson)).toBe("Scarlet");
   });
 });
 
 describe("RunResultsView", () => {
   it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", () => {
     const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />);
-    expect(markup).toContain(result.rows[0].entity);
+    expect(markup).toContain(runEntityName(result.rows[0].entity));
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
     expect(markup).toContain("foil");
+  });
+
+  it("names a retired entry, a field and an entity in a member's words", () => {
+    const colours = [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }];
+    const row = {
+      entity: "colour_batch",
+      key: "c1",
+      parentKey: "",
+      cells: [
+        { field: "main_colour", values: [{ kind: "Term", text: "", number: "", flag: false, missing: "", term: { vocabulary: "colour", id: "crimson", printed: "" } }], evidenceKeys: [], derivations: [] },
+        { field: "colour_batch.note", values: [{ kind: "Missing", text: "", number: "", flag: false, missing: "not_reported" }], evidenceKeys: [], derivations: [] },
+      ],
+    };
+    const data = { ...ready(), result: { ...result, rows: [row], evidence: [] } } as unknown as RunResultsData;
+    const markup = renderToStaticMarkup(
+      <RunResultsView data={data} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" terms={termsOf(run, colours as never)} />,
+    );
+    expect(markup).toContain("Scarlet");
+    expect(markup).toContain("Not reported");
+    expect(markup).toContain("main colour");
+    expect(markup).toContain(">note<");
+    expect(markup).not.toMatch(/crimson|colour_batch|not_reported|main_colour/);
   });
 
   it("says the paper has no rows when the run has no result for it", () => {
@@ -248,7 +280,7 @@ describe("RunResults", () => {
 
     it("shows the paper once every holder has submitted", () => {
       const markup = read([question("q1", [paperId], [hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")])]);
-      expect(markup).toContain(result.rows[0].entity);
+      expect(markup).toContain(runEntityName(result.rows[0].entity));
       expect(markup).not.toContain("Hidden until");
     });
 
@@ -266,7 +298,7 @@ describe("RunResults", () => {
 
     it("shows the paper to a member who holds nothing", () => {
       const markup = read([question("q1", [paperId], [hold("u2")])]);
-      expect(markup).toContain(result.rows[0].entity);
+      expect(markup).toContain(runEntityName(result.rows[0].entity));
     });
   });
 });

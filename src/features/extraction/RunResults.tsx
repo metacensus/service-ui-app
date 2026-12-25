@@ -6,7 +6,10 @@ import {
   ErrorState,
   LoadingState,
   SourceRef,
+  runEntityName,
+  runFieldName,
   type Evidence,
+  type RunTerms,
 } from "@metacensus/library-ui";
 import { useWithheld } from "@/features/analysis/hooks/useWithheld";
 import { withheldReason } from "@/features/analysis/model/evidenceQuestion";
@@ -20,10 +23,11 @@ import {
   itemSubject,
   runEvidence,
   runResultsUnavailable,
-  cellText,
+  cellTextIn,
+  termsOf,
   type RunResultsData,
 } from "./runModel";
-import { usePaperPdf, useRunResults } from "./runQueries";
+import { usePaperPdf, useRunResults, useRunTerms } from "./runQueries";
 
 type RunResultsProps = {
   topicId: string;
@@ -33,20 +37,21 @@ type RunResultsProps = {
 
 type RunResultsViewProps = Pick<RunResultsProps, "paperId" | "paperTitle"> & { paperName: string };
 
-function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
+function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; terms: RunTerms }) {
+  const text = cellTextIn(terms);
   return (
     <div className={row.parentKey ? "ml-6" : undefined}>
       <Card
         level={3}
-        title={row.entity}
+        title={runEntityName(row.entity)}
         meta={row.parentKey ? `${row.key}, within ${row.parentKey}` : row.key}
       >
         <DescriptionList
           items={row.cells.map((cell) => ({
-            label: cell.field,
+            label: runFieldName(row.entity, cell.field),
             value: (
               <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
-                {cellText(cell)}
+                {text(cell)}
               </SourceRef>
             ),
           }))}
@@ -94,7 +99,8 @@ export function RunResultsView({
   paperName,
   pdf,
   withheld,
-}: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[] } & RunResultsViewProps) {
+  terms = termsOf(data.run),
+}: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[]; terms?: RunTerms } & RunResultsViewProps) {
   if (withheld)
     return (
       <section aria-labelledby="run-rows" className="flex flex-col gap-3">
@@ -105,7 +111,7 @@ export function RunResultsView({
         <p>{withheldReason(withheld)}</p>
       </section>
     );
-  const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
+  const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf, terms });
   const rows = data.result?.rows ?? [];
   return (
     <div className="flex flex-col gap-6">
@@ -117,7 +123,7 @@ export function RunResultsView({
         {rows.length === 0 ? (
           <EmptyState title="No rows for this paper">The run holds no extracted rows for this paper.</EmptyState>
         ) : (
-          rows.map((row) => <Row key={row.key} row={row} evidence={evidence} />)
+          rows.map((row) => <Row key={row.key} row={row} evidence={evidence} terms={terms} />)
         )}
       </section>
       <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence}>
@@ -136,11 +142,12 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
   const { name } = useTopicPapers(topicId);
   const gate = useWithheld(topicId);
+  const { terms, isPending: termsPending } = useRunTerms(topicId, data?.run);
   const pdf = usePaperPdf({
     publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
     publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
   });
-  if (isPending || gate.isPending)
+  if (isPending || gate.isPending || termsPending)
     return <LoadingState label="Loading the run's results" />;
   if (runResultsUnavailable(error))
     return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
@@ -160,6 +167,6 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
     return <ErrorState onRetry={gate.retry}>The run's results could not be loaded.</ErrorState>;
   const withheld = gate.withheld.get(paperId);
   return (
-    <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} />
+    <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} terms={terms} />
   );
 }

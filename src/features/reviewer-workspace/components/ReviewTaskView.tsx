@@ -19,7 +19,7 @@ import type {
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import { count, displayValue } from "../model/display";
+import { count, wordsOrEmpty } from "../model/display";
 import { unitHrefWithOrigin, type ReviewOrigin } from "../model/returnContext";
 import {
   placeSource,
@@ -126,7 +126,7 @@ const ReviewTaskView = ({
   );
 
   const focusDetail = questionDetail(doc, detail, focus);
-  const focusValue = displayValue(detail.questions[focus].values[0].value);
+  const focusValue = wordsOrEmpty(detail.questions[focus].values[0].value);
 
   // Any member's latest judgment is the task's state; the member's own is their decision.
   const taskState = reviewState(judgments, itemKey);

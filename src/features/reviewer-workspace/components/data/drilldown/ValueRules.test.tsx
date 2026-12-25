@@ -86,7 +86,7 @@ describe("a rule's columns", () => {
 
   it("names each column with the row's value, and a column the row lacks by its name alone", () => {
     const html = read(["n", "age_range", "arms"], (f) => ({ n: "40", age_range: "20–76" })[f]);
-    expect(html).toContain("Also used: n 40 · age_range 20–76 · arms</p>");
+    expect(html).toContain("Also used: n 40 · age range 20–76 · arms</p>");
   });
 
   it("adds no line for a rule naming none", () => {

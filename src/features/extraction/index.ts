@@ -12,6 +12,8 @@ export {
   useRunParam,
   useSelectedRun,
   usePaperPdf,
+  useRunTerms,
+  vocabulariesQuery,
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
