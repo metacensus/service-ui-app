@@ -29,12 +29,13 @@ export async function writeSpec(api: SpecApi, topicId: string, base: WriteBase, 
   }
   const { spec } = base;
   try {
+    // The pin types `fromProposal` as required; the request omits it, as servers older than library-api 0.67 refuse it.
     const saved = await api.updateAnalysisSpec({
       topicId,
       analysisSpecId: spec.id,
       expectedRevision: spec.revision,
       ...applyPatch(contentOf(spec), patch),
-    });
+    } as Parameters<SpecApi["updateAnalysisSpec"]>[0]);
     return { kind: "saved", spec: saved };
   } catch (error) {
     if (!isStale(error)) throw error;

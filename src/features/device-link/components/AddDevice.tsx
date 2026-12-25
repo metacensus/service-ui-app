@@ -9,15 +9,15 @@ import { rateLimitMessage } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, loginChallengeQuery } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
-import { useRouter } from "@/lib/next-navigation-compat";
 import { deviceLinkQuery } from "../data/deviceLink";
 import { JOIN_SIGNATURES, openDeviceLink, proveDevice, signInWithNewKey } from "../data/flow";
 import { approveLink, deviceLabel, formatCode } from "../model/code";
 import { type JoinStep, joinStep } from "../model/step";
 import { QrCode } from "./QrCode";
+import { useNavigate } from "@tanstack/react-router";
 
 /** What a failed step says: a passkey's own reason, the rate limit, or that the account could not take the device. */
-export function addDeviceError(error: unknown): string {
+function addDeviceError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
   return rateLimitMessage(error, "add a device") ?? "We couldn't add this device. Try again.";
 }
@@ -63,7 +63,7 @@ export function JoinAsk({
 
 /** "Add this device": a device with no key of the account asks a device with one to approve it. The page's shell is the route's. */
 export default function AddDevice() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const pending = useRef<Passkey>(undefined);
   const [created, setCreated] = useState<DeviceLink>();
   const [proved, setProved] = useState(false);
@@ -108,16 +108,17 @@ export default function AddDevice() {
   const signIn = (automatic = false) =>
     run(async () => {
       setRefused(false);
+      if (!pending.current) return;
       const held = fresh(challenge) ? challenge : await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
       try {
-        await signInWithNewKey(held.bytes);
+        await signInWithNewKey(held.bytes, pending.current);
       } catch (error) {
         // A challenge a login carried is spent, whatever its answer.
         void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });
-        if (automatic && error instanceof PasskeyError) return setRefused(true);
+        if (automatic && error instanceof PasskeyError && error.reason === "cancelled") return setRefused(true);
         throw error;
       }
-      router.push("/dashboard");
+      void navigate({ to: "/dashboard" });
     });
 
   // Once approved, the new key signs in without a press; a prompt the browser refuses leaves the buttons.

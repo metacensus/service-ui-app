@@ -1,6 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
+import { shown } from "./pdf";
 import { arm1, cases, eventsFromArms, mg, number, serve, type Cell, type File } from "./valueRulesCases";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/runs/r1/working-set`, `${api}/publication/pub1/file/f1`] });
@@ -79,7 +80,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
     await detail.getByRole("button", { name: "Show in paper" }).first().click();
     const mark = page.locator("[data-mark]").first();
     await expect(mark).toBeVisible();
-    await expect(mark).toBeInViewport({ ratio: 0.99 });
+    await shown(mark);
     await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeInViewport();
     await expect(detail.getByText("Value", { exact: true })).toBeInViewport();
   });

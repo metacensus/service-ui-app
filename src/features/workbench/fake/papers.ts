@@ -6,14 +6,14 @@ import { paperNamer } from "@metacensus/library-ui";
 export type FakePaper = { id: string; title: string; lines?: readonly string[] };
 
 /** The publication the fake names for a paper, and the file a run read of it. */
-export const publicationOf = (paperId: string) => `pub-${paperId}`;
+const publicationOf = (paperId: string) => `pub-${paperId}`;
 export const fileOf = (paperId: string) => `file-${paperId}`;
 
 const escaped = (line: string) => line.replace(/[\\()]/g, (c) => `\\${c}`);
 
 /** A one-page PDF printing each of `lines` in Helvetica, its xref offsets
  *  counted. The lines are ASCII, so its text is its bytes. */
-export function pdfPrinting(lines: readonly string[]): string {
+function pdfPrinting(lines: readonly string[]): string {
   const stream = `BT /F1 11 Tf 40 760 Td 14 TL ${lines.map((line) => `(${escaped(line)}) '`).join(" ")} ET`;
   const objects = [
     "<</Type/Catalog/Pages 2 0 R>>",

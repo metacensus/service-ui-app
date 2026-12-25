@@ -47,7 +47,7 @@ export const hasPlaceholder = (type: ProtocolElement_Type) =>
   type === ProtocolElement_Type.Number;
 
 /** The key a label suggests: lower case, words joined by `_`. */
-export const keyOf = (label: string) =>
+const keyOf = (label: string) =>
   label
     .trim()
     .toLowerCase()
@@ -71,13 +71,13 @@ export function move<T>(list: readonly T[], from: number, by: number): T[] {
 
 const blankOption = (): ProtocolOption => ({ value: "", label: "" });
 
-export const newSection = (): ProtocolSection => ({
+const newSection = (): ProtocolSection => ({
   sectionId: draftKey(),
   title: "",
   elements: [],
 });
 
-export const newElement = (
+const newElement = (
   type: ProtocolElement_Type = ProtocolElement_Type.Text
 ): ProtocolElement => ({
   elementId: draftKey(),

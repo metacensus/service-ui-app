@@ -1,17 +1,16 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec_Change } from "@metacensus/library-api";
+import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec_Change } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { AGENT, MEMBER, SPEC, studiesFixture } from "./fixtures";
+import { SPEC as COUNTS, armKey, derivedCountsFixture } from "../your-data/derivedFixtures";
+import { AGENT, EFFECT, MEMBER, SPEC, studiesFixture } from "./fixtures";
 import {
   agentChoices,
-  estimateText,
+  armsOf,
+  countText,
   isAgentAct,
   leaveOut,
-  nText,
   obtained,
   putBack,
   remaining,
-  reportedOrDerived,
-  standing,
   studyRows,
 } from "./model";
 
@@ -49,36 +48,28 @@ describe("the study rows", () => {
     expect(isAgentAct(AGENT)).toBe(true);
   });
 
-  it("reads the estimate, interval and n from the standing row's cells, and the dash where there is none", () => {
-    expect(estimateText(standing(row("p1")))).toBe("1.8 (95% CI 1.1–2.9)");
-    expect(nText(standing(row("p1")))).toBe("120");
-    expect(estimateText(standing(row("p4")))).toBe("—");
-    expect(nText(standing(row("p4")))).toBe("—");
-  });
-
-  it("reads reported or derived from the estimate field's mode", () => {
-    expect(reportedOrDerived(run, standing(row("p1")), "s001")).toBe("Reported");
-    expect(reportedOrDerived(run, standing(row("p4")), "s001")).toBeUndefined();
-    const computed = {
-      ...run!,
-      frames: run!.frames.map((f) => ({
-        ...f,
-        entities: f.entities.map((e) => ({ ...e, fields: e.fields.map((field) => ({ ...field, mode: "computed" })) })),
-      })),
-    };
-    expect(reportedOrDerived(computed, standing(row("p2")), "s001")).toBe("Derived");
-    expect(reportedOrDerived(computed, standing(row("p2")), "other")).toBe("Reported");
-  });
-
-  it("labels a Bayesian interval as an HPD interval", () => {
-    const bayes = structuredClone(standing(row("p1"))!);
-    bayes.cells[0]!.values[0]!.text = "bayesian_posterior_odds_ratio";
-    expect(estimateText(bayes)).toBe("1.8 (HPD interval 1.1–2.9)");
+  it("lists a counts study's exposed and comparator rows with their arms, once each though a drop names one", () => {
+    const counts = derivedCountsFixture({ mode: "stated" });
+    const countsSpec = counts.specs.find((s) => s.id === COUNTS)!;
+    const byPaper = new Map(counts.results.map((r) => [r.paperId, r]));
+    const drops = [{ paperId: "p1", rowId: armKey("p1", "exposed"), reason: AnalysisDrop_Reason.Excluded }];
+    const listed = studyRows(countsSpec.comparability, { comparability: countsSpec.comparability, inclusion: { papers: 1, candidates: 2, studies: 0, dropped: drops } }, byPaper);
+    const p1 = listed.find((r) => r.paperId === "p1")!;
+    expect(p1.candidates.map((c) => [c.rowId, c.arm, c.used])).toEqual([
+      [armKey("p1", "exposed"), "exposure", true],
+      [armKey("p1", "unexposed"), "comparator", true],
+    ]);
+    const counted = { events: "n_events", total: "n_total" };
+    const arms = armsOf(p1);
+    expect(countText(arms.exposure, counted)).toBe("12 of 80");
+    expect(countText(arms.comparator, counted)).toBe("7 of 80");
+    expect(countText(arms.exposure, { events: "n_events", total: "missing" })).toBe("—");
+    expect(countText(undefined, counted)).toBe("—");
   });
 
   it("describes how a field is obtained only from the frame of the result's version", () => {
-    expect(obtained(run, "effect_size", "s001")).toBe("Printed in the paper");
-    expect(obtained(run, "effect_size", "other")).toBe("");
+    expect(obtained(run, EFFECT, "s001")).toBe("Printed in the paper");
+    expect(obtained(run, EFFECT, "other")).toBe("");
     expect(obtained(run, "no_such_field", "s001")).toBe("");
   });
 

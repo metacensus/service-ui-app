@@ -4,15 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { studyRows } from "../studies/model";
 import { StudiesView, type StudiesViewProps } from "../studies/Studies";
-import { COUNT_TITLES, SPEC, computedCountsFixture } from "./computedFixtures";
-import { checkCounts, computedChange, computedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type Counts, type RunData } from "./model";
+import { COUNT_TITLES, SPEC, derivedCountsFixture } from "./derivedFixtures";
+import { checkCounts, derivedChange, derivedReason, dataOf, keeps, leftOutByCounts, readingOf, refusedStudies, type Counts, type RunData } from "./model";
 
 const tally = ({ rows, ofRows, papers, ofPapers }: Counts) => ({ rows, ofRows, papers: papers.length, ofPapers });
 
-type Setup = Parameters<typeof computedCountsFixture>[0];
+type Setup = Parameters<typeof derivedCountsFixture>[0];
 
 const setup = (options?: Setup) => {
-  const fixture = computedCountsFixture(options);
+  const fixture = derivedCountsFixture(options);
   const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
   const data = dataOf(fixture.runs[0]!, "s001", [], fixture.results);
   return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
@@ -38,16 +38,16 @@ describe("the rows a selection with counts reads", () => {
   });
 });
 
-describe("a count a rule computes, under reported values", () => {
+describe("a count the run derived, under reported values", () => {
   it("leaves out every row and study of the arms' entity, and names the count", () => {
     const { data, reading, selection } = setup();
     expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 0, ofRows: 8, papers: 0, ofPapers: 4 });
-    const computed = leftOutByCounts(data, reading, false, selection.counts);
-    expect(computedReason(computed)).toBe('the events count (n_events) is computed by a rule, and Values is set to "Reported".');
-    expect(computedChange).toBe('Under Your data, set Values to "Reported and derived" or choose other Counts.');
+    const derived = leftOutByCounts(data, reading, false, selection.counts);
+    expect(derivedReason(derived)).toBe('the events count (n_events) is derived from the paper rather than reported in it, and Values is set to "Reported".');
+    expect(derivedChange).toBe('Under Your data, set Values to "Reported and derived" or choose other Counts.');
   });
 
-  it("names both counts when a rule computes both, and holds when the frame sets `computed`", () => {
+  it("names both counts when the run derived both, and holds when the frame sets `computed`", () => {
     const { fixture, reading, selection } = setup();
     const frame = fixture.runs[0]!.frames[0]!;
     const [arm, ...others] = frame.entities;
@@ -57,12 +57,12 @@ describe("a count a rule computes, under reported values", () => {
       frames: [{ ...frame, entities: [{ ...arm!, fields: arm!.fields.map((f) => (f.name.startsWith("n_") ? { ...f, mode: "stated", computed } : f)) }, ...others] }],
     };
     const data = dataOf(run, "s001", [], fixture.results);
-    expect(computedReason(leftOutByCounts(data, reading, false, selection.counts))).toBe(
-      'the events count (n_events) and the total count (n_total) are computed by a rule, and Values is set to "Reported".',
+    expect(derivedReason(leftOutByCounts(data, reading, false, selection.counts))).toBe(
+      'the events count (n_events) and the total count (n_total) are derived from the paper rather than reported in it, and Values is set to "Reported".',
     );
   });
 
-  it("changes nothing with derived values included, with no counts set, or with no count a rule computes", () => {
+  it("changes nothing with derived values included, with no counts set, or with no derived count", () => {
     const { data, reading, selection } = setup();
     const plain = { rows: 6, ofRows: 8, papers: 3, ofPapers: 4 };
     expect(tally(keeps(data, reading, true, selection.counts))).toEqual(plain);
@@ -73,9 +73,15 @@ describe("a count a rule computes, under reported values", () => {
     expect(tally(keeps(stated.data, stated.reading, false, stated.selection.counts))).toEqual(plain);
   });
 
-  it("holds today's behaviour for a value read through a rule and a value with no evidence", () => {
-    // The same rows, with the count cells citing a passage or none, in every mode but a computed one.
-    for (const mode of ["read", "stated", "free", ""])
+  it("leaves out a value the run read from the paper, as it does a calculated one, and keeps it with derived values included", () => {
+    const { data, reading, selection } = setup({ mode: "read", evidence: ["q1"] });
+    expect(tally(keeps(data, reading, false, selection.counts))).toEqual({ rows: 0, ofRows: 8, papers: 0, ofPapers: 4 });
+    expect(derivedReason(leftOutByCounts(data, reading, false, selection.counts))).toContain("n_events");
+    expect(tally(keeps(data, reading, true, selection.counts))).toEqual({ rows: 6, ofRows: 8, papers: 3, ofPapers: 4 });
+  });
+
+  it("keeps a value stated, free or with no mode, whether or not its cells cite a passage", () => {
+    for (const mode of ["stated", "free", ""])
       for (const evidence of [[], ["q1"]]) {
         const { data, reading, selection } = setup({ mode, evidence });
         expect(data.rows).toHaveLength(8);
@@ -93,7 +99,6 @@ describe("where the counts sit", () => {
     parents: { finding: "", arm: "finding", site: "" },
     fields: [field("outcome", "finding", false, "o"), field("n_events", countsEntity, true), field("n_total", countsEntity, false)],
     countFields: [],
-    defaultCounts: undefined,
     rows: [
       row("finding", "f1", "", "p1", { outcome: ["tox"] }),
       row("arm", "a1", "f1", "p1", {}),
@@ -108,10 +113,10 @@ describe("where the counts sit", () => {
   const counts = { events: "n_events", total: "n_total" };
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
 
-  it("leaves out the rows of a parent entity whose children hold the computed count", () => {
+  it("leaves out the rows of a parent entity whose children hold the derived count", () => {
     expect(tally(keeps(data("arm"), filters, false, counts))).toEqual({ rows: 0, ofRows: 2, papers: 0, ofPapers: 2 });
     expect(tally(keeps(data("arm"), filters, true, counts))).toEqual({ rows: 2, ofRows: 2, papers: 2, ofPapers: 2 });
-    expect(computedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
+    expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
   });
 
   it("leaves out the rows of the entity that holds it, and applies none where the rows and the count are unrelated", () => {
@@ -120,18 +125,18 @@ describe("where the counts sit", () => {
   });
 });
 
-describe("the spec's studies under a computed count", () => {
+describe("the spec's studies under a derived count", () => {
   it("refuses each study by its arm rows, whatever the filters keep of it", () => {
     const { data, selection, studies } = setup();
-    const { papers, computed } = refusedStudies(data, studies, false, selection.counts);
+    const { papers, derived } = refusedStudies(data, studies, false, selection.counts);
     // p5's rows hold the outcome the filters drop, and p3 is left out by the member: the worker reads both by their arm rows.
     expect(papers).toEqual(["p1", "p2", "p3", "p5"]);
-    expect(computed.map((c) => c.field)).toEqual(["n_events"]);
+    expect(derived.map((c) => c.field)).toEqual(["n_events"]);
     expect(studies.every((study) => study.rowId === "" && study.exposedRowId && study.comparatorRowId)).toBe(true);
-    expect(refusedStudies(data, studies, true, selection.counts)).toEqual({ computed: [], papers: [] });
+    expect(refusedStudies(data, studies, true, selection.counts)).toEqual({ derived: [], papers: [] });
   });
 
-  it("spares a study whose arm rows sit where no computed count is held", () => {
+  it("spares a study whose arm rows sit where no derived count is held", () => {
     const { data, selection, studies } = setup({ cohort: true });
     expect(studies.map((study) => study.paperId)).toContain("p6");
     expect(refusedStudies(data, studies, false, selection.counts).papers).toEqual(["p1", "p2", "p3", "p5"]);
@@ -142,10 +147,10 @@ describe("the spec's studies under a computed count", () => {
     const all = checkCounts(every.data, every.selection, every.spec.comparability);
     expect(all.every).toBe(true);
     expect([...all.refused.keys()]).toEqual(["p1", "p2", "p3", "p5"]);
-    expect(all.refused.get("p1")).toBe('The events count (n_events) is computed by a rule, and Values is set to "Reported".');
+    expect(all.refused.get("p1")).toBe('The events count (n_events) is derived from the paper rather than reported in it, and Values is set to "Reported".');
     const some = setup({ cohort: true });
-    expect(checkCounts(some.data, some.selection, some.spec.comparability)).toMatchObject({ every: false, computed: [{ field: "n_events" }] });
-    expect(checkCounts(every.data, { ...every.selection, includeDerived: true }, every.spec.comparability)).toMatchObject({ every: false, computed: [] });
+    expect(checkCounts(some.data, some.selection, some.spec.comparability)).toMatchObject({ every: false, derived: [{ field: "n_events" }] });
+    expect(checkCounts(every.data, { ...every.selection, includeDerived: true }, every.spec.comparability)).toMatchObject({ every: false, derived: [] });
   });
 
   it("reads the run's rows when the spec names no study", () => {
@@ -156,7 +161,7 @@ describe("the spec's studies under a computed count", () => {
   });
 });
 
-describe("the studies list under a computed count", () => {
+describe("the studies list under a derived count", () => {
   const view = (options: Setup, over: Partial<StudiesViewProps> = {}, mutate?: (checked: ReturnType<typeof checkCounts>) => void) => {
     const { fixture, spec, data, selection } = setup(options);
     const checked = checkCounts(data, selection, spec.comparability);
@@ -181,7 +186,7 @@ describe("the studies list under a computed count", () => {
         onPutBack={vi.fn()}
         onConfirm={vi.fn()}
         busy={false}
-        computed={checked.computed}
+        derived={checked.derived}
         every={checked.every}
         {...over}
       />,
@@ -194,7 +199,7 @@ describe("the studies list under a computed count", () => {
       expect(html).not.toContain(`aria-label="Leave out ${title}"`);
       expect(html).not.toContain(`aria-label="Put back ${title}"`);
     }
-    expect(html).toContain("The events count (n_events) is computed by a rule");
+    expect(html).toContain("The events count (n_events) is derived from the paper rather than reported in it");
     // The member's own exclusion keeps its reason and its Put back.
     expect(html).toContain(`aria-label="Put back ${COUNT_TITLES.p3}"`);
     expect(html).toContain("Reports the same patients as the second study.");
@@ -232,7 +237,7 @@ describe("the studies list under a computed count", () => {
 
   it("says nothing with derived values included", () => {
     const html = view({ includeDerived: true });
-    expect(html).not.toContain("computed by a rule");
+    expect(html).not.toContain("derived from the paper");
     expect(html).not.toContain("so it would fail");
   });
 });

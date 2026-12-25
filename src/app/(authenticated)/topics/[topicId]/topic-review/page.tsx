@@ -17,7 +17,6 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewLandingFilters from "@/features/reviewer-workspace/components/ReviewLandingFilters";
 import ReviewProgressHeader from "@/features/reviewer-workspace/components/ReviewProgressHeader";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 import {
   parseReviewOrigin,
   unitHrefWithOrigin,
@@ -44,6 +43,7 @@ import {
   useReviewSessionFlag,
   useSessionValue,
 } from "@/features/reviewer-workspace/hooks/useSessionValue";
+import { useLocation } from "@tanstack/react-router";
 
 interface Props {
   params: { topicId: string };
@@ -53,7 +53,7 @@ const TopicReview = ({ params }: Props) => {
   const { topicId } = params;
   const base = `/topics/${topicId}/topic-review`;
   const routerLink = useRouterLink();
-  const searchParams = useSearchParams();
+  const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
   const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");

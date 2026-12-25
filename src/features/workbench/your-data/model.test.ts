@@ -125,7 +125,6 @@ describe("the run's data", () => {
       parents: { arm: "" },
       fields: [{ name: "arm", type: "string", entity: "arm", description: "", required: false, derived: false, vocabulary: "a" }],
       countFields: [],
-      defaultCounts: undefined,
       rows: [row("a1", "p1", "x"), row("a2", "p1", "y"), row("b1", "p2", "x"), row("c1", "p3", "y")],
       vocabularies: {},
       retired: {},
@@ -185,7 +184,6 @@ describe("the run's data", () => {
         { name: "outcome", type: "string", entity: "finding", description: "", required: false, derived: false, vocabulary: "o" },
       ],
       countFields: [],
-      defaultCounts: undefined,
       rows: [
         row("study", "s1", "", "p1", { region: ["EU"] }),
         row("finding", "f1", "s1", "p1", { outcome: ["tox"] }),
@@ -239,7 +237,6 @@ describe("the fit of a study to the question", () => {
     parents: { finding: "", arm: "finding" },
     fields: [field("outcome", "finding"), field("group", "arm"), field("setting", "finding")],
     countFields: [],
-    defaultCounts: undefined,
     vocabularies: {},
     retired: {},
     rows: [
@@ -405,11 +402,11 @@ describe("the fit of a study to the question", () => {
     const derived = { ...data, fields: data.fields.map((f) => (f.name === "outcome" ? { ...f, derived: true } : f)) };
     const off = one(derived, selection({ ...noArms, includeDerived: false }), "a", "a/f/x");
     expect(off.unsaid).toEqual([]);
-    expect(off.unread).toEqual(["Outcome is computed by a rule, and Values is set to Reported, so the app can't check it."]);
+    expect(off.unread).toEqual(["Outcome is derived from the paper rather than reported in it, and Values is set to Reported, so the app can't check it."]);
     expect(one(derived, selection({ ...noArms, includeDerived: true }), "a", "a/f/x")).toMatchObject({ fails: [], unsaid: [], unread: [] });
     const against = one(derived, selection({ ...noArms, outcome: filter("outcome", ["response"]), includeDerived: false }), "a", "a/f/x");
     expect(against.unread).toEqual([]);
-    expect(against.fails).toEqual(["Outcome is toxicity, a value a rule computed, and the question keeps response."]);
+    expect(against.fails).toEqual(["Outcome is toxicity, a value the run derived, and the question keeps response."]);
   });
 
   it("says a field the row does not reach, or the schema lacks, cannot be read, and is not no value", () => {

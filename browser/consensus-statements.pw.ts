@@ -197,22 +197,24 @@ test("a selection changed without a pointer is cited once it settles, and extend
 const markText = (dialog: Locator) => expect.poll(() => dialog.locator("mark").evaluate((node) => node.textContent));
 
 test("a settled selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  await page.clock.install();
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 9, 17);
   await page.keyboard.press("Shift+ArrowRight");
   await markText(dialog).toBe("improves ");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await page.keyboard.press("Shift+ArrowLeft");
   await markText(dialog).toBe("improves");
 });
 
 test("a settled backward selection keeps its direction when adjusted", async ({ page, baseURL }) => {
+  await page.clock.install();
   const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
   await quoted.focus();
   await selectWords(quoted, 17, 9);
   await markText(dialog).toBe("improves");
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await page.keyboard.press("Shift+ArrowLeft");
   await markText(dialog).toBe(statement.slice(8, 17));
 });
@@ -237,13 +239,14 @@ for (const touch of [false, true]) {
     });
 
     test("pressing Cast vote leaves a settled citation as it was", async ({ page, baseURL }) => {
+      await page.clock.install();
       const { dialog, quoted } = await openVoteDialog(page, new URL(baseURL!).origin);
       await dialog.getByRole("radio", { name: /^For\b/ }).check();
       await selectWords(quoted, 10, 18);
       await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
       await tap(page, dialog.getByRole("button", { name: "Cast vote" }));
-      // Past the selection's settle timer, so a delayed re-capture shows.
-      await page.waitForTimeout(400);
+      // Past the selection's settle timer on the page's clock, so a delayed re-capture shows.
+      await page.clock.runFor(400);
       await expect(dialog.locator("mark")).toHaveText(statement.slice(10, 18));
       await expect(dialog.getByText(`Citing “${statement.slice(10, 18)}”`)).toBeVisible();
     });

@@ -1,6 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -72,6 +72,7 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   await expect(batchCard(page)).toContainText("6 rows");
   const strip = batchCard(page).locator("[data-strip]");
   await expect(strip).toHaveAccessibleName("3 fields, all filled; 1 key field, 2 text");
+  await settled(page);
   await expect((await axe(page).analyze()).violations).toEqual([]);
 
   // A press outside closes the popover, so it closes before the table is pressed and opens again to untick.

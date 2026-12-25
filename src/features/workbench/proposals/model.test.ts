@@ -34,7 +34,6 @@ const data: RunData = {
     { name: "dose", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.dose" },
   ],
   countFields: [],
-  defaultCounts: undefined,
   rows: [],
   vocabularies: {
     "v.outcome": [["g2", "Grade 2"], ["sev", "Severe"], ["life", "Life-threatening"]],

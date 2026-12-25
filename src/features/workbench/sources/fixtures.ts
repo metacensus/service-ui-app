@@ -1,11 +1,10 @@
 import { AnalysisFinding_Kind, AnalysisSandbox_Kind, ResultEvidence_Kind, type Analysis, type AnalysisSpec } from "@metacensus/library-api";
-import { RESULT_FIELDS } from "@/features/reviewer-workspace/model/drilldown/fieldMap";
 import { RECORDED, TOPIC, outcome, type Fixture } from "../fake/fixtures";
 import { fileOf, type FakePaper } from "../fake/papers";
 import { studiesOf } from "../fake/preview";
-import { SPEC, TITLES, studiesFixture } from "../studies/fixtures";
+import { EFFECT, SPEC, TITLES, studiesFixture } from "../studies/fixtures";
 
-export const ANALYSIS = "an-sourced";
+const ANALYSIS = "an-sourced";
 
 /** Where the first study prints its estimate, and the words it prints there. */
 export const TABLE = { ref: "2", at: "Row 1, odds ratio" };
@@ -28,7 +27,7 @@ export const sourcedFixture = (): Fixture => {
     ...spec,
     confirmation: { recorded: RECORDED, topicId: TOPIC, analysisSpecId: SPEC, revision: spec.revision, userId: "u1" },
   };
-  const { findings, ...rest } = outcome("Complete", { studies: studiesOf(spec, base.runs, base.results), specRevision: spec.revision });
+  const { findings, ...rest } = outcome("Complete", { studies: studiesOf(spec, base.results, base.effects), specRevision: spec.revision });
   const analysis: Analysis = {
     id: ANALYSIS,
     recorded: RECORDED,
@@ -44,7 +43,7 @@ export const sourcedFixture = (): Fixture => {
             ...finding,
             pooledEstimate: {
               ...finding.pooledEstimate,
-              rows: finding.pooledEstimate.rows.map((row) => ({ ...row, from: [{ rowId: row.rowId, field: RESULT_FIELDS.estimate }] })),
+              rows: finding.pooledEstimate.rows.map((row) => ({ ...row, from: [{ rowId: row.rowId, field: EFFECT }] })),
             },
           }
         : finding,

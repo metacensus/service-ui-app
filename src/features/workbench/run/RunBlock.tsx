@@ -7,7 +7,7 @@ import { AFTER_EARLIER_RESULT } from "../result/model";
 import { isRunning } from "./query";
 
 /** The run's one line: what ran, and how it ended. */
-export const runLine = (analysis: Analysis): string => {
+const runLine = (analysis: Analysis): string => {
   const what = `rev ${analysis.specRevision} · ${sandboxLabel(analysis.sandbox) ?? "sandbox"}`;
   switch (analysis.status) {
     case Analysis_Status.Complete:

@@ -250,11 +250,11 @@ test("a second Ask to join waits while the first is in flight", async ({ context
   await asks.first().click();
   await expect(page.getByText("Waiting for your passkey: confirm on this device.")).toBeVisible();
   await asks.nth(1).click();
-  await page.waitForTimeout(300);
-  expect(await device.gets()).toBe(1);
 
   await device.dismiss();
-  await expect(page.getByText("Not signed. Nothing was saved.")).toBeVisible();
+  // A second ceremony would have asked the device by now, and would answer here too.
+  await expect(page.getByText("Not signed. Nothing was saved.")).toHaveCount(1);
+  expect(await device.gets()).toBe(1);
   await asks.nth(1).click();
   await expect.poll(() => device.gets()).toBe(2);
 });

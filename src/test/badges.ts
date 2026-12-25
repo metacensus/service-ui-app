@@ -1,5 +1,5 @@
 /** Each badged button of a server render: its words and the user-signature badges in the strip beside it, where the panel's rows carry none. */
-export function badgedButtons(html: string): { label: string; badges: number }[] {
+function badgedButtons(html: string): { label: string; badges: number }[] {
   return html
     .split('<span class="mc-button-badged')
     .slice(1)
