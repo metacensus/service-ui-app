@@ -1,4 +1,5 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type Run, type RunFrame_Entity } from "@metacensus/library-api";
+import { resultFrame } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 
 export const cellOf = (row: ResultRow, field: string): ResultCell | undefined => row.cells.find((c) => c.field === field);
@@ -24,7 +25,7 @@ export type BandTable = {
 
 /** The tables of the result's rows, drawn from the frame its `schemaVersion` names alone. */
 export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: number } {
-  const entities = run.frames.find((f) => f.version === result.schemaVersion)?.entities ?? [];
+  const entities = resultFrame(run, result)?.entities ?? [];
   const byName = new Map(entities.map((e) => [e.name, e]));
   const known = result.rows.filter((r) => byName.has(r.entity));
   const rowsOf = (entity: string) => known.filter((r) => r.entity === entity);

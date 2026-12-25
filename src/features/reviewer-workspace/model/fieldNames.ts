@@ -1,4 +1,5 @@
 import type { Run } from "@metacensus/library-api";
+import { resultFrame } from "@metacensus/library-ui";
 
 export const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
 
@@ -22,6 +23,6 @@ export function fieldNames(entities: { name: string; fields: { name: string }[] 
 
 /** A cell's field by its summary name, in the run's frame for `schemaVersion`; a field the frame does not hold keeps its own name. */
 export function fieldNamer(run: Run, schemaVersion: string) {
-  const names = fieldNames(run.frames.find((frame) => frame.version === schemaVersion)?.entities ?? []);
+  const names = fieldNames(resultFrame(run, { schemaVersion })?.entities ?? []);
   return (entity: string, field: string) => names.get(cellKey(entity, field)) ?? field;
 }

@@ -10,7 +10,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { runEntities } from "@/features/extraction";
+import { runEntities } from "@metacensus/library-ui";
 import { agreement, effects, numberOf, numericFields, settled } from "./findings";
 
 const set = (paperId: string, reviewItems: ReviewItem[] = []) => ({ paperId, reviewItems }) as ReviewSet;
