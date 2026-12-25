@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
-import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
-import { vocabulariesQuery } from "../terms";
+import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery, useRunTerms, vocabulariesQuery } from "@/features/extraction";
 import { dataOf, readRunResults } from "./model";
 
 /** A stored result never changes, and the key names the run and its schema version; the results are read through the shared queries. */
@@ -36,9 +35,10 @@ export function useRunData(topicId: string, selection: AnalysisSelection | undef
     ...runResultsQuery(queryClient, topicId, run?.id ?? "", schemaVersion),
     enabled: run !== undefined && schemaVersion !== "",
   });
+  const { terms } = useRunTerms(topicId, run);
   const data = useMemo(
-    () => (run && reads.data ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results) : undefined),
-    [run, schemaVersion, reads.data],
+    () => (run && reads.data ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results, terms) : undefined),
+    [run, schemaVersion, reads.data, terms],
   );
   /** The selection names a run the topic does not hold, or no schema version. */
   const unreadable = runs.isSuccess && (run === undefined || schemaVersion === "");

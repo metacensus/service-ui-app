@@ -1,5 +1,5 @@
 import { derived } from "@metacensus/library-api/analysis";
-import { counted, runFieldName, runTerms, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -14,7 +14,7 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { termsOf } from "../terms";
+import { UNREAD, termsOf } from "@/features/extraction";
 import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -88,10 +88,9 @@ const READS_AT_ONCE = 6;
  *  values are entry ids. */
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
 
-export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
+export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[], terms: RunTerms = termsOf(run, vocabularies)): RunData => {
   const frame = run.frames.find((f) => f.version === schemaVersion);
   const entities = frame?.entities ?? [];
-  const terms = termsOf(run, vocabularies);
   return {
     parents: Object.fromEntries(entities.map((entity) => [entity.name, entity.parent])),
     fields: entities.flatMap((entity) =>
@@ -161,8 +160,6 @@ export async function readRunResults(
 }
 
 export const fieldOf = (data: RunData, name: string): Field | undefined => data.fields.find((field) => field.name === name);
-
-const UNREAD = runTerms({});
 
 /** An entry's words: its label, a retired id as the entry that replaces it. */
 export const labelOf = (data: RunData | undefined, field: Field | undefined, id: string): string =>

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ResultView } from "../result/Result";
 import { PASSAGE, sourcedFixture } from "./fixtures";
-import { termsOf } from "../terms";
+import { termsOf } from "@/features/extraction";
 import { sourceOf, type SourceContext } from "./model";
 import { SourceCard } from "./SourceCard";
 

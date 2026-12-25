@@ -1,6 +1,6 @@
 import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec_Change } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { termsOf } from "../terms";
+import { termsOf } from "@/features/extraction";
 import { SPEC as COUNTS, armKey, derivedCountsFixture } from "../your-data/derivedFixtures";
 import { AGENT, EFFECT, MEMBER, SPEC, studiesFixture } from "./fixtures";
 import {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { EFFECT } from "../studies/fixtures";
 import { PASSAGE, sourcedFixture } from "./fixtures";
-import { termsOf } from "../terms";
+import { termsOf } from "@/features/extraction";
 import { quoteOf, soughtOf, sourceOf, sourceReads, whereOf, type SourceContext } from "./model";
 
 const fixture = sourcedFixture();

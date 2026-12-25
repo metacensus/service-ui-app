@@ -7,7 +7,7 @@ import { EFFECT, SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtur
 import { SPEC as COUNTS, derivedCountsFixture, armKey } from "../your-data/derivedFixtures";
 import type { Fit } from "../your-data/model";
 import { NO_STUDY, studyRows } from "./model";
-import { termsOf } from "../terms";
+import { termsOf } from "@/features/extraction";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
 vi.mock("@/features/papers", async (importOriginal) =>
