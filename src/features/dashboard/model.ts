@@ -13,40 +13,43 @@ export type TopicRow = TopicRef & {
   joined: string | undefined;
 };
 
-/** What waits on the member in one topic, and what of it could not be drawn. */
 export type TopicOpen = {
   topic: TopicRef;
   lines: OpenLine[];
-  /** The lines whose reads failed, each with the reads it lacks. */
-  lost: { key: LineKey; reads: (keyof OpenRecords)[] }[];
+  /** The lines whose reads failed. */
+  lost: LineKey[];
   /** Whether a line is still waiting on a read that has not failed. */
   arriving: boolean;
   /** Asks again for this topic's failed reads. */
   retry: () => void;
 };
 
-/** The reads home makes of a topic. Review is left out: its reads are a review set of megabytes per run, and each topic's dashboard counts it. */
+/** Review is not read here: its reads are a review set of megabytes per run, and each topic's dashboard counts it. */
 export type HomeRead = Exclude<keyof OpenRecords, "review">;
-export type HomeRecords = Partial<Omit<OpenRecords, "review">>;
+export type HomeReads = {
+  [K in HomeRead]: { data: OpenRecords[K] | undefined; isError: boolean; refetch: () => unknown };
+};
 
-const HOME_LINES = (Object.keys(LINE_NEEDS) as LineKey[]).filter((key) => key !== "review");
+export const HOME_LINES = (Object.keys(LINE_NEEDS) as LineKey[]).filter((key) => key !== "review");
 
-/** The member's open lines in a topic from the reads that have arrived; `failed` names the reads that did not. `review` is passed as `undefined`, so `openLines` leaves its line out. */
-export function openOf(
-  topic: TopicRef,
-  records: HomeRecords,
-  failed: ReadonlySet<HomeRead>,
-): Omit<TopicOpen, "retry"> {
+/** The member's open lines in a topic from its reads. `review` is `undefined`, so `openLines` leaves its line out. */
+export function openOf(topic: TopicRef, reads: HomeReads): TopicOpen {
+  const entries = Object.entries(reads) as [HomeRead, HomeReads[HomeRead]][];
+  const records = Object.fromEntries(entries.map(([name, read]) => [name, read.data]));
   const lacking = HOME_LINES.map((key) => ({
     key,
-    reads: LINE_NEEDS[key].filter((read) => records[read as HomeRead] === undefined) as HomeRead[],
-  })).filter(({ reads }) => reads.length > 0);
-  const lost = lacking.filter(({ reads }) => reads.some((read) => failed.has(read)));
+    needs: LINE_NEEDS[key].filter((name) => records[name] === undefined),
+  })).filter(({ needs }) => needs.length > 0);
+  const lost = lacking.filter(({ needs }) => needs.some((name) => reads[name as HomeRead].isError));
+  const failed = entries.filter(([, read]) => read.isError).map(([, read]) => read);
   return {
     topic,
     lines: openLines(topic.id, { ...records, review: undefined }),
-    lost,
+    lost: lost.map(({ key }) => key),
     arriving: lacking.length > lost.length,
+    retry: () => {
+      for (const read of failed) void read.refetch();
+    },
   };
 }
 

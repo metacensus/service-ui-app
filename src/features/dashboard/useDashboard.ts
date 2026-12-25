@@ -5,7 +5,7 @@ import { papersQuery, screeningQuery } from "@/features/papers";
 import { flatTopic, memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
 import { get } from "@/lib/indexdb";
-import { openOf, recentTopics, type HomeRead, type TopicOpen, type TopicRow } from "./model";
+import { openOf, recentTopics, type TopicRow } from "./model";
 import type { DashboardState } from "./DashboardView";
 
 const recentQuery = queryOptions({
@@ -21,7 +21,7 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
   const recent = useQuery(recentQuery);
   const topicList = topics.data ?? [];
 
-  // The topic dashboard's own keys, so opening a topic from here finds them cached.
+  // Under the topic dashboard's own keys, so opening a topic from here finds them cached.
   const propLists = useQueries({ queries: topicList.map((topic) => propsQuery(topic.id)) });
   const voteLists = useQueries({ queries: topicList.map((topic) => topicVotesQuery(topic.id, memberId)) });
   const paperLists = useQueries({ queries: topicList.map((topic) => papersQuery(topic.id)) });
@@ -34,33 +34,15 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
     joined: memberships[i]?.data?.joined,
   }));
 
-  const open: TopicOpen[] = topicList
-    .map((topic, i) => {
-      const reads = {
-        props: propLists[i],
-        myVotes: voteLists[i],
-        papers: paperLists[i],
-        screening: screeningLists[i],
-      };
-      const failed = new Set(
-        (Object.keys(reads) as HomeRead[]).filter((read) => reads[read]?.isError),
-      );
-      return {
-        ...openOf(
-          topic,
-          {
-            props: reads.props?.data,
-            myVotes: reads.myVotes?.data,
-            papers: reads.papers?.data,
-            screening: reads.screening?.data,
-          },
-          failed,
-        ),
-        retry: () => {
-          for (const read of failed) void reads[read]?.refetch();
-        },
-      };
-    })
+  const open = topicList
+    .map((topic, i) =>
+      openOf(topic, {
+        props: propLists[i]!,
+        myVotes: voteLists[i]!,
+        papers: paperLists[i]!,
+        screening: screeningLists[i]!,
+      }),
+    )
     .sort((a, b) => a.topic.name.localeCompare(b.topic.name));
 
   const failed = [self, topics, allTopics, ...memberships].filter((query) => query.isError);

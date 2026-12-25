@@ -1,5 +1,6 @@
 import { apiPrefix as api, Prop_Type, type PropSigned, type TopicSigned } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
+import { pagesOf } from "../src/features/topic-dashboard/model/pages";
 import { axe, expect, json, recorded, settled, test } from "./app";
 
 test.use({ signedIn: true });
@@ -48,7 +49,7 @@ const served: Record<string, Served> = {
 };
 const names: Record<string, string> = { t1: "Alpha", t2: "Beta", t3: "Gamma" };
 
-/** Serves the member's topics, each with what `served` holds, and the paper read of `failing` answering 500 while `broken.on`. */
+/** Serves the member's topics, each with what `served` holds; topic t1's paper read answers 500 while `broken.on`. */
 async function serve(page: Page, topicIds: string[], broken = { on: false }) {
   const member = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => route.fulfill({ status: 200, ...json({ id: "u1", joined: "2026-03-04T10:00:00Z" }) });
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: topicIds.map((id) => topic(id, names[id]!)) }) }));
@@ -79,7 +80,6 @@ test("home draws a section per topic with something open, each line leading to w
   await page.goto("/dashboard");
   const card = open(page);
   await expect(card.getByRole("heading", { level: 3 })).toHaveText(["Topic: Alpha", "Topic: Beta"]);
-  await expect(card.getByRole("heading", { level: 3 }).getByRole("link")).toHaveCount(2);
   expect(await hrefs(card.getByRole("heading", { level: 3 }).getByRole("link"))).toEqual([
     "/topics/t1/topic-dashboard",
     "/topics/t2/topic-dashboard",
@@ -88,11 +88,8 @@ test("home draws a section per topic with something open, each line leading to w
 
   const alpha = card.locator("section").filter({ has: page.getByRole("heading", { name: "Alpha" }) });
   await expect(alpha.locator("summary")).toHaveText([/1 paper has no screening proposed/, /1 screening proposal without your vote/, /1 statement without your vote/]);
-  expect(await hrefs(alpha.getByRole("link", { name: /^Open / }))).toEqual([
-    "/topics/t1/topic-papers",
-    "/topics/t1/topic-papers",
-    "/topics/t1/topic-consensus-statements",
-  ]);
+  const pages = pagesOf("t1");
+  expect(await hrefs(alpha.getByRole("link", { name: /^Open / }))).toEqual([pages.papers, pages.papers, pages.statements]);
   const beta = card.locator("section").filter({ has: page.getByRole("heading", { name: "Beta" }) });
   await expect(beta.locator("summary")).toHaveText([/1 screening proposal without your vote/]);
 
@@ -112,19 +109,33 @@ test("every count opens the entries it counts, each linking to its paper or stat
     await details.locator("summary").click();
     await expect(details.locator("ul > li")).toHaveCount(counted);
   }
-  expect(await hrefs(lines.nth(0).locator("ul a"))).toEqual(["/topics/t1/topic-papers/p1"]);
-  expect(await hrefs(lines.nth(1).locator("ul a"))).toEqual(["/topics/t1/topic-papers/p3"]);
-  expect(await hrefs(lines.nth(2).locator("ul a"))).toEqual(["/topics/t1/topic-consensus-statements"]);
+  expect(await hrefs(lines.nth(0).locator("ul a"))).toEqual([pagesOf("t1").paper("p1")]);
+  expect(await hrefs(lines.nth(1).locator("ul a"))).toEqual([pagesOf("t1").paper("p3")]);
+  expect(await hrefs(lines.nth(2).locator("ul a"))).toEqual([pagesOf("t1").statements]);
 });
 
 test("the table has no vote count, and topic names are underlined links in all three cards", async ({ page }) => {
   await serve(page, ["t2", "t1"]);
   await page.goto("/dashboard");
   await expect(open(page)).toBeVisible();
+  // The app creates its store on first load; the topic the member last viewed is written there.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const request = indexedDB.open("metacensus-store");
+        request.onerror = () => fail(request.error);
+        request.onsuccess = () => {
+          const put = request.result.transaction("metacensus", "readwrite").objectStore("metacensus").put(["t1"], "recentlyViewedTopics");
+          put.onsuccess = () => done();
+          put.onerror = () => fail(put.error);
+        };
+      }),
+  );
+  await page.reload();
   await expect(page.getByRole("columnheader", { name: "Awaiting your vote" })).toHaveCount(0);
   await expect(page.getByRole("columnheader", { name: "Joined" })).toBeVisible();
-  const table = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Your topics", level: 2 }) });
-  for (const scope of [open(page).getByRole("heading", { level: 3 }), table.getByRole("row")]) {
+  const card = (name: string) => page.getByRole("article").filter({ has: page.getByRole("heading", { name, level: 2 }) });
+  for (const scope of [open(page).getByRole("heading", { level: 3 }), card("Your topics").getByRole("row"), card("Recently viewed")]) {
     const link = scope.getByRole("link").first();
     await expect(link).toBeVisible();
     expect(await link.evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe("underline");
@@ -139,7 +150,7 @@ test.describe("a failed read", () => {
     await serve(page, ["t2", "t1"], broken);
     await page.goto("/dashboard");
     const alpha = open(page).locator("section").filter({ has: page.getByRole("heading", { name: "Alpha" }) });
-    await expect(alpha.getByText("Could not load the papers with no screening proposed, the screening proposals without your vote.")).toBeVisible();
+    await expect(alpha.getByText("Could not load the papers with no screening proposed and the screening proposals without your vote.")).toBeVisible();
     await expect(alpha.locator("summary")).toHaveText([/1 statement without your vote/]);
     const beta = open(page).locator("section").filter({ has: page.getByRole("heading", { name: "Beta" }) });
     await expect(beta.locator("summary")).toHaveText([/1 screening proposal without your vote/]);
