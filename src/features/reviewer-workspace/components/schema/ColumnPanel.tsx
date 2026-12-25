@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, CheckboxGroup, RadioGroup, SearchInput } from "@metacensus/library-ui";
 
-import { choicesOf, type Choice, type Direction, type Filter, type ReadTable, type Tools } from "../../model/schemaTable";
+import { choicesOf, nameOf, type Choice, type Direction, type Filter, type ReadTable, type Tools } from "../../model/schemaTable";
 import { KINDS } from "./kinds";
 
 /** The most values a panel draws before "Show all". */
@@ -42,11 +42,13 @@ export function ColumnPanel({
 }) {
   const [query, setQuery] = useState("");
   const [all, setAll] = useState(false);
-  const { marks, values } = choicesOf(table, column, filters);
+  const { marks, values } = useMemo(() => choicesOf(table, column, filters), [table, column, filters]);
   const filter = filters.get(column) ?? { marks: [], values: [] };
   const set = (next: Filter) => onFilter(next.marks.length === 0 && next.values.length === 0 ? undefined : next);
-  const found = values.filter(({ value }) => value.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
-  const drawn = all ? found : found.slice(0, SHOWN);
+  // Chosen values come first and always show, so each can be unchecked; the rest are those the search finds.
+  const chosen = values.filter(({ value }) => filter.values.includes(value));
+  const found = values.filter(({ value }) => !filter.values.includes(value) && nameOf(table, column, value).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  const drawn = [...chosen, ...(all ? found : found.slice(0, SHOWN))];
 
   return (
     <div className="flex flex-col gap-3 text-sm">
@@ -65,17 +67,16 @@ export function ColumnPanel({
           <CheckboxGroup
             className="max-h-64 overflow-auto"
             label="Values"
-            options={drawn.map(({ value, count }) => ({ value, label: value, description: counted(count) }))}
-            // Chosen values the search hides stay chosen.
-            value={filter.values.filter((value) => drawn.some((option) => option.value === value))}
-            onChange={(chosen) => set({ ...filter, values: [...filter.values.filter((value) => !drawn.some((option) => option.value === value)), ...chosen] })}
+            options={drawn.map(({ value, count }) => ({ value, label: nameOf(table, column, value), description: counted(count) }))}
+            value={filter.values}
+            onChange={(next) => set({ ...filter, values: next })}
           />
         ) : (
           <p className="text-xs text-muted-foreground">{values.length === 0 ? "No values to filter by." : "No value matches."}</p>
         )}
-        {drawn.length < found.length && (
+        {drawn.length < chosen.length + found.length && (
           <Button size="compact" variant="text" onClick={() => setAll(true)}>
-            Show all {found.length} values
+            Show all {chosen.length + found.length} values
           </Button>
         )}
       </div>
