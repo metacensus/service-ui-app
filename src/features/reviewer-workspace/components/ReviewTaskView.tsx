@@ -8,6 +8,7 @@ import {
   SourceRef,
   StatusChip,
   Timeline,
+  type RunTerms,
 } from "@metacensus/library-ui";
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
@@ -38,7 +39,6 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { reviewState, stateTone } from "../model/rowStatus";
-import { kindHeading } from "../model/unitMeta";
 import type { NewReviewComment, ReviewComment } from "../types";
 import ActionControls from "./ActionControls";
 import PublicationFileNotice from "./PublicationFileNotice";
@@ -74,6 +74,7 @@ type ReviewTaskViewProps = {
   comments: ReviewComment[];
   reviewerName: string | null;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
+  terms: RunTerms;
 };
 
 // Mount with `key` = task id, so a new task starts on its first question.
@@ -96,6 +97,7 @@ const ReviewTaskView = ({
   comments,
   reviewerName,
   addComment,
+  terms,
 }: ReviewTaskViewProps) => {
   const navigate = useNavigate();
   const runParam = useRunParam();
@@ -292,7 +294,7 @@ const ReviewTaskView = ({
           description={
             <>
               <span data-testid="task-header-kind" className="block font-bold">
-                {kindHeading(detail.kind)}
+                {terms.reviewKind(detail.kind)}
               </span>
               {detail.source_line && (
                 <span

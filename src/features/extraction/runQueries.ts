@@ -1,6 +1,8 @@
 import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
+import { runTerms, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
+import { useMemo } from "react";
 import { apiClient, is4xx } from "@/lib/apiClient";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
@@ -79,6 +81,12 @@ export const useSortParam = (): TitleSort | undefined => {
   const sort = new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(SORT_PARAM);
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
+
+/** The run's terms in a member's words, built once per run on a page. */
+export function useRunTerms(run: Run | null | undefined): RunTerms {
+  const engineVersion = run?.engine?.version;
+  return useMemo(() => runTerms({ engineVersion }), [engineVersion]);
+}
 
 /** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {

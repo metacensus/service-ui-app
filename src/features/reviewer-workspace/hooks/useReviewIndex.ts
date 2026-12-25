@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import { resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
 import { openReads } from "../data/api-schema";
 import { reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
@@ -21,7 +22,7 @@ const combineResults = (reads: UseQueryResult<Result>[]) => ({
  * The run's review index, built once its sets and every paper's result are
  * read, the results through the cache the Schema page fills and as many at once.
  */
-export function useReviewIndex(topicId: string, runId: string | null) {
+export function useReviewIndex(topicId: string, runId: string | null, terms: RunTerms) {
   const queryClient = useQueryClient();
   const enabled = runId !== null;
   const id = runId ?? "";
@@ -41,9 +42,9 @@ export function useReviewIndex(topicId: string, runId: string | null) {
   const index = useMemo(
     () =>
       runId && sets.data && summaries.data && !results.isPending
-        ? reviewIndexFromSets(runId, sets.data, new Map(results.data))
+        ? reviewIndexFromSets(runId, sets.data, new Map(results.data), terms)
         : null,
-    [runId, sets.data, summaries.data, results.isPending, results.data]
+    [runId, sets.data, summaries.data, results.isPending, results.data, terms]
   );
   const tasks = useMemo(() => (index ? reviewTasksFromIndex(index) : null), [index]);
   const query: Status = {
@@ -54,7 +55,7 @@ export function useReviewIndex(topicId: string, runId: string | null) {
 }
 
 /** One paper's task document, from the same cached sets and result. */
-export function useReviewTasksDocument(topicId: string, runId: string | null, paperId: string | null) {
+export function useReviewTasksDocument(topicId: string, runId: string | null, paperId: string | null, terms: RunTerms) {
   const enabled = runId !== null && paperId !== null;
   const id = runId ?? "";
   const sets = useQuery({ ...reviewSetsQuery(topicId, id), enabled });
@@ -64,8 +65,8 @@ export function useReviewTasksDocument(topicId: string, runId: string | null, pa
   // The run says which fields the paper prints; a run that fails to read leaves that unsaid.
   const run = useQuery({ ...runsQuery(topicId), enabled, select: (runs) => runs.find((r) => r.id === runId) }).data;
   const data = useMemo(
-    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data, run) : undefined),
-    [paperId, sets.data, result.data, run]
+    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data, terms, run) : undefined),
+    [paperId, sets.data, result.data, terms, run]
   );
   return {
     data,

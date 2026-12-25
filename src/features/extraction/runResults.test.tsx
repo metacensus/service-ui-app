@@ -1,5 +1,5 @@
 import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
-import { Excerpt } from "@metacensus/library-ui";
+import { Excerpt, runTerms } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -49,7 +49,7 @@ const sets = [reviewSetJson, runWideJson] as ReviewSet[];
 const ready = (id = paperId) => runResultsData(run, id === paperId ? result : null, sets, id);
 
 const evidenceOf = (data: RunResultsData, title = "A trial") =>
-  runEvidence({ paperId, title, name: "2021 Trial", result: data.result, items: [...data.paperItems, ...data.runWideItems] });
+  runEvidence({ paperId, title, name: "2021 Trial", result: data.result, review: { items: [...data.paperItems, ...data.runWideItems], terms: runTerms({}) } });
 
 describe("runResultsData", () => {
   it("holds the paper's result, and the chosen items of the paper's set and of the run-wide set", () => {
@@ -179,6 +179,30 @@ describe("RunResultsView", () => {
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
     expect(markup).toContain("foil");
+  });
+
+  it("names each review item's kind and tier in a member's words, and says what it covers, never its key", () => {
+    const covered = { ...result, rows: [{ entity: "colour_batch", key: "b1", parentKey: "", cells: [] }] };
+    const item = (key: string, kind: string, tier = "") => ({
+      ...(reviewSetJson as ReviewSet).reviewItems[0],
+      key,
+      kind,
+      tier,
+      summary: "",
+      covers: [{ rowKey: "b1", field: "colour_batch.shade" }],
+    });
+    const data = {
+      run,
+      result: covered,
+      paperItems: [item('["colour","crimson"]', "low_confidence"), item("pair", "conflict", "hue_split")],
+      runWideItems: [],
+    };
+    const markup = renderToStaticMarkup(<RunResultsView data={data} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />);
+    const review = markup.slice(markup.indexOf("Review set")).replace(/<[^>]*>/g, " ");
+    expect(review).toContain("Low-confidence reading");
+    expect(review).toContain("Hue split");
+    expect(review).toMatch(/\bshade\b/);
+    for (const raw of ["crimson", "low_confidence", "conflict", "hue_split", "colour_batch"]) expect(review).not.toContain(raw);
   });
 
   it("says the paper has no rows when the run has no result for it", () => {

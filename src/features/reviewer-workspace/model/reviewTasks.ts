@@ -1,8 +1,9 @@
 import type { Judgment } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import type { UnitMember } from "../types";
 import { type ReviewIndex, type ReviewTaskKind } from "../data/reviewIndex";
 import { reviewState, type RowReviewState } from "./rowStatus";
-import { compareKinds, kindHeading, kindsOf } from "./unitMeta";
+import { compareKinds, kindsOf } from "./unitMeta";
 import { computeUnitProgress, type DecisionUnit, type UnitProgress } from "./unitProgress";
 
 export type ReviewTask = {
@@ -154,13 +155,14 @@ export type ReviewKindSection = {
 /** A section per kind of `kinds`, the run's, so a filter empties a section rather than removing it. */
 export function reviewKindSections(
   rows: readonly ReviewTaskRow[],
+  terms: RunTerms,
   kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
 ): ReviewKindSection[] {
   return kinds.map((kind) => {
     const ofKind = rows.filter((row) => row.task.kind === kind);
     return {
       kind,
-      heading: kindHeading(kind),
+      heading: terms.reviewKind(kind),
       decided: ofKind.filter((row) => row.progress.cleared).length,
       total: ofKind.length,
       rows: ofKind,
@@ -263,6 +265,7 @@ export function buildReviewLanding(input: {
   filters: ReviewTaskFilters;
   /** Unselected candidates are left out unless shown. */
   showCandidates?: boolean;
+  terms: RunTerms;
 }): ReviewLanding {
   const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
   const rows = reviewTaskRows(listed, input.scope, input.judgments);
@@ -280,7 +283,7 @@ export function buildReviewLanding(input: {
       input.scope,
       kinds
     ).remaining,
-    sections: reviewKindSections(filterReviewTaskRows(rows, input.filters), kinds),
+    sections: reviewKindSections(filterReviewTaskRows(rows, input.filters), input.terms, kinds),
     panel: computeReviewPanelStats(rows, input.scope, kinds),
     next: nextUndecidedTask(rows),
   };

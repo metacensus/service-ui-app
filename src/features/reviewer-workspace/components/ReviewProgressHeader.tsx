@@ -1,10 +1,10 @@
 "use client";
 
-import { Card, StatusChip } from "@metacensus/library-ui";
+import { Card, StatusChip, type RunTerms } from "@metacensus/library-ui";
 import { fmt } from "../model/display";
 import { Of } from "./Of";
 import type { ReviewPanelStats } from "../model/reviewTasks";
-import { kindAccent, kindHeading } from "../model/unitMeta";
+import { kindAccent } from "../model/unitMeta";
 
 type ReviewProgressHeaderProps = {
   panel: ReviewPanelStats;
@@ -12,12 +12,14 @@ type ReviewProgressHeaderProps = {
   whole: number;
   /** The tasks to check: mandatory and selected ones not yet decided. */
   toCheck: number;
+  terms: RunTerms;
 };
 
 const ReviewProgressHeader = ({
   panel,
   whole,
   toCheck,
+  terms,
 }: ReviewProgressHeaderProps) => {
   return (
     <Card
@@ -61,7 +63,7 @@ const ReviewProgressHeader = ({
               <div key={kind}>
                 <div className="flex items-baseline justify-between text-xs">
                   <span className={`font-bold ${accent.text}`}>
-                    {kindHeading(kind)}
+                    {terms.reviewKind(kind)}
                   </span>
                   <span className="text-muted-foreground">
                     <Of count={progress.made} total={progress.total} />

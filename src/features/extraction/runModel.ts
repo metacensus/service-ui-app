@@ -1,4 +1,4 @@
-import { latestSealed, type Evidence, type Place } from "@metacensus/library-ui";
+import { latestSealed, runFieldName, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
@@ -6,6 +6,7 @@ import {
   Value_Kind,
   type Result,
   type ResultCell,
+  type ResultRow,
   type ResultSummary,
   type ReviewItem,
   type ReviewSet,
@@ -112,18 +113,29 @@ export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
 export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
 
+/** What a review item is about: the paper's own words for it, else the fields it covers. */
+export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
+  if (item.summary) return item.summary;
+  const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
+  return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
+}
+
+/** A review item's line: its kind, then what it is about. */
+export const reviewItemLine = (item: ReviewItem, rows: readonly ResultRow[], terms: RunTerms) =>
+  [terms.reviewKind(item.kind), reviewItemText(item, rows)].filter(Boolean).join(": ");
+
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {
   paperId: string;
   title: string;
   name: string;
   result: Result | null | undefined;
-  items?: readonly ReviewItem[];
+  review?: { items: readonly ReviewItem[]; terms: RunTerms };
   pdf?: PdfSource;
 };
 
 /** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. The source is keyed by the PDF's digest, or the paper's id without one. */
-export function runEvidence({ paperId, title, name, result, items = [], pdf }: EvidenceOf): Evidence {
+export function runEvidence({ paperId, title, name, result, review, pdf }: EvidenceOf): Evidence {
   const sha256 = pdf?.sha256 || paperId;
   const places: Place[] = (result?.evidence ?? []).map((e) => ({
     id: e.key,
@@ -153,6 +165,7 @@ export function runEvidence({ paperId, title, name, result, items = [], pdf }: E
   for (const row of result?.rows ?? [])
     for (const cell of row.cells)
       add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cellEvidenceKeys(cell));
-  for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
+  for (const item of review?.items ?? [])
+    add(itemSubject(item.key), reviewItemText(item, result?.rows ?? []), review?.terms.reviewKind(item.kind), item.evidenceKeys);
   return evidence;
 }

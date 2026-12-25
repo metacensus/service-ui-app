@@ -35,7 +35,7 @@ import {
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
 import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
-import { useRunParam, useSelectedRun } from "@/features/extraction";
+import { useRunParam, useRunTerms, useSelectedRun } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
@@ -67,7 +67,8 @@ const TopicReview = ({ params }: Props) => {
   const runParam = useRunParam();
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
-  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
+  const terms = useRunTerms(run.data);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
   const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, userId, storageMode } =
@@ -93,9 +94,10 @@ const TopicReview = ({ params }: Props) => {
             judgments,
             filters: shownFilters,
             showCandidates,
+            terms,
           })
         : null,
-    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, showCandidates]
+    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, showCandidates, terms]
   );
 
   const loading =
@@ -214,6 +216,7 @@ const TopicReview = ({ params }: Props) => {
             panel={landing.panel}
             whole={landing.whole}
             toCheck={landing.toCheck}
+            terms={terms}
           />
 
           {filterBar}

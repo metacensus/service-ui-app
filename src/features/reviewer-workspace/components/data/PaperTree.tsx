@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { LoadingState, SplitView } from "@metacensus/library-ui";
 import useNarrow from "@/hooks/useNarrow";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
-import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
+import { judgmentsQuery, resultQuery, resultsQuery, runsQuery, useRunTerms, useSelectedRun } from "@/features/extraction";
 import { useTopicPapers } from "@/features/papers";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
@@ -60,7 +60,8 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   // A cell is in the state of the latest judgment on the items covering it; open until both are read.
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
-  const reviewPaper = useReviewIndex(topicId, runId).index?.papers.find((p) => p.paper_id === paperId);
+  const terms = useRunTerms(useSelectedRun(topicId).data);
+  const reviewPaper = useReviewIndex(topicId, runId, terms).index?.papers.find((p) => p.paper_id === paperId);
   const reviewStateOf = useMemo(
     () => cellReviewStates(reviewPaper, judgments ?? []),
     [reviewPaper, judgments]

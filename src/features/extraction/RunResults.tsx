@@ -7,6 +7,7 @@ import {
   LoadingState,
   SourceRef,
   type Evidence,
+  type RunTerms,
 } from "@metacensus/library-ui";
 import { useWithheld } from "@/features/analysis/hooks/useWithheld";
 import { withheldReason } from "@/features/analysis/model/evidenceQuestion";
@@ -18,12 +19,13 @@ import { papersQuery, useTopicPapers } from "@/features/papers";
 import {
   cellSubject,
   itemSubject,
+  reviewItemText,
   runEvidence,
   runResultsUnavailable,
   cellText,
   type RunResultsData,
 } from "./runModel";
-import { usePaperPdf, useRunResults } from "./runQueries";
+import { usePaperPdf, useRunResults, useRunTerms } from "./runQueries";
 
 type RunResultsProps = {
   topicId: string;
@@ -56,23 +58,25 @@ function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
   );
 }
 
-function ReviewItemCard({ item, evidence }: { item: ReviewItem; evidence: Evidence }) {
+type ReviewOf = { evidence: Evidence; rows: readonly ResultRow[]; terms: RunTerms };
+
+function ReviewItemCard({ item, evidence, rows, terms }: { item: ReviewItem } & ReviewOf) {
   return (
     <Card
       level={3}
-      title={item.kind}
+      title={terms.reviewKind(item.kind)}
       status={item.mandatory ? <Chip family="red">Mandatory</Chip> : undefined}
-      tags={item.tier ? <Chip family="grey">{item.tier}</Chip> : undefined}
+      tags={item.tier ? <Chip family="grey">{terms.tier(item.tier)}</Chip> : undefined}
       meta={item.seconds > 0 ? `About ${item.seconds} s` : undefined}
     >
       <SourceRef evidence={evidence} subject={itemSubject(item.key)}>
-        {item.summary}
+        {reviewItemText(item, rows)}
       </SourceRef>
     </Card>
   );
 }
 
-function ReviewList({ id, title, items, evidence, children }: { id: string; title: string; items: ReviewItem[]; evidence: Evidence; children: string }) {
+function ReviewList({ id, title, items, children, ...of }: { id: string; title: string; items: ReviewItem[]; children: string } & ReviewOf) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-lg font-semibold">
@@ -81,7 +85,7 @@ function ReviewList({ id, title, items, evidence, children }: { id: string; titl
       {items.length === 0 ? (
         <EmptyState title="Nothing to review">{children}</EmptyState>
       ) : (
-        items.map((item) => <ReviewItemCard key={item.key} item={item} evidence={evidence} />)
+        items.map((item) => <ReviewItemCard key={item.key} item={item} {...of} />)
       )}
     </section>
   );
@@ -95,6 +99,7 @@ export function RunResultsView({
   pdf,
   withheld,
 }: { data: RunResultsData; pdf?: PdfSource; withheld?: readonly Question[] } & RunResultsViewProps) {
+  const terms = useRunTerms(data.run);
   if (withheld)
     return (
       <section aria-labelledby="run-rows" className="flex flex-col gap-3">
@@ -105,7 +110,7 @@ export function RunResultsView({
         <p>{withheldReason(withheld)}</p>
       </section>
     );
-  const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, items: [...data.paperItems, ...data.runWideItems], pdf });
+  const evidence = runEvidence({ paperId, title: paperTitle, name: paperName, result: data.result, review: { items: [...data.paperItems, ...data.runWideItems], terms }, pdf });
   const rows = data.result?.rows ?? [];
   return (
     <div className="flex flex-col gap-6">
@@ -120,10 +125,10 @@ export function RunResultsView({
           rows.map((row) => <Row key={row.key} row={row} evidence={evidence} />)
         )}
       </section>
-      <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence}>
+      <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence} rows={rows} terms={terms}>
         The run's review set holds nothing for this paper.
       </ReviewList>
-      <ReviewList id="run-wide-review-set" title="Run-wide review set" items={data.runWideItems} evidence={evidence}>
+      <ReviewList id="run-wide-review-set" title="Run-wide review set" items={data.runWideItems} evidence={evidence} rows={rows} terms={terms}>
         The run's rules and vocabularies need no review.
       </ReviewList>
     </div>

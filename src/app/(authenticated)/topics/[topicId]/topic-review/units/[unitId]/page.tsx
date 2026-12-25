@@ -14,7 +14,7 @@ import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction"
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useTopicPapers } from "@/features/papers";
-import { useRunParam, useSelectedRun } from "@/features/extraction";
+import { useRunParam, useRunTerms, useSelectedRun } from "@/features/extraction";
 import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -42,7 +42,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const { name } = useTopicPapers(topicId);
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
-  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
+  const terms = useRunTerms(run.data);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
   const [showCandidates] = useReviewSessionFlag("showCandidates");
@@ -61,7 +62,7 @@ const TopicReviewUnit = ({ params }: Props) => {
 
   const task = useMemo(() => tasks?.find((t) => t.id === taskId) ?? null, [tasks, taskId]);
   const inScope = task && scope?.paperIds.includes(task.paperId) ? task : null;
-  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null);
+  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null, terms);
   const detail = useMemo(
     () => docQuery.data?.tasks.find((t) => t.id === taskId) ?? null,
     [docQuery.data, taskId]
@@ -164,6 +165,7 @@ const TopicReviewUnit = ({ params }: Props) => {
       comments={comments}
       reviewerName={reviewerName}
       addComment={addComment}
+      terms={terms}
     />,
     { back: false }
   );

@@ -1,5 +1,6 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
-import { cellText } from "@/features/extraction";
+import type { RunTerms } from "@metacensus/library-ui";
+import { cellText, reviewItemLine } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { isStated, passageFrom, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
@@ -97,13 +98,13 @@ function sourceLine(item: ReviewItem, result: Result): string {
   return [...new Set(item.evidenceKeys.flatMap((key) => at.get(key) || []))].join(" · ");
 }
 
-function taskHead(task: PaperTask, result: Result) {
+function taskHead(task: PaperTask, result: Result, terms: RunTerms) {
   return {
     id: task.id,
     kind: task.item.kind,
     selected: task.item.selected,
     mandatory: task.item.mandatory,
-    title: task.item.summary || task.item.key,
+    title: reviewItemLine(task.item, result.rows, terms),
     source_line: sourceLine(task.item, result),
   };
 }
@@ -112,7 +113,8 @@ function taskHead(task: PaperTask, result: Result) {
 export function reviewIndexFromSets(
   runId: string,
   sets: readonly ReviewSet[],
-  results: ReadonlyMap<string, Result>
+  results: ReadonlyMap<string, Result>,
+  terms: RunTerms
 ): ReviewIndex {
   const paperIds = [...new Set(sets.map((s) => s.paperId).filter((id) => id !== ""))];
   return {
@@ -128,7 +130,7 @@ export function reviewIndexFromSets(
           fields,
           task_list: tasks.map(
             (task): ReviewIndexTask => ({
-              ...taskHead(task, result),
+              ...taskHead(task, result, terms),
               item_key: task.item.key,
               question_count: new Set(task.members.map(([, field]) => field)).size,
               members: task.members.map(([row, field]) => [row, fields.indexOf(field)]),
@@ -169,6 +171,7 @@ export function reviewTasksFromSets(
   paperId: string,
   sets: readonly ReviewSet[],
   result: Result,
+  terms: RunTerms,
   run?: Run
 ): ReviewTasksDocument {
   const sourceIndex = new Map(result.evidence.map((e, i) => [e.key, i]));
@@ -219,7 +222,7 @@ export function reviewTasksFromSets(
       ]),
     ];
     return {
-      ...taskHead(task, result),
+      ...taskHead(task, result, terms),
       headers: [],
       questions,
       citations: cited.map((source) => ({

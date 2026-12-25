@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import { reviewTaskId } from "../data/api-units";
 import { Provenance_Act, type Judgment } from "@metacensus/library-api";
@@ -31,6 +32,8 @@ import {
   type ReviewTaskFilters,
 } from "./reviewTasks";
 
+// The fixture's kinds are its own; each section is headed by whatever the terms call its kind.
+const terms = { ...runTerms({}), reviewKind: (kind: string) => `Kind ${kind}` };
 const tasks = reviewTasksFromIndex(fixtureIndex());
 const byId = new Map(tasks.map((t) => [t.id, t]));
 const approve = (...ids: string[]): Judgment[] => ids.map((id) => judgment(byId.get(id)!.itemKey));
@@ -40,7 +43,7 @@ function landing(
   judgments: Judgment[] = [],
   filters: ReviewTaskFilters = REVIEW_TASK_DEFAULT_FILTERS
 ) {
-  return buildReviewLanding({ tasks, scope, judgments, filters });
+  return buildReviewLanding({ tasks, scope, judgments, filters, terms });
 }
 
 const ids = (rows: { task: ReviewTask }[]) => rows.map((row) => row.task.id);
@@ -170,7 +173,7 @@ describe("the panel counts every task in scope", () => {
     const listed = filterReviewTaskRows(rows, { paperId: "P1", status: "decided" });
     expect(listed).toEqual([]);
     expect(computeReviewPanelStats(rows, all).total).toBe(7);
-    expect(reviewKindSections(listed, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
+    expect(reviewKindSections(listed, terms, kindsOf(tasks)).map((s) => s.total)).toEqual([0, 0, 0]);
   });
 });
 
@@ -182,9 +185,9 @@ describe("kind headers count the listed tasks", () => {
   it("count every listed task", () => {
     const actions = approve(T2.id, U1.id);
     expect(header(landing(all, actions))).toEqual([
-      ["Inferred", 1, 2, 2],
-      ["Derived", 1, 3, 3],
-      ["Verbatim", 0, 2, 2],
+      ["Kind inferred", 1, 2, 2],
+      ["Kind derived", 1, 3, 3],
+      ["Kind verbatim", 0, 2, 2],
     ]);
   });
 
@@ -192,9 +195,9 @@ describe("kind headers count the listed tasks", () => {
     const actions = approve(T2.id, U1.id);
     const filters: ReviewTaskFilters = { paperId: "all", status: "open" };
     expect(header(landing(all, actions, filters))).toEqual([
-      ["Inferred", 0, 1, 1],
-      ["Derived", 0, 2, 2],
-      ["Verbatim", 0, 2, 2],
+      ["Kind inferred", 0, 1, 1],
+      ["Kind derived", 0, 2, 2],
+      ["Kind verbatim", 0, 2, 2],
     ]);
   });
 });
@@ -221,6 +224,7 @@ describe("completion: every task decided", () => {
       scope: resolveReviewScope(noTasks, false, null),
       judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
+      terms,
     });
     expect(view.panel).toMatchObject({ made: 0, total: 0, allDecided: true });
     expect(view.next).toBeNull();
@@ -344,6 +348,7 @@ describe("the default list", () => {
       judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
       showCandidates,
+      terms,
     });
 
   it("orders each kind mandatory, then selected, then candidates", () => {
@@ -369,7 +374,7 @@ describe("the whole the tasks to check are counted against", () => {
   it("is every item of the run, whether or not candidates are shown", () => {
     const many = Array.from({ length: 8000 }, (_, i): ReviewTask => ({ ...tasks[0]!, id: `p1 k${i}`, itemKey: `k${i}`, paperId: "p1", mandatory: i < 80, selected: i < 80 }));
     const scope = { paperIds: ["p1"], emptyApproved: false };
-    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS };
+    const base = { tasks: many, scope, judgments: [], filters: REVIEW_TASK_DEFAULT_FILTERS, terms };
     expect(buildReviewLanding(base).whole).toBe(8000);
     expect(buildReviewLanding(base).toCheck).toBe(80);
     expect(buildReviewLanding({ ...base, showCandidates: true }).toCheck).toBe(80);
