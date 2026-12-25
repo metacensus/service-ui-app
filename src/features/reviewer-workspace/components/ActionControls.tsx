@@ -50,13 +50,18 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     if (shown) formRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
   }, [shown]);
 
+  // The button a closed form hands focus back to, once the buttons are enabled again.
+  const [refocus, setRefocus] = useState<Exclude<Open, null> | null>(null);
+  useEffect(() => {
+    if (!refocus || busy) return;
+    rowRef.current?.querySelector<HTMLElement>(`[data-act="${refocus}"]`)?.focus();
+    setRefocus(null);
+  }, [refocus, busy]);
+
   const close = () => {
-    const was = shown;
+    setRefocus(shown);
     setOpen(null);
     setError(null);
-    rowRef.current
-      ?.querySelector<HTMLElement>(`[data-act="${was}"]`)
-      ?.focus();
   };
 
   const toggle = (act: Exclude<Open, null>) => {
@@ -70,6 +75,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     setError(null);
     try {
       await onDecide(decision);
+      setRefocus(shown);
       setOpen(null);
       setCorrectedValue("");
       setNote("");
@@ -92,7 +98,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
   const complete = shown === "corrected" ? correctedValue.trim() !== "" : reason !== "";
   // Enter in a note submits it; Shift+Enter breaks the line.
   const enterSubmits = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (complete && !disabled) submit();
     }
@@ -115,7 +121,11 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
           type="button"
           variant="primary"
           disabled={disabled}
-          onClick={() => void run({ itemKey, act: "confirmed" })}
+          onClick={() => {
+            // A refusal of Confirm shows under the row, not in a form it left open.
+            setOpen(null);
+            void run({ itemKey, act: "confirmed" });
+          }}
         >
           Confirm
         </Button>
@@ -183,7 +193,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
             <Button type="submit" variant="primary" disabled={disabled || !complete}>
               {shown === "corrected" ? "Save correction" : "Save rejection"}
             </Button>
-            <Button type="button" variant="text" onClick={close}>
+            <Button type="button" variant="text" disabled={busy} onClick={close}>
               Cancel
             </Button>
           </div>

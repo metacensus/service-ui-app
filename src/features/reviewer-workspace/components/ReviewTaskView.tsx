@@ -171,6 +171,8 @@ const ReviewTaskView = ({
     })),
   };
 
+  // A value's kind and source line sit in "Where the value comes from"; the other items have no such card.
+  const meta = [kindHeading(detail.kind), detail.source_line].filter(Boolean).join(" · ");
   const rowsEntry = single && detail.questions[0].spans;
   const scope = single
     ? rowEntriesLine(rowEntries)
@@ -190,11 +192,7 @@ const ReviewTaskView = ({
             ? "Question"
             : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`
         }
-        meta={
-          <span className="[overflow-wrap:anywhere]">
-            {[kindHeading(detail.kind), detail.source_line].filter(Boolean).join(" · ")}
-          </span>
-        }
+        meta={focusDetail ? undefined : <span className="[overflow-wrap:anywhere]">{meta}</span>}
       >
         <div data-testid="task-decide" className="flex flex-col gap-3">
           <p
@@ -257,6 +255,7 @@ const ReviewTaskView = ({
           value={focusValue}
           rules={focusDetail.rules}
           sources={doc.evidence.sources}
+          meta={meta}
         />
       )}
 

@@ -153,4 +153,6 @@ test("a task of two questions shows its Decision group in the first view at 375x
   await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
   await expect(page.getByTestId("task-focus-question")).toBeVisible();
   await expect(page.getByRole("group", { name: "Decision" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("task-scope")).toContainText("2 questions");
+  await expect(page.getByTestId("task-scope")).toContainText("one decision covers every question.");
 });
