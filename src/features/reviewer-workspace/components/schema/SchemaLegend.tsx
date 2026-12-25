@@ -36,7 +36,7 @@ export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[];
       aria-label="Legend"
       className={cn(
         "fixed bottom-4 left-4 z-20 flex max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
-        // The drawer is 45vh tall (TableDrawer's `h-[45vh]`, SchemaTree's `pb-[45vh]`): keep the three in step.
+        // The drawer is 45vh tall (TableDrawer's `h-[45vh]`, SchemaTree's `pb-[45vh]` and its canvas's `55vh`): keep the four in step.
         "[body:has([data-testid=table-drawer])_&]:bottom-[calc(45vh+1rem)]"
       )}
       data-testid="schema-legend"
