@@ -2,11 +2,11 @@ import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-que
 import type { Run } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { apiClient, is4xx } from "@/lib/apiClient";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+import { useLocation } from "@tanstack/react-router";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
 export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(error) && !is4xx(error) && count < 2;
@@ -71,6 +71,8 @@ export const runSearch = (runId?: string, sort?: TitleSort) => {
   if (sort) params.set(SORT_PARAM, sort);
   return params.size > 0 ? `?${params}` : "";
 };
+
+const useSearchParams = () => new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
 
 export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
 

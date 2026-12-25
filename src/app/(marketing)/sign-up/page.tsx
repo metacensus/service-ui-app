@@ -14,8 +14,7 @@ import {
   StatusLine,
 } from "@metacensus/library-ui";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Link, useLoaderData } from "@tanstack/react-router";
-import { useRouter } from "@/lib/next-navigation-compat";
+import { Link, useLoaderData, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -78,7 +77,7 @@ export function signUpNotice(error: unknown): { text: string; isError: boolean; 
 }
 
 export default function SignUp() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const passkey = useLoaderData({ from: "/sign-up" });
   const pending = useRef<RegisteredPasskey>(undefined);
   const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
@@ -105,7 +104,7 @@ export default function SignUp() {
       return;
     }
     queryClient.clear();
-    router.push(`${routes.app.account}#keys`);
+    void navigate({ to: `${routes.app.account}#keys` });
   };
 
   return (
