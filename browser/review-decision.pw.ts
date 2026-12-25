@@ -352,6 +352,16 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const)
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
+test("the item's kind and source line sit in Where the value comes from, not in the header or the decision card", async ({ page }) => {
+  await serveTask(page);
+  await page.goto(task);
+
+  const where = page.getByRole("heading", { name: "Where the value comes from" }).locator("xpath=ancestor::section[1]");
+  await expect(where).toContainText(/value · Methods/i);
+  await expect(page.getByTestId("task-decide")).not.toContainText("Methods");
+  await expect(page.getByTestId("task-header")).not.toContainText("Methods");
+});
+
 test("a three-line title and an earlier own decision still leave the three buttons in the first view at 375x812", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   const earlier: Judgment = { ...rejected, id: "j0", userId: "u1", acts: [{ ...rejected.acts[0]!, act: Provenance_Act.Confirmed, note: "" }] };
