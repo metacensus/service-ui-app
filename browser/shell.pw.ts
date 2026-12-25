@@ -49,7 +49,7 @@ test("the shell's links navigate without a document load", async ({ page }) => {
     await scope.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(scope.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
-    if (path === "/dashboard") await expect(page.getByText("View Topics", { exact: true })).toBeVisible();
+    if (path === "/dashboard") await expect(page.getByText("You are in no topic yet.", { exact: true })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
     expect(await survived(page)).toBe(true);
   }
