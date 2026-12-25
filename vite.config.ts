@@ -6,6 +6,10 @@ import path from "node:path";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 
+// Non-UTC, so a date rendered in UTC or the host's zone fails whatever zone CI runs in. Set here, before the
+// workers start: a worker thread reads its zone once, so `test.env` would not reach it.
+process.env.TZ = "America/Los_Angeles";
+
 const contentTypes: Record<string, string> = {
   ".mjs": "text/javascript",
   ".wasm": "application/wasm",
@@ -104,8 +108,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
-      // Non-UTC, so a date rendered in UTC or the host's zone fails whatever zone CI runs in.
-      env: { TZ: "America/Los_Angeles" },
+      pool: "threads",
     },
     optimizeDeps: {
       // Pre-bundle the lazy-loaded pdfjs-dist in the initial pass so opening a

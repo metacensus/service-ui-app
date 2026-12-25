@@ -32,7 +32,7 @@ export type DataWorkspaceSelectedValue = {
   field: string;
 };
 
-export type DataWorkspaceFieldOptionGroupId =
+type DataWorkspaceFieldOptionGroupId =
   | "key"
   | "other";
 

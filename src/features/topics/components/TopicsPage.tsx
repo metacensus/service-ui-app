@@ -1,7 +1,7 @@
 import { memberCountQuery, topicsQuery } from "@/hooks/useTopics";
-import { useQueryState } from "@/lib/nuqs-compat";
 import { Button, ErrorState, PageHeader, PlusIcon } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 import { TopicList } from "./TopicList";
@@ -16,7 +16,18 @@ export function TopicsPage() {
         counts.flatMap((count, i) => (count.data === undefined ? [] : [[ids[i], count.data]]))
       ),
   });
-  const [search, setSearch] = useQueryState("search", { defaultValue: "", clearOnDefault: true });
+  const navigate = useNavigate();
+  const { search = "" } = useSearch({ strict: false }) as { search?: string };
+  const setSearch = (next: string) =>
+    void navigate({
+      to: ".",
+      replace: true,
+      resetScroll: false,
+      search: (prev: Record<string, unknown>) => {
+        const { search: _, ...rest } = prev;
+        return next === "" ? rest : { ...rest, search: next };
+      },
+    } as never);
   const [creating, setCreating] = useState(false);
 
   return (

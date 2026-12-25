@@ -1,11 +1,11 @@
 // Review-state types for the local reviewer-workspace port.
 // These keep the non-visual data/model layer independent from any one domain's frozen fixture.
 
-export type SourceRect = { x: number; y: number; w: number; h: number };
-export type SourceLocation = { page: number; rects: SourceRect[] }[];
+type SourceRect = { x: number; y: number; w: number; h: number };
+type SourceLocation = { page: number; rects: SourceRect[] }[];
 
-export type CertaintyCounts = Record<string, number>;
-export type TierCounts = Record<string, number>;
+type CertaintyCounts = Record<string, number>;
+type TierCounts = Record<string, number>;
 
 export interface PaperMeta {
   paper_id: string;
@@ -24,12 +24,12 @@ export interface PaperMeta {
   highlight_stats?: Partial<RectStats>;
 }
 
-export interface GateInfo {
+interface GateInfo {
   blocking_total: number;
   by_tier: Record<string, number>;
 }
 
-export interface RectStats {
+interface RectStats {
   exact?: number;
   table_region?: number;
   page_only?: number;
@@ -48,7 +48,7 @@ export interface RunLabels {
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
-export type SchemaGroupLabel = { vocabulary: string; id: string; label: string; aliases: string[]; fields: string[] };
+type SchemaGroupLabel = { vocabulary: string; id: string; label: string; aliases: string[]; fields: string[] };
 
 /** One entity of the run's latest frame, placed under its parent. */
 export type SchemaGroup = {
@@ -65,7 +65,7 @@ export type SchemaGroup = {
   labels: SchemaGroupLabel[];
 };
 
-export interface IdentityDimension {
+interface IdentityDimension {
   field: string;
   description: string;
 }
@@ -105,7 +105,7 @@ export interface ProvSource {
   highlight?: SourceLocation;
 }
 
-export interface ReviewHistoryEntry {
+interface ReviewHistoryEntry {
   action?: string;
   [k: string]: unknown;
 }
@@ -150,7 +150,7 @@ export interface Row {
   lineage?: RowLevel[];
 }
 
-export type UnitKind =
+type UnitKind =
   | "read_item"
   | "verify_table"
   | "verify_section"
@@ -159,9 +159,9 @@ export type UnitKind =
   | "abstention_policy"
   | "spot_check";
 
-export type UnitTier = 1 | 2 | 3;
+type UnitTier = 1 | 2 | 3;
 
-export type SuggestedAction =
+type SuggestedAction =
   | "verify_then_approve"
   | "read_each"
   | "decide_mapping"
@@ -174,7 +174,7 @@ export interface UnitMember {
   field: string;
 }
 
-export interface UnitAnchor {
+interface UnitAnchor {
   location?: string;
   page?: number;
   table_title?: string;

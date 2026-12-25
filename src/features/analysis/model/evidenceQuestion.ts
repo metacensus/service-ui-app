@@ -26,7 +26,7 @@ export const holdOf = (q: Question, userId: string | undefined): Hold | undefine
   holdsOf(q).find((h) => h.userId === userId);
 
 /** The question as one member holds it; `undefined` when they hold none of it. */
-export function stateFor(q: Question, userId: string | undefined): QuestionState | undefined {
+function stateFor(q: Question, userId: string | undefined): QuestionState | undefined {
   const hold = holdOf(q, userId);
   return hold && holdState(hold);
 }

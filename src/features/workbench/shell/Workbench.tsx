@@ -26,7 +26,7 @@ export const specTarget = (topicId: string, analysisSpecId: string, sandbox: San
     search: { sandbox },
   }) as const;
 
-export type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
+type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
   | { analysisSpecId: string }
   | { runId: string }
 );

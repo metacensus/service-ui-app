@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
-  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.resetModules();
 });
 
+// A worker thread reads its zone once at start, so the host's zone is set by the formatters' default `timeZone`.
 const load = async (tz: string) => {
-  vi.stubEnv("TZ", tz);
+  const Real = Intl.DateTimeFormat;
+  vi.stubGlobal(
+    "Intl",
+    Object.create(Intl, {
+      DateTimeFormat: {
+        value: function (locale?: string, options?: Intl.DateTimeFormatOptions) {
+          return new Real(locale, { timeZone: tz, ...options });
+        },
+      },
+    }),
+  );
   vi.resetModules();
   return import("./date");
 };

@@ -1,3 +1,27 @@
+import { expect } from "./app";
+import type { Locator } from "@playwright/test";
+
+/** Waits out the paper's scroll to a passage: the target's bounding box holds still across two frames. */
+export const settledBox = (target: Locator) =>
+  expect
+    .poll(() =>
+      target.evaluate(
+        (el) =>
+          new Promise<boolean>((done) => {
+            const box = () => JSON.stringify(el.getBoundingClientRect());
+            const before = box();
+            requestAnimationFrame(() => requestAnimationFrame(() => done(box() === before)));
+          }),
+      ),
+    )
+    .toBe(true);
+
+/** Asserts the target is in view once the paper's scroll has ended. */
+export const shown = async (target: Locator) => {
+  await settledBox(target);
+  await expect(target).toBeInViewport({ ratio: 0.99 });
+};
+
 /** A one-page PDF that says `text`, its xref offsets counted. */
 export function pdfSaying(text: string): Buffer {
   const stream = `BT /F1 18 Tf 20 100 Td (${text}) Tj ET`;

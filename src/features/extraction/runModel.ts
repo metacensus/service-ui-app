@@ -54,7 +54,7 @@ export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.re
 
 const recordedAt = (r: { recorded?: string }) => Date.parse(r.recorded ?? "") || 0;
 
-export const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
+const newestFirst = <T extends { recorded?: string }>(records: readonly T[]) =>
   [...records].sort((a, b) => recordedAt(b) - recordedAt(a));
 
 /** The run picker's runs, each newest first: the named runs, then the earlier loads a raw archive path names. */

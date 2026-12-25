@@ -96,7 +96,7 @@ export function useSave(
 export const questionDataQuery = (topicId: string, questionId: string, paperId: string) =>
   queryOptions({
     queryKey: key(topicId, "data", questionId, paperId),
-    queryFn: async (): Promise<QuestionData | null> => null, // library-api#198
+    queryFn: async (): Promise<QuestionData | null> => null, // https://github.com/metacensus/library-api/issues/198
   });
 
 /** The paper's title, shown beneath its name; and its publication, whose files hold the paper's PDF. */

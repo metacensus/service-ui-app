@@ -1,3 +1,4 @@
+import { encodeBase64 } from "@metacensus/library-api";
 import { decodePublicKey, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { get, set } from "@/lib/indexdb";
 
@@ -8,6 +9,11 @@ export interface Passkey {
   credentialId: ArrayBuffer;
   publicKey: string;
   otherDevice?: true;
+}
+
+/** A passkey as registered: `userHandle` is the `user.id` it was created with, base64url. */
+export interface RegisteredPasskey extends Passkey {
+  userHandle: string;
 }
 
 /** `otherDevice` for a credential another device holds, which WebAuthn reports as cross-platform. */
@@ -22,6 +28,8 @@ export const passkeyReasons = {
     "This browser can't use a passkey. Update it, or use another browser.",
   unset: "This device holds no key to sign with.",
   notAccount: "That passkey isn't one your account holds.",
+  unknownKey: "No account here holds that passkey. Choose another, or get started if you're new to MetaCensus.",
+  unlinked: "This device's passkey joined no account. Start again.",
 } as const;
 
 export class PasskeyError extends Error {
@@ -64,15 +72,17 @@ const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 export async function registerPasskey(
   user: { name: string; email: string },
   authenticatorAttachment?: AuthenticatorAttachment
-): Promise<Passkey> {
+): Promise<RegisteredPasskey> {
+  const userHandle = randomBytes();
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
         rp: { name: "MetaCensus" },
-        // Nothing reads the handle or verifies this response: signUp proves
-        // possession with an assertion, so both are random and unstored.
+        // Nothing verifies this response: signUp proves possession with an
+        // assertion, so the challenge is random and unstored. The handle is
+        // random too, and sign-up sends it as `userHandle`.
         user: {
-          id: randomBytes(),
+          id: userHandle,
           name: user.email,
           displayName: user.name,
         },
@@ -101,6 +111,7 @@ export async function registerPasskey(
   return {
     credentialId: credential.rawId,
     publicKey: await encodePublicKey(publicKey),
+    userHandle: encodeBase64(userHandle, true),
     ...held(credential),
   };
 }

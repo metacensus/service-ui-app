@@ -99,7 +99,6 @@ describe("where the counts sit", () => {
     parents: { finding: "", arm: "finding", site: "" },
     fields: [field("outcome", "finding", false, "o"), field("n_events", countsEntity, true), field("n_total", countsEntity, false)],
     countFields: [],
-    defaultCounts: undefined,
     rows: [
       row("finding", "f1", "", "p1", { outcome: ["tox"] }),
       row("arm", "a1", "f1", "p1", {}),
