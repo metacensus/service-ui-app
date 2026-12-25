@@ -32,6 +32,7 @@ env:
 
 jobs:
   checks:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -76,6 +77,7 @@ jobs:
 
   build-and-smoke-test:
     name: Build and smoke-test the SPA image
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
