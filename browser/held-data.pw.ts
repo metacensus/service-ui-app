@@ -37,6 +37,19 @@ async function failing(page: Page, re: RegExp, status: number, code = status ===
   return s;
 }
 
+/** Counts the page's fetches that have been called and not yet settled. */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { fetching: number };
+    w.fetching = 0;
+    const fetched = window.fetch;
+    window.fetch = (...args) => {
+      w.fetching++;
+      return fetched.apply(window, args).finally(() => w.fetching--);
+    };
+  }),
+);
+
 /** Brings the page back to its data: every read is stale and the window regains focus. */
 async function poke(page: Page) {
   await page.clock.fastForward(11 * 60_000);
@@ -47,7 +60,7 @@ async function poke(page: Page) {
   });
   for (let i = 0; i < 6; i++) {
     await page.clock.runFor(3000);
-    await page.waitForTimeout(60);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { fetching: number }).fetching)).toBe(0);
   }
 }
 
