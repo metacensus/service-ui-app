@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Info } from "lucide-react";
 import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
-import { Button, Chip, Combobox, Meter, SearchInput, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Chip, Combobox, Meter, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
 import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
 import { formatOf } from "@/features/reviewer-workspace/model/counts";

@@ -1,6 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { expect, test } from "./app";
 
 test.use({ signedIn: true });
 
