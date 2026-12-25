@@ -345,7 +345,8 @@ test.describe("a table's drawer", () => {
     await expect(card(page, "batch")).toBeFocused();
 
     await card(page, "batch").click();
-    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    // A tab with a preview takes every Escape itself, open or not, so Escape here starts from the drawer's own control.
+    await drawer(page).getByRole("button", { name: "Expand Batch" }).focus();
     await page.keyboard.press("Escape");
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
