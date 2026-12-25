@@ -12,10 +12,10 @@ vi.mock("./runQueries", async (importOriginal) => ({
   useRunParam,
   useSortParam,
 }));
-vi.mock("@/lib/next-navigation-compat", () => ({
-  usePathname: () => "/topics/t1/topic-review/results",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1/topic-review/results", searchStr: "" }),
+  useNavigate: () => vi.fn(),
 }));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/features/papers", () => ({

@@ -2,11 +2,11 @@ import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-que
 import type { Run } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import { apiClient, is4xx } from "@/lib/apiClient";
-import { useSearchParams } from "@/lib/next-navigation-compat";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
 import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+import { useLocation } from "@tanstack/react-router";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
 export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(error) && !is4xx(error) && count < 2;
@@ -72,11 +72,11 @@ export const runSearch = (runId?: string, sort?: TitleSort) => {
   return params.size > 0 ? `?${params}` : "";
 };
 
-export const useRunParam = () => useSearchParams().get(RUN_PARAM) ?? undefined;
+export const useRunParam = () => new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(RUN_PARAM) ?? undefined;
 
 /** The order the member chose for the index's titles; `undefined` keeps the run's own. */
 export const useSortParam = (): TitleSort | undefined => {
-  const sort = useSearchParams().get(SORT_PARAM);
+  const sort = new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(SORT_PARAM);
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 

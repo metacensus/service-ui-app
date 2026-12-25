@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "@/components/shared/Link";
-import { usePathname } from "@/lib/next-navigation-compat";
 import { cn } from "@/lib/utils";
 import { useRunParam } from "@/features/extraction";
 import { useEffect, useRef } from "react";
@@ -13,6 +11,7 @@ import {
   type StageSearch,
   type TopicFlowState,
 } from "./topicFlow";
+import { Link, useLocation } from "@tanstack/react-router";
 
 // Interlocking chevrons, after a pipeline-spine diagram:
 // each segment points right and is notched on the left so the next one nests.
@@ -67,7 +66,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
       className="mt-6 flex items-center gap-3 overflow-x-auto py-1"
     >
       <Link
-        href={dashboardHref}
+        to={dashboardHref}
         aria-current={onDashboard ? "page" : undefined}
         className={cn(
           "shrink-0 whitespace-nowrap rounded-md px-4 py-2 text-xs font-bold transition-colors",
@@ -83,7 +82,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
           return (
             <li key={stage.href} className="flex flex-1 last:pr-px">
               <Link
-                href={stage.href}
+                to={stage.href}
                 search={stage.search}
                 aria-current={state === "current" ? "page" : undefined}
                 data-state={state}
@@ -104,7 +103,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
 };
 
 const TopicFlowNav = ({ topicId }: { topicId: string }) => {
-  const pathname = usePathname();
+  const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
   return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} run={useRunParam()} />;
 };
 

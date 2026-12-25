@@ -7,10 +7,10 @@ import { runsQuery } from "./runQueries";
 import runJson from "./testdata/Run.json";
 
 const search = vi.hoisted(() => ({ value: "" }));
-vi.mock("@/lib/next-navigation-compat", () => ({
-  usePathname: () => "/topics/t1/topic-review/results",
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(search.value),
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1/topic-review/results", searchStr: search.value }),
+  useNavigate: () => vi.fn(),
 }));
 
 const sealed = runJson as Run;

@@ -10,7 +10,10 @@ import runJson from "./testdata/Run.json";
 
 const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
 vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
-vi.mock("@/lib/next-navigation-compat", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/", searchStr: "" }),
+}));
 vi.mock("@/features/papers", () => ({ papersQuery: () => ({}), useTopicPapers: () => ({ name: (id: string) => `Name of ${id}` }) }));
 vi.mock("@/features/paper/files", () => ({ filesQuery: () => ({}), fileSource: vi.fn() }));
 
