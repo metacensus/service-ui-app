@@ -21,6 +21,7 @@ describe("a finding's detail", () => {
       <RowDetail paper={paper} paperName="2023 Smith" row={samples[0]!} query="" selectedKey="" onSelect={vi.fn()} labels={NO_LABELS} />
     );
     expect(out).toContain("2023 Smith");
+    expect(out).toContain("S-1");
     expect(out).not.toContain("Paper_A");
     expect(out).not.toContain("row_index");
   });
