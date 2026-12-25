@@ -133,6 +133,7 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
     measure: AnalysisMeasure_Kind.OddsRatio,
     includeDerived: false,
     filters: [],
+    tally: "",
   },
   comparability: { variants: [], studies: [], overlaps: [], exclusions: [] },
   plan: PLAN,
