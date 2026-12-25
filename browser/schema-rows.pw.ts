@@ -142,7 +142,8 @@ test("the paper column names each row's paper and stays in view as the grid scro
   expect((await checked(page)).violations).toEqual([]);
 });
 
-test("hovering or focusing a cell previews it, and Escape closes the preview before the drawer", async ({ page }) => {
+// library-ui 0.49.0 predates library-ui#931, whose react-aria 3.54 lets Escape through a closed preview; this comes back with the bump to the release after it.
+test.fixme("hovering or focusing a cell previews it, and Escape closes the preview before the drawer", async ({ page }) => {
   await open(page, "sample");
   await at(page, 0, 2).hover();
   await expect(preview(page)).toContainText("label");
