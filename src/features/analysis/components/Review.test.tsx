@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { codedFailure } from "@/test/codedFailure";
 
 type ButtonProps = ComponentProps<"button">;
-type MenuProps = { trigger: ReactNode; onAction?: (id: string) => void };
 
 const { api, navigate, seen } = vi.hoisted(() => ({
   api: {
@@ -25,7 +24,7 @@ const { api, navigate, seen } = vi.hoisted(() => ({
   },
   navigate: vi.fn(() => Promise.resolve()),
   // A server render runs no handler: the elements' props are kept to call.
-  seen: { buttons: [] as ButtonProps[], menus: [] as MenuProps[] },
+  seen: { buttons: [] as ButtonProps[] },
 }));
 vi.mock("@/lib/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/apiClient")>()),
@@ -33,6 +32,7 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
 }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
+  useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate }),
   Link: ({ children, search }: { children: ReactNode; search?: { criterion?: string } }) => (
     <a data-criterion={search?.criterion}>{children}</a>
   ),
@@ -47,10 +47,6 @@ vi.mock("@metacensus/library-ui", async (importOriginal) => {
     Button: (props: ComponentProps<typeof actual.Button>) => {
       seen.buttons.push(props as ButtonProps);
       return <actual.Button {...props} />;
-    },
-    Menu: (props: ComponentProps<typeof actual.Menu<string>>) => {
-      seen.menus.push(props as MenuProps);
-      return <actual.Menu {...props} />;
     },
   };
 });
@@ -101,12 +97,12 @@ const refusal = (status: number, code: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   seen.buttons = [];
-  seen.menus = [];
 });
+
+const name = (id: string) => (id === "papr:1" ? "2021 Smith" : id);
 
 const step = (
   choices: Choices,
-  index: number,
   paperId = "papr:1",
   more: Partial<ComponentProps<typeof PaperStep>> = {},
 ) =>
@@ -118,9 +114,8 @@ const step = (
       heading={heading}
       criteria={ordered}
       choices={choices}
-      index={index}
+      name={name}
       onChoose={() => {}}
-      onJump={() => {}}
       onStep={() => {}}
       data={data}
       source={{ url: "/paper.pdf", sha256: "abc" }}
@@ -166,110 +161,109 @@ const answered = (paperIds: readonly string[]): Choices => {
 const disabledSubmit = (html: string) => /<button[^>]*type="submit"[^>]*disabled/.test(html);
 
 describe("PaperStep", () => {
-  it("jumps to the criterion the menu names", () => {
-    const onJump = vi.fn();
-    step({}, 0, "papr:1", { onJump });
-    seen.menus.at(-1)?.onAction?.("2");
-    expect(onJump).toHaveBeenCalledWith(2);
+  it("puts the question above the paper, and shows the paper, its title and its data beside the PDF", () => {
+    const html = step({});
+    expect(html).toContain(`>${question.text}</h2>`);
+    expect(html.indexOf(question.text)).toBeLessThan(html.indexOf("<a>2021 Smith</a>"));
+    expect(html).toMatch(/<h3[^>]*><a>2021 Smith<\/a><\/h3>/);
+    expect(html).toContain("Clopidogrel and CYP2C19");
+    expect(html).toContain("Patients genotyped");
+    expect(html).toContain("<li>Patients genotyped</li>");
+    expect(html).not.toContain("Paper 1 of 2");
+  });
+
+  it("asks every criterion of the paper in one form, under their group and subgroup, guidance on demand", () => {
+    const html = step({});
+    for (const { criterion } of ordered) expect(html).toContain(criterion.prompt);
+    expect(html).toMatch(/<h4[^>]*>Risk of bias<\/h4>/);
+    expect(html).toMatch(/<h4[^>]*>The finding<\/h4>/);
+    expect(html).toMatch(/<h5[^>]*>Selection<\/h5>/);
+    expect(html).toContain("Judge how the patients were chosen.");
+    expect(html.match(/<form/g)).toHaveLength(1);
   });
 
   it("asks the PDF to show a value's evidence, and points the reader at it", () => {
     const onShow = vi.fn();
-    step({}, 0, "papr:1", { onShow });
+    step({}, "papr:1", { onShow });
     click("Show in the PDF");
     expect(onShow).toHaveBeenCalledWith("pelm:genotyped#0");
-    expect(step({}, 0, "papr:1", { shown: { mark: "pelm:genotyped#0", jump: 1 } })).toContain(
+    expect(step({}, "papr:1", { shown: { mark: "pelm:genotyped#0", jump: 1 } })).toContain(
       'data-target="pelm:genotyped#0"',
     );
   });
 
-  it("steps where Next leads", () => {
-    const onStep = vi.fn();
-    step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { onStep });
-    click("Next");
-    expect(onStep).toHaveBeenCalledWith({ to: "criterion", index: 1 });
-  });
-
-  it("says when the paper is not among the question's papers", () => {
-    const html = step({}, 0, "papr:9");
-    expect(html).toContain("not among the question");
-    expect(html).not.toContain("Next paper");
-  });
-
-  it("shows the paper, its count, the question and its data beside the PDF", () => {
-    const html = step({}, 0);
-    expect(html).toContain("Paper 1 of 2");
-    expect(html).toMatch(/<h2[^>]*><a>2021 Smith<\/a><\/h2>/);
-    expect(html).toContain("Clopidogrel and CYP2C19");
-    expect(html).toContain(question.text);
-    expect(html).toContain("Patients genotyped");
-    expect(html).toContain("<li>Patients genotyped</li>");
-  });
-
-  it("asks the methodology's criteria one at a time, under their group and subgroup, its guidance on demand", () => {
-    const html = step({}, 0);
-    expect(html).toContain("Criterion 1 of 3");
-    expect(html).toContain("Risk of bias · Selection");
-    expect(html).toContain("Risk of selection bias (optional)");
-    expect(html).toContain("Judge how the patients were chosen.");
-    expect(html).not.toContain("Does the paper report a changed response?");
-  });
-
   it("offers a not-applicable option as a choice", () => {
-    expect(step(choose({}, "papr:1", "crit:bias", { value: "na" }), 0)).toMatch(
-      /<input[^>]*checked=""[^>]*value="na"/,
-    );
+    expect(step(choose({}, "papr:1", "crit:bias", { value: "na" }))).toMatch(/<input[^>]*checked=""[^>]*value="na"/);
   });
 
-  it("lets an optional criterion stay blank, and asks no reason the methodology omits", () => {
-    const html = step({}, 0);
-    expect(disabledSubmit(html)).toBe(false);
-    expect(html).toMatch(/<button[^>]*type="submit"[^>]*>Next<\/button>/);
-    expect(html).not.toContain("Its reason");
+  it("asks no reason the methodology omits", () => {
+    const html = step({});
+    expect(html).not.toContain("Reason for Selection bias");
+    expect(html).toContain("Reason for Changed response");
   });
 
   it("requires a required reason only once an optional criterion has a value", () => {
     const optional = [{ ...ordered[0]!, criterion: { ...ordered[0]!.criterion, reason: MethodologyCriterion_Reason.Required } }];
-    expect(step({}, 0, "papr:1", { criteria: optional })).not.toMatch(/<textarea[^>]*required=""/);
-    expect(step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { criteria: optional })).toMatch(
+    expect(step({}, "papr:1", { criteria: optional })).not.toMatch(/<textarea[^>]*required=""/);
+    expect(step(choose({}, "papr:1", "crit:bias", { value: "low" }), "papr:1", { criteria: optional })).toMatch(
       /<textarea[^>]*required=""/,
     );
   });
 
-  it("holds Next on a required criterion until it is answered and its required reason given", () => {
-    const blank = step({}, 2);
+  it("holds the submit until nothing on the paper lacks, naming what is still to give", () => {
+    const blank = step({});
     expect(disabledSubmit(blank)).toBe(true);
-    expect(blank).toContain("Answer this criterion to go on.");
-    expect(blank).toMatch(/<textarea[^>]*required=""/);
-    const chosen = choose({}, "papr:1", "crit:own", { value: "yes" });
-    expect(disabledSubmit(step(chosen, 2))).toBe(true);
-    expect(disabledSubmit(step(choose(chosen, "papr:1", "crit:own", { reason: "Table 2." }), 2))).toBe(false);
+    expect(blank).toContain("Still to give: Changed response, the reason for Changed response.");
+    const own = step(choose({}, "papr:1", "crit:own", { value: "yes", reason: "Table 2." }));
+    expect(disabledSubmit(own)).toBe(false);
+    expect(own).not.toContain("Still to give");
   });
 
-  it("asks the paper's last criterion last, then leads to the next paper", () => {
-    const html = step(answered(["papr:1"]), 2);
-    expect(html).toContain("Criterion 3 of 3");
-    expect(html).toContain("Does the paper report a changed response?");
-    expect(html).toContain("Next paper");
+  it("leads to the next paper not done, by name", () => {
+    const onStep = vi.fn();
+    const html = step(answered(["papr:1"]), "papr:1", { onStep });
+    expect(html).toContain("Next paper: papr:2");
+    click("Next paper: papr:2");
+    expect(onStep).toHaveBeenCalledWith({ to: "paper", paperId: "papr:2" });
   });
 
-  it("leads from the last paper to the overall answer", () => {
-    expect(step(answered(question.paperIds), 2, "papr:2")).toContain("Answer the question overall");
+  it("names the next paper on the submit it holds", () => {
+    expect(step({})).toMatch(/<button[^>]*disabled=""[^>]*>Next paper: papr:2</);
   });
 
-  it("names the criteria jump menu by the current one and its count only", () => {
-    const html = step({}, 1);
-    expect(html).toMatch(/<button[^>]*>Criterion 2 of 3/);
-    expect(html).not.toContain("Paper 2 of 2");
+  it("wraps round to an earlier paper not done", () => {
+    expect(step(answered(["papr:2"]), "papr:2")).toContain("Next paper: 2021 Smith");
+  });
+
+  it("leads from the last paper not done to the overall answer", () => {
+    expect(step(answered(question.paperIds), "papr:2")).toContain("Answer the question overall");
+  });
+
+  it("draws the rail of the question's papers, the current one marked and the done ones said so, with the count", () => {
+    const html = step(answered(["papr:2"]));
+    expect(html).toContain('aria-label="Papers of this question"');
+    expect(html).toMatch(/href="[^"]*\/papers\/papr:1"[^>]*aria-current="page"|aria-current="page"[^>]*href="[^"]*\/papers\/papr:1"/);
+    expect(html).toContain("✓ papr:2 · done");
+    expect(html).toContain("1 of 2 papers done");
+    const none = step({});
+    expect(none).toContain("0 of 2 papers done");
+    expect(none).not.toContain("✓");
+  });
+
+  it("says when the paper is not among the question's papers, under the rail", () => {
+    const html = step({}, "papr:9");
+    expect(html).toContain("not among the question");
+    expect(html).toContain('aria-label="Papers of this question"');
+    expect(html).not.toContain("Next paper");
   });
 
   it("shows the answers and no longer changes them once submitted", () => {
-    const html = step(choose({}, "papr:1", "crit:bias", { value: "low" }), 0, "papr:1", { submitted: "2026-12-01T00:00:00Z" });
+    const html = step(choose({}, "papr:1", "crit:bias", { value: "low" }), "papr:1", { submitted: "2026-12-01T00:00:00Z" });
     expect(html).toMatch(/<fieldset[^>]*disabled=""/);
   });
 
   it("says when the PDF is not served", () => {
-    const html = step({}, 0, "papr:1", { data: null, source: null });
+    const html = step({}, "papr:1", { data: null, source: null });
     expect(html).toContain("PDF is not served yet.");
     expect(html).not.toContain('data-testid="reader"');
   });
@@ -361,46 +355,10 @@ const render = (client: QueryClient, page: ReactNode) =>
   renderToStaticMarkup(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
 
 describe("the walk's pages", () => {
-  it("opens a paper at its first open criterion", () => {
-    const html = render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
-    expect(html).toContain("Criterion 2 of 3");
-    expect(html).toContain("Sample size adequate");
-  });
-
-  it("opens the criterion the address names, and the first open one when it names none the paper asks", () => {
-    const answeredFirst = choose({}, "papr:1", "crit:bias", { value: "low" });
-    const named = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:bias" />, answeredFirst));
-    expect(named).toContain("Criterion 1 of 3");
-    const unknown = render(served(), held(<PaperStepPage paperId="papr:1" criterion="crit:nope" />, answeredFirst));
-    expect(unknown).toContain("Criterion 2 of 3");
-  });
-
-  it("replaces the history entry when the menu or Next moves between criteria", () => {
-    render(served(), held(<PaperStepPage paperId="papr:1" />, {}));
-    seen.menus.at(-1)?.onAction?.("2");
-    expect(navigate).toHaveBeenLastCalledWith({
-      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
-      params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:1" },
-      search: { criterion: ordered[2]!.criterion.criterionId },
-      replace: true,
-    });
-  });
-
-  it("replaces the entry on Next criterion, and adds one on Next paper", () => {
-    render(served(), held(<PaperStepPage paperId="papr:1" />, choose({}, "papr:1", "crit:bias", { value: "low" })));
-    click("Next");
-    expect(navigate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ search: { criterion: "crit:own" }, replace: true }),
-    );
-    render(served(), held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));
-    click("Next paper");
-    expect(navigate).toHaveBeenLastCalledWith(expect.not.objectContaining({ replace: true }));
-  });
-
   it("goes to the next paper, then the overall answer, once a paper is answered", () => {
     const client = served();
-    render(client, held(<PaperStepPage paperId="papr:1" />, answered(question.paperIds)));
-    click("Next paper");
+    render(client, held(<PaperStepPage paperId="papr:1" />, answered(["papr:1"])));
+    click("Next paper: papr:2");
     expect(navigate).toHaveBeenCalledWith({
       to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
       params: { topicId: "topc:1", questionId: "evq:1", paperId: "papr:2" },
@@ -431,7 +389,7 @@ describe("the walk's pages", () => {
     await client.prefetchQuery(methodologyQuery("mthd:1"));
     const html = render(client, held(<PaperStepPage paperId="papr:1" />));
     expect(html).toContain("Reviews are not available yet.");
-    expect(html).not.toContain("Criterion 1 of");
+    expect(html).not.toContain("Risk of selection bias");
   });
 
   it("shows the overall step from the methodology", () => {
@@ -521,11 +479,11 @@ describe("QuestionReview", () => {
   });
 
   it("holds the member's own answer", () => {
-    expect(walk([answer("u1", "low")])).toContain("Criterion 2 of 3");
+    expect(walk([answer("u1", "low")])).toMatch(/<input[^>]*checked=""[^>]*value="low"/);
   });
 
   it("never lets another member's answer or grade reach the walk", () => {
-    expect(walk([answer("u2", "high")])).toContain("Criterion 1 of 3");
+    expect(walk([answer("u2", "high")])).not.toMatch(/checked=""/);
     const html = walk([], [grade("u2", "2026-12-01T00:00:00Z")], <OverallStepPage />);
     expect(html).not.toContain("You submitted");
     expect(html).not.toMatch(/<input[^>]*checked=""[^>]*value="strong"/);

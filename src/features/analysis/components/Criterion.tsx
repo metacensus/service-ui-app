@@ -20,6 +20,7 @@ export const REASON_IDLE_MS = 800;
  *  submission needs it. */
 export function ReasonField({
   id,
+  of,
   asks,
   required,
   value,
@@ -27,6 +28,8 @@ export function ReasonField({
   onChange,
 }: {
   id: string;
+  /** What the reason is for, as its label names it. */
+  of: string;
   /** The methodology asks a reason. */
   asks: boolean;
   /** A submission needs it. */
@@ -57,7 +60,7 @@ export function ReasonField({
   if (!asks) return null;
   return (
     <Field>
-      <Label htmlFor={id}>{required ? "Its reason" : "Its reason (optional)"}</Label>
+      <Label htmlFor={id}>{`Reason for ${of}${required ? "" : " (optional)"}`}</Label>
       <Textarea
         id={id}
         required={required}
@@ -105,6 +108,7 @@ export function CriterionAnswer({
       />
       <ReasonField
         id={`${name}:reason`}
+        of={criterion.label}
         asks={asksReason(criterion)}
         required={needsReason(criterion, criterion.required, draft.value)}
         value={draft.reason}

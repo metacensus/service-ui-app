@@ -1,4 +1,4 @@
-import { apiPrefix as api, type Answer, type Grade, type Question } from "@metacensus/library-api";
+import { apiPrefix as api, type Answer, type Grade, type Paper, type Publication, type Question } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { methodology } from "../src/features/analysis/model/fixtures";
 import { axe, expect, test } from "./app";
@@ -89,6 +89,36 @@ async function serve(page: Page, doubles: Partial<Doubles> = {}): Promise<Double
   return state;
 }
 
+const publication = (id: string, year: string, family: string): Publication => ({
+  id,
+  recorded: "2026-01-01T00:00:00Z",
+  identifiers: [],
+  title: `A trial of ${family}`,
+  journal: "Journal of Sleep",
+  published: { year, month: "", day: "", season: "", medlineDate: "" },
+  abstract: "",
+  authors: [{ family, given: "", literal: "", orcid: "" }],
+});
+
+const papers: Paper[] = [
+  { id: "p1", recorded: "2026-01-01T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: publication("pub1", "2021", "Smith") },
+  { id: "p2", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub2", authorId: "u1", publication: publication("pub2", "2022", "Jones") },
+];
+
+/** The topic's two papers, named "2021 Smith" and "2022 Jones", with no PDF; registered after `serve`, so these routes win. */
+async function servePapers(page: Page) {
+  await page.route(at("paper"), (route) => route.fulfill(json({ items: papers })));
+  await page.route(at("paper/(p1|p2)"), (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    return route.fulfill(json(papers.find((p) => p.id === id)));
+  });
+  await page.route(`**${api}/publication/*/file`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/publication/*`, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    return route.fulfill(json(papers.find((p) => p.publicationId === id)?.publication));
+  });
+}
+
 /** Every criterion answered on both papers of q1, but for p2's sample size. */
 const partly = () =>
   ["p1", "p2"].flatMap((paperId) => [
@@ -105,6 +135,7 @@ for (const width of [375, 1280]) {
     await serve(page, {
       answers: partly(),
     });
+    await servePapers(page);
     await page.goto("/topics/t1/topic-analysis/questions/q1/answer");
     const table = page.getByRole("grid", { name: "Your answers, paper by paper" });
     await expect(table).toBeVisible();
@@ -121,6 +152,55 @@ for (const width of [375, 1280]) {
     await open.scrollIntoViewIfNeeded();
     await open.click();
     await expect(page).toHaveURL(/\/papers\/p2\?criterion=crit%3Asize|\/papers\/p2\?criterion=crit:size/);
+    // The paper's one form brings that criterion into view, its first choice focused.
+    await expect(page.getByRole("group", { name: /^Sample size adequate/ }).getByRole("radio").first()).toBeFocused();
+  });
+
+  test(`at ${width}px a holder answers two papers of one question through the rail`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await serve(page);
+    await servePapers(page);
+    await page.goto("/topics/t1/topic-analysis/questions/q1");
+    await expect(page).toHaveURL(/\/papers\/p1$/);
+    const rail = page.getByRole("navigation", { name: "Papers of this question" });
+    await expect(rail.getByRole("link")).toHaveCount(2);
+    await expect(rail.getByRole("link", { name: "2021 Smith" })).toHaveAttribute("aria-current", "page");
+    await expect(rail.getByRole("link", { name: "2022 Jones" })).toBeVisible();
+    await expect(page.getByText("0 of 2 papers done")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Next paper: 2022 Jones" })).toBeDisabled();
+    await expect(page.getByText("Still to give: Changed response, the reason for Changed response.")).toBeVisible();
+
+    const answerPaper = async () => {
+      await page.getByRole("group", { name: /^Does the paper report a changed response/ }).getByRole("radio", { name: "Yes" }).check();
+      await page.getByLabel("Reason for Changed response").fill("Table 2.");
+      await page.getByLabel("Reason for Changed response").blur();
+    };
+    await answerPaper();
+    await expect(rail.getByRole("link", { name: "✓ 2021 Smith · done" })).toBeVisible();
+    await expect(page.getByText("1 of 2 papers done")).toBeVisible();
+    expect(await overflow(page)).toBe(false);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
+    // The submit opens the next paper not done.
+    await page.getByRole("button", { name: "Next paper: 2022 Jones" }).click();
+    await expect(page).toHaveURL(/\/papers\/p2$/);
+    await expect(rail.getByRole("link", { name: "2022 Jones" })).toHaveAttribute("aria-current", "page");
+
+    // Choosing a paper in the rail opens its form, with its answers.
+    await rail.getByRole("link", { name: "✓ 2021 Smith · done" }).click();
+    await expect(page).toHaveURL(/\/papers\/p1$/);
+    await expect(page.getByRole("group", { name: /^Does the paper report a changed response/ }).getByRole("radio", { name: "Yes" })).toBeChecked();
+    await rail.getByRole("link", { name: "2022 Jones" }).click();
+    await expect(page).toHaveURL(/\/papers\/p2$/);
+
+    await answerPaper();
+    await expect(page.getByText("2 of 2 papers done")).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Answer the question overall" }).click();
+    await expect(page).toHaveURL(/\/answer$/);
+    await expect
+      .poll(() => state.answers.filter((a) => a.criterionId === "crit:own" && a.reason === "Table 2.").map((a) => a.paperId).sort())
+      .toEqual(["p1", "p2"]);
   });
 }
 
@@ -128,8 +208,8 @@ test("a submit ends on the next question, and on who is yet to submit", async ({
   await serve(page, { answers: [...partly(), answer("q1", "p2", "crit:size", "high"), answer("q1", "", "crit:consistent", "yes")] });
   await page.goto("/topics/t1/topic-analysis/questions/q1/answer");
   await page.getByRole("radio", { name: /Strong/ }).check();
-  await page.getByLabel("Its reason").fill("Three trials agree.");
-  await page.getByLabel("Its reason").blur();
+  await page.getByLabel("Reason for Evidence level").fill("Three trials agree.");
+  await page.getByLabel("Reason for Evidence level").blur();
   await page.getByRole("button", { name: "Submit your review" }).click();
   await expect(page.getByRole("heading", { name: "What comes next" })).toBeVisible();
   await expect(page.getByText("Next in your queue:")).toBeVisible();
@@ -201,6 +281,8 @@ for (const width of [375, 1280])
     await first.getByRole("button", { name: /^More for/ }).click();
     await expect(page.getByRole("menuitem", { name: "Leave" })).toBeVisible();
     await page.keyboard.press("Escape");
+    // The menu fades out; axe reads it mid-fade otherwise.
+    await expect(page.locator(".mc-popover")).toHaveCount(0);
     expect(await overflow(page)).toBe(false);
     expect((await axe(page).analyze()).violations).toEqual([]);
     await queue.getByRole("link", { name: "Continue: Is the first measure stated?" }).click();
@@ -218,8 +300,9 @@ test("with no questions, Analysis shows the question and one next step", async (
 
 test("a reason saves after a pause in typing, with no blur", async ({ page }) => {
   await serve(page, { answers: partly() });
+  await servePapers(page);
   await page.goto("/topics/t1/topic-analysis/questions/q1/papers/p1?criterion=crit:own");
-  const reason = page.getByLabel("Its reason");
+  const reason = page.getByLabel("Reason for Changed response");
   await reason.pressSequentially("Table 3");
   await page.waitForRequest((request) => request.method() === "POST" && (request.postData() ?? "").includes("Table 3"), { timeout: 5000 });
   await expect(reason).toBeFocused();

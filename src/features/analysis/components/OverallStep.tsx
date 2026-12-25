@@ -165,6 +165,7 @@ export function OverallStep({
             />
             <ReasonField
               id="grade-reason"
+              of={overall.label}
               asks={asksReason(overall)}
               required={needsReason(overall, true, grade.grade)}
               value={grade.reason}
