@@ -126,7 +126,7 @@ test("a question and a proposed admission show the key beside who made them", as
   await expect(question.getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
   await expect(admission.getByRole("gridcell", { name: `${tagged("u2", "Grace Hopper")} Protected: signed by ${tagged("u2", "Grace Hopper")}` })).toBeVisible();
@@ -202,9 +202,7 @@ async function servePaper(page: Page, origin: string) {
     const query = new URL(route.request().url()).searchParams;
     const items = query.get("paperId") === "p1" || query.get("type") === Prop_Type.PaperScreen
       ? [screening]
-      : query.get("type") === Prop_Type.GuidelineStatement
-        ? [guideline]
-        : [];
+      : [guideline];
     return route.fulfill(json({ items }));
   });
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
@@ -232,14 +230,15 @@ async function servePaper(page: Page, origin: string) {
 test("a screening, a guideline statement and a paper's file show the key their signer earned, a file's the organization's", async ({ page, baseURL }) => {
   await servePaper(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: /^Screen n\.d\.\sCreatine and memory$/ }).click();
-  const drawer = page.getByRole("dialog", { name: /^Screen n\.d\.\sCreatine and memory$/ });
-  await expect(drawer.getByText(words.screening).getByRole("img", protectedBy)).toBeVisible();
+  await page.getByRole("link", { name: /^Screen n\.d\.\sCreatine and memory$/ }).click();
+  const screening = page.getByRole("region", { name: "Screening" });
+  await expect(screening.getByText(words.screening)).toBeVisible();
+  await expect(screening.getByRole("img", protectedBy)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-analysis");
-  await expect(page.getByRole("heading", { name: words.guideline }).getByRole("img", protectedBy)).toBeVisible();
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(page.locator("#statement-g1").getByRole("img", protectedBy).first()).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.goto("/topics/t1/topic-papers/p1");

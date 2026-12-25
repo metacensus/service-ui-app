@@ -104,3 +104,25 @@ export const tallyLine = (votes: readonly VoteSigned[], propId: string): string 
 export const screeningRefusal = (error: unknown): string | undefined =>
   error instanceof ApiError && error.status === 422 ? "This paper isn't part of this topic." : undefined;
 
+
+/**
+ * The papers whose latest screening the user has not voted on, in the order the papers list shows its
+ * papers by default: added last first, the id breaking a tie. A paper stays until the user votes,
+ * whatever the majority.
+ */
+export function papersWaitingOn<Row extends { id: string; recorded?: string }>(
+  rows: readonly Row[],
+  screenings: readonly PropSigned[],
+  votes: readonly VoteSigned[],
+  userId: string | undefined
+): Row[] {
+  if (!userId) return [];
+  const propsOf = byPaper(screenings);
+  const voted = new Set(votes.filter((vote) => vote.content?.userId === userId).map((vote) => vote.content!.propId));
+  return rows
+    .filter((row) => {
+      const latest = latestScreening(propsOf.get(row.id) ?? []);
+      return !!latest && !voted.has(latest.id);
+    })
+    .sort((a, b) => (b.recorded ?? "").localeCompare(a.recorded ?? "") || a.id.localeCompare(b.id));
+}
