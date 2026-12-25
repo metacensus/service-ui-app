@@ -32,6 +32,7 @@ env:
 
 jobs:
   checks:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -76,6 +77,7 @@ jobs:
 
   build-and-smoke-test:
     name: Build and smoke-test the SPA image
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -92,6 +94,10 @@ jobs:
           load: true
           tags: metacensus/service-ui-app:ci
           platforms: linux/amd64
+          cache-from: type=gha,scope=spa-amd64
+          cache-to: ${{ github.event_name != 'pull_request' && 'type=gha,mode=max,scope=spa-amd64' || '' }}
+          pull: ${{ github.event_name == 'schedule' }}
+          no-cache: ${{ github.event_name == 'schedule' }}
 
       - name: Smoke test the served SPA
         run: make test-image SERVICE_IMAGE=metacensus/service-ui-app:ci
@@ -216,7 +222,11 @@ jobs:
 
       # One platform, the nodes', and no attestations: the push is a single
       # manifest rather than an index, so the repository's untagged-image expiry
-      # can't remove a platform an index still references.
+      # can't remove a platform an index still references. Layers come from
+      # the cache scope of this platform and from the smoke test's amd64 scope,
+      # which the builder and caddy stages share because they run on the
+      # build platform. The weekly build reads nothing and replaces the
+      # cache, so the next push starts from fresh base images.
       - name: Build and push
         if: steps.existing.outputs.image == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -226,6 +236,10 @@ jobs:
           provenance: false
           pull: ${{ github.event_name == 'schedule' }}
           no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: |
+            type=gha,scope=spa-arm64
+            type=gha,scope=spa-amd64
+          cache-to: type=gha,mode=max,scope=spa-arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
