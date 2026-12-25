@@ -34,7 +34,7 @@ beforeAll(() => {
 const chat = { fill: () => {}, explain: () => {} };
 
 const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
-  view: { content: contentOf(spec), revision: spec.revision },
+  view: { content: contentOf(spec) },
   latest: spec,
   content: contentOf(spec),
   write,
@@ -130,7 +130,7 @@ describe("Your data", () => {
     useRunData.mockReturnValue({ data, error: null });
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture })) });
     const store = new SpecStore(api, TOPIC);
-    store.read({ spec: latest });
+    store.read(latest);
     store.preview({ selection: { includeDerived: true } });
     const spec = { ...handleOf(latest), view: store.view() };
     const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];

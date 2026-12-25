@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import { createFake } from "../fake/fake";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
-import { specTarget } from "../shell/Workbench";
 import { contentOf, draftFor } from "./model";
 import { SpecStore, STALE_NOTICE } from "./store";
-import type { WriteOutcome } from "./write";
+import { createSpec, type WriteOutcome } from "./write";
 
 const filter = (field: string, value: string) => ({ field, operator: AnalysisFilter_Operator.In, values: [value], acts: [] });
 
@@ -22,39 +21,25 @@ const setup = () => {
 const created = (fake: ReturnType<typeof createFake>) => fake.state().specs.filter((s) => s.id.startsWith("as-new-"));
 
 describe("the spec's writes", () => {
-  it("keeps both clauses of two writes sent together while the exploration is held", async () => {
-    const { store } = setup();
-    store.read({ draft: draftFor(RUN, "s001") });
+  it("keeps both clauses of two writes sent together over a revision with nothing set, as revisions 2 and 3", async () => {
+    const { store, api, fake, outcomes } = setup();
+    store.read(await createSpec(api, TOPIC, draftFor(RUN, "s001")));
+    const specsBefore = fake.state().specs.length;
     await Promise.all([
       store.write({ selection: { outcome: filter("outcome", "toxicity") } }),
       store.write({ selection: { exposure: filter("exposure", "variant") } }),
     ]);
     expect(store.view()?.content.selection).toMatchObject({ outcome: filter("outcome", "toxicity"), exposure: filter("exposure", "variant") });
-    expect(store.view()?.revision).toBeUndefined();
-  });
-
-  it("creates the spec once, then updates it, when writes follow the one that completes the selection", async () => {
-    const { store, fake, outcomes } = setup();
-    store.read({ draft: draftFor(RUN, "s001") });
-    await store.write({
-      selection: { outcome: filter("outcome", "toxicity"), exposure: filter("exposure", "variant"), comparator: filter("comparator", "wild type") },
-    });
-    const writes = [
-      store.write({ selection: { measure: AnalysisMeasure_Kind.OddsRatio } }),
-      store.write({ question: "Does the variant raise toxicity?" }),
-    ];
-    expect(store.getState().saving).toBe(true);
-    await Promise.all(writes);
-
-    expect(outcomes.map((o) => o.kind)).toEqual(["held", "created", "saved"]);
-    expect(created(fake).map((s) => s.revision)).toEqual([1, 2]);
-    expect(store.view()).toMatchObject({ revision: 2, content: { question: "Does the variant raise toxicity?" } });
+    expect(outcomes.map((o) => (o.kind === "saved" ? o.spec.revision : o.kind))).toEqual([2, 3]);
+    // Every write updates; none creates.
+    expect(fake.state().specs).toHaveLength(specsBefore + 2);
+    expect(created(fake).map((s) => s.revision)).toEqual([1, 2, 3]);
     expect(store.getState()).toMatchObject({ saving: false, notice: undefined });
   });
 
   it("works a change out from what the write before it left, so a plan saved just before it is kept", async () => {
     const { store, fake } = setup();
-    store.read({ spec: fake.state().specs.filter((s) => s.id === "as1").at(-1)! });
+    store.read(fake.state().specs.filter((s) => s.id === "as1").at(-1)!);
     const step = (name: string, measure: string) => ({ step: name, call: "effect_sizes", params: [{ name: "measure", value: measure }], why: "" });
     const seen: string[][] = [];
     await Promise.all([
@@ -71,11 +56,11 @@ describe("the spec's writes", () => {
   it("does not apply a write made before the member saw a newer revision, and keeps the notice", async () => {
     const { store, fake, outcomes } = setup();
     const spec = fake.state().specs.filter((s) => s.id === "as1").at(-1)!;
-    store.read({ spec });
+    store.read(spec);
     const step = { step: "s2", call: "pool", params: [], why: "" };
     // Another member saves a revision that adds a step.
     const other = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
-    await other.updateAnalysisSpec({ topicId: TOPIC, analysisSpecId: spec.id, expectedRevision: spec.revision, ...contentOf(spec), plan: [...spec.plan, step] });
+    await other.updateAnalysisSpec({ topicId: TOPIC, analysisSpecId: spec.id, expectedRevision: spec.revision, ...contentOf(spec), fromProposal: 0, plan: [...spec.plan, step] });
     let worked = false;
     await Promise.all([
       store.write({ selection: { includeDerived: true } }),
@@ -102,11 +87,11 @@ describe("the spec's writes", () => {
     const outcomes: WriteOutcome[] = [];
     store.onWritten = (outcome) => outcomes.push(outcome);
     const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    store.read({ spec });
+    store.read(spec);
     const first = store.write({ question: "Mine" });
     const second = store.write({ selection: { includeDerived: true } });
-    const theirs = await api.updateAnalysisSpec({ ...contentOf(spec), topicId: TOPIC, analysisSpecId: "as2", expectedRevision: spec.revision, question: "Theirs" });
-    store.read({ spec: theirs });
+    const theirs = await api.updateAnalysisSpec({ ...contentOf(spec), fromProposal: 0, topicId: TOPIC, analysisSpecId: "as2", expectedRevision: spec.revision, question: "Theirs" });
+    store.read(theirs);
     fail();
 
     await expect(first).rejects.toThrow("Failed to fetch");
@@ -119,7 +104,7 @@ describe("the spec's writes", () => {
   it("sends nothing for a change that leaves the spec as it is, and applies the next write over the same revision", async () => {
     const { store, api, fake, outcomes } = setup();
     const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    store.read({ spec });
+    store.read(spec);
     const revisions = () => fake.state().specs.filter((s) => s.id === "as2").length;
     const before = revisions();
     expect(await store.write({ question: spec.question, selection: { filters: spec.selection!.filters } })).toEqual({ kind: "saved", spec });
@@ -129,41 +114,23 @@ describe("the spec's writes", () => {
     expect(revisions()).toBe(before + 1);
   });
 
-  it("reports the created spec, whose id becomes the address", async () => {
-    const { store, outcomes } = setup();
-    store.read({ draft: draftFor(RUN, "s001") });
-    await store.write({
-      selection: {
-        outcome: filter("outcome", "toxicity"),
-        exposure: filter("exposure", "variant"),
-        comparator: filter("comparator", "wild type"),
-        measure: AnalysisMeasure_Kind.RiskRatio,
-      },
-    });
-    const [outcome] = outcomes;
-    if (outcome?.kind !== "created") throw new Error("expected the spec to be created");
-    expect(specTarget(TOPIC, outcome.spec.id, "r")).toEqual({
-      to: "/topics/$topicId/topic-workbench/$analysisSpecId",
-      params: { topicId: TOPIC, analysisSpecId: outcome.spec.id },
-      search: { sandbox: "r" },
-    });
-  });
-
   it("updates twice in a row at the revision each write made, with no stale notice", async () => {
     const { store, api } = setup();
-    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" }) });
+    store.read(await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" }));
     const [first, second] = await Promise.all([store.write({ question: "One" }), store.write({ question: "Two" })]);
     expect([first.kind, second.kind]).toEqual(["saved", "saved"]);
-    expect(store.view()).toMatchObject({ revision: 5, content: { question: "Two" } });
+    expect(store.base()?.revision).toBe(5);
+    expect(store.view()).toMatchObject({ content: { question: "Two" } });
     expect(store.getState().notice).toBeUndefined();
   });
 
   it("rereads a newer revision written elsewhere, shows it and says the change was not saved", async () => {
     const { store, api } = setup();
     const read = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    store.read({ spec: read });
+    store.read(read);
     await api.updateAnalysisSpec({
       ...contentOf(read),
+      fromProposal: 0,
       topicId: TOPIC,
       analysisSpecId: "as2",
       expectedRevision: read.revision,
@@ -173,24 +140,24 @@ describe("the spec's writes", () => {
     const outcome = await store.write({ question: "Mine" });
     expect(outcome.kind).toBe("stale");
     expect(store.getState().notice).toBe(STALE_NOTICE);
-    expect(store.view()).toMatchObject({ revision: read.revision + 1, content: { question: "Elsewhere" } });
+    expect(store.base()?.revision).toBe(read.revision + 1);
+    expect(store.view()).toMatchObject({ content: { question: "Elsewhere" } });
   });
 
   it("takes a reread at the revision its own write made, with what the server fills after it", async () => {
     const { store, api } = setup();
-    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }) });
+    store.read(await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }));
     const outcome = await store.write({ question: "Confirmed next" });
     if (outcome.kind !== "saved") throw new Error(`expected saved, got ${outcome.kind}`);
     await api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: "as1", revision: outcome.spec.revision });
 
-    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }) });
-    const base = store.base();
-    expect(base && "spec" in base ? base.spec.confirmation?.revision : undefined).toBe(outcome.spec.revision);
+    store.read(await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" }));
+    expect(store.base()?.confirmation?.revision).toBe(outcome.spec.revision);
   });
 
   it("puts a previewed proposal in view over the spec, and takes it away", async () => {
     const { store, api } = setup();
-    store.read({ spec: await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" }) });
+    store.read(await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" }));
     const patch = { selection: { measure: AnalysisMeasure_Kind.RiskRatio } };
     store.preview(patch);
     expect(store.view()).toMatchObject({ proposed: patch, content: { selection: { measure: AnalysisMeasure_Kind.RiskRatio } } });

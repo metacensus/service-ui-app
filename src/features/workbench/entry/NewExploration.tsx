@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader, RadioGroup, SegmentedControl } from "@metacensus/library-ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice, PageHeader, RadioGroup, SegmentedControl } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
-import { dataSetCounts, SANDBOXES, startTarget, type Sandbox } from "./model";
+import { useCreateSpec } from "../spec/useSpec";
+import { writeFailure } from "../spec/write";
+import { dataSetCounts, SANDBOXES, specTarget, startContent, type Sandbox } from "./model";
 import { useDataSets } from "./useDataSets";
 
 const NewExploration = ({ topicId }: { topicId: string }) => {
@@ -11,9 +13,15 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
   const [runId, setRunId] = useState<string | null>(null);
   const [sandbox, setSandbox] = useState<Sandbox>("python");
 
+  const create = useCreateSpec(topicId);
+
+  // The spec is created at once, with the question's parts unset, and the Workbench opens at its id.
   const start = () => {
-    if (runId === null) return;
-    void navigate(startTarget(topicId, runId, sandbox));
+    const dataSet = dataSets.find((d) => d.runId === runId);
+    if (!dataSet || create.isPending) return;
+    create.mutate(startContent(dataSet, sandbox), {
+      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id, undefined)),
+    });
   };
 
   return (
@@ -64,10 +72,11 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
             Fixed for this exploration.
           </p>
           <div>
-            <Button disabled={runId === null} onClick={start}>
+            <Button disabled={runId === null || create.isPending} onClick={start}>
               Start
             </Button>
           </div>
+          {create.error && <Notice tone="alert">{writeFailure(create.error, "The exploration was not created")}</Notice>}
         </>
       )}
     </section>

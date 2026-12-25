@@ -20,7 +20,7 @@ import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
 import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
-import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { CONFIRM_STALE_NOTICE, confirmFailure, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
@@ -462,12 +462,6 @@ export type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 
-const Unsaved = () => (
-  <Section title="Studies">
-    <p className="text-sm">The studies show once the selection is saved.</p>
-  </Section>
-);
-
 const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
@@ -545,8 +539,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         queryClient.setQueryData(key, outcome.latest);
         setMessage({ tone: "info", text: CONFIRM_STALE_NOTICE });
       }
-    } catch {
-      setMessage({ tone: "alert", text: "The studies could not be confirmed. Try again." });
+    } catch (cause) {
+      setMessage({ tone: "alert", text: confirmFailure(cause, latest) });
     } finally {
       setConfirming(false);
     }
@@ -594,7 +588,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
  *  what the live proposal touches and flashes what an Apply wrote. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
-  return latest ? <Saved {...props} latest={latest} /> : <Unsaved />;
+  return latest ? <Saved {...props} latest={latest} /> : null;
 };
 
 export default Studies;

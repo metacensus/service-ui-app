@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { draftFor, type SpecPatch } from "../spec/model";
 import { SpecStore } from "../spec/store";
+import { createSpec } from "../spec/write";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
@@ -214,7 +215,7 @@ describe("the run's data", () => {
     expect(out).toEqual(Array.from({ length: 20 }, (_, i) => i * 2));
   });
 
-  it("offers only fields with a vocabulary, and sets a held draft's clauses by any field through to the create", async () => {
+  it("offers only fields with a vocabulary, and sets a new exploration's clauses by any field, each as a saved revision", async () => {
     const data = await readWith(OTHER_FIELDS);
     const groups = groupsOf(data.fields, new Set());
     expect(groups.flatMap((g) => g.fields.map((f) => f.name))).toContain("outcome_clean");
@@ -222,13 +223,13 @@ describe("the run's data", () => {
 
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture: yourDataFixture(OTHER_FIELDS) })) });
     const store = new SpecStore(api, TOPIC);
-    store.read({ draft: draftFor(RUN, "s001") });
+    store.read(await createSpec(api, TOPIC, draftFor(RUN, "s001")));
     const set = (patch: SpecPatch) => store.write(patch);
-    expect((await set({ selection: { outcome: filter("outcome_clean", ["toxicity"]) } })).kind).toBe("held");
-    expect((await set({ selection: { exposure: filter("variant", ["variant"]) } })).kind).toBe("held");
-    expect((await set({ selection: { comparator: filter("arm", ["wild type"]) } })).kind).toBe("held");
-    const created = await set({ selection: { measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(created.kind).toBe("created");
+    expect((await set({ selection: { outcome: filter("outcome_clean", ["toxicity"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { exposure: filter("variant", ["variant"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { comparator: filter("arm", ["wild type"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { measure: AnalysisMeasure_Kind.OddsRatio } })).kind).toBe("saved");
+    expect(store.base()?.revision).toBe(5);
   });
 });
 

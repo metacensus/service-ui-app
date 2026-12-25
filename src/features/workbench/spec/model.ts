@@ -1,6 +1,7 @@
 import {
   AnalysisMeasure_Kind,
   AnalysisSandbox_Kind,
+  AnalysisSpec_Part,
   type AnalysisComparability,
   type AnalysisCounts,
   type AnalysisSelection,
@@ -25,12 +26,9 @@ export type SpecPatch = {
 /** A write's change: a patch, or one worked out from the content the write applies to, which is what the write before it left. */
 export type SpecChange = SpecPatch | ((content: SpecContent) => SpecPatch);
 
-/** The spec the canvas renders: the latest revision, or a new exploration held
- *  in the app, with a previewed proposal applied when there is one. */
+/** The spec the canvas renders: the latest revision, with a previewed proposal applied when there is one. */
 export type SpecView = {
   content: SpecContent;
-  /** The revision it stands on; undefined while a new exploration is held. */
-  revision?: number;
   /** The proposal previewed over it, if any; the sections mark what it changes. */
   proposed?: SpecPatch;
 };
@@ -45,7 +43,7 @@ export const contentOf = ({ question, selection, comparability, plan, sandbox }:
 
 const EMPTY_COMPARABILITY: AnalysisComparability = { variants: [], studies: [], overlaps: [], exclusions: [] };
 
-/** A new exploration of a run, at the run's latest schema version, in the sandbox the member chose, with nothing selected but the counts the frame suggests. */
+/** The content a new exploration of a run is created with: the run's latest schema version, the sandbox the member chose, and nothing selected. */
 export const draftFor = (
   runId: string,
   schemaVersion: string,
@@ -76,11 +74,14 @@ export const applyPatch = (content: SpecContent, patch: SpecPatch): SpecContent 
   sandbox: patch.sandbox ?? content.sandbox,
 });
 
-/** Whether a selection can be created: its outcome, exposure, comparator and measure are set. */
-export const isComplete = ({ selection }: SpecContent): boolean =>
-  Boolean(
-    selection?.outcome &&
-      selection.exposure &&
-      selection.comparator &&
-      selection.measure !== AnalysisMeasure_Kind.Unspecified,
-  );
+/** The parts of the question still unset, in the order the canvas lists them: an absent clause or an `Unspecified` measure. */
+export const missingParts = ({ selection }: SpecContent): AnalysisSpec_Part[] =>
+  [
+    [AnalysisSpec_Part.Outcome, selection?.outcome],
+    [AnalysisSpec_Part.Exposure, selection?.exposure],
+    [AnalysisSpec_Part.Comparator, selection?.comparator],
+    [AnalysisSpec_Part.Measure, selection && selection.measure !== AnalysisMeasure_Kind.Unspecified],
+  ].flatMap(([part, set]) => (set ? [] : [part as AnalysisSpec_Part]));
+
+/** Whether the question's outcome, exposure, comparator and measure are all set. */
+export const isComplete = (content: SpecContent): boolean => missingParts(content).length === 0;

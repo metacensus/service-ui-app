@@ -29,6 +29,15 @@ const filter = (field: string, values: string[]) => ({ field, operator: Analysis
 const panelOf = (page: Page) => page.getByRole("dialog");
 
 /** Closes the open panel, which writes what was ticked. */
+/** Starts a new exploration of the first data set in R, as the entry page does, and lands on its Workbench. */
+async function start(page: Page) {
+  await page.goto("/topics/t1/topic-workbench");
+  await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+  await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
+}
+
 async function closePanel(page: Page) {
   await page.keyboard.press("Escape");
   await expect(panelOf(page)).toBeHidden();
@@ -278,7 +287,7 @@ async function setClause(page: Page, yourData: ReturnType<Page["getByRole"]>, cl
 test("under counts the arms may share a field, and the other arm's value is disabled, naming the arm", async ({ page }) => {
   const fake = createFake({ fixture: yourDataFixture(undefined, ["events", "total"]) });
   await serveFake(page, fake);
-  await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+  await start(page);
   const yourData = page.getByRole("region", { name: "Your data" });
 
   await setClause(page, yourData, "Outcome", /^outcome/, /^toxicity/);
@@ -507,10 +516,10 @@ test.describe("while a proposal is previewed", () => {
   });
 });
 
-test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {
+test("a new exploration whose fields are not named after its clauses is completed by hand, a revision per clause", async ({ page }) => {
   const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS, ["events", "total"]) });
   await serveFake(page, fake);
-  await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+  await start(page);
   const yourData = page.getByRole("region", { name: "Your data" });
 
   await setClause(page, yourData, "Outcome", /^outcome clean/, /^toxicity/);
@@ -518,7 +527,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await setClause(page, yourData, "Comparator", /^arm/, /^wild type/);
   for (const [clause, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"]])
     await expect(yourData.getByRole("button", { name: new RegExp(`^${clause} ${value}`) })).toBeVisible();
-  await expect(page).toHaveURL(/new\?run=run-1/);
+  await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
 
   const question = yourData.getByRole("group", { name: "The question" });
   await expect(question).toHaveAccessibleDescription("all four needed to run");
@@ -527,6 +536,8 @@ test("a new exploration whose fields are not named after its clauses is complete
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(question).toHaveAccessibleDescription("ready");
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
+  // Created as revision 1, then one revision per clause, at the one address.
+  expect(fake.state().specs.filter((s) => s.id === "as-new-1").map((s) => s.revision)).toEqual([1, 2, 3, 4, 5]);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toEqual({ events: "events", total: "total" });
 });

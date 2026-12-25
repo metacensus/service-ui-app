@@ -1,6 +1,6 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSandbox_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { applyPatch, draftFor, isComplete } from "./model";
+import { applyPatch, draftFor, isComplete, missingParts } from "./model";
 
 const filter = (field: string) => ({ field, operator: AnalysisFilter_Operator.In, values: ["a"], acts: [] });
 
@@ -25,6 +25,16 @@ describe("the spec model", () => {
     expect(draft.selection?.counts).toEqual({ events: "events", total: "total" });
     expect(applyPatch(draft, { selection: { counts: { events: "cases", total: "n" } } }).selection?.counts).toEqual({ events: "cases", total: "n" });
     expect(draftFor("run-1", "s001").selection?.counts).toBeUndefined();
+  });
+
+  it("names each unset part in order, and none once all four are set", () => {
+    const draft = draftFor("run-1", "s001");
+    expect(missingParts(draft)).toEqual([AnalysisSpec_Part.Outcome, AnalysisSpec_Part.Exposure, AnalysisSpec_Part.Comparator, AnalysisSpec_Part.Measure]);
+    const some = applyPatch(draft, { selection: { exposure: filter("exposure"), measure: AnalysisMeasure_Kind.OddsRatio } });
+    expect(missingParts(some)).toEqual([AnalysisSpec_Part.Outcome, AnalysisSpec_Part.Comparator]);
+    const all = applyPatch(some, { selection: { outcome: filter("outcome"), comparator: filter("comparator") } });
+    expect(missingParts(all)).toEqual([]);
+    expect(missingParts({ ...draft, selection: undefined })).toHaveLength(4);
   });
 
   it("is complete once outcome, exposure, comparator and measure are set", () => {
