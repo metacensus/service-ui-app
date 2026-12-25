@@ -195,14 +195,24 @@ describe("RunResultsView", () => {
       run,
       result: covered,
       paperItems: [item('["colour","crimson"]', "low_confidence"), item("pair", "conflict", "hue_split")],
-      runWideItems: [],
+      runWideItems: [{ ...item("wide", "rule"), covers: [{ rowKey: "elsewhere", field: "colour_batch.tone" }] }, { ...item("bare", "rule"), covers: [] }],
     };
     const markup = renderToStaticMarkup(<RunResultsView data={data} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />);
     const review = markup.slice(markup.indexOf("Review set")).replace(/<[^>]*>/g, " ");
     expect(review).toContain("Low-confidence reading");
     expect(review).toContain("Hue split");
     expect(review).toMatch(/\bshade\b/);
-    for (const raw of ["crimson", "low_confidence", "conflict", "hue_split", "colour_batch"]) expect(review).not.toContain(raw);
+    expect(review).toContain("colour batch.tone");
+    for (const raw of ["crimson", "low_confidence", "hue_split", "colour_batch"]) expect(review.toLowerCase()).not.toContain(raw);
+  });
+
+  it("gives an item with no words of its own and no covers its kind's title and no body", () => {
+    const bare = { ...(runWideJson as ReviewSet).reviewItems[0], key: "bare", kind: "rule", summary: "", covers: [] };
+    const card = (items: typeof bare[]) =>
+      renderToStaticMarkup(<RunResultsView data={{ run, result, paperItems: [], runWideItems: items }} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" />).split("Run-wide review set")[1];
+    expect(card([bare])).toContain("Rule");
+    expect(card([bare])).not.toContain("mc-card-body");
+    expect(card([{ ...bare, summary: "said" }])).toContain("mc-card-body");
   });
 
   it("says the paper has no rows when the run has no result for it", () => {

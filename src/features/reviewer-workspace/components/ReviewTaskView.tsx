@@ -30,6 +30,7 @@ import {
 } from "../model/reviewEvidence";
 import {
   questionDetail,
+  questionField,
   taskHistory,
   taskQuestionMembers,
 } from "../model/reviewTaskPage";
@@ -189,7 +190,7 @@ const ReviewTaskView = ({
           data-testid="task-focus-question"
           className="font-bold [overflow-wrap:anywhere]"
         >
-          {`Should ${detail.questions[focus].field} = `}
+          {`Should ${questionField(detail.questions[focus])} = `}
           <SourceRef evidence={evidence} subject={questionSubject(focus)}>
             {focusValue}
           </SourceRef>

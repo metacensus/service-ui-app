@@ -113,16 +113,11 @@ export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
 export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
 
-/** What a review item is about: the paper's own words for it, else the fields it covers. */
 export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
   if (item.summary) return item.summary;
   const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
   return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
 }
-
-/** A review item's line: its kind, then what it is about. */
-export const reviewItemLine = (item: ReviewItem, rows: readonly ResultRow[], terms: RunTerms) =>
-  [terms.reviewKind(item.kind), reviewItemText(item, rows)].filter(Boolean).join(": ");
 
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {

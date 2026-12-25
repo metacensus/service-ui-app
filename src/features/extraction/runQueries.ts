@@ -82,7 +82,6 @@ export const useSortParam = (): TitleSort | undefined => {
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
-/** The run's terms in a member's words, built once per run on a page. */
 export function useRunTerms(run: Run | null | undefined): RunTerms {
   const engineVersion = run?.engine?.version;
   return useMemo(() => runTerms({ engineVersion }), [engineVersion]);

@@ -70,8 +70,9 @@ describe("the review landing", () => {
       </QueryClientProvider>
     );
     const text = markup.replace(/<[^>]*>/g, " ");
-    expect(text).toContain("Low-confidence reading: shade");
-    expect(text).toContain("Conflict: shade");
-    for (const raw of ["crimson", "low_confidence", "conflict", "colour_batch"]) expect(text).not.toContain(raw);
+    expect(text).toContain("Low-confidence reading");
+    expect(text).toContain("Conflict");
+    expect(text).toMatch(/\bshade\b/);
+    for (const raw of ["crimson", "low_confidence", "colour_batch"]) expect(text.toLowerCase()).not.toContain(raw);
   });
 });

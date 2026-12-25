@@ -61,6 +61,7 @@ function Row({ row, evidence }: { row: ResultRow; evidence: Evidence }) {
 type ReviewOf = { evidence: Evidence; rows: readonly ResultRow[]; terms: RunTerms };
 
 function ReviewItemCard({ item, evidence, rows, terms }: { item: ReviewItem } & ReviewOf) {
+  const text = reviewItemText(item, rows);
   return (
     <Card
       level={3}
@@ -69,9 +70,11 @@ function ReviewItemCard({ item, evidence, rows, terms }: { item: ReviewItem } & 
       tags={item.tier ? <Chip family="grey">{terms.tier(item.tier)}</Chip> : undefined}
       meta={item.seconds > 0 ? `About ${item.seconds} s` : undefined}
     >
-      <SourceRef evidence={evidence} subject={itemSubject(item.key)}>
-        {reviewItemText(item, rows)}
-      </SourceRef>
+      {text && (
+        <SourceRef evidence={evidence} subject={itemSubject(item.key)}>
+          {text}
+        </SourceRef>
+      )}
     </Card>
   );
 }

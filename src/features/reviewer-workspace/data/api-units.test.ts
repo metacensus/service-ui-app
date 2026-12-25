@@ -157,17 +157,21 @@ describe("reviewIndexFromSets", () => {
 describe("reviewTasksFromSets", () => {
   const doc = reviewTasksFromSets("P1", SETS, P1, terms);
 
-  it("titles a task by its kind's words, then the paper's words for it or the fields it covers, never its key", () => {
-    const batch = result("P9", [{ entity: "colour_batch", key: "b1", parentKey: "", cells: [{ field: "colour_batch.shade", values: [text("red")], evidenceKeys: [], derivations: [] }] }]);
-    const sets = [set("P9", [
-      item('["colour","crimson"]', { kind: "low_confidence", summary: "", covers: [{ rowKey: "b1", field: "colour_batch.shade" }] }),
-      item("said", { summary: "shade as printed", covers: [{ rowKey: "b1", field: "colour_batch.shade" }] }),
-    ])];
-    const titles = [
-      ...reviewIndexFromSets("R", sets, new Map([["P9", batch]]), terms).papers[0].task_list,
-      ...reviewTasksFromSets("P9", sets, batch, terms).tasks,
-    ].map((t) => t.title);
-    expect(titles).toEqual(["Low-confidence reading: shade", "Value: shade as printed", "Low-confidence reading: shade", "Value: shade as printed"]);
+  it("titles a task by the paper's words for it, else the fields it covers, else its kind's words, never its key", () => {
+    const shade = { rowKey: "b1", field: "colour_batch.shade" };
+    const batch = result("P9", [{ entity: "colour_batch", key: "b1", parentKey: "", cells: [{ field: shade.field, values: [text("red")], evidenceKeys: ["e1"], derivations: [] }] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "", text: "q" }]);
+    const sets = [
+      set("P9", [
+        item('["colour","crimson"]', { kind: "low_confidence", summary: "", covers: [shade] }),
+        item("said", { summary: "shade as printed", covers: [shade] }),
+        item("bare", { kind: "rule", summary: "", evidenceKeys: ["e1"] }),
+      ]),
+      set("", [item("wide", { kind: "rule", summary: "", covers: [shade, { rowKey: "elsewhere", field: "colour_batch.tone" }] })]),
+    ];
+    const titles = (tasks: { title: string }[]) => tasks.map((t) => t.title);
+    const expected = ["shade", "shade as printed", "Rule", "shade, colour batch.tone"];
+    expect(titles(reviewIndexFromSets("R", sets, new Map([["P9", batch]]), terms).papers[0].task_list)).toEqual(expected);
+    expect(titles(reviewTasksFromSets("P9", sets, batch, terms).tasks)).toEqual(expected);
   });
 
   it("holds a task for each task of the index, by the same ids", () => {
@@ -179,6 +183,7 @@ describe("reviewTasksFromSets", () => {
     const [question] = doc.tasks[0].questions;
     expect(question).toEqual({
       field: "dose",
+      entity: "arm",
       value_text: "5",
       values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1], cell: text("5") }],
     });

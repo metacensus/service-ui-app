@@ -1,4 +1,5 @@
 import { ApiError, type Judgment } from "@metacensus/library-api";
+import { runFieldName } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
 import { isUnserved } from "@/lib/apiClient";
@@ -60,9 +61,10 @@ export function questionRowHeaders(
     : null;
 }
 
+export const questionField = (question: ReviewTaskQuestion) => runFieldName(question.entity ?? "", question.field);
+
 /** "n events = 2" */
-export const questionLabel = (question: ReviewTaskQuestion) =>
-  `${question.field.replace(/_/g, " ")} = ${question.value_text}`;
+export const questionLabel = (question: ReviewTaskQuestion) => `${questionField(question)} = ${question.value_text}`;
 
 export const questionRowCount = (task: ReviewTaskDetail, questionIndex: number) =>
   new Set(task.questions[questionIndex].values.flatMap((v) => v.rows)).size;

@@ -1,6 +1,6 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type ReviewItem, type ReviewSet, type Run, type Value } from "@metacensus/library-api";
 import type { RunTerms } from "@metacensus/library-ui";
-import { cellText, reviewItemLine } from "@/features/extraction";
+import { cellText, reviewItemText } from "@/features/extraction";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { isStated, passageFrom, ruleGroupsOf, rulesOf, showsMigration, type ValueRule, type ValueRuleSet } from "../model/valueRules";
 import type {
@@ -104,7 +104,7 @@ function taskHead(task: PaperTask, result: Result, terms: RunTerms) {
     kind: task.item.kind,
     selected: task.item.selected,
     mandatory: task.item.mandatory,
-    title: reviewItemLine(task.item, result.rows, terms),
+    title: reviewItemText(task.item, result.rows) || terms.reviewKind(task.item.kind),
     source_line: sourceLine(task.item, result),
   };
 }
@@ -200,6 +200,7 @@ export function reviewTasksFromSets(
       }
       return {
         field,
+        entity: leaves.entity(rows[0], field),
         value_text: byText.size === 1 ? [...byText.keys()][0] : `${byText.size} values`,
         values: [...byText].map(([text, v]) => ({
           field,
