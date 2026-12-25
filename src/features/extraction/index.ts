@@ -16,6 +16,7 @@ export {
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
 export { cellSubject, cellText, pickerRuns, runEvidence, runLabel, selectRun } from "./runModel";
+export { runEntities } from "@metacensus/library-ui";
 export {
   judgedState,
   judgmentsQuery,

@@ -210,7 +210,7 @@ export function openReads(settled: boolean[]): boolean[] {
 
 /**
  * The groups of the run's entities across every frame it adopted: each entity, titled, after its parent
- * and at its depth, siblings in the frame's order, an entity in a parent cycle
+ * and at its depth, siblings in the merged entities' order (an entity a later frame re-names moves last), an entity in a parent cycle
  * a root, with its fields by their summary names and the entries of each
  * vocabulary they hold, once per vocabulary, each with the fields of the
  * entity that hold it.

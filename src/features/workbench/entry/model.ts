@@ -1,4 +1,4 @@
-import { runEntities } from "@metacensus/library-ui";
+import { runEntities } from "@/features/extraction";
 import {
   Analysis_Status,
   AnalysisSandbox_Kind,
