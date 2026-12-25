@@ -1,6 +1,5 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery, useRunParam, useSelectedRun } from "@/features/extraction";
-import { latestSealed } from "@metacensus/library-ui";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { judgmentsQuery, resultsQuery, reviewSetsQuery, useRunSelection } from "@/features/extraction";
+import { useQueries } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
 
@@ -12,10 +11,8 @@ export type Part<T> = Read & { data: T | undefined };
  * review progress. Each part waits on, and fails with, only its own reads and the run's.
  */
 export const useExtraction = (topicId: string) => {
-  const selected = useSelectedRun(topicId);
-  const run = selected.data;
-  const allRuns = useQuery(runsQuery(topicId)).data;
-  const urlRun = useRunParam();
+  const selected = useRunSelection(topicId);
+  const run = selected.data?.run;
   const runId = run?.id ?? "";
   const enabled = runId !== "";
   const [results, reviewSets, judgments] = useQueries({
@@ -38,10 +35,8 @@ export const useExtraction = (topicId: string) => {
   return {
     /** The selected run: undefined until read, null for a topic with none. */
     run,
-    /** True when the URL names a run the topic lacks. */
-    unknownRun: run === null && urlRun !== undefined,
-    /** True when the topic has runs and none is sealed. */
-    noneSealed: allRuns !== undefined && allRuns.length > 0 && latestSealed(allRuns) === null,
+    /** Why no run is selected: none at all, none sealed, or an unknown id. */
+    why: selected.data?.why,
     /** The read of the runs, which every part waits on. */
     read: selected,
     rows: part([results], results.data && resultRows(results.data)),

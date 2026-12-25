@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouterLink } from "@/lib/routerLink";
 import { PaperLink } from "@/features/papers";
 import type { Run } from "@metacensus/library-api";
-import { pickerRuns, runLabel, selectRun, sortedEntries, type ResultsEntry } from "./runModel";
+import { pickerRuns, runLabel, runSelection, sortedEntries, type ResultsEntry } from "./runModel";
 import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
@@ -29,11 +29,11 @@ const resultsPaperPath = (topicId: string, paperId: string, runId?: string, sort
 export function RunPicker({ topicId }: { topicId: string }) {
   const runs = useQuery(runsQuery(topicId)).data ?? [];
   const runId = useRunParam();
-  const selected = selectRun(runs, runId);
+  const selected = runSelection(runs, runId).run;
   const sort = useSortParam();
   const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
   const navigate = useNavigate();
-  if (runs.length < 2) return null;
+  if (runs.length === 0 || (runs.length === 1 && selected?.id === runs[0]!.id)) return null;
   const { named, earlier } = pickerRuns(runs);
   const options = (list: Run[]) =>
     list.map((run) => (

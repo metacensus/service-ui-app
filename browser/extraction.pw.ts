@@ -73,7 +73,7 @@ test("a successful empty run list needs no retry", async ({ page }) => {
   await stubPaper(page);
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [] })));
   await page.goto("/topics/t1/topic-review/results/p1");
-  await expect(page.getByText("No run yet")).toBeVisible();
+  await expect(page.getByText("No run yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 

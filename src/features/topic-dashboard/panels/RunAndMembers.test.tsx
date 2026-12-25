@@ -1,4 +1,4 @@
-import { selectRun } from "@/features/extraction";
+import { runSelection } from "@/features/extraction";
 import { papersQuery, type PaperRow } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
@@ -19,6 +19,10 @@ vi.mock("@/features/members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useTopicMembers: () => reads.members,
   useUsers: () => ({ data: [{ id: "hopeful", name: "Hope Ful" }] }),
+}));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string }) => unknown }) => select({ pathname: "/topics/t1" }),
 }));
 vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
 
@@ -45,7 +49,7 @@ const member = (id: string, name: string, joined: string) => ({ id, joined, user
 
 const render = ({ runs = undefined as Run[] | undefined, members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
   const client = new QueryClient();
-  reads.extraction = { ...(reads.extraction as object), ...(runs && { run: selectRun(runs) }) };
+  reads.extraction = { ...(reads.extraction as object), ...(runs && { run: runSelection(runs).run }) };
   client.setQueryData(papersQuery("t1").queryKey, papers);
   client.setQueryData(propsQuery("t1").queryKey, props);
   client.setQueryData(topicVotesQuery("t1").queryKey, votes);
@@ -132,15 +136,16 @@ describe("the run and members panel's states", () => {
   const runs = [run("r1", "pass-1", "2026-01-01T00:00:00Z")];
 
   it("says the run is unknown when the URL names one the topic lacks, sealed runs or not", () => {
-    reads.extraction = extraction({ run: null, unknownRun: true, noneSealed: true });
+    reads.extraction = extraction({ run: null, why: "unknown" });
     const html = render({});
     expect(html).toContain("Unknown run.");
+    expect(html).toContain("Show the newest sealed run");
     expect(html).not.toContain("No sealed run yet.");
     expect(html).not.toContain("No run yet.");
   });
 
   it("says no sealed run yet when the topic has runs and none is sealed", () => {
-    reads.extraction = extraction({ run: null, noneSealed: true });
+    reads.extraction = extraction({ run: null, why: "unsealed" });
     const html = render({});
     expect(html).toContain("No sealed run yet.");
     expect(html).not.toContain("No run yet.");

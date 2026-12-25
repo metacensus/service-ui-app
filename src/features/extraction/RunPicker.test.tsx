@@ -38,6 +38,17 @@ describe("RunPicker", () => {
     expect(html).toMatch(new RegExp(`<option value="${sealed.id}"[^>]*selected`));
   });
 
+  it("lists a lone unsealed run, so a member can reach it", () => {
+    const html = render([writing]);
+    expect(html).toContain("still-writing");
+    expect(html).toContain("No sealed run");
+  });
+
+  it("hides when the topic's one run is the one selected, and when it has none", () => {
+    expect(render([sealed])).toBe("");
+    expect(render([])).toBe("");
+  });
+
   it("lists every run when none is sealed", () => {
     const html = render([writing, { ...writing, id: "run-earlier", name: "earlier-writing", recorded: "2026-12-10T00:00:00Z" }]);
     expect(html).toContain("still-writing");
