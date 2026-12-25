@@ -7,7 +7,7 @@ import { useTopic } from "@/hooks/useTopics";
 import type { Prop } from "../../../types/Prop";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useEffect, useRef, useState } from "react";
-import { sectionsOf, statementsOf } from "./positions";
+import { nextWaiting, sectionsOf, statementsOf } from "./positions";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 
@@ -25,7 +25,8 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const { members, isPending: membersPending, isError: membersError, refetch: refetchMembers } = useTopicMembers(topicId);
   const member = !!members && !!userId && isMember(members, userId);
   const [proposing, setProposing] = useState(false);
-  const [cast, setCast] = useState(false);
+  const [openId, setOpenId] = useState<string>();
+  const [focusAfter, setFocusAfter] = useState<{ cast: string; target: string }>();
   const [voted, setVoted] = useState(false);
   const dashboard = useRouterLink()(`/topics/${topicId}/topic-dashboard`);
 
@@ -34,17 +35,16 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
   const statements = props.data ? statementsOf(props.data) : [];
   const sections = member ? sectionsOf(statements, votes.data, userId) : undefined;
   const waiting = sections?.waiting ?? [];
-  const firstWaiting = waiting[0]?.id;
 
-  // Once a vote is cast, the next card that waits takes focus, after the dialog has handed focus back.
+  // Casting a vote moves focus to the next card that waits; when none does, it stays on the cast
+  // card, which now shows the vote. The card moves between sections, so focus is set by anchor
+  // once the list has re-sorted.
+  const waitingIds = useRef<readonly string[]>([]);
   useEffect(() => {
-    if (!cast) return;
-    const timer = window.setTimeout(() => {
-      setCast(false);
-      if (firstWaiting) document.getElementById(statementAnchor(firstWaiting))?.focus();
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [cast, firstWaiting]);
+    if (!focusAfter || !sections?.voted.some((statement) => statement.id === focusAfter.cast)) return;
+    document.getElementById(statementAnchor(focusAfter.target))?.focus();
+    setFocusAfter(undefined);
+  }, [focusAfter, sections]);
 
   // A link ending `#statement-<id>` finds its card once the list is in its final layout.
   const scrolled = useRef(false);
@@ -67,8 +67,16 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         votes={votes}
         userId={userId}
         canVote={member}
+        open={openId === statement.id}
+        onOpen={() => {
+          // The order the voter saw is where "next" is read, before the votes re-sort it.
+          waitingIds.current = waiting.map((waiter) => waiter.id);
+          setOpenId(statement.id);
+        }}
+        onClose={() => setOpenId(undefined)}
         onCast={() => {
-          setCast(true);
+          setFocusAfter({ cast: statement.id, target: nextWaiting(waitingIds.current, statement.id) });
+          setOpenId(undefined);
           setVoted(true);
         }}
       />

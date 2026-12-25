@@ -104,3 +104,9 @@ export const sectionsOf = (
 /** One prop's votes out of a topic's. */
 export const votesOfProp = (votes: readonly VoteSigned[], propId: string) =>
   votes.filter((vote) => vote.content?.propId === propId);
+
+/** The statement to focus once `castId` is voted on: the next waiting one, else the first other, else the cast one itself. */
+export const nextWaiting = (waiting: readonly string[], castId: string) => {
+  const at = waiting.indexOf(castId);
+  return (at >= 0 ? waiting[at + 1] : undefined) ?? waiting.find((id) => id !== castId) ?? castId;
+};

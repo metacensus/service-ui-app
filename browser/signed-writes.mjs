@@ -179,20 +179,20 @@ export async function checkWrites(browser, origin, api) {
   }
 
   /** The POST is held until the dialog's notice says the prompt signed and the record is saving. */
-  async function submitSignedRecord({ path, notice, button, content }) {
+  async function submitSignedRecord({ path, notice, button, content, scope = dialog }) {
     const url = new URL(path, origin).href;
     await page.route(url, async (route) => {
-      if (route.request().method() === "POST") await dialog.getByText(notice, { exact: true }).waitFor();
+      if (route.request().method() === "POST") await scope.getByText(notice, { exact: true }).waitFor();
       await route.continue();
     });
     const before = await credential();
     const [created] = await Promise.all([
       page.waitForResponse(posted(url)),
-      dialog.getByRole("button", { name: button, exact: true }).click(),
+      scope.getByRole("button", { name: button, exact: true }).click(),
     ]);
     await page.unroute(url);
     const stored = await readBack({ created, path, content });
-    await dialog.waitFor({ state: "hidden" });
+    await scope.waitFor({ state: "hidden" });
     const after = await credential();
     assert.equal(after.credentialId, before.credentialId);
     assert.equal(after.signCount - before.signCount, 1, "one submit must produce exactly one passkey assertion");
@@ -250,15 +250,16 @@ export async function checkWrites(browser, origin, api) {
 
   // The topic is new, so its one statement holds the page's one Vote button.
   await page.getByRole("button", { name: "Vote", exact: true }).click();
-  await dialog.getByRole("radio", { name: /^For\b/ }).check();
+  const form = page.getByRole("form", { name: "Vote on the statement" });
+  await form.getByRole("radio", { name: /^For\b/ }).check();
   const explanation = "I support this statement.";
-  await dialog.getByLabel("Explanation", { exact: true }).fill(explanation);
+  await form.getByLabel("Explanation", { exact: true }).fill(explanation);
   // A Windows double-click can select the trailing space. Drag just inside the word's edges.
   const cited = "evidence";
   const start = statement.indexOf(cited);
   const end = start + cited.length;
   await page.evaluate(() => document.fonts.ready);
-  const { left, right, y } = await dialog.getByText(statement, { exact: true }).evaluate((node, { start, end }) => {
+  const { left, right, y } = await form.getByText(statement, { exact: true }).evaluate((node, { start, end }) => {
     const range = document.createRange();
     range.setStart(node.firstChild, start);
     range.setEnd(node.firstChild, end);
@@ -269,11 +270,12 @@ export async function checkWrites(browser, origin, api) {
   await page.mouse.down();
   await page.mouse.move(right - 1, y, { steps: 5 });
   await page.mouse.up();
-  await dialog.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
+  await form.getByText(`Citing “${cited}”`, { exact: true }).waitFor();
   await submitSignedRecord({
     path: `${topicPath}/${topicID}/prop/${encodeURIComponent(proposal.id)}/vote`,
     notice: "Signed. Saving the vote…",
     button: "Cast vote",
+    scope: form,
     content: {
       topicId: topic.id, propId: proposal.id, userId, position: "For", explanation,
       citations: [{ start, end }],
@@ -285,10 +287,8 @@ export async function checkWrites(browser, origin, api) {
   const mark = { name: "Protected: signed by its author", exact: true };
   const card = page.getByRole("listitem").filter({ hasText: statement });
   await card.getByRole("img", mark).waitFor();
-  await card.getByRole("button", { name: "View votes", exact: true }).click();
-  await dialog.getByRole("img", mark).waitFor();
-  await page.keyboard.press("Escape");
-  await dialog.waitFor({ state: "hidden" });
+  await card.getByRole("button", { name: "Change your vote", exact: true }).click();
+  await card.getByRole("img", mark).nth(1).waitFor();
   console.log("The statement and the vote show the mark the browser verified.");
   await logInWithSecondKey(page, origin, cdp, internal, account);
 }
