@@ -132,7 +132,7 @@ async function proposeAndVote({ context, page }: { context: BrowserContext; page
         );
   });
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   await page.getByRole("button", { name: "Propose an admission" }).click();
   const dialog = page.getByRole("dialog", { name: "Propose an admission" });
   await dialog.getByLabel("Person").selectOption({ label: tagged("u2", "Ada Byron") });

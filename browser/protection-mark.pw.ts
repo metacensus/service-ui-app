@@ -126,7 +126,7 @@ test("a question and a proposed admission show the key beside who made them", as
   await expect(question.getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
   await expect(admission.getByRole("gridcell", { name: `${tagged("u2", "Grace Hopper")} Protected: signed by ${tagged("u2", "Grace Hopper")}` })).toBeVisible();
