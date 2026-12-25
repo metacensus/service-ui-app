@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, Provenance_Act, Value_Kind } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { codedFailure } from "@/test/codedFailure";
 import type { ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import type { ProvSource } from "../types";
@@ -165,11 +166,11 @@ describe("the task's decision history", () => {
     correct.recorded = "2026-09-23T11:00:05Z";
     const other = judgment(T3.item_key, Provenance_Act.Confirmed, "u2", "2026-09-23T12:00:00Z");
     const itemKey = flag.itemKey;
-    expect(taskHistory([flag, correct, other], itemKey)).toEqual([
+    expect(taskHistory([flag, correct, other], itemKey, runTerms({}))).toEqual([
       { id: correct.id, state: "corrected", userId: "u2", at: "2026-09-23T11:00:05Z", corrected: "2", note: "" },
       { id: flag.id, state: "flagged", userId: "u1", at: "2026-09-23T10:00:00Z", corrected: "", note: "check the table" },
     ]);
-    expect(taskHistory([], itemKey)).toEqual([]);
+    expect(taskHistory([], itemKey, runTerms({}))).toEqual([]);
   });
 });
 

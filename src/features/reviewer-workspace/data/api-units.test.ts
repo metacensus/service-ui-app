@@ -12,10 +12,12 @@ import { runTerms } from "@metacensus/library-ui";
 import {
   reviewIndexFromSets,
   reviewTaskId,
-  reviewTasksFromSets,
+  reviewTasksFromSets as tasksIn,
 } from "./api-units";
 
 const terms = runTerms({ report: () => {} });
+const reviewTasksFromSets = (paperId: string, sets: ReviewSet[], result: Result, run?: Run, given = terms) =>
+  tasksIn(paperId, sets, result, run, given);
 
 // Synthetic: two papers, P1 with rows r1 and r2, P2 with row s1.
 
@@ -155,7 +157,7 @@ describe("reviewIndexFromSets", () => {
 });
 
 describe("reviewTasksFromSets", () => {
-  const doc = reviewTasksFromSets("P1", SETS, P1, terms);
+  const doc = reviewTasksFromSets("P1", SETS, P1);
 
   it("titles a task by the paper's words for it, else the fields it covers, else its kind's words, never its key", () => {
     const shade = { rowKey: "b1", field: "colour_batch.shade" };
@@ -171,7 +173,7 @@ describe("reviewTasksFromSets", () => {
     const titles = (tasks: { title: string }[]) => tasks.map((t) => t.title);
     const expected = ["shade", "shade as printed", "Rule", "shade, colour batch.tone"];
     expect(titles(reviewIndexFromSets("R", sets, new Map([["P9", batch]]), terms).papers[0].task_list)).toEqual(expected);
-    expect(titles(reviewTasksFromSets("P9", sets, batch, terms).tasks)).toEqual(expected);
+    expect(titles(reviewTasksFromSets("P9", sets, batch).tasks)).toEqual(expected);
   });
 
   it("holds a task for each task of the index, by the same ids", () => {
@@ -210,7 +212,7 @@ describe("a parent row's cell", () => {
       [0, 0],
       [1, 0],
     ]);
-    const [question] = reviewTasksFromSets("P3", sets, P3, terms).tasks[0].questions;
+    const [question] = reviewTasksFromSets("P3", sets, P3).tasks[0].questions;
     expect(question.values).toEqual([{ field: "design", value: "RCT", sources: [], rows: [0, 1], cell: text("RCT") }]);
   });
 });
@@ -222,46 +224,58 @@ describe("a cell's rules", () => {
   const sets = [set("P4", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] }), item("a", { kind: "atom", evidenceKeys: ["e1"] })])];
 
   it("gives a question the passages of the cell's rules as its sources", () => {
-    const [task] = reviewTasksFromSets("P4", sets, P4, terms).tasks;
+    const [task] = reviewTasksFromSets("P4", sets, P4).tasks;
     expect(task.questions[0].values[0].sources).toEqual([0]);
     expect(task.citations.map((c) => c.quote)).toEqual(["q1"]);
   });
 
   it("gives a value its rules, with the passages as the document's own sources, and whether the paper prints it", () => {
     const run = { id: "R", frames: [{ version: "s1", entities: [{ name: "arm", fields: [{ name: "dose", mode: "stated" }] }] }] } as unknown as Run;
-    const doc = reviewTasksFromSets("P4", sets, { ...P4, schemaVersion: "s1" }, terms, run);
+    const doc = reviewTasksFromSets("P4", sets, { ...P4, schemaVersion: "s1" }, run);
     const rules = doc.tasks[0].questions[0].values[0].rules!;
     expect(rules.groups).toEqual([{ rowIndexes: [0], rules: [{ rule: "total_from_arms", version: "1", fields: ["n", "arms"], passages: [doc.evidence.sources[0]] }] }]);
     expect(rules.withoutRules).toEqual([]);
     expect(rules.stated).toBe(true);
-    expect(reviewTasksFromSets("P4", sets, P4, terms).tasks[0].questions[0].values[0].rules!.stated).toBeUndefined();
+    expect(reviewTasksFromSets("P4", sets, P4).tasks[0].questions[0].values[0].rules!.stated).toBeUndefined();
   });
 
   it("holds the present value of each column a rule names, leaving out one the row lacks", () => {
     const withN = result("P6", [{ entity: "arm", key: "r1", parentKey: "", cells: [ruled, { field: "n", values: [text("40")], evidenceKeys: [], derivations: [] }] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" }]);
-    const doc = reviewTasksFromSets("P6", [set("P6", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], withN, terms);
+    const doc = reviewTasksFromSets("P6", [set("P6", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], withN);
     expect(doc.tasks[0].questions[0].values[0].rules!.columns).toEqual({ n: "40" });
   });
 
   it("carries the version a migration set a value at, even where no rule names it", () => {
     const migrated = result("P7", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [], derivations: [], migration: { version: "s002" } }] }], []);
-    const rules = reviewTasksFromSets("P7", [set("P7", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], migrated, terms).tasks[0].questions[0].values[0].rules!;
+    const rules = reviewTasksFromSets("P7", [set("P7", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], migrated).tasks[0].questions[0].values[0].rules!;
     expect(rules.migration).toBe("s002");
     expect(rules.groups).toEqual([]);
   });
 
   it("leaves out the migration of a cell that cites a passage of its own", () => {
     const cited = result("P8", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: ["e1"], derivations: [], migration: { version: "s002" } }] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "Methods", text: "q1" }]);
-    expect(reviewTasksFromSets("P8", [set("P8", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], cited, terms).tasks[0].questions[0].values[0].rules).toBeUndefined();
+    expect(reviewTasksFromSets("P8", [set("P8", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], cited).tasks[0].questions[0].values[0].rules).toBeUndefined();
   });
 
   it("leaves a value no cell names a rule for without rules", () => {
     const bare = result("P5", [{ entity: "arm", key: "r1", parentKey: "", cells: [{ field: "dose", values: [text("5")], evidenceKeys: [], derivations: [] }] }], []);
-    expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare, terms).tasks[0].questions[0].values[0].rules).toBeUndefined();
+    expect(reviewTasksFromSets("P5", [set("P5", [item("v", { covers: [{ rowKey: "r1", field: "dose" }] })])], bare).tasks[0].questions[0].values[0].rules).toBeUndefined();
   });
 
   it("takes an uncovering item's members only from the cells that cite its evidence, not from cells whose rules used it", () => {
     const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]]), terms).papers[0].task_list;
     expect(atom).toBeUndefined();
+  });
+});
+
+describe("a review task's values", () => {
+  it("read through the run's terms: a retired entry shows as the one that replaced it", () => {
+    const colours = runTerms({
+      vocabularies: [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }],
+    });
+    const crimson: Value = { kind: Value_Kind.Term, text: "", number: "", flag: false, missing: "", term: { vocabulary: "colour", id: "crimson", printed: "" } };
+    const row = { entity: "colour_batch", key: "c1", parentKey: "", cells: [{ field: "colour", values: [crimson], evidenceKeys: [], derivations: [] }] };
+    const doc = reviewTasksFromSets("P9", [set("P9", [item("v", { covers: [{ rowKey: "c1", field: "colour" }] })])], result("P9", [row]), undefined, colours);
+    expect(doc.tasks[0].questions[0].values[0].value).toBe("Scarlet");
   });
 });

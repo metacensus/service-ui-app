@@ -145,7 +145,8 @@ export function reviewIndexFromSets(
 /** A value's rules over the findings it covers; absent where none names a rule. */
 function ruleSetOf(
   found: { row_index: number; rules: ValueRule[] }[],
-  { stated, cell, held }: { stated: boolean | undefined; cell: ResultCell | undefined; held: (field: string) => ResultCell | undefined }
+  { stated, cell, held }: { stated: boolean | undefined; cell: ResultCell | undefined; held: (field: string) => ResultCell | undefined },
+  terms: RunTerms
 ): ValueRuleSet | undefined {
   const { groups, withoutRules } = ruleGroupsOf(found);
   const migration = cell && showsMigration(cell.migration?.version, cell.evidenceKeys.length) ? cell.migration?.version : undefined;
@@ -153,7 +154,7 @@ function ruleSetOf(
   const columns: Record<string, string> = {};
   for (const field of new Set(groups.flatMap((g) => g.rules.flatMap((r) => r.fields)))) {
     const column = held(field);
-    if (column && !column.values.some((v) => v.kind === Value_Kind.Missing)) columns[field] = cellText(column);
+    if (column && !column.values.some((v) => v.kind === Value_Kind.Missing)) columns[field] = cellText(column, terms);
   }
   return {
     groups,
@@ -171,8 +172,8 @@ export function reviewTasksFromSets(
   paperId: string,
   sets: readonly ReviewSet[],
   result: Result,
-  terms: RunTerms,
-  run?: Run
+  run: Run | undefined,
+  terms: RunTerms
 ): ReviewTasksDocument {
   const sourceIndex = new Map(result.evidence.map((e, i) => [e.key, i]));
   const sources: ReviewSource[] = result.evidence.map(passageFrom);
@@ -191,7 +192,7 @@ export function reviewTasksFromSets(
       const byText = new Map<string, { rows: number[]; sources: number[]; cell?: Value; found: { row_index: number; rules: ValueRule[] }[] }>();
       for (const row of rows) {
         const cell = leaves.cell(row, field);
-        const text = cell ? cellText(cell) : "";
+        const text = cell ? cellText(cell, terms) : "";
         const value = byText.get(text) ?? { rows: [], sources: [], cell: cell?.values[0], found: [] };
         value.rows.push(row);
         value.found.push({ row_index: row, rules: cell ? rulesOf(cell, passageOf) : [] });
@@ -212,7 +213,7 @@ export function reviewTasksFromSets(
             stated: isStated(run, result.schemaVersion, leaves.entity(v.rows[0], field) ?? "", field),
             cell: leaves.cell(v.rows[0], field),
             held: (column) => leaves.cell(v.rows[0]!, column),
-          }),
+          }, terms),
         })),
       };
     });

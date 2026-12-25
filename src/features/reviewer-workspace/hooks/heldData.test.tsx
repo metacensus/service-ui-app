@@ -19,8 +19,8 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1", name: "Test User" } }), useGetUserId: () => ({ userId: "u1" }) }));
 vi.mock("./useMemberName", () => ({ useMemberName: () => (id: string) => id }));
 
-import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
-import { useApiSchemaSummary, useRunResults, vocabulariesQuery } from "../data/api-schema";
+import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, runsQuery, vocabulariesQuery } from "@/features/extraction";
+import { useApiSchemaSummary, useRunResults } from "../data/api-schema";
 import { useReviewIndex, useReviewTasksDocument } from "./useReviewIndex";
 import { useReviewState } from "./useReviewState";
 import { runTerms } from "@metacensus/library-ui";
@@ -157,7 +157,7 @@ describe("the review index's reads", () => {
     await failRead(resultQuery("t1", "r1", "res1"), "getResult");
     await failRead(reviewSetsQuery("t1", "r1"), "listReviewSets");
     await failRead(resultsQuery("t1", "r1"), "listResults");
-    const read = render(() => useReviewTasksDocument("t1", "r1", "p1", terms));
+    const read = render(() => useReviewTasksDocument("t1", "r1", "p1"));
     expect(read.isError).toBe(false);
     expect(read.data).toBeDefined();
   });

@@ -42,7 +42,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const { name } = useTopicPapers(topicId);
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
-  const terms = useRunTerms(run.data);
+  const { terms } = useRunTerms(topicId, run.data);
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
@@ -62,7 +62,7 @@ const TopicReviewUnit = ({ params }: Props) => {
 
   const task = useMemo(() => tasks?.find((t) => t.id === taskId) ?? null, [tasks, taskId]);
   const inScope = task && scope?.paperIds.includes(task.paperId) ? task : null;
-  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null, terms);
+  const docQuery = useReviewTasksDocument(topicId, runId, inScope?.paperId ?? null);
   const detail = useMemo(
     () => docQuery.data?.tasks.find((t) => t.id === taskId) ?? null,
     [docQuery.data, taskId]
@@ -165,7 +165,6 @@ const TopicReviewUnit = ({ params }: Props) => {
       comments={comments}
       reviewerName={reviewerName}
       addComment={addComment}
-      terms={terms}
     />,
     { back: false }
   );

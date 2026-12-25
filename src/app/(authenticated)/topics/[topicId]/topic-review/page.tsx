@@ -67,7 +67,7 @@ const TopicReview = ({ params }: Props) => {
   const runParam = useRunParam();
   const run = useSelectedRun(topicId);
   const runId = run.data?.id ?? null;
-  const terms = useRunTerms(run.data);
+  const { terms } = useRunTerms(topicId, run.data);
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;

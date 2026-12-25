@@ -9,12 +9,11 @@ import { rowsOf } from "../../data/api";
 import { useRun, useRunResults } from "../../data/api-schema";
 import { useRunSnapshot } from "../../hooks/useRunSnapshot";
 import { locateCell } from "../../model/cells";
-import { NO_LABELS } from "../../data/api";
 import type { ProvSource } from "../../types";
 import CleanEvidence from "../data/drilldown/CleanEvidence";
 
 export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: AnalysisCell | null; onClose: () => void }) {
-  const { runId, manifestQuery, runLabelsQuery } = useRunSnapshot(topicId);
+  const { runId, manifestQuery, terms, termsPending } = useRunSnapshot(topicId);
   const read = useRunResults(topicId, runId, cell !== null);
   const run = useRun(topicId, runId);
   const [activeSource, setActiveSource] = useState<ProvSource | null>(null);
@@ -30,13 +29,14 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
 
   let body;
   if (!cell) body = null;
+  else if (termsPending) body = <p role="status" className="text-sm text-muted-foreground">Finding the passage…</p>;
   else if (place && paper && rowsByIndex.has(place.rowIndex)) {
     body = (
       <CleanEvidence
         paper={paper}
         selection={{ kind: "row", paperId: place.paperId, rowIndex: place.rowIndex, field: place.field }}
         rowsByIndex={rowsByIndex}
-        labels={runLabelsQuery.data ?? NO_LABELS}
+        terms={terms}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={onClose}

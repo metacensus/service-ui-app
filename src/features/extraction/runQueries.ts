@@ -1,13 +1,12 @@
 import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
-import { runTerms, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { useMemo } from "react";
 import { apiClient, is4xx } from "@/lib/apiClient";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
-import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+import { resultsIndex, resultsPapers, runResultsData, selectRun, termsOf, type RunResultsData } from "./runModel";
+import { useMemo } from "react";
 import { useLocation } from "@tanstack/react-router";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
@@ -31,6 +30,14 @@ export const resultsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-results", topicId, runId],
     queryFn: () => apiClient.unsigned.listResults({ topicId, runId }),
+    ...cached,
+  });
+
+/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
+export const vocabulariesQuery = (topicId: string, runId: string) =>
+  queryOptions({
+    queryKey: ["run-vocabularies", topicId, runId],
+    queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
     ...cached,
   });
 
@@ -82,11 +89,6 @@ export const useSortParam = (): TitleSort | undefined => {
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
-export function useRunTerms(run: Run | null | undefined): RunTerms {
-  const engineVersion = run?.engine?.version;
-  return useMemo(() => runTerms({ engineVersion }), [engineVersion]);
-}
-
 /** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
   const runId = useRunParam();
@@ -104,6 +106,13 @@ function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
     isPending: run.data !== null && from.isPending,
     refetch: () => void from.refetch(),
   };
+}
+
+/** The chosen run's terms, built once from the vocabularies the page reads; a failed read leaves them unread, which shows as such. */
+export function useRunTerms(topicId: string, run: Run | null | undefined) {
+  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, run?.id ?? ""), enabled: !!run, retry: false });
+  const terms = useMemo(() => termsOf(run ?? undefined, vocabularies.data), [run, vocabularies.data]);
+  return { terms, isPending: !!run && vocabularies.isPending };
 }
 
 /** The papers the chosen run holds results for; empty for a topic with no run. */

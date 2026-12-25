@@ -10,13 +10,14 @@ export {
   runsQuery,
   useResultsPapers,
   useRunParam,
-  useRunTerms,
   useSelectedRun,
   usePaperPdf,
+  useRunTerms,
+  vocabulariesQuery,
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
-export { cellSubject, cellText, pickerRuns, reviewItemText, runEntities, runEvidence, runLabel, selectRun } from "./runModel";
+export { cellSubject, cellText, pickerRuns, reviewItemText, runEntities, runEvidence, runLabel, selectRun, termsOf, UNREAD } from "./runModel";
 export {
   judgedState,
   judgmentsQuery,

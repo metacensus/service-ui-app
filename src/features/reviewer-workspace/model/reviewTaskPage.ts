@@ -1,5 +1,5 @@
 import { ApiError, type Judgment } from "@metacensus/library-api";
-import { runFieldName } from "@metacensus/library-ui";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
 import { isUnserved } from "@/lib/apiClient";
@@ -108,7 +108,7 @@ export type TaskHistoryEntry = {
 };
 
 /** Every member's judgments on the item, newest first. */
-export function taskHistory(judgments: readonly Judgment[], itemKey: string): TaskHistoryEntry[] {
+export function taskHistory(judgments: readonly Judgment[], itemKey: string, terms: RunTerms): TaskHistoryEntry[] {
   return judgments
     .filter((judgment) => judgment.itemKey === itemKey)
     .map((judgment) => ({
@@ -116,7 +116,7 @@ export function taskHistory(judgments: readonly Judgment[], itemKey: string): Ta
       state: reviewState([judgment], itemKey),
       userId: judgment.userId,
       at: judgment.recorded || judgment.acts[0]?.time || "",
-      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }),
+      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }, terms),
       note: judgment.acts[0]?.note ?? "",
     }))
     .reverse();

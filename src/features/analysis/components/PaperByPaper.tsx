@@ -1,9 +1,9 @@
 import "@/features/pdf-reader";
-import { DataTable, SourceRef, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, SourceRef, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
+import { cellSubject, cellText, runEvidence, useRunTerms, usePaperPdf } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
@@ -13,7 +13,7 @@ import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model
 
 const NONE = "·";
 
-function EntityTable({ table, paper, evidence }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence> }) {
+function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
   const columns: DataTableColumn<BandRow>[] = [
     ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandRow) => r.position }] : []),
     ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandRow) => r.within ?? "" }] : []),
@@ -24,13 +24,13 @@ function EntityTable({ table, paper, evidence }: { table: BandTable; paper: Foun
       hidden: table.empty.includes(field),
       value: ({ row }: BandRow) => {
         const cell = cellOf(row, field);
-        return cell ? cellText(cell) : "";
+        return cell ? cellText(cell, terms) : "";
       },
       render: ({ row }: BandRow) => {
         const cell = cellOf(row, field);
         return cell && cell.values.length > 0 ? (
           <SourceRef evidence={evidence} subject={cellSubject(row.key, field)}>
-            {cellText(cell)}
+            {cellText(cell, terms)}
           </SourceRef>
         ) : null;
       },
@@ -51,14 +51,14 @@ function EntityTable({ table, paper, evidence }: { table: BandTable; paper: Foun
 }
 
 /** Mounted only while its row is open, so the paper's file list is read then. */
-function PaperBand({ run, paper, result }: { run: Run; paper: FoundPaper; result: Result }) {
-  const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper) });
-  const { tables, stray } = bandOf(run, result);
+function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {
+  const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper), terms });
+  const { tables, stray } = bandOf(run, result, terms);
   return (
     <ReadingLayout evidence={evidence}>
       <div className="flex w-full flex-col gap-4 [contain:inline-size]">
         {tables.map((table) => (
-          <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} />
+          <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} terms={terms} />
         ))}
         {stray > 0 && (
           <p className="text-sm text-muted-foreground">
@@ -73,6 +73,7 @@ function PaperBand({ run, paper, result }: { run: Run; paper: FoundPaper; result
 type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
 
 export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
+  const { terms } = useRunTerms(topicId, run);
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
@@ -136,7 +137,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
       rows={papers}
       columns={columns}
       rowKey={(p) => p.paperId}
-      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} /> : null)}
+      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} terms={terms} /> : null)}
       detailLabel={(p) => `Show findings for ${p.name}`}
       expanded={place.found}
       onExpandedChange={(keys) => void setPlace({ found: keys.map(String) })}
