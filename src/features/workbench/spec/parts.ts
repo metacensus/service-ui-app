@@ -11,6 +11,7 @@ export const PART_NAMES: Record<Part, string> = {
   [Part.Measure]: "Measure",
   [Part.Derived]: "Values",
   [Part.Counts]: "Counts",
+  [Part.Tally]: "Tally",
   [Part.Filter]: "Filter",
   [Part.Variant]: "Variant",
   [Part.Study]: "Study",

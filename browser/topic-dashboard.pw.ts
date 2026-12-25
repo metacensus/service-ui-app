@@ -90,7 +90,13 @@ async function stubTopic(page: Page, origin: string) {
 }
 
 test("the topic dashboard leads with what is open for the reader and passes axe", async ({ page, baseURL }) => {
-  await stubTopic(page, new URL(baseURL!).origin);
+  const origin = new URL(baseURL!).origin;
+  await stubTopic(page, origin);
+  // The question's voters are members too, so its split is counted out of all four.
+  const voters = ["u2", "u3", "u4"].map((id) => ({ id, joined: "2025-12-01T00:00:00Z" }));
+  await page.route(`${origin}${api}/topic/t1/member`, (route) => route.fulfill({ json: { items: [...members.items, ...voters] } }));
+  for (const { id } of voters)
+    await page.route(`${origin}${api}/user/${id}`, (route) => route.fulfill({ json: { ...member, id, content: { ...member.content, name: `Voter ${id}` } } }));
   await page.goto("/topics/t1/topic-dashboard");
 
   const open = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Open for you", level: 2 }) });
@@ -102,7 +108,7 @@ test("the topic dashboard leads with what is open for the reader and passes axe"
   await expect(page.getByText("Does creatine improve memory?")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit protocol" })).toBeVisible();
   const question = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Scientific question", level: 2 }) });
-  await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 3 votes");
+  await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 4 members");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Dashboard"]);
   expect((await axe(page).analyze()).violations).toEqual([]);
