@@ -93,13 +93,13 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await page.keyboard.press("Escape");
   await expect(page.getByText("Rows 1–25 of 30")).toBeVisible();
 
-  const all = page.getByRole("button", { name: "Claim all shown · 30" });
+  const all = page.getByRole("button", { name: "Claim 30 questions that match, across all pages" });
   await all.click();
   await expect(page.getByRole("status").filter({ hasText: "1 question could not be claimed" })).toBeVisible();
 
   // Every other question is held now, so the Unclaimed filter leaves the refused one alone.
   const failed = table.getByRole("row").filter({ hasText: "Is measure 29 stated?" });
-  await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
+  await expect(failed).toContainText("We couldn't save that. Try again.");
   await expect(page.getByText("Rows 1–1 of 1")).toBeVisible();
 
   await table.getByRole("button", { name: "Status" }).click();
@@ -107,7 +107,8 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await page.keyboard.press("Escape");
   await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(25);
   await page.getByRole("button", { name: "Next page" }).click();
-  await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
+  await expect(failed).toContainText("We couldn't save that. Try again.");
   await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(4);
-  await expect(table.getByRole("alert")).toHaveCount(1);
+  await expect(table.getByRole("alert")).toHaveCount(0);
+  await expect(failed.getByRole("button", { name: /^Claim:/ })).toHaveAccessibleDescription("We couldn't save that. Try again.");
 });
