@@ -92,8 +92,18 @@ export function TableDrawer({ frame, paperIds, table, header, onClose }: { frame
         className="contents [&>.mc-tab-bar]:col-start-2 [&>.mc-tab-bar]:row-start-1"
         label={`${table.title} views`}
         panels={[
-          { value: "mapping", label: "Mapping", panel: <MappingTab frame={frame} paperIds={paperIds} table={table} /> },
-          { value: "rows", label: "Rows", panel: <RowsTab frame={frame} paperIds={paperIds} table={table} /> },
+          {
+            value: "mapping",
+            label: "Mapping",
+            preview: "Which printed wording each field reads, as a list and a graph",
+            panel: <MappingTab frame={frame} paperIds={paperIds} table={table} />,
+          },
+          {
+            value: "rows",
+            label: "Rows",
+            preview: "Every row the shown papers read for this table, a column per field",
+            panel: <RowsTab frame={frame} paperIds={paperIds} table={table} />,
+          },
         ]}
       />
     </aside>

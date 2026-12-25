@@ -164,3 +164,20 @@ test("closing while expanded puts the page back", async ({ page }) => {
   expect(await scrollY(page)).toBe(before);
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("");
 });
+
+test("each tab previews what it shows, on hover and on keyboard focus", async ({ page }) => {
+  const previews = {
+    Mapping: "Which printed wording each field reads, as a list and a graph",
+    Rows: "Every row the shown papers read for this table, a column per field",
+  };
+  for (const [name, text] of Object.entries(previews)) {
+    await drawer(page).getByRole("tab", { name }).hover();
+    await expect(page.getByText(text)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByText(text)).toBeHidden();
+  }
+  await drawer(page).getByRole("tab", { name: "Mapping" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(drawer(page).getByRole("tab", { name: "Rows" })).toBeFocused();
+  await expect(page.getByText(previews.Rows)).toBeVisible();
+});
