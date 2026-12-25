@@ -1,9 +1,10 @@
 import type { Question } from "@metacensus/library-api";
 import { DataTable, type DataTableColumn, type DataTableFacets, type DataTableView } from "@metacensus/library-ui";
+import type { ReactNode } from "react";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
 import { categoryHues } from "../model/colour";
 import { categoriesOf, holdOf, QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
-import { facetCounts, pageOf, type QuestionTableState } from "../model/questionTable";
+import type { QuestionTableState } from "../model/questionTable";
 import { refusal } from "../model/refusal";
 import QuestionBand from "./QuestionBand";
 import {
@@ -20,13 +21,14 @@ import {
 type Props = {
   topicId: string;
   questions: readonly Question[];
-  shown: readonly Question[];
   people: readonly Person[];
   userId: string | undefined;
   table: QuestionTableState;
   onTableChange: (change: Partial<QuestionTableState>) => void;
   failed: ReadonlyMap<string, unknown> | undefined;
   onHeld: () => void;
+  /** Drawn in the table's toolbar, given the rows its search and facets pass, across every page. */
+  actions?: (shown: readonly Question[]) => ReactNode;
 };
 
 /** The table's width, in rem, under which it drops its category, references and holders. */
@@ -35,9 +37,9 @@ const FULL = 40;
 /** A row draws compactly, carrying its category itself, while the table draws no category column. */
 const compact = ({ shown }: DataTableView) => !shown.has("category");
 
-const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table, onTableChange, failed, onHeld }: Props) => {
+const QuestionsByCategory = ({ topicId, questions, people, userId, table, onTableChange, failed, onHeld, actions }: Props) => {
   const hues = categoryHues(questions);
-  const { rows, page } = pageOf(shown, table);
+  const order = categoriesOf(questions);
 
   const columns: DataTableColumn<Question>[] = [
     {
@@ -57,10 +59,10 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       header: "Category",
       sortable: true,
       value: (q) => q.category,
+      sortValue: (q) => order.indexOf(q.category),
       render: (q) => <CategoryMark category={q.category} hue={hues.get(q.category)!} />,
       hideBelow: FULL,
-      facet: categoriesOf(questions),
-      facetCounts: facetCounts(questions, people, table, "category"),
+      facet: order,
     },
     { key: "papers", header: "References", sortable: true, value: (q) => q.paperIds.length, hideBelow: FULL },
     {
@@ -68,9 +70,9 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       header: "Status",
       sortable: true,
       value: (q) => stateLabel[stateOf(q)],
+      sortValue: (q) => QUESTION_STATES.indexOf(stateOf(q)),
       render: (q, view) => (compact(view) ? <StateGlyph state={stateOf(q)} /> : <StateChip state={stateOf(q)} />),
       facet: QUESTION_STATES.map((k) => stateLabel[k]),
-      facetCounts: facetCounts(questions, people, table, "state"),
     },
     { key: "holders", header: "Held by", value: (q) => holderNames(q, people), hideBelow: FULL },
     {
@@ -104,8 +106,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
     <DataTable
       label="Questions"
       filterLabel="Filter questions"
-      rows={rows}
-      total={shown.length}
+      rows={[...questions]}
       columns={columns}
       rowKey={(q) => q.id}
       filter={table.q}
@@ -120,7 +121,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
       }
       sort={table.sort}
       onSortChange={(sort) => onTableChange({ sort, page: 0 })}
-      page={page}
+      page={table.page}
       onPageChange={(next) => onTableChange({ page: next })}
       pageSize={table.pageSize}
       onPageSizeChange={(pageSize) => onTableChange({ pageSize, page: 0 })}
@@ -134,6 +135,7 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
         />
       )}
       detailLabel={(q) => `Papers and holders: ${q.text}`}
+      actions={actions}
       expanded={table.open}
       onExpandedChange={(keys) => onTableChange({ open: keys.map(String) })}
     />

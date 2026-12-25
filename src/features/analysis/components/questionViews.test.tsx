@@ -22,7 +22,7 @@ vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
 import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { INITIAL_PLACE, type AnalysisPlace } from "../model/place";
-import { INITIAL_TABLE, shownQuestions, type QuestionTableState } from "../model/questionTable";
+import { INITIAL_TABLE, type QuestionTableState } from "../model/questionTable";
 import type { useClaimAll } from "../hooks/useEvidenceQuestions";
 import ClaimAllShown from "./ClaimAllShown";
 import AllQuestions from "./AllQuestions";
@@ -107,7 +107,6 @@ const category = (userId: string | undefined, table: QuestionTableState = INITIA
   <QuestionsByCategory
     topicId="t1"
     questions={questions}
-    shown={shownQuestions(questions, people, table)}
     people={people}
     userId={userId}
     table={table}
@@ -126,6 +125,26 @@ describe("QuestionsByCategory", () => {
     expect(markup).toContain("Is the second measure stated?");
     expect(markup).toMatch(/Category[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Category/);
     expect(markup.match(/aria-haspopup="dialog"/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("sorts Category by the topic's order and Status by the states' order", () => {
+    const order = (sort: QuestionTableState["sort"]) => {
+      const markup = markupOf(category("u1", { ...INITIAL_TABLE, sort }));
+      return ["first", "second", "third"].sort((a, b) => markup.indexOf(`the ${a} measure`) - markup.indexOf(`the ${b} measure`));
+    };
+    expect(order({ column: "category", direction: "descending" })).toEqual(["third", "first", "second"]);
+    expect(order({ column: "state", direction: "descending" })).toEqual(["third", "second", "first"]);
+    expect(order({ column: "state", direction: "ascending" })).toEqual(["first", "second", "third"]);
+  });
+
+  it("filters, facets and pages the rows it holds", () => {
+    const shown = (table: Partial<QuestionTableState>) => {
+      const markup = markupOf(category("u1", { ...INITIAL_TABLE, ...table }));
+      return ["first", "second", "third"].filter((n) => markup.includes(`Is the ${n} measure stated?`));
+    };
+    expect(shown({ q: "ADA" })).toEqual(["second", "third"]);
+    expect(shown({ category: ["Alpha"], state: ["held"] })).toEqual(["second"]);
+    expect(shown({ pageSize: 2, page: 1 })).toEqual(["third"]);
   });
 
   it("opens a band with the papers and the holders", () => {
@@ -148,27 +167,27 @@ describe("ClaimAllShown", () => {
   const idle = { isPending: false, data: undefined, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
 
   it("counts the shown questions the member does not hold", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
   });
 
   it("says when the matching questions run past the page", () => {
-    const markup = markupOf(<ClaimAllShown shown={questions} onPage={[questions[1]!]} userId="u1" claim={idle} />);
+    const markup = markupOf(<ClaimAllShown shown={questions} pageSize={2} userId="u1" claim={idle} />);
     expect(markup).toContain("Claim 1 question that matches, across all pages");
   });
 
   it("offers nothing without a member or with nothing to claim", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId={undefined} claim={idle} />)).toBe("");
-    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} onPage={[]} userId="u1" claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId={undefined} claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} pageSize={25} userId="u1" claim={idle} />)).toBe("");
   });
 
   it("ignores a failure the member has since cleared", () => {
     const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
   });
 
   it("says how many could not be claimed", () => {
     const claim = { ...idle, data: new Map([["q1", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={claim} />)).toContain(
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={claim} />)).toContain(
       "1 question could not be claimed; each says why on its row.",
     );
   });
@@ -184,11 +203,10 @@ describe("a bulk claim with several failures", () => {
     const claim = { isPending: false, data: failed, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
     const markup = markupOf(
       <>
-        <ClaimAllShown shown={list} onPage={list} userId="u1" claim={claim} />
+        <ClaimAllShown shown={list} pageSize={25} userId="u1" claim={claim} />
         <QuestionsByCategory
           topicId="t1"
           questions={list}
-          shown={shownQuestions(list, people, INITIAL_TABLE)}
           people={people}
           userId="u1"
           table={INITIAL_TABLE}
