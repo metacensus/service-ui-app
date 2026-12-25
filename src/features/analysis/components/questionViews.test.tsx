@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate: vi.fn() }),
   Link: ({
     to,
     params,
@@ -186,9 +187,10 @@ describe("claiming", () => {
     expect(other).toContain('aria-label="Join: Is the second measure stated?"');
   });
 
-  it("offers Leave in the queue to a member whose review is open", () => {
+  it("offers Leave in the queue to a member whose review is open, behind the row's menu", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
-    expect(markup).toContain('aria-label="Leave: Is the second measure stated?"');
+    expect(markup).toContain('aria-label="More for Is the second measure stated?"');
+    expect(markup).not.toContain("Leave");
   });
 });
 
@@ -227,12 +229,12 @@ describe("AllQuestions", () => {
 });
 
 describe("MyQueue", () => {
-  it("is one line per held question, with its glyph, hue, link, references and hold control", () => {
+  it("is one line per held question, with its glyph, hue, link, Continue and row menu", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(markup.match(/<li /g)).toHaveLength(2);
     expect(markup).toContain('<span class="sr-only">Held</span>');
-    expect(markup).toContain("1 reference<");
-    expect(markup).toContain("3 references");
+    expect(markup).toContain('aria-label="Continue: Is the second measure stated?"');
+    expect(markup).toContain('aria-label="View: Is the third measure stated?"');
     expect(markup).not.toContain("mc-card");
   });
 
