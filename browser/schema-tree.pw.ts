@@ -218,10 +218,13 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   await page.goto("/topics/t1/topic-review/schema");
   const filter = page.getByTestId("papers-filter");
   const run = page.getByText("Run:");
-  const [runBox, filterBox] = await Promise.all([run.boundingBox(), filter.boundingBox()]);
-  expect(Math.abs(runBox!.y + runBox!.height / 2 - (filterBox!.y + filterBox!.height / 2))).toBeLessThan(20);
+  const tabs = page.getByRole("navigation", { name: "Review sections" });
+  const [runBox, tabsBox, filterBox] = await Promise.all([run.boundingBox(), tabs.boundingBox(), filter.boundingBox()]);
+  // The run's name sits on the tabs' line, and the filter below it.
+  expect(runBox!.y).toBeLessThan(tabsBox!.y + tabsBox!.height);
+  expect(filterBox!.y).toBeGreaterThanOrEqual(tabsBox!.y + tabsBox!.height - 1);
   await expect(page.getByText(/^\d+ papers?$/)).toHaveCount(0);
-  // The filter is the one trigger, however few papers the frame has, so it sits within the run name's line.
+  // The filter is the one trigger, however few papers the frame has, so it is one line.
   expect(filterBox!.height).toBeLessThan(runBox!.height * 3);
   await expect(filter.getByRole("checkbox")).toHaveCount(0);
 
