@@ -74,6 +74,17 @@ describe(routes.app.account, () => {
     expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026"');
   });
 
+  it("names the Revoke of this device's key as on this device", async () => {
+    const three = [...listed, { id: "key:2", publicKey: "pk-2", credentialId: "BAUG", userId: "u1", recorded: "2026-03-04T00:00:00Z" }];
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1", "key:2": "kid-2" } }, custody: { listed: {} } });
+    queryClient.setQueryData(revocationsQuery.queryKey, []);
+    queryClient.setQueryData(["this-device-key"], { signUp: false, publicKey: "pk-2" });
+    const html = await render(three);
+
+    expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026 on this device"');
+    expect(html).toContain('aria-label="Revoke the sign-up passkey made 2 Jan 2026"');
+  });
+
   it("with two live keys offers no Revoke", async () => {
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
     queryClient.setQueryData(revocationsQuery.queryKey, []);
@@ -283,13 +294,20 @@ describe("endings", () => {
     ]);
   });
 
-  it("offers none while the revocations are unread, nor on a key whose id is unread, which counts live", () => {
+  it("offers none while the revocations are unread, nor on a key whose id is unread, which counts as not live", () => {
     expect(endings(["a", "b", "c"], undefined).some((row) => !row.revoked && row.revocable)).toBe(false);
-    expect(endings([undefined, "b", "c"], [])).toEqual([
+    expect(endings([undefined, "b", "c"], []).some((row) => !row.revoked && row.revocable)).toBe(false);
+    expect(endings([undefined, "b", "c", "d"], [])).toEqual([
       { revoked: false, revocable: false },
       { revoked: false, revocable: true },
       { revoked: false, revocable: true },
+      { revoked: false, revocable: true },
     ]);
+  });
+
+  it("reads a revocation whose content was removed as naming no key", () => {
+    const removed = { id: "key-revocation:gone", recorded: "2026-12-20T00:00:00Z" };
+    expect(endings(["a", "b", "c"], [removed as never])).toEqual(Array(3).fill({ revoked: false, revocable: true }));
   });
 });
 

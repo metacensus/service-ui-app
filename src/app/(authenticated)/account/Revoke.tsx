@@ -2,13 +2,13 @@ import { ApiError } from "@metacensus/library-api";
 import { Button, Dialog, StatusLine } from "@metacensus/library-ui";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { logOut } from "@/components/Navbar";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
-import { apiClient, isUnserved } from "@/lib/apiClient";
+import { apiClient, isUnserved, rateLimitMessage } from "@/lib/apiClient";
 import { revocationsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
@@ -18,36 +18,38 @@ export const KEEP_LIVE = 2;
 
 /** What a refused or failed revocation says. */
 export function revokeFailure(error: unknown): string {
+  const limited = rateLimitMessage(error, "revoke a passkey");
+  if (limited) return limited;
   if (error instanceof ApiError && error.status === 409) {
     return error.failure?.code === "too_few_keys"
       ? `Your account keeps at least ${KEEP_LIVE} live keys, so this passkey was not revoked.`
       : "That passkey is already revoked.";
   }
   if (isUnserved(error)) return "Revoking a passkey is not available yet. Nothing was changed.";
-  return saveFailure(error, "the revocation");
+  return saveFailure(error, "the revocation", { detail: "Try again." });
 }
 
 /**
  * Revoke on a live key's row, and the confirm it opens. Confirming signs a `KeyRevocation` naming `keyId`, which
- * ends every session of the account, so success logs this one out as Log out does.
+ * ends every session of the account, so success logs this one out as Log out does. A refusal stays in the dialog;
+ * closing it reads the revocations again, since a 409 says they changed.
  */
 export function RevokeKey({ keyId, name }: { keyId: string; name: string }) {
   const [open, setOpen] = useState(false);
   const canSign = useCanSign();
   const { data: self } = useSelf();
   const navigate = useNavigate();
+  const consequence = useId();
   const revoke = useMutation(
     {
       mutationFn: () => apiClient.createKeyRevocation({ content: { keyIds: [keyId], userId: self!.id } }),
       onSuccess: () => logOut(() => void navigate({ to: LOGIN_PATH })),
-      onError: (error) => {
-        if (error instanceof ApiError && error.status === 409) void queryClient.invalidateQueries({ queryKey: revocationsQuery.queryKey });
-      },
     },
     queryClient
   );
   const close = () => {
     setOpen(false);
+    if (revoke.error instanceof ApiError && revoke.error.status === 409) void queryClient.invalidateQueries({ queryKey: revocationsQuery.queryKey });
     revoke.reset();
   };
   const failed = revoke.isError && !isChoice(revoke.error);
@@ -57,8 +59,16 @@ export function RevokeKey({ keyId, name }: { keyId: string; name: string }) {
       <Button variant="secondary" size="compact" onClick={() => setOpen(true)} aria-label={`Revoke the ${name}`}>
         Revoke
       </Button>
-      <Dialog open={open} onClose={close} title="Revoke this passkey?" closeControl={false} busy={revoke.isPending || revoke.isSuccess}>
-        <p>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Revoke this passkey?"
+        role="alertdialog"
+        aria-describedby={consequence}
+        closeControl={false}
+        busy={revoke.isPending || revoke.isSuccess}
+      >
+        <p id={consequence}>
           The {name} will no longer sign in or sign anything. Every device signed in to your account is signed out, this
           one included.
         </p>

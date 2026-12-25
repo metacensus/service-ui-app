@@ -45,7 +45,11 @@ async function account(page: Page, count: number, { revoked = [] as number[], re
   await page.route(`**${api}/self/key-revocation`, (route) => {
     if (route.request().method() !== "POST") return route.fulfill(json({ items: revocations }));
     posted.push(route.request().postDataJSON());
-    if (refuse) return route.fulfill({ status: refuse.status, ...json({ error: refuse.code, code: refuse.code }) });
+    if (refuse) {
+      // As a 409 says: the revocations changed under the page, here another device's revocation of the last added key.
+      revocations.push({ id: "key-revocation:other", recorded: "2026-12-24T00:00:00Z", content: { keyIds: [added.at(-1)!.keyId], userId: "u1" } });
+      return route.fulfill({ status: refuse.status, ...json({ error: refuse.code, code: refuse.code }) });
+    }
     return route.fulfill(json({ id: "key-revocation:new", recorded: "2026-12-25T00:00:00Z", ...route.request().postDataJSON() }));
   });
   await page.goto("/account");
@@ -66,10 +70,10 @@ test("with three live keys each offers Revoke, whose confirm signs a revocation 
   await shoot(page, "1-three-live");
 
   // Cancel leaves everything as it was, and focus returns to the row's Revoke.
-  const revoke = keys.getByRole("button", { name: "Revoke the sign-up passkey made 1 Jan 2026" });
+  const revoke = keys.getByRole("button", { name: "Revoke the sign-up passkey made 1 Jan 2026 on this device" });
   await revoke.click();
-  const dialog = page.getByRole("dialog", { name: "Revoke this passkey?" });
-  await expect(dialog).toContainText("The sign-up passkey made 1 Jan 2026 will no longer sign in or sign anything.");
+  const dialog = page.getByRole("alertdialog", { name: "Revoke this passkey?" });
+  await expect(dialog).toHaveAccessibleDescription(/^The sign-up passkey made 1 Jan 2026 on this device will no longer sign in or sign anything\./);
   await expect(dialog).toContainText("Every device signed in to your account is signed out, this one included.");
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -117,15 +121,18 @@ test("a revoked key stays listed, marked with its date, with no action, and coun
   await shoot(page, "4-revoked");
 });
 
-test("a revocation the server refuses for leaving too few keys says so and keeps the member signed in", async ({ context, page }) => {
+test("a revocation the server refuses for leaving too few keys says so, keeps the member signed in, and reads the list again on close", async ({ context, page }) => {
   await registerPasskey(context, page);
   const { posted } = await account(page, 2, { refuse: { status: 409, code: "too_few_keys" } });
 
   const keys = page.getByRole("main").locator("#keys");
   await keys.getByRole("button", { name: "Revoke the added passkey made 3 Feb 2026" }).click();
-  const dialog = page.getByRole("dialog", { name: "Revoke this passkey?" });
+  const dialog = page.getByRole("alertdialog", { name: "Revoke this passkey?" });
   await dialog.getByRole("button", { name: "Revoke passkey" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Your account keeps at least 2 live keys, so this passkey was not revoked.");
+  const refused = dialog.getByRole("alert");
+  await expect(refused).toHaveText("Your account keeps at least 2 live keys, so this passkey was not revoked.");
+  // The list is read again only once the dialog closes, so the message stays readable.
+  await expect(keys.getByText("3 keys", { exact: true })).toBeVisible();
   expect(posted).toHaveLength(1);
   await expect(page).toHaveURL(/\/account$/);
   await settled(page);
@@ -134,4 +141,6 @@ test("a revocation the server refuses for leaving too few keys says so and keeps
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
+  await expect(keys.getByText("3 keys, 1 revoked")).toBeVisible();
+  await expect(keys.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
 });

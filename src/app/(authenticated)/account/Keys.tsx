@@ -82,12 +82,12 @@ type Ending = { revoked: true; on?: string } | { revoked: false; revocable: bool
 
 /**
  * Each key's ending, by its key id in row order. A live key may be revoked only while the account holds more than
- * `KEEP_LIVE` live keys, a key whose id is unread counted live.
+ * `KEEP_LIVE` live keys; a key whose id is unread counts as not live, so Revoke is never offered on a guess.
  */
 export function endings(ids: (string | undefined)[], revocations?: KeyRevocationRecord[]): Ending[] {
   const revoked = new Map<string, string | undefined>();
-  for (const revocation of revocations ?? []) for (const id of revocation.keyIds) revoked.set(id, revocation.recorded);
-  const live = ids.filter((id) => id === undefined || !revoked.has(id)).length;
+  for (const revocation of revocations ?? []) for (const id of revocation.keyIds ?? []) revoked.set(id, revocation.recorded);
+  const live = ids.filter((id) => id !== undefined && !revoked.has(id)).length;
   return ids.map((id) =>
     id !== undefined && revoked.has(id)
       ? { revoked: true, on: revoked.get(id) }
@@ -113,7 +113,10 @@ function Row({ kind, custody, recorded, here, keyId, ending }: RowProps) {
         </p>
       </div>
       {!ending.revoked && ending.revocable && keyId && (
-        <RevokeKey keyId={keyId} name={`${kind.toLowerCase()}${recorded ? ` made ${recordedDate(recorded)}` : ""}`} />
+        <RevokeKey
+          keyId={keyId}
+          name={`${kind.toLowerCase()}${recorded ? ` made ${recordedDate(recorded)}` : ""}${here ? " on this device" : ""}`}
+        />
       )}
     </li>
   );

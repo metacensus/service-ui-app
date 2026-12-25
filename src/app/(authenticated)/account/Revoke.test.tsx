@@ -17,7 +17,14 @@ describe("revokeFailure", () => {
     expect(revokeFailure(refusal(501, "unimplemented"))).toBe("Revoking a passkey is not available yet. Nothing was changed.");
   });
 
-  it("says a failed save as any signed write's", () => {
+  it("says a rate refusal as the rate limit", () => {
+    expect(revokeFailure(new ApiError("POST", "/api/v1/self/key-revocation", 429, "slow down"))).toMatch(
+      /^Too many attempts to revoke a passkey: the rate limit is reached\./
+    );
+  });
+
+  it("says a failed save as any signed write's, asking to try again", () => {
     expect(revokeFailure(new PasskeyError("unset"))).toMatch(/^The revocation was not saved: /);
+    expect(revokeFailure(refusal(500, "internal"))).toMatch(/was not saved\. Try again\.$/);
   });
 });
