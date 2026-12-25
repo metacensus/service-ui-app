@@ -52,12 +52,14 @@ describe("positions", () => {
 describe("statement card", () => {
   const statement = prop("s1", Prop_Type.Statement, "2026-01-01T00:00:00.000Z");
   const votes = [vote("user:1", Vote_Position.For), vote("user:2", Vote_Position.Against)];
+  const members = ["user:1", "user:2", "user:3", "user:4", "user:5"].map((id) => ({ id }));
 
   it("shows the statement, its tally and the caller's own position", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
         statement={statement}
         votes={votes}
+        members={members}
         status="success"
         onRetry={noop}
         mine={votes[1]}
@@ -66,7 +68,7 @@ describe("statement card", () => {
       />
     );
     expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
-    expect(html).toContain("1 of 2 votes");
+    expect(html).toContain("1 of 5 members");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
   });
@@ -82,6 +84,7 @@ describe("statement card", () => {
       <StatementCardView
         statement={statement}
         votes={[]}
+        members={members}
         status="success"
         onRetry={noop}
         mine={undefined}
@@ -100,6 +103,7 @@ describe("statement card", () => {
         statement={{ ...statement, conclusion: "passed", concluded: "2026-02-01" }}
         author="Ada"
         votes={votes}
+        members={members}
         status="success"
         onRetry={noop}
         mine={undefined}
@@ -117,6 +121,7 @@ describe("statement card", () => {
         <StatementCardView
           statement={statement}
           votes={undefined}
+          members={undefined}
           status={status}
           error="boom"
           onRetry={noop}
