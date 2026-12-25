@@ -17,8 +17,6 @@ export const SUGGESTIONS = [
   "Suggest a model for these studies",
 ] as const;
 
-/** What the thread says while a member's message has no agent message after it. */
-export const PENDING = "The agent will answer here.";
 export const NOT_SENT = "Your message was not sent. Send it again.";
 export const NO_SANDBOX = "Choose a sandbox in the chat's header, then send your message again.";
 export const NOT_READ = "The thread could not be read. Reload the page to try again.";
@@ -44,7 +42,9 @@ type Run = { analysis: Analysis; tab?: { unsent: number; sends: Set<Sending> } }
 
 const runEntry = ({ analysis }: Run): Entry => ({ from: "run", analysis });
 
-export type ChatState = { thread: readonly Entry[]; composer: string };
+/** `working` is true while a reply is due: a send is in flight, or the last
+ *  listed message is the member's and no read has failed. */
+export type ChatState = { thread: readonly Entry[]; composer: string; working: boolean };
 
 /** The chat's thread and composer, and the one way messages reach the agent:
  *  the pane and the canvas's sections both act through it. The thread is the
@@ -60,7 +60,7 @@ export class ChatThread {
   #failure: string | undefined;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #open = false;
-  #state: ChatState = { thread: [], composer: "" };
+  #state: ChatState = { thread: [], composer: "", working: false };
   #listeners = new Set<() => void>();
 
   constructor(messages: Messages) {
@@ -191,9 +191,9 @@ export class ChatThread {
   }
 
   #set(next: Partial<ChatState>) {
-    const status = this.#failure ?? (this.#sending.length > 0 || this.#pending() ? PENDING : undefined);
-    const thread = [...this.#entries(), ...(status ? [said(status)] : [])];
-    this.#state = { ...this.#state, thread, ...next };
+    const thread = [...this.#entries(), ...(this.#failure ? [said(this.#failure)] : [])];
+    const working = this.#failure === undefined && (this.#sending.length > 0 || this.#pending());
+    this.#state = { ...this.#state, thread, working, ...next };
     for (const listener of this.#listeners) listener();
   }
 }

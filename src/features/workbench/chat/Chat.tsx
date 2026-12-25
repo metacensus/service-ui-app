@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { ChatMessage, ChatPane } from "../shell/ChatPane";
+import { ChatMessage, ChatPane, Markdown } from "@metacensus/library-ui";
 import { RunBlock, RunEnded } from "../run/RunBlock";
 import { askedOf, pulse } from "./focused";
 import "./pulse.css";
@@ -18,7 +18,11 @@ const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: numb
   const { reply } = entry;
   switch (reply.kind) {
     case "text":
-      return <ChatMessage from="agent">{reply.text}</ChatMessage>;
+      return (
+        <ChatMessage from="agent">
+          <Markdown>{reply.text}</Markdown>
+        </ChatMessage>
+      );
     case "proposal":
       return proposal(reply, index);
     case "explanation":
@@ -28,7 +32,7 @@ const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: numb
             <span className="sr-only">{reply.quote.element}: </span>
             {reply.quote.text}
           </blockquote>
-          {reply.text}
+          <Markdown>{reply.text}</Markdown>
         </ChatMessage>
       );
   }
@@ -39,20 +43,20 @@ const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: numb
  *  canvas sends it as an Explain this, opening the chat, and pulses it once. */
 export function Chat({
   chat,
-  header,
+  meta,
   folded,
   onFoldedChange,
   proposal,
   open,
 }: {
   chat: ChatThread;
-  header: ReactNode;
+  meta: ReactNode;
   folded: boolean;
   onFoldedChange: (folded: boolean) => void;
   proposal: ProposalView;
   open: (analysisId: string) => void;
 }) {
-  const { thread, composer } = useSyncExternalStore(chat.subscribe, chat.getState);
+  const { thread, composer, working } = useSyncExternalStore(chat.subscribe, chat.getState, chat.getState);
   useEffect(() => {
     const ask = (event: KeyboardEvent) => {
       if (event.key !== "?" || event.ctrlKey || event.metaKey || event.altKey || !(event.target instanceof Element)) return;
@@ -69,12 +73,16 @@ export function Chat({
   return (
     <ChatPane
       title={AGENT_NAME}
-      header={header}
+      meta={meta}
       folded={folded}
       onFoldedChange={onFoldedChange}
       suggestions={thread.length === 0 ? SUGGESTIONS : []}
-      onSuggestion={(text) => void chat.send(text)}
-      composer={{ label: "Message the agent", value: composer, onChange: chat.fill, onSend: () => void chat.send(composer) }}
+      onSuggest={(text) => void chat.send(text)}
+      composerLabel="Message the agent"
+      draft={composer}
+      onDraftChange={chat.fill}
+      onSend={(text) => void chat.send(text)}
+      working={working ? `${AGENT_NAME} is reading your message` : undefined}
     >
       {thread.map((entry, i) => (
         <EntryView key={"analysis" in entry ? entry.from + entry.analysis.id : i} entry={entry} index={i} proposal={proposal} open={open} />
