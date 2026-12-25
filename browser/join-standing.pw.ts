@@ -1,5 +1,5 @@
 import { apiPrefix as api, Prop_Type, type TopicList } from "@metacensus/library-api";
-import type { Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { axe, expect, json, recorded, registerPasskey, signUp, tagged, test } from "./app";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/member`] });
@@ -81,74 +81,103 @@ test("a member's row in the topics list reads Member", async ({ page }) => {
   await expect(row.getByRole("button", { name: "Ask to join" })).toHaveCount(0);
 });
 
+const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+async function proposeAndVote({ context, page }: { context: BrowserContext; page: Page }) {
+  await registerPasskey(context, page);
+  await signUp(page);
+  await emptyTopic(page, [{ id: "u1" }]);
+  const users = {
+    items: [person("u1", "Test User"), person("u2", "Ada Byron")],
+  };
+  await page.route(`**${api}/user`, (route) => route.fulfill(json(users)));
+  await page.route(`**${api}/user/*`, (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
+    return route.fulfill(json(users.items.find((user) => user.id === id)));
+  });
+  await page.route(`**${api}/user/*/key`, (route) => route.fulfill(json({ items: [] })));
+  const posts: string[] = [];
+  let voteFails = true;
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
+    posts.push("prop");
+    return route.fulfill(
+      json({
+        id: "p9",
+        recorded,
+        authorId: "u1",
+        content: {
+          topicId: "t1",
+          type: Prop_Type.UserAdmit,
+          description: "x",
+          target: { userId: "u2" },
+        },
+      }),
+    );
+  });
+  await page.route(`**${api}/topic/t1/prop/p9/vote`, (route) => {
+    posts.push("vote");
+    return voteFails
+      ? route.fulfill({
+          status: 500,
+          contentType: "text/plain",
+          body: "down",
+        })
+      : route.fulfill(
+          json({
+            id: "v1",
+            recorded,
+            content: { topicId: "t1", propId: "p9", userId: "u1" },
+          }),
+        );
+  });
+
+  await page.goto("/topics/t1/topic-contributors");
+  await page.getByRole("button", { name: "Propose an admission" }).click();
+  const dialog = page.getByRole("dialog", { name: "Propose an admission" });
+  await dialog.getByLabel("Person").selectOption({ label: tagged("u2", "Ada Byron") });
+  await dialog.getByLabel("Why admit them").fill("Ada screens papers.");
+  await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toBeVisible();
+  await noOverflow(page);
+  await dialog.getByRole("button", { name: "Propose and vote for" }).click();
+
+  await expect(dialog.getByText(/The admission is proposed\./)).toBeVisible();
+  expect(posts).toEqual(["prop", "vote"]);
+  await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await noOverflow(page);
+
+  voteFails = false;
+  await dialog.getByRole("button", { name: "Vote For again" }).click();
+  await expect(dialog).toBeHidden();
+  expect(posts).toEqual(["prop", "vote", "vote"]);
+}
+
 test.describe("propose and vote for", () => {
   test.use({ tolerated: ["/topic/t1/prop/p9/vote"] });
+  test("signs the proposal and a For vote, and a failed vote is retried alone", proposeAndVote);
+});
 
-  test("signs the proposal and a For vote, and a failed vote is retried alone", async ({ context, page }) => {
-    await registerPasskey(context, page);
-    await signUp(page);
-    await emptyTopic(page, [{ id: "u1" }]);
-    const users = {
-      items: [person("u1", "Test User"), person("u2", "Ada Byron")],
-    };
-    await page.route(`**${api}/user`, (route) => route.fulfill(json(users)));
-    await page.route(`**${api}/user/*`, (route) => {
-      const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
-      return route.fulfill(json(users.items.find((user) => user.id === id)));
-    });
-    await page.route(`**${api}/user/*/key`, (route) => route.fulfill(json({ items: [] })));
-    const posts: string[] = [];
-    let voteFails = true;
-    await page.route(`**${api}/topic/t1/prop`, (route) => {
-      if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
-      posts.push("prop");
-      return route.fulfill(
-        json({
-          id: "p9",
-          recorded,
-          authorId: "u1",
-          content: {
-            topicId: "t1",
-            type: Prop_Type.UserAdmit,
-            description: "x",
-            target: { userId: "u2" },
-          },
-        }),
-      );
-    });
-    await page.route(`**${api}/topic/t1/prop/p9/vote`, (route) => {
-      posts.push("vote");
-      return voteFails
-        ? route.fulfill({
-            status: 500,
-            contentType: "text/plain",
-            body: "down",
-          })
-        : route.fulfill(
-            json({
-              id: "v1",
-              recorded,
-              content: { topicId: "t1", propId: "p9", userId: "u1" },
-            }),
-          );
-    });
+test.describe("at 375px", () => {
+  test.use({ viewport: { width: 375, height: 800 }, tolerated: ["/topic/t1/member", "/topic/t1/prop/p9/vote"] });
 
-    await page.goto("/topics/t1/topic-contributors");
-    await page.getByRole("button", { name: "Propose an admission" }).click();
-    const dialog = page.getByRole("dialog", { name: "Propose an admission" });
-    await dialog.getByLabel("Person").selectOption({ label: tagged("u2", "Ada Byron") });
-    await dialog.getByLabel("Why admit them").fill("Ada screens papers.");
-    await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toBeVisible();
-    await dialog.getByRole("button", { name: "Propose and vote for" }).click();
-
-    await expect(dialog.getByText(/The admission is proposed\./)).toBeVisible();
-    expect(posts).toEqual(["prop", "vote"]);
-    await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+  test("a failed read's Try again row and the Member chip fit and pass axe", async ({ page }) => {
+    await emptyTopic(page);
+    let fail = true;
+    await page.route(`**${api}/topic/t1/member`, (route) =>
+      fail ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" }) : route.fulfill(json({ items: [{ id: "u1" }] })),
+    );
+    await page.goto("/topics");
+    const row = page.getByRole("row").filter({ hasText: "Sleep" });
+    await expect(row.getByText("Couldn't check your membership")).toBeVisible({ timeout: 15_000 });
+    await noOverflow(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
-
-    voteFails = false;
-    await dialog.getByRole("button", { name: "Vote For again" }).click();
-    await expect(dialog).toBeHidden();
-    expect(posts).toEqual(["prop", "vote", "vote"]);
+    fail = false;
+    await row.getByRole("button", { name: "Try again" }).click();
+    await expect(row.getByText("Member", { exact: true })).toBeVisible();
+    await noOverflow(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
   });
+
+  test("the propose dialog fits and passes axe", proposeAndVote);
 });

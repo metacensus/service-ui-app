@@ -118,7 +118,9 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
               : saveFailure(proposeAndVote.error, "the admission", {
                   kept: "your text",
                 })
-            : "Members vote on it once it is proposed, and a passed vote admits them."}
+            : voteOnly
+              ? "The admission is proposed. Vote For to finish."
+              : "Members vote on it once it is proposed, and a passed vote admits them."}
       </StatusLine>
       <div className={signRow}>
         <div className="flex flex-wrap gap-2">
