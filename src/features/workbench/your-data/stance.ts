@@ -7,7 +7,8 @@ export type Stance = "is" | "isNot";
 /** The stance of each value a filter holds, in the filter's order. */
 export type Stances = ReadonlyMap<string, Stance>;
 
-const idsAt = (stances: Stances, stance: Stance) => [...stances].filter(([, held]) => held === stance).map(([id]) => id);
+/** The ids holding `stance`, in order. */
+export const idsAt = (stances: Stances, stance: Stance) => [...stances].filter(([, held]) => held === stance).map(([id]) => id);
 
 /** `In` reads every value as "is" and `NotIn` every value as "is not". */
 export const stancesOf = (filter: AnalysisFilter | undefined): Stances =>

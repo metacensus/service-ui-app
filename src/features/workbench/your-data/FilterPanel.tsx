@@ -34,7 +34,7 @@ import {
   type RunData,
   type Slot,
 } from "./model";
-import { filterOf, ruleText, setStance, stancesOf, type Stance, type Stances } from "./stance";
+import { filterOf, idsAt, ruleText, setStance, stancesOf, type Stance, type Stances } from "./stance";
 
 const STANCES: [Stance, string][] = [
   ["is", "is"],
@@ -118,8 +118,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
     if (picked) hold(picked.name, setStance(data, picked.name, stances, id, stance));
   };
   const labelAt = (id: string) => (refusedIds.has(id) ? id : picked ? labelOf(data, picked, id) : id);
-  const idsAt = (stance: Stance) => [...stances].filter(([, held]) => held === stance).map(([id]) => id);
-  const rule = ruleText(idsAt("is").map(labelAt), idsAt("isNot").map(labelAt));
+  const rule = ruleText(idsAt(stances, "is").map(labelAt), idsAt(stances, "isNot").map(labelAt));
   const note =
     picked && stances.size === 0 ? `No value chosen: Done ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}` : undefined;
 

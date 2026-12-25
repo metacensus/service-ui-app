@@ -677,6 +677,20 @@ describe("the counts a value keeps under the rest of the selection", () => {
     expect(ofValue(valueKeeps(data, counted, slot, exposure), "variant").rows).toBe(3);
   });
 
+  it("leaves both arms when the slot is the outcome, under counts too", async () => {
+    const data = await read();
+    const counted = base({ counts: { events: "events", total: "total" }, exposure: filter("exposure", ["variant"]), comparator: filter("exposure", ["other"]) });
+    const slot: Slot = { kind: "clause", clause: "outcome" };
+    expect(restOf(counted, slot)).toMatchObject({ outcome: undefined, exposure: counted.exposure, comparator: counted.comparator });
+    const outcome = fieldOf(data, "outcome")!;
+    const kept = valueKeeps(data, counted, slot, outcome);
+    for (const value of kept) {
+      const total = selectionKeeps(data, place(counted, slot, filter("outcome", [value.id])));
+      expect([value.rows, value.papers]).toEqual([total.rows, total.papers.length]);
+    }
+    expect(ofValue(kept, "toxicity").rows).toBe(4);
+  });
+
   it("counts a single value as the selection with it placed counts, so the values and the total agree", async () => {
     const data = await read();
     const selection = base({ filters: [filter("setting", ["inpatient"])] });
