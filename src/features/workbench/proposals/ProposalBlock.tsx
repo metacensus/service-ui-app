@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from
 import type { AnalysisSpec_Change } from "@metacensus/library-api";
 import { Button, Checkbox, Notice, counted } from "@metacensus/library-ui";
 import { ChatBlock } from "../shell/ChatPane";
-import { idOf, buttonText, type Line, type Status } from "./model";
+import { buttonText, rowsOf, type Line, type Status } from "./model";
 
 export type Applied = {
   used: number;
@@ -41,7 +41,7 @@ export type ProposalBlockProps = {
   onRestore: () => void;
 };
 
-const titleOf = (lines: readonly unknown[]) => `Proposal · ${counted(lines.length, "change", "changes")}`;
+const titleOf = (lines: readonly Line[]) => `Proposal · ${counted(rowsOf(lines).length, "change", "changes")}`;
 
 /** What a fold says beneath it: the revision written, and the lines left out. */
 const detailOf = ({ leftOut }: Applied, revision: number | undefined) =>
@@ -115,11 +115,13 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const ticked = lines.filter((line) => !unticked.has(idOf(line.change)));
-  const changes = ticked.map((line) => line.change);
+  const rows = rowsOf(lines);
+  const kept = rows.filter((row) => !unticked.has(row.id));
+  const ticked = kept.map((row) => row.line);
+  const changes = kept.flatMap((row) => row.changes);
   const showing = !busy && (hovered || focused || pinned);
 
-  const tickedKey = changes.map(idOf).join(" ");
+  const tickedKey = kept.map((row) => row.id).join(" ");
   const shown = useRef(false);
   useEffect(() => {
     if (!showing && !shown.current) return;
@@ -162,8 +164,8 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
       >
         <p className="font-semibold">{title}</p>
         <ul aria-label="Changes" className="flex flex-col gap-1">
-          {lines.map((line) => (
-            <li key={idOf(line.change)}>
+          {rows.map(({ id, line }) => (
+            <li key={id}>
               <Checkbox
                 label={
                   <span className="flex flex-col">
@@ -172,11 +174,11 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
                     {line.now && <span className="text-(--mc-ink-secondary)">{line.now}</span>}
                   </span>
                 }
-                checked={!unticked.has(idOf(line.change))}
+                checked={!unticked.has(id)}
                 onChange={() =>
                   setUnticked((was) => {
                     const next = new Set(was);
-                    if (!next.delete(idOf(line.change))) next.add(idOf(line.change));
+                    if (!next.delete(id)) next.add(id);
                     return next;
                   })
                 }

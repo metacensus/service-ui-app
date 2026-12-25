@@ -137,6 +137,22 @@ export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecCon
   return { where, what: text ?? key, now: was === undefined ? "now not set" : was === text ? undefined : `now ${was}` };
 }
 
+/** One tick of a proposal: a line and the changes it carries. A proposal's steps are one row, "Model". */
+export type Row = { id: string; line: Line; changes: AnalysisSpec_Change[] };
+
+/** The rows a proposal's lines are ticked as: each line its own, the steps together as one Model line at the first step's place. */
+export const rowsOf = (lines: readonly Line[]): Row[] => {
+  const steps = lines.filter((line) => line.change.part === Part.Step);
+  const model: Row | undefined = steps[0] && {
+    id: "model",
+    line: { ...steps[0], where: "Model", what: steps.map((step) => step.what).join(", "), now: undefined },
+    changes: steps.map((step) => step.change),
+  };
+  return lines.flatMap((line) =>
+    line.change.part !== Part.Step ? [{ id: idOf(line.change), line, changes: [line.change] }] : line === steps[0] && model ? [model] : [],
+  );
+};
+
 /** A line as the fold names it when it was left out: a keyed part's text already says what it is. */
 export const leftOutText = ({ change, where, what }: Line) => (KEYED.has(change.part) ? what : `${where} ${what}`);
 
@@ -218,6 +234,6 @@ export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly Ana
             exclusions: pickKeyed((e) => e.paperId, takes(Part.Exclusion), bc?.exclusions, ac?.exclusions),
           }
         : undefined,
-    plan: pickKeyed((s) => s.step, takes(Part.Step), base.plan, after.plan),
+    plan: ticked.some((change) => change.part === Part.Step) ? after.plan : base.plan,
   });
 }
