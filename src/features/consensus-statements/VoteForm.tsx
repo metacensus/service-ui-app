@@ -199,35 +199,34 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
         disabled={cast.isPending}
       />
 
-      <div className="grid gap-2">
-        <Field>
-          <Label>Explanation</Label>
-          <Textarea
-            value={explanation}
-            onChange={(event) => setExplanation(event.target.value)}
-            placeholder="Why this position?"
-          />
-        </Field>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {excerpt ? (
-            <>
-              <span>Citing &ldquo;{excerpt}&rdquo;</span>
-              <Button
-                variant="text"
-                onClick={() => {
-                  // A native selection left over the words would be read as a new citation.
-                  window.getSelection()?.removeAllRanges();
-                  setCitation(undefined);
-                }}
-              >
-                Clear citation
-              </Button>
-            </>
-          ) : (
-            <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
-          )}
-        </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {excerpt ? (
+          <>
+            <span>Citing &ldquo;{excerpt}&rdquo;</span>
+            <Button
+              variant="text"
+              onClick={() => {
+                // A native selection left over the words would be read as a new citation.
+                window.getSelection()?.removeAllRanges();
+                setCitation(undefined);
+              }}
+            >
+              Clear citation
+            </Button>
+          </>
+        ) : (
+          <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
+        )}
       </div>
+
+      <Field>
+        <Label>Explanation</Label>
+        <Textarea
+          value={explanation}
+          onChange={(event) => setExplanation(event.target.value)}
+          placeholder="Why this position?"
+        />
+      </Field>
 
       <StatusLine
         state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}

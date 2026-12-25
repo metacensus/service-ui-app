@@ -4,7 +4,7 @@ import { expect, test } from "./app";
 
 test.use({ signedIn: true });
 
-test("a rating saves in place and Next advances the criterion", async ({ page }) => {
+test("a rating saves in place, and a reload shows it", async ({ page }) => {
   const method = structuredClone(methodology);
   method.groups[0].criteria[0].reason = MethodologyCriterion_Reason.Optional;
   const path = `**${api}/topic/t1/question/q1`;
@@ -27,18 +27,17 @@ test("a rating saves in place and Next advances the criterion", async ({ page })
     }),
   );
   await page.goto("/topics/t1/topic-analysis/questions/q1/papers/p1");
-  const low = page.getByRole("radio", { name: "Low" });
+  const low = page.getByRole("group", { name: /^Risk of selection bias/ }).getByRole("radio", { name: "Low" });
   await low.click();
   await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect(low).toBeChecked();
   await expect(low).toBeFocused();
-  await expect(page).toHaveURL(/criterion=/);
-  await expect(page.getByRole("button", { name: "Criterion 1 of 3" })).toBeVisible();
-  await page.getByLabel(/^Reason for/).fill("Clear selection rules.");
-  await page.getByRole("button", { name: "Next criterion", exact: true }).click();
-  const second = page.getByRole("button", { name: "Criterion 2 of 3" });
-  await expect(second).toBeVisible();
+  await expect(page).not.toHaveURL(/criterion=/);
+  const reason = page.getByLabel("Reason for Selection bias (optional)");
+  await reason.fill("Clear selection rules.");
+  await reason.blur();
   await expect.poll(() => saved).toMatchObject({ value: "low", reason: "Clear selection rules." });
   await page.reload();
-  await expect(second).toBeVisible();
+  await expect(low).toBeChecked();
+  await expect(reason).toHaveValue("Clear selection rules.");
 });

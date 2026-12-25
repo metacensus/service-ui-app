@@ -95,6 +95,7 @@ describe("the papers list", () => {
     expect(markup).toContain("2021\u00a0Smith");
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
+    expect(markup).toContain("Search papers.");
     expect(markup).toContain("Not proposed");
   });
 

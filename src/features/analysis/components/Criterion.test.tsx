@@ -24,7 +24,7 @@ const mount = () => {
   act(() =>
     root!.render(
       <StrictMode>
-        <ReasonField id="r" criterion="Randomisation" asks required={false} value="" onChange={onChange} />
+        <ReasonField id="r" of="Changed response" asks required={false} value="" onChange={onChange} />
       </StrictMode>,
     ),
   );
@@ -38,6 +38,11 @@ const mount = () => {
 };
 
 describe("ReasonField", () => {
+  it("names what the reason is for", () => {
+    const { area } = mount();
+    expect(host!.querySelector(`label[for="${area.id}"]`)?.textContent).toBe("Reason for Changed response (optional)");
+  });
+
   it("saves after a pause in typing, once", () => {
     const { onChange, type } = mount();
     type("Because");
