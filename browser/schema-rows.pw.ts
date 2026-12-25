@@ -114,7 +114,7 @@ const gridRow = (page: Page, index: number) => page.locator(`[data-row="${index}
 const at = (page: Page, index: number, col: number) => gridRow(page, index).locator(`[data-col="${col}"]`);
 const head = (page: Page, name: string) => grid(page).getByRole("columnheader").getByRole("button", { name, exact: true });
 const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: `Sort and filter ${name}`, exact: true });
-const lineOf = (page: Page, index: number) => page.locator(`[data-line="${index}"]`);
+const lineOf = (page: Page, index: number) => grid(page).locator(`[data-line="${index}"]`);
 const grouping = (page: Page) => drawer(page).getByLabel("Group rows");
 const groupBy = (page: Page, option: string) => grouping(page).selectOption({ label: option });
 const panelOf = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
@@ -366,7 +366,7 @@ test("the rows group by a vocabulary field under heads with their counts, No val
   await expect(groups).toHaveText(["Deep shade · 1 row", "Pale shade · 2 rows", "No value · 6 rows"]);
   // The two-shade row sits under both its values.
   await expect(lineOf(page, 1).getByRole("rowheader")).toHaveText("2021 Okafor");
-  expect(await page.locator("[data-line]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))).toEqual(Array(12).fill(20));
+  expect(await grid(page).locator("[data-line]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))).toEqual(Array(12).fill(20));
   await expect(grid(page)).toHaveAttribute("aria-rowcount", "13");
   await expect(groups.first().getByRole("rowheader")).toHaveAttribute("aria-colspan", "8");
   // A group head is a stop that keeps the column moved through it.
@@ -394,7 +394,7 @@ test("grouping 5,000 rows by paper still draws under 100 lines to the last", asy
   await at(page, 1, 1).focus();
   await page.keyboard.press("Control+End");
   await expect(at(page, 5000, 1)).toBeFocused();
-  expect(await page.locator("[data-line]").count()).toBeLessThan(100);
+  expect(await grid(page).locator("[data-line]").count()).toBeLessThan(100);
 });
 
 test("each column sorts up or down from its panel, gaps and empties last either way", async ({ page }) => {
