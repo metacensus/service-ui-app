@@ -50,7 +50,7 @@ jobs:
         run: make typecheck test
 
   browser:
-    uses: metacensus/skills/.github/workflows/playwright.yml@c4fd17e7222b3aee7d1f7d5c7b5dbfed7558952c # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
     permissions:
       contents: read
     with:
@@ -62,7 +62,7 @@ jobs:
       timeout-minutes: 15
 
   engines:
-    uses: metacensus/skills/.github/workflows/playwright.yml@c4fd17e7222b3aee7d1f7d5c7b5dbfed7558952c # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
     permissions:
       contents: read
     with:
