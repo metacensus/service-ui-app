@@ -133,7 +133,8 @@ const ReviewTaskView = ({
     name(task.paperId),
   );
 
-  const focusDetail = questionDetail(doc, detail, focus);
+  // Every question holds a value, which `focusValue` below reads too.
+  const focusDetail = questionDetail(doc, detail, focus)!;
   const focusValue = displayValue(detail.questions[focus].values[0].value);
 
   // Any member's latest judgment is the task's state; the member's own is their decision.
@@ -171,7 +172,7 @@ const ReviewTaskView = ({
     })),
   };
 
-  // A value's kind and source line sit in "Where the value comes from"; the other items have no such card.
+  // The item's kind and source line sit in "Where the value comes from".
   const meta = [kindHeading(detail.kind), detail.source_line].filter(Boolean).join(" · ");
   const rowsEntry = single && detail.questions[0].spans;
   const scope = single
@@ -192,7 +193,6 @@ const ReviewTaskView = ({
             ? "Question"
             : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`
         }
-        meta={focusDetail ? undefined : <span className="[overflow-wrap:anywhere]">{meta}</span>}
       >
         <div data-testid="task-decide" className="flex flex-col gap-3">
           <p
@@ -248,16 +248,14 @@ const ReviewTaskView = ({
 
       {fromPublication && <PublicationFileNotice />}
 
-      {focusDetail && (
-        <ReviewValueDetail
-          evidence={evidence}
-          subject={questionSubject(focus)}
-          value={focusValue}
-          rules={focusDetail.rules}
-          sources={doc.evidence.sources}
-          meta={meta}
-        />
-      )}
+      <ReviewValueDetail
+        evidence={evidence}
+        subject={questionSubject(focus)}
+        value={focusValue}
+        rules={focusDetail.rules}
+        sources={doc.evidence.sources}
+        meta={meta}
+      />
 
       {history.length > 0 && (
         <Card
