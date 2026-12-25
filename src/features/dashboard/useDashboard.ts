@@ -1,10 +1,11 @@
 import { useQueries, useQuery, queryOptions } from "@tanstack/react-query";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { memberGetQuery } from "@/features/members";
+import { papersQuery, screeningQuery } from "@/features/papers";
 import { flatTopic, memberTopicsQuery, topicsQuery } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
 import { get } from "@/lib/indexdb";
-import { awaitingVote, recentTopics, type TopicRow } from "./model";
+import { openOf, recentTopics, type HomeRead, type TopicOpen, type TopicRow } from "./model";
 import type { DashboardState } from "./DashboardView";
 
 const recentQuery = queryOptions({
@@ -20,34 +21,56 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
   const recent = useQuery(recentQuery);
   const topicList = topics.data ?? [];
 
-  const propLists = useQueries({
-    queries: topicList.map((topic) => propsQuery(topic.id)),
-  });
+  // The topic dashboard's own keys, so opening a topic from here finds them cached.
+  const propLists = useQueries({ queries: topicList.map((topic) => propsQuery(topic.id)) });
+  const voteLists = useQueries({ queries: topicList.map((topic) => topicVotesQuery(topic.id, memberId)) });
+  const paperLists = useQueries({ queries: topicList.map((topic) => papersQuery(topic.id)) });
+  const screeningLists = useQueries({ queries: topicList.map((topic) => screeningQuery(topic.id)) });
+  const memberships = useQueries({ queries: topicList.map((topic) => memberGetQuery(topic.id, memberId)) });
 
-  const voteLists = useQueries({
-    queries: topicList.map((topic) => topicVotesQuery(topic.id, memberId)),
-  });
-  const memberships = useQueries({
-    queries: topicList.map((topic) => memberGetQuery(topic.id, memberId)),
-  });
+  const rows: TopicRow[] = topicList.map((topic, i) => ({
+    id: topic.id,
+    name: topic.name,
+    joined: memberships[i]?.data?.joined,
+  }));
 
-  const rows: TopicRow[] = topicList.map((topic, i) => {
-    const props = propLists[i]?.data;
-    const votes = voteLists[i]?.data;
-    return {
-      id: topic.id,
-      name: topic.name,
-      awaiting: props && votes ? awaitingVote(props, votes) : undefined,
-      joined: memberships[i]?.data?.joined,
-    };
-  });
+  const open: TopicOpen[] = topicList
+    .map((topic, i) => {
+      const reads = {
+        props: propLists[i],
+        myVotes: voteLists[i],
+        papers: paperLists[i],
+        screening: screeningLists[i],
+      };
+      const failed = new Set(
+        (Object.keys(reads) as HomeRead[]).filter((read) => reads[read]?.isError),
+      );
+      return {
+        ...openOf(
+          topic,
+          {
+            props: reads.props?.data,
+            myVotes: reads.myVotes?.data,
+            papers: reads.papers?.data,
+            screening: reads.screening?.data,
+          },
+          failed,
+        ),
+        retry: () => {
+          for (const read of failed) void reads[read]?.refetch();
+        },
+      };
+    })
+    .sort((a, b) => a.topic.name.localeCompare(b.topic.name));
 
-  const queries = [self, topics, allTopics, ...propLists, ...voteLists, ...memberships];
-  const failed = queries.filter((query) => query.isError);
+  const failed = [self, topics, allTopics, ...memberships].filter((query) => query.isError);
   const pending = self.isPending || topics.isPending || allTopics.isPending;
 
   const retry = () => {
     for (const query of failed) void query.refetch();
+  };
+  const retryOpen = () => {
+    for (const topic of open) topic.retry();
   };
 
   const state: DashboardState = failed.length
@@ -58,6 +81,8 @@ export function useDashboard(): { state: DashboardState; retry: () => void } {
           kind: "ready",
           name: self.data?.name,
           rows,
+          open,
+          retryOpen,
           recent: recentTopics(recent.data, allTopics.data ?? []),
         };
   return { state, retry };
