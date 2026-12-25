@@ -1,4 +1,4 @@
-import type { Methodology, MethodologyOption, Question, VoteSigned } from "@metacensus/library-api";
+import type { Member, Methodology, MethodologyOption, Question, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -18,6 +18,7 @@ import { useQueries, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
+import { memberListQuery } from "@/features/members/queries";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
@@ -52,6 +53,7 @@ type Props = {
 const GuidelineStatements = ({ topicId, questions, people, userId, member }: Props) => {
   const guidelines = useGuidelines(topicId);
   const votes = useTopicVotes(topicId);
+  const members = useQuery(memberListQuery(topicId));
   const methodologyIds = [...new Set(questions.map((q) => q.methodologyId))];
   const methodologies = useQueries({ queries: methodologyIds.map(methodologyQuery) });
   const methodologyOf = (id: string) => methodologies[methodologyIds.indexOf(id)]?.data;
@@ -74,7 +76,8 @@ const GuidelineStatements = ({ topicId, questions, people, userId, member }: Pro
             people={people}
             methodologyOf={methodologyOf}
             votes={votes.data?.filter((vote) => vote.content?.propId === statement.id)}
-            votesFailed={votes.isError}
+            members={members.data}
+            votesFailed={votes.isError || members.isError}
             userId={userId}
             member={member}
           />
@@ -92,12 +95,15 @@ type CardProps = {
   people: readonly Person[];
   methodologyOf: (methodologyId: string) => Methodology | undefined;
   votes: readonly VoteSigned[] | undefined;
+  /** The topic's members, whom the split is counted out of. */
+  members: readonly Member[] | undefined;
+  /** The votes or the members. */
   votesFailed: boolean;
   userId: string | undefined;
   member: boolean;
 };
 
-const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
+const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, members, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
   const guideline = statement.content.guideline ?? blankGuideline;
   const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
@@ -153,8 +159,8 @@ const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, v
               ))}
             </ul>
           </div>
-          {votes ? (
-            <VoteMeters votes={votes} />
+          {votes && members ? (
+            <VoteMeters prop={statement} votes={votes} members={members} />
           ) : votesFailed ? (
             <p className="text-sm">The votes could not be loaded.</p>
           ) : (

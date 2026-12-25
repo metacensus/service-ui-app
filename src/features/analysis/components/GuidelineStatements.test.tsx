@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createProp } = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
+import { memberListQuery } from "@/features/members/queries";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { codedFailure } from "@/test/codedFailure";
 import { methodologyQuery, questionGradesQuery } from "../data/review";
@@ -62,6 +63,7 @@ function render(member: boolean, grades: Grade[] | Error = [grade("u1", "strong"
   } else client.setQueryData(questionGradesQuery("t1", "evq:1").queryKey, grades);
   client.setQueryData(guidelinesQuery("t1").queryKey, [statement]);
   client.setQueryData(topicVotesQuery("t1").queryKey, [vote]);
+  client.setQueryData(memberListQuery("t1").queryKey, [{ id: "u1" }, { id: "u2" }]);
   client.setQueryData(methodologyQuery(methodology.id).queryKey, withStrength);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -92,6 +94,7 @@ describe("GuidelineStatements", () => {
     expect(markup).toContain("u2: Weak");
     expect(markup).not.toContain("/answer");
     expect(markup).toContain("For");
+    expect(markup).toContain("1 of 2 members");
     expect(markup).toContain(">Vote<");
   });
 
