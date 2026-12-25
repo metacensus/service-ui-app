@@ -167,6 +167,17 @@ test.describe("the agent's dot", () => {
     await expect(dot(page)).toHaveAttribute("aria-label", "Not connected");
   });
 
+  test("stops reading the session once it has failed, though a reply stays due", async ({ page }) => {
+    const reads: string[] = [];
+    page.on("request", (request) => request.url().endsWith("/analysis-spec/as2/session") && reads.push(request.url()));
+    await open(page, "/topics/t1/topic-workbench/as2", { session: AnalysisSession_State.Failed });
+    await expect(dot(page)).toHaveAttribute("aria-label", "Not connected");
+    await page.getByRole("button", { name: "What does this data set hold?" }).click();
+    await expect(page.getByText(PENDING)).toBeVisible();
+    await page.waitForTimeout(4000);
+    expect(reads).toHaveLength(1);
+  });
+
   test.describe("an unserved session route", () => {
     // The browser logs the refused read.
     test.use({ tolerated: ["/session"] });

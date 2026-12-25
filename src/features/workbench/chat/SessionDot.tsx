@@ -27,8 +27,13 @@ const sessionQuery = (topicId: string, analysisSpecId: string, due: boolean) => 
   queryKey: ["analysisSession", topicId, analysisSpecId],
   queryFn: () => apiClient.unsigned.getAnalysisSession({ topicId, analysisSpecId }),
   retry: false,
-  refetchInterval: (query: { state: { data: AnalysisSession | undefined } }) =>
-    due || query.state.data?.state === AnalysisSession_State.Reading ? POLL_MS : false,
+  // A read that failed, or a session that failed, is not read again until the page is.
+  refetchInterval: (query: { state: { data: AnalysisSession | undefined; status: string } }) =>
+    query.state.status === "error" || query.state.data?.state === AnalysisSession_State.Failed
+      ? false
+      : due || query.state.data?.state === AnalysisSession_State.Reading
+        ? POLL_MS
+        : false,
 });
 
 /** The 8px dot before the agent's name: filled in the agent's colour while it is
@@ -38,8 +43,8 @@ export function SessionDot({ chat, topicId, analysisSpecId }: { chat: ThreadView
   const { thread } = useSyncExternalStore(chat.subscribe, chat.getState);
   const last = thread.at(-1);
   const waiting = last?.from === "agent" && last.reply.kind === "text" && last.reply.text === PENDING;
-  const { data } = useQuery({ ...sessionQuery(topicId, analysisSpecId, waiting), refetchOnWindowFocus: false });
-  const presence = presenceOf(data);
+  const { data, isError } = useQuery({ ...sessionQuery(topicId, analysisSpecId, waiting), refetchOnWindowFocus: false });
+  const presence = presenceOf(isError ? undefined : data);
   const label = presenceLabel(presence, presence === "Not connected" ? undefined : data?.since);
   const look =
     presence === "Connected"
