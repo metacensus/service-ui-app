@@ -29,7 +29,7 @@ export const LabelledValue = ({ id, label, value, proposed, pending, applied, ch
       trigger={
         <span
           className={`relative flex min-w-32 max-w-56 flex-col items-start text-left ${
-            proposed ? "rounded bg-(--wb-agent) px-2 py-1 text-(--mc-ink-on-fill) ring-2 ring-(--wb-agent) motion-safe:animate-[pulse_1s_ease-out_1]" : ""
+            proposed ? "rounded bg-(--wb-agent) px-2 py-1 text-(--mc-ink-on-agent) ring-2 ring-(--wb-agent) motion-safe:animate-[pulse_1s_ease-out_1]" : ""
           }`}
         >
           <span className="text-xs opacity-80">{label}</span>
