@@ -56,7 +56,7 @@ export function analysisSearch(raw: Record<string, unknown>): AnalysisSearch {
   return search;
 }
 
-/** The walk's papers route `validateSearch`: the criterion under way, by id. */
+/** The walk's papers route `validateSearch`: the criterion to bring into view, by id. */
 export function walkSearch(raw: Record<string, unknown>): { criterion?: string } {
   const criterion = text(raw.criterion);
   return criterion ? { criterion } : {};
