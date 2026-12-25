@@ -1,6 +1,6 @@
 import { apiPrefix as api, Prop_Type, type TopicList } from "@metacensus/library-api";
 import type { BrowserContext, Page } from "@playwright/test";
-import { axe, expect, json, recorded, registerPasskey, signUp, tagged, test } from "./app";
+import { axe, expect, json, recorded, registerPasskey, settled, signUp, tagged, test } from "./app";
 
 test.use({ signedIn: true, tolerated: [`${api}/topic/t1/member`] });
 
@@ -153,6 +153,45 @@ async function proposeAndVote({ context, page }: { context: BrowserContext; page
   expect(posts).toEqual(["prop", "vote", "vote"]);
 }
 
+/** A non-member of t1 asks to join from the Papers page, with a note. */
+async function askWithNote({ context, page }: { context: BrowserContext; page: Page }) {
+  await registerPasskey(context, page);
+  await signUp(page);
+  await emptyTopic(page);
+  const posts: { content: { description: string; target: { userId: string } } }[] = [];
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fulfill(json({ items: [] }));
+    const body = route.request().postDataJSON();
+    posts.push(body);
+    return route.fulfill(json({ id: "p1", recorded, authorId: "u1", content: { ...body.content } }));
+  });
+  await page.goto("/topics/t1/topic-papers");
+  const band = page.getByRole("region", { name: "Join this topic" });
+  await expect(band).toBeVisible();
+  await expect(band.getByText("Only the topic's members vote on its statements and papers.")).toBeVisible();
+  await noOverflow(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await band.getByLabel("Note for the members (optional)").fill("I screen sleep trials.");
+  await band.getByRole("button", { name: "Ask to join" }).click();
+  await expect.poll(() => posts.length).toBe(1);
+  expect(posts[0].content.description).toBe("I screen sleep trials.");
+  expect(posts[0].content.target.userId).toBe("u1");
+}
+
+test("a non-member asks to join from a topic page with a note", askWithNote);
+
+test("a member sees no join band", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await signUp(page);
+  await emptyTopic(page, [{ id: "u1" }]);
+  await page.route(`**${api}/user/*`, (route) => route.fulfill(json(person("u1", "Test User"))));
+  await page.route(`**${api}/user/*/key`, (route) => route.fulfill(json({ items: [] })));
+  await page.goto("/topics/t1/topic-papers");
+  await expect(page.getByRole("heading", { name: "Sleep" }).first()).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole("region", { name: "Join this topic" })).toHaveCount(0);
+});
+
 test.describe("propose and vote for", () => {
   test.use({ tolerated: ["/topic/t1/prop/p9/vote"] });
   test("signs the proposal and a For vote, and a failed vote is retried alone", proposeAndVote);
@@ -180,4 +219,6 @@ test.describe("at 375px", () => {
   });
 
   test("the propose dialog fits and passes axe", proposeAndVote);
+
+  test("the join band fits and a note is sent", askWithNote);
 });

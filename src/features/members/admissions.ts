@@ -38,11 +38,25 @@ export const admissionCandidates = <U extends { id: string }>(
 
 export type NewAdmission = { userId: string; description: string };
 
-/** A caller's own ask to join, which names them. */
-export const selfAdmission = (self: { id: string; name: string }): NewAdmission => ({
+/** The line a person's ask to join carries when they give no note. */
+export const selfAskLine = (self: { id: string; name: string }) => `${taggedName(self.name, self.id)} asks to join this topic.`;
+
+/** A caller's own ask to join, which names them; their `note`, when given, is its description. */
+export const selfAdmission = (self: { id: string; name: string }, note = ""): NewAdmission => ({
   userId: self.id,
-  description: `${taggedName(self.name, self.id)} asks to join this topic.`,
+  description: note.trim() || selfAskLine(self),
 });
+
+/**
+ * What a person wrote with their own ask to join: the description unless it is the line the ask carries without a note.
+ * `name` is the candidate's name; an admission another member proposed has no note of the candidate's.
+ */
+export const noteOf = (admission: Admission, name: string): string | undefined => {
+  const { userId } = admission.content.target;
+  if (admission.authorId !== userId) return undefined;
+  const description = admission.content.description;
+  return description === selfAskLine({ id: userId, name }) ? undefined : description;
+};
 
 /** Proposes admitting `userId`, signed by the caller; the server records the caller as its author. */
 export const proposeAdmissionMutation = (queryClient: QueryClient, topicId: string) =>

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({ createProp: vi.fn(), setVote: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
 
-import { admissionCandidates, pendingAdmissions, selfAdmission, proposeAdmissionMutation, proposeAndVoteMutation } from "./admissions";
+import { admissionCandidates, noteOf, pendingAdmissions, selfAdmission, proposeAdmissionMutation, proposeAndVoteMutation } from "./admissions";
 
 const prop = (id: string, type: Prop_Type, userId?: string): PropSigned => ({
   id,
@@ -86,5 +86,25 @@ describe("proposeAndVoteMutation", () => {
     const { onProposed, done } = run();
     await expect(done).rejects.toThrow("down");
     expect(onProposed).toHaveBeenCalledWith("p10");
+  });
+});
+
+describe("selfAdmission with a note", () => {
+  const self = { id: "u3", name: "Cy" };
+  it("sends the trimmed note as the description", () => {
+    expect(selfAdmission(self, "  I screen sleep papers.\n")).toEqual({ userId: "u3", description: "I screen sleep papers." });
+  });
+  it("falls back to the default line for an empty or blank note", () => {
+    expect(selfAdmission(self, "   ").description).toBe(selfAdmission(self).description);
+  });
+});
+
+describe("noteOf", () => {
+  const admission = (authorId: string, description: string) =>
+    ({ id: "p1", authorId, content: { topicId: "t1", type: Prop_Type.UserAdmit, description, target: { userId: "u3" } } }) as never;
+  it("returns what the candidate wrote, and nothing for the default line or another proposer", () => {
+    expect(noteOf(admission("u3", "I screen sleep papers."), "Cy")).toBe("I screen sleep papers.");
+    expect(noteOf(admission("u3", selfAdmission({ id: "u3", name: "Cy" }).description), "Cy")).toBeUndefined();
+    expect(noteOf(admission("u1", "Cy screens papers."), "Cy")).toBeUndefined();
   });
 });

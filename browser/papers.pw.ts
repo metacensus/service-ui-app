@@ -288,6 +288,7 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   const proposed: unknown[] = [];
   await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
     proposed.push(route.request().postDataJSON().content);
     return route.fulfill({ status: 422, contentType: "text/plain", body: "subject is not a paper of the topic" });
   });
@@ -316,6 +317,7 @@ test("a proposed screening folds the form behind Propose another screening", asy
   await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: props })));
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
     const prop: PropSigned = { id: "s1", recorded: "2026-01-03T00:00:00Z", authorId: "u1", content: route.request().postDataJSON().content };
     props.push(prop);
     return route.fulfill(json(prop));
@@ -347,6 +349,7 @@ test("proposing a screening casts the proposer's vote, and a failed vote is retr
   await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: props })));
   await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: votes })));
   await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
     written.push("prop");
     const prop: PropSigned = { id: "s1", recorded: "2026-01-03T00:00:00Z", authorId: "u1", content: route.request().postDataJSON().content };
     props.push(prop);
