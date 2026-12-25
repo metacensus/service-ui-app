@@ -22,7 +22,7 @@ vi.mock("@/features/members", async (importOriginal) => ({
 }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
-  useLocation: ({ select }: { select: (l: { pathname: string }) => unknown }) => select({ pathname: "/topics/t1" }),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1", searchStr: "?run=gone" }),
 }));
 vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
 
@@ -140,6 +140,7 @@ describe("the run and members panel's states", () => {
     const html = render({});
     expect(html).toContain("Unknown run.");
     expect(html).toContain("Show the newest sealed run");
+    expect(html).toContain('href="/topics/t1"');
     expect(html).not.toContain("No sealed run yet.");
     expect(html).not.toContain("No run yet.");
   });

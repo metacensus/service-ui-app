@@ -9,10 +9,12 @@ const WORDS: Record<NoRunWhy, { title: string; body: string }> = {
   unknown: { title: "Unknown run.", body: "This topic has no run by the name in the address." },
 };
 
-/** What a page says when no run is selected; an unknown run offers this page's way to the newest sealed run. */
+/** What a page says when no run is selected; an unknown run offers this page, without its `run`, which reads the newest sealed run. */
 export function NoRun({ why = "none" }: { why?: NoRunWhy }) {
-  const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
-  const newest = useRouterLink()(pathname);
+  const here = useLocation({ select: (location) => ({ pathname: decodeURIComponent(location.pathname), searchStr: location.searchStr }) });
+  const rest = new URLSearchParams(here.searchStr);
+  rest.delete("run");
+  const newest = useRouterLink()(here.pathname + (rest.size > 0 ? `?${rest}` : ""));
   const { title, body } = WORDS[why];
   return (
     <EmptyState title={title}>

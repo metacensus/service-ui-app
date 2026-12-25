@@ -20,7 +20,7 @@ vi.mock("../hooks/usePlace", async () => {
 });
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
-  useLocation: ({ select }: { select: (l: { pathname: string }) => unknown }) => select({ pathname: "/topics/t1/analysis" }),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1/analysis", searchStr: "?run=gone&place=q2" }),
 }));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
@@ -81,6 +81,7 @@ describe("Findings", () => {
     const html = renderToStaticMarkup(<Findings topicId="t1" />);
     expect(html).toContain(words);
     expect(html.includes("Show the newest sealed run")).toBe(why === "unknown");
+    if (why === "unknown") expect(html).toContain('href="/topics/t1/analysis?place=q2"');
   });
 
   it("labels a run with no recorded time by its name alone", () => {

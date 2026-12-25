@@ -283,3 +283,21 @@ test("Extraction's old addresses redirect, keeping the query", async ({ page }) 
   await page.goto("/topics/t1/topic-extraction/p1?run=r1&sort=descending");
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\/p1\?run=r1&sort=descending$/);
 });
+
+test("the results index of a lone unsealed run says no run is sealed and lists the run", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "still-writing", papers: [], frames: [] }] })),
+  );
+  await page.goto("/topics/t1/topic-review/results");
+  await expect(page.getByText("No sealed run yet.")).toBeVisible();
+  await expect(page.getByLabel("Run").getByRole("option", { name: /still-writing/ })).toHaveCount(1);
+});
+
+test("the results index of an unknown run offers the newest sealed run, keeping the order", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
+  );
+  await page.goto("/topics/t1/topic-review/results?run=gone&sort=ascending");
+  await expect(page.getByText("Unknown run.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Show the newest sealed run" })).toHaveAttribute("href", "/topics/t1/topic-review/results?sort=ascending");
+});
