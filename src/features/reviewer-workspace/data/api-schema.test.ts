@@ -371,6 +371,14 @@ describe("schemaGroupsOf", () => {
       { vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour", "tint"] },
     ]);
   });
+
+  it("reads every frame the run adopted: a vocabulary field only an earlier frame holds still lists its entries", () => {
+    const later = { version: "s2", sha256: "b", entities: [{ ...entity("arm", ""), fields: [field("size")] }] };
+    const held = { version: "s1", sha256: "a", entities: [{ ...entity("arm", ""), fields: [field("colour", { vocabulary: "arm.colour" })] }] };
+    const [arm] = schemaGroupsOf({ ...run, frames: [held, later] }, vocabularies);
+    expect(arm?.vocabularies).toEqual(["arm.colour"]);
+    expect(arm?.labels.map((l) => l.id)).toEqual(["c1"]);
+  });
 });
 
 describe("reportedFormsOf", () => {

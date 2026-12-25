@@ -3,6 +3,7 @@
 // empty value the components already handle.
 
 import type { QueryClient } from "@tanstack/react-query";
+import { resultFrame } from "@metacensus/library-ui";
 import {
   Value_Kind,
   type Paper,
@@ -215,7 +216,7 @@ export function rowsOf(result: Result, run: Run): Row[] {
     for (let row = byKey.get(key); row && !chain.includes(row); row = byKey.get(row.parentKey)) chain.unshift(row);
     return chain;
   };
-  const entities = run.frames.find((f) => f.version === result.schemaVersion)?.entities ?? [];
+  const entities = resultFrame(run, result)?.entities ?? [];
   const nameOf = fieldNamer(run, result.schemaVersion);
   const levelOf = (row: ResultRow): RowLevel => {
     const entity = entities.find((e) => e.name === row.entity);
