@@ -1,4 +1,4 @@
-// stand-in: library-ui#609
+// stand-in: https://github.com/metacensus/library-ui/issues/609
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 

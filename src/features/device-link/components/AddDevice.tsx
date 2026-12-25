@@ -17,7 +17,7 @@ import { QrCode } from "./QrCode";
 import { useNavigate } from "@tanstack/react-router";
 
 /** What a failed step says: a passkey's own reason, the rate limit, or that the account could not take the device. */
-export function addDeviceError(error: unknown): string {
+function addDeviceError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
   return rateLimitMessage(error, "add a device") ?? "We couldn't add this device. Try again.";
 }

@@ -9,7 +9,7 @@ export const MEASURES: Record<AnalysisMeasure_Kind, string> = {
 };
 
 /** The value the stats library's `measure` parameter takes for each measure. */
-export const MEASURE_PARAM: Record<AnalysisMeasure_Kind, string> = {
+const MEASURE_PARAM: Record<AnalysisMeasure_Kind, string> = {
   [AnalysisMeasure_Kind.Unspecified]: "",
   [AnalysisMeasure_Kind.OddsRatio]: "odds_ratio",
   [AnalysisMeasure_Kind.RiskRatio]: "risk_ratio",

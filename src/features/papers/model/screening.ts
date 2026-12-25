@@ -33,7 +33,7 @@ const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
 
 export const proposalLine = (prop: Prop | undefined): string => lineOf(prop && screeningOf(prop.content.type));
 
-export const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
+const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
 
 /**
  * Props by the paper their subject names. The server stores a subject
