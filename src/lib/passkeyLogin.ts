@@ -56,10 +56,12 @@ export const loginChallengeQuery = queryOptions({
 /** Tells the password manager, where the browser has WebAuthn's Signal API, that no account holds this passkey; best-effort. */
 function signalUnknown(rawId: ArrayBuffer): void {
   if (typeof PublicKeyCredential === "undefined" || !("signalUnknownCredential" in PublicKeyCredential)) return;
-  PublicKeyCredential.signalUnknownCredential({
-    rpId: location.hostname,
-    credentialId: encodeBase64(new Uint8Array(rawId), true),
-  }).catch(() => {});
+  try {
+    PublicKeyCredential.signalUnknownCredential({
+      rpId: location.hostname,
+      credentialId: encodeBase64(new Uint8Array(rawId), true),
+    }).catch(() => {});
+  } catch {}
 }
 
 /**
@@ -67,15 +69,23 @@ function signalUnknown(rawId: ArrayBuffer): void {
  * device's or a phone's over its QR code, and stores the key that signed the
  * login as the session's: of the keys the assertion's signature recovers, the
  * one `/self` says the account signed up with, or one `ListKeys` lists. The prompt opens before
- * anything awaits. A login that stores no key, by a key the account does not hold
- * or because a read after it failed, is logged out at once.
+ * anything awaits. A login the API refuses as `unknown_key` asks the browser to
+ * forget the passkey, unless linking. A login that stores no key, by a key the
+ * account does not hold or because a read after it failed, is logged out at once.
  *
- * `linking` is a device link's sign-in: its passkey waits for an account to take
- * it, so a refusal as `unknown_key` says so and never asks the browser to forget it.
+ * `linking` is a device link's sign-in, by the credential id of the passkey the
+ * link created: the prompt asks for that passkey alone, and a refusal as
+ * `unknown_key` says it joined no account.
  */
-export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { linking = false } = {}): Promise<void> {
+export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { linking }: { linking?: ArrayBuffer } = {}): Promise<void> {
   const credential = await passkeyCeremony(() =>
-    navigator.credentials.get({ publicKey: { challenge, userVerification: "required" } })
+    navigator.credentials.get({
+      publicKey: {
+        challenge,
+        userVerification: "required",
+        ...(linking && { allowCredentials: [{ type: "public-key", id: linking }] }),
+      },
+    })
   );
   const assertion = assertionOf(credential.response as AuthenticatorAssertionResponse);
   const candidates = await candidateKeys(assertion);

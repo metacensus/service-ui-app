@@ -108,9 +108,10 @@ export default function AddDevice() {
   const signIn = (automatic = false) =>
     run(async () => {
       setRefused(false);
+      if (!pending.current) return;
       const held = fresh(challenge) ? challenge : await queryClient.fetchQuery({ ...loginChallengeQuery, staleTime: 0 });
       try {
-        await signInWithNewKey(held.bytes);
+        await signInWithNewKey(held.bytes, pending.current);
       } catch (error) {
         // A challenge a login carried is spent, whatever its answer.
         void queryClient.resetQueries({ queryKey: loginChallengeQuery.queryKey });

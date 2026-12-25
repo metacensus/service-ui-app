@@ -227,8 +227,17 @@ describe("logInWithPasskey under the Signal API", () => {
     expect(store.size).toBe(0);
   });
 
-  it("still says no account holds the passkey when the browser refuses the signal", async () => {
-    signal.mockRejectedValue(new DOMException("no", "SecurityError"));
+  it.each([
+    ["refuses the signal", () => signal.mockRejectedValue(new DOMException("no", "SecurityError"))],
+    [
+      "throws as the signal is called",
+      () =>
+        signal.mockImplementation(() => {
+          throw new TypeError("no");
+        }),
+    ],
+  ])("still says no account holds the passkey when the browser %s", async (_, browser) => {
+    browser();
 
     await expect(refusedAs(refusal(401, "unknown_key"))).resolves.toMatchObject({ reason: "unknownKey" });
     expect(signal).toHaveBeenCalledOnce();
@@ -261,12 +270,13 @@ describe("logInWithPasskey under the Signal API", () => {
     expect(signal).not.toHaveBeenCalled();
   });
 
-  it("sends no signal on a device link's sign-in, whose passkey waits for an account, and says so", async () => {
+  it("asks a device link's sign-in for the link's passkey alone, and on unknown_key sends no signal and says it joined no account", async () => {
     get.mockImplementation(holding(await generateKeyPair()));
     serving("any", refusal(401, "unknown_key"));
 
-    const error = await logInWithPasskey(challenge, { linking: true }).catch((e: unknown) => e);
+    const error = await logInWithPasskey(challenge, { linking: rawId }).catch((e: unknown) => e);
 
+    expect(get.mock.calls[0][0]?.publicKey?.allowCredentials).toEqual([{ type: "public-key", id: rawId }]);
     expect(error).toMatchObject({ reason: "unlinked" });
     expect(signal).not.toHaveBeenCalled();
   });

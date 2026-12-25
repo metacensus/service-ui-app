@@ -50,6 +50,22 @@ describe("writing the spec", () => {
     expect(outcome.spec.plan).toEqual(spec.plan);
   });
 
+  it("sends no fromProposal, which servers before library-api 0.67 refuse", async () => {
+    const served = fakeFetch(createFake());
+    const sent: unknown[] = [];
+    const api = new UnsignedClient({
+      baseUrl: "",
+      fetch: (input, init) => {
+        if (init?.method === "POST") sent.push(JSON.parse(String(init.body)));
+        return served(input, init);
+      },
+    });
+    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
+    await writeSpec(api, TOPIC, { spec }, { question: "Mine" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("fromProposal");
+  });
+
   it("rereads the latest revision on a 409 stale_revision, saving nothing", async () => {
     const { api, fake } = setup();
     const read = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
