@@ -182,11 +182,10 @@ export function KeyStatus() {
   const { data: key } = useQuery(sessionKeyQuery, queryClient);
   if (canSign === undefined) return null;
   return (
-    <>
-      <div
-        data-key-strip
-        className="fixed inset-x-0 bottom-0 z-30 h-(--key-strip) border-t border-border bg-background"
-      />
+    <div
+      data-key-strip
+      className="fixed right-0 bottom-0 z-30 flex h-(--key-strip) items-center rounded-tl-lg border-t border-l border-border bg-background pr-[max(1rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-4"
+    >
       {!canSign ? (
         <KeyControl state="unset">
           <p>
@@ -204,7 +203,7 @@ export function KeyStatus() {
       ) : (
         <KeyControl state="ready" {...approve} />
       )}
-    </>
+    </div>
   );
 }
 

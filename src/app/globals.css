@@ -59,7 +59,7 @@
   body {
     @apply bg-background text-foreground;
   }
-  /* The strip KeyStatus mounts keeps the page's end and a focused control clear of the pill. */
+  /* KeyStatus's tab, sized to the pill, keeps the page's end and a focused control clear of it. */
   :root {
     --key-strip: 3.5rem;
   }
@@ -90,6 +90,13 @@
 }
 
 @layer components {
+  /*
+   * KeyStatus holds the pill in a tab at the window's corner, so nothing scrolls under the pill and only that corner of the
+   * page is covered. The tab places the pill: library-ui's fixed position would lift it out of the tab.
+   */
+  [data-key-strip] .mc-key-control {
+    position: static;
+  }
   /* The class signsProps gives a signing button: at least a touch target tall. */
   .signing-button {
     min-block-size: 44px;

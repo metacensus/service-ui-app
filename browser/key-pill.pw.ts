@@ -54,8 +54,9 @@ for (const viewport of [
             box.bottom - 1,
           ]) {
             const stack = document.elementsFromPoint(x, y);
+            // The strip holds the pill, so it is found among the elements that contain the pill.
             const below = stack.find(
-              (el) => !el.contains(key) && !key.contains(el),
+              (el) => el.hasAttribute("data-key-strip") || (!el.contains(key) && !key.contains(el)),
             );
             found.add(
               below?.hasAttribute("data-key-strip")
@@ -69,6 +70,9 @@ for (const viewport of [
     }
 
     const strip = (await page.locator("[data-key-strip]").boundingBox())!;
+    // The strip is a tab at the corner, the pill's size, not a band across the window.
+    expect(strip.width).toBeLessThan(viewport.width / 2);
+    expect(strip.x + strip.width).toBeCloseTo(viewport.width, 0);
     for (const last of [
       page.getByRole("row").last(),
       page.getByRole("contentinfo").getByRole("link").last(),
