@@ -72,20 +72,10 @@ export function TableDrawer({ frame, paperIds, table, header, onClose }: { frame
       data-testid="table-drawer"
       style={expanded ? { top } : undefined}
     >
-      {/* The chrome lies over the tab bar's line, on the hairline the bar runs to its end, clear of the tabs. */}
-      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
-        <h2 className="min-w-0 truncate pe-1 text-base font-medium">
-          {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
-        </h2>
-        <IconButton
-          icon={expanded ? <Minimize2 className="mc-icon" /> : <Maximize2 className="mc-icon" />}
-          label={`${expanded ? "Contract" : "Expand"} ${table.title}`}
-          variant="text"
-          onClick={() => setExpanded(!expanded)}
-        />
-        <IconButton icon={<CloseIcon />} label={`Close ${table.title}`} variant="text" onClick={onClose} />
-      </div>
-      {/* The bar takes its own height and the chosen panel the rest, its content scrolling inside it. */}
+      {/* The bar takes its own height and the chosen panel the rest, its content scrolling inside it. Three things here
+          assume Tabs' layout: the grid's rows its root's children, the bar then the panels; the chrome's `h-11` the bar's
+          height; and its `max-w-[calc(100%-14rem)]` the tabs' width. library-ui#912's `start`, `end` and `fill` replace
+          them in the bump that takes it. */}
       <Tabs
         className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] px-4 pb-3"
         label={`${table.title} views`}
@@ -104,6 +94,19 @@ export function TableDrawer({ frame, paperIds, table, header, onClose }: { frame
           },
         ]}
       />
+      {/* The chrome lies over the tab bar's line, on the hairline the bar runs to its end, clear of the tabs; after them, so Tab reaches the tabs first. */}
+      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
+        <h2 className="min-w-0 truncate pe-1 text-base font-medium">
+          {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
+        </h2>
+        <IconButton
+          icon={expanded ? <Minimize2 className="mc-icon" /> : <Maximize2 className="mc-icon" />}
+          label={`${expanded ? "Contract" : "Expand"} ${table.title}`}
+          variant="text"
+          onClick={() => setExpanded(!expanded)}
+        />
+        <IconButton icon={<CloseIcon />} label={`Close ${table.title}`} variant="text" onClick={onClose} />
+      </div>
     </aside>
   );
 }
