@@ -1,11 +1,13 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { VoteDialog } from "@/features/consensus-statements";
+import { VoteForm } from "@/features/consensus-statements";
 import { useTopicMembers } from "@/features/members";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { topicVotesKey, topicVotesQuery } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
+import { findVoteForUser } from "@/lib/entityId";
+import { useRouterLink } from "@/lib/routerLink";
 import { Vote_Position } from "@metacensus/library-api";
 import {
   Button,
@@ -25,30 +27,68 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import type { Prop } from "../../../../types/Prop";
+import { useStepOn, useWaitingPapers } from "../data/queue";
 import { useTopicPapers } from "../data/names";
 import type { PaperRow } from "../data/papers";
+import { papersPath } from "./PaperLink";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
 import { nextScreening, screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
-/** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
-export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
+/**
+ * One paper's screening: the props proposed on it, each voted on in its own card, and a form to propose
+ * another. In the `queue` of papers waiting on the member, a vote or a proposal steps on to the next.
+ */
+export function Screening({
+  topicId,
+  paper,
+  member,
+  queue,
+}: {
+  topicId: string;
+  paper: PaperRow;
+  member: boolean;
+  queue: boolean;
+}) {
   const props = useQuery(paperScreeningQuery(topicId, paper.id));
   const votes = useQuery(topicVotesQuery(topicId));
   const { userId } = useGetUserId();
-  const [voting, setVoting] = useState<Prop>();
   const [proposing, setProposing] = useState(false);
+  const [changing, setChanging] = useState<ReadonlySet<string>>(new Set());
   const members = useTopicMembers(topicId);
-  const mine = (propId: string) =>
-    votes.data?.find((vote) => vote.content?.propId === propId && vote.content.userId === userId);
+  const { waiting } = useWaitingPapers(topicId);
+  const stepOn = useStepOn(topicId, paper.id);
+  const link = useRouterLink();
+  const toList = link(papersPath(topicId));
+  const done = () => {
+    if (queue) stepOn();
+  };
+  const mine = (propId: string) => findVoteForUser(votes.data?.filter((vote) => vote.content?.propId === propId), userId);
   const screenings = (props.data ?? [])
     .filter((prop): prop is Prop => prop.content !== undefined)
     .flatMap((prop) => {
       const screening = screeningOf(prop.content.type);
       return screening ? [{ prop, screening }] : [];
     });
+  const setChanged = (propId: string, on: boolean) =>
+    setChanging((held) => {
+      const next = new Set(held);
+      if (on) next.add(propId);
+      else next.delete(propId);
+      return next;
+    });
 
   return (
     <div className="grid gap-6">
+      {queue && member && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p role="status">
+            Screening papers waiting on you: {waiting.length} left.
+          </p>
+          <a className="text-mc-ink-accent underline underline-offset-4 hover:no-underline" href={toList.href} {...toList.linkProps}>
+            Back to the papers
+          </a>
+        </div>
+      )}
       {props.isPending ? (
         <LoadingState label="Loading the paper's screening" />
       ) : props.isError ? (
@@ -57,12 +97,15 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
         </ErrorState>
       ) : screenings.length === 0 ? (
         <EmptyState title="Not screened yet">
-          Propose that the paper passes a screening, and the topic&apos;s members vote on it.
+          {member
+            ? "Propose that the paper passes a screening, and the topic's members vote on it."
+            : "A member proposes that the paper passes a screening, and the topic's members vote on it."}
         </EmptyState>
       ) : (
         <div className="grid gap-3">
           {screenings.map(({ prop, screening }) => {
             const vote = mine(prop.id);
+            const open = member && (!vote || changing.has(prop.id));
             return (
               <Card
                 key={prop.id}
@@ -76,31 +119,40 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
                   .filter(Boolean)
                   .join(" · ")}
                 actions={
-                  <Button variant="secondary" onClick={() => setVoting(prop)} disabled={!userId}>
-                    {vote ? "Change your vote" : "Vote"}
-                  </Button>
+                  <>
+                    <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" />
+                    {member && vote && !open && (
+                      <Button variant="secondary" onClick={() => setChanged(prop.id, true)}>
+                        Change your vote
+                      </Button>
+                    )}
+                  </>
                 }
               >
-                <p>
-                  {prop.content.description}
-                  <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" className="ms-1.5" />
-                </p>
+                {open ? (
+                  <div role="group" aria-label={`Your vote on the ${screening.label.toLowerCase()} screening`}>
+                    <VoteForm
+                      topicId={topicId}
+                      statement={prop}
+                      userId={userId}
+                      mine={vote}
+                      onCast={() => {
+                        setChanged(prop.id, false);
+                        done();
+                      }}
+                      onCancel={vote ? () => setChanged(prop.id, false) : undefined}
+                    />
+                  </div>
+                ) : (
+                  <p>{prop.content.description}</p>
+                )}
               </Card>
             );
           })}
         </div>
       )}
-      {voting && (
-        <VoteDialog
-          open
-          onClose={() => setVoting(undefined)}
-          topicId={topicId}
-          statement={voting}
-          userId={userId}
-          mine={mine(voting.id)}
-        />
-      )}
-      {props.isSuccess &&
+      {member &&
+        props.isSuccess &&
         !votes.isPending &&
         !members.isPending &&
         (screenings.length === 0 || proposing ? (
@@ -109,7 +161,10 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
             paper={paper}
             userId={userId}
             initialType={nextScreening(props.data, votes.data ?? [], members.data ?? [])}
-            onProposed={() => setProposing(false)}
+            onProposed={() => {
+              setProposing(false);
+              done();
+            }}
           />
         ) : (
           <div>
