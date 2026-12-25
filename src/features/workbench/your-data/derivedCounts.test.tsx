@@ -15,7 +15,7 @@ const setup = (options?: Setup) => {
   const fixture = derivedCountsFixture(options);
   const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
   const data = dataOf(fixture.runs[0]!, "s001", [], fixture.results);
-  return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
+  return { fixture, spec, data, selection: spec.selection!, reading: readingOf(data, spec.selection), studies: spec.comparability!.studies };
 };
 
 vi.mock("@/features/papers", async (importOriginal) =>
