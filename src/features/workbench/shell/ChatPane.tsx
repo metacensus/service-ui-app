@@ -37,7 +37,6 @@ export function ChatPane({ title, header, folded, onFoldedChange, children, sugg
     composer.onSend();
   };
 
-  // Under md the chat stacks under the canvas, the full width, at a height of its own.
   const surface = "order-last flex shrink-0 flex-col border-t border-(--mc-hairline) bg-(--wb-chat-surface) md:order-none md:h-full md:border-t-0 md:border-r";
 
   if (folded)

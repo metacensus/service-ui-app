@@ -16,8 +16,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 const CHEVRON = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%)";
 const CHEVRON_FIRST = "polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%)";
 
-// Only the current stage differs. The bar is a way between pages, not a record of
-// progress: a stage before the current one is not done for being earlier.
+// The bar is a way between pages, not a record of progress: a stage before the current one is not done for being earlier.
 export const CURRENT = "bg-mc-fill-solid text-mc-ink-on-fill";
 export const OTHER = "bg-secondary text-muted-foreground hover:text-foreground";
 
