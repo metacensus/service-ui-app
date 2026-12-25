@@ -4,7 +4,7 @@ import { codedFailure } from "@/test/codedFailure";
 import { agentMessage as agents, FixtureBuilder, memberMessage as mine, minute } from "../fake/fixtures";
 import { POLL_MS } from "../run/query";
 import { NOT_CONNECTED, type Messages } from "./seam";
-import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SENT, PENDING } from "./thread";
+import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SENT } from "./thread";
 
 const URL = "/api/topic/t1/analysis-spec/as1/message";
 const said = (text: string) => ({ from: "agent", reply: { kind: "text", text } });
@@ -42,17 +42,19 @@ describe("the chat thread", () => {
     chat.open();
     await vi.runOnlyPendingTimersAsync();
     const sent = chat.send("Pool?");
-    expect(chat.getState()).toEqual({ thread: [{ from: "member", text: "Pool?" }, said(PENDING)], composer: "" });
+    expect(chat.getState()).toEqual({ thread: [{ from: "member", text: "Pool?" }], composer: "", working: true });
     await sent;
 
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(messages.list).toHaveBeenLastCalledWith(0);
-    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said(PENDING)]);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }]);
+    expect(chat.getState().working).toBe(true);
 
     held.push(agents(2, "Three can."));
     await vi.advanceTimersByTimeAsync(POLL_MS);
     expect(messages.list).toHaveBeenLastCalledWith(1);
     expect(chat.getState().thread).toEqual([{ from: "member", text: "Pool?" }, said("Three can.")]);
+    expect(chat.getState().working).toBe(false);
 
     const reads = messages.list.mock.calls.length;
     await vi.advanceTimersByTimeAsync(POLL_MS * 3);
@@ -77,11 +79,13 @@ describe("the chat thread", () => {
     const sending = new ChatThread({ list: async () => [], send: () => Promise.reject(failure) });
     await sending.send("Hello");
     expect(sending.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT)]);
+    expect(sending.getState().working).toBe(false);
 
     const reading = new ChatThread({ list: () => Promise.reject(codedFailure("GET", URL, 500)), send: vi.fn() });
     reading.open();
     await vi.runOnlyPendingTimersAsync();
     expect(reading.getState().thread).toEqual([said(NOT_READ)]);
+    expect(reading.getState().working).toBe(false);
   });
 
   it("asks for a sandbox when the spec names none", async () => {
@@ -98,7 +102,7 @@ describe("the chat thread", () => {
     expect(chat.getState().thread).toEqual([]);
     await chat.send("What does this data set hold?");
     expect(held.map((m) => m.text)).toEqual(["What does this data set hold?"]);
-    expect(chat.getState().thread).toEqual([{ from: "member", text: "What does this data set hold?" }, said(PENDING)]);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "What does this data set hold?" }]);
   });
 
   it("places a started run after the messages recorded before it started, and before those recorded later", async () => {
@@ -137,10 +141,10 @@ describe("the chat thread", () => {
     const sending = slow.send("Pool?");
     slow.started(analysis);
     slow.known([analysis]);
-    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run, said(PENDING)]);
+    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run]);
     settle(mine(1, "Pool?"));
     await sending;
-    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run, said(PENDING)]);
+    expect(slow.getState().thread).toEqual([{ from: "member", text: "Pool?" }, run]);
   });
 
   it("shows a run started before the first read returns at once, and after the messages that read lists", async () => {
@@ -164,7 +168,7 @@ describe("the chat thread", () => {
     chat.open();
     chat.started(analysis);
     await chat.send("Pool?");
-    expect(chat.getState().thread).toEqual([run, { from: "member", text: "Pool?" }, said(PENDING)]);
+    expect(chat.getState().thread).toEqual([run, { from: "member", text: "Pool?" }]);
     release([mine(1, "Earlier"), agents(2, "Hi.")]);
     await vi.runOnlyPendingTimersAsync();
     expect(chat.getState().thread.slice(0, 4)).toEqual([{ from: "member", text: "Earlier" }, said("Hi."), run, { from: "member", text: "Pool?" }]);

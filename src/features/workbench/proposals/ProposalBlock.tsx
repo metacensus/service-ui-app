@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import type { AnalysisSpec_Change } from "@metacensus/library-api";
-import { Button, Checkbox, Notice, counted } from "@metacensus/library-ui";
-import { ChatBlock } from "../shell/ChatPane";
+import { Button, ChatBlock, Checkbox, Notice, counted } from "@metacensus/library-ui";
 import { idOf, buttonText, type Line, type Status } from "./model";
 
 export type Applied = {

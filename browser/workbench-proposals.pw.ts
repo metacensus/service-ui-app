@@ -1,5 +1,6 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { papersOf } from "../src/features/workbench/fake/papers";
@@ -27,11 +28,11 @@ async function open(page: Page, script: AgentMessage[] = [MEASURE], fixture = yo
   const fake = createFake({ fixture, replies: script.map((reply) => [reply]) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/as2");
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  const chat = page.getByRole("region", { name: "Stats agent" });
   const yourData = page.getByRole("region", { name: "Your data" });
   await expect(yourData.getByRole("button", { name: /Measure Odds ratio/ })).toBeVisible();
-  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-  const block = chat.getByRole("listitem", { name: "Proposal" });
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
   await expect(block.last()).toBeVisible();
   return { fake, chat, block, yourData, latest: () => fake.state().specs.filter((s) => s.id === "as2").at(-1)! };
 }
@@ -41,6 +42,18 @@ const away = async (page: Page) => {
   await page.getByRole("heading", { name: "Risk by dose", level: 1 }).click();
   await page.mouse.move(1400, 880);
 };
+
+test("an agent reply holding a list renders as a list in the thread", async ({ page }) => {
+  const fake = createFake({ replies: [[{ text: "Pool these:\n\n- Arm A\n- Arm B\n\n**Group 1** is the reference." }]] });
+  await serveFake(page, fake);
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.goto("/topics/t1/topic-workbench/as2");
+  const chat = page.getByRole("region", { name: "Stats agent" });
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const thread = chat.getByRole("log", { name: "Stats agent" });
+  await expect(thread.getByRole("listitem")).toHaveText(["Arm A", "Arm B"]);
+  await expect(thread.locator("strong")).toHaveText("Group 1");
+});
 
 test("a proposal titles its changes, ticks each, states its effect and offers Use in my filters, Preview and Dismiss", async ({ page }) => {
   const { block, yourData } = await open(page);
@@ -187,7 +200,7 @@ test.describe("under reduced motion", () => {
     await expect(step).toHaveCSS("outline-style", "solid");
     await expect(step).toHaveCSS("animation-name", "none");
 
-    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    const chat = page.getByRole("region", { name: "Stats agent" });
     await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
     await chat.getByRole("button", { name: "Send" }).click();
     await expect(block).toHaveCount(2);

@@ -100,7 +100,7 @@ type CardProps = {
 const GuidelineCard = ({ topicId, statement, questions, people, methodologyOf, votes, votesFailed, userId, member }: CardProps) => {
   const [voting, setVoting] = useState(false);
   const guideline = statement.content.guideline ?? blankGuideline;
-  const rests = guideline.questionIds.map((id) => ({ id, question: questions.find((q) => q.id === id) }));
+  const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.find((q) => q.id === id) }));
   const methodology = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = methodology ? scalesOf(methodology) : noScales;
   const mine = findVoteForUser(votes, userId);
@@ -225,7 +225,7 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
     toast({ title: "Guideline statement proposed", description: "It is open for votes." });
   });
 
-  const chosen = questions.filter((q) => draft.questionIds.includes(q.id));
+  const chosen = questions.filter((q) => draft.evidence.some((e) => e.questionId === q.id));
   const methodologyId = chosen[0]?.methodologyId;
   const methodology = useQuery({ ...methodologyQuery(methodologyId ?? ""), enabled: !!methodologyId });
   const scales = methodology.data ? scalesOf(methodology.data) : noScales;
@@ -238,9 +238,9 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
   const errors = checked ? problems : {};
   const set = (change: Partial<GuidelineDraft>) => setDraft((d) => ({ ...d, ...change }));
   const toggle = (id: string, on: boolean) => {
-    const questionIds = on ? [...draft.questionIds, id] : draft.questionIds.filter((q) => q !== id);
+    const evidence = on ? [...draft.evidence, { questionId: id }] : draft.evidence.filter((e) => e.questionId !== id);
     // A level is the methodology's: choosing under another, or none, clears it.
-    set(questionIds.length === 0 ? { ...blankGuideline, text: draft.text } : { questionIds });
+    set(evidence.length === 0 ? { ...blankGuideline, text: draft.text } : { evidence });
   };
 
   if (questions.length === 0) {
@@ -275,12 +275,12 @@ const ProposeGuideline = ({ topicId, questions }: ProposeProps) => {
           <Checkbox
             key={q.id}
             label={q.text}
-            checked={draft.questionIds.includes(q.id)}
+            checked={draft.evidence.some((e) => e.questionId === q.id)}
             disabled={!!methodologyId && q.methodologyId !== methodologyId}
             onChange={(e) => toggle(q.id, e.target.checked)}
           />
         ))}
-        {errors.questionIds && <p role="alert" className="text-sm">{errors.questionIds}</p>}
+        {errors.evidence && <p role="alert" className="text-sm">{errors.evidence}</p>}
       </fieldset>
       <ScaleField
         label="Level of evidence"
