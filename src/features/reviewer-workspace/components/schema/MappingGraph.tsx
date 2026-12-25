@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from "react";
-import { Menu, Preview, SearchInput } from "@metacensus/library-ui";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { Menu, Preview, SearchInput, Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import {
@@ -9,6 +9,7 @@ import {
   itemsOf,
   layoutOf,
   lineId,
+  linksOf,
   traceOf,
   type ColumnOrder,
   type ColumnView,
@@ -32,11 +33,16 @@ const COLUMNS: Record<GraphKind, { head: string; unit: [string, string]; about: 
 };
 /** What each order is called. */
 const ORDERS: Record<ColumnOrder, string> = { most: "Most rows", fewest: "Fewest rows", fields: "Field order" };
-/** The gaps, each between a column and the next, with what it says its lines are. */
+/**
+ * The gaps, each between a column and the next: what it says its lines are,
+ * and how a line says what it joins, its field the subject.
+ */
 const GAPS = [
-  { from: "wording", label: "Each field read from the wordings it names" },
-  { from: "field", label: "Each value read by the fields that name it" },
+  { from: "wording", label: "Lines from each wording to the field that read it", says: (wording: string, field: string) => `${field} read ${wording}` },
+  { from: "field", label: "Lines from each field to the value it became", says: (field: string, value: string) => `${field} became ${value}` },
 ] as const;
+const gapOf = (kind: GraphKind) => GAPS.find((gap) => gap.from === kind)!;
+const inRows = (rows: number) => `in ${rows} ${rows === 1 ? "row" : "rows"}`;
 
 /** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
 const isSelf = (node: GraphNode, key: string | null) =>
@@ -161,6 +167,77 @@ function Toggle({ slot, kind, state, pointed, onToggle }: ToggleProps) {
   );
 }
 
+type GapProps = {
+  gap: (typeof GAPS)[number];
+  lines: PlacedLine[];
+  height: number;
+  wordsOf: (line: PlacedLine) => string;
+  stateOf: (line: PlacedLine) => State;
+  traced: (line: PlacedLine) => boolean;
+};
+
+/**
+ * The lines between two columns, one tab stop whose lines the arrow keys walk
+ * in slot order. A line names itself by its words, shown on hover and on
+ * focus, and draws in the pointed colour while hovered or focused.
+ */
+function Gap({ gap, lines, height, wordsOf, stateOf, traced }: GapProps) {
+  const ordered = useMemo(() => [...lines].sort((a, b) => a.from.slot - b.from.slot || a.to.slot - b.to.slot), [lines]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const stop = ordered.some((line) => lineId(line) === current) ? current : ordered[0] && lineId(ordered[0]);
+  const move = (event: KeyboardEvent<SVGPathElement>, at: number) => {
+    const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: ordered.length - 1 } as Record<string, number>)[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.currentTarget.ownerSVGElement?.querySelectorAll<SVGPathElement>("[data-line-target]")[Math.max(0, Math.min(ordered.length - 1, to))]?.focus();
+  };
+  return (
+    <svg aria-label={gap.label} className="pointer-events-none block" height={height} role="group" viewBox={`0 0 ${GUTTER} ${height}`} width={GUTTER}>
+      {ordered.map((line) => (
+        <path
+          className={cn("fill-none stroke-mc-line-accent", stateOf(line) === "dim" && "opacity-15")}
+          d={curve(line)}
+          data-link={lineId(line)}
+          data-rows={line.rows}
+          data-state={stateOf(line)}
+          key={lineId(line)}
+          strokeWidth={1.5}
+        />
+      ))}
+      {ordered
+        .filter((line) => traced(line) || lineId(line) === hot)
+        .map((line) => (
+          <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={lineId(line)} key={lineId(line)} strokeWidth={2.5} />
+        ))}
+      {ordered.map((line, at) => {
+        const id = lineId(line);
+        return (
+          <Tooltip key={id} label={wordsOf(line)}>
+            <path
+              className="fill-none stroke-transparent outline-none"
+              d={curve(line)}
+              data-line-target={id}
+              role="img"
+              strokeWidth={16}
+              style={{ pointerEvents: "stroke" }}
+              tabIndex={id === stop ? 0 : -1}
+              onBlur={() => setHot(null)}
+              onFocus={() => {
+                setCurrent(id);
+                setHot(id);
+              }}
+              onKeyDown={(event) => move(event, at)}
+              onPointerEnter={() => setHot(id)}
+              onPointerLeave={() => setHot(null)}
+            />
+          </Tooltip>
+        );
+      })}
+    </svg>
+  );
+}
+
 const centre = (slot: number) => slot * ROW + ROW / 2;
 const curve = (line: PlacedLine) => {
   const a = centre(line.from.slot);
@@ -188,7 +265,8 @@ type Props = {
  * edge of one column to the edge of the next, and a slot is `ROW` tall in its
  * column and in the line: a box and a line meet at every width. A box and a line
  * never move: the selection fades what lies off its path, and pointing traces a
- * path in a second colour on top.
+ * path in a second colour on top. Under the columns, a status line says the
+ * selection's path in words, every reading of it, held-back ones included.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
   const [views, setViews] = useState(emptyViews);
@@ -201,22 +279,27 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
   const height = Math.max(ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
-  const named = useMemo(() => new Map(GRAPH_KINDS.flatMap((kind) => all[kind]).map((node) => [node.key, node.name])), [all]);
-  const nameOf = (key: string) => named.get(key) ?? key;
-  const titleOf = (line: PlacedLine) => {
+  const nodes = useMemo(() => new Map(GRAPH_KINDS.flatMap((kind) => all[kind]).map((node) => [node.key, node])), [all]);
+  // A wording reads as printed, in quotes.
+  const nameOf = (key: string) => {
+    const node = nodes.get(key);
+    return !node ? key : node.kind === "wording" ? `“${node.name}”` : node.name;
+  };
+  const wordsOf = (line: PlacedLine) => {
     const [from, to] = line.ends;
     const more = (end: PlacedLine["from"]) => `${line.hidden} more ${COLUMNS[end.kind].unit[line.hidden === 1 ? 0 : 1]}`;
     const heldFrom = isMore(from);
     const heldTo = isMore(to);
     if (heldFrom && heldTo) return `${line.links.length} readings between more ${COLUMNS[line.from.kind].unit[1]} and more ${COLUMNS[line.to.kind].unit[1]}`;
-    if (heldFrom) return `${nameOf(to)} read from ${more(line.from)}`;
-    if (heldTo) return `${more(line.to)} read from ${nameOf(from)}`;
-    return `${nameOf(to)} read from ${nameOf(from)} in ${line.rows} ${line.rows === 1 ? "row" : "rows"}`;
+    const says = gapOf(line.from.kind).says(heldFrom ? more(line.from) : nameOf(from), heldTo ? more(line.to) : nameOf(to));
+    return heldFrom || heldTo ? says : `${says} ${inRows(line.rows)}`;
   };
   const stateOf = (node: GraphNode): State => (!selection ? "normal" : isSelf(node, selected) ? "selected" : selection.nodes.has(node.key) ? "path" : "dim");
   const held = (trace: Trace | undefined, keys: string[]) => trace !== undefined && keys.some((key) => trace.nodes.has(key));
   const onPath = (line: PlacedLine) => selection !== undefined && line.links.some((id) => selection.links.has(id));
   const traced = (line: PlacedLine) => tracing !== undefined && line.links.some((id) => tracing.links.has(id));
+  // The selection's path in words; a point leaves it be, so hovering never moves the page.
+  const told = (selection ? linksOf(graph, selection) : []).map((link) => `${gapOf(nodes.get(link.from)!.kind).says(nameOf(link.from), nameOf(link.to))} ${inRows(link.rows)}`);
 
   return (
     <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
@@ -303,37 +386,22 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         );
         const gap = GAPS[i];
         if (!gap) return [body];
-        const mine = lines.filter((line) => line.from.kind === gap.from);
         return [
           body,
-          <svg
-            aria-label={gap.label}
-            className="pointer-events-none block"
+          <Gap
+            gap={gap}
             height={height}
             key={`${kind}-lines`}
-            role="img"
-            viewBox={`0 0 ${GUTTER} ${height}`}
-            width={GUTTER}
-          >
-            {mine.map((line) => (
-              <path
-                className={cn("fill-none stroke-mc-line-accent", selection && !onPath(line) && "opacity-15")}
-                d={curve(line)}
-                data-link={lineId(line)}
-                data-rows={line.rows}
-                data-state={!selection ? "normal" : onPath(line) ? "path" : "dim"}
-                key={lineId(line)}
-                strokeWidth={1.5}
-              >
-                <title>{titleOf(line)}</title>
-              </path>
-            ))}
-            {mine.filter(traced).map((line) => (
-              <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={lineId(line)} key={lineId(line)} strokeWidth={2.5} />
-            ))}
-          </svg>,
+            lines={lines.filter((line) => line.from.kind === gap.from)}
+            stateOf={(line) => (!selection ? "normal" : onPath(line) ? "path" : "dim")}
+            traced={traced}
+            wordsOf={wordsOf}
+          />,
         ];
       })}
+      <p className="col-span-full mt-2 text-sm text-muted-foreground" data-testid="mapping-path" role="status">
+        {told.length === 0 ? "Select a box to read its path in words." : `Path · ${told.length} ${told.length === 1 ? "reading" : "readings"}: ${told.join("; ")}`}
+      </p>
     </div>
   );
 }

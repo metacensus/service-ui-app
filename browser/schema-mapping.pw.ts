@@ -340,8 +340,10 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   expect(await pointedKeys(page)).toEqual(["f:size", "v:sizes:?tiny", "w:tiny"]);
   await node(page, "v:sizes:?tiny").blur();
   expect(await pointedKeys(page)).toEqual([]);
-  // Tab walks on from one box to the next, tracing each as it arrives.
+  // Tab walks on from one box to the next, through the gap's one stop between columns, tracing each box as it arrives.
   await node(page, "w:tiny").focus();
+  await page.keyboard.press("Tab");
+  await expect(graph(page).getByRole("group", { name: "Lines from each wording to the field that read it" }).getByRole("img").first()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(node(page, "f:label")).toBeFocused();
   expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 3", "w:grade 4", "w:old alpha"]);
@@ -522,3 +524,49 @@ test("the page reads the run's vocabularies once, shared by every drawer", async
   expect(reads).toBe(1);
 });
 
+test("a selected box says its path in words, and each line says what it joins on hover and on focus", async ({ page }) => {
+  await open(page);
+  const status = page.getByTestId("table-drawer").getByRole("status");
+  await expect(status).toHaveText("Select a box to read its path in words.");
+
+  // Selecting a field box says every reading of its path, from the accessible tree.
+  await node(page, "f:label_alt").click();
+  await away(page);
+  await expect(status).toHaveText("Path · 2 readings: label_alt read “grade 3” in 1 row; label_alt became Beta in 1 row");
+
+  // Enter selects a focused box, and the status says its path; a point leaves it be.
+  await node(page, "w:grade 4").focus();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Path · 1 reading: label read “grade 4” in 1 row");
+  await node(page, "f:label").hover();
+  await expect(status).toHaveText("Path · 1 reading: label read “grade 4” in 1 row");
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Select a box to read its path in words.");
+
+  // Hover shows a line's words, and the line takes the pointed colour.
+  await away(page);
+  // The pointer rests on the line's own middle: a box around a curve holds other lines.
+  const middle = await graph(page).locator('[data-line-target="w:grade 3>f:label"]').evaluate((el: SVGPathElement) => {
+    const at = el.getPointAtLength(el.getTotalLength() / 2).matrixTransform(el.getScreenCTM()!);
+    return { x: at.x, y: at.y };
+  });
+  await page.mouse.move(middle.x, middle.y);
+  await expect(page.locator(".mc-tooltip")).toHaveText("label read “grade 3” in 1 row");
+  await expect(graph(page).locator('[data-pointed-link="w:grade 3>f:label"]')).toHaveCount(1);
+
+  // Each gap is one tab stop, a group of lines the arrow keys walk, each named by its words.
+  const gap = graph(page).getByRole("group", { name: "Lines from each wording to the field that read it" });
+  const lines = gap.getByRole("img");
+  await expect(gap.locator('[tabindex="0"]')).toHaveCount(1);
+  await lines.first().focus();
+  await expect(page.locator(".mc-tooltip")).toHaveText((await lines.first().getAttribute("aria-label"))!);
+  await page.keyboard.press("ArrowDown");
+  await expect(lines.nth(1)).toBeFocused();
+  await expect(lines.nth(1)).toHaveAccessibleName(/ read “/);
+  await page.keyboard.press("End");
+  await expect(lines.last()).toBeFocused();
+  await expect(gap.locator('[tabindex="0"]')).toHaveCount(1);
+  // No line or gap carries a title.
+  expect(await graph(page).locator("title, [title]").evaluateAll((els) => els.filter((el) => el.closest("svg")).length)).toBe(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});

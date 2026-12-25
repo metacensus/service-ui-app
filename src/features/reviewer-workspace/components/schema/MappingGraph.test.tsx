@@ -46,7 +46,31 @@ describe("MappingGraph", () => {
     expect(text).toContain("Value · 2 values");
     // A caption in each gap, and each line says what it joins.
     expect(html.match(/>read from</g)).toHaveLength(2);
-    expect(html).toContain("label read from grade 3 in 3 rows");
+    expect(html).toContain('aria-label="label read “grade 3” in 3 rows"');
+    expect(html).toContain('aria-label="label became Alpha in 4 rows"');
+  });
+
+  it("names each gap a group of lines, each line an image named by its words, one tab stop per gap, and no title", () => {
+    const html = render(null, null);
+    for (const label of ["Lines from each wording to the field that read it", "Lines from each field to the value it became"])
+      expect(html).toMatch(new RegExp(`<svg aria-label="${label}"[^>]*role="group"`));
+    expect(html).not.toContain('role="img" viewBox');
+    expect(html).not.toContain("<title>");
+    const targets = [...html.matchAll(/<path[^>]*data-line-target="[^"]*"[^>]*>/g)].map((m) => m[0]);
+    expect(targets).toHaveLength(graph.links.length);
+    expect(targets.every((target) => target.includes('role="img"'))).toBe(true);
+    expect(targets.filter((target) => target.includes('tabindex="0"'))).toHaveLength(2);
+  });
+
+  it("says the selection's path in words, a wording's readings first, each most rows first, and leaves it be under a point", () => {
+    const status = (html: string) => html.match(/<p[^>]*role="status"[^>]*>(.*?)<\/p>/)![1]!.replace(/<!-- -->/g, "");
+    expect(status(render(null, null))).toBe("Select a box to read its path in words.");
+    expect(status(render("f:label", null))).toBe(
+      "Path · 3 readings: label read “grade 3” in 3 rows; label read “grade 4” in 1 row; label became Alpha in 4 rows"
+    );
+    expect(status(render("v:tiny", "f:label"))).toBe("Path · 2 readings: label_alt read “grade 3” in 1 row; label_alt became tiny in 1 row");
+    // A point alone says nothing.
+    expect(status(render(null, "v:tiny"))).toBe("Select a box to read its path in words.");
   });
 
   it("heads every column the same: the kind's icon and name as one button in its heading, a search, and an order reading Most rows", () => {
@@ -133,7 +157,7 @@ describe("MappingGraph", () => {
     expect(html.match(/data-node="w:/g)).toHaveLength(12);
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-more="wording"[^>]*>\+288 more wordings<\/button>/);
     expect(html).toContain('data-link="more:wording&gt;f:label"');
-    expect(html).toContain("label read from 288 more wordings");
+    expect(html).toContain('aria-label="label read 288 more wordings"');
     expect(html).toContain('aria-label="Search wordings"');
     expect(html.replace(/<!-- -->/g, "")).toContain("· 300 wordings");
   });
