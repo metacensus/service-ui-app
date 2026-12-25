@@ -13,13 +13,13 @@ test("a signing button on a device without the key stays focusable, says why, an
   await expect(submit).not.toHaveAttribute("disabled");
   await expect(submit).toHaveAccessibleDescription(new RegExp(passkeyReasons.unset));
 
-  await page.getByLabel("Question").focus();
+  await page.getByLabel("Scientific question").focus();
   await page.keyboard.press("Tab");
   await expect(submit).toBeFocused();
 
   await page.getByLabel("Name").fill("Sleep");
   await page.getByLabel("Description").fill("How sleep shapes memory.");
-  await page.getByLabel("Question").fill("Does sleep help memory?");
+  await page.getByLabel("Scientific question").fill("Does sleep help memory?");
   // Without the swallowed press, the write would fail at the signer and show an alert.
   await submit.click({ force: true });
   await page.getByLabel("Name").press("Enter");

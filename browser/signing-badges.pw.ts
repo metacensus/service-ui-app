@@ -206,7 +206,7 @@ for (const width of [1200, 400]) {
       const { scope: dialog } = await scenes[0].open(page);
       await dialog.getByLabel("Name").fill("Sleep");
       await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-      await dialog.getByLabel("Question").fill("Does sleep help memory?");
+      await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
 
       const create = dialog.getByRole("button", { name: "Create topic" });
       await create.focus();
@@ -223,7 +223,7 @@ for (const width of [1200, 400]) {
       await expect(dialog).toBeVisible();
       await expect(dialog.getByLabel("Name")).toHaveValue("Sleep");
       await expect(dialog.getByLabel("Description")).toHaveValue("How sleep shapes memory.");
-      await expect(dialog.getByLabel("Question")).toHaveValue("Does sleep help memory?");
+      await expect(dialog.getByLabel("Scientific question")).toHaveValue("Does sleep help memory?");
 
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();

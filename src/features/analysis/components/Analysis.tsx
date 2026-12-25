@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Button, ErrorState, LoadingState, PageHeader, SignedRecordMark } from "@metacensus/library-ui";
-import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
@@ -98,7 +98,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
             <p className="mb-2 text-sm text-muted-foreground">
               This topic has no question yet. Propose one to begin.
             </p>
-            <CreateMetaAnalysisQuestion
+            <ProposeQuestion
               topicId={topicId}
               setDrawerOpen={noop}
             />

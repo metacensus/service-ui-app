@@ -143,7 +143,7 @@ export async function checkWrites(browser, origin, api) {
   const question = "Does the evidence support this topic?";
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog.getByLabel("Description", { exact: true }).fill(description);
-  await dialog.getByLabel("Question", { exact: true }).fill(question);
+  await dialog.getByLabel("Scientific question").fill(question);
 
   async function credential() {
     const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal });

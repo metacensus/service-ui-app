@@ -38,6 +38,7 @@ export function TopicsPage() {
           loading={topics.isPending}
           filter={search}
           onFilterChange={setSearch}
+          onCreate={() => setCreating(true)}
         />
       )}
       <CreateTopicDialog open={creating} onClose={() => setCreating(false)} />

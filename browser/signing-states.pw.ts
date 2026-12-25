@@ -114,7 +114,7 @@ test("a topic whose question is not saved offers only the question, and says wha
   ).toBeVisible();
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
   await dialog.getByRole("button", { name: "Create topic" }).click();
 
   await expect(dialog.getByRole("alert")).toHaveText(
@@ -122,7 +122,7 @@ test("a topic whose question is not saved offers only the question, and says wha
   );
   await expect(dialog.getByRole("button", { name: "Propose question" })).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "Create topic" })).toHaveCount(0);
-  await expect(dialog.getByLabel("Question")).toHaveValue("Does sleep help memory?");
+  await expect(dialog.getByLabel("Scientific question")).toHaveValue("Does sleep help memory?");
 });
 
 test("pressing Enter in a single-line field is the press: nothing opens on an empty form, and the explanation comes before the device", async ({
@@ -146,7 +146,7 @@ test("pressing Enter in a single-line field is the press: nothing opens on an em
 
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
   await dialog.getByLabel("Name").press("Enter");
   await expect(page.getByRole("alertdialog", { name: "Your signature" })).toBeVisible();
   expect(await device.gets()).toBe(0);
@@ -167,7 +167,7 @@ test("leaving the page closes an open explanation and reads as a cancel", async 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
   await dialog.getByRole("button", { name: "Create topic" }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
 
@@ -222,7 +222,7 @@ test("after signing up, the first record's press says it is getting ready, not t
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Sleep");
   await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-  await dialog.getByLabel("Question").fill("Does sleep help memory?");
+  await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
 
   await dialog.getByRole("button", { name: "Create topic" }).click();
 
