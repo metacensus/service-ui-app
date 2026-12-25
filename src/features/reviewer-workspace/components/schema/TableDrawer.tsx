@@ -24,7 +24,7 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
   return (
     <aside
       aria-label={`${table.title} fields`}
-      className="fixed inset-x-0 bottom-0 z-30 grid h-[45vh] grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-t border-mc-line bg-background shadow-lg [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:col-span-full [&_.mc-tab-panel]:mx-4 [&_.mc-tab-panel]:mb-3 [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0"
+      className="fixed inset-x-0 bottom-0 z-30 grid h-[45vh] grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-t border-mc-line bg-card shadow-lg [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:col-span-full [&_.mc-tab-panel]:mx-4 [&_.mc-tab-panel]:mb-3 [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0"
       data-testid="table-drawer"
     >
       <h2 className="col-start-1 truncate border-b border-mc-line px-4 py-2 text-base font-medium">
