@@ -17,6 +17,8 @@ import {
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useState } from "react";
+import { pagesOf } from "@/features/topic-dashboard/model/pages";
+import { useRouterLink } from "@/lib/routerLink";
 import { papersQuery } from "../../data/papers";
 import { publicationsOf } from "../../model/names";
 import { authorsLine, identifiersLine } from "../../model/publication";
@@ -105,13 +107,16 @@ type ImportPapersProps = {
   topicId: string;
   /** After an import adds at least one paper. */
   onSuccess?: () => void;
+  /** When the run summary's link to the topic's papers is followed. */
+  onShowPapers?: () => void;
 };
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
  * are added to the topic one after another.
  */
-export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
+export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersProps) {
+  const papersLink = useRouterLink()(pagesOf(topicId).papers);
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -333,6 +338,20 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
               >
                 {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
               </StatusLine>
+            )}
+            {progress && !importing && progress.added > 0 && (
+              <div>
+                <Button
+                  variant="secondary"
+                  href={papersLink.href}
+                  onClick={(event) => {
+                    papersLink.linkProps.onClick?.(event);
+                    onShowPapers?.();
+                  }}
+                >
+                  Show the topic&apos;s papers
+                </Button>
+              </div>
             )}
             <div>
               <Button

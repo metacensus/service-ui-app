@@ -9,12 +9,13 @@ import {
   type PublicationFile,
   type PublicationVersion,
   type VoteSigned,
+  Vote_Position,
 } from "@metacensus/library-api";
 import type { BrowserContext, Page, Route } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
 import { axe, expect, holdDevice, registerPasskey, settled, signUp, test } from "./app";
 
-test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`, `${api}/publication/pub1/version`] });
+test.use({ tolerated: [`${api}/publication-version/v1/file`, `${api}/topic/t1/prop`, `${api}/topic/t1/prop/s1/vote`, `${api}/publication/pub1/version`] });
 
 const publication: Publication = {
   id: "pub1",
@@ -134,7 +135,7 @@ test.describe("signed in", () => {
     await page.goto("/topics/t1/topic-papers");
     await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
     const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
-    await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
+    await expect(drawer.getByRole("button", { name: "Propose and vote", exact: true })).toHaveAccessibleDescription(passkeyReasons.unset);
   });
 
   test("two dropped PDFs are refused before anything is signed", async ({ page }) => {
@@ -187,7 +188,8 @@ test("a paper is added, then its PDF uploaded, and a failed upload is offered ag
 
   fileStatus = 200;
   await dialog.getByRole("button", { name: "Upload the PDF" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(dialog.getByText("Added with its PDF.")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open the paper" })).toBeVisible();
   expect(writes).toEqual(["paper", "version", "file", "version", "file"]);
   expect(multipart).toEqual([]);
   expect(await device.gets()).toBe(0);
@@ -264,12 +266,12 @@ test("a member votes on a paper's screening, and its counts refresh", async ({ c
   await expect(vote).toHaveCount(0);
   await expect(drawer.getByText(/· 1 for · Your vote: For$/)).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Propose and vote", exact: true })).toHaveCount(0);
   expect(votes).toHaveLength(1);
   expect(votes[0].content).toMatchObject({ propId: "s1", position: "For" });
 
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("row", { name: /2021\sSmith/ })).toContainText("Title and abstract proposed · 1 for");
+  await expect(page.getByRole("row", { name: /2021\sSmith/ })).toContainText("Title and abstract: passing (1–0)");
 });
 
 test("a screening the server refuses with a 422 says the paper isn't the topic's", async ({ context, page }) => {
@@ -294,7 +296,7 @@ test("a screening the server refuses with a 422 says the paper isn't the topic's
   await page.goto("/topics/t1/topic-papers");
   await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
   const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
-  await drawer.getByRole("button", { name: "Propose" }).click();
+  await drawer.getByRole("button", { name: "Propose and vote" }).click();
 
   await expect(drawer.getByText("This paper isn't part of this topic.")).toBeVisible();
   expect(proposed).toMatchObject([{ type: Prop_Type.PaperScreen, subject: { paperId: "p1" } }]);
@@ -318,13 +320,135 @@ test("a proposed screening folds the form behind Propose another screening", asy
     props.push(prop);
     return route.fulfill(json(prop));
   });
+  await page.route(`**${api}/topic/t1/prop/s1/vote`, (route) =>
+    route.fulfill(json({ recorded: "2026-01-04T00:00:00Z", content: route.request().postDataJSON().content }))
+  );
 
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
   await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
   const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
-  await drawer.getByRole("button", { name: "Propose", exact: true }).click();
+  await drawer.getByRole("button", { name: "Propose and vote", exact: true }).click();
 
   await expect(drawer.getByRole("button", { name: "Propose another screening" })).toBeVisible();
-  await expect(drawer.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Propose and vote", exact: true })).toHaveCount(0);
+});
+
+const paperRow: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication };
+
+test("proposing a screening casts the proposer's vote, and a failed vote is retried alone", async ({ context, page }, info) => {
+  await registerPasskey(context, page);
+  await asMember(page);
+  const props: PropSigned[] = [];
+  const votes: VoteSigned[] = [];
+  const written: string[] = [];
+  let voteStatus = 500;
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paperRow] })));
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: props })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: votes })));
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    written.push("prop");
+    const prop: PropSigned = { id: "s1", recorded: "2026-01-03T00:00:00Z", authorId: "u1", content: route.request().postDataJSON().content };
+    props.push(prop);
+    return route.fulfill(json(prop));
+  });
+  await page.route(`**${api}/topic/t1/prop/s1/vote`, (route) => {
+    written.push("vote");
+    if (voteStatus !== 200) return route.fulfill({ status: voteStatus, contentType: "text/plain", body: "failed" });
+    const vote: VoteSigned = { recorded: "2026-01-04T00:00:00Z", content: route.request().postDataJSON().content };
+    votes.push(vote);
+    return route.fulfill(json(vote));
+  });
+
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
+  await expect(drawer.getByRole("radio", { name: /^For\b/ })).toBeChecked();
+  await drawer.getByLabel("Reason (optional)").fill("It fits.");
+  await drawer.getByRole("button", { name: "Propose and vote", exact: true }).scrollIntoViewIfNeeded();
+  await drawer.getByRole("button", { name: "Propose and vote", exact: true }).click();
+
+  await expect.poll(() => written).toEqual(["prop", "vote"]);
+  await expect(drawer.getByRole("alert").filter({ hasText: /./ })).toContainText("The screening was proposed.");
+  await expect(drawer.getByRole("alert").filter({ hasText: /./ })).toContainText("your vote");
+  await page.screenshot({ path: info.outputPath("vote-failed.png") });
+
+  voteStatus = 200;
+  await drawer.getByRole("button", { name: "Cast your vote", exact: true }).click();
+  await expect(drawer.getByText(/· 1 for · Your vote: For$/)).toBeVisible();
+  expect(written).toEqual(["prop", "vote", "vote"]);
+  expect(votes[0].content).toMatchObject({ propId: "s1", position: "For", explanation: "It fits." });
+
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("row", { name: /2021\sSmith/ })).toContainText("Title and abstract: passing (1–0)");
+});
+
+test("the form offers the stage after the one that is passing, and the list's facet names the states", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await asMember(page);
+  const screen: PropSigned = {
+    id: "s1",
+    recorded: "2026-01-03T00:00:00Z",
+    authorId: "u1",
+    content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "It fits.", subject: { paperId: "p1" } },
+  };
+  const vote: VoteSigned = {
+    recorded: "2026-01-04T00:00:00Z",
+    content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] },
+  };
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paperRow] })));
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [screen] })));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [vote] })));
+
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  const row = page.getByRole("row", { name: /2021\sSmith/ });
+  await expect(row).toContainText("Title and abstract: passing (1–0)");
+
+  await page.getByRole("button", { name: /^Screen 2021\sSmith$/ }).click();
+  const drawer = page.getByRole("dialog", { name: /^Screen 2021\sSmith$/ });
+  await drawer.getByRole("button", { name: "Propose another screening" }).click();
+  await expect(drawer.getByRole("radio", { name: "Full text" })).toBeChecked();
+});
+
+test("after Add paper, the dialog offers the paper's page and Add another", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await answerPapers(page, () => 200);
+  await signUp(page);
+  const dialog = await lookUp(page);
+  await dialog.getByRole("button", { name: "Add to topic" }).click();
+
+  await expect(dialog.getByText("Added.", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Open the paper" })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
+  await dialog.getByRole("button", { name: "Add another" }).click();
+  await expect(dialog.getByLabel("DOI or PMID")).toHaveValue("");
+});
+
+test("an import stays open on its summary, with a link to the topic's papers", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await answerPapers(page, () => 200);
+  await page.route(`**${api}/topic/t1/hit*`, (route) =>
+    route.fulfill(json({ items: [{ publication: { ...publication, id: "" } }], searched: "2026-01-02T00:00:00Z" }))
+  );
+  await page.route(`**${api}/publication*`, (route) => route.fulfill(json(publication)));
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Import from PubMed" }).click();
+  const drawer = page.getByRole("dialog", { name: "Import from PubMed" });
+  await drawer.getByLabel("Search term").fill("sleep");
+  await drawer.getByRole("button", { name: "Search PubMed" }).click();
+  const select = drawer.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
+  await select.focus();
+  await page.keyboard.press("Space");
+  await expect(select).toBeChecked();
+  await drawer.getByRole("button", { name: "Add 1 selected" }).click();
+
+  await expect(drawer.getByText("1 of 1 done.")).toBeVisible();
+  await expect(drawer).toBeVisible();
+  const list = drawer.getByRole("link", { name: "Show the topic's papers" });
+  await list.scrollIntoViewIfNeeded();
+  await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers");
+  await list.click();
+  await expect(drawer).toHaveCount(0);
 });

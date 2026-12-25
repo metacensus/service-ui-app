@@ -1,12 +1,16 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { VoteDialog } from "@/features/consensus-statements";
+import { useTopicMembers } from "@/features/members";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesKey, topicVotesQuery } from "@/hooks/useProps";
+import { apiClient } from "@/lib/apiClient";
+import { Vote_Position } from "@metacensus/library-api";
 import {
   Button,
   Card,
+  ChoiceCards,
   EmptyState,
   ErrorState,
   Field,
@@ -24,7 +28,7 @@ import type { Prop } from "../../../../types/Prop";
 import { useTopicPapers } from "../data/names";
 import type { PaperRow } from "../data/papers";
 import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
-import { screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { nextScreening, screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
 
 /** One paper's screening: the props proposed on it, voted on and counted, and a form to propose another. */
 export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow }) {
@@ -33,6 +37,7 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
   const { userId } = useGetUserId();
   const [voting, setVoting] = useState<Prop>();
   const [proposing, setProposing] = useState(false);
+  const members = useTopicMembers(topicId);
   const mine = (propId: string) =>
     votes.data?.find((vote) => vote.content?.propId === propId && vote.content.userId === userId);
   const screenings = (props.data ?? [])
@@ -96,8 +101,16 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
         />
       )}
       {props.isSuccess &&
+        !votes.isPending &&
+        !members.isPending &&
         (screenings.length === 0 || proposing ? (
-          <ProposeScreening topicId={topicId} paper={paper} onProposed={() => setProposing(false)} />
+          <ProposeScreening
+            topicId={topicId}
+            paper={paper}
+            userId={userId}
+            initialType={nextScreening(props.data, votes.data ?? [], members.data ?? [])}
+            onProposed={() => setProposing(false)}
+          />
         ) : (
           <div>
             <Button variant="secondary" onClick={() => setProposing(true)}>
@@ -109,27 +122,53 @@ export function Screening({ topicId, paper }: { topicId: string; paper: PaperRow
   );
 }
 
-function ProposeScreening({
-  topicId,
-  paper,
-  onProposed,
-}: {
+/** The positions a screening's proposer may take, as the vote on it offers them. */
+const POSITIONS = [
+  { value: Vote_Position.For, label: "For", description: "The paper passes this screening.", tone: "positive" },
+  { value: Vote_Position.Against, label: "Against", description: "The paper does not pass this screening.", tone: "problem" },
+  { value: Vote_Position.Abstain, label: "Abstain", description: "You cannot say, and your vote should not count either way.", tone: "neutral" },
+] as const;
+
+type ProposeScreeningProps = {
   topicId: string;
   paper: PaperRow;
+  userId: string | undefined;
+  initialType: ScreeningType;
   onProposed: () => void;
-}) {
+};
+
+/** Proposing a screening casts the proposer's own vote on it; a vote that fails after the proposal is retried alone. */
+function ProposeScreening({ topicId, paper, userId, initialType, onProposed }: ProposeScreeningProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const canSign = useCanSign();
   const { name } = useTopicPapers(topicId);
-  const [type, setType] = useState<ScreeningType>(SCREENINGS[0].type);
-  const [description, setDescription] = useState(SCREENINGS[0].motion(name(paper.id)));
+  const [type, setType] = useState<ScreeningType>(initialType);
+  const [description, setDescription] = useState(() => screeningOf(initialType)!.motion(name(paper.id)));
+  const [position, setPosition] = useState<(typeof POSITIONS)[number]["value"]>(Vote_Position.For);
+  const [reason, setReason] = useState("");
+  const [proposed, setProposed] = useState<string>();
+  const [touched, setTouched] = useState(false);
 
   const propose = useMutation({
-    mutationFn: () => proposeScreening(topicId, paper.id, type, description.trim()),
+    mutationFn: async () => {
+      let propId = proposed;
+      if (!propId) {
+        propId = (await proposeScreening(topicId, paper.id, type, description.trim())).id;
+        setProposed(propId);
+      }
+      await apiClient.setVote({
+        topicId,
+        propId,
+        content: { topicId, propId, userId: userId!, position, explanation: reason.trim(), citations: [] },
+      });
+    },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: screeningKey(topicId) });
-      toast.show({ title: "Screening proposed", body: "It is open for votes.", tone: "done" });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: screeningKey(topicId) }),
+        queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) }),
+      ]);
+      toast.show({ title: "Screening proposed", body: "Your vote is cast, and it is open for the others.", tone: "done" });
       onProposed();
     },
   });
@@ -142,6 +181,7 @@ function ProposeScreening({
     propose.reset();
   };
 
+  const failed = propose.isError && !isChoice(propose.error);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (description.trim()) propose.mutate();
@@ -154,26 +194,55 @@ function ProposeScreening({
         options={SCREENINGS.map(({ type: value, label }) => ({ value, label }))}
         value={type}
         onChange={choose}
+        disabled={!!proposed}
       />
       <Field
-        error={description.trim() ? undefined : "Write what the members vote on."}
+        error={touched && !description.trim() ? "Write what the members vote on." : undefined}
         description="Members vote on these words, and cite them."
       >
         <Label>Proposal</Label>
-        <Textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={3} />
+        <Textarea
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          onBlur={() => setTouched(true)}
+          rows={3}
+          disabled={!!proposed}
+        />
       </Field>
-      <StatusLine state={propose.isError && !isChoice(propose.error) ? "failed" : "idle"}>
-        {propose.isError && !isChoice(propose.error)
-          ? saveFailure(propose.error, "the screening", { kept: "your text", detail: screeningRefusal(propose.error) })
-            : "Members vote on it once it is proposed."}
+      <ChoiceCards label="Your position" options={POSITIONS} value={position} onChange={setPosition} disabled={propose.isPending} />
+      <Field>
+        <Label>Reason (optional)</Label>
+        <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Why this position?" />
+      </Field>
+      <StatusLine state={failed ? "failed" : "idle"}>
+        {failed
+          ? proposed
+            ? `The screening was proposed. ${saveFailure(propose.error, "your vote", { kept: "your choice" })}`
+            : saveFailure(propose.error, "the screening", { kept: "your text", detail: screeningRefusal(propose.error) })
+          : proposed
+            ? "The screening was proposed. Your vote is not saved yet."
+            : "Proposing it casts your vote on it too."}
       </StatusLine>
       <div className={signRow}>
         <div>
-          <Button type="submit" disabled={!description.trim()} {...signsProps(canSign, undefined, { busy: propose.isPending, signing: "the screening" })}>
-            Propose
+          <Button
+            type="submit"
+            disabled={!description.trim() || !userId}
+            {...signsProps(canSign, undefined, {
+              busy: propose.isPending,
+              signing: proposed ? "your vote" : "the screening",
+              asks: proposed ? undefined : ["the screening", "your vote"],
+            })}
+          >
+            {proposed ? "Cast your vote" : "Propose and vote"}
           </Button>
         </div>
-        <SignPrompt signing="the screening" pending={propose.isPending} error={propose.error} />
+        <SignPrompt
+          signing={proposed ? "your vote" : "the screening"}
+          asks={proposed ? undefined : ["the screening", "your vote"]}
+          pending={propose.isPending}
+          error={propose.error}
+        />
       </div>
     </form>
   );
