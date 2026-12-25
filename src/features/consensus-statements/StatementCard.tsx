@@ -1,12 +1,13 @@
+import { GuidelineFacts } from "@/features/analysis";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
-import type { VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, type VoteSigned } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useRef, type ReactNode, type Ref } from "react";
 import type { Prop } from "../../../types/Prop";
-import { positionOf, voteSubject, votesOfProp } from "./positions";
+import { kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
 import { VoteForm } from "./VoteForm";
 import { VoteReasons } from "./VoteReasons";
 
@@ -28,6 +29,8 @@ type StatementCardViewProps = {
   canVote?: boolean;
   /** A statement the reader has voted on: its text, their position and the split. */
   compact?: boolean;
+  /** What a kind adds under the title. */
+  detail?: ReactNode;
 };
 
 export function StatementCardView({
@@ -43,6 +46,7 @@ export function StatementCardView({
   voteRef,
   canVote = true,
   compact = false,
+  detail,
 }: StatementCardViewProps) {
   const own = mine?.content && positionOf(mine.content.position);
   return (
@@ -57,7 +61,12 @@ export function StatementCardView({
           </>
         )
       }
-      tags={own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
+      tags={
+        <>
+          <Chip family="grey">{kindOf(statement)}</Chip>
+          {own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
+        </>
+      }
       actions={
         <>
           {canVote && !form && (
@@ -76,6 +85,7 @@ export function StatementCardView({
         </ErrorState>
       ) : (
         <div className="grid gap-4">
+          {detail}
           <VoteMeters votes={votes ?? []} />
           {form ? (
             <div className="grid gap-4 md:grid-cols-2">
@@ -131,6 +141,11 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
       mine={mine}
       canVote={canVote}
       compact={!!mine && !open}
+      detail={
+        statement.content.type === Prop_Type.GuidelineStatement ? (
+          <GuidelineFacts topicId={topicId} statement={statement} />
+        ) : undefined
+      }
       onVote={onOpen}
       voteRef={voteButton}
       form={

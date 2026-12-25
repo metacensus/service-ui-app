@@ -202,9 +202,7 @@ async function servePaper(page: Page, origin: string) {
     const query = new URL(route.request().url()).searchParams;
     const items = query.get("paperId") === "p1" || query.get("type") === Prop_Type.PaperScreen
       ? [screening]
-      : query.get("type") === Prop_Type.GuidelineStatement
-        ? [guideline]
-        : [];
+      : [guideline];
     return route.fulfill(json({ items }));
   });
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
@@ -239,8 +237,8 @@ test("a screening, a guideline statement and a paper's file show the key their s
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-analysis");
-  await expect(page.getByRole("heading", { name: words.guideline }).getByRole("img", protectedBy)).toBeVisible();
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(page.locator("#statement-g1").getByRole("img", protectedBy).first()).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.goto("/topics/t1/topic-papers/p1");

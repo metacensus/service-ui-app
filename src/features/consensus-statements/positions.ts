@@ -76,13 +76,21 @@ export const positionsFor = (type: Prop_Type) =>
 export const positionOf = (position: Vote_Position) =>
   POSITIONS.find((choice) => choice.value === position);
 
+/** The topic's statements and guideline statements, newest first. */
 export const statementsOf = (props: readonly PropSigned[]) =>
   props
-    .filter((prop): prop is Prop => prop.content?.type === Prop_Type.Statement)
+    .filter(
+      (prop): prop is Prop =>
+        prop.content?.type === Prop_Type.Statement || prop.content?.type === Prop_Type.GuidelineStatement
+    )
     .sort(
       (a, b) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
+
+/** The kind a statement card names. */
+export const kindOf = (statement: Prop) =>
+  statement.content.type === Prop_Type.GuidelineStatement ? "Guideline statement" : "Statement";
 
 /**
  * The statements split by whether `userId` has voted on them, each newest first.

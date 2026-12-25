@@ -283,6 +283,7 @@ test("a member can propose a statement after the list, and can vote", async ({ p
   await page.goto("/topics/t1/topic-consensus-statements");
   await expect(propose(page)).toBeVisible();
   await expect(vote(page)).toBeVisible();
+  await expect(page.locator("#statement-s1").getByText("Statement", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Waiting on your vote (1)" })).toBeVisible();
   const [voteBox, proposeBox] = await Promise.all([vote(page).boundingBox(), propose(page).boundingBox()]);
   expect(proposeBox!.y).toBeGreaterThan(voteBox!.y);
