@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createProp } = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
+import { memberListQuery } from "@/features/members/queries";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { codedFailure } from "@/test/codedFailure";
 import { methodologyQuery, questionGradesQuery } from "../data/review";
@@ -55,13 +56,20 @@ const draft: GuidelineDraft = {
 const grade = (userId: string, value: string, reason: string) =>
   ({ topicId: "t1", questionId: "evq:1", userId, grade: value, reason, submitted: "2026-01-01T00:00:00Z" }) as Grade;
 
-function render(member: boolean, grades: Grade[] | Error = [grade("u1", "strong", "Two trials agree."), grade("u2", "weak", "")]) {
+function render(
+  member: boolean,
+  grades: Grade[] | Error = [grade("u1", "strong", "Two trials agree."), grade("u2", "weak", "")],
+  members: "ready" | "pending" | "failed" = "ready",
+) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   if (grades instanceof Error) {
     client.getQueryCache().build(client, { queryKey: [...questionGradesQuery("t1", "evq:1").queryKey] }).setState({ status: "error", error: grades });
   } else client.setQueryData(questionGradesQuery("t1", "evq:1").queryKey, grades);
   client.setQueryData(guidelinesQuery("t1").queryKey, [statement]);
   client.setQueryData(topicVotesQuery("t1").queryKey, [vote]);
+  if (members === "ready") client.setQueryData(memberListQuery("t1").queryKey, [{ id: "u1" }, { id: "u2" }]);
+  else if (members === "failed")
+    client.getQueryCache().build(client, { queryKey: [...memberListQuery("t1").queryKey] }).setState({ status: "error", error: new Error("boom") });
   client.setQueryData(methodologyQuery(methodology.id).queryKey, withStrength);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
@@ -92,7 +100,16 @@ describe("GuidelineStatements", () => {
     expect(markup).toContain("u2: Weak");
     expect(markup).not.toContain("/answer");
     expect(markup).toContain("For");
+    expect(markup).toContain("1 of 2 members");
     expect(markup).toContain(">Vote<");
+  });
+
+  it("names the members, with a retry, when they fail to load, and waits while they load", () => {
+    const failed = render(true, undefined, "failed");
+    expect(failed).toContain("Could not load the members the votes are counted out of.");
+    expect(failed).toContain("Try again");
+    expect(failed).not.toContain("The votes could not be loaded.");
+    expect(render(true, undefined, "pending")).toContain("Loading the tally");
   });
 
   it("offers a member the proposal, resting only on fully answered questions", () => {

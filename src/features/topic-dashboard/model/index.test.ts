@@ -1,9 +1,9 @@
-import type { PaperRow } from "@/features/papers";
 import {
   Prop_Type,
   RunPaper_Outcome,
   Vote_Position,
   type Judgment,
+  type Member,
   type PropSigned,
   type ResultSummary,
   type ReviewItem,
@@ -21,15 +21,6 @@ const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: st
   recorded,
   content: { topicId: "t1", type, description: `${id} text`, ...(paperId && { subject: { paperId } }) },
 });
-
-const vote = (propId: string, removed?: string): VoteSigned => ({
-  recorded: "2026-01-01",
-  content: { propId, topicId: "t1", userId: "7", position: Vote_Position.For, explanation: "", citations: [] },
-  ...(removed && { removal: { userId: "7", recorded: removed } }),
-});
-
-const paper = (id: string) =>
-  ({ id, topicId: "t1", publicationId: `pub-${id}`, recorded: "2026-01-01", publication: { id: `pub-${id}`, title: `Paper ${id}` } }) as PaperRow;
 
 describe("questionOf", () => {
   it("finds the topic question among its props", () => {
@@ -49,21 +40,24 @@ describe("questionOf", () => {
 });
 
 describe("voteMeters", () => {
-  const cast = (position: Vote_Position, n: number) =>
-    Array.from({ length: n }, () => ({ content: { propId: "s1", position } }) as VoteSigned);
+  const statement = { id: "s1", recorded: "2026-01-10T00:00:00Z", content: { type: Prop_Type.Statement } } as PropSigned;
+  const members = ["u1", "u2", "u3", "u4", "u5"].map((id) => ({ id, joined: "2026-01-01T00:00:00Z" }) as Member);
+  const cast = (userId: string, position: Vote_Position, extra: Partial<VoteSigned> = {}) =>
+    ({ recorded: "2026-01-11T00:00:00Z", content: { propId: "s1", userId, position }, ...extra }) as VoteSigned;
 
-  it("gives one meter per position, each out of the standing votes, and leaves withdrawn votes out", () => {
-    const withdrawn = { ...cast(Vote_Position.For, 1)[0], removal: { userId: "u9", recorded: "2026-01-02T00:00:00Z" } };
-    const votes = [...cast(Vote_Position.For, 18), ...cast(Vote_Position.Against, 9), ...cast(Vote_Position.Abstain, 4), withdrawn];
-    expect(voteMeters(votes)).toEqual([
-      { label: "For", value: 18, max: 31, valueText: "18 of 31 votes", tone: "positive" },
-      { label: "Against", value: 9, max: 31, valueText: "9 of 31 votes", tone: "problem" },
-      { label: "Abstain", value: 4, max: 31, valueText: "4 of 31 votes", tone: "neutral" },
+  it("gives each position out of the members who could vote, as the dashboard counts them", () => {
+    const withdrawn = cast("u4", Vote_Position.For, { removal: { userId: "u4", recorded: "2026-01-12T00:00:00Z" } });
+    const outsider = cast("u9", Vote_Position.For);
+    const votes = [cast("u1", Vote_Position.For), cast("u2", Vote_Position.Against), cast("u3", Vote_Position.Abstain), withdrawn, outsider];
+    expect(voteMeters(statement, votes, members)).toEqual([
+      { label: "For", value: 1, max: 5, valueText: "1 of 5 members", tone: "positive" },
+      { label: "Against", value: 1, max: 5, valueText: "1 of 5 members", tone: "problem" },
+      { label: "Abstain", value: 1, max: 5, valueText: "1 of 5 members", tone: "neutral" },
     ]);
   });
 
-  it("gives no meter when no vote stands", () => {
-    expect(voteMeters([])).toEqual([]);
+  it("gives no meter when no member's vote stands", () => {
+    expect(voteMeters(statement, [], members)).toEqual([]);
   });
 });
 
