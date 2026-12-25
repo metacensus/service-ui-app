@@ -9,8 +9,8 @@ const SourceText = ({ source }: { source: ProvSource | null }) => {
     return <p className="text-sm text-muted-foreground">This value has no cited passage.</p>;
   }
   return (
-    <figure className="border-l-4 border-yellow-400 bg-yellow-50 px-4 py-3">
-      <figcaption className="text-xs font-bold uppercase text-yellow-900">
+    <figure className="border-l-4 border-mc-tone-caution-ink bg-mc-tone-caution-fill px-4 py-3">
+      <figcaption className="text-xs font-bold uppercase text-mc-tone-caution-ink">
         {source?.location || "Cited passage"}
       </figcaption>
       <blockquote className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">{quote}</blockquote>

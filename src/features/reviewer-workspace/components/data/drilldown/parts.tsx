@@ -28,7 +28,7 @@ export function Highlight({
   while (found >= 0) {
     if (found > index) parts.push(text.slice(index, found));
     parts.push(
-      <mark key={`${found}`} className="rounded-sm bg-yellow-200 px-0.5">
+      <mark key={`${found}`} className="rounded-sm bg-mc-tint-gold-fill px-0.5 text-mc-tint-gold-ink">
         {text.slice(found, found + needle.length)}
       </mark>
     );

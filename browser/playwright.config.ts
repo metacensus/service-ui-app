@@ -18,7 +18,7 @@ export default defineConfig({
       name: "light",
       use: { ...devices["Desktop Chrome"], colorScheme: "light" },
     },
-    // Renders as light until the app has a dark theme. The passkey spec runs once in Chromium, in light.
+    // The passkey spec runs once in Chromium, in light.
     {
       name: "dark",
       testIgnore: "passkey.pw.ts",

@@ -85,7 +85,7 @@ export function SourceCard({
       {(source.quote.trim() || isQuote(source)) && <Quote text={source.quote} />}
       <span className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
         <span
-          className={`text-xs leading-4 ${source.resolution === "page_only" ? "text-amber-800" : "text-muted-foreground"}`}
+          className={`text-xs leading-4 ${source.resolution === "page_only" ? "text-mc-tone-caution-ink" : "text-muted-foreground"}`}
         >
           {where}
         </span>

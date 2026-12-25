@@ -146,7 +146,7 @@ export function CleanTree({
       onExpandedChange={onExpandedChange}
       selected={selected}
       onSelectionChange={select}
-      className="mt-5 rounded-lg border bg-white p-2 shadow-sm [&_.mc-tree-label]:flex-1"
+      className="mt-5 rounded-lg border bg-card p-2 shadow-sm [&_.mc-tree-label]:flex-1"
     />
   );
 }

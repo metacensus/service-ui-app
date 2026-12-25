@@ -278,7 +278,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
   const aside = shownSelection && runId && (
     <div className="flex min-w-0 flex-col gap-4">
       {level && (
-        <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm empty:hidden">
+        <div className="rounded-lg border bg-card px-4 pb-3 shadow-sm empty:hidden">
           <SharedDetail
             paper={paper}
             node={level}
@@ -290,7 +290,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         </div>
       )}
       {finding && (
-        <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
+        <div className="rounded-lg border bg-card px-4 pb-3 shadow-sm">
           <RowDetail
             paper={paper}
             row={finding}
