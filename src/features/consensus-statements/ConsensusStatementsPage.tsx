@@ -139,7 +139,7 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         <ul className="grid gap-4">{statements.map(card)}</ul>
       )}
 
-      {member && statements.length > 0 && <div>{propose}</div>}
+      {member && !settling && (props.isError || statements.length > 0) && <div>{propose}</div>}
 
       <ProposeStatementDialog
         open={proposing}
