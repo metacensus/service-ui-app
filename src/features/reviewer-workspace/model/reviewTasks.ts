@@ -27,7 +27,7 @@ const listRank = (task: ReviewTask) => (task.mandatory ? 0 : task.selected ? 1 :
 export const isListed = (task: ReviewTask, showCandidates: boolean): boolean =>
   showCandidates || task.mandatory || task.selected;
 
-/** Kinds in section order, then mandatory, selected and candidates within a kind, as the page shows them, then the most questions. */
+/** Kinds in kind order, then within a kind mandatory, selected and candidate tasks, then the most questions. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
     compareKinds(a.kind, b.kind) ||

@@ -389,3 +389,28 @@ describe("the candidates the toggle adds", () => {
     expect(buildReviewLanding({ ...base, showCandidates: true }).panel.total).toBe(8000);
   });
 });
+
+describe("the order across kinds", () => {
+  it("groups by kind first, so a required task of a later kind follows a selected task of an earlier one", () => {
+    const first = kindsOf(tasks)[0];
+    const later = kindsOf(tasks).at(-1)!;
+    const mk = (id: string, kind: string, mandatory: boolean) => ({
+      id,
+      item_key: id,
+      kind,
+      title: id,
+      source_line: "",
+      question_count: 1,
+      members: [[0, 0]],
+      selected: true,
+      mandatory,
+    });
+    const index = JSON.parse(
+      JSON.stringify({
+        run_id: RUN,
+        papers: [{ paper_id: "P1", fields: ["a"], task_list: [mk("late-required", later, true), mk("early-selected", first, false)] }],
+      })
+    );
+    expect(reviewTasksFromIndex(index).map((t) => t.id)).toEqual(["early-selected", "late-required"]);
+  });
+});

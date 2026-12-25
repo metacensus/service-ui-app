@@ -123,7 +123,7 @@ const TopicReview = ({ params }: Props) => {
         description={
           runId && (
           <>
-            Required tasks come first, then those the run selected for a check.
+            Tasks are grouped by kind; within each kind, required tasks come first, then those the run selected for a check.
             {reviewerName && (
               <span className="mt-1 block text-sm">
                 Reviewing as <strong>{userId ? taggedName(reviewerName, userId) : reviewerName}</strong>.
