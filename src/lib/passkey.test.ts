@@ -4,7 +4,8 @@ import {
   generateKeyPair,
   keyId,
 } from "@metacensus/library-api/signing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { encodeBase64 } from "@metacensus/library-api";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, unknown>();
 vi.mock("@/lib/indexdb", () => ({
@@ -36,6 +37,12 @@ async function generatedKey() {
   return { publicKey, encoded, spki };
 }
 
+let generated: Awaited<ReturnType<typeof generatedKey>>;
+
+beforeAll(async () => {
+  generated = await generatedKey();
+});
+
 async function expectRejection(match: object) {
   const error = await registerPasskey(user).catch((e) => e);
   expect(error).toBeInstanceOf(PasskeyError);
@@ -54,9 +61,9 @@ afterEach(() => {
 
 describe("registerPasskey", () => {
   it("asks for an ES256 resident passkey on any authenticator, verified, with the RP ID left to the origin", async () => {
-    create.mockResolvedValue(credential((await generatedKey()).spki));
+    create.mockResolvedValue(credential(generated.spki));
 
-    await registerPasskey(user);
+    const { userHandle } = await registerPasskey(user);
 
     const options = create.mock.calls[0][0]?.publicKey;
     expect(options).toMatchObject({
@@ -72,11 +79,12 @@ describe("registerPasskey", () => {
     expect(options?.rp).not.toHaveProperty("id");
     expect(options?.attestation).toBeUndefined();
     expect(options?.user.id).toHaveLength(32);
+    expect(userHandle).toBe(encodeBase64(new Uint8Array(options?.user.id as ArrayBuffer), true));
     expect(options?.challenge).toHaveLength(32);
   });
 
   it("calls create() before anything awaits, so the page's gesture holds", async () => {
-    create.mockResolvedValue(credential((await generatedKey()).spki));
+    create.mockResolvedValue(credential(generated.spki));
 
     const registered = registerPasskey(user);
 
@@ -84,13 +92,13 @@ describe("registerPasskey", () => {
     await registered;
   });
 
-  it("returns only the credential id and the public key that keyId hashes, and stores nothing", async () => {
-    const { publicKey, encoded, spki } = await generatedKey();
+  it("returns the credential id, the public key that keyId hashes and the user handle, and stores nothing", async () => {
+    const { publicKey, encoded, spki } = generated;
     create.mockResolvedValue(credential(spki));
 
     const passkey = await registerPasskey(user);
 
-    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded });
+    expect(passkey).toStrictEqual({ credentialId: rawId, publicKey: encoded, userHandle: expect.any(String) });
     expect(await keyId(await decodePublicKey(passkey.publicKey))).toBe(
       await keyId(publicKey)
     );
@@ -98,7 +106,7 @@ describe("registerPasskey", () => {
   });
 
   it("marks a passkey another device holds", async () => {
-    create.mockResolvedValue(credential((await generatedKey()).spki, "cross-platform"));
+    create.mockResolvedValue(credential(generated.spki, "cross-platform"));
 
     expect(await registerPasskey(user)).toMatchObject({ otherDevice: true });
   });
@@ -133,7 +141,7 @@ describe("registerPasskey", () => {
 
 describe("storePasskey", () => {
   it("makes the passkey the one getPasskey reads", async () => {
-    const passkey = { credentialId: rawId, publicKey: (await generatedKey()).encoded };
+    const passkey = { credentialId: rawId, publicKey: generated.encoded };
 
     await storePasskey(passkey);
 

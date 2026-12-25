@@ -4,7 +4,7 @@ import { POLL_MS } from "@/features/workbench/run/query";
 import { isAgent, type RunMessages } from "../data/runChat";
 
 /** One entry of the thread: the member's words, or the agent's message with its cites and proposal. */
-export type Entry = { from: "member"; text: string } | { from: "agent"; message: RunChatMessage };
+type Entry = { from: "member"; text: string } | { from: "agent"; message: RunChatMessage };
 
 /** What the chat says beside the thread: plainly, and an error only when one happened. */
 export type Note = { tone: "info" | "alert"; text: string };

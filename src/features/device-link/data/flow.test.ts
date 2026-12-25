@@ -1,9 +1,9 @@
 import { ApiError, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
-import { type Passkey, registerPasskey } from "@/lib/passkey";
+import { type RegisteredPasskey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
@@ -19,7 +19,7 @@ vi.mock("@/lib/passkeyLogin", async (importOriginal) => ({
   logInWithPasskey: vi.fn(),
 }));
 
-const created: Passkey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key" };
+const created: RegisteredPasskey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", userHandle: "dXNlcg" };
 const assertion = { authenticatorData: "a", clientDataJson: "c", signature: "s" };
 const sign = vi.fn();
 
@@ -99,9 +99,15 @@ describe("proveDevice", () => {
 });
 
 describe("approveDevice", () => {
+  let publicKey: CryptoKey;
+  let encoded: string;
+
+  beforeAll(async () => {
+    ({ publicKey } = await generateKeyPair());
+    encoded = await encodePublicKey(publicKey);
+  });
+
   it("signs CreateKey for the link's key, copying its possession under the key's thumbprint", async () => {
-    const { publicKey } = await generateKeyPair();
-    const encoded = await encodePublicKey(publicKey);
     vi.spyOn(apiClient, "createKey").mockResolvedValue({} as never);
     const proven = link({
       publicKey: encoded,

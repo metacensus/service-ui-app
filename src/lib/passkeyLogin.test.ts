@@ -9,7 +9,7 @@ import {
   keyId,
   TYPE_GET,
 } from "@metacensus/library-api/signing";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = new Map<string, unknown>();
 vi.mock("@/lib/indexdb", () => ({
@@ -83,6 +83,13 @@ const rejection = () =>
     (error: unknown) => error
   );
 
+let keys: CryptoKeyPair;
+let other: CryptoKeyPair;
+
+beforeAll(async () => {
+  [keys, other] = await Promise.all([generateKeyPair(), generateKeyPair()]);
+});
+
 beforeEach(() => {
   store.clear();
   get.mockReset();
@@ -97,7 +104,6 @@ afterEach(() => {
 
 describe("logInWithPasskey", () => {
   it("asks for any passkey, verified, over the held challenge before anything awaits, and logs in with its assertion", async () => {
-    const keys = await generateKeyPair();
     get.mockImplementation(holding(keys));
     serving(await keyId(keys.publicKey));
 
@@ -136,7 +142,6 @@ describe("logInWithPasskey", () => {
   );
 
   it("marks a key another device holds", async () => {
-    const keys = await generateKeyPair();
     get.mockImplementation(holding(keys, "cross-platform"));
     serving(await keyId(keys.publicKey));
 
@@ -146,8 +151,8 @@ describe("logInWithPasskey", () => {
   });
 
   it("logs out a login by a key the account didn't sign up with, and stores nothing", async () => {
-    const mine = await generateKeyPair();
-    get.mockImplementation(holding(await generateKeyPair()));
+    const mine = keys;
+    get.mockImplementation(holding(other));
     serving(await keyId(mine.publicKey));
 
     const error = await rejection();
@@ -159,8 +164,8 @@ describe("logInWithPasskey", () => {
   });
 
   it("stores a second key the account lists, though it is not the sign-up key", async () => {
-    const signUp = await generateKeyPair();
-    const second = await generateKeyPair();
+    const signUp = keys;
+    const second = other;
     get.mockImplementation(holding(second, "cross-platform"));
     serving(await keyId(signUp.publicKey), session, undefined, [await encodePublicKey(second.publicKey)]);
 
@@ -172,7 +177,6 @@ describe("logInWithPasskey", () => {
   });
 
   it("logs out a login whose account read fails, and stores nothing", async () => {
-    const keys = await generateKeyPair();
     get.mockImplementation(holding(keys));
     serving(await keyId(keys.publicKey), session, () => new Response("boom", { status: 500 }));
 
@@ -192,7 +196,6 @@ describe("logInWithPasskey", () => {
   });
 
   it("stores nothing when the API refuses the login", async () => {
-    const keys = await generateKeyPair();
     get.mockImplementation(holding(keys));
     serving(await keyId(keys.publicKey), () => new Response("unauthenticated", { status: 401 }));
 
@@ -207,7 +210,7 @@ describe("logInWithPasskey under the Signal API", () => {
     new Response(JSON.stringify({ error: "refused", code }), { status, headers: { "Content-Type": "application/json" } });
 
   const refusedAs = async (login: () => Response) => {
-    get.mockImplementation(holding(await generateKeyPair()));
+    get.mockImplementation(holding(keys));
     serving("any", login);
     return rejection();
   };
@@ -278,7 +281,7 @@ describe("logInWithPasskey under the Signal API", () => {
   });
 
   it("asks a device link's sign-in for the link's passkey alone, and on unknown_key sends no signal and says it joined no account", async () => {
-    get.mockImplementation(holding(await generateKeyPair()));
+    get.mockImplementation(holding(keys));
     serving("any", refusal(401, "unknown_key"));
 
     const error = await logInWithPasskey(challenge, { linking: rawId }).catch((e: unknown) => e);
@@ -297,8 +300,8 @@ describe("logInWithPasskey under the Signal API", () => {
   });
 
   it("sends no signal on a login by a key the account does not hold", async () => {
-    get.mockImplementation(holding(await generateKeyPair()));
-    serving(await keyId((await generateKeyPair()).publicKey));
+    get.mockImplementation(holding(keys));
+    serving(await keyId(other.publicKey));
 
     await expect(rejection()).resolves.toMatchObject({ reason: "notAccount" });
     expect(signal).not.toHaveBeenCalled();

@@ -1,6 +1,7 @@
 import { Field, ForestPlot, Label, Select } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
-import { useQueryState } from "@/lib/nuqs-compat";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { analysisSearch } from "../model/place";
 import { runEntities } from "@/features/extraction";
 import {
   effects,
@@ -50,11 +51,20 @@ const why = ({ reason, field }: LeftOut, entity: string) =>
   })[reason];
 
 export default function Effects({ run, papers, agreed }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
-  const [entity, setEntity] = useQueryState("entity");
-  const [estimate, setEstimate] = useQueryState("estimate");
-  const [lower, setLower] = useQueryState("lower");
-  const [upper, setUpper] = useQueryState("upper");
-  const [scale, setScale] = useQueryState("scale", { defaultValue: "log" });
+  const navigate = useNavigate();
+  const search = analysisSearch(useSearch({ strict: false }) as Record<string, unknown>);
+  const { entity = "", estimate = "", lower = "", upper = "", scale = "log" } = search;
+  // A key left empty, or the default scale, leaves the address.
+  const set = (key: "entity" | "estimate" | "lower" | "upper" | "scale", value: string) =>
+    void navigate({
+      to: ".",
+      replace: true,
+      resetScroll: false,
+      search: (prev: Record<string, unknown>) => {
+        const { [key]: _, ...rest } = prev;
+        return value === "" || (key === "scale" && value === "log") ? rest : { ...rest, [key]: value };
+      },
+    } as never);
   const entities = runEntities(run);
   const fieldsOf = numericFields(entities, entity);
   const held = (field: string) => (fieldsOf.includes(field) ? field : "");
@@ -74,13 +84,13 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
         Effects the extractors agree on
       </h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Picker label="Entity" value={fields.entity} options={entities.map((e) => e.name)} onChange={setEntity} />
-        <Picker label="Estimate" value={fields.estimate} options={fieldsOf} onChange={setEstimate} />
-        <Picker label="Lower bound" value={fields.lower} options={fieldsOf} onChange={setLower} />
-        <Picker label="Upper bound" value={fields.upper} options={fieldsOf} onChange={setUpper} />
+        <Picker label="Entity" value={fields.entity} options={entities.map((e) => e.name)} onChange={(value) => set("entity", value)} />
+        <Picker label="Estimate" value={fields.estimate} options={fieldsOf} onChange={(value) => set("estimate", value)} />
+        <Picker label="Lower bound" value={fields.lower} options={fieldsOf} onChange={(value) => set("lower", value)} />
+        <Picker label="Upper bound" value={fields.upper} options={fieldsOf} onChange={(value) => set("upper", value)} />
         <Field>
           <Label>Scale</Label>
-          <Select value={plotScale} onChange={(event) => setScale(event.target.value)}>
+          <Select value={plotScale} onChange={(event) => set("scale", event.target.value)}>
             {Object.entries(SCALES).map(([value, name]) => (
               <option key={value} value={value}>
                 {name}

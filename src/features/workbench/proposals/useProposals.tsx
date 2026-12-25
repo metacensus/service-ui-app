@@ -18,7 +18,7 @@ import { useTopicPapers } from "@/features/papers";
 import { useRunData } from "../your-data/useRunData";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
-export const FLASH_MS = 1000;
+const FLASH_MS = 1000;
 
 /** What an applied change to the model leaves the member to do. */
 export const CONFIRM_THEN_RUN = "The model changed, so this revision is not confirmed yet. Confirm the studies below, then run it.";

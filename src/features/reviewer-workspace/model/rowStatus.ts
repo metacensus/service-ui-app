@@ -53,7 +53,7 @@ export function cellReviewStates(
   };
 }
 
-export function commentsFor(
+function commentsFor(
   comments: ReviewComment[],
   paperId: string,
   rowIndex: number | null,

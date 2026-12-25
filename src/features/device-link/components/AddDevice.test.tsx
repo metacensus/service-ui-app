@@ -34,7 +34,10 @@ vi.mock("@/lib/passkeyLogin", () => ({
   fresh: (challenge: unknown) => challenge !== undefined,
   loginChallengeQuery: { queryKey: ["login-challenge"], queryFn: async () => ({ bytes: new Uint8Array(32), expires: Date.now() + 300_000 }) },
 }));
-vi.mock("@/lib/next-navigation-compat", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => vi.fn(),
+}));
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;

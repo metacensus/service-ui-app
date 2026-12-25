@@ -18,7 +18,7 @@ import { kindOf, sandboxInView } from "./sandbox";
 import type { SectionChat } from "./section";
 import SandboxChip from "./SandboxChip";
 
-export type WorkbenchProps = { topicId: string; analysisSpecId: string; sandbox?: Sandbox };
+type WorkbenchProps = { topicId: string; analysisSpecId: string; sandbox?: Sandbox };
 
 /** The Workbench: the chat with the agent on the left, open until the member
  *  folds it, and the member's canvas on the right. */

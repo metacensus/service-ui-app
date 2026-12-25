@@ -40,7 +40,7 @@ export function useReducedMotion(): boolean {
  * Observe an element entering the viewport. Fires once by default so
  * scroll-triggered animations don't replay.
  */
-export function useInView<T extends Element>(
+function useInView<T extends Element>(
   options: { threshold?: number; rootMargin?: string; once?: boolean } = {}
 ): [RefObject<T | null>, boolean] {
   const { threshold = 0.2, rootMargin = "0px 0px -10% 0px", once = true } =
@@ -182,7 +182,7 @@ type RevealProps = {
  * feature surfaces can restyle the transition through scoped CSS. Reduced
  * motion is handled in CSS, so content is always visible without JS.
  */
-export function Reveal({
+function Reveal({
   children,
   className,
   delay,
