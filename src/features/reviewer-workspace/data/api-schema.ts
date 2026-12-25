@@ -219,7 +219,7 @@ export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGrou
   return frame ? frameGroupsOf(frame, vocabularies) : [];
 }
 
-export function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup[] {
+function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup[] {
   const entities = frame.entities;
   const names = fieldNames(entities);
   const present = new Set(entities.map((entity) => entity.name));

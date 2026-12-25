@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/apiClient";
 import { isGone } from "../model/step";
 
 /** How often both devices read a link's state. */
-export const POLL_MS = 1000;
+const POLL_MS = 1000;
 
 /** The link, read again every `POLL_MS` until it is Approved or gone. A failed read is tried again: a 404 ends the polling, and the page decides what an absent link means. */
 export const deviceLinkQuery = (id: string) =>

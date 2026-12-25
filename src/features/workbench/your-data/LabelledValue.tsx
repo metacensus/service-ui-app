@@ -20,7 +20,7 @@ export type LabelledValueProps = {
   className?: string;
 };
 
-// stand-in: library-ui#610
+// stand-in: https://github.com/metacensus/library-ui/issues/610
 /** A name above its value, with a caret that opens a popover. */
 export const LabelledValue = ({ id, label, value, proposed, pending, applied, children, className = "w-72" }: LabelledValueProps) => (
   <div id={id} className="flex min-w-0 flex-col gap-1" data-proposed={proposed ? "" : undefined} data-applied={applied ? "" : undefined}>
