@@ -122,15 +122,15 @@ test.describe("the Review page", () => {
         await page.clock.install();
         await serveApprovedRun(page, { revision: 1 });
         await page.goto("/topics/t1/topic-review");
-        await expect(page.getByText("Showing 4 of 4")).toBeVisible();
+        await expect(page.getByTestId("review-progress")).toContainText("4 left · 0 of 4 decided");
         const s = await failing(page, READS[read], status);
         await poke(page);
         expect(s.failed).toBeGreaterThan(0);
-        await expect(page.getByText("Showing 4 of 4")).toBeVisible();
+        await expect(page.getByTestId("review-progress")).toContainText("4 left · 0 of 4 decided");
         await expect(page.locator("body")).not.toContainText(/could not be|No extraction|no extraction/i);
         s.on = false;
         await poke(page);
-        await expect(page.getByText("Showing 4 of 4")).toBeVisible();
+        await expect(page.getByTestId("review-progress")).toContainText("4 left · 0 of 4 decided");
       }),
     );
 });
