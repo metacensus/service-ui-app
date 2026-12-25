@@ -1,4 +1,4 @@
-import { AnalysisSandbox_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisSandbox_Kind, AnalysisSession_State, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { NOT_CONNECTED } from "../src/features/workbench/chat/seam";
 import { NO_SANDBOX, NOT_READ, NOT_SAVED, PENDING } from "../src/features/workbench/chat/thread";
@@ -13,14 +13,18 @@ const width = async (page: Page, name: string, role: "complementary" | "region")
   (await page.getByRole(role, { name }).boundingBox())!.width;
 
 /** Opens `path` over the fake, its agent answering the nth message with `replies[n]`, or its message routes answering `refused`. */
-async function open(page: Page, path: string, { replies, refused }: { replies?: AgentMessage[][]; refused?: number } = {}) {
+async function open(page: Page, path: string, { replies, refused, session, unserved }: { replies?: AgentMessage[][]; refused?: number; unserved?: boolean; session?: AnalysisSession_State.Idle | AnalysisSession_State.Failed } = {}) {
   // as2's result names its studies' papers.
   await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-  const fake = createFake({ replies });
+  const fake = createFake({ replies, session });
   await serveFake(page, fake);
   if (refused)
     await page.route(`**${api}/topic/t1/analysis-spec/as2/message**`, (route) =>
       route.fulfill({ status: refused, json: { error: "Refused.", code: "refused" } }),
+    );
+  if (unserved)
+    await page.route(`**${api}/topic/t1/analysis-spec/as2/session`, (route) =>
+      route.fulfill({ status: 501, json: { error: "Not served yet.", code: "unimplemented" } }),
     );
   await page.goto(path);
   return { fake, latest: (id: string) => fake.state().specs.filter((s) => s.id === id).at(-1)! };
@@ -137,5 +141,39 @@ test.describe("reopened with no run and no sandbox in the address", () => {
     await expect(page).toHaveURL(/\/topic-workbench\/as1\?sandbox=r$/);
     await expect(page.getByText("R · fixed")).toBeVisible();
     await expect.poll(() => latest("as1").sandbox).toBe(AnalysisSandbox_Kind.StatsR);
+  });
+});
+
+test.describe("the agent's dot", () => {
+  const dot = (page: Page) => page.getByRole("complementary", { name: "Stats agent" }).getByRole("img", { name: /^(Connected|Working|Not connected)/ });
+
+  test("reads Connected while the session is idle, naming it for assistive technology and in its tooltip", async ({ page }) => {
+    await open(page, "/topics/t1/topic-workbench/as2");
+    await expect(dot(page)).toHaveAttribute("aria-label", "Connected");
+    await dot(page).focus();
+    await expect(page.locator(".mc-tooltip")).toHaveText("Connected");
+  });
+
+  test("reads Working, since when, while a reply is due, and Connected once it posts", async ({ page }) => {
+    await open(page, "/topics/t1/topic-workbench/as2", { replies: [[{ text: "Here it is." }]] });
+    await page.getByRole("button", { name: "What does this data set hold?" }).click();
+    await expect(dot(page)).toHaveAttribute("aria-label", /^Working since /);
+    await expect(page.getByText("Here it is.")).toBeVisible();
+    await expect(dot(page)).toHaveAttribute("aria-label", /^Connected since /);
+  });
+
+  test("reads Not connected when the session failed", async ({ page }) => {
+    await open(page, "/topics/t1/topic-workbench/as2", { session: AnalysisSession_State.Failed });
+    await expect(dot(page)).toHaveAttribute("aria-label", "Not connected");
+  });
+
+  test.describe("an unserved session route", () => {
+    // The browser logs the refused read.
+    test.use({ tolerated: ["/session"] });
+
+    test("reads Not connected", async ({ page }) => {
+      await open(page, "/topics/t1/topic-workbench/as2", { unserved: true });
+      await expect(dot(page)).toHaveAttribute("aria-label", "Not connected");
+    });
   });
 });

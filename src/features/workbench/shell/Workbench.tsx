@@ -5,6 +5,7 @@ import { AnalysisSandbox_Kind, type AnalysisSpec } from "@metacensus/library-api
 import { apiClient } from "@/lib/apiClient";
 import { UnlessWithheld } from "@/features/analysis";
 import { Chat } from "../chat/Chat";
+import { SessionDot } from "../chat/SessionDot";
 import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
 import { startTarget, type Sandbox } from "../entry/model";
@@ -114,7 +115,12 @@ const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) 
     <div style={ROLES} className="flex h-[calc(100dvh-4rem)] min-h-[600px] border-y border-(--mc-hairline)">
       <Chat
         chat={chat}
-        header={<SandboxChip sandbox={sandbox} onChoose={choose} />}
+        header={
+          <>
+            {specId !== undefined && <SessionDot chat={chat} topicId={topicId} analysisSpecId={specId} />}
+            <SandboxChip sandbox={sandbox} onChoose={choose} />
+          </>
+        }
         folded={folded}
         onFoldedChange={setFolded}
         proposal={proposals.block}
