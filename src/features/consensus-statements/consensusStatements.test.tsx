@@ -2,13 +2,14 @@ import { Prop_Type, Vote_Position, type Vote, type VoteSigned } from "@metacensu
 import { QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canSignQuery } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
-import { POSITIONS, positionOf, statementsOf, votesOfProp } from "./positions";
+import { POSITIONS, type Position, positionOf, sectionsOf, statementsOf, votesOfProp } from "./positions";
+import { clearVoteDraft, keepVoteDraft, readVoteDraft } from "./voteDraft";
 import { StatementCardView } from "./StatementCard";
 import { StatementHeatmap } from "./StatementHeatmap";
 import { VoteList } from "./VotesDrawer";
@@ -35,6 +36,57 @@ describe("statements", () => {
       prop("s2", Prop_Type.Statement, "2026-01-02"),
     ];
     expect(statementsOf(rows).map((p) => p.id)).toEqual(["s3", "s2", "s1"]);
+  });
+});
+
+describe("sections", () => {
+  const rows = [
+    prop("s1", Prop_Type.Statement, "2026-01-01"),
+    prop("s2", Prop_Type.Statement, "2026-01-02"),
+    prop("s3", Prop_Type.Statement, "2026-01-03"),
+  ];
+  const mine = (propId: string) => vote("user:1", Vote_Position.For, { propId });
+
+  it("puts what waits on the reader first, and what they voted second, each newest first", () => {
+    const sorted = statementsOf(rows);
+    const { waiting, voted } = sectionsOf(sorted, [mine("s2"), vote("user:2", Vote_Position.For, { propId: "s3" })], "user:1")!;
+    expect(waiting.map((p) => p.id)).toEqual(["s3", "s1"]);
+    expect(voted.map((p) => p.id)).toEqual(["s2"]);
+  });
+
+  it("knows nothing waits or is voted until the votes are read", () => {
+    expect(sectionsOf(rows, undefined, "user:1")).toBeUndefined();
+  });
+});
+
+describe("a vote's kept draft", () => {
+  const memory = () => {
+    const held = new Map<string, string>();
+    return {
+      getItem: (key: string) => held.get(key) ?? null,
+      setItem: (key: string, value: string) => void held.set(key, value),
+      removeItem: (key: string) => void held.delete(key),
+    };
+  };
+  const opened = { position: null as Position | null, explanation: "", citation: undefined };
+  const typed = { position: Vote_Position.Against as Position, explanation: "Small trial.", citation: { start: 0, end: 4 } };
+
+  it("is kept per statement until it is cleared", () => {
+    vi.stubGlobal("window", { sessionStorage: memory() });
+    keepVoteDraft("s1", typed, opened);
+    expect(readVoteDraft("s1")).toEqual(typed);
+    expect(readVoteDraft("s2")).toBeUndefined();
+    clearVoteDraft("s1");
+    expect(readVoteDraft("s1")).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it("is dropped once it is what the form opened with", () => {
+    vi.stubGlobal("window", { sessionStorage: memory() });
+    keepVoteDraft("s1", typed, opened);
+    keepVoteDraft("s1", opened, opened);
+    expect(readVoteDraft("s1")).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -75,6 +127,25 @@ describe("statement card", () => {
     const other = vote("user:3", Vote_Position.For, { propId: "s2" });
     const removed: VoteSigned = { recorded: "2026-01-02T00:00:00.000Z", removal: { userId: "user:3", recorded: "2026-01-02T00:00:00.000Z" } };
     expect(votesOfProp([...votes, other, removed], "s1")).toEqual(votes);
+  });
+
+  it("styles Vote as the primary action and Change your vote as secondary", () => {
+    const render = (mine: VoteSigned | undefined) =>
+      renderToStaticMarkup(
+        <StatementCardView statement={statement} votes={votes} status="success" onRetry={noop} mine={mine} onVote={noop} onViewVotes={noop} />
+      );
+    expect(render(undefined)).toMatch(/mc-button-primary[^>]*>Vote</);
+    expect(render(votes[0])).toMatch(/mc-button-secondary[^>]*>Change your vote</);
+  });
+
+  it("offers a non-member no Vote, and a voted card is compact", () => {
+    const html = renderToStaticMarkup(
+      <StatementCardView statement={statement} author="Ada" votes={votes} status="success" onRetry={noop} mine={votes[0]} canVote={false} compact onVote={noop} onViewVotes={noop} />
+    );
+    expect(html).not.toContain(">Vote<");
+    expect(html).not.toContain("Change your vote");
+    expect(html).not.toContain("by Ada");
+    expect(html).toContain("1 of 2 votes");
   });
 
   it("offers a first vote, and no votes to view, before anyone votes", () => {

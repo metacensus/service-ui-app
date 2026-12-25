@@ -5,7 +5,7 @@ import {
   type VoteList,
 } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
-import { axe, expect, settled, test } from "./app";
+import { axe, expect, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: true });
 
@@ -261,22 +261,98 @@ for (const touch of [false, true]) {
 const propose = (page: Page) => page.getByRole("button", { name: "Propose a statement", exact: true });
 const vote = (page: Page) => page.getByRole("button", { name: "Vote", exact: true });
 
-test("a non-member cannot propose a statement, and can vote", async ({ page, baseURL }) => {
+test("a non-member is told how to join and is offered no Vote", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubStatements(page, origin);
   await stubMembers(page, origin, []);
   const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
   await page.goto("/topics/t1/topic-consensus-statements");
   await read;
-  await expect(vote(page)).toBeVisible();
+  await expect(page.getByText("Members vote on statements.")).toBeVisible();
+  await expect(vote(page)).toHaveCount(0);
   await expect(propose(page)).toHaveCount(0);
 });
 
-test("a member can propose a statement, and can vote", async ({ page, baseURL }) => {
+test("a member can propose a statement after the list, and can vote", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubStatements(page, origin);
   await stubMembers(page, origin, [{ id: "u1" }]);
   await page.goto("/topics/t1/topic-consensus-statements");
   await expect(propose(page)).toBeVisible();
   await expect(vote(page)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Waiting on your vote (1)" })).toBeVisible();
+  const [voteBox, proposeBox] = await Promise.all([vote(page).boundingBox(), propose(page).boundingBox()]);
+  expect(proposeBox!.y).toBeGreaterThan(voteBox!.y);
+});
+
+const two: PropList = {
+  items: [
+    ...props.items,
+    { id: "s2", recorded: "2026-01-02T00:00:00Z", authorId: "u1", content: { topicId: "t1", type: Prop_Type.Statement, description: "Creatine improves sprint time." } },
+  ],
+};
+
+test.describe("signed out until it signs up", () => {
+  test.use({ signedIn: false });
+
+  test("a vote moves focus to the next waiting statement, and the draft survives closing", async ({ browserName, context, page, baseURL }) => {
+    test.skip(browserName !== "chromium", "Signing needs Chromium's virtual authenticator.");
+    await registerPasskey(context, page);
+    const origin = new URL(baseURL!).origin;
+    const cast: VoteList = { items: [] };
+    await page.route(`${origin}${api}/topic/t1/prop`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(two) })
+    );
+    await page.route(`${origin}${api}/topic/t1/vote*`, (route) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(cast) })
+    );
+    // A cast vote is read back with the next read of the topic's votes.
+    await page.route(`${origin}${api}/topic/t1/prop/*/vote`, (route) => {
+      const body = route.request().postDataJSON();
+      cast.items.push({ recorded, content: body.content });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ recorded, content: body.content }) });
+    });
+    await stubMembers(page, origin, [{ id: "u1" }]);
+    await signUp(page);
+    await page.goto("/topics/t1/topic-consensus-statements#statement-s1");
+    await expect(page.getByRole("heading", { name: "Waiting on your vote (2)" })).toBeVisible();
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // Newest first: s2, then s1.
+    const waiting = page.getByRole("listitem").filter({ has: page.getByRole("button", { name: "Vote", exact: true }) });
+    await expect(waiting.first()).toContainText("sprint time");
+    // The #statement-s1 link lands on its card in the sorted list.
+    await expect(page.locator("#statement-s1")).toBeInViewport();
+
+    const dialog = page.getByRole("dialog");
+    await waiting.first().getByRole("button", { name: "Vote", exact: true }).click();
+    await dialog.getByRole("radio", { name: /^Against\b/ }).check();
+    await dialog.getByLabel("Explanation").fill("Small trial.");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    await waiting.first().getByRole("button", { name: "Vote", exact: true }).click();
+    await expect(dialog.getByLabel("Explanation")).toHaveValue("Small trial.");
+    await expect(dialog.getByRole("radio", { name: /^Against\b/ })).toBeChecked();
+    await expect(dialog.getByText("Draft kept.")).toBeVisible();
+
+    await dialog.getByRole("button", { name: "Cast vote" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Waiting on your vote (1)" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You voted (1)" })).toBeVisible();
+    await expect(page.getByText("1 statement left to vote on.")).toBeVisible();
+    await expect(page.locator("#statement-s1")).toBeFocused();
+
+    await page.locator("#statement-s1").getByRole("button", { name: "Vote", exact: true }).click();
+    await dialog.getByRole("radio", { name: /^For\b/ }).check();
+    await dialog.getByRole("button", { name: "Cast vote" }).click();
+    await expect(page.getByText("You have voted on every statement.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to the topic dashboard" })).toBeVisible();
+
+  });
 });
