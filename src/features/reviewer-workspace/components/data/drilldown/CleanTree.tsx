@@ -1,20 +1,19 @@
 // Findings of one paper as a library-ui Tree: a node per ancestor row of the run's schema, a line per finding.
 
 import { Fragment, type ReactNode } from "react";
-import { Chip, SearchInput, Tree, type TreeNodeState } from "@metacensus/library-ui";
-import type { PaperMeta, Row, RunLabels } from "@/features/reviewer-workspace/types";
+import { Chip, SearchInput, Tree, runEntityName, type RunTerms, type TreeNodeState } from "@metacensus/library-ui";
+import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import { selectionKey, type Selection } from "./selection";
 import {
   LINE_FIELDS,
   identityOf,
   leafLevel,
-  levelFieldLabel,
   levelOfNode,
   ownFieldsOf,
   scopeOf,
   type ShownField,
 } from "@/features/reviewer-workspace/model/drilldown/shape";
-import { humanizeDataWorkspaceField, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
+import type { TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { Highlight } from "./parts";
 
 /** A node of the Tree: a level of the run's schema, or one finding. */
@@ -26,12 +25,12 @@ const itemKey = (item: FindingsItem) => (item.kind === "group" ? item.node.key :
 
 
 /** A line's own fields as it shows them, each label before its value, so a treeitem's name holds its visible text. */
-const ownText = (labels: RunLabels, own: ShownField[]) => own.map((entry) => `${levelFieldLabel(labels, entry.field)} ${entry.text}`);
+const ownText = (own: ShownField[]) => own.map((entry) => `${entry.name} ${entry.text}`);
 
 /** The field a finding's evidence opens on: its identity, else its first own field. */
-function findingField(labels: RunLabels, row: Row) {
+function findingField(terms: RunTerms, row: Row) {
   const level = leafLevel(row);
-  return [...identityOf(labels, row, level), ...ownFieldsOf(labels, row, level)][0]?.field ?? level.fields[0] ?? "";
+  return [...identityOf(terms, row, level), ...ownFieldsOf(terms, row, level)][0]?.field ?? level.fields[0] ?? "";
 }
 
 /* ------------------------------------------------------------------ tree */
@@ -48,7 +47,7 @@ type CleanTreeProps = {
   selected: string | null;
   /** A populated level selects its value, shared by its findings; a finding selects its row. */
   onSelect: (selection: Selection, key: string) => void;
-  labels: RunLabels;
+  terms: RunTerms;
 };
 
 /** Hook-free, so a test can read the Tree it returns. */
@@ -63,7 +62,7 @@ export function CleanTree({
   query,
   selected,
   onSelect,
-  labels,
+  terms,
 }: CleanTreeProps) {
   const shownRows = (node: TreeNode) =>
     filtering ? node.rows.filter((row) => matched.has(row.row_index)) : node.rows;
@@ -88,15 +87,15 @@ export function CleanTree({
 
   const groupLabel = (node: TreeNode) => {
     const level = levelOfNode(node)!;
-    const own = ownFieldsOf(labels, node.rows[0]!, level).slice(0, LINE_FIELDS);
+    const own = ownFieldsOf(terms, node.rows[0]!, level).slice(0, LINE_FIELDS);
     const count = shownRows(node).length;
-    const shown = [humanizeDataWorkspaceField(level.entity), node.valueText, ...ownText(labels, own)].filter(Boolean);
+    const shown = [runEntityName(level.entity), node.valueText, ...ownText(own)].filter(Boolean);
     return `${[...shown, count].join(" ")} ${count === 1 ? "finding" : "findings"}`;
   };
   const findingLabel = (row: Row) => {
     const level = leafLevel(row);
-    const identity = identityOf(labels, row, level).map((entry) => entry.text);
-    return [...identity, ...ownText(labels, ownFieldsOf(labels, row, level).slice(0, LINE_FIELDS))].join(" ") || `Finding ${row.row_index + 1}`;
+    const identity = identityOf(terms, row, level).map((entry) => entry.text);
+    return [...identity, ...ownText(ownFieldsOf(terms, row, level).slice(0, LINE_FIELDS))].join(" ") || `Finding ${row.row_index + 1}`;
   };
 
   const select = (key: string) => {
@@ -104,7 +103,7 @@ export function CleanTree({
     if (!item) return;
     if (item.kind === "finding") {
       onSelect(
-        { kind: "row", paperId: paper.paper_id, rowIndex: item.row.row_index, field: findingField(labels, item.row) },
+        { kind: "row", paperId: paper.paper_id, rowIndex: item.row.row_index, field: findingField(terms, item.row) },
         key
       );
       return;
@@ -137,9 +136,9 @@ export function CleanTree({
       nodeChildren={(item) => (item.kind === "group" ? itemsUnder(item.node) : undefined)}
       renderNode={(item, state) =>
         item.kind === "group" ? (
-          <GroupLine node={item.node} state={state} count={shownRows(item.node).length} query={query} labels={labels} />
+          <GroupLine node={item.node} state={state} count={shownRows(item.node).length} query={query} terms={terms} />
         ) : (
-          <FindingLine row={item.row} query={query} labels={labels} />
+          <FindingLine row={item.row} query={query} terms={terms} />
         )
       }
       expanded={expanded}
@@ -155,10 +154,10 @@ export function CleanTree({
 
 // A line's parts are flex items, so the spaces between them draw nothing; they keep its text, which its treeitem's name holds, a word apart.
 
-function LabelledValue({ entry, query, labels, className = "" }: { entry: ShownField; query: string; labels: RunLabels; className?: string }) {
+function LabelledValue({ entry, query, terms, className = "" }: { entry: ShownField; query: string; terms: RunTerms; className?: string }) {
   return (
-    <span title={entry.field} className={`inline-flex min-w-0 items-baseline gap-1 ${className}`}>
-      <span className="text-xs font-medium text-muted-foreground">{levelFieldLabel(labels, entry.field)}</span>{" "}
+    <span className={`inline-flex min-w-0 items-baseline gap-1 ${className}`}>
+      <span className="text-xs font-medium text-muted-foreground">{entry.name}</span>{" "}
       <span className="min-w-0 break-words tabular-nums">
         <Highlight text={entry.text} query={query} />
       </span>
@@ -166,15 +165,15 @@ function LabelledValue({ entry, query, labels, className = "" }: { entry: ShownF
   );
 }
 
-function GroupLine({ node, state, count, query, labels }: { node: TreeNode; state: TreeNodeState; count: number; query: string; labels: RunLabels }) {
+function GroupLine({ node, state, count, query, terms }: { node: TreeNode; state: TreeNodeState; count: number; query: string; terms: RunTerms }) {
   const row = node.rows[0]!;
   const level = levelOfNode(node)!;
-  const own = ownFieldsOf(labels, row, level).slice(0, LINE_FIELDS);
+  const own = ownFieldsOf(terms, row, level).slice(0, LINE_FIELDS);
   return (
     <span className={`flex w-full items-baseline gap-2 ${state.level === 1 ? "py-1.5" : "py-0.5"}`}>
       <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
         <Chip className="inline-flex shrink-0 items-center self-center text-xs font-bold">
-          {humanizeDataWorkspaceField(level.entity)}
+          {runEntityName(level.entity)}
         </Chip>{" "}
         <span className={`min-w-0 break-words ${state.level === 1 ? "text-[15px] font-semibold" : "font-medium"}`}>
           <Highlight text={node.valueText} query={query} />
@@ -182,7 +181,7 @@ function GroupLine({ node, state, count, query, labels }: { node: TreeNode; stat
         {own.map((entry) => (
           <Fragment key={entry.field}>
             {" "}
-            <LabelledValue entry={entry} query={query} labels={labels} className="text-sm text-muted-foreground" />
+            <LabelledValue entry={entry} query={query} terms={terms} className="text-sm text-muted-foreground" />
           </Fragment>
         ))}
       </span>{" "}
@@ -193,16 +192,16 @@ function GroupLine({ node, state, count, query, labels }: { node: TreeNode; stat
   );
 }
 
-function FindingLine({ row, query, labels }: { row: Row; query: string; labels: RunLabels }) {
+function FindingLine({ row, query, terms }: { row: Row; query: string; terms: RunTerms }) {
   const level = leafLevel(row);
-  const identity = identityOf(labels, row, level);
-  const own = ownFieldsOf(labels, row, level).slice(0, LINE_FIELDS);
+  const identity = identityOf(terms, row, level);
+  const own = ownFieldsOf(terms, row, level).slice(0, LINE_FIELDS);
   return (
     <span className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-0.5 py-0.5 text-sm">
       {identity.map((entry) => (
         <Fragment key={entry.field}>
           {" "}
-          <span title={entry.field} className="min-w-0 break-words font-medium text-foreground">
+          <span className="min-w-0 break-words font-medium text-foreground">
             <Highlight text={entry.text} query={query} />
           </span>
         </Fragment>
@@ -210,7 +209,7 @@ function FindingLine({ row, query, labels }: { row: Row; query: string; labels: 
       {own.map((entry) => (
         <Fragment key={entry.field}>
           {" "}
-          <LabelledValue entry={entry} query={query} labels={labels} />
+          <LabelledValue entry={entry} query={query} terms={terms} />
         </Fragment>
       ))}
       {identity.length + own.length === 0 && <span className="text-muted-foreground">Finding {row.row_index + 1}</span>}

@@ -73,7 +73,7 @@ const Canvas = ({
       aria-label="Canvas"
       data-wb-canvas=""
       data-previewing={proposed ? "" : undefined}
-      className="flex min-w-0 flex-1 flex-col gap-8 overflow-y-auto px-8 py-6"
+      className="flex min-w-0 flex-1 flex-col gap-8 px-4 py-6 md:overflow-y-auto md:px-8"
     >
       <h1 className="text-2xl font-semibold">{view?.content.question || "New exploration"}</h1>
       {spec.notice && <Notice tone="info">{spec.notice}</Notice>}

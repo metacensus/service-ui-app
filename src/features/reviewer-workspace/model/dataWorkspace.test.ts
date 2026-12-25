@@ -18,6 +18,7 @@ const row: Row = {
     empty_context: null,
     note: "reported subgroup",
   },
+  values: {},
   provenance: {},
 };
 
@@ -45,6 +46,7 @@ describe("data workspace", () => {
       row_index: 0,
       identity: {},
       fields: { hwe_p_value: null, effect_size: null, n_events: 0 },
+      values: {},
       provenance: {
         hwe_p_value: {
           type: "paper",

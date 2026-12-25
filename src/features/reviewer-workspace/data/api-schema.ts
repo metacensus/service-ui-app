@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import {
-  queryOptions,
   useQueries,
   useQuery,
   useQueryClient,
@@ -17,7 +16,7 @@ import {
 } from "@metacensus/library-api";
 
 import { apiClient } from "@/lib/apiClient";
-import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery } from "@/features/extraction";
+import { resultQuery, resultsQuery, runsQuery, vocabulariesQuery } from "@/features/extraction";
 import { humanizeSchemaFieldName } from "@/features/reviewer-workspace/model/schemaView";
 import type {
   NumericStats,
@@ -33,16 +32,6 @@ export const TOP_N = 10;
 
 /** How many results are read at once: each is large and slow to serve. */
 export const RESULT_READS = 6;
-
-/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
-export const vocabulariesQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-vocabularies", topicId, runId],
-    queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
-    retry: retryUnlessRefused,
-    staleTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
-  });
 
 /** A label's key, and the key its reported forms are held under. */
 const labelKey = (vocabulary: string, id: string) => `${vocabulary}:${id}`;
