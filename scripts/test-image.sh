@@ -8,7 +8,7 @@ base="http://127.0.0.1:$port"
 
 user=$(docker image inspect --format '{{.Config.User}}' "$image")
 case "$user" in
-'' | root | 0 | 0:*) echo "FAIL: the image runs as '$user', not an unprivileged user"; exit 1 ;;
+'' | root | root:* | 0*) echo "FAIL: the image runs as '$user', not an unprivileged user"; exit 1 ;;
 esac
 echo "ok   the image runs as $user"
 
