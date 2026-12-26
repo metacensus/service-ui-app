@@ -1,13 +1,13 @@
-import type { ProtocolRegistrationRecord } from "@metacensus/library-api";
+import type { ProtocolRegistrationSigned } from "@metacensus/library-api";
 
 import type { Protocol } from "./protocol";
 
 /** The registrations, newest first, the list itself untouched. */
-export const newestFirst = (list: readonly ProtocolRegistrationRecord[]): ProtocolRegistrationRecord[] =>
+export const newestFirst = (list: readonly ProtocolRegistrationSigned[]): ProtocolRegistrationSigned[] =>
   [...list].reverse();
 
 /** The registration that stands: the last one still holding its content, as the list runs oldest first. */
-export function standing(list: readonly ProtocolRegistrationRecord[]): ProtocolRegistrationRecord | undefined {
+export function standing(list: readonly ProtocolRegistrationSigned[]): ProtocolRegistrationSigned | undefined {
   return newestFirst(list).find((registration) => !registration.removal);
 }
 
@@ -24,9 +24,9 @@ export type RegistrationStatus =
   | { kind: "matches"; at?: string }
   | { kind: "edited"; at?: string };
 
-export function statusOf(shown: string, current: ProtocolRegistrationRecord | undefined): RegistrationStatus {
+export function statusOf(shown: string, current: ProtocolRegistrationSigned | undefined): RegistrationStatus {
   if (!current) return { kind: "unregistered" };
-  return { kind: current.protocolSha256 === shown ? "matches" : "edited", at: current.recorded };
+  return { kind: current.content?.protocolSha256 === shown ? "matches" : "edited", at: current.recorded };
 }
 
 /** What the registrations read is doing: loading, not served, failed, or read. */
