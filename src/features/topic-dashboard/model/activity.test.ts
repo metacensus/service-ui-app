@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PaperRow } from "@/features/papers";
 import { activityEvents, ago, KINDS, segments, weekStart, weeklyBins, type Kind } from "./activity";
 import type { TopicRecords } from "./counts";
+import { pagesOf } from "./pages";
 
 const now = new Date("2026-12-21T10:00:00Z");
 const at = (iso: string) => `${iso}T12:00:00Z`;
@@ -42,7 +43,6 @@ const fields: Record<string, Field> = {
       ],
       runs: [{ id: "r1", recorded: at("2026-12-19"), userId: "ben" } as Run],
       members: [{ id: "ana", joined: at("2026-09-01") }, { id: "ben", joined: at("2026-12-10") }, { id: "dated-never" }],
-      questions: [],
     },
     totals: { paper: 3, proposition: 3, vote: 4 - 1, run: 1, member: 2 },
     windowed: { paper: 2, proposition: 3, vote: 3, run: 1, member: 1 },
@@ -62,7 +62,6 @@ const fields: Record<string, Field> = {
       ],
       runs: [{ id: "r1", recorded: at("2026-12-14"), userId: "cy" } as Run, { id: "r2", recorded: at("2026-12-15"), userId: "di" } as Run],
       members: [{ id: "cy", joined: at("2026-11-01") }, { id: "di", joined: at("2026-11-20") }, { id: "ed", joined: at("2026-12-17") }],
-      questions: [],
     },
     // Ed's two votes on one prop are one standing vote.
     totals: { paper: 4, proposition: 2, vote: 4, run: 2, member: 3 },
@@ -95,6 +94,16 @@ describe.each(Object.entries(fields))("the activity of the %s topic", (_name, fi
     expect(events.length - linked.length).toBe(field.unlinked);
     for (const event of linked) expect(event.to).toMatch(/^\/topics\/t1\/topic-[a-z-]+(\/[a-z-]+)?$/);
     expect(events.every((event) => event.to !== "/topics/t1/topic-dashboard")).toBe(true);
+  });
+
+  it("links a member event to Members and a run event to the Extraction tab given", () => {
+    const tabbed = activityEvents("t1", field.records, "data");
+    const members = tabbed.filter((event) => event.kind === "member");
+    const runs = tabbed.filter((event) => event.kind === "run");
+    expect(members.length).toBeGreaterThan(0);
+    expect(runs.length).toBeGreaterThan(0);
+    for (const event of members) expect(event.to).toBe("/topics/t1/topic-members");
+    for (const event of runs) expect(event.to).toBe(pagesOf("t1", "data").extraction);
   });
 
   it("bins the last 16 weeks by kind, each week starting on a Monday", () => {
@@ -132,7 +141,7 @@ describe("the activity of the soil topic in particular", () => {
 
 describe("activity with nothing to show", () => {
   it("is empty for a new topic, and bins to zero for a topic whose events are all older than 16 weeks", () => {
-    const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], questions: [], members: [] };
+    const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], members: [] };
     expect(activityEvents("t", empty)).toEqual([]);
     const old = activityEvents("t", { ...empty, papers: [paper("p", "2025-01-05")] });
     expect(old).toHaveLength(1);
@@ -140,7 +149,7 @@ describe("activity with nothing to show", () => {
   });
 
   it("leaves a record with no timestamp out", () => {
-    const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], questions: [], members: [] };
+    const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], members: [] };
     expect(activityEvents("t", { ...empty, papers: [{ id: "p", authorId: "a" } as PaperRow], runs: [{ id: "r", recorded: "" } as Run] })).toEqual([]);
   });
 });

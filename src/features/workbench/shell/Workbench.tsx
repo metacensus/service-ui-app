@@ -1,35 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AnalysisSandbox_Kind, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisSandbox_Kind } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { UnlessWithheld } from "@/features/analysis";
 import { Chat } from "../chat/Chat";
 import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
-import { startTarget, type Sandbox } from "../entry/model";
+import { specTarget, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/useExplorations";
 import { useProposals } from "../proposals/useProposals";
 import { useShelf } from "../shelf/useShelf";
-import { useSpec, type SpecSource } from "../spec/useSpec";
+import { useSpec } from "../spec/useSpec";
 import Canvas from "./Canvas";
 import { ROLES } from "./roles";
 import { kindOf, sandboxInView } from "./sandbox";
 import type { SectionChat } from "./section";
 import SandboxChip from "./SandboxChip";
 
-/** An exploration's address: its spec's id once created, its sandbox until its first run. */
-export const specTarget = (topicId: string, analysisSpecId: string, sandbox: Sandbox | undefined) =>
-  ({
-    to: "/topics/$topicId/topic-workbench/$analysisSpecId",
-    params: { topicId, analysisSpecId },
-    search: { sandbox },
-  }) as const;
-
-type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
-  | { analysisSpecId: string }
-  | { runId: string }
-);
+type WorkbenchProps = { topicId: string; analysisSpecId: string; sandbox?: Sandbox };
 
 /** The Workbench: the chat with the agent on the left, open until the member
  *  folds it, and the member's canvas on the right. */
@@ -39,13 +28,11 @@ const Workbench = (props: WorkbenchProps) => (
   </UnlessWithheld>
 );
 
-const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) => {
+const WorkbenchSurface = ({ topicId, analysisSpecId: specId, sandbox: address }: WorkbenchProps) => {
   const navigate = useNavigate();
-  const specId = "analysisSpecId" in at ? at.analysisSpecId : undefined;
   // The agent's session opens in the spec's sandbox, so a spec naming none takes the one in view before each send.
   const beforeSend = useRef<() => Promise<unknown>>(async () => {});
   const [chat] = useState(() => {
-    if (specId === undefined) return new ChatThread(undefined);
     const messages = specMessages(apiClient.unsigned, topicId, specId);
     return new ChatThread({
       ...messages,
@@ -60,16 +47,7 @@ const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) 
     return chat.close;
   }, [chat]);
   const [folded, setFolded] = useState(false);
-  const source: SpecSource =
-    "analysisSpecId" in at
-      ? { topicId, analysisSpecId: at.analysisSpecId }
-      : {
-          topicId,
-          runId: at.runId,
-          sandbox: kindOf(address),
-          onCreated: (spec: AnalysisSpec) => void navigate({ ...specTarget(topicId, spec.id, address), replace: true }),
-        };
-  const spec = useSpec(source);
+  const spec = useSpec({ topicId, analysisSpecId: specId });
   const analyses = useQuery(analysesQuery(topicId));
   const sandbox = sandboxInView(spec.latest?.sandbox, analyses.data ?? [], specId, address);
   // Two results are compared at once, or three while the chat is folded.
@@ -105,7 +83,7 @@ const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) 
     // A write that fails here is made again before the first send.
     writeSandboxIfUnnamed(chosen).catch(() => undefined);
     void navigate({
-      ...("analysisSpecId" in at ? specTarget(topicId, at.analysisSpecId, chosen) : startTarget(topicId, at.runId, chosen)),
+      ...specTarget(topicId, specId, chosen),
       replace: true,
     });
   };

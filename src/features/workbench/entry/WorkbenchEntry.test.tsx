@@ -4,13 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { latestSpecs, sampleFixture } from "../fake/fixtures";
 import { explorations } from "./model";
 
-const { useDataSets, useExplorations, navigate } = vi.hoisted(() => ({
+const { useDataSets, useExplorations, useCreateSpec, navigate } = vi.hoisted(() => ({
   useDataSets: vi.fn(),
+  useCreateSpec: vi.fn(),
   useExplorations: vi.fn(),
   navigate: vi.fn(),
 }));
 vi.mock("./useDataSets", () => ({ useDataSets }));
 vi.mock("./useExplorations", () => ({ useExplorations }));
+vi.mock("../spec/useSpec", () => ({ useCreateSpec }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" }, isPending: false }) }));
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
@@ -33,6 +35,7 @@ describe("the Workbench entry", () => {
     vi.clearAllMocks();
     useDataSets.mockReturnValue(oneRun);
     useExplorations.mockReturnValue(loaded);
+    useCreateSpec.mockReturnValue({ isPending: false, error: null, mutate: vi.fn() });
   });
 
   it("titles the page, lists each data set with its counts, and fixes the sandbox's caption", () => {
@@ -56,6 +59,23 @@ describe("the Workbench entry", () => {
     const markup = renderToStaticMarkup(<WorkbenchEntry topicId="t1" />);
     expect(markup).toMatch(/<button[^>]*disabled[^>]*>Start<\/button>/);
     expect(markup).not.toMatch(/name="data-set"[^>]*checked/);
+  });
+
+  it("says why a refused create did not start the exploration, and stays on the page", () => {
+    useCreateSpec.mockReturnValue({
+      isPending: false,
+      error: new ApiError("POST", "/topic/t1/analysis-spec", 422, JSON.stringify({ error: "The run has no schema.", code: "invalid_content" })),
+      mutate: vi.fn(),
+    });
+    const markup = renderToStaticMarkup(<WorkbenchEntry topicId="t1" />);
+    expect(markup).toContain("The exploration was not created: The run has no schema.");
+    expect(markup).toContain("PLUGS2 run 1");
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("lists a past exploration with no question yet as New exploration", () => {
+    useExplorations.mockReturnValue({ ...loaded, rows: [{ ...rows[0]!, name: "New exploration" }] });
+    expect(renderToStaticMarkup(<WorkbenchEntry topicId="t1" />)).toContain("New exploration");
   });
 
   it("says data sets are not available yet when the run routes answer 501", () => {
