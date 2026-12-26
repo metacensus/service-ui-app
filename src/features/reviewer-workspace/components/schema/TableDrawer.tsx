@@ -91,7 +91,8 @@ export function TableDrawer({
       data-testid="table-drawer"
       style={expanded ? { top } : undefined}
     >
-      {/* The bar takes its own height and the chosen panel the rest, at the drawer's width, its content scrolling inside it. Three things here
+      {/* The bar takes its own height and the chosen panel the rest, its content scrolling inside it, in one column no
+          wider than the drawer, so a wide panel scrolls sideways within it. Three things here
           assume Tabs' layout: the grid's rows its root's children, the bar then the panels; the chrome's `h-11` the bar's
           height; and its `max-w-[calc(100%-14rem)]` the tabs' width. library-ui#912's `start`, `end` and `fill` replace
           them in the bump that takes it. */}
