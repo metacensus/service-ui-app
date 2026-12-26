@@ -1,5 +1,5 @@
-import { useId, useMemo, useState, type KeyboardEvent } from "react";
-import { Menu, Preview, SearchInput, Tooltip } from "@metacensus/library-ui";
+import { useMemo, useState, type KeyboardEvent } from "react";
+import { counted, Menu, Preview, SearchInput, Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import {
@@ -20,7 +20,7 @@ import {
   type Slot,
   type Trace,
 } from "../../model/schemaMapping";
-import { KINDS, KindTip } from "./kinds";
+import { Details, KINDS } from "./kinds";
 
 /** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
@@ -61,18 +61,26 @@ type NodeProps = {
   onPoint: (on: boolean) => void;
 };
 
+/** A box's words: a wording quoted, as printed; a field or a value plain. */
+const shownName = (node: GraphNode) => (node.kind === "wording" ? `“${node.name}”` : node.name);
+/** A box's rows, and how many fields read it at once where that is more than one. */
+const noteOf = (node: GraphNode) => (node.shared > 1 ? `${counted(node.rows, "row")} · ${counted(node.shared, "field")} at once` : counted(node.rows, "row"));
 /** The hourglass's words, so the mark and the preview say the same. */
 const WAITING = KINDS.waiting.label.charAt(0).toUpperCase() + KINDS.waiting.label.slice(1);
 
-/** What a value's preview shows: its name, then its entry's scope and excludes, or that it waits. */
-function ValueDetails({ node }: { node: GraphNode }) {
+/** What a box's preview shows, as `Details`: its rows and how many fields read it at once, then whether it waits, or its entry's scope and excludes. */
+function BoxDetails({ node }: { node: GraphNode }) {
   return (
-    <>
-      <p className="m-0 font-medium">{node.name}</p>
-      {node.waiting ? (
-        <p className="m-0">{WAITING}: no entry of its list holds it yet.</p>
-      ) : (
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+    <Details name={shownName(node)} of={node.kind}>
+      <span className="text-xs">{noteOf(node)}</span>
+      {node.waiting && (
+        <span className="flex items-center gap-1.5 text-xs [--mc-icon-size:14px]">
+          <KINDS.waiting.Icon className={KINDS.waiting.className} />
+          {WAITING}: no entry of its list holds it yet.
+        </span>
+      )}
+      {(node.scope || node.excludes) && (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
           {node.scope && (
             <>
               <dt className="text-muted-foreground">Covers</dt>
@@ -87,43 +95,20 @@ function ValueDetails({ node }: { node: GraphNode }) {
           )}
         </dl>
       )}
-    </>
+    </Details>
   );
 }
 
 /**
- * A box fills its slot; the icon, where it has one, sits beside the button,
- * which names it by `aria-describedby`. A value that waits, or whose entry has
- * a scope or excludes, previews them on hover or focus; any other box names
- * itself by its title.
+ * A box fills its slot with one button, which previews `BoxDetails` on hover
+ * or focus; a value that waits draws the hourglass inside it, which the
+ * preview names.
  */
 function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
-  const tip = useId();
-  const rows = `${node.rows} ${node.rows === 1 ? "row" : "rows"}`;
-  const note = node.shared > 1 ? `${rows} · ${node.shared} fields at once` : rows;
-  const previewed = node.waiting || node.scope !== "" || node.excludes !== "";
-  const button = (
-    <button
-      aria-describedby={node.waiting ? tip : undefined}
-      aria-pressed={state === "selected"}
-      className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
-      data-node={node.key}
-      data-pointed={pointed}
-      data-state={state}
-      title={previewed ? undefined : node.name}
-      type="button"
-      onBlur={() => onPoint(false)}
-      onClick={onSelect}
-      onFocus={() => onPoint(true)}
-    >
-      <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
-      <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
-    </button>
-  );
   return (
     <div
       className={cn(
-        "flex h-full items-center gap-1.5 rounded-md px-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
+        "flex h-full items-center rounded-md px-2 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
         KINDS[node.kind].box,
         node.kind === "field" && "font-medium",
         state === "selected" && "ring-2 ring-inset ring-mc-ink-accent",
@@ -134,14 +119,23 @@ function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
       onPointerEnter={() => onPoint(true)}
       onPointerLeave={() => onPoint(false)}
     >
-      {node.waiting && <KindTip id={tip} of="waiting" />}
-      {previewed ? (
-        <Preview className="grid max-w-sm gap-1 text-sm" details={<ValueDetails node={node} />}>
-          {button}
-        </Preview>
-      ) : (
-        button
-      )}
+      <Preview details={<BoxDetails node={node} />}>
+        <button
+          aria-pressed={state === "selected"}
+          className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
+          data-node={node.key}
+          data-pointed={pointed}
+          data-state={state}
+          type="button"
+          onBlur={() => onPoint(false)}
+          onClick={onSelect}
+          onFocus={() => onPoint(true)}
+        >
+          {node.waiting && <KINDS.waiting.Icon className={`shrink-0 ${KINDS.waiting.className}`} data-waiting="" />}
+          <span className="truncate">{shownName(node)}</span>
+          <span className="ml-auto shrink-0 text-xs tabular-nums">{noteOf(node)}</span>
+        </button>
+      </Preview>
     </div>
   );
 }
@@ -290,7 +284,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
   // A wording reads as printed, in quotes.
   const nameOf = (key: string) => {
     const node = nodes.get(key);
-    return !node ? key : node.kind === "wording" ? `“${node.name}”` : node.name;
+    return node ? shownName(node) : key;
   };
   const wordsOf = (line: PlacedLine) => {
     const [from, to] = line.ends;

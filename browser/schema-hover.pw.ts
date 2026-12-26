@@ -1,0 +1,360 @@
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./app";
+
+test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
+
+// Every control and mark on the Schema page explains itself on hover and on keyboard focus: the walk below brings each
+// surface into view, and `audit` fails on anything that does not.
+
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const field = (name: string, rest: Record<string, unknown> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...rest });
+
+// Three levels, study → arm → dose. Arm reads a printed field into a vocabulary field, holds gaps with and without a
+// reason, a value still waiting for its entry, a number, and a column whose name runs past what a head shows whole.
+const study = { name: "study", parent: "", key: ["study_id"], fields: [field("study_id"), field("place")] };
+const arm = {
+  name: "arm",
+  parent: "study",
+  key: ["arm_id"],
+  fields: [
+    field("arm_id"),
+    field("shade_printed"),
+    field("shade", { mode: "read", printedField: "shade_printed", vocabulary: "shades" }),
+    field("note"),
+    field("amount", { type: "number" }),
+    field("measured_concentration_at_baseline"),
+  ],
+};
+const dose = { name: "dose", parent: "arm", key: ["dose_id"], fields: [field("dose_id"), field("size")] };
+const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [study, arm, dose] };
+const run = {
+  id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
+  papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
+  frames: [frame],
+};
+const authors = { p1: ["Okafor", "2021"], p2: ["Lindqvist", "2019"] };
+
+const value = (kind: string, rest: Record<string, unknown> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest });
+const text = (t: string) => value("Text", { text: t });
+const term = (id: string, printed: string) => value("Term", { term: { vocabulary: "shades", id, printed } });
+const missing = (reason: string) => value("Missing", { missing: reason });
+const cell = (name: string, ...values: unknown[]) => ({ field: name, values, evidenceKeys: [], derivations: [] });
+const row = (entity: string, key: string, cells: unknown[], parentKey = "") => ({ entity, key, parentKey, cells });
+
+const results = [
+  {
+    id: "res1",
+    paperId: "p1",
+    rows: [
+      row("study", "s1", [cell("study_id", text("S1")), cell("place", text("north"))]),
+      row("arm", "a1", [cell("arm_id", text("A1")), cell("shade_printed", text("pale one")), cell("shade", term("a", "pale one")), cell("note", missing("not_reported")), cell("amount", value("Number", { number: "12" }))], "s1"),
+      row("arm", "a2", [cell("arm_id", text("A2")), cell("shade_printed", text("an unlisted shade")), cell("shade", term("", "an unlisted shade")), cell("note", missing("")), cell("measured_concentration_at_baseline", text("4.2 mg/L"))], "s1"),
+      row("dose", "d1", [cell("dose_id", text("D1")), cell("size", text("small"))], "a1"),
+    ],
+  },
+  {
+    id: "res2",
+    paperId: "p2",
+    rows: [
+      row("study", "s2", [cell("study_id", text("S2")), cell("place", text("south"))]),
+      row("arm", "a3", [cell("arm_id", text("A3")), cell("shade", term("b", "deep one")), cell("note", text("free words that run on well past the width of any column the grid draws"))], "s2"),
+    ],
+  },
+].map((result) => ({ ...result, topicId: "t1", runId: "r1", schemaVersion: "s001", evidence: [] }));
+const entry = (id: string, label: string, scope = "") => ({ id, label, status: "Active", scope, excludes: "", aliases: [], broader: "", components: [], attributes: [] });
+const vocabularies = [{ id: "shades", topicId: "t1", runId: "r1", name: "shades", version: "v001", sha256: "", closed: true, authority: "", entries: [entry("a", "Pale shade", "Every pale tone."), entry("b", "Deep shade")], retired: [] }];
+
+const serve = async (page: Page) => {
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
+  await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: vocabularies })));
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: results.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: r.schemaVersion, rows: r.rows.length })) })),
+  );
+  for (const result of results) await page.route(`**${api}/topic/t1/run/r1/result/${result.id}`, (route) => route.fulfill(json(result)));
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill(
+      json({
+        items: (["p1", "p2"] as const).map((id) => ({
+          id,
+          topicId: "t1",
+          publicationId: `pub-${id}`,
+          authorId: "u1",
+          publication: { id: `pub-${id}`, title: `Paper ${id}`, published: { year: authors[id][1], month: "", day: "" }, authors: [{ family: authors[id][0], given: "A", literal: "", orcid: "" }] },
+        })),
+      }),
+    ),
+  );
+};
+
+const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', '[data-testid="table-drawer"]'];
+const OVERLAY = ".mc-tooltip, .mc-preview";
+/** What library-ui 0.49.0 does not yet name on hover, until the release after library-ui#921: a filter chip's remove control, and a head's sort-and-filter opener. */
+const AWAITING = [".mc-chip-remove", "[data-slot]"];
+
+/** One element the audit hovers and focuses, by the marker `collect` gives it. */
+type Found = { at: string; selector: string; name: string; why: string; focusable: boolean; clipped: string[] };
+
+/**
+ * Marks each element in the scopes that must show an overlay, and returns them with the faults no hover is needed to
+ * find: a `title`, an SVG `<title>`, and an icon-only control or a mark with no accessible name.
+ */
+const collect = (page: Page, skip: string[]) =>
+  page.evaluate(
+    ({ scopes, skip }) => {
+      const roots = scopes.flatMap((scope) => [...document.querySelectorAll<HTMLElement>(scope)]);
+      const within = (selector: string) => [...new Set(roots.flatMap((root) => [root, ...root.querySelectorAll<Element>(selector)].filter((el) => el.matches(selector))))];
+      const hidden = (el: Element) => el.closest("[aria-hidden=true]") !== null;
+      const shown = (el: Element) => el.checkVisibility({ visibilityProperty: true } as CheckVisibilityOptions) && el.getBoundingClientRect().width > 0;
+      const sr = (el: Element) => el.closest(".sr-only") !== null;
+      /** The words a sighted reader sees in it, outside `aria-hidden` and screen-reader-only text. */
+      const visible = (el: Element) => {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const words: string[] = [];
+        for (let node = walk.nextNode(); node; node = walk.nextNode()) {
+          const parent = node.parentElement!;
+          if (!hidden(parent) && !sr(parent) && node.textContent!.trim()) words.push(node.textContent!.trim());
+        }
+        return words;
+      };
+      const nameOf = (el: Element): string => {
+        const label = el.getAttribute("aria-label");
+        if (label) return label;
+        const by = el.getAttribute("aria-labelledby");
+        if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
+        const marks = [...el.querySelectorAll("[role=img][aria-label], svg[aria-label]")].filter((mark) => !hidden(mark)).map((mark) => mark.getAttribute("aria-label"));
+        return [...marks, (el.textContent ?? "").trim()].filter(Boolean).join(" ");
+      };
+      const selectorOf = (el: Element) => {
+        const role = el.getAttribute("role");
+        const data = [...el.attributes].map((a) => a.name).filter((a) => a.startsWith("data-") && a !== "data-audit" && !a.startsWith("data-react") && a !== "data-rac").sort();
+        return `${el.tagName.toLowerCase()}${role ? `[role=${role}]` : ""}${data.map((a) => `[${a}]`).join("")}${el.classList.contains("mc-icon-button") ? ".mc-icon-button" : ""}`;
+      };
+      const faults: string[] = [];
+      for (const el of within("[title]")) faults.push(`${selectorOf(el)} "${nameOf(el)}" has a title attribute`);
+      for (const el of within("svg title")) faults.push(`${selectorOf(el.closest("svg")!)} holds an SVG <title>`);
+
+      const found = new Map<Element, Found>();
+      const add = (el: Element, why: string) => {
+        if (found.has(el) || !shown(el) || hidden(el) || skip.some((s) => el.matches(s))) return;
+        const name = nameOf(el);
+        if (!name) return void faults.push(`${selectorOf(el)} (${why}) has no accessible name`);
+        const focusable = el.matches("button:not([disabled]), [tabindex]");
+        const clippedEl = el as HTMLElement;
+        const clipped = why === "clipped" ? visible(clippedEl) : [];
+        found.set(el, { at: "", selector: selectorOf(el), name, why, focusable, clipped });
+      };
+      for (const el of within("button, [role=button], [role=tab], [tabindex]")) {
+        // An empty grid cell holds nothing to name: it is a stop of the grid's roving focus.
+        if (el.matches("[role=gridcell]") && !el.textContent!.trim() && el.children.length === 0) continue;
+        if (visible(el).length === 0) add(el, "icon-only");
+        else if (el.matches("button") && (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1) add(el, "clipped");
+      }
+      for (const el of within("svg.mc-icon, [role=img]")) {
+        if (hidden(el)) continue;
+        // A mark inside a control is named by the control's own overlay.
+        const control = el.parentElement?.closest("button, [role=button], [role=tab]");
+        add(control && !hidden(control) && !skip.some((s) => control.matches(s)) ? control : el, "mark");
+      }
+      let n = 0;
+      for (const [el, item] of found) {
+        item.at = `${n++}`;
+        el.setAttribute("data-audit", item.at);
+      }
+      return { faults, found: [...found.values()] };
+    },
+    { scopes: SCOPES, skip },
+  );
+
+/**
+ * Hides every overlay: focus leaves, and the pointer moves onto the page's heading. React Aria opens a hover's overlay
+ * only in pointer modality, which a pointer's move sets and a key press clears, so the pointer moves there in steps,
+ * as a hand does, and a hover after a keyboard focus is a pointer's hover again.
+ */
+const quiet = async (page: Page) => {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const box = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  await page.mouse.move(box.x + 2, box.y + 2);
+  await page.mouse.move(box.x + 8, box.y + box.height / 2, { steps: 3 });
+  await expect(page.locator(OVERLAY)).toHaveCount(0);
+};
+
+/**
+ * Points at an element where it is drawn, an SVG path at its midpoint along its length and anything else at its
+ * centre, scrolled to where the legend or the drawer, fixed over the page, does not cover that point.
+ */
+const pointAt = async (page: Page, target: Locator) => {
+  let point = { x: 0, y: 0 };
+  for (const block of ["center", "start", "end"] as const) {
+    await target.evaluate((el, block) => el.scrollIntoView({ block, inline: "center", behavior: "instant" }), block);
+    // The tree may still be settling into its layout, so the element is pointed at once it holds still.
+    let last = "";
+    await expect
+      .poll(async () => {
+        const now = JSON.stringify(await target.boundingBox());
+        return now === last || ((last = now), false);
+      })
+      .toBe(true);
+    const at = await target.evaluate((el) => {
+      let x: number, y: number;
+      if (el instanceof SVGGeometryElement) {
+        const on = el.getPointAtLength(el.getTotalLength() / 2);
+        ({ x, y } = new DOMPoint(on.x, on.y).matrixTransform(el.getScreenCTM()!));
+      } else {
+        const box = el.getBoundingClientRect();
+        x = box.x + box.width / 2;
+        y = box.y + box.height / 2;
+      }
+      const hit = document.elementFromPoint(x, y);
+      const over = ['[data-testid="schema-legend"]', '[data-testid="table-drawer"]'].some((fixed) => hit?.closest(fixed) && !el.closest(fixed));
+      return { x, y, over };
+    });
+    point = at;
+    if (!at.over) break;
+  }
+  await page.mouse.move(point.x, point.y, { steps: 4 });
+};
+
+/** The words an overlay shows, one space between each. */
+const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " "));
+
+/**
+ * Runs the audit over the legend, the tree and the drawer: each element it needs is hovered and, where it takes
+ * focus, focused from the keyboard, and must show a tooltip or a preview; a clipped button's must hold its words
+ * whole. An element is checked once for each pair of selector and accessible name across the walk, kept in `seen`.
+ */
+async function audit(page: Page, seen: Set<string>, skip = AWAITING) {
+  await quiet(page);
+  const { faults, found } = await collect(page, skip);
+  for (const item of found) {
+    const key = `${item.selector} ${item.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const target = page.locator(`[data-audit="${item.at}"]`);
+    const said = `${item.selector} "${item.name}" (${item.why})`;
+    await pointAt(page, target);
+    const hovered = await expect(page.locator(OVERLAY).first())
+      .toBeVisible({ timeout: 2000 })
+      .then(() => true, () => false);
+    if (!hovered) faults.push(`${said} shows no tooltip or preview on hover`);
+    else if (item.clipped.length > 0) {
+      const words = await overlayText(page);
+      const lost = item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
+      if (lost.length > 0) faults.push(`${said} is clipped, and its overlay leaves out ${JSON.stringify(lost)}`);
+    }
+    await quiet(page);
+    if (!item.focusable) continue;
+    // A key press on the page's body puts React Aria in keyboard modality, so the focus that follows is a keyboard
+    // focus; React Aria leaves modifier keys out, and a letter does nothing on the body.
+    await page.keyboard.press("q");
+    await target.focus();
+    const focused = await expect(page.locator(OVERLAY).first())
+      .toBeVisible({ timeout: 2000 })
+      .then(() => true, () => false);
+    if (!focused) faults.push(`${said} shows no tooltip or preview on keyboard focus`);
+    await quiet(page);
+  }
+  await page.evaluate(() => document.querySelectorAll("[data-audit]").forEach((el) => el.removeAttribute("data-audit")));
+  expect(faults, "every control and mark names itself on hover and focus").toEqual([]);
+}
+
+const drawer = (page: Page) => page.getByTestId("table-drawer");
+const grid = (page: Page) => page.getByTestId("rows-grid");
+const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
+/** A head's sort-and-filter button, whose name goes on to say its sort and filter. */
+const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: new RegExp(`^Sort and filter ${name}( · |$)`) });
+const openPanel = async (page: Page, name: string) => {
+  await slot(page, name).click();
+  const panel = page.getByRole("dialog", { name, exact: true });
+  await expect(panel).toBeVisible();
+  return panel;
+};
+const closePanel = async (page: Page) => {
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".mc-popover")).toHaveCount(0);
+};
+const load = async (page: Page) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await expect(page.locator("button[data-table]")).toHaveText(["Study", "Arm", "Dose"]);
+};
+/** Opens every "+n more" and foot of the Mapping graph. */
+const openToggles = async (page: Page) => {
+  const closed = drawer(page).locator('[data-testid="mapping-graph"] :is(button[data-more], button[data-empty])[aria-expanded="false"]');
+  while ((await closed.count()) > 0) await closed.first().click();
+};
+
+test("every control and mark on the Schema page names itself on hover and keyboard focus, through the legend, tree, Mapping and Rows", async ({ page }) => {
+  test.setTimeout(240_000);
+  const seen = new Set<string>();
+  await load(page);
+  // The tree lands with every tab opened.
+  await expect(page.locator('button[data-tab][aria-expanded="false"]')).toHaveCount(0);
+  await audit(page, seen);
+
+  await page.locator('button[data-table="arm"]').click();
+  await expect(page.getByTestId("mapping-graph")).toBeVisible();
+  await openToggles(page);
+  await audit(page, seen);
+
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await expect(grid(page)).toBeVisible();
+  for (const level of [0, 1, 2]) {
+    await dial(page).fill(String(level));
+    await audit(page, seen);
+  }
+
+  // A sort, a filter, so a chip shows, a grouping, the parent tables joined, and a row and a column pinned to compare.
+  await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
+  await closePanel(page);
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
+  await closePanel(page);
+  await expect(drawer(page).getByRole("group", { name: "Filters" })).toBeVisible();
+  await drawer(page).getByLabel("Group rows").selectOption({ label: "Paper" });
+  await drawer(page).getByRole("checkbox", { name: "Include parent tables" }).check();
+  await grid(page).getByRole("button", { name: /^Pin 2021 Okafor · a1 to compare$/ }).click();
+  await grid(page).getByRole("button", { name: /^Pin .*shade to compare$/ }).first().click();
+  await expect(page.getByTestId("compare-tray")).toBeVisible();
+  for (const level of [0, 2]) {
+    await dial(page).fill(String(level));
+    await audit(page, seen);
+  }
+});
+
+test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and KINDS", async ({ page }) => {
+  await load(page);
+  const preview = page.locator(".mc-preview");
+  await pointAt(page, page.locator('[data-strip]').first());
+  await expect(preview).toContainText("Study");
+  await expect(preview).toContainText("2 rows");
+  await expect(preview).toContainText("key field · 1 field");
+  await quiet(page);
+  await page.locator('button[data-table="arm"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await dial(page).fill("0");
+  // A gap with no reason reads "gap" beside "no reason given".
+  await pointAt(page, grid(page).locator('[data-row] button:has([aria-label="gap"])').nth(1));
+  await expect(preview.locator("[data-details-kind]")).toHaveText("gap");
+  await expect(preview).toContainText(/no reason given|not_reported/);
+});
+
+test.fixme("a filter chip's remove control names itself on hover (library-ui#921)", async ({ page }) => {
+  await load(page);
+  await page.locator('button[data-table="arm"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
+  await closePanel(page);
+  await audit(page, new Set(), ["[data-slot]"]);
+});
+
+test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter (library-ui#921)", async ({ page }) => {
+  await load(page);
+  await page.locator('button[data-table="arm"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await audit(page, new Set(), [".mc-chip-remove"]);
+  await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
+  await closePanel(page);
+  await expect(slot(page, "amount")).toHaveAccessibleName("Sort and filter amount · sorted descending");
+  await pointAt(page, slot(page, "amount"));
+  await expect(page.locator(".mc-tooltip")).toHaveText("Sort and filter amount · sorted descending");
+});
