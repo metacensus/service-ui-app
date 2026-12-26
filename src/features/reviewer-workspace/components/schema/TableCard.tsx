@@ -7,6 +7,9 @@ import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
 import { COLUMN_KINDS, Details, tickClass } from "./kinds";
 
+/** How many of a strip's columns no shown paper filled, in the one phrase its name and its card's preview share. */
+const neverFilled = (never: number) => (never === 0 ? "all filled" : `${never} never filled`);
+
 /** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
 export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
   const never = columns.filter((column) => !column.filled).length;
@@ -14,7 +17,7 @@ export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
     .map((kind) => [kind, columns.filter((column) => column.kind === kind).length] as const)
     .filter(([, count]) => count > 0)
     .map(([kind, count]) => `${count} ${COLUMN_KINDS[kind].label}`);
-  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}; ${kinds.join(", ")}`;
+  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${neverFilled(never)}; ${kinds.join(", ")}`;
 }
 
 /** What a card previews: the table's whole title, its rows, and its strip in words, a line per kind with its swatch and count, then how many no shown paper filled. */
@@ -37,7 +40,7 @@ export function TableDetails({ table }: { table: RecordTable }) {
           ))}
           <li className="flex items-end gap-1.5">
             <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
-            {never === 0 ? "every field filled" : `${counted(never, "field")} never filled`}
+            {neverFilled(never)}
           </li>
         </ul>
       )}

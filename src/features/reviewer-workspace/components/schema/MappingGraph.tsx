@@ -316,7 +316,13 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
           <div className="flex flex-col" data-head={kind} key={kind}>
             <div className="flex h-8 items-center">
               <h3 className="-m-0.5 min-w-0 truncate p-0.5 text-sm font-medium">
-                <Preview details={<p className="m-0 max-w-xs text-sm">{spec.about}</p>}>
+                <Preview
+                  details={
+                    <Details name={spec.head} of={kind}>
+                      <span className="text-xs">{spec.about}</span>
+                    </Details>
+                  }
+                >
                   <button
                     className="inline-flex cursor-help items-center gap-1.5 rounded-sm bg-transparent p-0 align-middle font-medium focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-mc-ink-accent"
                     data-head-name={kind}
