@@ -1,15 +1,14 @@
-import { Card, Tooltip } from "@metacensus/library-ui";
+import { Card, counted, Preview, Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { CARD_HEIGHT, TAB_WIDTH } from "../../model/schemaLayout";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
-import { COLUMN_KINDS } from "./kinds";
+import { COLUMN_KINDS, Details, tickClass } from "./kinds";
 
-/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
-export const tickClass = (kind: ColumnKind, filled: boolean) =>
-  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");
+/** How many of a strip's columns no shown paper filled, in the one phrase its name and its card's preview share. */
+const neverFilled = (never: number) => (never === 0 ? "all filled" : `${never} never filled`);
 
 /** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
 export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
@@ -18,7 +17,35 @@ export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
     .map((kind) => [kind, columns.filter((column) => column.kind === kind).length] as const)
     .filter(([, count]) => count > 0)
     .map(([kind, count]) => `${count} ${COLUMN_KINDS[kind].label}`);
-  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${never === 0 ? "all filled" : `${never} never filled`}; ${kinds.join(", ")}`;
+  return `${columns.length} ${columns.length === 1 ? "field" : "fields"}, ${neverFilled(never)}; ${kinds.join(", ")}`;
+}
+
+/** What a card previews: the table's whole title, its rows, and its strip in words, a line per kind with its swatch and count, then how many no shown paper filled. */
+export function TableDetails({ table }: { table: RecordTable }) {
+  const swatch = "inline-block w-[3px] shrink-0 align-bottom";
+  const kinds = (Object.keys(COLUMN_KINDS) as ColumnKind[])
+    .map((kind) => [kind, table.columns.filter((column) => column.kind === kind).length] as const)
+    .filter(([, n]) => n > 0);
+  const never = table.columns.filter((column) => !column.filled).length;
+  return (
+    <Details name={table.title}>
+      <span className="text-xs">{rowsLabel(table.rows)}</span>
+      {table.columns.length > 0 && (
+        <ul className="m-0 grid list-none gap-0.5 p-0 text-xs" data-strip-words="">
+          {kinds.map(([kind, n]) => (
+            <li className="flex items-end gap-1.5" key={kind}>
+              <span aria-hidden="true" className={cn(swatch, tickClass(kind, true))} />
+              {COLUMN_KINDS[kind].label} · {counted(n, "field")}
+            </li>
+          ))}
+          <li className="flex items-end gap-1.5">
+            <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
+            {neverFilled(never)}
+          </li>
+        </ul>
+      )}
+    </Details>
+  );
 }
 
 /** How far along the tab its body runs before its point. */
@@ -28,11 +55,14 @@ const TAB_SHAPE = `polygon(0 0, ${TAB_BODY * 100}% 0, 100% 50%, ${TAB_BODY * 100
 /** The card's corner radius, `--mc-radius`. */
 const RADIUS = 6;
 
-/** The card's one outline, half a pixel inside its box: a rounded rectangle whose right side, where it has a tab, runs into the tab's point. */
+/** How far the outline sits inside its box, so its stroke is whole. */
+const INSET = 0.5;
+
+/** The card's one outline: a rounded rectangle whose right side, where it has a tab, runs into the tab's point. */
 function outline(tabbed: boolean) {
-  const [left, top, bottom, r] = [0.5, 0.5, CARD_HEIGHT - 0.5, RADIUS];
+  const [left, top, bottom, r] = [INSET, INSET, CARD_HEIGHT - INSET, RADIUS];
   const right = tabbed
-    ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - 0.5} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
+    ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - INSET} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
     : `H${CARD_WIDTH - left - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left} ${top + r} V${bottom - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left - r} ${bottom}`;
   return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
 }
@@ -52,9 +82,9 @@ type TableCardProps = {
  * the shown papers filled it, hollow and short where they never did. Every
  * tick has the frame's one width, so the strip's length shows the column
  * count, and a strip past the card clips. The name is the card's one button,
- * stretched over it, and selecting is its only action; a table with child
- * tables has a tab on its right edge holding their count, which opens and
- * folds them. Card and tab share one outline, which the pointer over either
+ * stretched over it, previewing `TableDetails`, and selecting is its only action; a table with child
+ * tables has a tab on its right edge holding their count, which shows and
+ * hides them. Card and tab share one outline, which the pointer over either
  * strokes, and which shows the card's state on the lines' scale.
  */
 export function TableCard({ table, opened, selected, onSelect, onToggle }: TableCardProps) {
@@ -70,15 +100,17 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
         )}
         meta={rowsLabel(table.rows)}
         title={
-          <button
-            aria-pressed={selected}
-            className="block w-full cursor-pointer truncate bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:rounded-[var(--mc-radius)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-mc-ink-accent"
-            data-table={table.name}
-            type="button"
-            onClick={onSelect}
-          >
-            {table.title}
-          </button>
+          <Preview details={<TableDetails table={table} />}>
+            <button
+              aria-pressed={selected}
+              className="block w-full cursor-pointer truncate bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:rounded-[var(--mc-radius)] focus-visible:outline-hidden focus-visible:after:ring-2 focus-visible:after:ring-mc-ink-accent"
+              data-table={table.name}
+              type="button"
+              onClick={onSelect}
+            >
+              {table.title}
+            </button>
+          </Preview>
         }
       >
         {table.columns.length > 0 && (
@@ -96,7 +128,7 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
         )}
       </Card>
       {count > 0 && (
-        <Tooltip label={`${opened ? "Fold" : "Open"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}>
+        <Tooltip label={`${opened ? "Hide" : "Show"} the ${count} child ${count === 1 ? "table" : "tables"} of ${table.title}`}>
           <button
             aria-expanded={opened}
             className={cn("group absolute top-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:bg-current focus-visible:outline-hidden", opened ? "text-mc-ink-accent" : "text-mc-ink-secondary")}
@@ -120,7 +152,7 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
           </button>
         </Tooltip>
       )}
-      {/* Drawn over both parts, so the one stroke shows above the tab's fill; selected wins over hovered, hovered over opened. */}
+      {/* Drawn over both parts, so the one stroke shows above the tab's fill. */}
       <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" height={CARD_HEIGHT} width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}>
         <path
           className={cn(

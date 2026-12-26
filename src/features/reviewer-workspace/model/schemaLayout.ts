@@ -69,7 +69,7 @@ export function sizeOf(tree: RecordTree, opened: ReadonlySet<string>, places: Ma
 /**
  * The shown tables' places, left to right by depth and laid out from the children up: an opened table sits centred on
  * its children, and the roots stack as siblings under no card. Toggling a table holds every card of the root subtrees
- * before its own; a subtree whose contour changes moves as one against those above it.
+ * before the one holding it; that subtree moves as one where its contour changes.
  */
 export function layoutOf(tree: RecordTree, opened: ReadonlySet<string>): Map<string, Place> {
   const stacked = stack(tree.roots.map((root) => subtreeOf(tree, opened, root)));

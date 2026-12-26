@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Tooltip, type IconProps } from "@metacensus/library-ui";
 
+import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
 
 /** What a schema's fields, wordings and values are, drawn from the objects they stand for. */
@@ -122,7 +123,7 @@ export const KINDS: Record<Kind | Mark, Entry> = {
   read: { label: "read into a value", className: "text-mc-ink-accent", Icon: ReadIcon },
   printed: { label: "printed, not read", className: "text-mc-code", Icon: WordingIcon },
   waiting: { label: "waiting for a value", className: "text-mc-series-2", Icon: WaitingIcon },
-  gap: { label: "gap with a reason", className: "text-mc-series-3", Icon: GapIcon },
+  gap: { label: "gap", className: "text-mc-series-3", Icon: GapIcon },
   number: { label: "number", className: "text-mc-ink", Icon: NumberIcon },
   text: { label: "text", className: "text-mc-ink", Icon: TextIcon },
 };
@@ -133,12 +134,35 @@ export function KindIcon({ of, ...props }: { of: Kind | Mark } & Omit<IconProps,
   return <Icon {...props} label={label} className={`${className} ${props.className ?? ""}`.trim()} />;
 }
 
-/** A kind's or mark's icon with its name on hover and focus, and no Tab stop of its own: its neighbour, a button, names it to a screen reader by `aria-describedby`. */
-export function KindTip({ of, id }: { of: Kind | Mark; id?: string }) {
+/** A mark with no button of its own: its icon, with its word on hover and focus, and no Tab stop. */
+export function KindTip({ of }: { of: Kind | Mark }) {
   return (
     <Tooltip label={KINDS[of].label}>
-      <KindIcon id={id} of={of} tabIndex={-1} />
+      <KindIcon of={of} tabIndex={-1} />
     </Tooltip>
+  );
+}
+
+/**
+ * Every preview's shape on the Schema page: the thing's whole `name`, then its
+ * kind's icon and word, then `children`, its detail. `of` is a kind or mark of
+ * `KINDS`, or `column`, a column kind of `COLUMN_KINDS`, drawn as its strip's
+ * swatch; a thing with neither, a table, goes straight from its name to its detail.
+ */
+export function Details({ name, of, column, children }: { name: ReactNode; children?: ReactNode } & ({ of: Kind | Mark; column?: never } | { column: ColumnKind; of?: never } | { of?: never; column?: never })) {
+  const kind = of ? KINDS[of] : column ? COLUMN_KINDS[column] : undefined;
+  const Icon = of && KINDS[of].Icon;
+  return (
+    <div className="flex max-w-sm flex-col gap-1 text-sm" data-details="">
+      <span className="text-xs font-medium break-words">{name}</span>
+      {kind && (
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground [--mc-icon-size:14px]" data-details-kind="">
+          {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-[3px] bg-current ${kind.className}`} />}
+          {kind.label}
+        </span>
+      )}
+      {children}
+    </div>
   );
 }
 
@@ -155,3 +179,7 @@ export const COLUMN_KINDS: Record<ColumnKind, { label: string; className: string
   number: { label: "number", className: "text-mc-blue-mid" },
   text: { label: "text", className: "text-mc-line-input" },
 };
+
+/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
+export const tickClass = (kind: ColumnKind, filled: boolean) =>
+  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");

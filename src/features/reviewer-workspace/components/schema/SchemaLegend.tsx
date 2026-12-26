@@ -3,10 +3,9 @@ import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { frameName } from "../../model/schemaFrames";
-import { COLUMN_KINDS } from "./kinds";
-import { tickClass } from "./TableCard";
+import { COLUMN_KINDS, tickClass } from "./kinds";
 
-/** The key to every strip: a swatch tick and a word for each column kind, and a hollow one for a column no shown paper filled. */
+/** Each column kind's tick and word, then the hollow tick of a column no shown paper filled. */
 function StripKey() {
   const swatch = "inline-block w-[3px] align-bottom";
   return (
@@ -25,26 +24,23 @@ function StripKey() {
   );
 }
 
-/**
- * The schema's legend, fixed at the viewport's bottom left: the schema's version and digest, which a run with several
- * schemas chooses from, and the strip key. It never takes the focus or the pointer from the tree around it, and rises
- * above the table drawer where one is open.
- */
+/** Fixed at the viewport's bottom left: the schema's version and digest, chosen from among a run's schemas, and the strip key. */
 export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[]; frame: FrameRead; onSelect: (sha256: string) => void }) {
   return (
     <aside
       aria-label="Legend"
       className={cn(
         "fixed bottom-4 left-4 z-20 flex max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
-        // The drawer is 45vh tall (TableDrawer's `h-[45vh]`, SchemaTree's `pb-[45vh]` and its canvas's `55vh`): keep the four in step.
-        "[body:has([data-testid=table-drawer])_&]:bottom-[calc(45vh+1rem)]"
+        "[body:has([data-testid=table-drawer])_&]:bottom-[calc(var(--schema-drawer)+1rem)]",
+        // An expanded drawer covers the view, so the legend's menu must not take focus behind it.
+        "[body:has([data-testid=table-drawer][data-expanded])_&]:hidden"
       )}
       data-testid="schema-legend"
     >
       {frames.length > 1 ? (
         <Menu
           align="start"
-          items={frames.map((entry) => ({ id: entry.sha256, label: `${frameName(entry)} · ${entry.paperIds.length}` }))}
+          items={frames.map((entry) => ({ id: entry.sha256, label: `${frameName(entry)} · ${entry.paperIds.length} ${entry.paperIds.length === 1 ? "paper" : "papers"}` }))}
           onSelectionChange={(ids) => {
             const next = ids.find((id) => id !== frame.sha256);
             if (next) onSelect(next);
