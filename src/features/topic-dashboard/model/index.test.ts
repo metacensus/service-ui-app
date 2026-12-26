@@ -13,7 +13,7 @@ import {
   type VoteSigned,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { questionOf, resultRows, reviewProgress, runOutcomes, voteMeters } from "./index";
+import { questionOf, resultRows, reviewProgress, voteMeters } from "./index";
 
 const prop = (id: string, type: Prop_Type, recorded = "2026-01-01", paperId?: string): PropSigned => ({
   id,
@@ -97,8 +97,7 @@ describe("the run's extraction", () => {
     set("", [item("w", "wide")]),
   ];
 
-  it("counts papers by outcome and sums the result rows", () => {
-    expect(runOutcomes(run)).toEqual({ extracted: 2, failed: 1 });
+  it("sums the result rows", () => {
     expect(resultRows(results)).toBe(7);
   });
 

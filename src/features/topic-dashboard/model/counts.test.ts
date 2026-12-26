@@ -1,8 +1,7 @@
 import { Prop_Type, Vote_Position, type Question, type Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { topicFlowStages } from "@/components/partials/topics/topicFlow";
 import type { PaperRow } from "@/features/papers";
-import { bandItems, PROP_KINDS, tiles, type BandItem, type Tile, type TopicRecords } from "./counts";
+import { bandItems, PROP_KINDS, type BandItem, type TopicRecords } from "./counts";
 import { sinceOf } from "./since";
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, "0")}T00:00:00Z`;
@@ -19,7 +18,7 @@ const base = "/topics/t1";
 const item = (key: string, text: string, page: string): BandItem => ({ key, text, to: `${base}/${page}` });
 const statements = "topic-consensus-statements";
 
-type Field = { records: TopicRecords; band: BandItem[]; tiles: Tile[] };
+type Field = { records: TopicRecords; band: BandItem[] };
 
 // Two unrelated fields that differ in shape: their counts, which kinds of proposition they hold, their runs and their members.
 const fields: Record<string, Field> = {
@@ -45,14 +44,6 @@ const fields: Record<string, Field> = {
       item("votes", "2 votes by others", statements),
       item("runs", "1 run recorded", "topic-review/schema"),
       item("members", "1 member joined", "topic-contributors"),
-    ],
-    tiles: [
-      { name: "Papers", to: `${base}/topic-papers`, count: 3, missing: [], unit: "papers", subline: "+2 since 10 Dec" },
-      { name: "Extraction", to: `${base}/topic-review/schema`, count: 1, missing: [], unit: "run", subline: "+1 since 10 Dec" },
-      { name: "Analysis", to: `${base}/topic-analysis`, count: 1, missing: [], unit: "evidence question", subline: "latest 5 Dec" },
-      { name: "Workbench", to: `${base}/topic-workbench`, count: null, missing: [], unit: "", subline: "Open the workbench" },
-      { name: "Statements", to: `${base}/${statements}`, count: 2, missing: [], unit: "statements", subline: "1 with no majority yet" },
-      { name: "Contributors", to: `${base}/topic-contributors`, count: 2, missing: [], unit: "members", subline: "+1 since 10 Dec" },
     ],
   },
   orbits: {
@@ -82,45 +73,17 @@ const fields: Record<string, Field> = {
       item("runs", "3 runs recorded", "topic-review/schema"),
       item("members", "3 members joined", "topic-contributors"),
     ],
-    tiles: [
-      { name: "Papers", to: `${base}/topic-papers`, count: 1, missing: [], unit: "paper", subline: "+1 since 10 Dec" },
-      { name: "Extraction", to: `${base}/topic-review/schema`, count: 3, missing: [], unit: "runs", subline: "+3 since 10 Dec" },
-      { name: "Analysis", to: `${base}/topic-analysis`, count: 2, missing: [], unit: "evidence questions", subline: "latest 6 Dec" },
-      { name: "Workbench", to: `${base}/topic-workbench`, count: null, missing: [], unit: "", subline: "Open the workbench" },
-      { name: "Statements", to: `${base}/${statements}`, count: 4, missing: [], unit: "statements", subline: "1 with no majority yet" },
-      { name: "Contributors", to: `${base}/topic-contributors`, count: 5, missing: [], unit: "members", subline: "+3 since 10 Dec" },
-    ],
   },
 };
 
 const now = new Date("2026-12-20T00:00:00Z");
-const workbench = `${base}/topic-workbench`;
 
-describe.each(Object.entries(fields))("the band and the count row of the %s topic", (_name, { records, band, tiles: row }) => {
+describe.each(Object.entries(fields))("the band of the %s topic", (_name, { records, band }) => {
   const since = sinceOf("me", records.votes, records.members, now);
 
   it("counts what is new since the reader last voted, each linking to its page", () => {
     expect(since.label).toBe("Since you last voted · 10 Dec");
     expect(bandItems("t1", records, since, "me")).toEqual(band);
-  });
-
-  it("has a tile for each page, with its count, unit and subline", () => {
-    expect(tiles("t1", records, since)).toEqual(row);
-  });
-
-  it("counts every step of the topic's flow but the Workbench", () => {
-    const stages = topicFlowStages("t1");
-    const made = tiles("t1", records, since);
-    for (const stage of stages) {
-      const tile = made.find((candidate) => candidate.to === stage.href);
-      expect(tile?.count === null, stage.name).toBe(stage.href === workbench);
-    }
-  });
-
-  it("counts the same under any display names", () => {
-    const renamed = topicFlowStages("t1").map((stage, index) => ({ ...stage, name: `Step ${index}` }));
-    const counts = (made: Tile[]) => made.map(({ to, count, unit, subline }) => ({ to, count, unit, subline }));
-    expect(counts(tiles("t1", records, since, renamed))).toEqual(counts(tiles("t1", records, since)));
   });
 });
 
@@ -169,28 +132,13 @@ describe("the band's names for kinds of proposition", () => {
 describe("a new topic", () => {
   const since = sinceOf(undefined, [], [], now);
 
-  it("has nothing new, and its tiles read zero", () => {
+  it("has nothing new", () => {
     expect(bandItems("t1", empty, since, undefined)).toEqual([]);
-    const row = tiles("t1", empty, since);
-    expect(row.filter((tile) => tile.count !== null).map((tile) => [tile.count, tile.subline])).toEqual(Array(5).fill([0, "none yet"]));
   });
 });
 
-describe("the count row over reads that have not all arrived", () => {
+describe("the band over reads that have not all arrived", () => {
   const since = sinceOf("me", [], [], now);
-  const partial = tiles("t1", { papers: [], members: [] }, since);
-
-  it("leaves the count of a page whose read is missing out, and names the read", () => {
-    const byName = (name: string) => partial.find((tile) => tile.name === name)!;
-    expect(byName("Papers")).toMatchObject({ count: 0, missing: [] });
-    expect(byName("Extraction")).toMatchObject({ count: null, missing: ["runs"] });
-    expect(byName("Analysis")).toMatchObject({ count: null, missing: ["questions"] });
-    expect(byName("Statements")).toMatchObject({ count: null, missing: ["props", "votes"] });
-  });
-
-  it("counts without a since, and says only what its dates say", () => {
-    expect(tiles("t1", { papers: [{ recorded: "2026-01-01T00:00:00Z" } as never] }, null).find((tile) => tile.name === "Papers")).toMatchObject({ count: 1, subline: "latest 1 Jan" });
-  });
 
   it("leaves out each band count whose read is missing", () => {
     expect(bandItems("t1", { runs: [{ recorded: "2999-01-01T00:00:00Z" } as never] }, since, undefined).map((item) => item.key)).toEqual(["runs"]);

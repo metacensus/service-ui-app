@@ -91,19 +91,17 @@ describe("TopicDashboard", () => {
     </QueryClientProvider>
   );
 
-  it("opens on the band and the count row, above the panels", () => {
+  it("opens on what is open for the reader, then the band, above the other panels", () => {
     expect(html).toContain("Since you joined · 1 Dec");
-    expect(html.indexOf("Since you joined")).toBeLessThan(html.indexOf("Open for you"));
-    expect(html.indexOf("The topic&#x27;s pages")).toBeLessThan(html.indexOf("Open for you"));
-    expect(html).toMatch(/href="\/topics\/t1\/topic-papers"[^>]*>.*?3.*?papers/);
-    expect(html).toMatch(/href="\/topics\/t1\/topic-workbench"/);
-    expect(html).toContain("1 with no majority yet");
+    expect(html.indexOf("Open for you")).toBeGreaterThan(-1);
+    expect(html.indexOf("Open for you")).toBeLessThan(html.indexOf("Since you joined"));
+    expect(html.indexOf("Since you joined")).toBeLessThan(html.indexOf("Scientific question"));
     expect(html).toContain("1 statement proposed");
   });
 
-  it("puts what is open for the reader first among the panels", () => {
-    expect(html.indexOf("Open for you")).toBeGreaterThan(-1);
-    expect(html.indexOf("Open for you")).toBeLessThan(html.indexOf("Scientific question"));
+  it("has no row of counts for the topic's pages", () => {
+    expect(html).not.toContain("The topic&#x27;s pages");
+    expect(html).not.toContain("with no majority yet</");
   });
 
   it("shows every card", () => {
@@ -128,7 +126,7 @@ describe("TopicDashboard", () => {
 
   it("shows no scope and no vote outcome", () => {
     expect(html).not.toMatch(/Investigational approach|Systematic review|Meta-analysis|Targeted guideline revision/);
-    // The run panel's "Papers failed" counts extractions, not a vote.
+    // The Papers card's run row counts extractions, not a vote.
     expect(html).not.toMatch(/passed|(?<!Papers )failed|locked/i);
   });
 });
