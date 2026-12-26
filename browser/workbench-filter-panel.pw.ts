@@ -50,7 +50,7 @@ for (const [name, names] of FIXTURES) {
       expect(atRest).toBe(matching(await line.textContent()));
       expect(keptPapers(await total.textContent())).toBe(papers);
 
-      await panel.getByRole("checkbox", { name: "response" }).check();
+      await panel.getByRole("group", { name: "response", exact: true }).getByRole("button", { name: "is", exact: true }).click();
       await expect.poll(async () => kept(await total.textContent())).not.toBe(atRest);
       expect(matching(await line.textContent())).toBe(atRest);
 
@@ -77,7 +77,7 @@ for (const [name, names] of FIXTURES) {
     const { yourData, panel } = await open(page, names);
     await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
     const values = panel.getByRole("table", { name: /values$/ });
-    const options = values.getByRole("checkbox");
+    const options = values.getByRole("group");
     await expect(options).toHaveCount(2);
     await expect(panel.getByText("Values with no rows are hidden")).toBeVisible();
     const show = panel.getByRole("button", { name: "Show 1 value with no rows" });
@@ -87,7 +87,7 @@ for (const [name, names] of FIXTURES) {
     await expect(options).toHaveCount(3);
     await expect(options.nth(2)).toHaveAccessibleName("survival");
 
-    await options.nth(2).check();
+    await options.nth(2).getByRole("button", { name: "is", exact: true }).click();
     await expect(panel.getByRole("button", { name: /value with no rows$/ })).toHaveCount(0);
     await expect(options).toHaveCount(3);
 
@@ -97,11 +97,22 @@ for (const [name, names] of FIXTURES) {
   });
 }
 
+test("a value that keeps no rows under the rest of the selection is greyed and last, and can still be set", async ({ page }) => {
+  const { yourData, panel } = await open(page, CLAUSE_FIELDS);
+  await yourData.getByRole("button", { name: /Exposure variant/ }).click();
+  const rows = panel.getByRole("table", { name: "exposure values" }).getByRole("row").filter({ has: page.getByRole("group") });
+  await expect(rows).toHaveText([/^variant.*43$/, /^other.*keeps no rows.*00$/]);
+  await expect(rows.nth(1)).toHaveAttribute("data-empty", "");
+  await rows.nth(1).getByRole("button", { name: "is", exact: true }).click();
+  await expect(rows.nth(1).getByRole("button", { name: "is", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("list", { name: "Chosen values" })).toContainText("is other");
+});
+
 test("a search lists the value with no rows that it matches, with nothing to show", async ({ page }) => {
   const { yourData, panel } = await open(page, CLAUSE_FIELDS);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await panel.getByRole("searchbox", { name: "Field or value" }).fill("surv");
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: /value with no rows$/ })).toHaveCount(0);
 });
 
@@ -109,13 +120,13 @@ test("the panel has no accessibility violation with the hidden values shown, at 
   const { yourData, panel } = await open(page, CLAUSE_FIELDS);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await panel.getByRole("button", { name: "Show 1 value with no rows" }).click();
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Fold Stats agent" }).click();
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

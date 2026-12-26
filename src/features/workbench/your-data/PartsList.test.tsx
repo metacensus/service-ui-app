@@ -68,12 +68,13 @@ const mount = () => {
   const line = (key: string) => host!.querySelector<HTMLButtonElement>(`button[data-part="${key}"]`)!;
   const click = (target: HTMLElement) => act(() => target.click());
   const region = (name: string) => [...host!.querySelectorAll('[role="region"]')].find((r) => r.getAttribute("aria-label") === name) as HTMLElement | undefined;
-  const box = (label: string) => [...host!.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
+  const box = (label: string) => host!.querySelector(`[role="group"][aria-label="${label}"] button`) as HTMLButtonElement;
+  const chosen = (label: string) => box(label).getAttribute("aria-pressed") === "true";
   const keeping = (button: HTMLElement) => button.querySelector("[data-keeps]")!.textContent;
   const text = (button: HTMLElement) => [...button.querySelectorAll("span")].filter((span) => span.children.length === 0 && !span.hasAttribute("data-keeps")).map((span) => span.textContent).join(" ").trim();
   const escape = () => act(() => void host!.querySelector("h2")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   const rerender = () => act(() => root!.render(element()));
-  return { line, click, region, box, keeping, text, escape, rerender };
+  return { line, click, region, box, chosen, keeping, text, escape, rerender };
 };
 
 describe("the parts list", () => {
@@ -119,7 +120,7 @@ describe("the parts list", () => {
     expect(line("clause:outcome").getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("moves the arm lines with a tick before Done, writes nothing until Done, and writes once then", () => {
+  it("moves the arm lines with a choice before Done, writes nothing until Done, and writes once then", () => {
     const { line, click, box, keeping, region } = mount();
     click(line("clause:exposure"));
     const before = keeping(line("clause:exposure"));
@@ -134,7 +135,7 @@ describe("the parts list", () => {
   });
 
   it("discards on Escape and on choosing another part, and when the data set goes", () => {
-    const { line, click, box, escape, region, rerender } = mount();
+    const { line, click, box, chosen, escape, region, rerender } = mount();
     click(line("clause:exposure"));
     click(box("Arm B"));
     escape();
@@ -146,8 +147,8 @@ describe("the parts list", () => {
     click(line("clause:comparator"));
     expect(region("Edit Comparator")).toBeDefined();
     click(line("clause:exposure"));
-    expect(box("Arm A").checked).toBe(true);
-    expect(box("Arm B").checked).toBe(false);
+    expect(chosen("Arm A")).toBe(true);
+    expect(chosen("Arm B")).toBe(false);
 
     click(box("Arm B"));
     useRunData.mockReturnValue({ data: undefined, error: null });
