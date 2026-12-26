@@ -1,20 +1,21 @@
 import { Field, Label, Select } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
-import { pickerRuns, runLabel, selectRun } from "./runModel";
+import { pickerRuns, runLabel, runSelection } from "./runModel";
 import { runSearch, runsQuery, useRunParam, useSortParam } from "./runQueries";
 import { useNavigate } from "@tanstack/react-router";
 
-/** The one control of the run an Extraction page reads: a choice between two or more runs, the run's name when
- *  there is one, nothing when there is none. `to` is the path a chosen run opens. */
+/** The one control of the run an Extraction page reads: a choice between runs, the run's name when
+ *  the topic's one run is the selected one, nothing when there is none. `to` is the path a chosen run opens. */
 export function RunControl({ topicId, to }: { topicId: string; to: string }) {
   const runs = useQuery(runsQuery(topicId)).data ?? [];
   const runId = useRunParam();
-  const selected = selectRun(runs, runId);
+  const selected = runSelection(runs, runId).run;
   const sort = useSortParam();
   const navigate = useNavigate();
   if (runs.length === 0) return null;
-  if (runs.length === 1)
+  // A lone run that is not the selected one, an unsealed run, is chosen from the list.
+  if (runs.length === 1 && selected?.id === runs[0]!.id)
     return (
       <p className="text-sm text-muted-foreground">
         Run: <span className="text-foreground">{runLabel(runs[0])}</span>

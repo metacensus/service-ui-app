@@ -1,5 +1,5 @@
 import { plural } from "@metacensus/library-ui";
-import { selectRun, type ExtractionTab } from "@/features/extraction";
+import { runSelection, type ExtractionTab } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf } from "./pages";
@@ -122,7 +122,7 @@ export function pipeline(topicId: string, records: PipelineRecords, since: Since
     };
   };
 
-  const selected = records.runs && selectRun(records.runs, records.runId);
+  const selected = records.runs && runSelection(records.runs, records.runId).run;
   const outcomes = (name: string): Segment[] => {
     const count = (outcome: RunPaper_Outcome) =>
       (selected?.papers ?? []).filter((paper) => paper.outcome === outcome && ids.has(paper.paperId)).length;
