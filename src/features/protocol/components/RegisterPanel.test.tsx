@@ -1,4 +1,4 @@
-import type { Protocol, ProtocolRegistrationRecord } from "@metacensus/library-api";
+import type { Protocol, ProtocolRegistrationSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -27,13 +27,11 @@ vi.mock("@/components/shared/SignedWrite", async (importOriginal) => ({
 import { RegisterPanel } from "./RegisterPanel";
 
 const protocol: Protocol = { id: "p", topicId: "t1", sections: [] };
-const registration = (id: string, c: string, recorded: string): ProtocolRegistrationRecord => ({
+const registration = (id: string, c: string, recorded: string): ProtocolRegistrationSigned => ({
   id,
   recorded,
   authorId: "u1",
-  topicId: "t1",
-  protocolId: "p",
-  protocolSha256: sha(c),
+  content: { topicId: "t1", protocolId: "p", protocolSha256: sha(c) },
 });
 const older = registration("r1", "a", "2026-01-01T09:00:00Z");
 const newer = registration("r2", "b", "2026-01-02T09:00:00Z");

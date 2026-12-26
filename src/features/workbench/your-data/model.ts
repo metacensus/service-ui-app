@@ -348,7 +348,7 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
     const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
     if (!at) return true;
     const hit = idsOf(at, fieldOf(data, filter.field), includeDerived).some((id) => filter.values.includes(id));
-    return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
+    return filter.operator === AnalysisFilter_Operator.In ? hit : !hit;
   };
   const passed = rows.filter(
     (row) =>
@@ -533,7 +533,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
           continue;
         }
         const hit = ids.some((id) => filter.values.includes(id));
-        const drops = filter.operator === AnalysisFilter_Operator.NotIn;
+        const drops = filter.operator !== AnalysisFilter_Operator.In;
         if (hit === drops) {
           fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value the run derived" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
         } else if (derivedOff) {
@@ -570,7 +570,7 @@ export const filterText = (data: RunData | undefined, filter: AnalysisFilter | u
   if (!filter) return "Not set";
   const field = data && fieldOf(data, filter.field);
   const labels = filter.values.map((id) => labelOf(data, field, id)).join(", ");
-  return filter.operator === AnalysisFilter_Operator.NotIn ? `not ${labels}` : labels;
+  return filter.operator === AnalysisFilter_Operator.In ? labels : `not ${labels}`;
 };
 
 /** The fields the panel offers, in groups: the required ones first, then each
