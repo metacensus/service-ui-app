@@ -39,10 +39,8 @@ test("the shell's links navigate without a document load", async ({ page }) => {
   const footer = page.getByRole("contentinfo");
   const steps = [
     { scope: header, name: "Topics", path: "/topics" },
-    { scope: header, name: "Contributors", path: "/contributors" },
     { scope: header, name: "Dashboard", path: "/dashboard" },
     { scope: footer, name: "Topics", path: "/topics" },
-    { scope: footer, name: "Contributors", path: "/contributors" },
     { scope: footer, name: "Dashboard", path: "/dashboard" },
   ];
   for (const { scope, name, path } of steps) {

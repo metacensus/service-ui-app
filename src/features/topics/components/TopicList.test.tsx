@@ -24,6 +24,7 @@ const list = (props: Partial<Parameters<typeof TopicList>[0]>) =>
       loading={false}
       filter=""
       onFilterChange={() => {}}
+      onCreate={() => {}}
       {...props}
     />
   );
@@ -76,5 +77,9 @@ describe("TopicList", () => {
 
   it("says there are no topics yet", () => {
     expect(list({})).toContain("No topics yet");
+  });
+
+  it("offers Create topic when there are no topics", () => {
+    expect(list({})).toMatch(/<button[^>]*>.*Create topic<\/button>/);
   });
 });

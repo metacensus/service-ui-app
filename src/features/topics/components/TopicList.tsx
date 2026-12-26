@@ -1,6 +1,6 @@
 import { formatDate } from "@/lib/date";
 import { AskToJoin } from "@/features/members";
-import { DataTable, EmptyState, type DataTableColumn, SignedRecordMark } from "@metacensus/library-ui";
+import { Button, DataTable, EmptyState, PlusIcon, type DataTableColumn, SignedRecordMark } from "@metacensus/library-ui";
 import type { TopicSigned } from "@metacensus/library-api";
 import { Link, useNavigate } from "@tanstack/react-router";
 import type { SyntheticEvent } from "react";
@@ -14,9 +14,11 @@ export type TopicListProps = {
   loading: boolean;
   filter: string;
   onFilterChange: (filter: string) => void;
+  /** Opens the create dialog, offered when there are no topics. */
+  onCreate: () => void;
 };
 
-export function TopicList({ topics, memberCounts, loading, filter, onFilterChange }: TopicListProps) {
+export function TopicList({ topics, memberCounts, loading, filter, onFilterChange, onCreate }: TopicListProps) {
   const navigate = useNavigate();
 
   const columns: DataTableColumn<TopicSigned>[] = [
@@ -73,7 +75,18 @@ export function TopicList({ topics, memberCounts, loading, filter, onFilterChang
         filter={filter}
         onFilterChange={onFilterChange}
         loading={loading}
-        empty={<EmptyState title="No topics yet">Create a topic to start a review.</EmptyState>}
+        empty={
+          <EmptyState
+            title="No topics yet"
+            action={
+              <Button variant="secondary" onClick={onCreate}>
+                <PlusIcon /> Create topic
+              </Button>
+            }
+          >
+            Create a topic to start a review.
+          </EmptyState>
+        }
         onOpen={(topic) =>
           void navigate({ to: "/topics/$topicId/topic-dashboard", params: { topicId: topic.id } })
         }
