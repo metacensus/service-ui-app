@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { draftFor, type SpecPatch } from "../spec/model";
 import { SpecStore } from "../spec/store";
-import { createSpec } from "../spec/write";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
@@ -130,7 +129,7 @@ describe("the run's data", () => {
       vocabularies: {},
       retired: {},
     };
-    const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])] };
+    const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])], unread: new Set<string>() };
     const counts = { events: "e", total: "t" };
     expect(keeps(data, both, true, counts)).toEqual({ rows: 4, ofRows: 4, papers: ["p1"], ofPapers: 3 });
     expect(keeps(data, { ...both, arms: [both.arms[0]!] }, true, counts)).toMatchObject({ rows: 2, papers: ["p1", "p2"] });
@@ -223,7 +222,7 @@ describe("the run's data", () => {
 
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture: yourDataFixture(OTHER_FIELDS) })) });
     const store = new SpecStore(api, TOPIC);
-    store.read(await createSpec(api, TOPIC, draftFor(RUN, "s001")));
+    store.read(await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") }));
     const set = (patch: SpecPatch) => store.write(patch);
     expect((await set({ selection: { outcome: filter("outcome_clean", ["toxicity"]) } })).kind).toBe("saved");
     expect((await set({ selection: { exposure: filter("variant", ["variant"]) } })).kind).toBe("saved");

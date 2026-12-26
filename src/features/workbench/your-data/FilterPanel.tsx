@@ -90,7 +90,6 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
     .map((group) => ({ ...group, fields: group.fields.filter((field) => fieldMatches(field, stats.get(field)!, needle)) }))
     .filter((group) => group.fields.length > 0);
   const picked = working && fieldOf(data, working.field);
-  const unreadPicked = working !== undefined && picked !== undefined && !readable(working.field);
   const pickedStats = picked && stats.get(picked);
   const used = picked && usedBy(selection, slot, picked.name);
   const refused = working ? refusedOf(data, working) : [];
@@ -161,7 +160,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
           {groups.length === 0 && <p className="text-sm">No field matches.</p>}
         </div>
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto sm:max-h-[min(28rem,60vh)]">
-          {working && picked && pickedStats && unreadPicked ? (
+          {working && picked && pickedStats && !readable(working.field) ? (
             <>
               <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
               <p className="text-sm">{unreadText(working, slot.kind === "clause")}</p>
@@ -177,7 +176,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}
-                value={working.operator}
+                // An unset operator keeps no more than an is-not does, as `filterText` reads it.
+                value={working.operator === AnalysisFilter_Operator.In ? AnalysisFilter_Operator.In : AnalysisFilter_Operator.NotIn}
                 onChange={(operator) => setWorking({ ...working, operator })}
               />
               <table aria-label={`${plainOf(picked.name)} values`} className="w-full table-fixed text-sm">

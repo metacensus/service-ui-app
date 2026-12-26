@@ -354,8 +354,8 @@ export const unreadText = (filter: AnalysisFilter, clause: boolean): string =>
   } no row by it. ${clause ? "Choose another field." : "Choose another field or remove the filter."}`;
 
 /** The filters every candidate row keeps, under `counts` the arms of which it keeps one, and the fields of either the
- *  analysis cannot read, which hold no value on any row; unset for none. */
-export type Reading = { filters: AnalysisFilter[]; arms: AnalysisFilter[]; unread?: ReadonlySet<string> };
+ *  analysis cannot read, which hold no value on any row. */
+export type Reading = { filters: AnalysisFilter[]; arms: AnalysisFilter[]; unread: ReadonlySet<string> };
 
 /** How a selection reads its rows. Without `counts`, every clause and filter
  *  must keep a row. Under `counts`, the outcome and every filter must, and the
@@ -396,10 +396,11 @@ const holdsOf = (data: RunData, byKey: Map<string, Row>, derived: DerivedCount[]
  *  row's parent chain. A filter on an entity that is neither is not applied:
  *  the counts are the results' view, and the contract's own count before a save
  *  is a gap. A filter on a field the analysis cannot read places no entity and
- *  reads as a field with no value: an In keeps no row, an is not keeps every one. Under `counts` with reported values only, a row is also not kept
- *  when its entity, an ancestor's or a descendant's holds a count field the run
- *  derived, since the analysis refuses its count. */
-function read(data: RunData, { filters, arms, unread = new Set() }: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined) {
+ *  reads as a field with no value: an In keeps no row, an is not keeps every one.
+ *  Under `counts` with reported values only, a row is also not kept when its
+ *  entity, an ancestor's or a descendant's holds a count field the run derived,
+ *  since the analysis refuses its count. */
+function read(data: RunData, { filters, arms, unread }: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined) {
   const armed = counts ? arms : [];
   const placed = [...filters, ...armed].flatMap((filter) => {
     const field = fieldOf(data, filter.field);
@@ -433,7 +434,7 @@ function read(data: RunData, { filters, arms, unread = new Set() }: Reading, inc
 /** The rows and papers a reading keeps. Under `counts`, a paper counts when its kept rows between them keep every arm
  *  the reading sets; with no arm, when it holds a kept row. */
 export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
-  const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [] } : filters, includeDerived, counts);
+  const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [], unread: new Set() } : filters, includeDerived, counts);
   return { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
 }
 
@@ -492,15 +493,16 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
   const derived = byRows ? leftOutByCounts(data, readingOf(data, selection), includeDerived, selection?.counts) : spec.derived;
   const every =
     derived.length > 0 && (byRows ? counted.rows === 0 && counted.ofRows > 0 : standing.every((study) => spec.papers.includes(study.paperId)));
-  const reason = derivedReason(spec.derived);
-  const refused = new Map(spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]));
+  // `derivedReason` answers a sentence even for no derived count, and is read only for `spec.papers`, which is then empty.
+  const reason = cap(derivedReason(spec.derived));
+  const refused = new Map(spec.papers.map((paperId): [string, string] => [paperId, reason]));
   return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, byRows, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */
 export const plainOf = (name: string) => name.replaceAll("_", " ");
 
-const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A clause's field in which a study's row holds no coded value. */
 type Unsaid = {
@@ -638,7 +640,7 @@ export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`
 /** Filled in under a fifth of its rows. */
 export const isSparse = (fill: number | undefined) => fill !== undefined && fill < 0.2;
 
-/** The field's values in a filter, as words: "is not" for a `NotIn`. */
+/** The field's values in a filter, as words: "not" comes before the values unless the operator is `In`. */
 export const filterText = (data: RunData | undefined, filter: AnalysisFilter | undefined): string => {
   if (!filter) return "Not set";
   const field = data && fieldOf(data, filter.field);
