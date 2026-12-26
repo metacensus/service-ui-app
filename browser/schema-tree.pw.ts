@@ -206,7 +206,7 @@ test("a run with several frames chooses among them from the legend, and each fra
   await expect(card(page, "trial")).toBeVisible();
 
   await choose.click();
-  await page.getByRole("menuitemcheckbox", { name: "s001 · 11fa67f9 · 1" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "s001 · 11fa67f9 · 1 paper" }).click();
   await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
   await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
@@ -350,7 +350,8 @@ test.describe("a table's drawer", () => {
     await expect(card(page, "batch")).toBeFocused();
 
     await card(page, "batch").click();
-    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    // A tab with a preview takes every Escape itself, open or not, so Escape here starts from the drawer's own control.
+    await drawer(page).getByRole("button", { name: "Expand Batch" }).focus();
     await page.keyboard.press("Escape");
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
@@ -360,6 +361,21 @@ test.describe("a table's drawer", () => {
     await card(page, "site").click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "site")).toBeFocused();
+  });
+
+  test("Escape from a focused tab contracts the drawer, then closes it onto its card", async ({ page }) => {
+    await serve(page);
+    await page.goto("/topics/t1/topic-review/schema");
+    await card(page, "batch").click();
+    await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
+    await expect(drawer(page)).toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "batch")).toBeFocused();
   });
 
   test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {

@@ -22,9 +22,8 @@ vi.mock("@/hooks/useGetUserId", async () => {
 
 /** The dashboard's panels in page order, each with what it shows once every read has arrived. */
 const PANELS = [
-  { panel: "band", opens: 'aria-label="New in this topic"' },
-  { panel: "counts", opens: "aria-label=\"The topic&#x27;s pages\"" },
   { panel: "open", opens: ">Open for you<" },
+  { panel: "band", opens: 'aria-label="New in this topic"' },
   { panel: "question", opens: ">Scientific question<" },
   { panel: "protocol", opens: ">Protocol<" },
   { panel: "papers", opens: ">Papers</h2>" },
@@ -38,14 +37,14 @@ type Panel = (typeof PANELS)[number]["panel"];
 
 /** The reads the dashboard makes, each by the panels that say they could not draw their part of it. */
 const FAILING: Record<string, Panel[]> = {
-  papers: ["band", "counts", "open", "papers", "activity", "members"],
-  props: ["band", "counts", "open", "question", "statements", "activity", "members"],
-  votes: ["band", "counts", "papers", "statements", "activity", "members"],
+  papers: ["open", "band", "papers", "activity", "members"],
+  props: ["open", "band", "question", "statements", "activity", "members"],
+  votes: ["band", "papers", "statements", "activity", "members"],
   screening: ["open", "papers"],
   myVotes: ["open"],
-  runs: ["band", "counts", "open", "papers", "activity", "run"],
-  questions: ["counts", "evidence"],
-  members: ["band", "counts", "open", "question", "papers", "statements", "evidence", "activity", "members"],
+  runs: ["open", "band", "papers", "activity", "run"],
+  questions: ["evidence"],
+  members: ["open", "band", "question", "papers", "statements", "evidence", "activity", "members"],
   results: ["run"],
   reviewSets: ["open", "run"],
   judgments: ["open", "run"],
@@ -120,7 +119,6 @@ const data = (field: Field) => ({
 /** What the page shows once every read has arrived, by the text each panel draws from its own reads. */
 const content = (field: Field): Record<Panel, string | RegExp> => ({
   band: "Since you joined",
-  counts: "2 members",
   open: "without your vote",
   question: field.question,
   protocol: field.section,
@@ -179,7 +177,7 @@ const says = (text: string, what: string | RegExp) => (typeof what === "string" 
 
 describe.each(fields)("the dashboard of $name, read by read", (field) => {
   it("says once that the topic could not load, with one retry and no panel, when every record read fails", () => {
-    const html = draw(field, ["papers", "props", "votes", "runs", "questions", "members"]);
+    const html = draw(field, ["papers", "props", "votes", "runs", "members"]);
     expect(html.match(/Could not load/g)).toHaveLength(1);
     expect(html).toContain("Could not load this topic");
     // A Button holds its words twice, the shown ones and a hidden copy that sizes it.
@@ -206,7 +204,7 @@ describe.each(fields)("the dashboard of $name, read by read", (field) => {
     }
   });
 
-  it("draws members, statements, questions, the run and the counts that do not count papers when the paper list fails", () => {
+  it("draws members, statements, questions, the run and the evidence questions when the paper list fails", () => {
     const panels = render(field, "papers");
     expect(panels.members).toContain(field.people[1]);
     expect(panels.members).toContain("joined");
@@ -215,10 +213,7 @@ describe.each(fields)("the dashboard of $name, read by read", (field) => {
     expect(panels.question).toContain(field.question);
     expect(panels.run).toContain(field.run);
     expect(panels.run).toContain("3");
-    expect(panels.counts).toContain("1 run");
-    expect(panels.counts).toContain("1 evidence question");
-    expect(panels.counts).toContain("1 statement");
-    expect(panels.counts).toMatch(/Could not load the papers/);
+    expect(panels.papers).toMatch(/Could not load where the papers stand/);
     expect(panels.band).toContain("Since you joined");
     expect(panels.band).toMatch(/1 run recorded/);
     expect(panels.band).toMatch(/Could not load the papers/);

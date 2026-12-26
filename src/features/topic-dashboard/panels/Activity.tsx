@@ -20,6 +20,7 @@ import {
 } from "@metacensus/library-ui";
 import { useId, useState, type ReactNode } from "react";
 import { useTopicRecords } from "../data/frame";
+import { useExtractionTab } from "../data/reads";
 import {
   activityEvents,
   ago,
@@ -227,6 +228,7 @@ const Feed = ({ topicId, events, since, now, nameOf }: { topicId: string; events
 /** The topic's activity by week and its newest events, both from the dates its records carry; a read that failed leaves its events out and says so, with a retry. */
 const Activity = ({ topicId }: { topicId: string }) => {
   const { records, since, userId, reads, retry } = useTopicRecords(topicId);
+  const extraction = useExtractionTab(topicId);
   const users = useUsers();
   const routerLink = useRouterLink();
   const [now] = useState(() => new Date());
@@ -239,7 +241,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
   let body: ReactNode;
   if (DATED_READS.some((kind) => reads[kind].isPending)) body = <LoadingState label="Loading the topic's activity" />;
   else {
-    const events = activityEvents(topicId, records);
+    const events = activityEvents(topicId, records, extraction);
     const bins = weeklyBins(events, now);
     body = (
       <div className="flex flex-col gap-4">

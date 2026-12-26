@@ -12,7 +12,7 @@ type Row = Result["rows"][number];
 export type CellMark = { mark: Mark; reason?: string };
 
 /** What the row's cell holds in a column: the field's values, and those of its folded printed field. */
-function valuesOf(row: Row, column: Column) {
+export function valuesOf(row: Row, column: Column) {
   const of = (name: string | undefined) => row.cells.find((cell) => cell.field === name)?.values ?? [];
   return { field: of(column.field), printed: of(column.printed) };
 }
@@ -21,7 +21,7 @@ const isMissing = (value: Value) => value.kind === Value_Kind.Missing;
 /** Whether a value is one: not `Missing`, and not an empty Text or Number. */
 const hasValue = (value: Value) =>
   !isMissing(value) && value.kind !== Value_Kind.Unspecified && !(value.kind === Value_Kind.Text && value.text === "") && !(value.kind === Value_Kind.Number && value.number === "");
-const present = (values: Value[]) => values.filter(hasValue);
+export const present = (values: Value[]) => values.filter(hasValue);
 
 /**
  * The mark of one cell, the first rule that holds: a Term with an id is read
@@ -62,9 +62,9 @@ export function shownOf(row: Row, column: Column, labels: Map<string, string>, c
   const joined = (list: Value[]) => present(list).map(show).join(", ");
   switch (marked.mark) {
     case "read": {
-      const term = values.find((value) => value.kind === Value_Kind.Term && value.term?.id)!;
-      const label = show(term);
-      const wording = term.term!.printed || joined(printed);
+      const terms = values.filter((value) => value.kind === Value_Kind.Term && value.term?.id);
+      const label = terms.map(show).join(", ");
+      const wording = terms.map((term) => term.term!.printed).filter(Boolean).join(", ") || joined(printed);
       return { ...marked, label, wording: wording && wording !== label ? wording : undefined };
     }
     case "waiting":
@@ -78,7 +78,9 @@ export function shownOf(row: Row, column: Column, labels: Map<string, string>, c
   }
 }
 
-/** The rows of one entity among the papers shown: in result order, then row order. */
-export function rowsOfEntity(results: readonly Result[], paperIds: ReadonlySet<string>, entity: string): Row[] {
-  return results.filter((result) => paperIds.has(result.paperId)).flatMap((result) => result.rows.filter((row) => row.entity === entity));
+/** The rows of one entity among the papers shown, each with its paper's id: in result order, then row order. */
+export function rowsOfEntity(results: readonly Result[], paperIds: ReadonlySet<string>, entity: string): { paperId: string; row: Row }[] {
+  return results
+    .filter((result) => paperIds.has(result.paperId))
+    .flatMap((result) => result.rows.filter((row) => row.entity === entity).map((row) => ({ paperId: result.paperId, row })));
 }

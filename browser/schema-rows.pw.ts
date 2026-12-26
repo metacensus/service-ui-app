@@ -7,20 +7,33 @@ test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, rest: Record<string, unknown> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", ...rest });
 
-// "label" reads the printed field "label_printed" and holds the vocabulary "shades".
+// "label" reads the printed field "label_printed" and holds the vocabulary "shades"; "sample.batch" leads with its table's name, and "sample.site" would read as "site" without it.
 const sample = {
   name: "sample",
   parent: "",
   key: ["sample_id"],
-  fields: [field("sample_id"), field("label_printed"), field("label", { printedField: "label_printed", vocabulary: "shades" }), field("amount"), field("note")],
+  fields: [
+    field("sample_id"),
+    field("label_printed"),
+    field("label", { printedField: "label_printed", vocabulary: "shades" }),
+    field("amount"),
+    field("note"),
+    field("sample.batch"),
+    field("sample.site"),
+    field("site"),
+  ],
 };
-const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value")] };
-const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading] };
+// "measured_concentration_at_baseline" is longer than a head shows whole.
+const reading = { name: "reading", parent: "", key: ["reading_id"], fields: [field("reading_id"), field("value"), field("measured_concentration_at_baseline")] };
+// "visit" has a row in each paper.
+const visit = { name: "visit", parent: "", key: ["visit_id"], fields: [field("visit_id"), field("place")] };
+const frame = { version: "s001", sha256: "sha256:11fa67f990", entities: [sample, reading, visit] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
   frames: [frame],
 };
+const authors = { p1: ["Okafor", "2021"], p2: ["Lindqvist", "2019"] };
 
 const value = (kind: string, rest: Record<string, unknown> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest });
 const text = (t: string) => value("Text", { text: t });
@@ -29,118 +42,456 @@ const missing = (reason: string) => value("Missing", { missing: reason });
 const cell = (name: string, ...values: unknown[]) => ({ field: name, values });
 const row = (entity: string, key: string, cells: unknown[]) => ({ entity, key, parentKey: "", cells });
 
-// One row per mark, then a row of nothing.
+const long = "free words that run on well past the width of any column the grid draws, and on again";
+// One row per mark, a row of nothing, then a row holding two read values and an amount of 2 beside the 12.
 const sampleRows = [
-  row("sample", "read-row", [cell("label", term("a", "pale one")), cell("amount", text("n"))]),
+  row("sample", "read-row", [cell("label", term("a", "pale one")), cell("amount", text("n")), cell("sample.batch", text("B-7")), cell("sample.site", text("north")), cell("site", text("south"))]),
   row("sample", "waiting-row", [cell("label", term("", "an unlisted shade"))]),
   row("sample", "printed-row", [cell("label", missing("not_reported")), cell("label_printed", text("the printed shade"))]),
   row("sample", "gap-row", [cell("label", missing("not_reported")), cell("note", missing("not_applicable"))]),
   row("sample", "number-row", [cell("amount", value("Number", { number: "12" }))]),
-  row("sample", "text-row", [cell("note", text("free words"))]),
+  row("sample", "text-row", [cell("note", text(long))]),
   row("sample", "empty-row", []),
+  row("sample", "two-row", [cell("label", term("a", "pale one"), term("b", "deep one")), cell("amount", value("Number", { number: "2" }))]),
 ];
 const manyRows = Array.from({ length: 5000 }, (_, i) => row("reading", `r${i}`, [cell("value", value("Number", { number: String(i) }))]));
 const results = [
-  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: sampleRows },
-  { id: "res2", paperId: "p2", schemaVersion: "s001", rows: manyRows },
+  { id: "res1", paperId: "p1", schemaVersion: "s001", rows: [...sampleRows, row("visit", "v1", [cell("place", text("north"))])] },
+  { id: "res2", paperId: "p2", schemaVersion: "s001", rows: [...manyRows, row("visit", "v2", [cell("place", text("south"))])] },
 ].map((result) => ({ ...result, topicId: "t1", runId: "r1", evidence: [] }));
 
 const serve = async (page: Page) => {
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) =>
-    route.fulfill(json({ items: [{ name: "shades", entries: [{ id: "a", label: "Pale shade", aliases: [] }], retired: [] }] })),
+    route.fulfill(json({ items: [{ name: "shades", entries: [{ id: "a", label: "Pale shade", aliases: [] }, { id: "b", label: "Deep shade", aliases: [] }], retired: [] }] })),
   );
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: results.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: r.schemaVersion, rows: r.rows.length })) })),
   );
   for (const result of results) await page.route(`**${api}/topic/t1/run/r1/result/${result.id}`, (route) => route.fulfill(json(result)));
   await page.route(`**${api}/topic/t1/paper`, (route) =>
-    route.fulfill(json({ items: ["p1", "p2"].map((id) => ({ id, topicId: "t1", publicationId: `pub-${id}`, authorId: "u1", publication: { id: `pub-${id}`, title: `Paper ${id}`, published: "", authors: [] } })) })),
+    route.fulfill(
+      json({
+        items: (["p1", "p2"] as const).map((id) => ({
+          id,
+          topicId: "t1",
+          publicationId: `pub-${id}`,
+          authorId: "u1",
+          publication: { id: `pub-${id}`, title: `Paper ${id}`, published: { year: authors[id][1], month: "", day: "" }, authors: [{ family: authors[id][0], given: "A", literal: "", orcid: "" }] },
+        })),
+      }),
+    ),
   );
 };
 
 const drawer = (page: Page) => page.getByTestId("table-drawer");
+const grid = (page: Page) => page.getByTestId("rows-grid");
 const open = async (page: Page, table: string) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
   await page.locator(`button[data-table="${table}"]`).click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await expect(page.getByTestId("rows-grid")).toBeVisible();
+  await expect(grid(page)).toBeVisible();
 };
 const gridRow = (page: Page, index: number) => page.locator(`[data-row="${index}"]`);
+const at = (page: Page, index: number, col: number) => gridRow(page, index).locator(`[data-col="${col}"]`);
+const head = (page: Page, name: string) => grid(page).getByRole("columnheader").getByRole("button", { name, exact: true });
+const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: `Sort and filter ${name}`, exact: true });
+const lineOf = (page: Page, index: number) => page.locator(`[data-line="${index}"]`);
+const grouping = (page: Page) => drawer(page).getByLabel("Group rows");
+const groupBy = (page: Page, option: string) => grouping(page).selectOption({ label: option });
+const panelOf = (page: Page, name: string) => page.getByRole("dialog", { name, exact: true });
+const openPanel = async (page: Page, name: string) => {
+  await slot(page, name).click();
+  await expect(panelOf(page, name)).toBeVisible();
+  return panelOf(page, name);
+};
+// A panel fades as it closes; it is gone before anything is read beneath it.
+const closePanel = async (page: Page) => {
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".mc-popover")).toHaveCount(0);
+};
+const tokens = (page: Page) => drawer(page).getByRole("group", { name: "Filters" });
+const shownText = (page: Page, col: number) => page.locator("[data-row]").evaluateAll((els, col) => els.map((el) => el.querySelector(`[data-col="${col}"]`)?.textContent ?? ""), col);
 const marks = (page: Page, index: number) => gridRow(page, index).getByRole("img").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+const preview = (page: Page) => page.locator(".mc-preview");
+const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
+const widths = (page: Page) => grid(page).getByRole("columnheader").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+const heights = (page: Page) => page.locator("[data-row]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+const checked = (page: Page) => axe(page).analyze();
+// An open preview's panel is a dialog named only by its trigger, which is library-ui's to name.
+const checkedPreviewing = (page: Page) => axe(page).disableRules(["aria-dialog-name"]).analyze();
 
-test("a row is one mark per cell, a column per field with its printed field folded in, and an empty cell draws none", async ({ page }) => {
+test("the tab opens quiet: horizontal heads read whole without their table's name, and each filled cell is a mark", async ({ page }) => {
   await open(page, "sample");
-  await expect(page.getByTestId("rows-grid").getByRole("columnheader")).toHaveText(["Row", "sample_id", "label", "amount", "note"]);
-  await expect(page.locator("[data-row]")).toHaveCount(7);
-  expect(await marks(page, 0)).toEqual(["read into a value", "text"]);
+  await expect(grid(page).getByRole("columnheader")).toHaveText(["Paper", "sample_id", "label", "amount", "note", "batch", "sample.site", "site"]);
+  for (const button of await grid(page).getByRole("columnheader").getByRole("button").all()) {
+    expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const box = (await button.boundingBox())!;
+    expect(box.width).toBeGreaterThan(box.height);
+  }
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  expect(await marks(page, 0)).toEqual(["read into a value", "text", "text", "text", "text"]);
   expect(await marks(page, 1)).toEqual(["waiting for a value"]);
   expect(await marks(page, 2)).toEqual(["printed, not read"]);
   expect(await marks(page, 3)).toEqual(["gap with a reason", "gap with a reason"]);
   expect(await marks(page, 4)).toEqual(["number"]);
   expect(await marks(page, 5)).toEqual(["text"]);
   expect(await marks(page, 6)).toEqual([]);
-  const grid = (await page.getByTestId("rows-grid").boundingBox())!;
-  expect(grid.height).toBeGreaterThan(150);
-  // A mark is drawn at 14px and the cell carries no text.
+  // At Marks a cell carries no text, and an empty cell has no button.
+  expect(await page.locator("[data-row] [role=gridcell]").evaluateAll((els) => els.map((el) => el.textContent).join(""))).toBe("");
+  await expect(gridRow(page, 6).getByRole("button")).toHaveCount(0);
   const box = (await gridRow(page, 0).getByRole("img").first().boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual([14, 14]);
-  expect((await axe(page).analyze()).violations).toEqual([]);
+  expect((await checked(page)).violations).toEqual([]);
 });
 
-test("pointing at a row shows its values beside the grid, and a click keeps them until another click", async ({ page }) => {
+test("the paper column names each row's paper and stays in view as the grid scrolls sideways", async ({ page }) => {
+  await open(page, "sample");
+  await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2021 Okafor");
+  await dial(page).focus();
+  await page.keyboard.press("End");
+  const scrolled = await grid(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    return el.scrollLeft;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  const left = (await grid(page).boundingBox())!.x;
+  await expect.poll(async () => Math.round((await gridRow(page, 0).getByRole("rowheader").boundingBox())!.x - left)).toBeLessThanOrEqual(1);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("hovering or focusing a cell previews it, and Escape closes the preview before the drawer", async ({ page }) => {
+  await open(page, "sample");
+  await at(page, 0, 2).hover();
+  await expect(preview(page)).toContainText("label");
+  await expect(preview(page)).toContainText("read into a value");
+  await expect(preview(page)).toContainText("Pale shade“pale one”");
+  expect((await checkedPreviewing(page)).violations).toEqual([]);
+
+  await page.mouse.move(0, 0);
+  await expect(preview(page)).toHaveCount(0);
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
+  await expect(at(page, 3, 4)).toBeFocused();
+  await expect(preview(page)).toContainText("not_applicable");
+
+  await page.keyboard.press("Escape");
+  await expect(preview(page)).toHaveCount(0);
+  await expect(drawer(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+});
+
+test("a click on a head opens its column to full text, and a second returns it to the dial's", async ({ page }) => {
+  await open(page, "sample");
+  await head(page, "note").click();
+  await expect(head(page, "note")).toHaveAttribute("aria-pressed", "true");
+  await expect(at(page, 5, 4)).toHaveText(long);
+  await expect(at(page, 3, 4)).toHaveText("not_applicable");
+  await expect(at(page, 0, 2)).toHaveText("");
+  expect(await heights(page)).toEqual(Array(8).fill(20));
+  expect((await checked(page)).violations).toEqual([]);
+
+  await head(page, "note").click();
+  await expect(head(page, "note")).toHaveAttribute("aria-pressed", "false");
+  await expect(at(page, 5, 4)).toHaveText("");
+});
+
+test("the dial takes the whole table from marks to short values to full text, no column narrowing and every row one line", async ({ page }) => {
+  await open(page, "sample");
+  const marked = await widths(page);
+  await dial(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Short values");
+  await expect(at(page, 0, 2)).toHaveText("Pale shade");
+  await expect(at(page, 7, 2)).toHaveText("Pale shade, Deep shade");
+  await expect(at(page, 2, 2)).toHaveText("“the printed shade”");
+  const short = await widths(page);
+  short.forEach((width, i) => expect(width).toBeGreaterThanOrEqual(marked[i]));
+  expect(await heights(page)).toEqual(Array(8).fill(20));
+
+  await page.keyboard.press("ArrowRight");
+  await expect(dial(page)).toHaveAttribute("aria-valuetext", "Full text");
+  await expect(at(page, 0, 2)).toHaveText("Pale shade“pale one”");
+  await expect(at(page, 7, 2)).toHaveText("Pale shade, Deep shade“pale one, deep one”");
+  (await widths(page)).forEach((width, i) => expect(width).toBeGreaterThanOrEqual(short[i]));
+  expect(await heights(page)).toEqual(Array(8).fill(20));
+  // The long text keeps to its line, clipped.
+  expect(await at(page, 5, 4).evaluate((el) => el.querySelector("span")!.scrollWidth > el.querySelector("span")!.clientWidth)).toBe(true);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the grid is one tab stop whose arrows move a cell at a time, the head the row above the first, and the panel follows focus", async ({ page }) => {
   await open(page, "sample");
   const panel = page.getByTestId("row-panel");
   await expect(panel).toContainText("Point at a row to see its values.");
-
-  await gridRow(page, 0).hover();
-  // A value by its label, with the wording it was printed as in quotes.
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(at(page, 0, 1)).toBeFocused();
+  await expect(gridRow(page, 0)).toHaveAttribute("aria-selected", "true");
   await expect(panel.locator('[data-column="label"]')).toHaveText("labelPale shade“pale one”");
-  await expect(panel.locator('[data-column="amount"]')).toHaveText("amountn");
   const wording = panel.locator('[data-column="label"] dd span').nth(1);
   await expect(wording).toHaveClass(/text-mc-code/);
 
-  await gridRow(page, 2).hover();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 2, 1)).toBeFocused();
   await expect(panel.locator('[data-column="label"]')).toHaveText("label“the printed shade”");
+  await page.keyboard.press("End");
+  await expect(at(page, 2, 7)).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(at(page, 2, 0)).toBeFocused();
+  await page.keyboard.press("Control+Home");
+  await page.keyboard.press("ArrowUp");
+  await expect(grid(page).locator('[data-head] [data-col="0"]')).toBeFocused();
+  // Each head is two stops, its name and then its slot.
+  await page.keyboard.press("ArrowRight");
+  await expect(slot(page, "Paper")).toBeFocused();
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
+  await expect(head(page, "note")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(head(page, "note")).toHaveAttribute("aria-pressed", "true");
+  // Tab leaves the grid in one step, and returns to the cell it left.
+  await page.keyboard.press("Shift+Tab");
+  await expect(grouping(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(head(page, "note")).toBeFocused();
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("Home and ArrowUp to the head scroll the grid back on their own axis alone, and modified arrows are left to the browser", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  await open(page, "sample");
+  await dial(page).focus();
+  await page.keyboard.press("End");
+  await at(page, 5, 4).focus();
+  const panel = drawer(page).getByRole("tabpanel");
+  // The page is still before it is read.
+  let last = -1;
+  await expect.poll(async () => last === (last = await page.evaluate(() => window.scrollY))).toBe(true);
+  const before = last;
+  const panelBefore = await panel.evaluate((el) => el.scrollTop);
+  const scrolled = await grid(page).evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    el.scrollTop = el.scrollHeight;
+    return [el.scrollLeft, el.scrollTop];
+  });
+  expect(scrolled.every((by) => by > 0)).toBe(true);
+
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(at(page, 5, 4)).toBeFocused();
+  // Up to the head scrolls the grid to its top, and sideways only by what shows the head.
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowUp");
+  await expect(head(page, "note")).toBeFocused();
+  await expect(head(page, "note")).toBeInViewport();
+  expect(await grid(page).evaluate((el) => el.scrollTop)).toBe(0);
+  // Home scrolls the grid to its start.
+  await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await expect(at(page, 0, 0)).toBeFocused();
+  expect(await grid(page).evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([0, 0]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  expect(await panel.evaluate((el) => el.scrollTop)).toBe(panelBefore);
+});
+
+test("pointing at a row shows its values beside the grid, and a press keeps them until another", async ({ page }) => {
+  await open(page, "sample");
+  const panel = page.getByTestId("row-panel");
   await gridRow(page, 3).hover();
   await expect(panel.locator('[data-column="label"]')).toHaveText("labelnot_reported");
   await expect(panel.locator('[data-column="note"]')).toHaveText("notenot_applicable");
 
-  await gridRow(page, 4).click();
+  await at(page, 4, 3).click();
   await expect(gridRow(page, 4)).toHaveAttribute("data-pinned", "true");
   await page.mouse.move(0, 0);
   await expect(panel.locator('[data-column="amount"]')).toHaveText("amount12");
-  await gridRow(page, 5).click();
+  await at(page, 6, 2).click();
   await expect(gridRow(page, 4)).toHaveAttribute("data-pinned", "false");
-  await expect(panel.locator('[data-column="note"]')).toHaveText("notefree words");
-
-  // The grid takes the arrow keys from its focus, even with the mouse resting over a row, and names the kept row.
+  await expect(gridRow(page, 6)).toHaveAttribute("data-pinned", "true");
   await expect(panel).toHaveAttribute("aria-live", "polite");
-  await page.getByTestId("rows-grid").focus();
-  await gridRow(page, 0).hover();
-  await page.keyboard.press("ArrowUp");
-  await expect(gridRow(page, 4)).toHaveAttribute("data-pinned", "true");
-  await expect(gridRow(page, 4)).toHaveAttribute("aria-selected", "true");
-  const id = await gridRow(page, 4).getAttribute("id");
-  await expect(page.getByTestId("rows-grid")).toHaveAttribute("aria-activedescendant", id!);
-  await expect(panel.locator('[data-column="amount"]')).toHaveText("amount12");
-  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("5,000 rows draw under 100 row elements, and the grid scrolls to the last", async ({ page }) => {
+test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End focuses it", async ({ page }) => {
   await open(page, "reading");
-  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Reading · 5,000 rows");
+  await expect(drawer(page).getByRole("heading")).toHaveText("Reading · 5,000 rows");
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
-  await expect(gridRow(page, 0)).toBeVisible();
+  await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2019 Lindqvist");
+  // A name longer than a head holds clips, and names itself on hover.
+  const longHead = head(page, "measured_concentration_at_baseline");
+  expect(await longHead.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await longHead.hover();
+  await expect(page.locator(".mc-tooltip")).toHaveText("measured_concentration_at_baseline");
 
-  await page.getByTestId("rows-grid").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(gridRow(page, 4999)).toBeVisible();
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
-  await expect(gridRow(page, 0)).toHaveCount(0);
-  await gridRow(page, 4999).click();
+  // The tab stop's row, the first, stays drawn; the rows after it are not.
+  await expect(gridRow(page, 0)).toHaveCount(1);
+  await expect(gridRow(page, 1)).toHaveCount(0);
+  await at(page, 4999, 1).click();
   await expect(page.getByTestId("row-panel")).toContainText("Row 5,000");
-  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await grid(page).evaluate((el) => (el.scrollTop = 0));
+  await at(page, 0, 1).focus();
+  await page.keyboard.press("Control+End");
+  await expect(at(page, 4999, 1)).toBeFocused();
+  await expect(at(page, 4999, 1)).toBeInViewport();
+  // The cell sits clear of the sticky head.
+  const headBox = (await grid(page).locator("[data-head]").boundingBox())!;
+  expect((await at(page, 4999, 1).boundingBox())!.y).toBeGreaterThanOrEqual(headBox.y + headBox.height);
+  expect(await page.locator("[data-row]").count()).toBeLessThan(100);
+  expect((await checkedPreviewing(page)).violations).toEqual([]);
+});
+
+test("the rows group by a vocabulary field under heads with their counts, No value last, a row of two values under each", async ({ page }) => {
+  await open(page, "sample");
+  await groupBy(page, "label");
+  const groups = page.locator("[data-group]");
+  await expect(groups).toHaveText(["Deep shade · 1 row", "Pale shade · 2 rows", "No value · 6 rows"]);
+  // The two-shade row sits under both its values.
+  await expect(lineOf(page, 1).getByRole("rowheader")).toHaveText("2021 Okafor");
+  expect(await page.locator("[data-line]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))).toEqual(Array(12).fill(20));
+  await expect(grid(page)).toHaveAttribute("aria-rowcount", "13");
+  await expect(groups.first().getByRole("rowheader")).toHaveAttribute("aria-colspan", "8");
+  // A group head is a stop that keeps the column moved through it.
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(groups.first().getByRole("rowheader")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 1, 1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(groups.nth(1).getByRole("rowheader")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 3, 2)).toBeFocused();
+  expect((await checked(page)).violations).toEqual([]);
+
+  await groupBy(page, "None");
+  await expect(groups).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+});
+
+test("grouping 5,000 rows by paper still draws under 100 lines to the last", async ({ page }) => {
+  await open(page, "reading");
+  await groupBy(page, "Paper");
+  await expect(page.locator("[data-group]").first()).toHaveText("2019 Lindqvist · 5,000 rows");
+  await at(page, 1, 1).focus();
+  await page.keyboard.press("Control+End");
+  await expect(at(page, 5000, 1)).toBeFocused();
+  expect(await page.locator("[data-line]").count()).toBeLessThan(100);
+});
+
+test("each column sorts up or down from its panel, gaps and empties last either way", async ({ page }) => {
+  await open(page, "sample");
+  await dial(page).fill("1");
+  const panel = await openPanel(page, "amount");
+  await panel.getByRole("radio", { name: "Ascending" }).check();
+  expect((await shownText(page, 3)).slice(0, 4)).toEqual(["2", "12", "n", ""]);
+  await expect(grid(page).getByRole("columnheader", { name: /^amount/ })).toHaveAttribute("aria-sort", "ascending");
+  expect((await checked(page)).violations).toEqual([]);
+  await panel.getByRole("radio", { name: "Descending" }).check();
+  expect((await shownText(page, 3)).slice(0, 4)).toEqual(["n", "12", "2", ""]);
+  await closePanel(page);
+  await expect(slot(page, "amount")).toBeFocused();
+  // A click on the name still opens the column, and never sorts.
+  await head(page, "amount").click();
+  await expect(head(page, "amount")).toHaveAttribute("aria-pressed", "true");
+  await expect(grid(page).getByRole("columnheader", { name: /^amount/ })).toHaveAttribute("aria-sort", "descending");
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("a filter narrows the rows and every other column's counts, shows as a token, and its removal restores them", async ({ page }) => {
+  await open(page, "sample");
+  const note = await openPanel(page, "note");
+  await note.getByRole("checkbox", { name: "gap with a reason" }).check();
+  await closePanel(page);
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(tokens(page).getByText("note: gap with a reason")).toBeVisible();
+  await expect(page.getByTestId("rows-shown")).toHaveText("Showing 1 of 8 rows");
+  await expect(slot(page, "note").locator("svg.fill-current")).toHaveCount(1);
+  const label = await openPanel(page, "label");
+  await expect(label.getByRole("checkbox", { name: "gap with a reason" })).toHaveAccessibleDescription("1");
+  await expect(label.getByRole("checkbox", { name: "read into a value" })).toHaveAccessibleDescription("0");
+  // A column's own filter never narrows its counts.
+  await closePanel(page);
+  await expect((await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" })).toHaveAccessibleDescription("6");
+  await closePanel(page);
+
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  // Focus goes back to the grid's tab stop, the slot the last panel closed to.
+  await expect(slot(page, "note")).toBeFocused();
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the paper column filters by paper with a token of its own", async ({ page }) => {
+  await open(page, "visit");
+  await expect(page.locator("[data-row]")).toHaveCount(2);
+  const panel = await openPanel(page, "Paper");
+  await expect(panel.getByRole("checkbox")).toHaveCount(2);
+  await panel.getByRole("checkbox", { name: "2021 Okafor" }).check();
+  await closePanel(page);
+  await expect(tokens(page).getByText("Paper: 2021 Okafor")).toBeVisible();
+  await expect(page.locator("[data-row]")).toHaveCount(1);
+  await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2021 Okafor");
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the filters clear when the drawer shows another table", async ({ page }) => {
+  await open(page, "sample");
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "Empty" }).check();
+  await closePanel(page);
+  await expect(tokens(page)).toBeVisible();
+  await page.locator('button[data-table="reading"]').click();
+  await page.locator('button[data-table="sample"]').click();
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]")).toHaveCount(8);
+  expect((await checked(page)).violations).toEqual([]);
+});
+
+test("the keyboard reaches a slot after its name, opens its panel, and Escape closes the panel before the drawer", async ({ page }) => {
+  await open(page, "sample");
+  await grouping(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(at(page, 0, 1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(head(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(slot(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const panel = panelOf(page, "sample_id");
+  await expect(panel).toBeVisible();
+  // Arrows inside the panel are its own.
+  await panel.getByRole("radio", { name: "None" }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(panel.getByRole("radio", { name: "Ascending" })).toBeFocused();
+  await closePanel(page);
+  await expect(drawer(page)).toBeVisible();
+  await expect(slot(page, "sample_id")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(at(page, 0, 1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer(page)).toHaveCount(0);
+});
+
+test("filters that leave no row say so, and Clear filters restores them", async ({ page }) => {
+  await open(page, "sample");
+  await (await openPanel(page, "amount")).getByRole("checkbox", { name: "2", exact: true }).check();
+  await closePanel(page);
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap with a reason" }).check();
+  await closePanel(page);
+  await expect(page.locator("[data-row]")).toHaveCount(0);
+  await expect(drawer(page).getByText("No row matches these filters.")).toBeVisible();
+  await expect(grid(page).getByRole("columnheader")).toHaveCount(8);
+  expect((await checked(page)).violations).toEqual([]);
+  await drawer(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.locator("[data-row]")).toHaveCount(8);
 });
 
 test("Mapping keeps its list and graph side by side in the drawer's flex panel, and only its own panel is shown", async ({ page }) => {
