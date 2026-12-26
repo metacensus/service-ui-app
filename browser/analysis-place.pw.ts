@@ -159,8 +159,10 @@ test("at 375px a category filter shows above the table and clears", async ({ pag
   await page.setViewportSize({ width: 375, height: 800 });
   await serve(page);
   await page.goto(`/topics/t1/topic-analysis?category=${encodeURIComponent("Alpha%2C beta")}`);
-  await expect(page.getByText("Category: Alpha, beta")).toBeVisible();
-  await page.getByRole("button", { name: "Clear category filter" }).click();
-  await expect(page.getByText(/^Category: /)).toHaveCount(0);
+  // The page's own chip, above the table; the table draws a chip of its own for the same filter.
+  const chip = page.locator("p > span", { hasText: /^Category: / });
+  await expect(chip).toHaveText("Category: Alpha, beta");
+  await page.getByRole("button", { name: "Clear category filter", exact: true }).click();
+  await expect(chip).toHaveCount(0);
   expect(place(page).get("category")).toBeNull();
 });
