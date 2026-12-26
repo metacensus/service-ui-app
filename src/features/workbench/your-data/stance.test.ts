@@ -34,6 +34,7 @@ describe("the filter a set of stances saves", () => {
   it("reads back through stancesOf", () => {
     for (const saved of [filter("setting", In, ["inpatient", "outpatient"]), filter("setting", NotIn, ["inpatient"])]) expect(filterOf("setting", stancesOf(saved))).toEqual(saved);
     expect(stancesOf(undefined).size).toBe(0);
+    expect([...stancesOf(filter("setting", AnalysisFilter_Operator.Unspecified, ["inpatient"])).values()]).toEqual(["isNot"]);
   });
 });
 

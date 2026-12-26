@@ -10,9 +10,10 @@ export type Stances = ReadonlyMap<string, Stance>;
 /** The ids holding `stance`, in order. */
 export const idsAt = (stances: Stances, stance: Stance) => [...stances].filter(([, held]) => held === stance).map(([id]) => id);
 
-/** `In` reads every value as "is" and `NotIn` every value as "is not". */
+/** `In` reads every value as "is"; any other operator, an unset one included, reads every value as "is not", as the rows it
+ *  drops do. */
 export const stancesOf = (filter: AnalysisFilter | undefined): Stances =>
-  new Map((filter?.values ?? []).map((id): [string, Stance] => [id, filter!.operator === AnalysisFilter_Operator.NotIn ? "isNot" : "is"]));
+  new Map((filter?.values ?? []).map((id): [string, Stance] => [id, filter!.operator === AnalysisFilter_Operator.In ? "is" : "isNot"]));
 
 /** The filter the stances save: `In` the "is" values when any is set, else `NotIn` the "is not" values, else none. The
  *  "is not" values beside an "is" one are ignored, since `In` already leaves them out. */
