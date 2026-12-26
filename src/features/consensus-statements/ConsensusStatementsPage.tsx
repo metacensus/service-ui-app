@@ -1,5 +1,5 @@
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { AskToJoin, isMember, useTopicMembers, useUsers } from "@/features/members";
+import { isMember, useTopicMembers, useUsers } from "@/features/members";
 import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { sameEntityId } from "@/lib/entityId";
 import { useRouterLink } from "@/lib/routerLink";
@@ -91,13 +91,6 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
 
   return (
     <div className="mt-6 grid gap-4">
-      {members && !member && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">Members vote on statements.</p>
-          <AskToJoin topicId={topicId} />
-        </div>
-      )}
-
       {membersError && (
         <ErrorState onRetry={() => void refetchMembers()}>
           Could not read this topic&apos;s members, so Vote is hidden.

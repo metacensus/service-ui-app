@@ -361,10 +361,10 @@ export function StudiesView(view: StudiesViewProps) {
           <Chip family="grey">Not confirmed</Chip>
         )}
       </p>
-      {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
+      {view.message && <Notice tone={view.message.tone === "alert" ? "problem" : "info"}>{view.message.text}</Notice>}
       {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
       {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
-        <Notice tone="alert">
+        <Notice tone="problem">
           {view.every && view.byRows ? (
             <>
               Every row these filters match is left out: {derivedReason(view.derived)} The analysis would refuse any study picked from these rows. {derivedChange}
@@ -382,7 +382,7 @@ export function StudiesView(view: StudiesViewProps) {
         </Notice>
       )}
       {unfit.length > 0 && (
-        <Notice tone="alert">
+        <Notice tone="problem">
           <span className="flex flex-col items-start gap-2">
             <span>
               {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.

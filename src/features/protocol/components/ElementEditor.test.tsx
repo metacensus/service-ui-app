@@ -11,6 +11,6 @@ describe("ElementEditor", () => {
       />,
     );
     const field = markup.slice(0, markup.indexOf("What this answer is called"));
-    expect(field.slice(field.lastIndexOf("<div"))).toContain("sm:col-span-2");
+    expect(field.slice(field.lastIndexOf('<div class="mc-field '))).toContain("sm:col-span-2");
   });
 });
