@@ -1,4 +1,4 @@
-// Reviewer-facing labels and accents for task kinds.
+// Reviewer-facing labels for task kinds.
 
 import { REVIEW_TASK_KINDS, type ReviewTaskKind } from "../data/reviewIndex";
 
@@ -8,24 +8,8 @@ const HEADINGS: Readonly<Record<string, string>> = {
   verbatim: "Verbatim",
 };
 
-type KindAccent = { border: string; text: string; bar: string };
-
-const NEUTRAL_ACCENT: KindAccent = {
-  border: "border-l-mc-ink-secondary",
-  text: "text-foreground",
-  bar: "bg-mc-ink-secondary",
-};
-
-const ACCENTS: Readonly<Record<string, KindAccent>> = {
-  inferred: { border: "border-l-mc-blue-bold", text: "text-mc-blue-bold", bar: "bg-mc-blue-bold" },
-  derived: { border: "border-l-mc-blue-mid", text: "text-mc-blue-bold", bar: "bg-mc-blue-mid" },
-  verbatim: NEUTRAL_ACCENT,
-};
-
 /** An engine kind the snapshot does not name is headed by its own word. */
 export const kindHeading = (kind: ReviewTaskKind): string => HEADINGS[kind] ?? kind;
-
-export const kindAccent = (kind: ReviewTaskKind): KindAccent => ACCENTS[kind] ?? NEUTRAL_ACCENT;
 
 const KIND_RANK = new Map(REVIEW_TASK_KINDS.map((kind, i) => [kind, i]));
 
