@@ -5,11 +5,12 @@ import {
   ACROSS,
   choicesOf,
   choose,
-  firstOpen,
   gradeFor,
   gradeOptions,
-  next,
+  nextPaper,
   over,
+  paperDone,
+  paperToGive,
   questionCriteria,
   saveState,
   settle,
@@ -38,46 +39,47 @@ describe("the methodology's criteria", () => {
   });
 });
 
-describe("next", () => {
-  it("leads nowhere until a required criterion is answered", () => {
-    expect(next(ordered, {}, papers, "papr:1", 2)).toBeUndefined();
+describe("nextPaper", () => {
+  it("leads to the next paper not done, done or not itself", () => {
+    expect(nextPaper(ordered, {}, papers, "papr:1")).toEqual({ to: "paper", paperId: "papr:2" });
+    expect(nextPaper(ordered, done({}, "papr:1"), papers, "papr:1")).toEqual({ to: "paper", paperId: "papr:2" });
   });
 
-  it("leads nowhere until a required reason is given", () => {
-    const chosen = choose({}, "papr:1", "crit:own", { value: "yes" });
-    expect(next(ordered, chosen, papers, "papr:1", 2)).toBeUndefined();
-    expect(next(ordered, choose(chosen, "papr:1", "crit:own", { reason: "Table 2." }), papers, "papr:1", 2)).toEqual({
-      to: "paper",
-      paperId: "papr:2",
-    });
+  it("skips a paper done, and wraps round to one before", () => {
+    const three = ["a", "b", "c"];
+    expect(nextPaper(ordered, done({}, "b"), three, "a")).toEqual({ to: "paper", paperId: "c" });
+    expect(nextPaper(ordered, done({}, "b"), three, "c")).toEqual({ to: "paper", paperId: "a" });
   });
 
-  it("leads on from an optional criterion left blank", () => {
-    expect(next(ordered, {}, papers, "papr:1", 0)).toEqual({ to: "criterion", index: 1 });
-  });
-
-  it("counts a not-applicable option as an answer", () => {
-    const na = choose({}, "papr:1", "crit:bias", { value: "na" });
-    expect(firstOpen(ordered, na, "papr:1")).toBe(1);
-  });
-
-  it("leaves a paper only once nothing on it lacks, else leads to the first that does", () => {
-    const required = [{ ...ordered[0]!, criterion: { ...ordered[0]!.criterion, required: true } }, ...ordered.slice(1)];
-    const jumped = choose({}, "papr:1", "crit:own", { value: "yes", reason: "Table 2." });
-    expect(next(required, jumped, papers, "papr:1", 2)).toEqual({ to: "criterion", index: 0 });
-    expect(next(ordered, jumped, papers, "papr:1", 2)).toEqual({ to: "paper", paperId: "papr:2" });
-  });
-
-  it("leads from the last paper to the overall answer", () => {
-    const choices = done(done({}, "papr:1"), "papr:2");
-    expect(next(ordered, choices, papers, "papr:2", 2)).toEqual({ to: "overall" });
+  it("leads to the overall answer once every other paper is done", () => {
+    expect(nextPaper(ordered, done(done({}, "papr:1"), "papr:2"), papers, "papr:2")).toEqual({ to: "overall" });
+    expect(nextPaper(ordered, done({}, "papr:1"), papers, "papr:2")).toEqual({ to: "overall" });
   });
 });
 
-describe("firstOpen", () => {
-  it("opens a paper at its first criterion still open, else its last", () => {
-    expect(firstOpen(ordered, choose({}, "papr:1", "crit:bias", { value: "low" }), "papr:1")).toBe(1);
-    expect(firstOpen(ordered, done({}, "papr:1"), "papr:1")).toBe(2);
+describe("paperDone", () => {
+  const own = choose({}, "papr:1", "crit:own", { value: "yes", reason: "Table 2." });
+
+  it("waits on a required answer and a required reason, not on an optional criterion", () => {
+    expect(paperDone(ordered, {}, "papr:1")).toBe(false);
+    expect(paperDone(ordered, choose({}, "papr:1", "crit:own", { value: "yes" }), "papr:1")).toBe(false);
+    expect(paperDone(ordered, own, "papr:1")).toBe(true);
+  });
+
+  it("counts a not-applicable option as an answer", () => {
+    const required = [{ ...ordered[0]!, criterion: { ...ordered[0]!.criterion, required: true } }, ...ordered.slice(1)];
+    expect(paperDone(required, own, "papr:1")).toBe(false);
+    expect(paperDone(required, choose(own, "papr:1", "crit:bias", { value: "na" }), "papr:1")).toBe(true);
+  });
+});
+
+describe("paperToGive", () => {
+  it("names each required answer missing, then each required reason", () => {
+    expect(paperToGive(ordered, {}, "papr:1")).toEqual(["Changed response", "the reason for Changed response"]);
+    expect(paperToGive(ordered, choose({}, "papr:1", "crit:own", { value: "yes" }), "papr:1")).toEqual([
+      "the reason for Changed response",
+    ]);
+    expect(paperToGive(ordered, done({}, "papr:1"), "papr:1")).toEqual([]);
   });
 });
 

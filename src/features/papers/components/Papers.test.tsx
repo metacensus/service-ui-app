@@ -13,7 +13,12 @@ vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listPapers } } }));
 vi.mock("@/hooks/useTopics", () => ({ useTopic: () => ({ data: { name: "Sleep" } }) }));
 vi.mock("@/components/forms/CreateProtocol/BulkImportPapers", () => ({ BulkImportPapers: () => null }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
-vi.mock("@/lib/routerLink", () => ({ useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }) }));
+vi.mock("@/lib/routerLink", () => ({
+  useRouterLink: () => (to: string, search?: Record<string, string>) => ({
+    href: search ? `${to}?${new URLSearchParams(search)}` : to,
+    linkProps: {},
+  }),
+}));
 // A server render runs no submit, so a lookup's answer is set on the mutation's result.
 vi.mock("@tanstack/react-query", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-query")>();
@@ -26,10 +31,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { canSignQuery } from "@/hooks/useCanSign";
 import { memberListQuery } from "@/features/members/queries";
 import { topicVotesQuery } from "@/hooks/useProps";
-import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
 import { publicationsOf } from "../model/names";
 import { paperScreeningQuery, screeningQuery } from "../data/screening";
@@ -96,16 +99,18 @@ describe("the papers list", () => {
     expect(markup).toContain("Jane Smith");
     expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
     expect(markup).toContain("Search papers.");
-    expect(markup).toContain("No screening proposed");
+    expect(markup).toContain("Not proposed");
   });
 
-  it("shows each paper's latest screening proposal and its votes", () => {
+  it("shows each paper's latest stage with its majority and counts, and not proposed where none is", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
+    queryClient.setQueryData(memberListQuery("t1").queryKey, [{ id: "u1" }, { id: "u2" }, { id: "u3" }]);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Voted on", "Voted") },
       { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", publication: publication("b2", "Proposed", "Proposed") },
       { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", publication: publication("b3", "Not proposed", "Idle") },
+      { id: "p4", topicId: "t1", publicationId: "b4", authorId: "u1", publication: publication("b4", "Against", "Against") },
     ]);
     const proposal = (id: string, type: Prop_Type, paperId: string, recorded: string) =>
       ({ id, authorId: "u1", recorded, content: { topicId: "t1", type, description: "", subject: { paperId } } });
@@ -113,6 +118,7 @@ describe("the papers list", () => {
       proposal("s1", Prop_Type.PaperScreen, "p1", "2026-03-01T00:00:00Z"),
       proposal("e1", Prop_Type.PaperEligible, "p1", "2026-03-02T00:00:00Z"),
       proposal("s2", Prop_Type.PaperScreen, "p2", "2026-03-01T00:00:00Z"),
+      proposal("s4", Prop_Type.PaperScreen, "p4", "2026-03-01T00:00:00Z"),
       proposal("e9", Prop_Type.PaperEligible, "p9", "2026-03-03T00:00:00Z"),
     ]);
     const vote = (propId: string, userId: string, position: Vote_Position) =>
@@ -122,17 +128,21 @@ describe("the papers list", () => {
       vote("e1", "u2", Vote_Position.For),
       vote("e1", "u3", Vote_Position.Against),
       vote("s1", "u1", Vote_Position.For),
+      vote("s2", "u1", Vote_Position.For),
+      vote("s2", "u2", Vote_Position.Against),
+      vote("s4", "u1", Vote_Position.Against),
+      vote("s4", "u2", Vote_Position.Against),
     ]);
 
-    const rows = render(queryClient, <Papers topicId="t1" />)
-      .split("<tbody")[1]
-      .split("<tr")
-      .slice(1);
+    const markup = render(queryClient, <Papers topicId="t1" />);
+    const rows = markup.split("<tbody")[1].split("<tr").slice(1);
     const row = (family: string) => rows.find((tr) => tr.includes(`2021\u00a0${family}`));
 
-    expect(row("Voted")).toContain(">Full text proposed · 2 for · 1 against<");
-    expect(row("Proposed")).toContain(">Title and abstract proposed · no votes<");
-    expect(row("Idle")).toContain(">No screening proposed<");
+    expect(row("Voted")).toContain(">Full text: passing (2–1)<");
+    expect(row("Proposed")).toContain(">Title and abstract: open (1–1)<");
+    expect(row("Against")).toContain(">Title and abstract: failing (0–2)<");
+    expect(row("Idle")).toContain(">Not proposed<");
+    expect(markup).not.toContain("passed");
   });
 
   it.each([
@@ -149,6 +159,55 @@ describe("the papers list", () => {
 
     for (const control of [">Import from PubMed<", ">Add paper<", 'aria-label="Screen 2021\u00a0Smith"'])
       expect(markup.includes(control)).toBe(member);
+  });
+
+  it("opens the paper's page from each row's Screen action, with no drawer", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(papersQuery("t1").queryKey, [
+      { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
+    ]);
+    signedIn(queryClient, true);
+
+    const markup = render(queryClient, <Papers topicId="t1" />);
+
+    expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-papers\/p1"[^>]*aria-label="Screen 2021\u00a0Smith"/);
+    expect(markup).not.toMatch(/<button[^>]*aria-label="Screen/);
+    expect(markup).not.toContain("Screen 2021\u00a0Smith</h2>");
+  });
+
+  describe("papers waiting on the member", () => {
+    const seed = (member: boolean, voted: string[]) => {
+      const queryClient = new QueryClient();
+      queryClient.setQueryData(papersQuery("t1").queryKey, [
+        { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", recorded: "2026-03-01T00:00:00Z", publication: publication("b1", "One", "Alpha") },
+        { id: "p2", topicId: "t1", publicationId: "b2", authorId: "u1", recorded: "2026-03-02T00:00:00Z", publication: publication("b2", "Two", "Beta") },
+        { id: "p3", topicId: "t1", publicationId: "b3", authorId: "u1", recorded: "2026-03-03T00:00:00Z", publication: publication("b3", "Three", "Gamma") },
+      ]);
+      const proposal = (id: string, paperId: string) =>
+        ({ id, authorId: "u2", recorded: "2026-03-01T00:00:00Z", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "", subject: { paperId } } });
+      queryClient.setQueryData(screeningQuery("t1").queryKey, [proposal("s1", "p1"), proposal("s2", "p2")]);
+      queryClient.setQueryData(
+        topicVotesQuery("t1").queryKey,
+        voted.map((propId) => ({ content: { topicId: "t1", propId, userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } }))
+      );
+      signedIn(queryClient, member);
+      return queryClient;
+    };
+
+    it("offers the member one control with the count, which opens the first in the queue", () => {
+      const markup = render(seed(true, []), <Papers topicId="t1" />);
+
+      expect(markup).toMatch(/href="\/topics\/t1\/topic-papers\/p2\?screen=queue"[^>]*>Screen 2 papers waiting on you</);
+    });
+
+    it("counts one paper in the singular, and none when everything is voted on", () => {
+      expect(render(seed(true, ["s2"]), <Papers topicId="t1" />)).toContain(">Screen 1 paper waiting on you<");
+      expect(render(seed(true, ["s1", "s2"]), <Papers topicId="t1" />)).not.toContain("waiting on you");
+    });
+
+    it("offers a non-member nothing to screen", () => {
+      expect(render(seed(false, []), <Papers topicId="t1" />)).not.toContain("waiting on you");
+    });
   });
 
   it.each([
@@ -191,36 +250,63 @@ describe("add paper", () => {
 
 describe("screening", () => {
   const paper = { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") };
-
-  it("lists the paper's screening props with the caller's vote, and offers another screening rather than the form", () => {
+  const screen = { id: "s1", authorId: "u2", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "It fits.", subject: { paperId: "p1" } } };
+  const forVote = { content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } };
+  const seed = (member: boolean, votes: unknown[]) => {
     const queryClient = new QueryClient();
-    queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, [
-      { id: "s1", authorId: "u2", content: { topicId: "t1", type: Prop_Type.PaperScreen, description: "It fits.", subject: { paperId: "p1" } } },
-    ]);
-    queryClient.setQueryData(topicVotesQuery("t1").queryKey, [
-      { content: { topicId: "t1", propId: "s1", userId: "u1", position: Vote_Position.For, explanation: "", citations: [] } },
-    ]);
-    signedIn(queryClient, true);
+    queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, [screen]);
+    queryClient.setQueryData(topicVotesQuery("t1").queryKey, votes as never);
+    signedIn(queryClient, member);
+    return queryClient;
+  };
 
-    const markup = render(queryClient, <Screening topicId="t1" paper={paper} />);
+  it("lists the paper's screening props with the caller's vote, and offers to change it and to propose another, not the forms", () => {
+    const markup = render(seed(true, [forVote]), <Screening topicId="t1" paper={paper} member queue={false} />);
 
     expect(markup).toContain("Title and abstract");
     expect(markup).toContain("It fits.");
     expect(markup).toContain("1 for · Your vote: For");
     expect(markup).toContain(">Change your vote<");
     expect(markup).toContain(">Propose another screening<");
-    expect(markup).not.toContain(">Propose<");
+    expect(markup).not.toContain(">Propose and vote<");
+    expect(markup).not.toContain(">Cast vote<");
+  });
+
+  it("draws the vote form open on a prop the member has not voted on", () => {
+    const markup = render(seed(true, []), <Screening topicId="t1" paper={paper} member queue={false} />);
+
+    expect(markup).toContain(">Cast vote<");
+    expect(markup).toContain("Your position");
+    expect(markup).not.toContain(">Change your vote<");
+  });
+
+  it("leaves a non-member the cards to read, with no form, change or proposal", () => {
+    const markup = render(seed(false, []), <Screening topicId="t1" paper={paper} member={false} queue={false} />);
+
+    expect(markup).toContain("It fits.");
+    for (const control of [">Cast vote<", ">Change your vote<", ">Propose another screening<", ">Propose and vote<"])
+      expect(markup).not.toContain(control);
+  });
+
+  it("says in the queue how many papers wait, and links back to the list", () => {
+    const markup = render(seed(true, []), <Screening topicId="t1" paper={paper} member queue />);
+
+    expect(markup).toContain('role="status"');
+    expect(markup).toContain(">Back to the papers<");
   });
 
   it("says when the paper is not screened yet, and offers the form in its name's words", () => {
     const queryClient = new QueryClient();
+    signedIn(queryClient, true);
+    queryClient.setQueryData(topicVotesQuery("t1").queryKey, []);
     queryClient.setQueryData(papersQuery("t1").queryKey, [paper]);
     queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, []);
 
-    const markup = render(queryClient, <Screening topicId="t1" paper={paper} />);
+    const markup = render(queryClient, <Screening topicId="t1" paper={paper} member queue={false} />);
 
     expect(markup).toContain("Not screened yet");
     expect(markup).toContain("2021\u00a0Smith meets the topic&#x27;s criteria on its title and abstract.");
-    expect(markup).toContain(">Propose<");
+    expect(markup).toContain(">Propose and vote<");
+    expect(markup).toContain("Your position");
   });
 });
