@@ -247,3 +247,26 @@ test("a registration signed by its author shows the signed-record mark; one chan
   await expect(rows.first().getByRole("img", { name: /^Protected/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test.describe("a topic with no protocol", () => {
+  // Its read answers 404, which the browser logs.
+  test.use({ tolerated: [`${api}/topic/t1/protocol`] });
+
+  test("offers a non-member no Create protocol, and a member one that opens the start chooser in place", async ({ page }) => {
+    let members: unknown[] = [];
+    await page.route(new RegExp(`${api}/topic/t1/protocol$`), (route) => route.fulfill({ status: 404, body: "" }));
+    await page.route(new RegExp(`${api}/topic/t1/member$`), (route) => route.fulfill(json({ items: members })));
+    await open(page);
+    await expect(page.getByText("This topic has no protocol. It says what is extracted from each paper.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create protocol" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Create protocol" })).toHaveCount(0);
+
+    members = [{ id: "u1" }];
+    await page.reload();
+    await page.getByRole("button", { name: "Create protocol" }).click();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("button", { name: "Create protocol" })).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
+});

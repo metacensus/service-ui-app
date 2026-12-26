@@ -5,7 +5,7 @@ import { apiClient, is4xx } from "@/lib/apiClient";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
-import { resultsIndex, resultsPapers, runResultsData, selectRun, type RunResultsData } from "./runModel";
+import { resultsIndex, resultsPapers, runResultsData, runSelection, type RunResultsData, type RunSelection } from "./runModel";
 import { useLocation } from "@tanstack/react-router";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
@@ -80,10 +80,16 @@ export const useSortParam = (): TitleSort | undefined => {
   return sort === "ascending" || sort === "descending" ? sort : undefined;
 };
 
+/** The run the URL's `run` names, or the topic's newest sealed run, and why there is none when there is none. */
+export function useRunSelection(topicId: string): UseQueryResult<RunSelection> {
+  const runId = useRunParam();
+  return useQuery({ ...runsQuery(topicId), select: (runs) => runSelection(runs, runId) });
+}
+
 /** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
 export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
   const runId = useRunParam();
-  return useQuery({ ...runsQuery(topicId), select: (runs) => selectRun(runs, runId) });
+  return useQuery({ ...runsQuery(topicId), select: (runs) => runSelection(runs, runId).run });
 }
 
 type Read<T> = Pick<UseQueryResult<T>, "data" | "error" | "isPending"> & { refetch: () => Promise<unknown> };

@@ -50,7 +50,7 @@ export function saveError(error: unknown): string {
   if (isUnserved(error)) return "Saving protocols is not available yet.";
   switch (status(error)) {
     case 409:
-      return "This topic has a protocol already. Close this and edit that one.";
+      return "Someone else created this topic's protocol first. The one shown is theirs.";
     case 400:
       return "It names a section or element the protocol doesn't hold, or holds an element it can't take. Reopen it and try again.";
     case 403:
