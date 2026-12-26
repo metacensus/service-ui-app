@@ -8,7 +8,6 @@ import {
   type Paper,
   type UnsignedClient,
   type Result,
-  type ResultEvidence,
   type ResultRow,
   type ResultSummary,
   type Run,

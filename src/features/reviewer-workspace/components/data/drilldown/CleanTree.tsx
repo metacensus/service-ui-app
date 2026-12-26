@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Chip, SearchInput, Tree, runFieldName, type RunTerms, type TreeNodeState } from "@metacensus/library-ui";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
-import { selectionKey, type Selection } from "./selection";
+import type { Selection } from "./selection";
 import {
   LINE_FIELDS,
   identityOf,

@@ -17,10 +17,4 @@ export function emptyText(provenance?: ProvenanceEntry | null): string {
 /** A value already in words, or what an empty one says. */
 export const wordsOrEmpty = (words: unknown, provenance?: ProvenanceEntry | null): string =>
   words === null || words === undefined || words === "" ? emptyText(provenance) : String(words);
-
-/** Identity entries worth showing as chips, in stable order, sans document_id. */
-function identityChips(identity: Identity): [string, string][] {
-  return Object.entries(identity)
-    .filter(([key, value]) => key !== "document_id" && value != null)
-    .map(([key, value]) => [key, String(value)]);
 }
