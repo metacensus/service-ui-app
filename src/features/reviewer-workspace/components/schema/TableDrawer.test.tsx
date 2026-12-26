@@ -21,10 +21,12 @@ describe("TableDrawer", () => {
     </QueryClientProvider>
   );
 
-  it("heads with the table's name and row count, and a close control", () => {
+  it("heads with the table's name and row count, and an expand and a close control, contracted", () => {
     expect(html).toContain("Sample");
     expect(html).toContain("1,200 rows");
+    expect(html).toContain('aria-label="Expand Sample"');
     expect(html).toContain('aria-label="Close Sample"');
+    expect(html).not.toContain("data-expanded");
   });
 
   it("holds Mapping and Rows as tabs, Mapping first and selected", () => {
