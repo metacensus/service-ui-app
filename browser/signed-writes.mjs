@@ -12,6 +12,27 @@ const securityKey = {
   automaticPresenceSimulation: true,
 };
 
+/**
+ * Waits for the first response the predicate accepts and reads its JSON body while the response is live,
+ * since a navigation discards a body that has not been read. Resolves to the response and its parsed body.
+ * A body that fails to read ends the wait with the cause when the status is 200; any other status leaves the body undefined, for the caller's status assert to report first.
+ */
+async function waitForJSON(page, predicate) {
+  const bodies = new WeakMap();
+  const response = await page.waitForResponse(async (candidate) => {
+    if (!predicate(candidate)) return false;
+    try {
+      bodies.set(candidate, await candidate.json());
+    } catch (error) {
+      if (candidate.status() === 200) {
+        throw new Error(`The body of ${candidate.request().method()} ${candidate.url()} did not read as JSON`, { cause: error });
+      }
+    }
+    return true;
+  });
+  return [response, bodies.get(response)];
+}
+
 /** Signs up and enrols a security key as the second key, ending on the dashboard. */
 async function createAccount(page, origin, cdp, internal) {
   const email = `topic-${randomUUID()}@example.test`;
@@ -28,8 +49,8 @@ async function createAccount(page, origin, cdp, internal) {
   }
   // The authenticated layout holds a one-key account on the account page, whatever page it asks for.
   const selfURL = new URL(`${apiPrefix}/self`, origin);
-  const [selfResponse] = await Promise.all([
-    page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
+  const [[, self]] = await Promise.all([
+    waitForJSON(page, response => response.url() === selfURL.href && response.status() === 200),
     page.goto(new URL("/dashboard", origin).href),
   ]);
   await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
@@ -42,7 +63,6 @@ async function createAccount(page, origin, cdp, internal) {
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
   const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
   assert.equal(enrolled.length, 1, "the Keys section must create one credential on the security key");
-  const self = await selfResponse.json();
   assert.equal(self.content.email, email);
   assert.ok(self.id, "the signed-up user must have an ID");
   // The signed writes sign with this device's key, and count its assertions.
@@ -67,12 +87,12 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   await page.goto(new URL("/device/approve#BCDFGHJK", origin).href, { waitUntil: "commit" });
   await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
   const selfURL = new URL(`${apiPrefix}/self`, origin);
-  const [selfResponse] = await Promise.all([
-    page.waitForResponse(response => response.url() === selfURL.href && response.status() === 200),
+  const [[, self]] = await Promise.all([
+    waitForJSON(page, response => response.url() === selfURL.href && response.status() === 200),
     page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
   ]);
   await page.waitForURL("**/device/approve#BCDFGHJK");
-  assert.equal((await selfResponse.json()).content.email, email);
+  assert.equal(self.content.email, email);
   assert.equal(await page.getByLabel("Code").inputValue(), "BCDF-GHJK");
   console.log("Logged in with the second key and returned to the approval page with its code.");
 }
@@ -157,10 +177,9 @@ export async function checkWrites(browser, origin, api) {
     Buffer.from(record.userSignature.assertion.authenticatorData, "base64url").readUInt32BE(33);
 
   /** Checks one signed POST's response against the API's read of the record it wrote. */
-  async function readBack({ created, path, content }) {
+  async function readBack({ created, record, path, content }) {
     const voteList = path.endsWith("/vote");
     assert.equal(created.status(), 200, `POST ${path} failed`);
-    const record = await created.json();
     if (!voteList) assert.ok(record.id, "creation must return the minted ID");
     const authorization = await created.request().headerValue("authorization");
     assert.ok(authorization, "creation must use the logged-in session");
@@ -186,12 +205,12 @@ export async function checkWrites(browser, origin, api) {
       await route.continue();
     });
     const before = await credential();
-    const [created] = await Promise.all([
-      page.waitForResponse(posted(url)),
+    const [[created, record]] = await Promise.all([
+      waitForJSON(page, posted(url)),
       scope.getByRole("button", { name: button, exact: true }).click(),
     ]);
     await page.unroute(url);
-    const stored = await readBack({ created, path, content });
+    const stored = await readBack({ created, record, path, content });
     await scope.waitFor({ state: "hidden" });
     const after = await credential();
     assert.equal(after.credentialId, before.credentialId);
@@ -213,9 +232,9 @@ export async function checkWrites(browser, origin, api) {
       await route.continue();
     });
   }
-  const [createdTopic, createdQuestion] = await Promise.all([
-    page.waitForResponse(posted(topicURL)),
-    page.waitForResponse((response) =>
+  const [[createdTopic, topicRecord], [createdQuestion, questionRecord]] = await Promise.all([
+    waitForJSON(page, posted(topicURL)),
+    waitForJSON(page, (response) =>
       response.request().method() === "POST" && response.url().startsWith(`${topicURL}/`) && response.url().endsWith("/prop")),
     // A member's first press that signs a record opens its explanation before the device asks.
     (async () => {
@@ -223,11 +242,11 @@ export async function checkWrites(browser, origin, api) {
       await page.getByRole("alertdialog").getByRole("button", { name: "Continue", exact: true }).click();
     })(),
   ]);
-  const topic = await readBack({ created: createdTopic, path: topicPath, content: { name, description } });
+  const topic = await readBack({ created: createdTopic, record: topicRecord, path: topicPath, content: { name, description } });
   const questionPath = `${topicPath}/${encodeURIComponent(topic.id)}/prop`;
   assert.equal(new URL(createdQuestion.url()).pathname, questionPath, "the question must be proposed on the new topic");
   const topicQuestion = await readBack({
-    created: createdQuestion, path: questionPath, content: { topicId: topic.id, type: "TopicQuestion", description: question },
+    created: createdQuestion, record: questionRecord, path: questionPath, content: { topicId: topic.id, type: "TopicQuestion", description: question },
   });
   await dialog.waitFor({ state: "hidden" });
   const after = await credential();
