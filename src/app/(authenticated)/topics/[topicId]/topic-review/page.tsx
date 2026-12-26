@@ -11,8 +11,7 @@ import {
 } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
 import { taggedName } from "@/lib/accountTag";
-import ReviewDecidedHistory from "@/features/reviewer-workspace/components/ReviewDecidedHistory";
-import ReviewKindSection from "@/features/reviewer-workspace/components/ReviewKindSection";
+import ReviewTaskList from "@/features/reviewer-workspace/components/ReviewTaskList";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewLandingFilters from "@/features/reviewer-workspace/components/ReviewLandingFilters";
 import ReviewProgressHeader from "@/features/reviewer-workspace/components/ReviewProgressHeader";
@@ -24,24 +23,17 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import {
-  readReviewExpansion,
-  writeReviewExpansion,
-} from "@/features/reviewer-workspace/model/reviewSession";
-import {
   buildReviewLanding,
-  decidedTaskHistory,
   REVIEW_LANDING_ALL,
   REVIEW_TASK_DEFAULT_FILTERS,
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
-import type { ReviewTaskKind } from "@/features/reviewer-workspace/data/reviewIndex";
-import { NoRun, RunPicker, useRunParam, useRunSelection } from "@/features/extraction";
+import { NoRun, resultsIndexPath, useRunParam, useRunSelection } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
 import {
   useReviewSessionFlag,
-  useSessionValue,
 } from "@/features/reviewer-workspace/hooks/useSessionValue";
 import { useLocation } from "@tanstack/react-router";
 
@@ -57,12 +49,6 @@ const TopicReview = ({ params }: Props) => {
   const origin = parseReviewOrigin(searchParams.get("from"), searchParams);
   const [filters, setFilters] = useState(REVIEW_TASK_DEFAULT_FILTERS);
   const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");
-  const [expansion, setExpansionValue] = useSessionValue(
-    readReviewExpansion,
-    writeReviewExpansion
-  );
-  const setExpansion = (kind: ReviewTaskKind, open: boolean) =>
-    setExpansionValue({ ...expansion, [kind]: open });
 
   const runParam = useRunParam();
   const selection = useRunSelection(topicId);
@@ -104,19 +90,15 @@ const TopicReview = ({ params }: Props) => {
     runId !== null && (indexQuery.isPending || judgmentsStatus.isPending || approved.loading);
   const approvedFailed = !indexQuery.isError && approved.failed;
   const emptyApproved = landing?.scope.emptyApproved ?? false;
-  const listedCount =
-    landing?.sections.reduce((n, s) => n + s.rows.length, 0) ?? 0;
+  const listedCount = landing?.list.length ?? 0;
   const taskHref = (row: ReviewTaskRow) => unitHrefWithOrigin(base, row.task.id, origin, runParam);
-  const decided = useMemo(
-    () => (landing ? decidedTaskHistory(landing.rows, judgments) : []),
-    [landing, judgments]
-  );
-
   const filterBar = (
     <ReviewLandingFilters
       topicId={topicId}
       filters={shownFilters}
       paperIds={landing?.scope.paperIds ?? []}
+      kinds={landing?.kinds ?? []}
+      candidates={landing?.candidates ?? 0}
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
       onChange={setFilters}
@@ -128,6 +110,9 @@ const TopicReview = ({ params }: Props) => {
   );
 
   const startNext = landing?.next ? routerLink(taskHref(landing.next)) : null;
+  const results = routerLink(resultsIndexPath(topicId, runParam));
+  const analysis = routerLink(`/topics/${topicId}/topic-analysis`);
+  const allDecided = !!landing && !landing.next && landing.panel.allDecided;
   const dataTable = routerLink(withRun(`${base}/data?mode=table`, runParam));
 
   return (
@@ -140,13 +125,11 @@ const TopicReview = ({ params }: Props) => {
         description={
           runId && (
           <>
-            High-leverage extraction decisions, ordered by their impact on the
-            evidence base.
+            Tasks are grouped by kind; within each kind, required tasks come first, then those the run selected for a check.
             {reviewerName && (
-              <>
-                {" "}
+              <span className="mt-1 block text-sm">
                 Reviewing as <strong>{userId ? taggedName(reviewerName, userId) : reviewerName}</strong>.
-              </>
+              </span>
             )}
           </>
           )
@@ -160,11 +143,12 @@ const TopicReview = ({ params }: Props) => {
         }
       />
 
+      {landing && !emptyApproved && <ReviewProgressHeader panel={landing.panel} />}
+
       {selection.isPending && <LoadingState className="mt-6" label="Loading the run" />}
       {why === "none" && <NoExtraction topicId={topicId} />}
       {why && why !== "none" && (
-        <div className="mt-6 flex flex-col gap-6">
-          <RunPicker topicId={topicId} />
+        <div className="my-6">
           <NoRun why={why} />
         </div>
       )}
@@ -218,41 +202,35 @@ const TopicReview = ({ params }: Props) => {
 
       {landing && !emptyApproved && (
         <div className="mt-6 flex flex-col gap-4">
-          <ReviewProgressHeader
-            panel={landing.panel}
-            whole={landing.whole}
-            toCheck={landing.toCheck}
-          />
-
           {filterBar}
 
-          {!landing.next && landing.panel.allDecided && (
-            <Notice tone="success">
-              All tasks to check are decided.
+          {allDecided && (
+            <Notice tone="success" data-testid="all-decided">
+              <p>Every task to check is decided.</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <Button variant="secondary" size="compact" {...results.linkProps} href={results.href}>
+                  Read the results
+                </Button>
+                <Button variant="secondary" size="compact" {...analysis.linkProps} href={analysis.href}>
+                  Go to Analysis
+                </Button>
+              </div>
             </Notice>
           )}
 
-          {listedCount === 0 && (
+          {listedCount === 0 && !(allDecided && shownFilters.status === "open") && (
             <EmptyState>No tasks match these filters.</EmptyState>
           )}
 
-          {landing.sections.map((section) => (
-            <ReviewKindSection
+          {listedCount > 0 && (
+            <ReviewTaskList
+              key={`${shownFilters.paperId}|${shownFilters.kind}|${shownFilters.status}`}
               topicId={topicId}
-              key={section.kind}
-              section={section}
+              rows={landing.list}
               taskHref={taskHref}
-              open={expansion[section.kind] ?? false}
-              onOpen={(open) => setExpansion(section.kind, open)}
+              nameOf={nameOf}
             />
-          ))}
-
-          <p data-testid="landing-hint" className="text-xs text-muted-foreground">
-            Select a task above to open it. Confirming or correcting a task
-            opens the next undecided one.
-          </p>
-
-          <ReviewDecidedHistory topicId={topicId} entries={decided} taskHref={taskHref} nameOf={nameOf} />
+          )}
         </div>
       )}
     </div>

@@ -1,7 +1,15 @@
-export { RunName } from "./RunName";
+export { RunControl } from "./RunControl";
 export { NoRun } from "./NoRun";
+export {
+  EXTRACTION_TABS,
+  extractionTabPath,
+  readExtractionTab,
+  tabOfPath,
+  writeExtractionTab,
+  type ExtractionTab,
+} from "./extractionTab";
 export { RunResults } from "./RunResults";
-export { ResultsIndex, ResultsPager, RunPicker, resultsIndexPath } from "./ResultsIndex";
+export { ResultsIndex, ResultsPager, resultsIndexPath } from "./ResultsIndex";
 export {
   resultQuery,
   resultsQuery,

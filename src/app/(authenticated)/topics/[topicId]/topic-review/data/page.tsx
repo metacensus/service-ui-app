@@ -3,7 +3,7 @@
 import DataModeShell from "@/features/reviewer-workspace/components/DataModeShell";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { NoRun, RunName, RunPicker, useRunSelection } from "@/features/extraction";
+import { NoRun, useRunSelection } from "@/features/extraction";
 import { LoadingState } from "@metacensus/library-ui";
 import {
   parseDataMode,
@@ -31,7 +31,6 @@ const TopicReviewData = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      <RunName topicId={params.topicId} />
       {selection.isPending ? (
         <LoadingState label="Loading the run" className="mt-6" />
       ) : runId ? (
@@ -39,8 +38,7 @@ const TopicReviewData = ({ params }: Props) => {
       ) : why === "none" ? (
         <NoExtraction topicId={params.topicId} />
       ) : (
-        <div className="mt-6 flex flex-col gap-6">
-          <RunPicker topicId={params.topicId} />
+        <div className="my-6">
           <NoRun why={why} />
         </div>
       )}

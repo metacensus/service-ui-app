@@ -8,8 +8,6 @@ vi.mock("@/features/extraction", async (importOriginal) => ({
   useRunParam: () => undefined,
   useSelectedRun: () => held.selection,
   NoRun: ({ why }: { why: string }) => `[NoRun ${why}]`,
-  RunPicker: () => "[RunPicker]",
-  RunName: () => null,
 }));
 vi.mock("@/features/reviewer-workspace/components/NoExtraction", () => ({ default: () => "[NoExtraction]" }));
 vi.mock("@/features/reviewer-workspace/components/ReviewSubNav", () => ({ default: () => null }));
@@ -30,7 +28,6 @@ describe("The data page", () => {
     held.selection = settled({ run: null, why });
     const html = renderToStaticMarkup(<Data params={{ topicId: "t1" }} />);
     expect(html).toContain(words);
-    expect(html).toContain("[RunPicker]");
     expect(html).not.toContain("[NoExtraction]");
   });
 

@@ -11,7 +11,6 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
-import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useTopicPapers } from "@/features/papers";
 import { NoRun, useRunParam, useRunSelection } from "@/features/extraction";
@@ -81,7 +80,6 @@ const TopicReviewUnit = ({ params }: Props) => {
   const frame = (children: ReactNode, { back = true }: { back?: boolean } = {}) => (
     <div>
       <ReviewSubNav topicId={topicId} dataMode={origin?.mode ?? null} />
-      <ReviewStorageNotice mode={storageMode} />
       {back && (
         <div className="mt-6">
           <Button variant="secondary" href={backLink.href} {...backLink.linkProps}>
@@ -168,6 +166,7 @@ const TopicReviewUnit = ({ params }: Props) => {
       comments={comments}
       reviewerName={reviewerName}
       addComment={addComment}
+      storageMode={storageMode}
     />,
     { back: false }
   );
