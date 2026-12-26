@@ -8,11 +8,15 @@ import {
   type Run,
   type Value,
 } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import {
   reviewIndexFromSets,
   reviewTaskId,
-  reviewTasksFromSets,
+  reviewTasksFromSets as tasksIn,
 } from "./api-units";
+
+const reviewTasksFromSets = (paperId: string, sets: ReviewSet[], result: Result, run?: Run, terms = runTerms({})) =>
+  tasksIn(paperId, sets, result, run, terms);
 
 // Synthetic: two papers, P1 with rows r1 and r2, P2 with row s1.
 
@@ -242,5 +246,17 @@ describe("a cell's rules", () => {
   it("takes an uncovering item's members only from the cells that cite its evidence, not from cells whose rules used it", () => {
     const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]])).papers[0].task_list;
     expect(atom).toBeUndefined();
+  });
+});
+
+describe("a review task's values", () => {
+  it("read through the run's terms: a retired entry shows as the one that replaced it", () => {
+    const colours = runTerms({
+      vocabularies: [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }],
+    });
+    const crimson: Value = { kind: Value_Kind.Term, text: "", number: "", flag: false, missing: "", term: { vocabulary: "colour", id: "crimson", printed: "" } };
+    const row = { entity: "colour_batch", key: "c1", parentKey: "", cells: [{ field: "colour", values: [crimson], evidenceKeys: [], derivations: [] }] };
+    const doc = reviewTasksFromSets("P9", [set("P9", [item("v", { covers: [{ rowKey: "c1", field: "colour" }] })])], result("P9", [row]), undefined, colours);
+    expect(doc.tasks[0].questions[0].values[0].value).toBe("Scarlet");
   });
 });

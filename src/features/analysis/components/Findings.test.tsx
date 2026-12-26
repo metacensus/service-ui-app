@@ -18,6 +18,10 @@ vi.mock("../hooks/usePlace", async () => {
   const { INITIAL_PLACE } = await import("../model/place");
   return { usePlace: () => [INITIAL_PLACE, vi.fn()] };
 });
+vi.mock("@/features/extraction", async (original) => {
+  const { runTerms } = await import("@metacensus/library-ui");
+  return { ...(await original<typeof import("@/features/extraction")>()), useRunTerms: () => ({ terms: runTerms({}), isPending: false }) };
+});
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1/analysis", searchStr: "?run=gone&place=q2" }),

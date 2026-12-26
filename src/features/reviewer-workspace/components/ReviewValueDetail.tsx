@@ -75,6 +75,7 @@ const ReviewValueDetail = ({
               noun={rules.several ? "values" : "value"}
               shown={[]}
               column={(name) => rules.columns[name]}
+              entity=""
               passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);
                 if (where.kind === "again")

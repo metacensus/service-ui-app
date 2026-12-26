@@ -2,7 +2,8 @@ import { useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/lib/utils";
-import { useRun, vocabulariesQuery, type FrameRead } from "../../data/api-schema";
+import { vocabulariesQuery } from "@/features/extraction";
+import { useRun, type FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
 import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
