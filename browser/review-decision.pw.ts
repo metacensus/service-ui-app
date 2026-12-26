@@ -229,6 +229,7 @@ test.describe("when the topic refuses the member's judgment", () => {
       await page.getByLabel(field).fill("118");
       await page.getByRole("button", { name: /^Save/ }).click();
       await expect(page.getByLabel(field)).toBeFocused();
+      await expect(page.getByLabel(field)).toHaveAttribute("aria-invalid", "true");
       await expect(page.getByLabel(field)).toHaveAccessibleDescription(/Only the topic's members/);
     });
 });

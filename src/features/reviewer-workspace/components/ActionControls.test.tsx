@@ -34,6 +34,6 @@ describe("ActionControls", () => {
     act(() => button("Confirm").focus());
     act(() => button("Confirm").click());
     await act(async () => settle());
-    expect(document.activeElement).not.toBe(button("Reject"));
+    expect(document.activeElement).toBe(button("Confirm"));
   });
 });

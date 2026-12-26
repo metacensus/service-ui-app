@@ -66,7 +66,6 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     setRefocus(null);
   }, [refocus, busy]);
 
-  // `back` is the button a closed form hands focus to; a decision that leaves the task has none.
   const close = (back: Open = shown) => {
     setRefocus(back);
     setOpen(null);
@@ -79,12 +78,12 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     setError(null);
   };
 
-  const run = async (decision: JudgmentDecision, back: Open) => {
+  const run = async (decision: JudgmentDecision) => {
     setBusy(true);
     setError(null);
     try {
       await onDecide(decision);
-      close(back);
+      close(decision.act === "confirmed" ? null : shown);
       setCorrectedValue("");
       setNote("");
     } catch (cause) {
@@ -99,11 +98,11 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     shown === "corrected" ? correctedValue.trim() !== "" : shown === "rejected" && reason !== "";
   const submit = () => {
     if (!complete || disabled) return;
-    if (shown === "rejected") return void run({ itemKey, act: "rejected", note: reason }, shown);
+    if (shown === "rejected") return void run({ itemKey, act: "rejected", note: reason });
     if (shown === "corrected" && cell) {
       const parsed = parseCorrectionValue(correctedValue, cell);
       if (!parsed.ok) return setError(parsed.error);
-      void run({ itemKey, act: "corrected", corrected: parsed.value, note: reason || undefined }, shown);
+      void run({ itemKey, act: "corrected", corrected: parsed.value, note: reason || undefined });
     }
   };
 
@@ -136,7 +135,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
           onClick={() => {
             // A refusal of Confirm shows under the row, not in a form it left open.
             setOpen(null);
-            void run({ itemKey, act: "confirmed" }, null);
+            void run({ itemKey, act: "confirmed" });
           }}
         >
           Confirm
