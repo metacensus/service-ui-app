@@ -473,9 +473,9 @@ const topicAnalysisPaperRoute = createRoute({
   path: "papers/$paperId",
   validateSearch: walkSearch,
   component: function TopicAnalysisPaperRoute() {
-    const { paperId } = topicAnalysisPaperRoute.useParams();
+    const { questionId, paperId } = topicAnalysisPaperRoute.useParams();
     const { criterion } = topicAnalysisPaperRoute.useSearch();
-    return <PaperStepPage key={paperId} paperId={paperId} criterion={criterion} />;
+    return <PaperStepPage key={`${questionId}/${paperId}`} paperId={paperId} criterion={criterion} />;
   },
 });
 

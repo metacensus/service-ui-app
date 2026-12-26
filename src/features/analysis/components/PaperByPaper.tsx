@@ -49,13 +49,16 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   );
 }
 
+/** The id of the findings a paper's count opens. */
+const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+
 /** Mounted only while its row is open, so the paper's file list is read then. */
 function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {
   const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper), terms });
   const { tables, stray } = bandOf(run, result, terms);
   return (
     <ReadingLayout evidence={evidence}>
-      <div className="flex w-full flex-col gap-4 [contain:inline-size]">
+      <div id={findingsId(paper.paperId)} className="flex w-full flex-col gap-4 [contain:inline-size]">
         {tables.map((table) => (
           <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} terms={terms} />
         ))}
@@ -91,6 +94,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
         type="button"
         className="underline"
         aria-expanded={open}
+        aria-controls={open ? findingsId(p.paperId) : undefined}
         onClick={() => void setPlace({ found: open ? place.found.filter((id) => id !== p.paperId) : [...place.found, p.paperId] })}
       >
         {counted(n, one, many)}
@@ -125,10 +129,11 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
     },
     {
       key: "values",
-      header: "Values found",
+      description: "A cell holding a value counts once, however many values it lists.",
+      header: "Answers found",
       sortable: true,
       value: (p) => counts(p)?.values ?? 0,
-      render: (p) => countButton(p, counts(p)?.values, "value", "values"),
+      render: (p) => countButton(p, counts(p)?.values, "answer", "answers"),
     },
     {
       key: "data",
