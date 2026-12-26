@@ -176,7 +176,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}
-                value={working.operator}
+                // An unset operator keeps no more than an is-not does, as `filterText` reads it.
+                value={working.operator === AnalysisFilter_Operator.In ? AnalysisFilter_Operator.In : AnalysisFilter_Operator.NotIn}
                 onChange={(operator) => setWorking({ ...working, operator })}
               />
               <table aria-label={`${plainOf(picked.name)} values`} className="w-full table-fixed text-sm">

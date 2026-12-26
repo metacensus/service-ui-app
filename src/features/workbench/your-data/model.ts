@@ -354,7 +354,7 @@ export const unreadText = (filter: AnalysisFilter, clause: boolean): string =>
   } no row by it. ${clause ? "Choose another field." : "Choose another field or remove the filter."}`;
 
 /** The filters every candidate row keeps, under `counts` the arms of which it keeps one, and the fields of either the
- *  analysis cannot read, which hold no value on any row; unset for none. */
+ *  analysis cannot read, which hold no value on any row. */
 export type Reading = { filters: AnalysisFilter[]; arms: AnalysisFilter[]; unread: ReadonlySet<string> };
 
 /** How a selection reads its rows. Without `counts`, every clause and filter

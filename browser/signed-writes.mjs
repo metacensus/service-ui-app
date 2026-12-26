@@ -17,7 +17,7 @@ const securityKey = {
  * and fulfils the page with it, so the page never holds a response a navigation can discard.
  * Register it before the action that sends the request, and `await` the registration.
  * `done` resolves to the first request's response and its parsed body: the response answers `status()`, `url()` and `request()`.
- * A body that fails to read ends the wait with the cause when the status is 200; at any other status it is left undefined, for the caller's status assert to report first.
+ * A body that fails to read ends the wait with the cause when the status is 200; at any other status a body that does not parse is left undefined, for the caller's status assert to report first.
  * `hold` runs before a request is sent on; `accepts` filters the responses that resolve `done`, and the rest pass through.
  * `redact` leaves the parse error's cause out, for a body that carries credentials.
  * `stop()` removes the route.

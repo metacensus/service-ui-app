@@ -161,8 +161,10 @@ export const leftOutText = ({ change, where, what }: Line) => (KEYED.has(change.
 const inYourData = (lines: readonly Line[]) => lines.every((line) => YOUR_DATA_PARTS.has(line.change.part));
 
 /** Where ticked lines land when all are Your data's: its filters when each is a filter, else its data. */
-export const intoOf = (lines: readonly Line[]): "filters" | "data" | undefined =>
-  lines.length === 0 ? undefined : lines.every((line) => line.change.part === Part.Filter) ? "filters" : inYourData(lines) ? "data" : undefined;
+export const intoOf = (lines: readonly Line[]): "filters" | "data" | undefined => {
+  if (lines.length === 0) return undefined;
+  return lines.every((line) => line.change.part === Part.Filter) ? "filters" : inYourData(lines) ? "data" : undefined;
+};
 
 /** The button that applies `ticked`: the held path's words when it runs, else the count it uses and where it goes. */
 export const buttonText = (ticked: readonly Line[], runs: boolean) => {
