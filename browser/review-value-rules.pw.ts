@@ -114,7 +114,7 @@ test("a passage the PDF could not be searched for says why, and nothing is throw
 
 test("Review's value view shows the columns a rule used", async ({ page }) => {
   const detail = await openUnit(page, "also-used");
-  await expect(detail.getByText("Also used: n 40 · age_range")).toBeVisible();
+  await expect(detail.getByText("Also used: n 40 · age range")).toBeVisible();
 });
 
 test("Review's value view says a change of the columns set the value", async ({ page }) => {
