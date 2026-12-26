@@ -74,9 +74,9 @@ test("two papers of one year and first author read apart on the papers table, an
   await serveTopic(page);
   await page.goto("/topics/t1/topic-papers");
   const table = page.getByRole("grid", { name: "Papers" });
-  await expect(table.getByRole("link", { name: /2023a\sSmith/ })).toBeVisible();
+  await expect(table.getByRole("link", { name: /^Paper: 2023a\sSmith/ })).toBeVisible();
   // The table lists the latest added first.
-  const latest = table.getByRole("link", { name: /2023b\sSmith/ });
+  const latest = table.getByRole("link", { name: /^Paper: 2023b\sSmith/ });
   await expect(latest).toBeVisible();
   await previewsTitle(page, latest, "Sleep extension", page.getByRole("searchbox", { name: "Search papers" }));
 });

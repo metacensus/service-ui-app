@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TOPIC } from "../fake/fixtures";
@@ -153,7 +154,11 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       error: null,
       refetch: () => {},
     };
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={handle.view!} spec={handle} chat={{ fill: () => {}, explain: () => {} }} />);
+    const markup = renderToStaticMarkup(
+      <ToastProvider>
+        <YourData topicId={TOPIC} view={handle.view!} spec={handle} chat={{ fill: () => {}, explain: () => {} }} />
+      </ToastProvider>,
+    );
     expect(markup.match(/Can&#x27;t be read with this question/g)).toHaveLength(1);
     expect(markup.indexOf("Can&#x27;t be read with this question")).toBeGreaterThan(markup.indexOf(`>${plainOf(names.region)}<`));
   });

@@ -29,6 +29,8 @@ const choose = () => act(() => host!.querySelector<HTMLInputElement>('input[type
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // jsdom has no ResizeObserver, which the library's PageHeader reads.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   useDataSets.mockReturnValue({ dataSets: [dataSet], isPending: false, error: undefined, refetch: vi.fn() });
   useCreateSpec.mockReturnValue({ isPending: false, error: null, mutate });
 });

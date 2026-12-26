@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
-import { LoadingState } from "@metacensus/library-ui";
+import { EmptyState, LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { PapersFilter, useShownPapers } from "@/features/reviewer-workspace/components/schema/PapersFilter";
 import { SchemaLegend } from "@/features/reviewer-workspace/components/schema/SchemaLegend";
 import { SchemaTree } from "@/features/reviewer-workspace/components/schema/SchemaTree";
-import { RunName } from "@/features/extraction";
 import { useApiSchemaSummary } from "@/features/reviewer-workspace/data/api-schema";
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import { strayLine } from "@/features/reviewer-workspace/model/schemaFrames";
@@ -39,7 +38,6 @@ const TopicReviewSchema = ({ params }: Props) => {
     <div className="pb-28">
       <ReviewSubNav topicId={topicId} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <RunName topicId={topicId} />
         {frame && <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />}
       </div>
       {!runId && <NoExtraction topicId={topicId} />}
@@ -47,8 +45,8 @@ const TopicReviewSchema = ({ params }: Props) => {
       {schema.isLoading && <LoadingState label="Loading the schema" className="mt-6" />}
 
       {schema.isError && (
-        <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          No extraction schema is available for this topic yet.
+        <div className="mt-6">
+          <EmptyState title="No extraction schema">The topic has no extraction schema available yet.</EmptyState>
         </div>
       )}
 
