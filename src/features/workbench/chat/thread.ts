@@ -22,8 +22,6 @@ export const PENDING = "The agent will answer here.";
 export const NOT_SENT = "Your message was not sent. Send it again.";
 export const NO_SANDBOX = "Choose a sandbox in the chat's header, then send your message again.";
 export const NOT_READ = "The thread could not be read. Reload the page to try again.";
-/** A new exploration has no spec yet, so no conversation. */
-export const NOT_SAVED = "The agent answers here once this exploration is saved: pick its outcome, exposure, comparator and measure.";
 
 const notSent = (error: unknown) =>
   isUnserved(error)
@@ -53,7 +51,7 @@ export type ChatState = { thread: readonly Entry[]; composer: string };
  *  spec's messages by seq, then the member's messages the API did not take,
  *  each with the line saying why; it is read again while a message is pending. */
 export class ChatThread {
-  #messages: Messages | undefined;
+  #messages: Messages;
   #listed = new Map<number, AnalysisChatMessage>();
   #after = 0;
   #sending: Sending[] = [];
@@ -65,14 +63,8 @@ export class ChatThread {
   #state: ChatState = { thread: [], composer: "" };
   #listeners = new Set<() => void>();
 
-  /** `messages` is undefined while the exploration is held in the app, whose
-   *  thread says so from the start, in place of the suggestions. */
-  constructor(messages: Messages | undefined) {
+  constructor(messages: Messages) {
     this.#messages = messages;
-    if (!messages) {
-      this.#unsent.push(said(NOT_SAVED));
-      this.#set({});
-    }
   }
 
   getState = (): ChatState => this.#state;
@@ -120,10 +112,6 @@ export class ChatThread {
   explain = (quote: Quote) => this.#ask({ text: `Explain this: “${quote.text}”`, quote });
 
   async #ask(message: MemberMessage) {
-    if (!this.#messages) {
-      this.#unsent.push({ from: "member", text: message.text }, said(NOT_SAVED));
-      return this.#set({ composer: "" });
-    }
     const sending: Sending = { text: message.text };
     this.#sending.push(sending);
     this.#set({ composer: "" });
@@ -146,7 +134,6 @@ export class ChatThread {
    *  connected leaves the thread empty; a later one says so, and any other
    *  failure shows the error state. */
   async #read(first = false) {
-    if (!this.#messages) return;
     try {
       for (const message of await this.#messages.list(this.#after)) {
         this.#listed.set(message.seq, message);

@@ -129,7 +129,7 @@ describe("the run's data", () => {
       vocabularies: {},
       retired: {},
     };
-    const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])] };
+    const both = { filters: [], arms: [filter("arm", ["x"]), filter("arm", ["y"])], unread: new Set<string>() };
     const counts = { events: "e", total: "t" };
     expect(keeps(data, both, true, counts)).toEqual({ rows: 4, ofRows: 4, papers: ["p1"], ofPapers: 3 });
     expect(keeps(data, { ...both, arms: [both.arms[0]!] }, true, counts)).toMatchObject({ rows: 2, papers: ["p1", "p2"] });
@@ -214,7 +214,7 @@ describe("the run's data", () => {
     expect(out).toEqual(Array.from({ length: 20 }, (_, i) => i * 2));
   });
 
-  it("offers only fields with a vocabulary, and sets a held draft's clauses by any field through to the create", async () => {
+  it("offers only fields with a vocabulary, and sets a new exploration's clauses by any field, each as a saved revision", async () => {
     const data = await readWith(OTHER_FIELDS);
     const groups = groupsOf(data.fields, new Set());
     expect(groups.flatMap((g) => g.fields.map((f) => f.name))).toContain("outcome_clean");
@@ -222,13 +222,13 @@ describe("the run's data", () => {
 
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture: yourDataFixture(OTHER_FIELDS) })) });
     const store = new SpecStore(api, TOPIC);
-    store.read({ draft: draftFor(RUN, "s001") });
+    store.read(await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") }));
     const set = (patch: SpecPatch) => store.write(patch);
-    expect((await set({ selection: { outcome: filter("outcome_clean", ["toxicity"]) } })).kind).toBe("held");
-    expect((await set({ selection: { exposure: filter("variant", ["variant"]) } })).kind).toBe("held");
-    expect((await set({ selection: { comparator: filter("arm", ["wild type"]) } })).kind).toBe("held");
-    const created = await set({ selection: { measure: AnalysisMeasure_Kind.OddsRatio } });
-    expect(created.kind).toBe("created");
+    expect((await set({ selection: { outcome: filter("outcome_clean", ["toxicity"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { exposure: filter("variant", ["variant"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { comparator: filter("arm", ["wild type"]) } })).kind).toBe("saved");
+    expect((await set({ selection: { measure: AnalysisMeasure_Kind.OddsRatio } })).kind).toBe("saved");
+    expect(store.base()?.revision).toBe(5);
   });
 });
 
@@ -514,7 +514,7 @@ describe("the filter panel's model", () => {
     expect(selectionKeeps(data, at(base, outcomeSlot, base.outcome, both))).toEqual(selectionKeeps(data, { ...base, outcome: both }));
     // Under counts an arm counts with the other arm and the whole selection, not alone.
     const under = selection(counts);
-    expect(selectionKeeps(data, at(under, exposureSlot, under.exposure, filter("exposure", ["variant", "other"])))).toEqual(keeps(data, readingOf(under), false, counts));
+    expect(selectionKeeps(data, at(under, exposureSlot, under.exposure, filter("exposure", ["variant", "other"])))).toEqual(keeps(data, readingOf(data, under), false, counts));
   });
 
   it("reads a selection through the one count the Studies line and the panel share", async () => {
@@ -523,7 +523,7 @@ describe("the filter panel's model", () => {
       for (const includeDerived of [false, true]) {
         const s = { ...selection(counts), includeDerived };
         const kept = selectionKeeps(data, s);
-        expect(kept).toEqual(keeps(data, readingOf(s), includeDerived, counts));
+        expect(kept).toEqual(keeps(data, readingOf(data, s), includeDerived, counts));
         expect(checkCounts(data, s, undefined)).toMatchObject({ rowsKept: kept.rows, papersKept: kept.papers });
       }
     expect(selectionKeeps(data, undefined)).toEqual(keeps(data, [], false));
