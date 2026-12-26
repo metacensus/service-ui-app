@@ -6,7 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { yourDataFixture } from "./fixtures";
 import { FilterPanel } from "./FilterPanel";
 import { SAVE_RULE } from "./save";
-import { dataOf, keepsText, selectionKeeps, slotFilter, type RunData, type Slot } from "./model";
+import { dataOf, fieldOf, keepsText, labelOf, selectionKeeps, slotFilter, type RunData, type Slot } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -71,6 +71,18 @@ const mount = ({ selection = fixture.specs.filter((s) => s.id === "as2").at(-1)!
   const done = () => act(() => [...host!.querySelectorAll("button")].find((b) => b.textContent === "Done")!.click());
   return { onDone, worked, done, choose, pressed, group, field, rows, chips, status, selection };
 };
+
+describe("the filter panel's saved filter with no operator", () => {
+  it("shows each value as is not, which is how the filter acts", () => {
+    const saved = fixture.specs.filter((s) => s.id === "as2").at(-1)!.selection!;
+    const { group, pressed } = mount({ selection: { ...saved, outcome: { ...saved.outcome!, operator: AnalysisFilter_Operator.Unspecified } } });
+    for (const value of saved.outcome!.values) {
+      const label = labelOf(data, fieldOf(data, saved.outcome!.field), value);
+      expect(group(label)).toBeDefined();
+      expect(pressed(label)).toEqual(["is not"]);
+    }
+  });
+});
 
 describe("the filter panel's Done, in strict mode", () => {
   it("states when it saves, and writes nothing itself as it mounts, chooses or unmounts", () => {
