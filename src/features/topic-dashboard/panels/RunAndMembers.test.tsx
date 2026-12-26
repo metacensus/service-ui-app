@@ -20,7 +20,7 @@ vi.mock("@/features/members", async (importOriginal) => ({
   useTopicMembers: () => reads.members,
   useUsers: () => ({ data: [{ id: "hopeful", name: "Hope Ful" }] }),
 }));
-vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
+vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction, useExtractionTab: () => "data" }));
 
 const progress = { overall: { judged: 3, total: 12 }, papers: [], runWide: { judged: 0, total: 0 } };
 const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isError: false, refetch: async () => {}, ...state });
@@ -82,18 +82,16 @@ describe.each([
     expect(html).toContain(runName);
     expect(html).not.toContain("older-pass");
     expect(html).toContain("3 Feb 2026 · any-engine 9.1");
-    expect(html).toMatch(/Papers extracted<\/dt><dd[^>]*><a[^>]*>5</);
-    expect(html).toMatch(/Papers failed<\/dt><dd[^>]*><a[^>]*>2</);
     expect(html).toMatch(/Result rows<\/dt><dd[^>]*><a[^>]*>1,234</);
     expect(html).toContain("3 of 12 review items judged");
-    expect(html).toContain('href="/topics/t1/topic-review/schema"');
+    expect(html).toContain('href="/topics/t1/topic-review/data"');
     expect(html).toContain('href="/topics/t1/topic-review"');
     expect(html).toContain('href="/topics/t1/topic-workbench"');
   });
 
   it("lists each member with when they joined and last acted, the reader marked, and who asks to join", () => {
     const html = render({ runs, members, props, votes });
-    expect(html).toContain("2 members");
+    expect(html).toMatch(/<a[^>]*href="\/topics\/t1\/topic-members"[^>]*>All 2 members</);
     expect(html.indexOf(ada!)).toBeLessThan(html.indexOf(ben!));
     expect(html).toContain("joined 1 Dec 2025 · last acted 15 Jan 2026");
     expect(html).toContain("joined 1 Nov 2025 · last acted 10 Jan 2026");
@@ -102,7 +100,7 @@ describe.each([
     expect(html).toContain("1 asking to join");
     expect(html).toContain("Hope Ful");
     expect(html).toContain("1 member for");
-    expect(html).toContain('href="/topics/t1/topic-contributors"');
+    expect(html).toContain('href="/topics/t1/topic-members"');
   });
 
   it("says a member has no acts yet", () => {

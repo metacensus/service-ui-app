@@ -7,6 +7,10 @@ export type Majority = "for" | "against" | "open";
 
 export type Tally = { for: number; against: number; abstain: number; majority: Majority };
 
+/** The rule `tally` counts by, as a page states it. */
+export const MAJORITY_RULE =
+  "Each member who had joined when it was proposed counts once, by the newest vote they have not withdrawn. A majority is more than half of the votes counted, abstentions included, on one side.";
+
 /** Each person's newest standing vote on each prop, once; a withdrawn vote is not standing, so an earlier one by the same person stands again. */
 export function standingVotes(votes: readonly VoteSigned[]): VoteSigned[] {
   const newest = new Map<string, VoteSigned>();
@@ -32,11 +36,7 @@ export function membersAt(prop: PropSigned, members: readonly Member[]): Member[
   return members.filter((member) => !(timeOf(member.joined) > recorded));
 }
 
-/**
- * A prop's standing votes by position, and its majority, among those who were members when it was `recorded`. Each person
- * counts once, by their newest standing vote, and an abstention is counted in the denominator, so a majority is more than
- * half of everyone counted; a member whose `joined` is unknown counts.
- */
+/** A prop's standing votes by position, and its majority, among those who were members when it was `recorded`; a member whose `joined` is unknown counts. The rule in words is `MAJORITY_RULE`. */
 export function tally(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]): Tally {
   const eligible = new Set(membersAt(prop, members).map((member) => member.id));
   const counted = standingVotes(votes).filter((vote) => vote.content?.propId === prop.id && eligible.has(vote.content.userId));
