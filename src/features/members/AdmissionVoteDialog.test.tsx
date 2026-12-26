@@ -2,6 +2,7 @@ import { Prop_Type, Vote_Position, type VoteSigned } from "@metacensus/library-a
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { formatDate } from "@/lib/date";
+import { MAJORITY_RULE } from "../topic-dashboard/model/tally";
 import { WhoIsAsking } from "./AdmissionVoteDialog";
 import { selfAskLine, type Admission } from "./admissions";
 
@@ -28,7 +29,8 @@ describe("WhoIsAsking", () => {
     expect(markup).toMatch(/<blockquote[^>]*>I screen sleep papers\.<\/blockquote>/);
     expect(markup).toContain("Their note");
     expect(markup).toMatch(/1 admit, 0 do not admit, 1 abstain\./);
-    expect(markup).toContain("more than half of the members counted vote Admit");
+    expect(markup).toContain(MAJORITY_RULE);
+    expect(markup).not.toMatch(/passes|admits them/);
   });
 
   it("says there is no note when the ask carries only its default line", () => {
