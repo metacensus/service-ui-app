@@ -1,8 +1,8 @@
 import {
   Prop_Type,
   RunPaper_Outcome,
-  Vote_Position,
   type Judgment,
+  type Member,
   type PropSigned,
   type ResultSummary,
   type Run,
@@ -12,6 +12,7 @@ import {
 import { counted, type Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
+import { membersAt, tally } from "./tally";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
@@ -24,26 +25,28 @@ export function questionOf(props: readonly PropSigned[]): Prop | null {
 }
 
 const positions = [
-  { position: Vote_Position.For, label: "For", tone: "positive" },
-  { position: Vote_Position.Against, label: "Against", tone: "problem" },
-  { position: Vote_Position.Abstain, label: "Abstain", tone: "neutral" },
+  { key: "for", label: "For", tone: "positive" },
+  { key: "against", label: "Against", tone: "problem" },
+  { key: "abstain", label: "Abstain", tone: "neutral" },
 ] as const;
 
-/** Withdrawn votes do not stand. */
-export function voteMeters(votes: readonly VoteSigned[]) {
-  const standing = votes.filter((vote) => !vote.removal);
-  return standing.length === 0
+/**
+ * Where the members who could vote on `prop` stand, counted as `tally` counts them, each out of those members, so every page
+ * gives a statement's split in the one unit the dashboard gives it in.
+ */
+export function voteMeters(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]) {
+  const eligible = membersAt(prop, members).length;
+  const counts = tally(prop, votes, members);
+  const voted = counts.for + counts.against + counts.abstain;
+  return voted === 0
     ? []
-    : positions.map(({ position, label, tone }) => {
-        const value = standing.filter((vote) => vote.content?.position === position).length;
-        return {
-          label,
-          value,
-          max: standing.length,
-          valueText: `${value} of ${counted(standing.length, "vote", "votes")}`,
-          tone,
-        } satisfies ComponentProps<typeof Meter>;
-      });
+    : positions.map(({ key, label, tone }) => ({
+        label,
+        value: counts[key],
+        max: eligible,
+        valueText: `${counts[key]} of ${counted(eligible, "member", "members")}`,
+        tone,
+      }) satisfies ComponentProps<typeof Meter>);
 }
 
 /** Items judged of the items a count covers. */

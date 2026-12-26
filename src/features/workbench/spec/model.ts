@@ -58,6 +58,7 @@ export const draftFor = (
     includeDerived: false,
     filters: [],
     counts,
+    tally: "",
   },
   comparability: EMPTY_COMPARABILITY,
   plan: [],

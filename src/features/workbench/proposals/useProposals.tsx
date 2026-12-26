@@ -12,10 +12,11 @@ import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "../spec
 import { specQuery, type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
-import { changesModel, idOf, inYourData, leftOutText, lineOf, linesOf, picked, runsOnApply, statusOf, undoable, whole, type Line, type Marks } from "./model";
+import { changesModel, idOf, intoOf, leftOutText, lineOf, linesOf, picked, rowsOf, runsOnApply, statusOf, undoable, whole, type Line, type Marks, type Row } from "./model";
 import { ProposalBlock, type Applied } from "./ProposalBlock";
 import { useTopicPapers } from "@/features/papers";
 import { useRunData } from "../your-data/useRunData";
+import { useDataSets } from "../entry/useDataSets";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
 const FLASH_MS = 1000;
@@ -59,6 +60,8 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
   const { sandbox } = run;
   const { data } = useRunData(topicId, base?.selection);
   const { name: paper } = useTopicPapers(topicId);
+  const { dataSets } = useDataSets(topicId);
+  const dataSetName = (runId: string) => dataSets.find((d) => d.runId === runId)?.name ?? runId;
 
   useEffect(() => {
     if (!applied) return;
@@ -130,10 +133,12 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     const heldAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
     const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
     const after = base && applyPatch(base, reply.patch);
-    const lines: Line[] = base && after ? linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper }) })) : [];
+    const lines: Line[] = base && after ? linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper, run: dataSetName }) })) : [];
+    const rows = rowsOf(lines);
     const split = (ticked: readonly AnalysisSpec_Change[]) => {
       const ids = new Set(ticked.map(idOf));
-      return { taken: lines.filter((line) => ids.has(idOf(line.change))), left: lines.filter((line) => !ids.has(idOf(line.change))) };
+      const isTaken = (row: Row) => row.changes.some((change) => ids.has(idOf(change)));
+      return { taken: rows.filter(isTaken).map((row) => row.line), left: rows.filter((row) => !isTaken(row)).map((row) => row.line) };
     };
     const done = acted.get(index);
     const canUndo = done?.status === "applied" && undoable(done.revision, spec.latest?.revision);
@@ -158,7 +163,7 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
             picked(base, reply.patch, ticked),
             (previous, revision, note) => ({
               status: "applied",
-              applied: { used: ticked.length, of: lines.length, filters: inYourData(taken), leftOut: left.map(leftOutText), andRun: runs(ticked) },
+              applied: { used: taken.length, of: rows.length, into: intoOf(taken), leftOut: left.map(leftOutText), andRun: runs(ticked) },
               previous,
               revision,
               note: note ?? (changesModel(ticked) && heldAfter(ticked).length === 0 ? CONFIRM_THEN_RUN : undefined),

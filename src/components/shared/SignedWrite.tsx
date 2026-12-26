@@ -88,7 +88,7 @@ export function SigningExplanation() {
       title="Your signature"
       confirmLabel="Continue"
       onConfirm={() => answerExplanation(true)}
-      onCancel={() => answerExplanation(false)}
+      onClose={() => answerExplanation(false)}
     >
       Your device will ask for your fingerprint, face or PIN. That signs {signing}, so anyone can check it came from you and was not changed.
     </ConfirmDialog>

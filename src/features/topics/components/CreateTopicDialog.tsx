@@ -39,7 +39,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
 
   return (
     // The dialog shrinks to its content, so it sets a width its fields read at.
-    <Dialog className="w-[40rem]" open={open} onClose={close} busy={create.isPending} title="Create a topic">
+    <Dialog className="w-[min(40rem,calc(100vw-2rem))]" open={open} onClose={close} busy={create.isPending} title="Create a topic">
       <form
         noValidate
         className="flex flex-col gap-4"
@@ -54,11 +54,11 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
           <Textarea rows={4} readOnly={!!created} {...register("description", { required: REQUIRED })} />
         </Field>
         <Field error={errors.question?.message}>
-          <Label>Question</Label>
+          <Label>Scientific question</Label>
           <Textarea rows={3} {...register("question", { required: REQUIRED })} />
         </Field>
         {create.error && !isChoice(create.error) && (
-          <Notice tone="alert" role="alert">
+          <Notice tone="problem" role="alert">
             {created
               ? `The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once.`
               : saveFailure(create.error, "the topic", { kept: "your text" })}

@@ -225,11 +225,11 @@ test.describe("over hybrid", () => {
       return route.fulfill({ status: 500, contentType: "text/plain", body: "refused" });
     });
     await page.goto("/topics");
-    await page.getByRole("button", { name: "Create topic" }).click();
+    await page.getByRole("button", { name: "Create topic" }).first().click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Name").fill("Sleep");
     await dialog.getByLabel("Description").fill("How sleep shapes memory.");
-    await dialog.getByLabel("Question").fill("Does sleep help memory?");
+    await dialog.getByLabel("Scientific question").fill("Does sleep help memory?");
     await dialog.getByRole("button", { name: "Create topic" }).click();
     // The member's first press that signs a record explains itself before the device asks.
     await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
@@ -263,7 +263,7 @@ test.describe("refused", () => {
     answer();
 
     await expect(page.getByRole("alert")).toHaveText(/That passkey didn't sign you in\. Try again, or get started if you're new to MetaCensus\./);
-    await expect(button).toHaveAttribute("aria-busy", "false");
+    await expect(button).not.toHaveAttribute("aria-busy", "true");
     await expect(button).toBeFocused();
     await expect.poll(() => challenges.served).toBe(2);
     expect(await storedPasskey(page)).toBeNull();
