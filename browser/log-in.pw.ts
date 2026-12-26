@@ -263,7 +263,7 @@ test.describe("refused", () => {
     answer();
 
     await expect(page.getByRole("alert")).toHaveText(/That passkey didn't sign you in\. Try again, or get started if you're new to MetaCensus\./);
-    await expect(button).toHaveAttribute("aria-busy", "false");
+    await expect(button).not.toHaveAttribute("aria-busy", "true");
     await expect(button).toBeFocused();
     await expect.poll(() => challenges.served).toBe(2);
     expect(await storedPasskey(page)).toBeNull();

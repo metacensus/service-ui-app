@@ -109,7 +109,7 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("Scientific question");
-    expect(markup).toContain("No evidence questions yet. The members of the topic set them in its Review");
+    expect(markup).toContain("No evidence questions yet.</p><div class=\"mc-view-state-body\">The members of the topic set them in its Review");
     for (const gone of ["My queue", "All questions", "What the papers found", "Guideline statements", "Open the Workbench"])
       expect(markup).not.toContain(gone);
     expect(markup).not.toContain("Open Review");

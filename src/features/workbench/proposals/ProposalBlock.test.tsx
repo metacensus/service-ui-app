@@ -21,7 +21,7 @@ const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   onRestore: none,
   ...over,
 });
-const used = { used: 1, of: 2, filters: true, leftOut: ["region is EU"], andRun: false };
+const used = { used: 1, of: 2, into: "filters" as const, leftOut: ["region is EU"], andRun: false };
 const render = (over?: Partial<ProposalBlockProps>) => renderToStaticMarkup(<ProposalBlock {...props(over)} />);
 
 describe("a live proposal", () => {
@@ -49,9 +49,10 @@ describe("a live proposal", () => {
     expect(model).not.toContain(">Step<");
   });
 
-  it("offers Use in my filters, a Preview toggle and Dismiss, and is reached by tab", () => {
+  it("offers Use in my data while a line is not a filter, a Preview toggle and Dismiss, and is reached by tab", () => {
     expect(html).toContain('tabindex="0"');
-    expect(html).toMatch(/>Use 2 in my filters</);
+    expect(html).toMatch(/>Use 2 in my data</);
+    expect(render({ lines: props().lines.slice(1) })).toMatch(/>Use 1 in my filters</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Preview</);
     expect(html).toMatch(/>Dismiss</);
   });
@@ -61,7 +62,7 @@ describe("a live proposal", () => {
   });
 
   it("applies nothing while the spec is saving", () => {
-    expect(render({ saving: true })).toMatch(/disabled="">Use 2 in my filters</);
+    expect(render({ saving: true })).toMatch(/disabled="">Use 2 in my data</);
   });
 });
 
@@ -76,10 +77,11 @@ describe("a proposal no longer live", () => {
     const html = render({ status: "applied", applied: used, revision: 4 });
     expect(html).toMatch(/Used 1 of 2 in your filters ·.*>Undo</);
     expect(html).toContain("rev 4 · region is EU left out");
+    expect(render({ status: "applied", applied: { ...used, into: "data" } })).toMatch(/Used 1 of 2 in your data ·/);
   });
 
   it("drops the filters where a line is not Your data's, and the revision where none was made, with no Undo", () => {
-    const html = render({ status: "applied", applied: { ...used, filters: false, leftOut: [] }, onUndo: undefined });
+    const html = render({ status: "applied", applied: { ...used, into: undefined, leftOut: [] }, onUndo: undefined });
     expect(html).toContain("Used 1 of 2<");
     expect(html).not.toContain("rev");
     expect(html).not.toContain("Undo");
