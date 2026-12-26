@@ -1,6 +1,6 @@
 "use client";
 
-import { ResultsIndex, RunPicker, useSelectedRun } from "@/features/extraction";
+import { ResultsIndex, useSelectedRun } from "@/features/extraction";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { LoadingState, PageHeader } from "@metacensus/library-ui";
@@ -26,7 +26,6 @@ const TopicResultsIndex = ({ params: { topicId } }: { params: { topicId: string 
           <PageHeader
             title="Papers with results"
             description="Open a paper to read its extracted rows and the evidence behind them."
-            action={<RunPicker topicId={topicId} />}
           />
           <ResultsIndex topicId={topicId} />
         </div>

@@ -3,11 +3,14 @@ import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/useProps";
 import { apiClient } from "@/lib/apiClient";
-import { Vote_Position, type VoteSigned } from "@metacensus/library-api";
-import { Button, Choice, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { countryName } from "@/lib/countries";
+import { formatDate } from "@/lib/date";
+import { Vote_Position, type Member, type UserRecord, type VoteSigned } from "@metacensus/library-api";
+import { Button, Choice, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { tally } from "../topic-dashboard/model/tally";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import type { Admission } from "./admissions";
+import { noteOf, type Admission } from "./admissions";
 
 type Position = Exclude<Vote_Position, Vote_Position.Unspecified>;
 
@@ -33,6 +36,12 @@ type AdmissionVoteDialogProps = {
   name: string;
   self: string;
   mine: VoteSigned | undefined;
+  /** The candidate's record, while it loads or if its read failed `undefined`. */
+  user: UserRecord | undefined;
+  /** The proposer's name. */
+  proposer: string;
+  votes: readonly VoteSigned[];
+  members: readonly Member[];
 };
 
 /** A vote on an admission: a second vote replaces the first, so the submit is the confirmation. */
@@ -41,17 +50,17 @@ export function AdmissionVoteDialog({ open, onClose, name, ...form }: AdmissionV
   return (
     // The dialog shrinks to its content, so it sets a width its fields read at.
     <Dialog open={open} onClose={onClose} title={`Vote on admitting ${name}`} busy={busy} className="w-[40rem]">
-      {open && <VoteForm {...form} onDone={onClose} onBusy={setBusy} />}
+      {open && <VoteForm {...form} name={name} onDone={onClose} onBusy={setBusy} />}
     </Dialog>
   );
 }
 
-type VoteFormProps = Omit<AdmissionVoteDialogProps, "open" | "onClose" | "name"> & {
+type VoteFormProps = Omit<AdmissionVoteDialogProps, "open" | "onClose"> & {
   onDone: () => void;
   onBusy: (busy: boolean) => void;
 };
 
-function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormProps) {
+function VoteForm({ topicId, admission, self, mine, user, proposer, votes, members, name, onDone, onBusy }: VoteFormProps) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const canSign = useCanSign();
@@ -84,9 +93,8 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
         if (position) cast.mutate(position);
       }}
     >
-      <p className="rounded-md border border-dashed border-mc-ink-secondary px-4 py-3">{admission.content.description}</p>
-      <Choice
-        look="cards"
+      <WhoIsAsking admission={admission} name={name} user={user} proposer={proposer} votes={votes} members={members} />
+      <Choice look="cards"
         label="Your position"
         options={POSITIONS}
         value={position}
@@ -122,5 +130,46 @@ function VoteForm({ topicId, admission, self, mine, onDone, onBusy }: VoteFormPr
         />
       </div>
     </form>
+  );
+}
+
+/** Who is asking, what they wrote, who proposed them, how the vote stands and the rule that decides it. */
+export function WhoIsAsking({
+  admission,
+  name,
+  user,
+  proposer,
+  votes,
+  members,
+}: Pick<AdmissionVoteDialogProps, "admission" | "name" | "user" | "proposer" | "votes" | "members">) {
+  const note = noteOf(admission, name);
+  const own = admission.authorId === admission.content.target.userId;
+  const counts = tally(admission, votes, members);
+  return (
+    <div className="grid gap-3">
+      <DescriptionList
+        items={[
+          { label: "Person", value: name },
+          { label: "Country", value: user ? (user.country ? countryName(user.country) : "Not given") : "Not available" },
+          { label: "Account created", value: user?.recorded ? formatDate(user.recorded) : "Not available" },
+          { label: "Proposed by", value: own ? "Themself" : proposer },
+          { label: "Proposed", value: admission.recorded ? formatDate(admission.recorded) : "Not recorded" },
+        ]}
+      />
+      <figure className="grid gap-1">
+        <figcaption className="text-sm font-semibold">{own ? "Their note" : "Why they were proposed"}</figcaption>
+        {own && !note ? (
+          <p className="text-mc-ink-secondary">No note.</p>
+        ) : (
+          <blockquote className="border-s-4 border-mc-ink-secondary ps-4 italic">{note ?? admission.content.description}</blockquote>
+        )}
+      </figure>
+      <p>
+        {counts.for} admit, {counts.against} do not admit, {counts.abstain} abstain.
+      </p>
+      <p className="text-sm text-mc-ink-secondary">
+        It passes when more than half of the members counted vote Admit; an abstention counts as counted. A passed vote admits them.
+      </p>
+    </div>
   );
 }

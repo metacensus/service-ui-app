@@ -1,8 +1,11 @@
 "use client";
 
-import { Field, Label, Select, Choice } from "@metacensus/library-ui";
+import { Checkbox, Field, Label, Select, Choice } from "@metacensus/library-ui";
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { Of } from "./Of";
+import { fmt } from "../model/display";
+import { kindHeading } from "../model/unitMeta";
+import type { ReviewTaskKind } from "../data/reviewIndex";
 import {
   REVIEW_LANDING_ALL,
   type ReviewLandingStatusFilter,
@@ -18,6 +21,9 @@ type ReviewLandingFiltersProps = {
   topicId: string;
   filters: ReviewTaskFilters;
   paperIds: string[];
+  kinds: ReviewTaskKind[];
+  /** Unselected candidates in scope, which the toggle adds. */
+  candidates: number;
   visibleCount: number;
   totalCount: number;
   onChange: (filters: ReviewTaskFilters) => void;
@@ -38,6 +44,8 @@ const ReviewLandingFilters = ({
   topicId,
   filters,
   paperIds,
+  kinds,
+  candidates,
   visibleCount,
   totalCount,
   onChange,
@@ -50,6 +58,10 @@ const ReviewLandingFilters = ({
   const options = paperIds.map((id) => ({ id, name: name(id) })).sort(byPaperName);
   const update = (patch: Partial<ReviewTaskFilters>) =>
     onChange({ ...filters, ...patch });
+
+  // The count shows only while a filter narrows the list beyond the open tasks.
+  const narrowed =
+    filters.paperId !== REVIEW_LANDING_ALL || filters.kind !== REVIEW_LANDING_ALL || filters.status === "decided";
 
   return (
     <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -69,8 +81,22 @@ const ReviewLandingFilters = ({
             ))}
           </Select>
         </Field>
-        <Choice
-          look="segments"
+        <Field>
+          <Label htmlFor="review-kind-filter">Kind</Label>
+          <Select
+            id="review-kind-filter"
+            value={filters.kind}
+            onChange={(event) => update({ kind: event.target.value })}
+          >
+            <option value={REVIEW_LANDING_ALL}>All kinds</option>
+            {kinds.map((kind) => (
+              <option key={kind} value={kind}>
+                {kindHeading(kind)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Choice look="segments"
           label="Status"
           options={STATUS_OPTIONS}
           value={filters.status}
@@ -78,30 +104,24 @@ const ReviewLandingFilters = ({
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         {approvedOnly !== null && (
-          <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
-            <input
-              type="checkbox"
-              className="h-4 w-4"
-              checked={approvedOnly}
-              onChange={(event) => onApprovedOnly(event.target.checked)}
-            />
-            Approved papers only
-          </label>
-        )}
-        <label className="flex cursor-pointer items-center gap-1.5 text-foreground">
-          <input
-            type="checkbox"
-            className="h-4 w-4"
-            checked={showCandidates}
-            onChange={(event) => onShowCandidates(event.target.checked)}
+          <Checkbox
+            label="Approved papers only"
+            checked={approvedOnly}
+            onChange={(event) => onApprovedOnly(event.target.checked)}
           />
-          Show unselected candidates
-        </label>
-        <span>
-          Showing <Of count={visibleCount} total={totalCount} />
-        </span>
+        )}
+        <Checkbox
+          label={candidates > 0 ? `Show unselected candidates (+${fmt(candidates)})` : "Show unselected candidates"}
+          checked={showCandidates}
+          onChange={(event) => onShowCandidates(event.target.checked)}
+        />
+        {narrowed && (
+          <span className="text-xs text-muted-foreground">
+            Showing <Of count={visibleCount} total={totalCount} />
+          </span>
+        )}
       </div>
     </div>
   );
