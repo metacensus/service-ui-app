@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
 import { CloseIcon, IconButton, Tabs } from "@metacensus/library-ui";
 import { Maximize2, Minimize2 } from "lucide-react";
 
@@ -86,18 +86,38 @@ export function TableDrawer({
   return (
     <aside
       aria-label={`${table.title} fields`}
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-30 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] grid-rows-[auto_minmax(0,1fr)] overflow-hidden border-t border-mc-line bg-background shadow-lg [&_.mc-tab-panel:not([data-inert])]:flex [&_.mc-tab-panel]:col-span-full [&_.mc-tab-panel]:mx-4 [&_.mc-tab-panel]:mb-3 [&_.mc-tab-panel]:min-h-0 [&_.mc-tab-panel]:flex-col [&_.mc-tab-panel]:overflow-auto [&_.mc-tab-panel>*]:shrink-0",
-        !expanded && "h-(--schema-drawer)"
-      )}
+      className={cn("fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t border-mc-line bg-background shadow-lg", !expanded && "h-(--schema-drawer)")}
       data-expanded={expanded ? "" : undefined}
       data-testid="table-drawer"
       style={expanded ? { top } : undefined}
     >
-      <h2 className="col-start-1 truncate border-b border-mc-line px-4 py-2 text-base font-medium">
-        {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
-      </h2>
-      <div className="col-start-3 row-start-1 flex items-center border-b border-mc-line px-2">
+      {/* The bar takes its own height and the chosen panel the rest, its content scrolling inside it. Three things here
+          assume Tabs' layout: the grid's rows its root's children, the bar then the panels; the chrome's `h-11` the bar's
+          height; and its `max-w-[calc(100%-14rem)]` the tabs' width. library-ui#912's `start`, `end` and `fill` replace
+          them in the bump that takes it. */}
+      <Tabs
+        className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] px-4 pb-3"
+        label={`${table.title} views`}
+        panels={[
+          {
+            value: "mapping",
+            label: "Mapping",
+            preview: "Which printed wording each field reads, as a list and a graph",
+            panel: <Scroll><MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} /></Scroll>,
+          },
+          {
+            value: "rows",
+            label: "Rows",
+            preview: "Every row the shown papers read for this table, a column per field",
+            panel: <Scroll><RowsTab frame={frame} paperIds={paperIds} table={table} tree={tree} /></Scroll>,
+          },
+        ]}
+      />
+      {/* The chrome lies over the tab bar's line, on the hairline the bar runs to its end, clear of the tabs; after them, so Tab reaches the tabs first. */}
+      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
+        <h2 className="min-w-0 truncate pe-1 text-base font-medium">
+          {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
+        </h2>
         <IconButton
           icon={expanded ? <Minimize2 className="mc-icon" /> : <Maximize2 className="mc-icon" />}
           label={`${expanded ? "Contract" : "Expand"} ${table.title}`}
@@ -106,25 +126,11 @@ export function TableDrawer({
         />
         <IconButton icon={<CloseIcon />} label={`Close ${table.title}`} variant="text" onClick={onClose} />
       </div>
-      {/* The tabs' list shares the header's line: the Tabs' own box drops out, so its list and panels are the drawer's grid items. */}
-      <Tabs
-        className="contents [&>.mc-tab-bar]:col-start-2 [&>.mc-tab-bar]:row-start-1"
-        label={`${table.title} views`}
-        panels={[
-          {
-            value: "mapping",
-            label: "Mapping",
-            preview: "Which printed wording each field reads, as a list and a graph",
-            panel: <MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} />,
-          },
-          {
-            value: "rows",
-            label: "Rows",
-            preview: "Every row the shown papers read for this table, a column per field",
-            panel: <RowsTab frame={frame} paperIds={paperIds} table={table} tree={tree} />,
-          },
-        ]}
-      />
     </aside>
   );
+}
+
+/** A panel's content at the panel's height: a column that scrolls, whose child may fill it and scroll itself. */
+function Scroll({ children }: { children: ReactNode }) {
+  return <div className="flex h-full flex-col overflow-auto *:shrink-0">{children}</div>;
 }
