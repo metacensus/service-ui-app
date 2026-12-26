@@ -1,7 +1,7 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import { axe, expect, json, test } from "./app";
 
-// React reports the caught render error on the console from the app's bundle, and the browser logs the protocol's 404.
+// React reports the caught render error on the console, and the browser logs the protocol's 404.
 test.use({ signedIn: true, tolerated: [/^TypeError: Cannot read properties of undefined \(reading 'toLowerCase'\)/, `${api}/topic/t1/protocol`] });
 
 // A broken paper carries an identifier with no scheme, a record the page cannot draw.
