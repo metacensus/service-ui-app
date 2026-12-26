@@ -307,11 +307,11 @@ const ReviewTaskView = ({
   );
 
   return (
-    <div data-testid="review-task" className="my-6 flex min-w-0 flex-col gap-6">
-      <div data-testid="task-header" className="flex flex-col gap-3">
+    <div data-testid="review-task" className="my-3 flex min-w-0 flex-col gap-3 sm:my-6 sm:gap-6">
+      <div data-testid="task-header" className="flex flex-col gap-2 sm:gap-3">
         <PageHeader
           title={
-            <span data-testid="task-header-title">
+            <span data-testid="task-header-title" className="text-lg leading-snug sm:text-[length:inherit] sm:leading-[inherit]">
               <PaperLink topicId={topicId} paperId={task.paperId} /> · {detail.title}
             </span>
           }
