@@ -27,11 +27,11 @@ import LogIn from "@/app/(marketing)/log-in/page";
 import SignUp from "@/app/(marketing)/sign-up/page";
 import AddDevicePage from "@/app/(marketing)/device/page";
 import NotFoundPage from "@/app/(marketing)/not-found/page";
+import ErrorPage from "@/app/(marketing)/error/page";
 
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import Account from "@/app/(authenticated)/account/page";
-import Contributors from "@/app/(authenticated)/contributors/page";
 import { ApproveDevice } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
@@ -216,8 +216,9 @@ const approveDeviceRoute = createRoute({
 const contributorsRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/contributors",
-  head: () => pageHead({ title: "Contributors" }),
-  component: Contributors,
+  beforeLoad: () => {
+    throw redirect({ to: "/topics", replace: true });
+  },
 });
 
 const topicsRoute = createRoute({
@@ -273,19 +274,28 @@ const topicPaperRoute = createRoute({
   },
 });
 
-const topicContributorsTab = topicTab("Contributors");
-const topicContributorsRoute = createRoute({
+const topicMembersTab = topicTab("Members");
+const topicMembersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
-  path: "topic-contributors",
-  head: topicContributorsTab.head,
-  component: function TopicContributorsRoute() {
-    const { topicId } = topicContributorsRoute.useParams();
+  path: "topic-members",
+  head: topicMembersTab.head,
+  component: function TopicMembersRoute() {
+    const { topicId } = topicMembersRoute.useParams();
     return (
       <>
-        {topicContributorsTab.heading}
+        {topicMembersTab.heading}
         <MembersPage topicId={topicId} />
       </>
     );
+  },
+});
+
+// The old Contributors address, which the dashboard's links still use, opens Members.
+const topicContributorsRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-contributors",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/topics/$topicId/topic-members", params, search: true, replace: true });
   },
 });
 
@@ -517,6 +527,7 @@ const routeTree = rootRoute.addChildren([
       topicDetailsRoute,
       topicPapersRoute,
       topicPaperRoute,
+      topicMembersRoute,
       topicContributorsRoute,
       topicConsensusStatementsRoute,
       topicExtractionIndexRoute,
@@ -547,6 +558,7 @@ export const router = createRouter({
   routeTree,
   notFoundMode: "root",
   defaultNotFoundComponent: NotFoundPage,
+  defaultErrorComponent: ErrorPage,
 });
 
 declare module "@tanstack/react-router" {

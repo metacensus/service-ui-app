@@ -58,19 +58,25 @@ describe("MembersPage", () => {
     };
   });
 
-  it("lists each contributor's tagged name, whether a member, and when a member joined, naming one whose user failed by its tag, and never an email", () => {
+  it("lists each member's tagged name and when they joined, naming one whose user failed by its tag, and never an email", () => {
     const markup = render();
-    for (const text of [tagged("u1", "Ada"), formatDate("2026-03-04T00:00:00Z"), ">u2<", tagged("u4", "Dee")]) expect(markup).toContain(text);
-    const row = (name: string) => markup.split("<tr").find((tr) => tr.includes(`>${name}<`)) ?? "";
-    expect(row(tagged("u1", "Ada"))).toMatch(/>Member</);
-    expect(row(tagged("u4", "Dee"))).toContain(">Not a member<");
+    for (const text of [tagged("u1", "Ada"), formatDate("2026-03-04T00:00:00Z"), ">u2<"]) expect(markup).toContain(text);
     expect(markup).not.toMatch(/@example\.org|Email/);
   });
 
-  it("names the contributors' filter once, by its label", () => {
+  it("lists only members, so a proposer who has not joined is absent", () => {
+    expect(render()).not.toContain(tagged("u4", "Dee"));
+  });
+
+  it("puts pending admissions above the members", () => {
     const markup = render();
-    expect(markup).toContain('aria-label="Search contributors"');
-    expect(markup).not.toContain("Search contributors.");
+    expect(markup.indexOf("Pending admissions")).toBeLessThan(markup.indexOf(">Members<"));
+  });
+
+  it("labels the members' filter", () => {
+    const markup = render();
+    expect(markup).toContain("Search members");
+    expect(markup).not.toContain("Search contributors");
   });
 
   it("lists a pending admission by the user it names and its author, with its votes", () => {
@@ -96,7 +102,7 @@ describe("MembersPage", () => {
     expect(markup).not.toContain("Your vote");
   });
 
-  it("offers a retry when the contributors did not load", () => {
+  it("offers a retry when the members did not load", () => {
     state.contributors = { isPending: false, isError: true, contributors: undefined, refetch: vi.fn() };
     expect(render()).toContain("Try again");
   });

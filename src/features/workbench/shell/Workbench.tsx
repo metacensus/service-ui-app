@@ -26,7 +26,7 @@ export const specTarget = (topicId: string, analysisSpecId: string, sandbox: San
     search: { sandbox },
   }) as const;
 
-export type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
+type WorkbenchProps = { topicId: string; sandbox?: Sandbox } & (
   | { analysisSpecId: string }
   | { runId: string }
 );
@@ -111,7 +111,7 @@ const WorkbenchSurface = ({ topicId, sandbox: address, ...at }: WorkbenchProps) 
   };
 
   return (
-    <div style={ROLES} className="flex h-[calc(100dvh-4rem)] min-h-[600px] border-y border-(--mc-hairline)">
+    <div style={ROLES} className="flex flex-col border-y border-(--mc-hairline) md:h-[calc(100dvh-4rem)] md:min-h-[600px] md:flex-row">
       <Chat
         chat={chat}
         header={<SandboxChip sandbox={sandbox} onChoose={choose} />}

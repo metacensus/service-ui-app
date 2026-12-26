@@ -259,7 +259,10 @@ export async function checkWrites(browser, origin, api) {
   const start = statement.indexOf(cited);
   const end = start + cited.length;
   await page.evaluate(() => document.fonts.ready);
-  const { left, right, y } = await form.getByText(statement, { exact: true }).evaluate((node, { start, end }) => {
+  // The form opens inside the statement's card, which can sit below the fold: a drag only selects what is on screen.
+  const quoted = form.getByText(statement, { exact: true });
+  await quoted.scrollIntoViewIfNeeded();
+  const { left, right, y } = await quoted.evaluate((node, { start, end }) => {
     const range = document.createRange();
     range.setStart(node.firstChild, start);
     range.setEnd(node.firstChild, end);

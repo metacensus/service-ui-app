@@ -9,9 +9,4 @@ export const routes = {
     device: "/device",
     approveDevice: "/device/approve",
   },
-
-  // The demo's own authored data, served beside the API but outside its contract.
-  demo: {
-    labels: (runId: string) => `/metacensus/demo/labels/${runId}.json`,
-  },
 };

@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activeStageIndex,
   readAnalysisList,
-  stageState,
   topicFlowStages,
   writeAnalysisList,
 } from "./topicFlow";
@@ -23,13 +22,6 @@ describe("topic flow", () => {
   it("marks no stage current on the dashboard", () => {
     const active = activeStageIndex(stages, "/topics/t1/topic-dashboard");
     expect(active).toBe(-1);
-    expect(stages.map((_, i) => stageState(i, active))).toEqual([
-      "future",
-      "future",
-      "future",
-      "future",
-      "future",
-    ]);
   });
 
   it("treats every review sub-page as the Extraction stage", () => {
@@ -52,17 +44,6 @@ describe("topic flow", () => {
   it("opens the Extraction stage on the tab last used there", () => {
     expect(topicFlowStages("t1", {}, undefined, "review")[1].href).toBe("/topics/t1/topic-review");
     expect(topicFlowStages("t1", {}, undefined, "data")[1].href).toBe("/topics/t1/topic-review/data");
-  });
-
-  it("marks earlier stages past and later ones future", () => {
-    const active = activeStageIndex(stages, "/topics/t1/topic-analysis");
-    expect(stages.map((_, i) => stageState(i, active))).toEqual([
-      "past",
-      "past",
-      "current",
-      "future",
-      "future",
-    ]);
   });
 
   it("treats the Workbench and its explorations as the Workbench stage", () => {

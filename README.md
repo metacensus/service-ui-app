@@ -64,9 +64,9 @@ There is no linter (`eslint` / `npm run lint`). Before push or PR, run the gate 
 make check
 ```
 
-`make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a light Chromium project, and each page also passes an axe accessibility check under both colour schemes. Set `BASE_URL` to run them against a server that is already up.
+`make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a `chromium` project, and each page also passes an axe accessibility check under both colour schemes. Set `BASE_URL` to run them against a server that is already up.
 
-The passkey spec runs in the light Chromium project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
+The passkey spec runs in the `chromium` project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
 
 CI also builds the `metacensus/service-ui-app` image and probes it with `make test-image SERVICE_IMAGE=<image>`: it serves `/` and SPA deep links, 404s a missing asset, serves pdf.js's worker as JavaScript, and refuses to be framed. Run the probe only if you changed the Dockerfile or Caddy config.
 

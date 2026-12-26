@@ -12,7 +12,7 @@ import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 
 /** The anchor of a statement's card on this page. */
-export const statementAnchor = (id: string) => `statement-${id}`;
+const statementAnchor = (id: string) => `statement-${id}`;
 
 const noun = (count: number) => `${count} ${count === 1 ? "statement" : "statements"}`;
 

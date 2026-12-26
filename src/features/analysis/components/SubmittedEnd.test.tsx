@@ -18,7 +18,7 @@ vi.mock("@/features/members", () => ({
 }));
 vi.mock("@/hooks/useGetUserId", () => ({ useGetUserId: () => ({ userId: "u1" }) }));
 vi.mock("../hooks/useEvidenceQuestions", () => ({ useEvidenceQuestions: questions }));
-vi.mock("./GuidelineStatements", () => ({ RestingGrades: () => <p>Holder grades</p> }));
+vi.mock("./RestingGrades", () => ({ RestingGrades: () => <p>Holder grades</p> }));
 
 import { methodology } from "../model/fixtures";
 import { SubmittedEnd } from "./SubmittedEnd";

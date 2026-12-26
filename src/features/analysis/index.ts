@@ -8,4 +8,4 @@ export { analysisSearch, walkSearch } from "./model/place";
 export { default as UnlessWithheld } from "./components/UnlessWithheld";
 export { useWithheld } from "./hooks/useWithheld";
 export { withheldReason } from "./model/evidenceQuestion";
-export { papersDone, papersLeft, type Progress } from "./model/progress";
+export { default as GuidelineFacts } from "./components/GuidelineFacts";

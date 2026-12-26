@@ -1,16 +1,12 @@
-import { Client, UnsignedClient } from "@metacensus/library-api";
+import { UnsignedClient } from "@metacensus/library-api";
 import {
   assert,
   authenticatorData,
-  decodePublicKey,
-  encodePublicKey,
   FLAG_UP,
   FLAG_UV,
   generateKeyPair,
   keyId,
-  participantPolicy,
   TYPE_GET,
-  verifyUser,
 } from "@metacensus/library-api/signing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +20,6 @@ vi.mock("@/lib/indexdb", () => ({
 
 import { getPasskey, passkeyKeyId, registerPasskey } from "./passkey";
 import { logInWithPasskey } from "./passkeyLogin";
-import { signWith } from "./passkeySigner";
 
 const codec = {
   toBase64: Object.getOwnPropertyDescriptor(Uint8Array.prototype, "toBase64"),

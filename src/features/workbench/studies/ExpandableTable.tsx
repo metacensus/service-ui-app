@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@metacensus/library-ui";
 
-// stand-in: library-ui#611
+// stand-in: https://github.com/metacensus/library-ui/issues/611
 /** DataTable rows that expand in place to a full-width band of detail, with a
- *  per-row action: the shape library-ui#611 asks for. The first column holds
+ *  per-row action: the shape https://github.com/metacensus/library-ui/issues/611 asks for. The first column holds
  *  each row's toggle; an open row is followed by a row of its own whose one
  *  cell spans every column. The table's pager is hidden, since a band is a
  *  row to it. */

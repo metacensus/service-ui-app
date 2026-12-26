@@ -76,7 +76,7 @@ test.describe("a review task", () => {
         await page.clock.install();
         await serveApprovedRun(page, { revision: 1 });
         await page.goto(TASK);
-        await page.getByLabel("Reject").check();
+        await page.getByRole("button", { name: "Reject" }).click();
         const note = page.getByLabel("Why is it wrong?");
         await note.fill("Typed note");
         const s = await failing(page, READS[read], status);
@@ -95,7 +95,7 @@ test.describe("a review task", () => {
       await page.clock.install();
       await serveApprovedRun(page, { revision: 1 });
       await page.goto(TASK);
-      await page.getByLabel("Reject").check();
+      await page.getByRole("button", { name: "Reject" }).click();
       const note = page.getByLabel("Why is it wrong?");
       await note.fill("Typed note");
       const s = await failing(page, READS.judgments, status);
@@ -119,7 +119,7 @@ test.describe("a review task", () => {
     const s = await failing(page, READS.judgments, 403, "not_member");
     await poke(page);
     expect(s.failed).toBeGreaterThan(0);
-    await expect(page.getByTestId("task-decision")).toContainText("Only the topic's members decide review items.");
+    await expect(page.getByTestId("task-decide")).toContainText("Only the topic's members decide review items.");
     await expect(decision).toHaveCount(0);
     await expect(page.getByTestId("task-page-message")).toHaveCount(0);
     s.on = false;

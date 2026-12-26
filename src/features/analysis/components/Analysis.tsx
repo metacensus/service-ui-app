@@ -186,8 +186,6 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
               <GuidelineStatements
                 topicId={topicId}
                 questions={questions.data ?? []}
-                people={people}
-                userId={self.data?.id}
                 member={member}
                 propose={place.propose}
               />

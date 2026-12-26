@@ -6,11 +6,11 @@ import {
   LoadingState,
   type DataTableColumn,
 } from "@metacensus/library-ui";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRouterLink } from "@/lib/routerLink";
 import { PaperLink } from "@/features/papers";
 import { sortedEntries, type ResultsEntry } from "./runModel";
 import { runSearch, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
-import { useLocation, useNavigate } from "@tanstack/react-router";
 
 /** The path of the topic's results index; `runId` keeps a chosen run and `sort` its order. */
 export const resultsIndexPath = (topicId: string, runId?: string, sort?: TitleSort) =>

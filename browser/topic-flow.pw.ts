@@ -33,6 +33,7 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
   await page.evaluate(() => document.fonts.ready);
 
   const [dash, cur] = [await dashboard.boundingBox(), await current.boundingBox()];
+  for (const link of await bar.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(cur!.y).toBe(dash!.y);
   expect(await bar.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(current).toBeInViewport({ ratio: 1 });
@@ -51,7 +52,7 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
 
 for (const [path, name] of [
   ["topic-papers", "Papers"],
-  ["topic-contributors", "Contributors"],
+  ["topic-members", "Members"],
   ["topic-consensus-statements", "Statements"],
 ]) {
   test(`the ${name} tab has one h1, naming the tab`, async ({ page }) => {

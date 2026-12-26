@@ -32,7 +32,7 @@ test("the vote dialog names the candidate by a tag an account with the same name
   });
   await page.route(`${origin}${api}/user/*/key`, (route) => route.fulfill(json({ items: [] })));
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   // The table holds the columns it first rendered, before the caller's standing loaded, so "Your vote" is shown by hand.
   const admissions = page.getByRole("region", { name: "Pending admissions" });
   await admissions.getByRole("button", { name: "Columns" }).click();

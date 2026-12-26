@@ -19,12 +19,12 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type PaperRow, papersQuery } from "../data/papers";
 import { useTopicPapers } from "../data/names";
+import { useWaitingPapers } from "../data/queue";
 import { screeningQuery } from "../data/screening";
 import { authorsLine, identifiersLine } from "../model/publication";
 import { byPaper, latestScreening, outcomeOf, proposalLine } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";
-import { PaperLink, paperPath } from "./PaperLink";
-import { Screening } from "./Screening";
+import { PaperLink, paperPath, ScreenLink } from "./PaperLink";
 
 /** `state` and `line` are empty until the screening loads. */
 const columns = (
@@ -32,7 +32,7 @@ const columns = (
   name: (paperId: string) => string,
   state: (row: PaperRow) => string,
   line: (row: PaperRow) => string,
-  screen: ((row: PaperRow) => void) | undefined
+  screen: boolean
 ): DataTableColumn<PaperRow>[] => [
   {
     key: "paper",
@@ -66,9 +66,9 @@ const columns = (
           header: "Screen",
           value: () => "",
           render: (row: PaperRow) => (
-            <Button variant="text" onClick={() => screen(row)} aria-label={`Screen ${name(row.id)}`}>
+            <ScreenLink topicId={topicId} paperId={row.id} label={`Screen ${name(row.id)}`}>
               Screen
-            </Button>
+            </ScreenLink>
           ),
         },
       ]
@@ -99,14 +99,24 @@ export function Papers({ topicId }: { topicId: string }) {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [screened, setScreened] = useState<PaperRow>();
+  const { waiting } = useWaitingPapers(topicId);
 
-  const addButton = <Button onClick={() => setAdding(true)}>Add paper</Button>;
+  // Screening the papers that wait is the page's one primary action while any wait.
+  const addButton = (
+    <Button variant={waiting.length > 0 ? "secondary" : "primary"} onClick={() => setAdding(true)}>
+      Add paper
+    </Button>
+  );
 
   return (
     <div className="mt-6 grid grid-cols-1 gap-4">
       {member && (
         <div className="flex flex-wrap justify-end gap-2">
+          {waiting.length > 0 && (
+            <ScreenLink topicId={topicId} paperId={waiting[0].id} variant="primary" queue>
+              {`Screen ${waiting.length} ${waiting.length === 1 ? "paper" : "papers"} waiting on you`}
+            </ScreenLink>
+          )}
           <Button variant="secondary" onClick={() => setImporting(true)}>
             Import from PubMed
           </Button>
@@ -131,7 +141,7 @@ export function Papers({ topicId }: { topicId: string }) {
             label="Papers"
             filterLabel="Search papers"
             rows={papers.data}
-            columns={columns(topicId, name, state, line, member ? setScreened : undefined)}
+            columns={columns(topicId, name, state, line, !!member)}
             rowKey={(row) => row.id}
             defaultSort={{ column: "added", direction: "descending" }}
             onOpen={(row) => void navigate({ to: paperPath(topicId, row.id) })}
@@ -145,15 +155,6 @@ export function Papers({ topicId }: { topicId: string }) {
         topicId={topicId}
         topicName={topic.data?.name}
       />
-      <Drawer
-        open={screened !== undefined}
-        onClose={() => setScreened(undefined)}
-        side="end"
-        title={screened ? `Screen ${name(screened.id)}` : "Screen"}
-        className="w-[min(40rem,calc(100vw-3rem))]"
-      >
-        {screened && <Screening topicId={topicId} paper={screened} />}
-      </Drawer>
       <Drawer
         open={importing}
         onClose={() => setImporting(false)}
