@@ -2,6 +2,8 @@ import {
   Analysis_Status,
   AnalysisDrop_Reason,
   AnalysisChatMessage_Role,
+  AnalysisFilter_Operator,
+  AnalysisMeasure_Kind,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
@@ -13,6 +15,7 @@ import { SPEC, studiesFixture } from "../studies/fixtures";
 import { createFake, type FakeOptions } from "./fake";
 import * as fixtures from "./fixtures";
 import { FixtureBuilder, TOPIC } from "./fixtures";
+import { contentOf, draftFor } from "../spec/model";
 import { previewOf } from "./preview";
 import { fakeFetch } from "./serve";
 
@@ -77,6 +80,31 @@ describe("the Analysis fake", () => {
     const started = await start(1);
     expect([started.status, started.sandbox]).toEqual([Analysis_Status.Running, AnalysisSandbox_Kind.StatsR]);
     expect((await api.listAnalyses({ topicId: TOPIC })).map((a) => a.id)).toContain(started.id);
+  });
+
+  it("creates a spec with nothing set, refuses its confirmation 422 incomplete, and confirms once an update sets all four", async () => {
+    const api = client();
+    const created = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(fixtures.RUN, "s001") });
+    expect(created.revision).toBe(1);
+    expect(created.fromProposal).toBe(0);
+    expect(await failure(api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: 1 }))).toMatchObject({ status: 422, failure: { code: "incomplete" } });
+
+    const filter = (field: string) => ({ field, operator: AnalysisFilter_Operator.In, values: ["a"], acts: [] });
+    const set = await api.updateAnalysisSpec({
+      ...contentOf(created),
+      topicId: TOPIC,
+      analysisSpecId: created.id,
+      expectedRevision: 1,
+      fromProposal: 0,
+      selection: { ...created.selection!, outcome: filter("o"), exposure: filter("e"), comparator: filter("c"), measure: AnalysisMeasure_Kind.OddsRatio },
+    });
+    expect((await api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: set.revision })).revision).toBe(2);
+  });
+
+  it("answers a stale confirm of an incomplete revision 409", async () => {
+    const api = client();
+    const created = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(fixtures.RUN, "s001") });
+    expect(await failure(api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: 7 }))).toMatchObject({ status: 409, failure: { code: "stale_revision" } });
   });
 
   it("drops no row as having no effect where its fixture names no effect fields", async () => {

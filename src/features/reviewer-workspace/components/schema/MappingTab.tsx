@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/lib/utils";
-import type { FrameRead } from "../../data/api-schema";
+import { useRun, vocabulariesQuery, type FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
 import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
@@ -56,11 +57,14 @@ const keyOf = (entry: MappingEntry) => `${entry.kind === "field" ? "f" : "p"}:${
  * it under it, then the fields with no printed field, then the printed fields
  * no field reads; and, beside it, the graph of the wordings, fields and values
  * read. The list and the graph share one selection, which a click sets, and
- * one pointed item, which hover or focus sets.
+ * one pointed item, which hover or focus sets. The graph's values read through
+ * the run's vocabularies, the one read every reader of them shares.
  */
-export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
+export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; topicId: string; runId: string }) {
+  const vocabularies = useQuery(vocabulariesQuery(topicId, runId)).data;
+  const engineVersion = useRun(topicId, runId)?.engine?.version;
   const mapping = useMemo(() => mappingOf(frame, table.name), [frame, table.name]);
-  const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds), [frame, table.name, paperIds]);
+  const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds, { vocabularies, engineVersion }), [frame, table.name, paperIds, vocabularies, engineVersion]);
   const [selected, setSelected] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   // Leaving clears the point only where it still names the item left.

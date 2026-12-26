@@ -119,7 +119,7 @@ describe("a panel holding a refused value", () => {
 });
 
 const handleOf = (spec: AnalysisSpec): SpecHandle => ({
-  view: { content: contentOf(spec), revision: spec.revision },
+  view: { content: contentOf(spec) },
   latest: spec,
   content: contentOf(spec),
   write: vi.fn(),

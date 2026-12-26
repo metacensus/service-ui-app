@@ -22,7 +22,7 @@ const inView = (selection: string | null, shown: Map<string, Place>) =>
 
 /** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. */
 /** `header` is the page line above the tree: an expanded drawer takes the view below it. */
-export function SchemaTree({ frame, paperIds, header }: { frame: FrameRead; paperIds: ReadonlySet<string>; header?: RefObject<HTMLElement | null> }) {
+export function SchemaTree({ frame, paperIds, header, topicId, runId }: { frame: FrameRead; paperIds: ReadonlySet<string>; header?: RefObject<HTMLElement | null>; topicId: string; runId: string }) {
   const tree = useMemo(() => recordTreeOf(frame, paperIds), [frame, paperIds]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => initialOpened(tree));
   const [selected, setSelected] = useState<string | null>(null);
@@ -208,7 +208,7 @@ export function SchemaTree({ frame, paperIds, header }: { frame: FrameRead; pape
           {explains(line)}
         </p>
       )}
-      {drawn !== null && <TableDrawer frame={frame} key={drawn} header={header} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} header={header} paperIds={paperIds} runId={runId} table={tree.tables.get(drawn)!} topicId={topicId} onClose={closeDrawer} />}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { RunPaper_Outcome, type Run } from "@metacensus/library-api";
-import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, useSelectedRun } from "@/features/extraction";
+import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, useRunSelection } from "@/features/extraction";
 import { papersQuery, useTopicPapers } from "@/features/papers";
 import { agreement, type Agreement, type PaperResult } from "../model/findings";
 
@@ -8,10 +8,10 @@ export type FoundPaper = PaperResult & { title: string; publicationId?: string; 
 
 export type Findings = { run: Run; papers: FoundPaper[]; agreed: Agreement };
 
-/** The run the address names, else the topic's newest sealed run. `data` is `null` for a topic with none. */
+/** The run the address names, else the topic's newest sealed run. `data` is `null` for a topic with none, and `why` says why. */
 export function useFindings(topicId: string) {
-  const selected = useSelectedRun(topicId);
-  const run = selected.data;
+  const selected = useRunSelection(topicId);
+  const run = selected.data?.run;
   const runId = run?.id ?? "";
   const sets = useQuery({ ...reviewSetsQuery(topicId, runId), enabled: runId !== "" });
   const summaries = useQuery({ ...resultsQuery(topicId, runId), enabled: runId !== "" });
@@ -51,6 +51,7 @@ export function useFindings(topicId: string) {
 
   return {
     data: failed ? undefined : data(),
+    why: selected.data?.why,
     error: failed?.error,
     isPending: !failed && !none && !ready,
     refetch: () => reads.filter((r) => r.isError).forEach((r) => void r.refetch()),

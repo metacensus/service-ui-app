@@ -173,13 +173,13 @@ describe("verifyRecord", () => {
   it("checks a sealed record against the organization's keys alone", async () => {
     const file = { id: "f1", sha256: "ab".repeat(32), name: "a.pdf", publicationVersionId: "v1", authorId: "u1", recorded: "2026-12-01T09:00:00Z" };
     const record = await sealed(org, file, "metacensus.v1.PublicationFile");
-    expect(await verifyRecord(record, "metacensus.v1.PublicationFile")).toEqual(["org-signature"]);
+    expect(await verifyRecord(record, "metacensus.v1.PublicationFile")).toEqual(["org-seal"]);
     expect(api.listUserKeys).not.toHaveBeenCalled();
   });
 
   it("draws a record carrying both a user signature and a seal by its seal alone", async () => {
     const record = await sealed(org, await statement(enrolled), "metacensus.v1.Prop");
-    expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["org-signature"]);
+    expect(await verifyRecord(record, "metacensus.v1.Prop")).toEqual(["org-seal"]);
     expect(api.listUserKeys).not.toHaveBeenCalled();
   });
 
@@ -238,7 +238,7 @@ describe("verifyRecord", () => {
     });
 
     it("leaves a sealed record as it was, reading no healthcheck for it", async () => {
-      expect(await verifyRecord(await sealed(org, await statement(enrolled), "metacensus.v1.Prop"), "metacensus.v1.Prop")).toEqual(["org-signature"]);
+      expect(await verifyRecord(await sealed(org, await statement(enrolled), "metacensus.v1.Prop"), "metacensus.v1.Prop")).toEqual(["org-seal"]);
       expect(api.healthcheck).not.toHaveBeenCalled();
     });
   });

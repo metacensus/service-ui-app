@@ -63,6 +63,10 @@ describe("shownOf", () => {
     expect(shownOf(row({ f: [term("a", "alpha-ish")] }), column, labels, same)).toEqual({ mark: "read", label: "Alpha", wording: "alpha-ish" });
     expect(shownOf(row({ f: [term("a", "Alpha")] }), column, labels, same)?.wording).toBeUndefined();
   });
+  it("shows every value a cell holds by its label, joined", () => {
+    const two = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha" }, { vocabulary: "v", id: "b", label: "Beta" }] }] as unknown as SchemaGroup[]);
+    expect(shownOf(row({ f: [term("a", "alpha-ish"), term("b", "beta-ish")] }), column, two, same)).toEqual({ mark: "read", label: "Alpha, Beta", wording: "alpha-ish, beta-ish" });
+  });
   it("falls back to the printed wording, then the id, for an entry the groups do not hold", () => {
     expect(shownOf(row({ f: [term("zz", "kept")] }), column, labels, same)?.label).toBe("kept");
     expect(shownOf(row({ f: [term("zz")] }), column, labels, same)?.label).toBe("zz");
@@ -85,7 +89,10 @@ describe("shownOf", () => {
 describe("rowsOfEntity", () => {
   const result = (paperId: string, rows: Row[]) => ({ paperId, rows }) as Result;
   const results = [result("p1", [row({}, "e", "a"), row({}, "x", "b")]), result("p2", [row({}, "e", "c")]), result("p3", [row({}, "e", "d")])];
-  it("takes the entity's rows of the shown papers, in result then row order", () => {
-    expect(rowsOfEntity(results, new Set(["p3", "p1"]), "e").map((r) => r.key)).toEqual(["a", "d"]);
+  it("takes the entity's rows of the shown papers with their paper's id, in result then row order", () => {
+    expect(rowsOfEntity(results, new Set(["p3", "p1"]), "e").map(({ paperId, row }) => [paperId, row.key])).toEqual([
+      ["p1", "a"],
+      ["p3", "d"],
+    ]);
   });
 });
