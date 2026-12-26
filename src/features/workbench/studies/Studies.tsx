@@ -20,7 +20,7 @@ import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
 import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
-import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { CONFIRM_STALE_NOTICE, confirmFailure, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
@@ -41,15 +41,13 @@ import {
 } from "./model";
 import { useStudyData } from "./useStudyData";
 
-/** The count of an uncounted revision: the rows its filters keep. */
-const keptText = (rows: number | undefined, unread: string | undefined, every: boolean, byRows: boolean) =>
+/** The count of an uncounted revision: the rows its filters keep. `leftOut` names what a derived count leaves out, when it leaves out every one. */
+const keptText = (rows: number | undefined, unread: string | undefined, leftOut?: "rows" | "studies") =>
   rows === undefined
     ? (unread ?? "Counting the rows these filters keep.")
     : rows === 0
-      ? every
-        ? byRows
-          ? "Every row these filters match is left out by its count."
-          : "Every study is left out by its count."
+      ? leftOut
+        ? `Every ${leftOut === "rows" ? "row these filters match" : "study"} is left out by its count.`
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
@@ -231,7 +229,7 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
 
 /** The count a previewed proposal makes, beside the saved content's and the papers it adds or drops. */
 const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & { name: (paperId: string) => string; unread?: string }) => {
-  if (!now) return <span>{keptText(undefined, unread, false, false)}</span>;
+  if (!now) return <span>{keptText(undefined, unread)}</span>;
   const unchanged = was && was.rows === now.rows && was.papers === now.papers && added.length + dropped.length === 0;
   if (unchanged) return <span>{tallyText(now)}, unchanged</span>;
   const names = (ids: string[]) => ids.map(name).join(", ");
@@ -351,7 +349,7 @@ export function StudiesView(view: StudiesViewProps) {
             </StatusChip>
           </>
         ) : (
-          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every), Boolean(view.byRows))}</span>
+          <span>{keptText(view.rowsKept, view.unread, view.every ? (view.byRows ? "rows" : "studies") : undefined)}</span>
         )}
         {confirmation ? (
           <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
@@ -363,7 +361,7 @@ export function StudiesView(view: StudiesViewProps) {
       </p>
       {view.message && <Notice tone={view.message.tone === "alert" ? "problem" : "info"}>{view.message.text}</Notice>}
       {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
-      {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
+      {view.derived && view.derived.length > 0 && (view.every || (left.length > 0 && !view.byRows)) && (
         <Notice tone="problem">
           {view.every && view.byRows ? (
             <>
@@ -474,12 +472,6 @@ type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 
-const Unsaved = () => (
-  <Section title="Studies">
-    <p className="text-sm">The studies show once the selection is saved.</p>
-  </Section>
-);
-
 const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
@@ -557,8 +549,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         queryClient.setQueryData(key, outcome.latest);
         setMessage({ tone: "info", text: CONFIRM_STALE_NOTICE });
       }
-    } catch {
-      setMessage({ tone: "alert", text: "The studies could not be confirmed. Try again." });
+    } catch (cause) {
+      setMessage({ tone: "alert", text: confirmFailure(cause, latest) });
     } finally {
       setConfirming(false);
     }
@@ -607,7 +599,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
  *  what the live proposal touches and flashes what an Apply wrote. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
-  return latest ? <Saved {...props} latest={latest} /> : <Unsaved />;
+  return latest ? <Saved {...props} latest={latest} /> : null;
 };
 
 export default Studies;

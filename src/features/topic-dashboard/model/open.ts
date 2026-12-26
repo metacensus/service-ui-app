@@ -170,9 +170,9 @@ export function openLines(topicId: string, records: Partial<OpenRecords>): OpenL
       key: "members",
       count: members.length,
       unit: `${plural(members.length, "admission or expulsion", "admissions and expulsions")} without your vote`,
-      page: "Contributors",
-      to: pages.contributors,
-      entries: members.map(asEntry(pages.contributors, "Proposal with no text")),
+      page: "Members",
+      to: pages.members,
+      entries: members.map(asEntry(pages.members, "Proposal with no text")),
     },
     {
       key: "review",

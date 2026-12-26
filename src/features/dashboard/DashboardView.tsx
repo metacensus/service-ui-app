@@ -13,7 +13,7 @@ import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialo
 import { LINE_NAMES } from "@/features/topic-dashboard/model/open";
 import { formatDate } from "@/lib/date";
 import { useState } from "react";
-import { OpenLine, type Link } from "./OpenLine";
+import { OpenLine, type Link } from "@/features/topic-dashboard/components/OpenLine";
 import { HOME_LINES, type TopicOpen, type TopicRef, type TopicRow } from "./model";
 
 export type DashboardState =
