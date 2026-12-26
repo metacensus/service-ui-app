@@ -76,7 +76,7 @@ export function RemovedPaper({
         </div>
       )}
       <div role="alert" className="mt-2">
-        {error && <Notice tone="alert">{error}</Notice>}
+        {error && <Notice tone="problem">{error}</Notice>}
       </div>
     </section>
   );

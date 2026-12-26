@@ -58,7 +58,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
           <Textarea rows={3} {...register("question", { required: REQUIRED })} />
         </Field>
         {create.error && !isChoice(create.error) && (
-          <Notice tone="alert" role="alert">
+          <Notice tone="problem" role="alert">
             {created
               ? `The topic was created. Its question was not saved, and your text is kept. Proposing it asks for your passkey once.`
               : saveFailure(create.error, "the topic", { kept: "your text" })}

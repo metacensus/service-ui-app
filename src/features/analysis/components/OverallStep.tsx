@@ -1,6 +1,6 @@
 import {
   Button,
-  ChoiceCards,
+  Choice,
   DataTable,
   EmptyState,
   StickyBar,
@@ -152,10 +152,10 @@ export function OverallStep({
           From all its papers
         </h3>
         {!overall || grades.length === 0 ? (
-          <EmptyState>The methodology&rsquo;s grades are not set.</EmptyState>
+          <EmptyState title="The methodology&rsquo;s grades are not set." />
         ) : (
           <>
-            <ChoiceCards
+            <Choice look="cards"
               label={overall.prompt || overall.label}
               name="grade"
               options={choicesFrom(grades)}
