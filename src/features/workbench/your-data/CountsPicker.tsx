@@ -102,7 +102,7 @@ export const CountsPicker = ({
         </button>
       )}
       {misfits.length > 0 && (
-        <Notice tone="alert" role="alert">
+        <Notice tone="problem" role="alert">
           <p>
             {studies} can't be read {clearing ? "without counts" : "with these counts"}:
           </p>

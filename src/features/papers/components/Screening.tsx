@@ -12,13 +12,12 @@ import { Vote_Position } from "@metacensus/library-api";
 import {
   Button,
   Card,
-  ChoiceCards,
+  Choice,
   EmptyState,
   ErrorState,
   Field,
   Label,
   LoadingState,
-  SegmentedControl,
   StatusLine,
   Textarea,
   useToast,
@@ -118,7 +117,7 @@ export function Screening({
                 ]
                   .filter(Boolean)
                   .join(" · ")}
-                actions={
+                action={
                   <>
                     <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" />
                     {member && vote && !open && (
@@ -223,7 +222,7 @@ function ProposeScreening({ topicId, paper, userId, initialType, onProposed }: P
         queryClient.invalidateQueries({ queryKey: screeningKey(topicId) }),
         queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) }),
       ]);
-      toast.show({ title: "Screening proposed", body: "Your vote is cast, and it is open for the others.", tone: "done" });
+      toast.show({ title: "Screening proposed", body: "Your vote is cast, and it is open for the others.", tone: "positive" });
       onProposed();
     },
   });
@@ -244,7 +243,7 @@ function ProposeScreening({ topicId, paper, userId, initialType, onProposed }: P
 
   return (
     <form className="grid gap-4" onSubmit={submit}>
-      <SegmentedControl
+      <Choice look="segments"
         label="Screening"
         options={SCREENINGS.map(({ type: value, label }) => ({ value, label }))}
         value={type}
@@ -264,7 +263,7 @@ function ProposeScreening({ topicId, paper, userId, initialType, onProposed }: P
           disabled={!!proposed}
         />
       </Field>
-      <ChoiceCards label="Your position" options={POSITIONS} value={position} onChange={setPosition} disabled={propose.isPending} />
+      <Choice look="cards" label="Your position" options={POSITIONS} value={position} onChange={setPosition} disabled={propose.isPending} />
       <Field>
         <Label>Reason (optional)</Label>
         <Textarea value={reason} onChange={(event) => setReason(event.target.value)} rows={2} placeholder="Why this position?" />

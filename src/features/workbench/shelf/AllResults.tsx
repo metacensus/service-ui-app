@@ -1,4 +1,4 @@
-import { Button, Checkbox, DataTable, Drawer, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, Checkbox, DataTable, Dialog, type DataTableColumn } from "@metacensus/library-ui";
 import type { HistoryRow } from "./history";
 
 export type AllResultsProps = {
@@ -46,13 +46,13 @@ export function AllResults({ open, onClose, rows, comparable, ticked, onTicked, 
     },
   };
   return (
-    <Drawer open={open} onClose={onClose} title={`All results (${rows.length})`} className="w-[480px]">
+    <Dialog side="end" open={open} onClose={onClose} title={`All results (${rows.length})`} size="medium">
       <div className="flex flex-col gap-4">
         <DataTable label="All results" rows={rows} columns={[COLUMNS[0]!, pick, ...COLUMNS.slice(1)]} rowKey={(row) => row.id} filterLabel="" />
         <Button variant="secondary" className="self-start" disabled={ticked.length < 2} onClick={onCompare}>
           Compare
         </Button>
       </div>
-    </Drawer>
+    </Dialog>
   );
 }
