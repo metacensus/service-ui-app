@@ -1,9 +1,21 @@
 "use client";
 
+import { useEffect } from "react";
 import { Tabs, type NavLink } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
-import { resultsIndexPath, runSearch, useResultsPapers, useRunParam, useSortParam } from "@/features/extraction";
+import {
+  EXTRACTION_TABS,
+  RunControl,
+  extractionTabPath,
+  resultsIndexPath,
+  runSearch,
+  tabOfPath,
+  useResultsPapers,
+  useRunParam,
+  useSortParam,
+  writeExtractionTab,
+} from "@/features/extraction";
 import { reviewSearchFromData } from "@/features/reviewer-workspace/model/returnContext";
 import { useLocation } from "@tanstack/react-router";
 
@@ -25,26 +37,35 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const withRun = (search: string) => (search && run ? `${search}&${run.slice(1)}` : search || run);
   const resultsPath = resultsIndexPath(topicId);
   const onResults = pathname === resultsPath || pathname.startsWith(`${resultsPath}/`);
-  const sections = [
-    { label: "Schema", path: `${base}/schema`, search: run },
-    { label: "Data", path: `${base}/data`, search: run },
-    { label: "Review", path: base, search: withRun(reviewSearch) },
-    ...(hasResults || onResults ? [{ label: "Results", path: resultsPath, search: results }] : []),
-  ];
+  const searchOf = { review: withRun(reviewSearch), results, data: run, schema: run };
+  const sections = EXTRACTION_TABS.filter(({ key }) => key !== "results" || hasResults || onResults).map(({ key, label }) => ({
+    key,
+    label,
+    path: extractionTabPath(topicId, key),
+    search: searchOf[key],
+  }));
 
-  const activePath = sections
-    .filter(({ path }) => pathname === path || pathname.startsWith(`${path}/`))
-    .sort((a, b) => b.path.length - a.path.length)[0]?.path;
+  const activeTab = tabOfPath(pathname, topicId);
+  // The topic's Extraction entry reopens the tab used last.
+  useEffect(() => {
+    if (activeTab) writeExtractionTab(localStorage, topicId, activeTab);
+  }, [topicId, activeTab]);
+
+  // A unit belongs to its run, so choosing another run returns to the Review landing.
+  const runTarget = activeTab === "review" ? base : pathname;
 
   return (
-    <Tabs
-      label="Review sections"
-      className="mt-6"
-      links={sections.map(({ label, path, search }): NavLink => {
-        const { href, linkProps } = routerLink(path + search);
-        return { label, href, linkProps, current: activePath === path };
-      })}
-    />
+    <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <Tabs
+        label="Review sections"
+        className="min-w-0 flex-1"
+        links={sections.map(({ key, label, path, search }): NavLink => {
+          const { href, linkProps } = routerLink(path + search);
+          return { label, href, linkProps, current: activeTab === key };
+        })}
+      />
+      <RunControl topicId={topicId} to={runTarget} />
+    </div>
   );
 };
 
