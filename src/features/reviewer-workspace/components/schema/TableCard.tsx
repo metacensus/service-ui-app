@@ -96,7 +96,7 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
       <Card
         level={2}
         className={cn(
-          "h-full [&_.mc-card-box]:h-full [&_.mc-card-box]:content-center [&_.mc-card-box]:gap-0.5 [&_.mc-card-box]:border-transparent [&_.mc-card-box]:px-3 [&_.mc-card-box]:py-2",
+          "h-full [&_.mc-card-box]:h-full [&_.mc-card-box]:content-center [&_.mc-card-box]:gap-0.5 [&_.mc-card-box]:border-transparent [&_.mc-card-box]:px-3 [&_.mc-card-box]:py-2 [&_.mc-card-head]:grid-cols-[minmax(0,1fr)_auto] [&_.mc-card-head_.mc-card-meta]:col-start-2 [&_.mc-card-head_.mc-card-meta]:row-start-1",
           count > 0 && "[&_.mc-card-box]:rounded-r-none"
         )}
         meta={rowsLabel(table.rows)}
