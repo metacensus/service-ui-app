@@ -73,8 +73,10 @@ const mount = (write: SpecHandle["write"] = vi.fn(() => new Promise<never>(() =>
     act(() => button(host!, /^Outcome/).click());
     expect(panel()).not.toBeNull();
   };
+  /** Chooses a value with its "is". */
   const tick = (label: string) => {
-    const box = [...panel()!.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
+    const group = [...panel()!.querySelectorAll('[role="group"]')].find((g) => g.getAttribute("aria-label") === label)!;
+    const box = [...group.querySelectorAll("button")].find((b) => b.textContent === "is")!;
     act(() => box.click());
     return box;
   };

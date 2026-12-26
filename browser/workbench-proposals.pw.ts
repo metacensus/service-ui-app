@@ -169,7 +169,7 @@ test("Undo stands only while the revision the Apply wrote is the latest", async 
   await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
 
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
-  await page.getByRole("checkbox", { name: "response" }).click();
+  await page.getByRole("group", { name: "response", exact: true }).getByRole("button", { name: "is", exact: true }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(yourData.getByRole("button", { name: /Outcome toxicity, response/ })).toBeVisible();
   expect(latest().revision).toBe(5);
