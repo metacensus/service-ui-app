@@ -49,15 +49,20 @@ describe("voteMeters", () => {
     const withdrawn = cast("u4", Vote_Position.For, { removal: { userId: "u4", recorded: "2026-01-12T00:00:00Z" } });
     const outsider = cast("u9", Vote_Position.For);
     const votes = [cast("u1", Vote_Position.For), cast("u2", Vote_Position.Against), cast("u3", Vote_Position.Abstain), withdrawn, outsider];
-    expect(voteMeters(statement, votes, members)).toEqual([
-      { label: "For", value: 1, max: 5, valueText: "1 of 5 members", tone: "positive" },
-      { label: "Against", value: 1, max: 5, valueText: "1 of 5 members", tone: "problem" },
-      { label: "Abstain", value: 1, max: 5, valueText: "1 of 5 members", tone: "neutral" },
-    ]);
+    expect(voteMeters(statement, votes, members)).toEqual({
+      meters: [
+        { label: "For", value: 1, max: 5, valueText: "1 of 5 members", tone: "positive" },
+        { label: "Against", value: 1, max: 5, valueText: "1 of 5 members", tone: "problem" },
+        { label: "Abstain", value: 1, max: 5, valueText: "1 of 5 members", tone: "neutral" },
+      ],
+    });
   });
 
-  it("gives no meter when no member's vote stands", () => {
-    expect(voteMeters(statement, [], members)).toEqual([]);
+  it("says why there is no meter when no member's vote stands", () => {
+    expect(voteMeters(statement, [], members)).toEqual({ empty: "No votes cast yet." });
+    expect(voteMeters(statement, [cast("u9", Vote_Position.For)], members)).toEqual({ empty: "No member has voted yet." });
+    const elsewhere = { recorded: "2026-01-11T00:00:00Z", content: { propId: "s2", userId: "u1", position: Vote_Position.For } } as VoteSigned;
+    expect(voteMeters(statement, [elsewhere], members)).toEqual({ empty: "No votes cast yet." });
   });
 });
 

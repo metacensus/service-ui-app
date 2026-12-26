@@ -5,7 +5,14 @@ import { timeOf } from "./since";
 /** `open` while neither side holds more than half of the counted votes. */
 export type Majority = "for" | "against" | "open";
 
-export type Tally = { for: number; against: number; abstain: number; majority: Majority };
+export type Tally = {
+  for: number;
+  against: number;
+  abstain: number;
+  majority: Majority;
+  /** The denominator each position is counted out of. */
+  eligible: number;
+};
 
 /** The rule `tally` counts by, as a page states it. */
 export const MAJORITY_RULE =
@@ -38,11 +45,12 @@ export function membersAt(prop: PropSigned, members: readonly Member[]): Member[
 
 /** A prop's standing votes by position, and its majority, among those who were members when it was `recorded`; a member whose `joined` is unknown counts. The rule in words is `MAJORITY_RULE`. */
 export function tally(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]): Tally {
-  const eligible = new Set(membersAt(prop, members).map((member) => member.id));
-  const counted = standingVotes(votes).filter((vote) => vote.content?.propId === prop.id && eligible.has(vote.content.userId));
+  const voters = membersAt(prop, members);
+  const ids = new Set(voters.map((member) => member.id));
+  const counted = standingVotes(votes).filter((vote) => vote.content?.propId === prop.id && ids.has(vote.content.userId));
   const count = (position: Vote_Position) => counted.filter((vote) => vote.content?.position === position).length;
   const result = { for: count(Vote_Position.For), against: count(Vote_Position.Against), abstain: count(Vote_Position.Abstain) };
   const half = counted.length / 2;
   const majority: Majority = result.for > half ? "for" : result.against > half ? "against" : "open";
-  return { ...result, majority };
+  return { ...result, majority, eligible: voters.length };
 }
