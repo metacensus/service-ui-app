@@ -306,7 +306,7 @@ const closePanel = async (page: Page) => {
 const load = async (page: Page) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
-  await expect(page.locator("button[data-table]")).toHaveText(["Study", "Arm", "Dose"]);
+  await expect(page.locator("button[data-table]")).toHaveText(["study", "arm", "dose"]);
 };
 /** Opens every "+n more" and foot of the Mapping graph. */
 const openToggles = async (page: Page) => {
@@ -355,17 +355,17 @@ test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and K
   await load(page);
   const preview = page.locator(".mc-preview");
   await pointAt(page, page.locator('[data-strip]').first());
-  await expect(preview).toContainText("Study");
+  await expect(preview).toContainText("study");
   await expect(preview).toContainText("2 rows");
   await expect(preview).toContainText("key field · 1 field");
   await quiet(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await dial(page).fill("0");
-  // A gap with no reason reads "gap" beside "no reason given".
+  // A gap with no reason reads "gap" beside "Not given".
   await pointAt(page, grid(page).locator('[data-row] button:has([aria-label="gap"])').nth(1));
   await expect(preview.locator("[data-details-kind]")).toHaveText("gap");
-  await expect(preview).toContainText(/no reason given|not_reported/);
+  await expect(preview).toContainText("Not given");
 });
 
 test("a filter chip's remove control names itself on hover", async ({ page }) => {

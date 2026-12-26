@@ -143,13 +143,16 @@ test("a field name of 40 or more characters truncates in its box and its list li
     // Each box and line previews the field's whole name, on hover and on keyboard focus, while its text is cut.
     const whole = long.replaceAll("_", " ");
     const named = page.locator(".mc-preview [data-details] > span").first();
-    for (const line of [node(page, `f:${long}`), list]) {
+    const lines = [node(page, `f:${long}`), list];
+    for (const line of lines) {
       await line.hover();
       await expect(named).toHaveText(whole);
       await away(page);
       await expect(page.locator(".mc-preview")).toHaveCount(0);
-      // A key press on the page puts React Aria in keyboard modality, so the focus that follows is a keyboard focus.
-      await page.keyboard.press("q");
+    }
+    // A key press on the page puts React Aria in keyboard modality, so each focus that follows is a keyboard focus.
+    await page.keyboard.press("q");
+    for (const line of lines) {
       await line.focus();
       await expect(named).toHaveText(whole);
       await line.blur();
@@ -283,7 +286,7 @@ test("the kind icons are named in their button's preview, in the list and on a w
 test("a printed field's entry previews the fields that read it, counted", async ({ page }) => {
   await open(page);
   await entryOf(page, "label_printed").hover();
-  await expect(page.locator(".mc-preview")).toHaveText(/label_printed.*printed wording.*Read by 2 fields: label, label_alt/);
+  await expect(page.locator(".mc-preview")).toHaveText(/label printed.*printed wording.*Read by 2 fields: label, label alt/);
 });
 
 test("a click selects: the box is marked, its path keeps its look, the rest dims, and nothing moves", async ({ page }) => {
