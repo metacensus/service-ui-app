@@ -181,3 +181,25 @@ test("each tab previews what it shows, on hover and on keyboard focus", async ({
   await expect(drawer(page).getByRole("tab", { name: "Rows" })).toBeFocused();
   await expect(page.getByText(previews.Rows)).toBeVisible();
 });
+
+test("a long panel scrolls inside the drawer, which holds its height", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 320 });
+  await settled(page);
+  const shown = await box(drawer(page));
+  const content = drawer(page).getByRole("tabpanel").locator(":scope > div");
+  expect(await content.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await content.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  expect(await content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const held = await box(content);
+  expect(held.y + held.height).toBeLessThanOrEqual(shown.y + shown.height);
+  expect(await box(drawer(page))).toEqual(shown);
+});
+
+test("Escape on an open tab preview closes the preview and leaves the drawer open", async ({ page }) => {
+  const text = "Which printed wording each field reads, as a list and a graph";
+  await drawer(page).getByRole("tab", { name: "Mapping" }).focus();
+  await expect(page.getByText(text)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(text)).toBeHidden();
+  await expect(drawer(page)).toBeVisible();
+});
