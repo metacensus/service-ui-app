@@ -37,6 +37,7 @@ import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
+import { ProtocolPage } from "@/features/protocol";
 import TopicResultsIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
 import TopicResults from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
@@ -315,6 +316,22 @@ const topicConsensusStatementsRoute = createRoute({
   },
 });
 
+const topicProtocolTab = topicTab("Protocol");
+const topicProtocolRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-protocol",
+  head: topicProtocolTab.head,
+  component: function TopicProtocolRoute() {
+    const { topicId } = topicProtocolRoute.useParams();
+    return (
+      <>
+        {topicProtocolTab.heading}
+        <ProtocolPage topicId={topicId} />
+      </>
+    );
+  },
+});
+
 // The old Extraction addresses: `topic-extraction` opens Schema, and `topic-extraction/$paperId` opens that paper's result.
 const topicExtractionIndexRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
@@ -518,6 +535,7 @@ const routeTree = rootRoute.addChildren([
       topicReviewUnitRoute,
       topicReviewSchemaRoute,
       topicReviewDataRoute,
+      topicProtocolRoute,
       topicAnalysisRoute,
       topicAnalysisQuestionRoute.addChildren([
         topicAnalysisOpenRoute,
