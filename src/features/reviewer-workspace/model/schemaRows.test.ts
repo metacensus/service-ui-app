@@ -3,17 +3,20 @@ import { describe, expect, it } from "vitest";
 import type { Column, ColumnKind } from "./schemaColumns";
 import { headsOf, trackOf } from "./schemaRows";
 
-const column = (field: string, kind: ColumnKind = "text"): Column => ({ field, name: field, kind, printed: undefined, filled: true });
+const column = (field: string, kind: ColumnKind = "text", table = "sample"): Column => ({ table, field, name: field, kind, printed: undefined, filled: true });
 
 describe("headsOf", () => {
   it("drops the table's own leading name, and keeps another table's", () => {
-    expect(headsOf("sample", [column("sample.batch"), column("note"), column("site.batch")])).toEqual(["batch", "note", "site.batch"]);
+    expect(headsOf([column("sample.batch"), column("note"), column("site.batch")])).toEqual(["batch", "note", "site.batch"]);
   });
   it("keeps both of a pair that would read alike", () => {
-    expect(headsOf("sample", [column("sample.code"), column("code"), column("note")])).toEqual(["sample.code", "code", "note"]);
+    expect(headsOf([column("sample.code"), column("code"), column("note")])).toEqual(["sample.code", "code", "note"]);
   });
   it("keeps a stripped name that would meet another field's whole name", () => {
-    expect(headsOf("sample", [column("sample.sample.x"), column("sample.x")])).toEqual(["sample.sample.x", "x"]);
+    expect(headsOf([column("sample.sample.x"), column("sample.x")])).toEqual(["sample.sample.x", "x"]);
+  });
+  it("strips each column's own table's name, and keeps two tables' alike heads both stripped", () => {
+    expect(headsOf([column("sample.name"), column("plot.name", "text", "plot"), column("site.name", "text", "site"), column("site.batch", "text", "plot")])).toEqual(["name", "name", "name", "site.batch"]);
   });
 });
 

@@ -3,18 +3,18 @@ import { describe, expect, it } from "vitest";
 
 import type { SchemaGroup } from "../types";
 import type { Column } from "./schemaColumns";
-import { labelsOf, markOf, rowsOfEntity, shownOf } from "./schemaMarks";
+import { labelsOf, markOf, rowFor, rowsOfEntity, shownOf } from "./schemaMarks";
 
 type Row = Result["rows"][number];
 
 const value = (kind: Value_Kind, rest: Partial<Value> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest }) as Value;
 const term = (id: string, printed = "") => value(Value_Kind.Term, { term: { vocabulary: "v", id, printed } });
 const missing = (reason: string) => value(Value_Kind.Missing, { missing: reason });
-const row = (cells: Record<string, Value[]>, entity = "e", key = "k"): Row =>
-  ({ entity, key, parentKey: "", cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
+const row = (cells: Record<string, Value[]>, entity = "e", key = "k", parentKey = ""): Row =>
+  ({ entity, key, parentKey, cells: Object.entries(cells).map(([field, values]) => ({ field, values })) }) as Row;
 
-const column: Column = { field: "f", name: "f", printed: "p", filled: true, kind: "text" };
-const plainColumn: Column = { field: "f", name: "f", printed: undefined, filled: true, kind: "text" };
+const column: Column = { table: "e", field: "f", name: "f", printed: "p", filled: true, kind: "text" };
+const plainColumn: Column = { table: "e", field: "f", name: "f", printed: undefined, filled: true, kind: "text" };
 const same = (_vocabulary: string, id: string) => id;
 const labels = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha", aliases: [], fields: [] }] }] as unknown as SchemaGroup[]);
 
@@ -94,5 +94,53 @@ describe("rowsOfEntity", () => {
       ["p1", "a"],
       ["p3", "d"],
     ]);
+  });
+
+  // A three-level chain, site → plot → sample, with photo a sibling of sample under plot and measure a child of sample.
+  const chain = [
+    result("p1", [
+      row({}, "site", "s1"),
+      row({}, "plot", "pl1", "s1"),
+      row({}, "plot", "pl2", "s1"),
+      row({}, "plot", "pl3", "gone"),
+      row({}, "photo", "ph1", "pl1"),
+      row({}, "sample", "a", "pl1"),
+      row({}, "sample", "b", "pl2"),
+      row({}, "sample", "c", "ph1"),
+      row({}, "sample", "d", "nowhere"),
+      row({}, "sample", "e", "pl3"),
+      row({}, "measure", "m1", "a"),
+    ]),
+    result("p2", [row({}, "site", "s2"), row({}, "plot", "pl1", "s2"), row({}, "sample", "f", "pl1")]),
+  ];
+  const joined = rowsOfEntity(chain, new Set(["p1", "p2"]), "sample", ["plot", "site"]);
+  const ups = Object.fromEntries(joined.map((entry) => [entry.row.key, Object.fromEntries([...entry.up].map(([table, up]) => [table, up.key]))]));
+
+  it("joins each row up its own chain, its own result's plot and site and never another's", () => {
+    expect(ups.a).toEqual({ plot: "pl1", site: "s1" });
+    expect(ups.b).toEqual({ plot: "pl2", site: "s1" });
+    expect(ups.f).toEqual({ plot: "pl1", site: "s2" });
+  });
+  it("joins no sibling's or child's row, even under a parent_key that names one", () => {
+    const joinedEntities = joined.flatMap((entry) => [...entry.up.values()].map((up) => up.entity));
+    expect(joinedEntities).not.toContain("photo");
+    expect(joinedEntities).not.toContain("measure");
+    expect(ups.c).toEqual({});
+  });
+  it("keeps a row whose parent is missing, joined to nothing, and stops a chain where its next row is missing", () => {
+    expect(joined.map((entry) => entry.row.key)).toEqual(["a", "b", "c", "d", "e", "f"]);
+    expect(ups.d).toEqual({});
+    expect(ups.e).toEqual({ plot: "pl3" });
+  });
+  it("joins nothing with no ancestors", () => {
+    const own = rowsOfEntity(chain, new Set(["p1", "p2"]), "sample");
+    expect(own.map((entry) => [entry.row.key, entry.up.size])).toEqual(joined.map((entry) => [entry.row.key, 0]));
+  });
+  it("reads a column's row: its own table's from the row, an ancestor's from up, none where it did not join", () => {
+    const of = (table: string) => ({ ...plainColumn, table });
+    const [a, , , d] = joined;
+    expect(rowFor(a, of("sample"))?.key).toBe("a");
+    expect(rowFor(a, of("site"))?.key).toBe("s1");
+    expect(rowFor(d, of("plot"))).toBeUndefined();
   });
 });

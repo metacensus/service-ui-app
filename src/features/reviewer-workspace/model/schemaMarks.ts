@@ -78,9 +78,43 @@ export function shownOf(row: Row, column: Column, labels: Map<string, string>, c
   }
 }
 
-/** The rows of one entity among the papers shown, each with its paper's id: in result order, then row order. */
-export function rowsOfEntity(results: readonly Result[], paperIds: ReadonlySet<string>, entity: string): { paperId: string; row: Row }[] {
+/** A row of a table, with the row each ancestor table's columns read, by the table's name; a table the chain does not reach is absent. */
+export type TableRow = { paperId: string; row: Row; up: ReadonlyMap<string, Row> };
+
+/** The `up` of every row that joins nothing. */
+const NONE: ReadonlyMap<string, Row> = new Map();
+
+/**
+ * The rows of one entity among the papers shown, each with its paper's id: in
+ * result order, then row order. Each row joins up `ancestors`, the tables above
+ * it by name, nearest first: its `parent_key` names a row of its own result,
+ * which joins when it is of the next ancestor table, and so on to the last. The
+ * walk stops at a key no row of that table holds, so a sibling's or a child's
+ * row never joins, and the tables above that point are absent from `up`.
+ */
+export function rowsOfEntity(results: readonly Result[], paperIds: ReadonlySet<string>, entity: string, ancestors: readonly string[] = []): TableRow[] {
+  const wanted = new Set(ancestors);
   return results
     .filter((result) => paperIds.has(result.paperId))
-    .flatMap((result) => result.rows.filter((row) => row.entity === entity).map((row) => ({ paperId: result.paperId, row })));
+    .flatMap((result) => {
+      // A result's keys are unique per entity, so a table and a key name one row.
+      const byKey = new Map<string, Row>();
+      if (ancestors.length > 0) for (const row of result.rows) if (wanted.has(row.entity)) byKey.set(cellKey(row.entity, row.key), row);
+      return result.rows
+        .filter((row) => row.entity === entity)
+        .map((row) => {
+          let up: Map<string, Row> | undefined;
+          let at = row;
+          for (const table of ancestors) {
+            const parent = at.parentKey === "" ? undefined : byKey.get(cellKey(table, at.parentKey));
+            if (!parent) break;
+            (up ??= new Map()).set(table, parent);
+            at = parent;
+          }
+          return { paperId: result.paperId, row, up: up ?? NONE };
+        });
+    });
 }
+
+/** The row a column reads: the row itself for its own table's columns, else its ancestor's, undefined where none joined. */
+export const rowFor = (entry: TableRow, column: Column): Row | undefined => (column.table === entry.row.entity ? entry.row : entry.up.get(column.table));
