@@ -48,9 +48,9 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
 export const StateGlyph = ({ state }: { state: QuestionState }) => {
   const Glyph = stateGlyph[state];
   return (
-    <span className="inline-flex items-center">
+    <span className="inline-flex items-center gap-1 text-sm">
       <Glyph aria-hidden />
-      <span className="sr-only">{stateLabel[state]}</span>
+      <span>{stateLabel[state]}</span>
     </span>
   );
 };
@@ -60,9 +60,9 @@ const Swatch = ({ hue }: { hue: string }) => (
 );
 
 export const CategoryHue = ({ category, hue }: { category: string; hue: string }) => (
-  <span className="inline-flex">
+  <span className="inline-flex items-center gap-1.5 text-sm">
     <Swatch hue={hue} />
-    <span className="sr-only">{category}</span>
+    <span>{category}</span>
   </span>
 );
 

@@ -27,6 +27,10 @@ async function serve(page: Page) {
   const list = questions();
   for (const path of ["paper", "prop*", "run", "member", "vote"])
     await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/question/*/answer*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
   await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json(methodology)));
   await page.route(`**${api}/topic/t1/question`, (route) => route.fulfill(json({ items: list })));
   await page.route(`**${api}/topic/t1/question/*/hold`, (route) => {

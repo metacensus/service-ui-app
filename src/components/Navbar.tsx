@@ -16,7 +16,6 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 export const APP_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/topics", label: "Topics" },
-  { href: "/contributors", label: "Contributors" },
 ];
 
 // Clearing local state after an accepted logout is best effort; a refused logout offers a retry.

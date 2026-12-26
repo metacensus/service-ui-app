@@ -50,7 +50,7 @@ const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Pr
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        {view === "category" && <ClaimAllShown shown={shown} onPage={pageOf(shown, table).rows} userId={userId} claim={claim} />}
+        <ClaimAllShown shown={shown} onPage={view === "category" ? pageOf(shown, table).rows : shown} userId={userId} claim={claim} />
       </div>
       {view === "category" && (
         <QuestionsByCategory
