@@ -7,9 +7,11 @@ import {
   isNotServed,
   isSealBroken,
   isUnfinished,
+  isUnknownPaper,
   SEAL_BROKEN_MESSAGE,
   saveApprovedRun,
   saveFailedMessage,
+  UNKNOWN_PAPER_MESSAGE,
   UNSEALED_MESSAGE,
   cleanReason,
   hasApprovedVersion,
@@ -151,10 +153,14 @@ describe("saving", () => {
     const unfinished: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "incomplete") };
     expect(isUnfinished(unfinished.error)).toBe(true);
     expect(saveFailedMessage(unfinished, (id) => id)).toBe(UNSEALED_MESSAGE);
-    const broken: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "invalid_content") };
+    const broken: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "seal_unverified") };
     expect(isSealBroken(broken.error)).toBe(true);
     expect(isSealBroken(unfinished.error)).toBe(false);
     expect(saveFailedMessage(broken, (id) => id)).toBe(SEAL_BROKEN_MESSAGE);
+    const unknownPaper: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(422, "invalid_content") };
+    expect(isSealBroken(unknownPaper.error)).toBe(false);
+    expect(isUnknownPaper(unknownPaper.error)).toBe(true);
+    expect(saveFailedMessage(unknownPaper, (id) => id)).toBe(UNKNOWN_PAPER_MESSAGE);
     const lost: Parameters<typeof saveFailedMessage>[0] = { ok: false, kind: "failed", error: failure(500, "internal") };
     expect(saveFailedMessage(lost, (id) => id, "remove")).toContain("reason and selection are kept");
     expect(saveFailedMessage(lost, (id) => id, "putBack")).toMatch(/Try again\.$/);

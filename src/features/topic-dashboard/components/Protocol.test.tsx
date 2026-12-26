@@ -7,7 +7,7 @@ import Protocol from "./Protocol";
 
 const noop = () => {};
 type Query = ReturnType<typeof useProtocol>;
-const saved = { id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] };
+const saved = { id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [{}, {}] }] };
 const render = (query: Query = loaded(saved) as Query, member = true) =>
   renderToStaticMarkup(<Protocol protocolQuery={query} onCreate={noop} onView={noop} onEdit={noop} member={member} />);
 
@@ -39,6 +39,7 @@ describe("Protocol", () => {
   it("views and edits the protocol it has", () => {
     const html = render();
     expect(html).toContain("PICO");
+    expect(html).toContain("2 elements");
     expect(html).toContain("View protocol");
     expect(html).toContain("Edit protocol");
   });

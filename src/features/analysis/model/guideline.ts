@@ -4,13 +4,13 @@ import { stateOf } from "./evidenceQuestion";
 import { gradeOptions } from "./review";
 
 /** A guideline statement as its proposer drafts it. */
-export type GuidelineDraft = Omit<PropGuideline, "evidence"> & { text: string; questionIds: string[] };
+export type GuidelineDraft = PropGuideline & { text: string };
 
 export const blankGuideline: GuidelineDraft = {
   text: "",
   level: "",
   strength: "",
-  questionIds: [],
+  evidence: [],
   reason: "",
   publishedLevel: "",
 };
@@ -42,7 +42,7 @@ const offers = (options: readonly MethodologyOption[], value: string) => options
 export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Scales) {
   const errors: Partial<Record<keyof GuidelineDraft, string>> = {};
   if (!draft.text.trim()) errors.text = "Write the statement.";
-  if (draft.questionIds.length === 0) errors.questionIds = "Choose the questions it rests on.";
+  if (draft.evidence.length === 0) errors.evidence = "Choose the questions it rests on.";
   if (!offers(levels, draft.level)) errors.level = "Choose its level of evidence.";
   if (strengths.length > 0 && !offers(strengths, draft.strength)) errors.strength = "Choose its strength.";
   if (draft.publishedLevel && !offers(levels, draft.publishedLevel)) errors.publishedLevel = "Choose a level the scale holds.";
@@ -52,7 +52,7 @@ export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Sc
 }
 
 /** The CreateProp request for a draft. */
-export const guidelineRequest = (topicId: string, { text, questionIds, ...guideline }: GuidelineDraft) => ({
+export const guidelineRequest = (topicId: string, { text, ...guideline }: GuidelineDraft) => ({
   topicId,
   content: {
     topicId,
@@ -60,7 +60,6 @@ export const guidelineRequest = (topicId: string, { text, questionIds, ...guidel
     description: text,
     guideline: {
       ...guideline,
-      evidence: questionIds.map((questionId) => ({ questionId })),
       reason: needsGuidelineReason(guideline) ? guideline.reason : "",
     },
   },
