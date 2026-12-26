@@ -1,6 +1,6 @@
 // Small display helpers for extracted values and row identity.
 
-import type { Identity, ProvenanceEntry, QuantityValue } from "../types";
+import type { ProvenanceEntry, QuantityValue } from "../types";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -38,11 +38,4 @@ export function displayValue(
   if (isQuantity(value)) return quantityText(value);
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
-}
-
-/** Identity entries worth showing as chips, in stable order, sans document_id. */
-function identityChips(identity: Identity): [string, string][] {
-  return Object.entries(identity)
-    .filter(([key, value]) => key !== "document_id" && value != null)
-    .map(([key, value]) => [key, String(value)]);
 }

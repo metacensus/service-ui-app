@@ -6,12 +6,11 @@ import {
   FieldError,
   Input,
   Label,
-  RadioGroup,
   StatusChip,
   Textarea,
 } from "@metacensus/library-ui";
 import type { Value } from "@metacensus/library-api";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { JudgmentDecision } from "@/features/extraction";
 import { parseCorrectionValue } from "../model/correctionValue";
 import { decisionRefusal } from "../model/reviewTaskPage";
@@ -28,27 +27,56 @@ type ActionControlsProps = {
   onDecide: (decision: JudgmentDecision) => Promise<unknown>;
 };
 
-type Choice = JudgmentDecision["act"];
+type Open = "corrected" | "rejected" | null;
 
-// Confirm, correct or reject the task's item: each records one judgment. The
+// Confirm records at once; Correct and Reject open the field their record needs. The
 // member's latest decision is always shown, so deciding again is explicit.
 const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControlsProps) => {
-  const [picked, setPicked] = useState<Choice | null>(null);
+  const [open, setOpen] = useState<Open>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [correctedValue, setCorrectedValue] = useState("");
   const [note, setNote] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const formId = useId();
 
   const disabled = !ready || busy;
-  const choice = picked === "corrected" && !cell ? null : picked;
+  const shown = open === "corrected" && !cell ? null : open;
   const reason = note.trim();
+
+  // The opened field takes focus, the first one a person types in.
+  useEffect(() => {
+    if (shown) formRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, [shown]);
+
+  // The button a closed form hands focus back to, once the buttons are enabled again.
+  const [refocus, setRefocus] = useState<Exclude<Open, null> | null>(null);
+  useEffect(() => {
+    if (!refocus || busy) return;
+    rowRef.current?.querySelector<HTMLElement>(`[data-act="${refocus}"]`)?.focus();
+    setRefocus(null);
+  }, [refocus, busy]);
+
+  const close = () => {
+    setRefocus(shown);
+    setOpen(null);
+    setError(null);
+  };
+
+  const toggle = (act: Exclude<Open, null>) => {
+    if (shown === act) return close();
+    setOpen(act);
+    setError(null);
+  };
 
   const run = async (decision: JudgmentDecision) => {
     setBusy(true);
     setError(null);
     try {
       await onDecide(decision);
-      setPicked(null);
+      setRefocus(shown);
+      setOpen(null);
       setCorrectedValue("");
       setNote("");
     } catch (cause) {
@@ -59,96 +87,120 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
   };
 
   const submit = () => {
-    if (choice === "confirmed") return void run({ itemKey, act: "confirmed" });
-    if (choice === "rejected" && reason) return void run({ itemKey, act: "rejected", note: reason });
-    if (choice === "corrected" && cell) {
+    if (shown === "rejected" && reason) return void run({ itemKey, act: "rejected", note: reason });
+    if (shown === "corrected" && cell && correctedValue.trim() !== "") {
       const parsed = parseCorrectionValue(correctedValue, cell);
       if (!parsed.ok) return setError(parsed.error);
       void run({ itemKey, act: "corrected", corrected: parsed.value, note: reason || undefined });
     }
   };
 
-  const complete =
-    choice === "confirmed" ||
-    (choice === "corrected" && correctedValue.trim() !== "") ||
-    (choice === "rejected" && reason !== "");
-  const submitLabel =
-    choice === "corrected"
-      ? "Save correction"
-      : choice === "rejected"
-        ? "Reject"
-        : choice === "confirmed"
-          ? "Confirm"
-          : "Decide";
+  const complete = shown === "corrected" ? correctedValue.trim() !== "" : reason !== "";
+  // Enter in a note submits it; Shift+Enter breaks the line.
+  const enterSubmits = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (complete && !disabled) submit();
+    }
+  };
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        submit();
-      }}
-    >
+    <div className="flex flex-col gap-3">
       {state !== "open" && (
         <p className="flex items-center gap-2 text-sm">
           Your latest decision <StatusChip tone={stateTone(state)}>{state}</StatusChip>
         </p>
       )}
-      <RadioGroup
-        label="Decision"
-        name="decision"
-        disabled={disabled}
-        value={choice}
-        onChange={(value) => {
-          setPicked(value);
-          setError(null);
-        }}
-        options={[
-          { value: "confirmed" as const, label: "Confirm" },
-          ...(cell ? [{ value: "corrected" as const, label: "Correct" }] : []),
-          { value: "rejected" as const, label: "Reject" },
-        ]}
-      />
-      {choice === "corrected" && (
-        <Field error={error}>
-          <Label>Corrected value</Label>
-          <Input
-            value={correctedValue}
-            onChange={(e) => setCorrectedValue(e.target.value)}
-            placeholder="The value the source supports"
-          />
-        </Field>
-      )}
-      {(choice === "corrected" || choice === "rejected") && (
-        <Field>
-          <Label>{choice === "rejected" ? "Why is it wrong?" : "Note (optional)"}</Label>
-          <Textarea
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={
-              choice === "rejected"
-                ? "What a later reviewer should look at"
-                : "Why the extracted value was wrong"
-            }
-          />
-        </Field>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" disabled={disabled || !complete}>
-          {submitLabel}
+      <div
+        ref={rowRef}
+        role="group"
+        aria-label="Decision"
+        className="flex flex-wrap items-center gap-3"
+      >
+        <Button
+          type="button"
+          variant="primary"
+          disabled={disabled}
+          onClick={() => {
+            // A refusal of Confirm shows under the row, not in a form it left open.
+            setOpen(null);
+            void run({ itemKey, act: "confirmed" });
+          }}
+        >
+          Confirm
         </Button>
-        {choice !== null && (
-          <Button type="button" variant="text" onClick={() => setPicked(null)}>
-            Cancel
+        {cell && (
+          <Button
+            type="button"
+            variant="secondary"
+            data-act="corrected"
+            disabled={disabled}
+            aria-expanded={shown === "corrected"}
+            aria-controls={formId}
+            onClick={() => toggle("corrected")}
+          >
+            Correct
           </Button>
         )}
-        {!ready && (
-          <span className="text-sm">Deciding opens once your account is loaded.</span>
-        )}
+        <Button
+          type="button"
+          variant="secondary"
+          data-act="rejected"
+          disabled={disabled}
+          aria-expanded={shown === "rejected"}
+          aria-controls={formId}
+          onClick={() => toggle("rejected")}
+        >
+          Reject
+        </Button>
+        {!ready && <span className="text-sm">Deciding opens once your account is loaded.</span>}
       </div>
-      {error && choice !== "corrected" && <FieldError>{error}</FieldError>}
-    </form>
+      {shown && (
+        <form
+          id={formId}
+          ref={formRef}
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (complete && !disabled) submit();
+          }}
+        >
+          {shown === "corrected" && (
+            <Field error={error}>
+              <Label>Corrected value</Label>
+              <Input
+                value={correctedValue}
+                onChange={(e) => setCorrectedValue(e.target.value)}
+                placeholder="The value the source supports"
+              />
+            </Field>
+          )}
+          <Field>
+            <Label>{shown === "rejected" ? "Why is it wrong?" : "Note (optional)"}</Label>
+            <Textarea
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={enterSubmits}
+              placeholder={
+                shown === "rejected"
+                  ? "What a later reviewer should look at"
+                  : "Why the extracted value was wrong"
+              }
+            />
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" variant="primary" disabled={disabled || !complete}>
+              {shown === "corrected" ? "Save correction" : "Save rejection"}
+            </Button>
+            <Button type="button" variant="text" disabled={busy} onClick={close}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      {error && shown !== "corrected" && <FieldError>{error}</FieldError>}
+    </div>
   );
 };
 

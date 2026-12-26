@@ -41,6 +41,11 @@ describe("topic flow", () => {
     expect(activeStageIndex(stages, "/topics/t1/topic-review/results/p1")).toBe(1);
   });
 
+  it("opens the Extraction stage on the tab last used there", () => {
+    expect(topicFlowStages("t1", {}, undefined, "review")[1].href).toBe("/topics/t1/topic-review");
+    expect(topicFlowStages("t1", {}, undefined, "data")[1].href).toBe("/topics/t1/topic-review/data");
+  });
+
   it("treats the Workbench and its explorations as the Workbench stage", () => {
     expect(activeStageIndex(stages, "/topics/t1/topic-workbench")).toBe(3);
     expect(activeStageIndex(stages, "/topics/t1/topic-workbench/new")).toBe(3);
