@@ -1,4 +1,5 @@
 import { runEntities } from "@/features/extraction";
+import { draftFor } from "../spec/model";
 import {
   Analysis_Status,
   AnalysisSandbox_Kind,
@@ -30,6 +31,8 @@ export type DataSet = {
   rows?: number;
   fields?: number;
   papers?: number;
+  /** The run's latest schema version; undefined until it has a schema. */
+  schemaVersion?: string;
 };
 
 /** The papers the run extracted, the fields of every schema it adopted, and,
@@ -40,6 +43,7 @@ export const dataSetOf = (run: Run, results?: readonly ResultSummary[]): DataSet
     name: run.name,
     papers: run.papers.filter((p) => p.outcome === RunPaper_Outcome.Extracted).length,
     fields: run.frames.length > 0 ? runEntities(run).reduce((sum, entity) => sum + entity.fields.length, 0) : undefined,
+    schemaVersion: run.frames.at(-1)?.version,
     rows: results?.reduce((sum, result) => sum + result.rows, 0),
   };
 };
@@ -57,12 +61,16 @@ export const dataSetCounts = ({ rows, fields, papers }: DataSet): string =>
     .filter(Boolean)
     .join(" · ");
 
-/** Where Start goes: a new exploration, its run and sandbox in the address. */
-export const startTarget = (topicId: string, run: string, sandbox: Sandbox) =>
+/** What Start creates: the data set's run at its latest schema version, in the sandbox chosen, with nothing selected. */
+export const startContent = ({ runId, schemaVersion }: DataSet, sandbox: Sandbox) =>
+  draftFor(runId, schemaVersion ?? "", SANDBOXES.find((s) => s.value === sandbox)!.kind);
+
+/** An exploration's address: its spec's id, and its sandbox until its first run. */
+export const specTarget = (topicId: string, analysisSpecId: string, sandbox: Sandbox | undefined) =>
   ({
-    to: "/topics/$topicId/topic-workbench/new",
-    params: { topicId },
-    search: { run, sandbox },
+    to: "/topics/$topicId/topic-workbench/$analysisSpecId",
+    params: { topicId, analysisSpecId },
+    search: { sandbox },
   }) as const;
 
 /** One past exploration: a spec at its latest revision, with what its analyses add. */
@@ -88,7 +96,7 @@ export const explorations = (
       const own = analyses.filter((a) => a.analysisSpecId === spec.id);
       return {
         id: spec.id,
-        name: spec.question,
+        name: spec.question || "New exploration",
         runId: spec.selection?.runId ?? "",
         sandbox: own.at(-1)?.sandbox,
         results: own.filter((a) => a.status === Analysis_Status.Complete).length,

@@ -117,11 +117,11 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     try {
       const outcome = await spec.write(patch);
       if (outcome.kind === "stale") return;
-      const written = outcome.kind === "held" ? outcome.draft : contentOf(outcome.spec);
+      const written = contentOf(outcome.spec);
       setApplied(changesOf(base, written));
-      const ran = andRun && sandbox && outcome.kind !== "held" ? await confirmAndRun(outcome.spec, sandbox) : undefined;
+      const ran = andRun && sandbox ? await confirmAndRun(outcome.spec, sandbox) : undefined;
       if (ran?.failure) setFailure({ index, text: ran.failure });
-      act(index, next(base, outcome.kind === "held" ? undefined : outcome.spec.revision, ran?.note));
+      act(index, next(base, outcome.spec.revision, ran?.note));
     } catch (error) {
       setFailure({ index, text: writeFailure(error) });
     } finally {
