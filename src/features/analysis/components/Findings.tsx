@@ -9,7 +9,7 @@ import PaperByPaper from "./PaperByPaper";
 export default function Findings({ topicId }: { topicId: string }) {
   const { data, why, error, isPending, refetch } = useFindings(topicId);
   const gate = useWithheld(topicId);
-  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" lines={2} />;
+  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" count={2} />;
   if (isRefusal(error))
     return (
       <Notice tone="info">

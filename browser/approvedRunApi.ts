@@ -151,5 +151,5 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
   return served;
 }
 
-/** Waits out the animations running on the page, so a check reads settled colours. */
-export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)).then(() => undefined));
+/** Waits out the animations running on the page, so a check reads settled colours; one driven by a scroll position has no end of its own, and is not waited on. */
+export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)).then(() => undefined));
