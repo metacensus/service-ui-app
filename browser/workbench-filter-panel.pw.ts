@@ -30,7 +30,7 @@ async function open(page: Page, names: typeof CLAUSE_FIELDS, counts: string[] = 
   const yourData = page.getByRole("region", { name: "Your data" });
   await expect(yourData.getByRole("button", { name: /Outcome toxicity/ })).toBeVisible();
   const studies = page.getByRole("region", { name: "Studies" });
-  return { yourData, studies, papers, panel: page.getByRole("dialog") };
+  return { yourData, studies, papers, panel: page.getByRole("region", { name: /^Edit / }) };
 }
 
 const keptPapers = (text: string | null) => Number(/rows · (\d+) of/.exec(text ?? "")?.[1]);
@@ -114,6 +114,7 @@ test("the panel has no accessibility violation with the hidden values shown, at 
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
   await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -132,7 +133,7 @@ async function openBranch(page: Page, names: typeof BRANCH_FIELDS, spec: string)
   const yourData = page.getByRole("region", { name: "Your data" });
   const region = yourData.getByRole("button", { name: new RegExp(`^${plainOf(names.region)} EU`) });
   await expect(region).toBeVisible();
-  return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("dialog") };
+  return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("region", { name: /^Edit / }) };
 }
 
 for (const [name, names] of BRANCHES) {
