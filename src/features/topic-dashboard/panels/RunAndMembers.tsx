@@ -20,7 +20,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 /** What a part of the run shows while its reads have not arrived: that they failed, with a retry, or that they are on their way. */
 const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; failed: string }) =>
-  part.isError ? <ErrorState onRetry={() => void part.refetch()}>{failed}</ErrorState> : <LoadingState label={label} lines={1} />;
+  part.isError ? <ErrorState onRetry={() => void part.refetch()}>{failed}</ErrorState> : <LoadingState label={label} count={1} />;
 
 /** The run, its papers' outcomes from the run itself, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
@@ -94,16 +94,18 @@ const SelectedRun = ({ topicId }: { topicId: string }) => {
   const body = () => {
     if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the run.</ErrorState>;
     if (run === undefined) return <LoadingState label="Loading the run" />;
-    if (!run && unknownRun) return <EmptyState>Unknown run.</EmptyState>;
-    if (!run && noneSealed) return <EmptyState>No sealed run yet.</EmptyState>;
-    if (!run) return <EmptyState>No run yet. A run appears here once the topic&apos;s papers are extracted.</EmptyState>;
+    if (!run && unknownRun) return <EmptyState title="Unknown run." />;
+    if (!run && noneSealed) return <EmptyState title="No sealed run yet." />;
+    if (!run) return <EmptyState title="No run yet.">
+A run appears here once the topic&apos;s papers are extracted.
+</EmptyState>;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
   };
   return (
     <Card
       title="Run"
       level={2}
-      actions={
+      action={
         <Button variant="secondary" href={workbench.href} {...workbench.linkProps}>
           Open the Workbench
         </Button>
@@ -143,7 +145,9 @@ const Members = ({ topicId }: { topicId: string }) => {
     };
     if (rows.length === 0 && asking.length === 0 && askReads.every((read) => read.data))
       return (
-        <EmptyState>No one has joined yet. People ask to join from Topics or from this page.</EmptyState>
+        <EmptyState title="No one has joined yet.">
+People ask to join from Topics or from this page.
+</EmptyState>
       );
     return (
       <div className="flex flex-col gap-4">
@@ -170,7 +174,7 @@ const Members = ({ topicId }: { topicId: string }) => {
         {lostActs.length > 0 ? (
           <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>
         ) : (
-          arriving(actReads) && <LoadingState label="Loading when members last acted" lines={1} />
+          arriving(actReads) && <LoadingState label="Loading when members last acted" count={1} />
         )}
         {rows.length > MEMBER_LIMIT && (
           <a {...to} className="text-sm underline">
@@ -180,7 +184,7 @@ const Members = ({ topicId }: { topicId: string }) => {
         {lostAsks.length > 0 ? (
           <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>
         ) : (
-          arriving(askReads) && <LoadingState label="Loading who is asking to join" lines={1} />
+          arriving(askReads) && <LoadingState label="Loading who is asking to join" count={1} />
         )}
         {asking.length > 0 && (
           <div className="flex flex-col gap-1">
@@ -208,7 +212,7 @@ const Members = ({ topicId }: { topicId: string }) => {
       title="Members"
       level={2}
       meta={members.members && counted(members.members.length, "member", "members")}
-      actions={
+      action={
         <Button variant="text" {...to}>
           Contributors
         </Button>

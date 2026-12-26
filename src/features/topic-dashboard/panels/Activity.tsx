@@ -256,9 +256,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
                   Go to papers
                 </Button>
               }
-            >
-              Activity starts once papers are added to this topic.
-            </EmptyState>
+             title="Activity starts once papers are added to this topic." />
           )
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -266,7 +264,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
               {segments(bins).length > 0 ? (
                 <Chart bins={bins} since={since} />
               ) : (
-                <EmptyState>{`Nothing was added, made, voted or recorded in the last ${WEEKS} weeks.`}</EmptyState>
+                <EmptyState title={`Nothing was added, made, voted or recorded in the last ${WEEKS} weeks.`} />
               )}
             </div>
             <Feed topicId={topicId} events={events} since={since} now={now} nameOf={nameOf} />
