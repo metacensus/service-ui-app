@@ -154,9 +154,14 @@ test("at 375px a rail of many papers scrolls within itself and keeps the current
   });
   await page.goto("/topics/t1/topic-analysis/questions/q1/papers/p14");
   const rail = page.getByRole("navigation", { name: "Papers of this question" });
-  await expect(rail.getByRole("link")).toHaveCount(14);
+  // The papers that do not fit go into the rail's More menu; the current one stays in the bar.
+  await expect(rail.locator("a")).toHaveCount(14);
   await expect(rail.getByRole("link", { name: "2013 Author14" })).toHaveAttribute("aria-current", "page");
+  await expect(rail.getByRole("link", { name: "2013 Author14" })).toBeVisible();
   expect(await overflow(page)).toBe(false);
+  await rail.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "2001 Author2" }).click();
+  await expect(page).toHaveURL(/\/papers\/p2$/);
   await expect(page.getByText("0 of 14 papers done")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
