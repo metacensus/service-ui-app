@@ -1,3 +1,4 @@
+import type { ExtractionTab } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf, type PageName } from "./pages";
@@ -54,8 +55,8 @@ export const PROP_KINDS: Record<Exclude<Prop_Type, Prop_Type.Unspecified>, PropK
   [Prop_Type.GuidelineStatement]: { one: "guideline statement", many: "guideline statements", page: "statements" },
   [Prop_Type.TopicQuestion]: { one: "topic question", many: "topic questions", page: null },
   [Prop_Type.TopicChange]: { one: "topic change", many: "topic changes", page: null },
-  [Prop_Type.UserAdmit]: { one: "member admission", many: "member admissions", page: "contributors" },
-  [Prop_Type.UserExpulse]: { one: "member expulsion", many: "member expulsions", page: "contributors" },
+  [Prop_Type.UserAdmit]: { one: "member admission", many: "member admissions", page: "members" },
+  [Prop_Type.UserExpulse]: { one: "member expulsion", many: "member expulsions", page: "members" },
   [Prop_Type.PaperScreen]: { one: "paper screening", many: "paper screenings", page: "papers" },
   [Prop_Type.PaperEligible]: { one: "full-text eligibility assessment", many: "full-text eligibility assessments", page: "papers" },
   [Prop_Type.PaperExtractionComplete]: { one: "extraction completion", many: "extraction completions", page: "papers" },
@@ -65,8 +66,8 @@ export const PROP_KINDS: Record<Exclude<Prop_Type, Prop_Type.Unspecified>, PropK
 const propKind = (type: Prop_Type) => (type === Prop_Type.Unspecified ? undefined : PROP_KINDS[type]);
 
 /** What is new since the reader last acted, one entry per kind of record; a kind with nothing new, or whose read has not arrived, is left out. */
-export function bandItems(topicId: string, records: Loaded, since: Since, userId: string | undefined): BandItem[] {
-  const pages = pagesOf(topicId);
+export function bandItems(topicId: string, records: Loaded, since: Since, userId: string | undefined, extraction?: ExtractionTab): BandItem[] {
+  const pages = pagesOf(topicId, extraction);
   const items: BandItem[] = [];
   const add = (key: string, n: number, text: string, to: string) => n > 0 && items.push({ key, text, to });
 
@@ -90,7 +91,7 @@ export function bandItems(topicId: string, records: Loaded, since: Since, userId
   add("runs", runs, `${counted(runs, "run", "runs")} recorded`, pages.extraction);
 
   const joined = records.members?.filter((member) => isNewer(member.joined, since)).length ?? 0;
-  add("members", joined, `${counted(joined, "member", "members")} joined`, pages.contributors);
+  add("members", joined, `${counted(joined, "member", "members")} joined`, pages.members);
 
   return items;
 }

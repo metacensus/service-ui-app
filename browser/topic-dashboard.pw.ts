@@ -106,7 +106,9 @@ test("the topic dashboard leads with what is open for the reader and passes axe"
   const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
   await expect(page.getByText("Does creatine improve memory?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Edit protocol" })).toBeVisible();
+  const protocolCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Protocol", level: 2 }) });
+  await expect(protocolCard.getByRole("link", { name: "Open the protocol" })).toHaveAttribute("href", "/topics/t1/topic-protocol");
+  await expect(page.getByRole("button", { name: /^(View|Edit) protocol$/i })).toHaveCount(0);
   const question = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Scientific question", level: 2 }) });
   await expect(question.getByRole("meter", { name: "For" })).toHaveAttribute("aria-valuetext", "2 of 4 members");
 
@@ -130,7 +132,7 @@ test("each count of the dashboard is in the one card that lists what it counts, 
   await expect(band.getByRole("link", { name: "1 statement proposed" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
   await expect(card(page, "Papers").getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toHaveAttribute("href", "/topics/t1/topic-papers");
   await expect(card(page, "Consensus statements").getByRole("link", { name: "All 1 statement" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
-  await expect(card(page, "Members").getByRole("link", { name: "All 1 member" })).toHaveAttribute("href", "/topics/t1/topic-contributors");
+  await expect(card(page, "Members").getByRole("link", { name: "All 1 member" })).toHaveAttribute("href", "/topics/t1/topic-members");
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -190,12 +192,12 @@ test("the selected run and the members read from the records, each linking to it
 
   const selected = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Run", level: 2 }) });
   await expect(selected.getByRole("link", { name: "pass-3-writing" })).toHaveCount(0);
-  await expect(selected.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review/schema");
+  await expect(selected.getByRole("link", { name: "pass-2" })).toHaveAttribute("href", "/topics/t1/topic-review");
   await expect(selected).toContainText("3 Feb 2026 · any-engine 1.2");
   await expect(selected.getByRole("meter", { name: "Review items judged" })).toHaveAttribute("aria-valuetext", "1 of 3 review items judged");
   await expect(selected.getByRole("link", { name: "Open the Workbench" })).toHaveAttribute("href", "/topics/t1/topic-workbench");
   const members = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });
-  await expect(members.getByRole("link", { name: /Test User/ }).first()).toHaveAttribute("href", "/topics/t1/topic-contributors");
+  await expect(members.getByRole("link", { name: /Test User/ }).first()).toHaveAttribute("href", "/topics/t1/topic-members");
   await expect(members).toContainText("joined 1 Dec 2025 · last acted 1 Jan 2026");
   await expect(members).toContainText("You");
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -259,6 +261,7 @@ test.describe("a non-member on a topic with no protocol", () => {
     await expect(papersCard.getByRole("link", { name: "Title and abstract: 1 paper, no majority yet" })).toBeVisible();
     for (const name of ["Create protocol", "Import from PubMed", "Add paper", "Vote"])
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Create protocol", exact: true })).toHaveCount(0);
   });
 });
 

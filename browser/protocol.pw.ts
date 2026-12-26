@@ -77,6 +77,11 @@ test.beforeEach(async ({ context, page }) => {
   // The protocol's author is a member: only members create or edit it.
   await answer("/topic/t1/member", { items: [{ id: "u1" }] });
   await answer("/user/u1", { id: "u1", name: "Ada Lovelace" });
+  await answer("/user/u1/key", { items: [] });
+  // The page lists the protocol's registrations beside the draft.
+  await page.route(new RegExp(`${api}/topic/t1/protocol/[^/]+/registration$`), (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })
+  );
   await answer("/topic/t1/prop", { items: [] });
   await answer("/topic/t1/vote", { items: [] });
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
@@ -103,7 +108,8 @@ test.beforeEach(async ({ context, page }) => {
 
 async function signUpAndOpen(page: Page) {
   await signUp(page);
-  await page.goto("/topics/t1/topic-dashboard");
+  await page.goto("/topics/t1/topic-protocol");
+  await expect(page.getByRole("heading", { level: 1, name: "Protocol" })).toBeVisible();
 }
 
 const section = (page: Page, n: number) =>
@@ -117,15 +123,13 @@ test("a protocol is built to two sections and saved unsigned, keeping the ids it
   page,
 }) => {
   await signUpAndOpen(page);
-  await page.getByRole("button", { name: "Edit Protocol" }).click();
-  const drawer = page.getByRole("dialog");
   await expect(section(page, 1).getByLabel("Section title")).toHaveValue("Participants");
   await expect(page.getByRole("heading", { name: "Section 1 · Participants", exact: true })).toBeVisible();
 
-  await drawer.getByRole("button", { name: "Add section" }).click();
+  await page.getByRole("button", { name: "Add section" }).click();
   await expect(page.getByRole("heading", { name: "Section 2 · Untitled", exact: true })).toBeVisible();
-  await drawer.getByRole("button", { name: "Save protocol" }).click();
-  await expect(drawer.getByRole("alert").filter({ hasText: "Section 2 needs a title." })).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Section 2 needs a title." })).toBeVisible();
 
   const second = section(page, 2);
   await second.getByLabel("Section title").fill("Design");
@@ -141,10 +145,10 @@ test("a protocol is built to two sections and saved unsigned, keeping the ids it
   await section(page, 2).getByRole("button", { name: "Move section up" }).click();
   await expect(section(page, 1).getByLabel("Section title")).toHaveValue("Participants");
 
-  expect((await axe(page).include("[role=dialog]").analyze()).violations).toEqual([]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await drawer.getByRole("button", { name: "Save protocol" }).click();
-  await expect(drawer).toBeHidden();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
 
   expect(server.posted).toHaveLength(1);
   const [{ url, body }] = server.posted;
@@ -163,12 +167,6 @@ test("a protocol is built to two sections and saved unsigned, keeping the ids it
       { value: "observational", label: "Observational" },
     ],
   });
-
-  await page.getByRole("button", { name: "View Protocol" }).click();
-  const view = page.getByRole("dialog");
-  await expect(view.getByRole("region", { name: "Design" })).toBeVisible();
-  await expect(view.getByRole("group", { name: "Study design" })).toBeVisible();
-  expect((await axe(page).include("[role=dialog]").analyze()).violations).toEqual([]);
 });
 
 test.describe("on a topic with no protocol", () => {
@@ -180,15 +178,14 @@ test.describe("on a topic with no protocol", () => {
   }) => {
     server.protocol = null;
     await signUpAndOpen(page);
-    await page.getByRole("button", { name: "Create Protocol" }).click();
-    const drawer = page.getByRole("dialog");
-    await drawer.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Create protocol" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
     const first = section(page, 1);
     await first.getByLabel("Section title").fill("Participants");
     await first.getByRole("button", { name: "Add element" }).click();
     await first.getByLabel("Label", { exact: true }).fill("Enrolled");
-    await drawer.getByRole("button", { name: "Create protocol" }).click();
-    await expect(drawer).toBeHidden();
+    await page.getByRole("button", { name: "Create protocol" }).click();
+    await expect(page.getByRole("heading", { name: "Draft", exact: true })).toBeVisible();
 
     const [created] = server.posted;
     expect(created.url).toMatch(/\/topic\/t1\/protocol$/);
@@ -197,9 +194,8 @@ test.describe("on a topic with no protocol", () => {
     expect(created.body.sections[0].elements[0].elementId).toBe("");
 
     const minted = server.protocol!;
-    await page.getByRole("button", { name: "Edit Protocol" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Save protocol" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
     const [, edited] = server.posted;
     expect(edited.url).toMatch(new RegExp(`/protocol/${encodeURIComponent(minted.id)}$`));
     expect(edited.body.sections[0].sectionId).toBe(minted.sections[0].sectionId);
@@ -216,9 +212,7 @@ test.describe("before the API serves protocols", () => {
   test("a save says it is not available yet", async ({ page }) => {
     server.saveStatus = 503;
     await signUpAndOpen(page);
-    await page.getByRole("button", { name: "Edit Protocol" }).click();
-    const drawer = page.getByRole("dialog");
-    await drawer.getByRole("button", { name: "Save protocol" }).click();
-    await expect(drawer.getByText("Not saved. Saving protocols is not available yet.")).toBeVisible();
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Not saved. Saving protocols is not available yet.")).toBeVisible();
   });
 });
