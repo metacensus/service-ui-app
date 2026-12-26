@@ -1,24 +1,18 @@
 import {
-  EmptyState,
-  ErrorState,
   Field,
   Input,
   Label,
-  LoadingState,
   Choice,
   Textarea,
 } from "@metacensus/library-ui";
 import { useId } from "react";
 
-import { isUnserved } from "@/lib/apiClient";
-import { useProtocol } from "../data/queries";
 import {
   ProtocolElement_Type,
   type Protocol,
   type ProtocolElement,
   type ProtocolSection,
 } from "../model/protocol";
-import { NotAvailable } from "./NotAvailable";
 
 /** An element as an extractor meets it, its control disabled. */
 function ElementPreview({ element }: { element: ProtocolElement }) {
@@ -77,26 +71,6 @@ function SectionView({ section }: { section: ProtocolSection }) {
       ))}
     </section>
   );
-}
-
-/** A topic's protocol, read-only, or the empty state when it has none. */
-export function ProtocolView({ topicId }: { topicId: string }) {
-  const { data: protocol, isPending, isError, error, refetch } = useProtocol(topicId);
-  if (isPending) return <LoadingState label="Loading the protocol" />;
-  if (isUnserved(error)) return <NotAvailable onRetry={() => void refetch()} />;
-  if (isError)
-    return (
-      <ErrorState onRetry={() => void refetch()}>
-        The protocol could not be loaded.
-      </ErrorState>
-    );
-  if (protocol === null)
-    return (
-      <EmptyState title="No protocol yet">
-        This topic has no protocol. Create one to say what is extracted from each paper.
-      </EmptyState>
-    );
-  return <ProtocolSections protocol={protocol} />;
 }
 
 /** A protocol's sections as an extractor meets them, each under an h3. */

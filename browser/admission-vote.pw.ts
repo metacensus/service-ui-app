@@ -1,4 +1,5 @@
 import { apiPrefix as api, Prop_Type, type PropList, type UserList } from "@metacensus/library-api";
+import { MAJORITY_RULE } from "../src/features/topic-dashboard/model/tally";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
@@ -47,7 +48,7 @@ test("the vote dialog names the candidate by a tag an account with the same name
   await expect(dialog.getByText("Account created")).toBeVisible();
   await expect(dialog.getByRole("blockquote")).toBeVisible();
   await expect(dialog.getByText("0 admit, 0 do not admit, 0 abstain.")).toBeVisible();
-  await expect(dialog.getByText(/more than half of the members counted vote Admit/)).toBeVisible();
+  await expect(dialog.getByText(MAJORITY_RULE)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

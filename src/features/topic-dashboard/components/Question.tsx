@@ -6,7 +6,7 @@ import { useState } from "react";
 import { VoteDialog } from "@/features/consensus-statements";
 import { findVoteForUser } from "@/lib/entityId";
 import { questionOf } from "../model";
-import VoteMeters from "./VoteMeters";
+import VoteMeters, { membersFailure, tallyLoading } from "./VoteMeters";
 
 type QuestionProps = {
   topicId: string;
@@ -59,9 +59,9 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
                         {members.data ? (
                           <VoteMeters prop={question} votes={votes} members={members.data} />
                         ) : members.isError ? (
-                          <ErrorState onRetry={() => void members.refetch()}>Could not load the members the votes are counted out of.</ErrorState>
+                          <ErrorState onRetry={() => void members.refetch()}>{membersFailure(members.error.message)}</ErrorState>
                         ) : (
-                          <LoadingState label="Loading the members" count={1} />
+                          <LoadingState label={tallyLoading} count={1} />
                         )}
                         {member && (
                           <div>

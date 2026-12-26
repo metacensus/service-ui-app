@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, type Analysis, type AnalysisSpec, type AnalysisSpec_Change } from "@metacensus/library-api";
 import type { AgentReply } from "../chat/seam";
 import type { ChatThread } from "../chat/thread";
@@ -12,11 +12,11 @@ import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "../spec
 import { specQuery, type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
+import { runsQuery } from "@/features/extraction";
 import { changesModel, idOf, intoOf, leftOutText, lineOf, linesOf, picked, rowsOf, runsOnApply, statusOf, undoable, whole, type Line, type Marks, type Row } from "./model";
 import { ProposalBlock, type Applied } from "./ProposalBlock";
 import { useTopicPapers } from "@/features/papers";
 import { useRunData } from "../your-data/useRunData";
-import { useDataSets } from "../entry/useDataSets";
 
 /** How long the controls an Apply wrote flash in the member's colour, in ms. */
 const FLASH_MS = 1000;
@@ -60,8 +60,8 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
   const { sandbox } = run;
   const { data } = useRunData(topicId, base?.selection);
   const { name: paper } = useTopicPapers(topicId);
-  const { dataSets } = useDataSets(topicId);
-  const dataSetName = (runId: string) => dataSets.find((d) => d.runId === runId)?.name ?? runId;
+  const { data: runs } = useQuery(runsQuery(topicId));
+  const dataSetName = (runId: string) => runs?.find((r) => r.id === runId)?.name ?? runId;
 
   useEffect(() => {
     if (!applied) return;
@@ -117,11 +117,11 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     try {
       const outcome = await spec.write(patch);
       if (outcome.kind === "stale") return;
-      const written = outcome.kind === "held" ? outcome.draft : contentOf(outcome.spec);
+      const written = contentOf(outcome.spec);
       setApplied(changesOf(base, written));
-      const ran = andRun && sandbox && outcome.kind !== "held" ? await confirmAndRun(outcome.spec, sandbox) : undefined;
+      const ran = andRun && sandbox ? await confirmAndRun(outcome.spec, sandbox) : undefined;
       if (ran?.failure) setFailure({ index, text: ran.failure });
-      act(index, next(base, outcome.kind === "held" ? undefined : outcome.spec.revision, ran?.note));
+      act(index, next(base, outcome.spec.revision, ran?.note));
     } catch (error) {
       setFailure({ index, text: writeFailure(error) });
     } finally {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import { EmptyState, LoadingState } from "@metacensus/library-ui";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
@@ -28,16 +28,18 @@ const TopicReviewSchema = ({ params }: Props) => {
   // Every paper of the frame is shown until the filter leaves some out.
   const framePapers = frame?.paperIds ?? NO_PAPERS;
   const [paperIds, setPaperIds] = useShownPapers(frame?.sha256, framePapers);
+  const header = useRef<HTMLDivElement>(null);
   const stray = strayLine(schema.stray);
 
   const counting =
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
-    // The legend is fixed over the page's foot, so the last row of the tree scrolls clear of it.
-    <div className="pb-28">
+    // The legend is fixed over the page's foot, so the last row of the tree scrolls clear of it. `--schema-drawer` is
+    // the table drawer's height, read by the drawer, the room and canvas of the tree, and the legend's lift.
+    <div className="pb-28 [--schema-drawer:45vh]">
       <ReviewSubNav topicId={topicId} />
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2" ref={header}>
         {frame && <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />}
       </div>
       {!runId && <NoExtraction topicId={topicId} />}
@@ -72,7 +74,7 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} paperIds={paperIds} />}
+      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} header={header} paperIds={paperIds} runId={runId} topicId={topicId} />}
     </div>
   );
 };

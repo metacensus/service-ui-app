@@ -1,5 +1,5 @@
-import { EmptyState, ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
-import { runLabel } from "@/features/extraction";
+import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
+import { NoRun, runLabel } from "@/features/extraction";
 import { useFindings } from "../hooks/useFindings";
 import { useWithheld } from "../hooks/useWithheld";
 import { isRefusal, refusal } from "../model/refusal";
@@ -7,7 +7,7 @@ import Effects from "./Effects";
 import PaperByPaper from "./PaperByPaper";
 
 export default function Findings({ topicId }: { topicId: string }) {
-  const { data, error, isPending, refetch } = useFindings(topicId);
+  const { data, why, error, isPending, refetch } = useFindings(topicId);
   const gate = useWithheld(topicId);
   if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" count={2} />;
   if (isRefusal(error))
@@ -23,7 +23,7 @@ export default function Findings({ topicId }: { topicId: string }) {
   if (error) return <ErrorState onRetry={refetch}>The run&rsquo;s results could not be loaded.</ErrorState>;
   if (gate.error || !gate.withheld)
     return <ErrorState onRetry={gate.retry}>The run&rsquo;s results could not be loaded.</ErrorState>;
-  if (!data) return <EmptyState title="Results across the papers appear here once a run over them finishes." />;
+  if (!data) return <NoRun why={why} />;
   const withheld = gate.withheld;
   const shown = data.papers.filter((p) => !withheld.has(p.paperId));
   const hidden = data.papers.length - shown.length;

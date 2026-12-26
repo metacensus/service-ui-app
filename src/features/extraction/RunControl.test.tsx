@@ -45,6 +45,13 @@ describe("RunControl", () => {
     expect(html).not.toContain("<select");
   });
 
+  it("lists a lone unsealed run, so a member can reach it", () => {
+    const html = render([writing]);
+    expect(html).toContain("<select");
+    expect(html).toContain("still-writing");
+    expect(html).toContain("No sealed run");
+  });
+
   it("draws nothing when there is no run", () => {
     expect(render([])).toBe("");
   });

@@ -8,12 +8,15 @@ const sha = (c: string) => `sha256:${c.repeat(64)}`;
 const state = vi.hoisted(() => ({
   registrations: [] as unknown[],
   shown: "",
+  error: undefined as Error | undefined,
+  ProtocolChanged: class extends Error {},
 }));
 vi.mock("../data/registrations", () => ({
   useRegistrations: () => ({ data: state.registrations, isPending: false, isError: false, error: null, refetch: vi.fn() }),
   useFingerprint: () => ({ data: state.shown }),
-  useRegister: () => ({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false, error: null }),
+  useRegister: () => ({ mutate: vi.fn(), isPending: false, isError: !!state.error, isSuccess: false, error: state.error ?? null }),
   registerError: () => "",
+  ProtocolChanged: state.ProtocolChanged,
 }));
 vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
 vi.mock("@/features/members", () => ({
@@ -43,6 +46,7 @@ describe("RegisterPanel", () => {
   beforeEach(() => {
     state.registrations = [older, newer];
     state.shown = sha("b");
+    state.error = undefined;
   });
 
   it("says the draft matches the standing registration, and why Register is off", () => {
@@ -67,6 +71,13 @@ describe("RegisterPanel", () => {
     expect(html).not.toContain("Register this version");
     expect(html).not.toContain('role="status"');
     expect(html).toContain("<ol");
+  });
+
+  it("offers a retry after a failure, but not after a changed draft, which shows the newer one", () => {
+    state.error = new Error("500");
+    expect(render()).toContain("Press Register this version to try again.");
+    state.error = new state.ProtocolChanged();
+    expect(render()).not.toContain("to try again");
   });
 
   it("lists the registrations newest first, the latest standing", () => {

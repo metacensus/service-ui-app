@@ -1,4 +1,5 @@
 export { RunControl } from "./RunControl";
+export { NoRun } from "./NoRun";
 export {
   EXTRACTION_TABS,
   extractionTabPath,
@@ -18,6 +19,7 @@ export {
   runsQuery,
   useResultsPapers,
   useRunParam,
+  useRunSelection,
   useSelectedRun,
   usePaperPdf,
   useRunTerms,
@@ -25,7 +27,7 @@ export {
   useSortParam,
 } from "./runQueries";
 export type { ExtractionValue } from "./model";
-export { cellSubject, cellText, pickerRuns, runEntities, runEvidence, runLabel, selectRun, termsOf, UNREAD } from "./runModel";
+export { cellSubject, cellText, pickerRuns, runEntities, runEvidence, runLabel, runSelection, termsOf, UNREAD } from "./runModel";
 export {
   judgedState,
   judgmentsQuery,

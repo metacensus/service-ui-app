@@ -1,3 +1,5 @@
+import type { Read } from "@/features/topic-dashboard/data/read";
+import { unreadLines } from "@/features/topic-dashboard/data/unread";
 import {
   LINE_NEEDS,
   openLines,
@@ -26,7 +28,7 @@ export type TopicOpen = {
 /** Review is not read here: its reads are a review set of megabytes per run, and each topic's dashboard counts it. */
 type HomeRead = Exclude<keyof OpenRecords, "review">;
 export type HomeReads = {
-  [K in HomeRead]: { data: OpenRecords[K] | undefined; isError: boolean; refetch: () => unknown };
+  [K in HomeRead]: Read & { data: OpenRecords[K] | undefined };
 };
 
 export const HOME_LINES = (Object.keys(LINE_NEEDS) as LineKey[]).filter((key): key is Exclude<LineKey, "review"> => key !== "review");
@@ -39,20 +41,13 @@ export function openOf(topic: TopicRef, reads: HomeReads): TopicOpen {
     papers: reads.papers.data,
     screening: reads.screening.data,
   };
-  const lacking = HOME_LINES.map((key) => ({
-    key,
-    needs: LINE_NEEDS[key].filter((name) => records[name] === undefined),
-  })).filter(({ needs }) => needs.length > 0);
-  const lost = lacking.filter(({ needs }) => needs.some((name) => reads[name].isError));
-  const failed = Object.values(reads).filter((read) => read.isError);
+  const { lost, arriving, retry } = unreadLines(HOME_LINES, records, reads);
   return {
     topic,
     lines: openLines(topic.id, { ...records, review: undefined }),
-    lost: lost.map(({ key }) => key),
-    arriving: lacking.length > lost.length,
-    retry: () => {
-      for (const read of failed) void read.refetch();
-    },
+    lost,
+    arriving,
+    retry: retry(lost),
   };
 }
 

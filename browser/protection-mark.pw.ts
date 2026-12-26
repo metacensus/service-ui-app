@@ -243,7 +243,7 @@ test("a screening, a guideline statement and a paper's file show the key their s
 
   await page.goto("/topics/t1/topic-papers/p1");
   const file = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
-  await expect(file(words.file).getByRole("img", { name: "Protected: signed by an organization" })).toBeVisible();
+  await expect(file(words.file).getByRole("img", { name: "Protected: sealed by the organization when uploaded" })).toBeVisible();
   await expect(file(words.file)).toContainText("Grace Hopper");
   // A failed check draws nothing, and nothing signals that it has finished; the unit tests hold that a renamed file
   // never verifies.

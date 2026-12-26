@@ -168,6 +168,9 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
     <form
       aria-label={`Vote on ${voteSubject(statement.content.type).noun}`}
       className="grid gap-4"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && onCancel && !cast.isPending) onCancel();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (position) cast.mutate(position);

@@ -23,8 +23,8 @@ import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
  */
 type SignsOptions = { busy?: boolean; signing?: string; asks?: Asks };
 
-/** The one badge of a press that makes no signature of the member's own, as an upload does: MetaCensus seals the file it stores. */
-export const sealedBadges: ButtonBadge[] = ["org-signature"];
+/** The one badge of a press that makes no signature of the member's own, as an upload does: MetaCensus seals the file it stores, and the seal draws as `org-seal`. */
+export const sealedBadges: ButtonBadge[] = ["org-seal"];
 
 /** What signsProps spreads, held to Button's props so a prop the library renames fails to compile. */
 type SigningButtonProps = Partial<ComponentProps<typeof Button>>;

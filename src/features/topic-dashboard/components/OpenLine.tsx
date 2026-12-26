@@ -1,5 +1,5 @@
 import { PaperLink } from "@/features/papers";
-import type { OpenLine as Line } from "@/features/topic-dashboard/model/open";
+import type { OpenLine as Line } from "../model/open";
 import type { LinkProps } from "@metacensus/library-ui";
 
 export type Link = (to: string) => { href: string; linkProps: LinkProps };

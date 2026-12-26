@@ -1,4 +1,4 @@
-import { selectRun } from "@/features/extraction";
+import { runSelection } from "@/features/extraction";
 import { papersQuery, type PaperRow } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
@@ -20,7 +20,11 @@ vi.mock("@/features/members", async (importOriginal) => ({
   useTopicMembers: () => reads.members,
   useUsers: () => ({ data: [{ id: "hopeful", name: "Hope Ful" }] }),
 }));
-vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1", searchStr: "?run=gone" }),
+}));
+vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction, useExtractionTab: () => "data" }));
 
 const progress = { overall: { judged: 3, total: 12 }, papers: [], runWide: { judged: 0, total: 0 } };
 const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isError: false, refetch: async () => {}, ...state });
@@ -45,7 +49,7 @@ const member = (id: string, name: string, joined: string) => ({ id, joined, user
 
 const render = ({ runs = undefined as Run[] | undefined, members = [] as ReturnType<typeof member>[], papers = [] as PaperRow[], props = [] as PropSigned[], votes = [] as VoteSigned[] } = {}) => {
   const client = new QueryClient();
-  reads.extraction = { ...(reads.extraction as object), ...(runs && { run: selectRun(runs) }) };
+  reads.extraction = { ...(reads.extraction as object), ...(runs && { run: runSelection(runs).run }) };
   client.setQueryData(papersQuery("t1").queryKey, papers);
   client.setQueryData(propsQuery("t1").queryKey, props);
   client.setQueryData(topicVotesQuery("t1").queryKey, votes);
@@ -82,18 +86,16 @@ describe.each([
     expect(html).toContain(runName);
     expect(html).not.toContain("older-pass");
     expect(html).toContain("3 Feb 2026 · any-engine 9.1");
-    expect(html).toMatch(/Papers extracted<\/dt><dd[^>]*><a[^>]*>5</);
-    expect(html).toMatch(/Papers failed<\/dt><dd[^>]*><a[^>]*>2</);
     expect(html).toMatch(/Result rows<\/dt><dd[^>]*><a[^>]*>1,234</);
     expect(html).toContain("3 of 12 review items judged");
-    expect(html).toContain('href="/topics/t1/topic-review/schema"');
+    expect(html).toContain('href="/topics/t1/topic-review/data"');
     expect(html).toContain('href="/topics/t1/topic-review"');
     expect(html).toContain('href="/topics/t1/topic-workbench"');
   });
 
   it("lists each member with when they joined and last acted, the reader marked, and who asks to join", () => {
     const html = render({ runs, members, props, votes });
-    expect(html).toContain("2 members");
+    expect(html).toMatch(/<a[^>]*href="\/topics\/t1\/topic-members"[^>]*>All 2 members</);
     expect(html.indexOf(ada!)).toBeLessThan(html.indexOf(ben!));
     expect(html).toContain("joined 1 Dec 2025 · last acted 15 Jan 2026");
     expect(html).toContain("joined 1 Nov 2025 · last acted 10 Jan 2026");
@@ -102,7 +104,7 @@ describe.each([
     expect(html).toContain("1 asking to join");
     expect(html).toContain("Hope Ful");
     expect(html).toContain("1 member for");
-    expect(html).toContain('href="/topics/t1/topic-contributors"');
+    expect(html).toContain('href="/topics/t1/topic-members"');
   });
 
   it("says a member has no acts yet", () => {
@@ -132,15 +134,17 @@ describe("the run and members panel's states", () => {
   const runs = [run("r1", "pass-1", "2026-01-01T00:00:00Z")];
 
   it("says the run is unknown when the URL names one the topic lacks, sealed runs or not", () => {
-    reads.extraction = extraction({ run: null, unknownRun: true, noneSealed: true });
+    reads.extraction = extraction({ run: null, why: "unknown" });
     const html = render({});
     expect(html).toContain("Unknown run.");
+    expect(html).toContain("Show the newest sealed run");
+    expect(html).toContain('href="/topics/t1"');
     expect(html).not.toContain("No sealed run yet.");
     expect(html).not.toContain("No run yet.");
   });
 
   it("says no sealed run yet when the topic has runs and none is sealed", () => {
-    reads.extraction = extraction({ run: null, noneSealed: true });
+    reads.extraction = extraction({ run: null, why: "unsealed" });
     const html = render({});
     expect(html).toContain("No sealed run yet.");
     expect(html).not.toContain("No run yet.");

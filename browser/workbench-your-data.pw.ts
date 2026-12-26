@@ -5,6 +5,7 @@ import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import type { SpecPatch } from "../src/features/workbench/spec/model";
 import { OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
+import { SAVE_RULE } from "../src/features/workbench/your-data/save";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -27,6 +28,15 @@ const filter = (field: string, values: string[]) => ({ field, operator: Analysis
 
 /** The open panel, which a clause's chip, a filter's chip and + Add filter each open in place. */
 const panelOf = (page: Page) => page.getByRole("dialog");
+
+/** Starts a new exploration of the first data set in R, as the entry page does, and lands on its Workbench. */
+async function start(page: Page) {
+  await page.goto("/topics/t1/topic-workbench");
+  await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+  await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
+}
 
 /** Closes the open panel with Done, which writes what was ticked. */
 async function closePanel(page: Page) {
@@ -287,7 +297,7 @@ async function setClause(page: Page, yourData: ReturnType<Page["getByRole"]>, cl
 test("under counts the arms may share a field, and the other arm's value is disabled, naming the arm", async ({ page }) => {
   const fake = createFake({ fixture: yourDataFixture(undefined, ["events", "total"]) });
   await serveFake(page, fake);
-  await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+  await start(page);
   const yourData = page.getByRole("region", { name: "Your data" });
 
   await setClause(page, yourData, "Outcome", /^outcome/, /^toxicity/);
@@ -356,7 +366,7 @@ test("Escape closes a panel without writing, and the panel reopens on the saved 
   await expect(panelOf(page)).toBeHidden();
   await yourData.getByRole("button", { name: /Outcome toxicity$/ }).click();
   await expect(page.getByRole("checkbox", { name: "response" })).not.toBeChecked();
-  await expect(panelOf(page).getByText("Done saves · Escape or a click outside discards")).toBeVisible();
+  await expect(panelOf(page).getByText(SAVE_RULE)).toBeVisible();
   expect(revisions()).toHaveLength(before);
 });
 
@@ -537,10 +547,10 @@ test.describe("while a proposal is previewed", () => {
   });
 });
 
-test("a new exploration whose fields are not named after its clauses is completed by hand, and created", async ({ page }) => {
+test("a new exploration whose fields are not named after its clauses is completed by hand, a revision per clause", async ({ page }) => {
   const fake = createFake({ fixture: yourDataFixture(OTHER_FIELDS, ["events", "total"]) });
   await serveFake(page, fake);
-  await page.goto("/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+  await start(page);
   const yourData = page.getByRole("region", { name: "Your data" });
 
   await setClause(page, yourData, "Outcome", /^outcome clean/, /^toxicity/);
@@ -548,7 +558,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   await setClause(page, yourData, "Comparator", /^arm/, /^wild type/);
   for (const [clause, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"]])
     await expect(yourData.getByRole("button", { name: new RegExp(`^${clause} ${value}`) })).toBeVisible();
-  await expect(page).toHaveURL(/new\?run=run-1/);
+  await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
 
   const question = yourData.getByRole("group", { name: "The question" });
   await expect(question).toHaveAccessibleDescription("all four needed to run");
@@ -557,6 +567,8 @@ test("a new exploration whose fields are not named after its clauses is complete
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1/);
   await expect(question).toHaveAccessibleDescription("ready");
   await expect(yourData.getByRole("button", { name: /^Measure Odds ratio/ })).toBeVisible();
+  // Created as revision 1, then one revision per clause, at the one address.
+  expect(fake.state().specs.filter((s) => s.id === "as-new-1").map((s) => s.revision)).toEqual([1, 2, 3, 4, 5]);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.sandbox).toBe(AnalysisSandbox_Kind.StatsR);
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toBeUndefined();
 });

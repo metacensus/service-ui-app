@@ -296,7 +296,7 @@ test.describe("uploading", () => {
     await form.getByLabel("Version").selectOption("Another version");
     await form.getByRole("radio", { name: "Accepted manuscript" }).check();
     await form.getByLabel("Published").fill("2021 Jan");
-    await expect(form.getByRole("button", { name: "Upload" })).toHaveAccessibleDescription("An organization signs it");
+    await expect(form.getByRole("button", { name: "Upload" })).toHaveAccessibleDescription("An organization seals it");
     expect((await axe(page).analyze()).violations).toEqual([]);
     await form.getByRole("button", { name: "Upload" }).click();
 

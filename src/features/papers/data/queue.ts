@@ -1,5 +1,4 @@
-import { isMember, useTopicMembers } from "@/features/members";
-import { memberListQuery } from "@/features/members/queries";
+import { isMember, memberListQuery, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,27 +23,36 @@ export function useWaitingPapers(topicId: string): { waiting: PaperRow[]; ready:
   };
 }
 
-/** The first waiting paper but `exceptPaperId`, read from what the cache holds now, after the votes' refetch. */
+/** The papers waiting on `userId`, read from what the cache holds now, after the votes' refetch. */
+function waitingNow(queryClient: QueryClient, topicId: string, userId: string | undefined): PaperRow[] {
+  const rows = queryClient.getQueryData(papersQuery(topicId).queryKey) ?? [];
+  const screening = queryClient.getQueryData(screeningQuery(topicId).queryKey) ?? [];
+  const votes = queryClient.getQueryData(topicVotesQuery(topicId).queryKey) ?? [];
+  const members = queryClient.getQueryData(memberListQuery(topicId).queryKey) ?? [];
+  if (!userId || !isMember(members, userId)) return [];
+  return papersWaitingOn(rows, screening, votes, userId);
+}
+
+/** The first waiting paper but `exceptPaperId`. */
 export function nextWaiting(
   queryClient: QueryClient,
   topicId: string,
   userId: string | undefined,
   exceptPaperId: string
 ): PaperRow | undefined {
-  const rows = queryClient.getQueryData(papersQuery(topicId).queryKey) ?? [];
-  const screening = queryClient.getQueryData(screeningQuery(topicId).queryKey) ?? [];
-  const votes = queryClient.getQueryData(topicVotesQuery(topicId).queryKey) ?? [];
-  const members = queryClient.getQueryData(memberListQuery(topicId).queryKey) ?? [];
-  if (!userId || !isMember(members, userId)) return undefined;
-  return papersWaitingOn(rows, screening, votes, userId).find((row) => row.id !== exceptPaperId);
+  return waitingNow(queryClient, topicId, userId).find((row) => row.id !== exceptPaperId);
 }
 
-/** After a screening in the queue: the next waiting paper opens, and the last returns to the papers list. */
+/**
+ * After a screening in the queue: once the paper no longer waits on the member, the next waiting paper
+ * opens, and the last returns to the papers list. A paper still waiting stays.
+ */
 export function useStepOn(topicId: string, paperId: string): () => void {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const self = useSelf().data?.id;
   return () => {
+    if (waitingNow(queryClient, topicId, self).some((row) => row.id === paperId)) return;
     const next = nextWaiting(queryClient, topicId, self, paperId);
     void navigate((next ? { to: paperPath(topicId, next.id), search: queueSearch } : { to: papersPath(topicId) }) as never);
   };

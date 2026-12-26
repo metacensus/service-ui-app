@@ -44,15 +44,50 @@ test("the entry page is one 640px column, with the caller's past explorations fi
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("Start opens a new exploration with the chosen run and sandbox in the address", async ({ page }) => {
+test("Start creates the exploration and opens the Workbench at its id, and Back returns to the entry page", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-workbench");
 
   await page.getByRole("radio", { name: /PLUGS2 run 2/ }).check({ force: true });
   await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
   await page.getByRole("button", { name: "Start" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench\/new\?run=run-2&sandbox=r$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench\/as-new-1$/);
   await expect(page.getByRole("complementary", { name: "Stats agent" }).getByText("R · fixed")).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench$/);
+  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+});
+
+test.describe("a create the server refuses", () => {
+  // The browser logs the create the server refuses.
+  test.use({ tolerated: ["/analysis-spec"] });
+
+  test("a refused create says why and stays on the entry page", async ({ page }) => {
+    await serve(page);
+    await page.route(`**${api}/topic/t1/analysis-spec`, (route) =>
+      route.request().method() === "POST" ? route.fulfill({ status: 422, json: { error: "The run has no schema.", code: "invalid_content" } }) : route.fallback(),
+    );
+    await page.goto("/topics/t1/topic-workbench");
+    await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+    await page.getByRole("button", { name: "Start" }).click();
+    await expect(page.getByText("The exploration was not created: The run has no schema.")).toBeVisible();
+    await expect(page).toHaveURL(/\/topics\/t1\/topic-workbench$/);
+    await expect(page.getByRole("button", { name: "Start" })).toBeEnabled();
+  });
+});
+
+test("an exploration with no question yet is listed as New exploration, and the page passes axe", async ({ page }) => {
+  const fake = createFake();
+  await serveFake(page, fake);
+  await page.route(`**${api}/user`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(users) }));
+  await page.goto("/topics/t1/topic-workbench");
+  await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page).toHaveURL(/as-new-1$/);
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "New exploration" })).toHaveAttribute("href", "/topics/t1/topic-workbench/as-new-1");
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
 test("Everyone's adds the other members' explorations, named by their owner", async ({ page }) => {

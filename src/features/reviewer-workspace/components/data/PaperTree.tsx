@@ -294,6 +294,7 @@ export default function PaperTree({ topicId, paper, terms, rowFilter, initialSta
         <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
           <RowDetail
             paper={paper}
+            paperName={name(paper.paper_id)}
             row={finding}
             query={query}
             selectedKey={selectedKeyText}
