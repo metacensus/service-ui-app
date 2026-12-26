@@ -28,6 +28,5 @@ export const YOUR_DATA_PARTS: ReadonlySet<Part> = new Set([
   Part.Measure,
   Part.Derived,
   Part.Counts,
-  Part.Tally,
   Part.Filter,
 ]);
