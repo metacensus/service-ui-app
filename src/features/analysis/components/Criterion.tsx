@@ -1,5 +1,5 @@
 import type { MethodologyCriterion, MethodologyOption } from "@metacensus/library-api";
-import { Field, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
+import { Field, Label, Choice, Textarea } from "@metacensus/library-ui";
 import { useCallback, useEffect, useRef, type ComponentProps } from "react";
 import { asksReason, needsReason, type Draft } from "../model/review";
 
@@ -9,7 +9,7 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
     value,
     label,
     description: definition,
-  })) satisfies ComponentProps<typeof RadioGroup>["options"];
+  })) satisfies ComponentProps<typeof Choice>["options"];
 
 /** How long a reason sits unchanged before it saves. */
 export const REASON_IDLE_MS = 800;
@@ -104,7 +104,7 @@ export function CriterionAnswer({
           <p>{criterion.guidance}</p>
         </details>
       )}
-      <RadioGroup
+      <Choice
         label={`${criterion.prompt}${criterion.required ? "" : " (optional)"}`}
         name={name}
         options={choicesFrom(options)}
