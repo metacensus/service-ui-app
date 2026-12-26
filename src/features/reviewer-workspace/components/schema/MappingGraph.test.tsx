@@ -83,23 +83,17 @@ describe("MappingGraph", () => {
     }
   });
 
-  it("quotes a wording, draws no diamond, and names the hourglass beside a waiting value's button", () => {
+  it("quotes a wording, draws no diamond, and draws a waiting value's hourglass inside its button, hidden, for its preview to name", () => {
     const html = render(null, null);
     expect(html).toContain("“grade 3”");
     expect(html).not.toContain("◆");
     expect(html).toContain("4 rows · 2 fields at once");
-    const id = html.match(/<svg[^>]*id="([^"]+)"[^>]*aria-label="waiting for a value"/)?.[1];
-    expect(id).toBeTruthy();
-    expect(html).toContain(`aria-describedby="${id}"`);
+    expect(html).toMatch(/<button[^>]*data-node="v:tiny"[^>]*><svg[^>]*data-waiting=""[^>]*aria-hidden="true"/);
+    expect(html).not.toMatch(/aria-describedby="[^"]/);
   });
 
-  it("titles a box with no preview, and leaves the title to the preview of a value that waits or has a scope", () => {
-    const scoped = { ...graph, values: [...graph.values, node("value", "Gamma", { scope: "Gamma and its kin." })] };
-    const html = render(null, null, scoped);
-    expect(html).toContain('title="Alpha"');
-    expect(html).toContain('title="label"');
-    expect(html).not.toContain('title="tiny"');
-    expect(html).not.toContain('title="Gamma"');
+  it("titles no box: every box previews", () => {
+    expect(render(null, null)).not.toMatch(/ title="/);
   });
 
   it("gives each kind its tint pair, and a selected box an inset ring", () => {

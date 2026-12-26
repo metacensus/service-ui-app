@@ -112,9 +112,9 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   await expect(node(page, "v:labels:a")).toHaveText(/^Alpha\s*2 rows$/);
   expect(await box(page, "v:labels:a").evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe("0px");
   await expect(node(page, "v:sizes:?tiny")).toContainText("tiny");
-  // The hourglass sits beside the button, which it describes.
-  await expect(box(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" })).toBeVisible();
-  await expect(node(page, "v:sizes:?tiny")).toHaveAccessibleDescription("waiting for a value");
+  // The hourglass sits inside the button, hidden, for the button's preview to name.
+  await expect(node(page, "v:sizes:?tiny").locator("svg[data-waiting]")).toBeVisible();
+  await expect(node(page, "v:sizes:?tiny").locator("svg[data-waiting]")).toHaveAttribute("aria-hidden", "true");
 
   // Two fields read "grade 3" in one row, and the wording says so and runs a line to each.
   await expect(node(page, "w:grade 3")).toContainText("2 fields at once");
@@ -231,14 +231,21 @@ test("a field read in no row waits in a foot, opens into a box with no line, and
   await expect(node(page, "f:size_alt")).toHaveCount(0);
 });
 
-test("the kind icons are named on hover, in the list and beside a waiting value", async ({ page }) => {
+test("the kind icons are named in their button's preview, in the list and on a waiting value", async ({ page }) => {
   await open(page);
-  const tip = page.locator(".mc-tooltip");
-  await page.getByTestId("table-drawer").locator('li:has(> [data-entry="label"]) svg').hover();
-  await expect(tip).toHaveText("field");
+  const kind = page.locator(".mc-preview [data-details-kind]");
+  await entryOf(page, "label").locator("svg").hover();
+  await expect(kind).toHaveText("field");
   await away(page);
-  await box(page, "v:sizes:?tiny").getByRole("img", { name: "waiting for a value" }).hover();
-  await expect(tip).toHaveText("waiting for a value");
+  await expect(page.locator(".mc-preview")).toHaveCount(0);
+  await node(page, "v:sizes:?tiny").locator("svg[data-waiting]").hover();
+  await expect(page.locator(".mc-preview")).toContainText("Waiting for a value");
+});
+
+test("a printed field's entry previews the fields that read it, counted", async ({ page }) => {
+  await open(page);
+  await entryOf(page, "label_printed").hover();
+  await expect(page.locator(".mc-preview")).toHaveText(/label_printed.*printed wording.*Read by 2 fields: label, label_alt/);
 });
 
 test("a click selects: the box is marked, its path keeps its look, the rest dims, and nothing moves", async ({ page }) => {
@@ -441,7 +448,6 @@ test("hovering a value whose entry has a scope and excludes previews them, each 
   await node(page, "v:labels:a").hover();
   await expect(preview(page)).toHaveText(ALPHA);
   await expect(node(page, "v:labels:a")).toHaveAccessibleDescription(/Every alpha grade\..*Beta grades\./);
-  await expect(node(page, "v:labels:a")).not.toHaveAttribute("title");
   await settled(page);
   expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
 
@@ -466,12 +472,11 @@ test("focus previews a value too, and Enter and a click still select it", async 
   await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
 });
 
-test("a value whose entry has neither scope nor excludes opens no preview, and keeps its title", async ({ page }) => {
+test("a value whose entry has neither scope nor excludes previews its name, kind and rows alone", async ({ page }) => {
   await open(page);
   await node(page, "v:labels:b").hover();
-  await page.waitForTimeout(1000);
-  await expect(preview(page)).toHaveCount(0);
-  await expect(node(page, "v:labels:b")).toHaveAttribute("title", "Beta");
+  await expect(preview(page)).toHaveText(/^Beta\s*value\s*1 row$/);
+  await expect(node(page, "v:labels:b")).not.toHaveAttribute("title");
 });
 
 test("a value waiting for an entry says so in its preview", async ({ page }) => {
