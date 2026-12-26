@@ -15,7 +15,7 @@ import { MEASURES } from "../spec/measure";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import { PART_NAMES, YOUR_DATA_PARTS } from "../spec/parts";
 import { countsText } from "../your-data/CountsPicker";
-import { VALUES, fieldOf, filterText, labelOf, type RunData } from "../your-data/model";
+import { VALUES, fieldOf, filterText, labelOf, plainOf, type RunData } from "../your-data/model";
 import type { Proposed } from "../shell/section";
 
 /** What a section marks while no proposal is previewed: the parts the live
@@ -42,8 +42,8 @@ export const idOf = ({ part, key }: AnalysisSpec_Change) => `${part}:${key}`;
 const filterValues = (data: RunData | undefined, field: string, ids: string[]) =>
   ids.map((id) => labelOf(data, data && fieldOf(data, field), id)).join(", ");
 
-/** The words a line draws from the canvas: the run's vocabulary and the topic's paper names. */
-export type Names = { data: RunData | undefined; paper: (paperId: string) => string };
+/** The words a line draws from the canvas: the run's vocabulary, the topic's paper names and its data sets' names. */
+export type Names = { data: RunData | undefined; paper: (paperId: string) => string; run: (runId: string) => string };
 
 /** One line of a proposal as the canvas reads it: the element, what the proposal makes of it, and what it is now. */
 export type Parts = { where: string; what: string; now?: string };
@@ -62,13 +62,13 @@ const tallyText = (data: RunData | undefined, name: string) => {
 };
 
 /** A part's text in `content`, as the canvas prints it; undefined where the content holds none. */
-const textOf = (part: Part, key: string, content: SpecContent, { data, paper }: Names): string | undefined => {
+const textOf = (part: Part, key: string, content: SpecContent, { data, paper, run }: Names): string | undefined => {
   const { selection, comparability } = content;
   switch (part) {
     case Part.Question:
       return content.question || undefined;
     case Part.Run:
-      return selection ? "Another data set" : undefined;
+      return selection ? run(selection.runId) : undefined;
     case Part.Outcome:
     case Part.Exposure:
     case Part.Comparator: {
@@ -85,7 +85,7 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper }: 
       return selection?.tally ? tallyText(data, selection.tally) : undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
-      return filter && `${filter.field} is ${filterText(data, filter)}`;
+      return filter && `${plainOf(filter.field)} is ${filterText(data, filter)}`;
     }
     case Part.Variant: {
       const variant = comparability?.variants.find((v) => v.name === key);
@@ -121,29 +121,25 @@ const valuesLine = (before: AnalysisFilter, after: AnalysisFilter, data: RunData
   const removed = before.values.filter((id) => !after.values.includes(id));
   if (added.length + removed.length === 0) return undefined;
   const label = (ids: string[]) => filterValues(data, after.field, ids);
-  const what = [added.length > 0 && `Add ${label(added)}`, removed.length > 0 && `${added.length > 0 ? "remove" : "Remove"} ${label(removed)}`]
+  const out = after.operator === AnalysisFilter_Operator.NotIn;
+  const [add, drop] = out ? ["Leave out", "stop leaving out"] : ["Add", "remove"];
+  const what = [added.length > 0 && `${add} ${label(added)}`, removed.length > 0 && `${added.length > 0 ? drop : cap(drop)} ${label(removed)}`]
     .filter(Boolean)
     .join(", ");
-  const only = removed.length === 0 && before.operator === AnalysisFilter_Operator.In;
+  if (out) return { what, now: before.values.length > 0 ? `now leaving out ${label(before.values)}` : "now leaving out nothing" };
+  const only = removed.length === 0;
   return { what, now: `now ${filterText(data, before)}${only ? " only" : ""}` };
 };
 
-const rowOf = (content: SpecContent, paperId: string) => {
-  const study = content.comparability?.studies.find((s) => s.paperId === paperId);
-  return study && (study.rowId || [study.exposedRowId, study.comparatorRowId].filter(Boolean).join(" and "));
-};
+const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** One line of a proposal: the element as the canvas names it, what the proposal makes of it, and what it is now. */
 export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecContent, after: SpecContent, names: Names): Parts {
   const where = PART_NAMES[part];
   const was = textOf(part, key, before, names);
   const text = textOf(part, key, after, names);
-  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? key}` };
-  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? key, now: "new" };
-  if (part === Part.Study) {
-    const [row, was] = [rowOf(after, key), rowOf(before, key)];
-    return { where, what: row ? `${text ?? key} · row ${row}` : (text ?? key), now: was ? `now row ${was}` : undefined };
-  }
+  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? (part === Part.Filter ? plainOf(key) : key)}` };
+  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? (part === Part.Filter ? plainOf(key) : key), now: "new" };
   const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];
   const values = b && a && valuesLine(b, a, names.data);
   if (values) return { where, ...values };
@@ -172,9 +168,15 @@ export const leftOutText = ({ change, where, what }: Line) => (KEYED.has(change.
 /** Whether every line changes what Your data holds. */
 export const inYourData = (lines: readonly Line[]) => lines.every((line) => YOUR_DATA_PARTS.has(line.change.part));
 
-/** The button that applies `ticked`: the held path's words when it runs, else the count it uses. */
-export const buttonText = (ticked: readonly Line[], runs: boolean) =>
-  runs ? "Apply and run" : `Use ${ticked.length}${inYourData(ticked) ? " in my filters" : ""}`;
+/** Where ticked lines land when all are Your data's: its filters when each is a filter, else its data. */
+export const intoOf = (lines: readonly Line[]): "filters" | "data" | undefined =>
+  lines.every((line) => line.change.part === Part.Filter) ? "filters" : inYourData(lines) ? "data" : undefined;
+
+/** The button that applies `ticked`: the held path's words when it runs, else the count it uses and where it goes. */
+export const buttonText = (ticked: readonly Line[], runs: boolean) => {
+  const into = intoOf(ticked);
+  return runs ? "Apply and run" : `Use ${ticked.length}${into ? ` in my ${into}` : ""}`;
+};
 
 /** What a proposal changes from `base`, one change per line. */
 export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, applyPatch(base, patch));

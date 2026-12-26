@@ -241,9 +241,6 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
-/** Whether the run calculated or inferred a field's values rather than the paper reporting them: its frame marks it read or computed, or sets `computed`. The one place the Workbench decides this. */
-export const isDerived = (field: { mode: string; computed?: unknown }): boolean => field.mode === "computed" || field.mode === "read" || field.computed !== undefined;
-
 const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
   run?.frames
     .find((f) => f.version === schemaVersion)
