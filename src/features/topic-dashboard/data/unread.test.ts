@@ -26,6 +26,16 @@ describe("unreadLines", () => {
     expect(unreadLines(keys, records, {})).toMatchObject({ lost: [], arriving: false });
   });
 
+  it("does not retry a failed read whose line still has its records", () => {
+    const papers = failed();
+    const props = failed();
+    const { lost, retry } = unreadLines(["unscreened", "statements"], { props: [], myVotes: [] }, { papers, props, myVotes: read(), screening: read() });
+    expect(lost).toEqual(["unscreened"]);
+    retry(lost)();
+    expect(papers.refetch).toHaveBeenCalledOnce();
+    expect(props.refetch).not.toHaveBeenCalled();
+  });
+
   it("retries only the failed reads of the lines it is given", () => {
     const papers = failed();
     const props = failed();

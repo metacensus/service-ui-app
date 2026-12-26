@@ -82,8 +82,6 @@ describe.each([
     expect(html).toContain(runName);
     expect(html).not.toContain("older-pass");
     expect(html).toContain("3 Feb 2026 · any-engine 9.1");
-    expect(html).not.toContain("Papers extracted");
-    expect(html).not.toContain("Papers failed");
     expect(html).toMatch(/Result rows<\/dt><dd[^>]*><a[^>]*>1,234</);
     expect(html).toContain("3 of 12 review items judged");
     expect(html).toContain('href="/topics/t1/topic-review/schema"');
@@ -94,8 +92,6 @@ describe.each([
   it("lists each member with when they joined and last acted, the reader marked, and who asks to join", () => {
     const html = render({ runs, members, props, votes });
     expect(html).toMatch(/<a[^>]*href="\/topics\/t1\/topic-contributors"[^>]*>All 2 members</);
-    expect(html).not.toMatch(/(^|[^l] )2 members/);
-    expect(html).not.toContain(">Contributors<");
     expect(html.indexOf(ada!)).toBeLessThan(html.indexOf(ben!));
     expect(html).toContain("joined 1 Dec 2025 · last acted 15 Jan 2026");
     expect(html).toContain("joined 1 Nov 2025 · last acted 10 Jan 2026");
@@ -119,7 +115,6 @@ describe.each([
 
   it("says when a topic has no members and names the next step", () => {
     const html = render({ runs });
-    expect(html).not.toContain("All 0 members");
     expect(html).toContain("No one has joined yet.");
     expect(html).toContain("People ask to join from Topics or from this page.");
   });

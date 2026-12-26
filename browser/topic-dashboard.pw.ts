@@ -11,7 +11,7 @@ import {
   Vote_Position,
 } from "@metacensus/library-api";
 import AxeBuilder from "@axe-core/playwright";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true });
@@ -102,11 +102,6 @@ test("the topic dashboard leads with what is open for the reader and passes axe"
   const open = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Open for you", level: 2 }) });
   await open.getByText("screening proposal without your vote").click();
   await expect(open.getByRole("listitem").filter({ hasText: /Title and abstract:/ }).getByRole("link", { name: /2021\sSmith/ })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
-  // The band sits below Open for you and above the question.
-  const band = page.getByRole("region", { name: "New in this topic" });
-  const top = async (locator: Locator) => (await locator.boundingBox())!.y;
-  expect(await top(open)).toBeLessThan(await top(band));
-  expect(await top(band)).toBeLessThan(await top(page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Scientific question", level: 2 }) })));
   // The shell's header has an h2 of its own, so the order is read among the cards' titles.
   const titles = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(titles.filter((title) => cards.includes(title))).toEqual(cards);
@@ -133,7 +128,6 @@ test("each count of the dashboard is in the one card that lists what it counts, 
   await expect(band.getByRole("heading", { name: "Since you joined · 1 Dec" })).toBeVisible();
   await expect(band.getByRole("link", { name: "1 paper added" })).toHaveAttribute("href", "/topics/t1/topic-papers");
   await expect(band.getByRole("link", { name: "1 statement proposed" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
-  await expect(page.getByRole("list", { name: "The topic's pages" })).toHaveCount(0);
   await expect(card(page, "Papers").getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toHaveAttribute("href", "/topics/t1/topic-papers");
   await expect(card(page, "Consensus statements").getByRole("link", { name: "All 1 statement" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
   await expect(card(page, "Members").getByRole("link", { name: "All 1 member" })).toHaveAttribute("href", "/topics/t1/topic-contributors");

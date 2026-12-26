@@ -1,5 +1,5 @@
 import type { PaperRow } from "@/features/papers";
-import { Prop_Type, type Member, type PropSigned, type Question, type Run, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf, type PageName } from "./pages";
 import { counted } from "@metacensus/library-ui";
 import { isNewer, type Since } from "./since";
@@ -11,7 +11,6 @@ export type TopicRecords = {
   props: readonly PropSigned[];
   votes: readonly VoteSigned[];
   runs: readonly Run[];
-  questions: readonly Question[];
   members: readonly Member[];
 };
 
@@ -24,7 +23,6 @@ export const RECORD_NAMES: Record<RecordKind, string> = {
   props: "propositions",
   votes: "votes",
   runs: "runs",
-  questions: "evidence questions",
   members: "members",
 };
 

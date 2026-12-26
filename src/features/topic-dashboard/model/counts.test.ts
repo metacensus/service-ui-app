@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type Question, type Run } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import type { PaperRow } from "@/features/papers";
 import { bandItems, PROP_KINDS, type BandItem, type TopicRecords } from "./counts";
@@ -10,9 +10,8 @@ const prop = (id: string, type: Prop_Type, day: number) => ({ id, recorded: at(d
 const vote = (propId: string, userId: string, day: number) =>
   ({ recorded: at(day), content: { topicId: "t", propId, userId, position: Vote_Position.For } }) as TopicRecords["votes"][number];
 const run = (id: string, day: number) => ({ id, recorded: at(day) }) as Run;
-const question = (id: string, day: number) => ({ id, recorded: at(day) }) as Question;
 const member = (id: string, day: number) => ({ id, joined: at(day) });
-const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], questions: [], members: [] };
+const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], members: [] };
 
 const base = "/topics/t1";
 const item = (key: string, text: string, page: string): BandItem => ({ key, text, to: `${base}/${page}` });
@@ -34,7 +33,6 @@ const fields: Record<string, Field> = {
       ],
       votes: [vote("s1", "me", 10), vote("s1", "other", 17), vote("s2", "other", 18), vote("s1", "other", 19)],
       runs: [run("r1", 19)],
-      questions: [question("e1", 5)],
       members: [member("me", 1), member("other", 18)],
     },
     band: [
@@ -60,7 +58,6 @@ const fields: Record<string, Field> = {
       ],
       votes: [vote("s0", "me", 10), vote("x1", "a", 12), vote("x1", "b", 13), vote("x1", "a", 14), vote("g1", "b", 16)],
       runs: [run("r1", 11), run("r2", 12), run("r3", 19)],
-      questions: [question("e1", 4), question("e2", 6)],
       members: [member("me", 1), member("a", 2), member("b", 12), member("c", 15), member("d", 19)],
     },
     band: [

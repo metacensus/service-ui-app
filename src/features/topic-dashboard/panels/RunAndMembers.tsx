@@ -28,11 +28,6 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
   const extractionLink = routerLink(pages.extraction);
   const reviewLink = routerLink(pages.review);
   const { rows, review } = extraction;
-  const link = (value: string) => (
-    <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
-      {value}
-    </a>
-  );
   const engine = run.engine && `${run.engine.name} ${run.engine.version}`.trim();
   return (
     <div className="flex flex-col gap-4">
@@ -48,7 +43,9 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
             label: "Result rows",
             value:
               rows.data !== undefined ? (
-                link(count(rows.data))
+                <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
+                  {count(rows.data)}
+                </a>
               ) : rows.isError ? (
                 <>
                   Could not load the rows.

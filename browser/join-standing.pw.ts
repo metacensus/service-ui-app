@@ -48,7 +48,7 @@ test("the retired Details address opens the topic's dashboard", async ({ page })
   await expect(page).toHaveURL(/\/topics\/t1\/topic-dashboard$/);
 });
 
-test("the empty Members panel says where people ask to join, with no members to count", async ({ page }) => {
+test("the empty Members panel says where people ask to join, with no link to all its members", async ({ page }) => {
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-dashboard");
   const panel = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });

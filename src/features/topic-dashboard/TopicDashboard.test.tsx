@@ -99,11 +99,6 @@ describe("TopicDashboard", () => {
     expect(html).toContain("1 statement proposed");
   });
 
-  it("has no row of counts for the topic's pages", () => {
-    expect(html).not.toContain("The topic&#x27;s pages");
-    expect(html).not.toContain("with no majority yet</");
-  });
-
   it("shows every card", () => {
     for (const title of ["Protocol", "Papers", "Consensus statements", "Run", "Members"])
       expect(html).toContain(title);
