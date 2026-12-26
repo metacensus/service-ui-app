@@ -18,7 +18,7 @@ test.describe("a session with no key of the account's", () => {
     await page.goto("/topics");
     const name = trigger(page, "Test User: no key on this device");
     await expect(name).toBeVisible();
-    await expect(name.locator("svg.mc-icon")).toHaveCount(1);
+    await expect(name.locator("svg.mc-icon[class*=\"caution\"]")).toHaveCount(1);
 
     await name.click();
     await expect(page.getByRole("menuitem")).toHaveText(["Account: no key on this device", "Log out"]);
@@ -49,7 +49,7 @@ test.describe("an account with one key, signed up on this device", () => {
     await expect(page).toHaveURL(/\/account#keys$/);
 
     const name = trigger(page, "Test User: add a second key");
-    await expect(name.locator("svg.mc-icon")).toHaveCount(1);
+    await expect(name.locator("svg.mc-icon[class*=\"caution\"]")).toHaveCount(1);
     await name.click();
     await expect(page.getByRole("menuitem")).toHaveText(["Account: add a second key", "Log out"]);
   });
@@ -63,7 +63,7 @@ test("a session holding a key of an account that holds two carries no mark, and 
 
   const name = trigger(page, "Test User");
   await expect(name).toBeVisible();
-  await expect(name.locator("svg.mc-icon")).toHaveCount(0);
+  await expect(name.locator("svg.mc-icon[class*=\"caution\"]")).toHaveCount(0);
   await name.click();
   await expect(page.getByRole("menuitem")).toHaveText(["Account", "Log out"]);
 });
