@@ -1,0 +1,95 @@
+import { apiPrefix as api } from "@metacensus/library-api";
+import type { Page } from "@playwright/test";
+import { axe, expect, test } from "./app";
+
+test.use({
+  signedIn: true,
+  tolerated: [`${api}/topic/t1/protocol`, `${api}/topic/t1/run/r1/review-set`, `${api}/topic/t1/run/r2/review-set`],
+});
+
+const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+const run = (id: string, recorded: string) => ({ id, recorded, topicId: "t1", name: `run-${id}`, papers: [], frames: [], seal: {} });
+
+/** Serves a topic with the given runs, each holding one paper's result. */
+const serve = async (page: Page, runs: string[]) => {
+  await page.route(`**${api}/topic/t1/run/**`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: runs.map((id, i) => run(id, `2026-12-0${i + 1}T00:00:00Z`)) })),
+  );
+  for (const id of runs) {
+    await page.route(`**${api}/topic/t1/run/${id}/approved-run`, (route) =>
+      route.fulfill(json({ topicId: "t1", runId: id, revision: 1, userId: "u1", removed: [] })),
+    );
+    await page.route(new RegExp(`${api}/topic/t1/run/${id}/result(\\?.*)?$`), (route) =>
+      route.fulfill(json({ items: [{ id: `res-${id}`, paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
+    );
+    await page.route(`**${api}/topic/t1/run/${id}/result/res-${id}`, (route) =>
+      route.fulfill(json({ id: `res-${id}`, paperId: "p1", evidence: [], rows: [] })),
+    );
+  }
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member)(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
+};
+
+const stages = (page: Page) => page.getByRole("navigation", { name: "Topic stages" });
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Review sections" });
+
+test("Extraction opens on Review, then on the tab the member left last", async ({ page }) => {
+  await serve(page, ["r1"]);
+  await page.goto("/topics/t1/topic-dashboard");
+  await stages(page).getByRole("link", { name: "Extraction" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
+  await expect(tabs(page).getByRole("link")).toHaveText(["Review", "Results", "Data", "Schema"]);
+  await expect(tabs(page).getByRole("link", { name: "Review" })).toHaveAttribute("aria-current", "page");
+
+  await tabs(page).getByRole("link", { name: "Data" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/data/);
+  await stages(page).getByRole("link", { name: "Papers" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers/);
+
+  await stages(page).getByRole("link", { name: "Extraction" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/data(\?|$)/);
+  await expect(tabs(page).getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
+  expect(await page.evaluate(() => localStorage.getItem("metacensus:extraction-tab:t1"))).toBe("data");
+});
+
+const pages = ["/topics/t1/topic-review", "/topics/t1/topic-review/data?mode=table", "/topics/t1/topic-review/schema", "/topics/t1/topic-review/results"];
+
+test("every Extraction page has the one run control beside the tabs", async ({ page }) => {
+  await serve(page, ["r1", "r2"]);
+  for (const path of pages) {
+    await page.goto(path);
+    await expect(page.getByRole("combobox", { name: "Run", exact: true })).toHaveCount(1);
+    await expect(page.getByText(/^Run:/)).toHaveCount(0);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  }
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.getByRole("combobox", { name: "Run", exact: true }).selectOption("r1");
+  await expect(page).toHaveURL(/\/topic-review\/schema\?run=r1$/);
+  await page.goto("/topics/t1/topic-review/units/u1?run=r1");
+  await page.getByRole("combobox", { name: "Run", exact: true }).selectOption("r2");
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\?run=r2$/);
+});
+
+test("a topic with one run names it where the control sits", async ({ page }) => {
+  await serve(page, ["r1"]);
+  for (const path of pages) {
+    await page.goto(path);
+    await expect(page.getByText("Run: run-r1")).toHaveCount(1);
+    await expect(page.getByRole("combobox", { name: "Run", exact: true })).toHaveCount(0);
+  }
+});
+
+test("at 375px the run control wraps under the tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await serve(page, ["r1", "r2"]);
+  await page.goto("/topics/t1/topic-review");
+  const select = page.getByRole("combobox", { name: "Run", exact: true });
+  await expect(select).toBeVisible();
+  const box = (await select.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(375);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});

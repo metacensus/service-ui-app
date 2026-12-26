@@ -45,7 +45,7 @@ const FAILING: Record<string, Panel[]> = {
   myVotes: ["open"],
   runs: ["band", "counts", "open", "papers", "activity", "run"],
   questions: ["counts", "evidence"],
-  members: ["band", "counts", "open", "papers", "statements", "evidence", "activity", "members"],
+  members: ["band", "counts", "open", "question", "papers", "statements", "evidence", "activity", "members"],
   results: ["run"],
   reviewSets: ["open", "run"],
   judgments: ["open", "run"],

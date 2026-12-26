@@ -18,12 +18,10 @@ import { usePaperPdf } from "@/features/reviewer-workspace/hooks/usePaperPdf";
 import {
   dataWorkspaceFieldValue,
   dataWorkspaceValueText,
-  humanizeDataWorkspaceField,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import type { PaperMeta, ProvSource, Row, RunLabels } from "@/features/reviewer-workspace/types";
 import { ruleGroupsFor, sameSource, showsMigration, type Provenance } from "@/features/reviewer-workspace/model/valueRules";
 import { PassageLink, SourceCard } from "./Passage";
-import { useReducedMotion } from "@/lib/motion";
 import { isQuote, locatedSentence, type Located } from "@/features/reviewer-workspace/model/pdfEvidence";
 import { MigrationNote, RulesList } from "./ValueRules";
 import { firstSourceFor, selectionKey, type Selection } from "./selection";
@@ -135,8 +133,7 @@ export default function CleanEvidence({
   const shown = activeSource ?? firstSourceFor(selection, rowsByIndex);
   const pdf = usePaperPdf(paper);
   // Pressing a passage opens it in the paper below the panel. The paper comes into view as far as it needs, and its strip keeps the value, and the rule when the passage was a rule's, in view with it. A press belongs to the value it was made on.
-  const reduced = useReducedMotion();
-  const behavior = reduced ? "auto" : "smooth";
+  // The paper sits in the Evidence pane, a scroller of its own inside the page's, and a glide cannot run in both at once: the pane's stops short and leaves the paper's foot cut off. So the scroll is one step.
   const paperRef = useRef<HTMLDivElement>(null);
   const pressedRef = useRef<HTMLElement | null>(null);
   const here = selectionKey(selection);
@@ -147,13 +144,12 @@ export default function CleanEvidence({
     select(source);
     pressedRef.current = button;
     setPressed({ on: here, rule, button: button !== null });
-    paperRef.current?.scrollIntoView({ block: "nearest", behavior });
+    paperRef.current?.scrollIntoView({ block: "nearest", behavior: "auto" });
   };
-  const onSourceSelect = (source: ProvSource) => press(source, null);
   const backToRules = () => {
     const button = pressedRef.current;
     if (!button?.isConnected) return;
-    button.scrollIntoView({ block: "nearest", behavior });
+    button.scrollIntoView({ block: "nearest", behavior: "auto" });
     button.focus({ preventScroll: true });
   };
 

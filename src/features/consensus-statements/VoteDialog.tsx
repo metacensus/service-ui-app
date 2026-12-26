@@ -1,40 +1,15 @@
-import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
-import { useCanSign } from "@/hooks/useCanSign";
-import { topicVotesKey } from "@/hooks/useProps";
-import { apiClient } from "@/lib/apiClient";
-import type { PropCitation, VoteSigned } from "@metacensus/library-api";
-import {
-  Button,
-  ChoiceCards,
-  Dialog,
-  Field,
-  Label,
-  StatusLine,
-  Textarea,
-} from "@metacensus/library-ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { Prop } from "../../../types/Prop";
-import { positionOf, positionsFor, voteSubject, type Position } from "./positions";
-import {
-  excerptForCitation,
-  selectCitation,
-  selectionIsBackward,
-  selectionOffsetsWithin,
-} from "./statementCitations";
+import { Dialog } from "@metacensus/library-ui";
+import { useState } from "react";
+import { voteSubject } from "./positions";
+import { VoteForm, type VoteFormProps } from "./VoteForm";
 
-type VoteDialogProps = {
+type VoteDialogProps = Omit<VoteFormProps, "onCancel" | "onBusy" | "autoFocus"> & {
   open: boolean;
   onClose: () => void;
-  topicId: string;
-  statement: Prop;
-  userId: string | undefined;
-  mine: VoteSigned | undefined;
 };
 
-/** Casting a vote: a second vote replaces the first, so the submit is the confirmation. */
-export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
+/** A vote form in a dialog, for the hosts that have no card to open it in. */
+export function VoteDialog({ open, onClose, onCast, ...form }: VoteDialogProps) {
   const [busy, setBusy] = useState(false);
   return (
     // The dialog shrinks to its content, so it sets a width its fields read at.
@@ -45,191 +20,17 @@ export function VoteDialog({ open, onClose, ...form }: VoteDialogProps) {
       busy={busy}
       className="w-[40rem]"
     >
-      {open && <VoteForm {...form} onDone={onClose} onBusy={setBusy} />}
+      {open && (
+        <VoteForm
+          {...form}
+          onBusy={setBusy}
+          onCancel={onClose}
+          onCast={() => {
+            onClose();
+            onCast?.();
+          }}
+        />
+      )}
     </Dialog>
-  );
-}
-
-type VoteFormProps = Omit<VoteDialogProps, "open" | "onClose"> & {
-  onDone: () => void;
-  onBusy: (busy: boolean) => void;
-};
-
-function VoteForm({ topicId, statement, userId, mine, onDone, onBusy }: VoteFormProps) {
-  const queryClient = useQueryClient();
-  const { toast } = useToast();
-  const canSign = useCanSign();
-  const statementRef = useRef<HTMLParagraphElement>(null);
-  const [position, setPosition] = useState<Position | null>(
-    (mine?.content && positionOf(mine.content.position)?.value) ?? null
-  );
-  const [explanation, setExplanation] = useState(mine?.content?.explanation ?? "");
-  const [citation, setCitation] = useState<PropCitation | undefined>(mine?.content?.citations?.[0]);
-
-  const cast = useMutation({
-    mutationFn: (chosen: Position) =>
-      apiClient.setVote({
-        topicId,
-        propId: statement.id,
-        content: {
-          topicId,
-          propId: statement.id,
-          userId: userId!,
-          position: chosen,
-          explanation,
-          citations: citation ? [citation] : [],
-        },
-      }),
-    onMutate: () => onBusy(true),
-    onSettled: () => onBusy(false),
-    onSuccess: async (_, chosen) => {
-      await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
-      toast({ title: "Vote recorded", description: `You voted ${positionOf(chosen)?.label}.` });
-      onDone();
-    },
-  });
-
-  // Rendering the mark collapses the native selection; a settled one is put back over the same words.
-  const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);
-  useLayoutEffect(() => {
-    const element = statementRef.current;
-    const held = restored.current;
-    restored.current = undefined;
-    if (element && held && held.start === citation?.start && held.end === citation.end)
-      selectCitation({ element, citation: held, backward: held.backward });
-  }, [citation]);
-
-  // A selection ends wherever the pointer is released, often past the statement's edge, or
-  // changes with no pointer at all, as touch handles and the keyboard move it.
-  useEffect(() => {
-    let pressed = false;
-    let settle: number | undefined;
-    const capture = (release?: { x: number; y: number }) => {
-      const element = statementRef.current;
-      const offsets = element && selectionOffsetsWithin({ element, release });
-      if (!offsets) return;
-      // A selection that settled stays native, so it can still be adjusted.
-      if (!release) restored.current = { ...offsets, backward: selectionIsBackward() };
-      setCitation((held) =>
-        held?.start === offsets.start && held.end === offsets.end ? held : offsets
-      );
-    };
-    let within = false;
-    const press = (event: PointerEvent) => {
-      pressed = true;
-      within = !!statementRef.current?.contains(event.target as Node);
-    };
-    const lift = () => (pressed = false);
-    const release = (event: PointerEvent) => {
-      pressed = false;
-      window.clearTimeout(settle);
-      capture(within ? { x: event.clientX, y: event.clientY } : undefined);
-      restored.current = undefined;
-      if (!within) return;
-      // The highlight now shows the citation; a native selection left under it
-      // would turn the next press into a drag of its text. Focus stays put.
-      if (statementRef.current && window.getSelection()?.containsNode(statementRef.current, true))
-        window.getSelection()?.removeAllRanges();
-    };
-    const change = () => {
-      window.clearTimeout(settle);
-      if (!pressed) settle = window.setTimeout(() => capture(), 150);
-    };
-    document.addEventListener("pointerdown", press);
-    document.addEventListener("pointerup", release);
-    document.addEventListener("pointercancel", lift);
-    document.addEventListener("selectionchange", change);
-    return () => {
-      window.clearTimeout(settle);
-      document.removeEventListener("pointerdown", press);
-      document.removeEventListener("pointerup", release);
-      document.removeEventListener("pointercancel", lift);
-      document.removeEventListener("selectionchange", change);
-    };
-  }, []);
-
-  const text = statement.content.description;
-  const excerpt = excerptForCitation({ statement: text, citation });
-
-  return (
-    <form
-      className="grid gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (position) cast.mutate(position);
-      }}
-    >
-      <p
-        ref={statementRef}
-        className="select-text rounded-md border border-dashed border-mc-ink-secondary px-4 py-3"
-        tabIndex={0}
-      >
-        {citation ? (
-          <>
-            {text.slice(0, citation.start)}
-            <mark className="rounded-sm bg-mc-fill-emphasis text-inherit">
-              {text.slice(citation.start, citation.end)}
-            </mark>
-            {text.slice(citation.end)}
-          </>
-        ) : (
-          text
-        )}
-      </p>
-
-      <ChoiceCards
-        label="Your position"
-        options={positionsFor(statement.content.type)}
-        value={position}
-        onChange={setPosition}
-        disabled={cast.isPending}
-      />
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {excerpt ? (
-          <>
-            <span>Citing &ldquo;{excerpt}&rdquo;</span>
-            <Button variant="text" onClick={() => setCitation(undefined)}>
-              Clear citation
-            </Button>
-          </>
-        ) : (
-          <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
-        )}
-      </div>
-
-      <Field>
-        <Label>Explanation</Label>
-        <Textarea
-          value={explanation}
-          onChange={(event) => setExplanation(event.target.value)}
-          placeholder="Why this position?"
-        />
-      </Field>
-
-      <StatusLine
-        state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}
-      >
-        {cast.isError && !isChoice(cast.error)
-          ? saveFailure(cast.error, "your vote", { kept: "your choice" })
-          : mine?.content
-              ? `You voted ${positionOf(mine.content.position)?.label}. A new vote replaces it.`
-              : "You have not voted."}
-      </StatusLine>
-
-      <div className={signRow}>
-        <div>
-          <Button type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
-            Cast vote
-          </Button>
-        </div>
-        <SignPrompt
-          signing="the vote"
-          pending={cast.isPending}
-          error={cast.error}
-          choice="Not signed. Nothing was saved, and your choice is kept."
-        />
-      </div>
-    </form>
   );
 }
