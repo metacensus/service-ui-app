@@ -101,11 +101,12 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   });
 }
 
-export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: string[] }>({
+export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: (string | RegExp)[] }>({
   signedIn: [false, { option: true }],
   // Whether the account holds a second key; a spec turns it off to meet the account page with one key.
   enrolled: [true, { option: true }],
-  // Paths whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
+  // A string is a path whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
+  // A pattern admits the console errors whose text it matches.
   tolerated: [[], { option: true }],
   app: [
     async ({ page, baseURL, signedIn, enrolled, tolerated }, use) => {
@@ -117,7 +118,7 @@ export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolea
         if (
           message.type() === "error" &&
           !(refresh && !signedIn) &&
-          !tolerated.some((path) => from.endsWith(path))
+          !tolerated.some((entry) => (typeof entry === "string" ? from.endsWith(entry) : message.text().search(entry) !== -1))
         )
           errors.push(message.text());
       });
