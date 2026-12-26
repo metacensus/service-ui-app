@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecContent } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 import { FILTERS_INFO, QUESTION_INFO, armKeeps, armText, type RunData } from "./model";
-import { partsData, partsSelection } from "./partsFixtures";
+import { WEIGHT, partsData, partsSelection } from "./partsFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
@@ -24,6 +24,7 @@ let host: HTMLElement | undefined;
 const write = vi.fn();
 
 beforeEach(() => {
+  selection = partsSelection();
   // jsdom has no ResizeObserver, which the library's overlays and tables read.
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   data = partsData();
@@ -37,7 +38,8 @@ afterEach(() => {
   root = host = undefined;
 });
 
-const content = (): SpecContent => ({ question: "Which fruit?", selection: partsSelection(), plan: [], sandbox: AnalysisSandbox_Kind.Unspecified });
+let selection = partsSelection();
+const content = (): SpecContent => ({ question: "Which fruit?", selection, plan: [], sandbox: AnalysisSandbox_Kind.Unspecified });
 
 const handle = (): SpecHandle => ({
   view: { content: content() },
@@ -86,9 +88,24 @@ describe("the parts list", () => {
     const lines = (group: string) => [...groups[group]!.querySelectorAll<HTMLElement>("button[data-part]")].map(text);
     expect(lines("The question")).toEqual(["Outcome ripe", "Exposure Arm A", "Comparator Group 1", "Measure Odds ratio"]);
     expect(lines("Filters")).toEqual(["colour red, green, yellow"]);
-    expect(lines("Reading")).toEqual(["Counts Not set", "Values Reported"]);
+    expect(lines("Reading")).toEqual(["Counts Not set", "Values Reported", "Tally Not set"]);
     expect(keeping(line("clause:exposure"))).toBe(armText(armKeeps(data, partsSelection(), "exposure")));
     expect(keeping(line("measure"))).toBe("");
+    expect(keeping(line("clause:outcome"))).toBe("");
+  });
+
+  it("adds the chosen total to the arm lines and names the field on the Tally line", () => {
+    data = partsData(true);
+    useRunData.mockReturnValue({ data, error: null });
+    selection = { ...partsSelection(), tally: WEIGHT };
+    const { line, keeping, text } = mount();
+    const exposure = armKeeps(data, selection, "exposure");
+    const comparator = armKeeps(data, selection, "comparator");
+    expect(exposure.total).toBeGreaterThan(0);
+    expect(keeping(line("clause:exposure"))).toBe(armText(exposure, "weight kg"));
+    expect(keeping(line("clause:exposure"))).toBe(`${armText(armKeeps(data, partsSelection(), "exposure"))} · ${exposure.total} weight kg`);
+    expect(keeping(line("clause:comparator"))).toBe(armText(comparator, "weight kg"));
+    expect(text(line("tally"))).toBe("Tally weight kg");
     expect(keeping(line("clause:outcome"))).toBe("");
   });
 

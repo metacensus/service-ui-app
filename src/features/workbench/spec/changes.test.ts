@@ -30,7 +30,9 @@ describe("a proposal's changes", () => {
     ]);
   });
 
-  it("names a tally edit as the selection's one tally", () => {
-    expect(changesOf(before, applyPatch(before, { selection: { tally: "dose" } }))).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
+  it("names the tally when a field is chosen or cleared", () => {
+    const chosen = applyPatch(before, { selection: { tally: "weight_kg" } });
+    expect(changesOf(before, chosen)).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
+    expect(changesOf(chosen, before)).toEqual([{ part: Part.Tally, key: "", kind: Kind.Changed }]);
   });
 });

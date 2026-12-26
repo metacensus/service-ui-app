@@ -43,6 +43,8 @@ export type Row = {
   cells: Record<string, string[]>;
   /** Each field's values as the paper printed them. */
   printed?: Record<string, string[]>;
+  /** Each field's number values, those the paper gave as numbers. */
+  numbers?: Record<string, number[]>;
 };
 
 /** What the run routes hold of a run at one schema version. */
@@ -72,7 +74,8 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number };
+/** What a reading keeps; `total` is the kept rows' sum of the field a selection totals, absent when it totals none. */
+export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number; total?: number };
 
 /** What the reads give a run's data: its vocabularies and results. */
 export type RunReads = {
@@ -88,6 +91,12 @@ const READS_AT_ONCE = 6;
  *  none, and a value of a field with no vocabulary have no id, since a filter's
  *  values are entry ids. */
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
+
+/** A value's number: the number a paper gave, none for any other kind or an unreadable one. */
+const numberOf = (value: Value): number[] => {
+  const n = value.kind === Value_Kind.Number ? Number(value.number) : NaN;
+  return Number.isFinite(n) ? [n] : [];
+};
 
 export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
   const frame = run.frames.find((f) => f.version === schemaVersion);
@@ -121,6 +130,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
           printed: Object.fromEntries(
             row.cells.map((cell) => [cell.field, cell.values.filter((value) => value.kind !== Value_Kind.Missing).map(printed).filter(Boolean)]),
           ),
+          numbers: Object.fromEntries(row.cells.map((cell) => [cell.field, cell.values.flatMap(numberOf)])),
         })),
       ),
     vocabularies: Object.fromEntries(
@@ -448,13 +458,18 @@ function read(data: RunData, { filters, arms, unread }: Reading, includeDerived:
 
 /** The rows and papers a reading keeps. Under `counts`, a paper counts when its kept rows between them keep every arm
  *  the reading sets; with no arm, when it holds a kept row. */
-export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
+export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts, tally?: string): Counts {
   const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [], unread: new Set() } : filters, includeDerived, counts);
-  return { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
+  const kind = { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
+  return tally ? { ...kind, total: totalOf(kept, tally) } : kind;
 }
 
+/** The sum of a field's numbers over the rows, each row's own alone: a number a parent holds is not added once for each child. A
+ *  row with none adds nothing. */
+const totalOf = (rows: Row[], field: string): number => rows.reduce((sum, row) => sum + (row.numbers?.[field] ?? []).reduce((a, b) => a + b, 0), 0);
+
 export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
-  keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts);
+  keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts, selection?.tally || undefined);
 
 /** What each group's info button says. */
 export const QUESTION_INFO =
@@ -466,8 +481,19 @@ export const FILTERS_INFO =
 export const armKeeps = (data: RunData, selection: AnalysisSelection | undefined, clause: "exposure" | "comparator"): Counts =>
   selectionKeeps(data, selection && { ...selection, [clause === "exposure" ? "comparator" : "exposure"]: undefined });
 
-/** An arm's keeps as a line says it: "812 rows · 31 papers". */
-export const armText = ({ rows, papers }: Counts): string => `${counted(rows, "row", "rows")} · ${counted(papers.length, "paper", "papers")}`;
+/** `AnalysisSelection.tally` for no total. */
+export const NONE_TALLY = "";
+
+/** The words a selection's tally field goes by in a line, undefined for none. */
+export const tallyWords = (data: RunData | undefined, selection: AnalysisSelection | undefined): string | undefined =>
+  selection?.tally ? fieldName(data, selection.tally) : undefined;
+
+/** The total a reading keeps of the field a selection totals, as words, the field named as the caller names it: " · 40 events"; none when it totals none. */
+const totalText = (total: number | undefined, field: string | undefined) => (total === undefined || !field ? "" : ` · ${total} ${field}`);
+
+/** An arm's keeps as a line says it: "812 rows · 31 papers", and under a tally `field`, " · 40 n events". */
+export const armText = ({ rows, papers, total }: Counts, field?: string): string =>
+  `${counted(rows, "row", "rows")} · ${counted(papers.length, "paper", "papers")}${totalText(total, field)}`;
 
 /** The derived counts that leave out a row the reading keeps. */
 export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): DerivedCount[] {
@@ -659,8 +685,8 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
   return out;
 }
 
-export const keepsText = ({ rows, ofRows, papers, ofPapers }: Counts) =>
-  `Keeps ${rows} of ${ofRows} rows · ${papers.length} of ${ofPapers} papers`;
+export const keepsText = ({ rows, ofRows, papers, ofPapers, total }: Counts, field?: string) =>
+  `Keeps ${rows} of ${ofRows} rows · ${papers.length} of ${ofPapers} papers${totalText(total, field)}`;
 
 /** The share as "98% of rows". */
 export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`;
@@ -713,8 +739,8 @@ const pairOf = (selection: AnalysisSelection, clause: Clause) =>
 /** What a filter panel edits: a clause, a filter by its field, or a filter yet to be added. */
 export type Slot = { kind: "clause"; clause: Clause } | { kind: "filter"; field: string } | { kind: "add" };
 
-/** The part an editor is open on: a filter's slot, or the measure, the counts or the values. */
-export type Chosen = Slot | { kind: "measure" | "counts" | "values" };
+/** The part an editor is open on: a filter's slot, or the measure, the counts, the values or the tally. */
+export type Chosen = Slot | { kind: "measure" | "counts" | "values" | "tally" };
 
 export const sameChosen = (a: Chosen | undefined, b: Chosen | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && chosenKey(a) === chosenKey(b));
@@ -801,8 +827,8 @@ export const restOf = (selection: AnalysisSelection | undefined, slot: Slot): An
   return slot.kind === "filter" ? { ...selection, filters: selection.filters.filter((filter) => filter.field !== slot.field) } : selection;
 };
 
-/** A listed value with the rows and papers it would keep, and whether the run holds it at all. */
-export type ValueKeeps = FieldValue & { held: boolean };
+/** A listed value with the rows and papers it would keep, the total of the selection's tally field there, and whether the run holds it at all. */
+export type ValueKeeps = FieldValue & { held: boolean; total?: number };
 
 /** Each of a field's listed values with the rows and papers it would keep standing in the slot under `restOf`, which
  *  `selectionKeeps` counts as it counts the panel's total. With no selection, the run's own counts. */
@@ -812,7 +838,7 @@ export const valueKeeps = (data: RunData, selection: AnalysisSelection | undefin
     const held = value.rows > 0;
     if (!rest) return { ...value, held };
     const kept = selectionKeeps(data, place(rest, slot, { field: field.name, operator: AnalysisFilter_Operator.In, values: [value.id], acts: [] }));
-    return { ...value, rows: kept.rows, papers: kept.papers.length, held };
+    return { ...value, rows: kept.rows, papers: kept.papers.length, held, total: kept.total };
   });
 };
 

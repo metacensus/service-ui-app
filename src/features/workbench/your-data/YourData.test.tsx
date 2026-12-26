@@ -84,7 +84,7 @@ describe("Your data", () => {
     expect(Object.keys(groups)).toEqual(["The question", "Filters", "Reading"]);
     const lines = (part: string) => [...part.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
     expect(lines(groups["The question"]!)).toEqual(["clause:outcome", "clause:exposure", "clause:comparator", "measure"]);
-    expect(lines(groups["Reading"]!)).toEqual(["counts", "values"]);
+    expect(lines(groups["Reading"]!)).toEqual(["counts", "values", "tally"]);
     expect(groups["Filters"]).toContain("Add filter");
     expect(groups["Filters"]).not.toContain("No filters");
     expect(groups["Reading"]).toContain('id="wb-counts"');
@@ -119,7 +119,7 @@ describe("Your data", () => {
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
     useRunData.mockReturnValue({ data, error: null });
     const markup = markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
-    expect(markup.match(/>Not set</g)).toHaveLength(5);
+    expect(markup.match(/>Not set</g)).toHaveLength(6);
     useRunData.mockReturnValue({ data: undefined, error: new Error("down") });
     expect(markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
       "values could not be read",
