@@ -98,8 +98,12 @@ describe.each(Object.entries(fields))("the activity of the %s topic", (_name, fi
 
   it("links a member event to Members and a run event to the Extraction tab given", () => {
     const tabbed = activityEvents("t1", field.records, "data");
-    for (const event of tabbed.filter((event) => event.kind === "member")) expect(event.to).toBe("/topics/t1/topic-members");
-    for (const event of tabbed.filter((event) => event.kind === "run")) expect(event.to).toBe(pagesOf("t1", "data").extraction);
+    const members = tabbed.filter((event) => event.kind === "member");
+    const runs = tabbed.filter((event) => event.kind === "run");
+    expect(members.length).toBeGreaterThan(0);
+    expect(runs.length).toBeGreaterThan(0);
+    for (const event of members) expect(event.to).toBe("/topics/t1/topic-members");
+    for (const event of runs) expect(event.to).toBe(pagesOf("t1", "data").extraction);
   });
 
   it("bins the last 16 weeks by kind, each week starting on a Monday", () => {
