@@ -112,7 +112,7 @@ export function TableDrawer({
           },
         ]}
       />
-      {/* The chrome lies over the tab bar's line, on the hairline the bar runs to its end, clear of the tabs; after them, so Tab reaches the tabs first. */}
+      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
       <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
         <h2 className="min-w-0 truncate pe-1 text-base font-medium">
           {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
