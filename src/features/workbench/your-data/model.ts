@@ -13,7 +13,8 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { isDerived, printed } from "../studies/model";
+import { derived as frameDerives } from "@metacensus/library-api/analysis";
+import { printed } from "../studies/model";
 import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -89,7 +90,8 @@ const READS_AT_ONCE = 6;
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
 
 export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
-  const entities = run.frames.find((frame) => frame.version === schemaVersion)?.entities ?? [];
+  const frame = run.frames.find((f) => f.version === schemaVersion);
+  const entities = frame?.entities ?? [];
   return {
     parents: Object.fromEntries(entities.map((entity) => [entity.name, entity.parent])),
     fields: entities.flatMap((entity) =>
@@ -99,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: isDerived(field),
+        derived: frame !== undefined && frameDerives(frame, entity.name, field.name),
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),
@@ -165,7 +167,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
-export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
+const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
 /** A field's fill, its vocabulary's entries with the rows and papers that hold
@@ -306,7 +308,7 @@ export const readingOf = (selection: AnalysisSelection | undefined): Reading =>
     : { filters: filtersOf(selection), arms: [] };
 
 /** The ancestors of a row, itself first. */
-export const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
+const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
   const chain: Row[] = [];
   for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) chain.push(at);
   return chain;
