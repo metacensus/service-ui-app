@@ -8,7 +8,7 @@ import { useCanSign } from "@/hooks/useCanSign";
 import { taggedName } from "@/lib/accountTag";
 import { isUnserved } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
-import { registerError, useFingerprint, useRegister, useRegistrations } from "../data/registrations";
+import { ProtocolChanged, registerError, useFingerprint, useRegister, useRegistrations } from "../data/registrations";
 import type { Protocol } from "../model/protocol";
 import {
   type ListState,
@@ -61,7 +61,7 @@ function Registration({ registration, stands, name }: { registration: ProtocolRe
               <code className="font-mono text-xs">{shortFingerprint(registration.content?.protocolSha256 ?? "")}</code>
               <details className="mt-1">
                 <summary className="cursor-pointer text-xs">Full fingerprint</summary>
-                <code className="block break-all font-mono text-xs">{registration.content?.protocolSha256}</code>
+                <code className="block break-all font-mono text-xs">{registration.content?.protocolSha256 ?? ""}</code>
               </details>
             </>
           )}
@@ -103,7 +103,7 @@ export function RegisterPanel({
   const matches = shown !== undefined && listState === "read" && statusOf(shown, current).kind === "matches";
 
   const outcome = register.isError && !isChoice(register.error)
-    ? (["failed", `${saveFailure(register.error, "the registration", { detail: registerError(register.error) })} Press Register this version to try again.`] as const)
+    ? (["failed", `${saveFailure(register.error, "the registration", { detail: registerError(register.error) })}${register.error instanceof ProtocolChanged ? "" : " Press Register this version to try again."}`] as const)
     : register.isSuccess && matches
       ? (["done", "Registered. Your registration stands."] as const)
       : undefined;

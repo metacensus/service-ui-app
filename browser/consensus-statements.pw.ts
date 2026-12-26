@@ -367,6 +367,11 @@ test.describe("signed out until it signs up", () => {
     await expect(card.getByRole("button", { name: "Vote", exact: true })).toBeFocused();
 
     await card.getByRole("button", { name: "Vote", exact: true }).click();
+    await card.getByLabel("Explanation").press("Escape");
+    await expect(card.getByRole("form")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Vote", exact: true })).toBeFocused();
+
+    await card.getByRole("button", { name: "Vote", exact: true }).click();
     await expect(card.getByLabel("Explanation")).toHaveValue("Small trial.");
     await expect(card.getByRole("radio", { name: /^Against\b/ })).toBeChecked();
     await expect(card.getByText("Draft kept.")).toBeVisible();

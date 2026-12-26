@@ -129,6 +129,38 @@ const partly = () =>
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
 
+test("at 375px a rail of many papers scrolls within itself and keeps the current paper in view", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  const many: Paper[] = Array.from({ length: 14 }, (_, i) => ({
+    id: `p${i + 1}`,
+    recorded: "2026-01-01T00:00:00Z",
+    topicId: "t1",
+    publicationId: `pub${i + 1}`,
+    authorId: "u1",
+    publication: publication(`pub${i + 1}`, String(2000 + i), `Author${i + 1}`),
+  }));
+  await serve(page, {
+    questions: [{ ...question("q1", "Is the first measure stated?", [hold("q1", "u1")]), paperIds: many.map((paper) => paper.id) }],
+  });
+  await servePapers(page);
+  await page.route(at("paper"), (route) => route.fulfill(json({ items: many })));
+  await page.route(at("paper/p[0-9]+"), (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    return route.fulfill(json(many.find((paper) => paper.id === id)));
+  });
+  await page.route(`**${api}/publication/*`, (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-1);
+    return route.fulfill(json(many.find((paper) => paper.publicationId === id)?.publication));
+  });
+  await page.goto("/topics/t1/topic-analysis/questions/q1/papers/p14");
+  const rail = page.getByRole("navigation", { name: "Papers of this question" });
+  await expect(rail.getByRole("link")).toHaveCount(14);
+  await expect(rail.getByRole("link", { name: "2013 Author14" })).toHaveAttribute("aria-current", "page");
+  expect(await overflow(page)).toBe(false);
+  await expect(page.getByText("0 of 14 papers done")).toBeVisible();
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
 for (const width of [375, 1280]) {
   test(`at ${width}px the overall step leads with the answers table, then the question's criteria, then the grade`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

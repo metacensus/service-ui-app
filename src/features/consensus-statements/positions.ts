@@ -88,9 +88,11 @@ export const statementsOf = (props: readonly PropSigned[]) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
 
+/** Whether a card is a guideline statement, which decides its kind and its detail. */
+export const isGuideline = (statement: Prop) => statement.content.type === Prop_Type.GuidelineStatement;
+
 /** The kind a statement card names. */
-export const kindOf = (statement: Prop) =>
-  statement.content.type === Prop_Type.GuidelineStatement ? "Guideline statement" : "Statement";
+export const kindOf = (statement: Prop) => (isGuideline(statement) ? "Guideline statement" : "Statement");
 
 /**
  * The statements split by whether `userId` has voted on them, each newest first.
