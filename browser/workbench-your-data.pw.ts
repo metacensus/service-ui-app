@@ -150,7 +150,7 @@ test("a measure chosen while another saves is saved after it, with focus kept on
   await expect(page.getByRole("radio", { name: "Odds ratio" }).locator("xpath=ancestor::div[@aria-disabled]")).toHaveCount(0);
 });
 
-test("two values ticked in one panel are written together as it closes, with no notice", async ({ page }) => {
+test("two values ticked in one panel are written together on Done, with no notice", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const release = await holdSaves(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -350,7 +350,21 @@ test("ticks write nothing while the editor is open, and Done writes one revision
   expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)!.selection?.includeDerived).toBe(true);
 });
 
-test("closing a panel unchanged writes nothing, and neither does one with no value ticked", async ({ page }) => {
+test("Escape closes a panel without writing, and the panel reopens on the saved filter", async ({ page }) => {
+  const { fake, yourData } = await open(page);
+  const revisions = savedOf(fake);
+  const before = revisions().length;
+  await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
+  await page.getByRole("checkbox", { name: "response" }).click();
+  await page.keyboard.press("Escape");
+  await expect(panelOf(page)).toBeHidden();
+  await yourData.getByRole("button", { name: /Outcome toxicity$/ }).click();
+  await expect(page.getByRole("checkbox", { name: "response" })).not.toBeChecked();
+  await expect(panelOf(page).getByText("Done saves · Escape or choosing another part discards")).toBeVisible();
+  expect(revisions()).toHaveLength(before);
+});
+
+test("Done on a panel unchanged writes nothing, and neither does it with no value ticked", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const revisions = savedOf(fake);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -366,7 +380,7 @@ test("closing a panel unchanged writes nothing, and neither does one with no val
   expect(revisions()).toHaveLength(3);
 });
 
-test("is not writes a NotIn on close, and the footer's total follows the switch", async ({ page }) => {
+test("is not writes a NotIn on Done, and the footer's total follows the switch", async ({ page }) => {
   const { fake, yourData } = await open(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   const panel = panelOf(page);

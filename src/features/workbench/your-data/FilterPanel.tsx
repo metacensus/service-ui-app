@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, SearchInput, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Checkbox, SearchInput, Choice } from "@metacensus/library-ui";
 import {
   derivedChange,
   derivedReason,
@@ -32,6 +32,7 @@ import {
   type RunData,
   type Slot,
 } from "./model";
+import { SAVE_RULE } from "./save";
 
 const OPERATORS = [
   { value: AnalysisFilter_Operator.In, label: "is" },
@@ -54,9 +55,6 @@ type PanelProps = {
   onDone: () => void;
   onRemove?: () => void;
 };
-
-/** What the editor says of when it saves. */
-export const SAVE_RULE = "Done saves · Escape or choosing another part discards";
 
 /** What the selection keeps once Done saves, through the count the Studies line reads: with nothing ticked, the
  *  selection as it stands. */
@@ -166,7 +164,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
                 <h3 className="text-sm font-semibold wrap-anywhere">{fieldName(data, picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
-              <SegmentedControl
+              <Choice
+                look="segments"
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}

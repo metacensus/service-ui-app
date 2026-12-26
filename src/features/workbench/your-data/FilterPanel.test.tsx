@@ -3,7 +3,8 @@ import { act, StrictMode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { yourDataFixture } from "./fixtures";
-import { FilterPanel, SAVE_RULE } from "./FilterPanel";
+import { FilterPanel } from "./FilterPanel";
+import { SAVE_RULE } from "./save";
 import { dataOf, keepsText, selectionKeeps, type RunData } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

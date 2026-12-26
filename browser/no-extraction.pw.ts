@@ -31,13 +31,13 @@ test("the results index marks its Results tab current", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Results", exact: true })).toHaveAttribute("aria-current", "page");
 });
 
-test("the flow nav's Extraction link lands on Schema, which says there is no extraction", async ({ page }) => {
+test("the flow nav's Extraction link lands on Review, which says there is no extraction", async ({ page }) => {
   await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member|paper)(\\?.*)?$`), (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }),
   );
   await page.goto("/topics/t1/topic-dashboard");
   await page.getByRole("navigation", { name: "Topic stages" }).getByRole("link", { name: "Extraction" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
   await expect(page.getByText("No extraction yet")).toBeVisible();
 });
 
