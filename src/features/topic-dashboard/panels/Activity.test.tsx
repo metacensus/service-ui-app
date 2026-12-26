@@ -34,7 +34,7 @@ const prop = (id: string, type: Prop_Type, days: number, authorId: string) =>
   ({ id, authorId, recorded: daysAgo(days), content: { topicId: "t", type, description: "" } }) as TopicRecords["props"][number];
 const vote = (propId: string, userId: string, days: number) =>
   ({ recorded: daysAgo(days), content: { topicId: "t", propId, userId, position: Vote_Position.For } }) as TopicRecords["votes"][number];
-const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], questions: [], members: [] };
+const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], members: [] };
 
 const read = (state: { isPending?: boolean; isError?: boolean } = {}) => ({ isPending: false, isError: false, refetch: async () => {}, ...state });
 
@@ -44,7 +44,7 @@ const show = (records: Partial<TopicRecords>, states: Partial<Record<RecordKind,
     records,
     since: records.votes && records.members ? sinceOf("ana", records.votes, records.members) : null,
     userId: "ana",
-    reads: Object.fromEntries((["papers", "props", "votes", "runs", "questions", "members"] as const).map((kind) => [kind, read(states[kind])])),
+    reads: Object.fromEntries((["papers", "props", "votes", "runs", "members"] as const).map((kind) => [kind, read(states[kind])])),
     retry: () => () => {},
   };
   return renderToStaticMarkup(<Activity topicId="t1" />).replaceAll("<!-- -->", "");
@@ -74,7 +74,6 @@ const fields: Record<string, Field> = {
       props: [prop("s1", Prop_Type.Statement, 3, "ana")],
       votes: [vote("s1", "ana", 2), vote("s1", "ben", 2)],
       runs: [{ id: "r", recorded: daysAgo(10), userId: "ben" } as Run],
-      questions: [],
       members: [{ id: "ana", joined: daysAgo(90) }, { id: "ben", joined: daysAgo(60) }],
     },
     segments: [/^1 paper,/, /^1 proposition,/, /^2 votes,/, /^1 run,/, /^1 member,/],
@@ -88,7 +87,6 @@ const fields: Record<string, Field> = {
       props: [prop("g1", Prop_Type.GuidelineStatement, 8, "ana"), prop("u1", Prop_Type.UserAdmit, 12, "ben"), prop("q", Prop_Type.TopicQuestion, 20, "ana")],
       votes: [vote("g1", "ben", earlier(1)), vote("g1", "ben", earlier(2)), vote("g1", "ana", earlier(3))],
       runs: [],
-      questions: [],
       members: [{ id: "ana", joined: daysAgo(70) }],
     },
     segments: [/^\d papers?,/, /^\d propositions?,/, /^2 votes,/, /^1 member,/],

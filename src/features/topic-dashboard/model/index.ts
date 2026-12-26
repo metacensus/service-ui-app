@@ -71,12 +71,6 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 
 const none: Progress = { judged: 0, total: 0 };
 
-/** The papers of `run` that were extracted and that failed. */
-export const runOutcomes = (run: Run) => ({
-  extracted: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Extracted).length,
-  failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
-});
-
 /** The rows the run's results hold. */
 export const resultRows = (results: readonly ResultSummary[]) => results.reduce((sum, result) => sum + result.rows, 0);
 
