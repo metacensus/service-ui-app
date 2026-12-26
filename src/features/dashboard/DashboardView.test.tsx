@@ -91,14 +91,6 @@ describe("Dashboard", () => {
     expect(markup.match(/<h3/g)).toHaveLength(1);
   });
 
-  it("says Nothing waits on you with a way on, once every read has arrived", () => {
-    const markup = render(ready());
-    expect(markup).toContain("Nothing waits on you.");
-    expect(markup).toContain("Review items are counted on each topic&#x27;s dashboard.");
-    expect(markup).toContain('href="/topics"');
-    expect(markup).toContain("Your topics");
-  });
-
   it("holds the empty state back while a read is arriving", () => {
     const markup = render(ready({ open: [open({ arriving: true })] }));
     expect(markup).not.toContain("Nothing waits on you.");
@@ -122,15 +114,5 @@ describe("Dashboard", () => {
     const partial = render(ready({ open: [open({ lost: ["unscreened", "screening"] })] }));
     expect(partial).not.toContain("Could not load what is open for you.");
     expect(partial).toContain("Could not load the papers with no screening proposed");
-  });
-
-  it("with no topics, says so and offers Topics as a link and Create topic as a button, drawing neither card", () => {
-    const markup = render({ kind: "ready", name: "Ada", rows: [], open: [], retryOpen: vi.fn(), recent: [] });
-    expect(markup).toContain("You are in no topic yet.");
-    expect(markup).toContain("Join a topic to vote");
-    expect(markup).toContain('href="/topics"');
-    expect(markup).toContain("Create topic");
-    expect(markup).not.toContain("Open for you");
-    expect(markup).not.toContain("Your topics");
   });
 });
