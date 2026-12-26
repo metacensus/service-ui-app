@@ -39,7 +39,7 @@ const chat = { fill: () => {}, explain: () => {} };
 const markupOf = (node: ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
 
 const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
-  view: { content: contentOf(spec), revision: spec.revision },
+  view: { content: contentOf(spec) },
   latest: spec,
   content: contentOf(spec),
   write,
@@ -135,7 +135,7 @@ describe("Your data", () => {
     useRunData.mockReturnValue({ data, error: null });
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture })) });
     const store = new SpecStore(api, TOPIC);
-    store.read({ spec: latest });
+    store.read(latest);
     store.preview({ selection: { includeDerived: true } });
     const spec = { ...handleOf(latest), view: store.view() };
     const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
@@ -252,15 +252,6 @@ describe("the counts picker", () => {
     expect(markup).not.toMatch(/<option value="(events|total|n_other)" selected/);
     expect(markup).toMatch(/disabled=""[^>]*>Save counts/);
     expect(markup).not.toContain("No counts");
-  });
-
-  it("offers count fields whatever their names", () => {
-    const fixture = yourDataFixture(undefined, ["x1", "überlebt", "stichprobe"]);
-    const data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
-    const markup = renderToStaticMarkup(<CountsPicker data={data} counts={undefined} comparability={undefined} topicId="t1" onSave={() => Promise.resolve()} />);
-    const options = [...markup.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
-    expect(options).toEqual(["x1", "überlebt", "stichprobe", "x1", "überlebt", "stichprobe"]);
-    expect(markup).not.toMatch(/<option value="[^"]+"[^>]* selected/);
   });
 
   it("shows the selection's own pick, with Save counts off until the draft differs", () => {

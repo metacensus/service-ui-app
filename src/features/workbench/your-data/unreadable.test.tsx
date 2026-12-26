@@ -141,7 +141,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
   it("marks the unread filter's chip, and no other", () => {
     useRunData.mockReturnValue({ data, error: null });
     const handle: SpecHandle = {
-      view: { content: contentOf(counted), revision: counted.revision },
+      view: { content: contentOf(counted) },
       latest: counted,
       content: contentOf(counted),
       write: vi.fn(),

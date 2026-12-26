@@ -1,10 +1,10 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient, ApiError } from "@metacensus/library-api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
-import { draftFor, type SpecPatch } from "./model";
-import { writeFailure, writeSpec } from "./write";
+import { contentOf, draftFor, missingParts, type SpecPatch } from "./model";
+import { createSpec, writeFailure, writeSpec } from "./write";
 
 const setup = () => {
   const fake = createFake();
@@ -21,28 +21,40 @@ const clauses: SpecPatch["selection"][] = [
 ];
 
 describe("writing the spec", () => {
-  it("holds a new exploration until its selection is complete, then creates revision 1", async () => {
+  it("creates a new exploration as revision 1 with no clause set and an unspecified measure", async () => {
     const { api, fake } = setup();
     const specsBefore = fake.state().specs.length;
-    let draft = draftFor(RUN, "s001");
-    for (const selection of clauses.slice(0, -1)) {
-      const outcome = await writeSpec(api, TOPIC, { draft }, { selection });
-      if (outcome.kind !== "held") throw new Error(`expected held, got ${outcome.kind}`);
-      draft = outcome.draft;
-    }
-    expect(fake.state().specs).toHaveLength(specsBefore);
-
-    const created = await writeSpec(api, TOPIC, { draft }, { selection: clauses.at(-1) });
-    if (created.kind !== "created") throw new Error(`expected created, got ${created.kind}`);
-    expect(created.spec.revision).toBe(1);
-    expect(created.spec.selection).toMatchObject({ runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.RiskRatio });
+    const created = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    expect(created.revision).toBe(1);
+    expect(created.selection).toMatchObject({ runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.Unspecified });
+    expect(created.selection?.outcome).toBeUndefined();
     expect(fake.state().specs).toHaveLength(specsBefore + 1);
+  });
+
+  it("writes each clause of a new exploration as the next revision", async () => {
+    const { api } = setup();
+    let spec = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    for (const selection of clauses) {
+      const outcome = await writeSpec(api, TOPIC, spec, { selection });
+      if (outcome.kind !== "saved") throw new Error(`expected saved, got ${outcome.kind}`);
+      spec = outcome.spec;
+    }
+    expect(spec.revision).toBe(5);
+    expect(missingParts(contentOf(spec))).toEqual([]);
+  });
+
+  it("sends fromProposal 0 on an update", async () => {
+    const { api } = setup();
+    const spec = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    const update = vi.spyOn(api, "updateAnalysisSpec");
+    await writeSpec(api, TOPIC, spec, { question: "Q" });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ fromProposal: 0 }));
   });
 
   it("updates by patch at the revision it read, keeping what the patch leaves", async () => {
     const { api } = setup();
     const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    const outcome = await writeSpec(api, TOPIC, { spec }, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } });
+    const outcome = await writeSpec(api, TOPIC, spec, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } });
     if (outcome.kind !== "saved") throw new Error(`expected saved, got ${outcome.kind}`);
     expect(outcome.spec.revision).toBe(spec.revision + 1);
     expect(outcome.spec.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
@@ -50,29 +62,13 @@ describe("writing the spec", () => {
     expect(outcome.spec.plan).toEqual(spec.plan);
   });
 
-  it("sends no fromProposal, which servers before library-api 0.67 refuse", async () => {
-    const served = fakeFetch(createFake());
-    const sent: unknown[] = [];
-    const api = new UnsignedClient({
-      baseUrl: "",
-      fetch: (input, init) => {
-        if (init?.method === "POST") sent.push(JSON.parse(String(init.body)));
-        return served(input, init);
-      },
-    });
-    const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    await writeSpec(api, TOPIC, { spec }, { question: "Mine" });
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).not.toHaveProperty("fromProposal");
-  });
-
   it("rereads the latest revision on a 409 stale_revision, saving nothing", async () => {
     const { api, fake } = setup();
     const read = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    await writeSpec(api, TOPIC, { spec: read }, { question: "Written elsewhere first" });
+    await writeSpec(api, TOPIC, read, { question: "Written elsewhere first" });
     const written = fake.state().specs.length;
 
-    const outcome = await writeSpec(api, TOPIC, { spec: read }, { question: "Mine" });
+    const outcome = await writeSpec(api, TOPIC, read, { question: "Mine" });
     if (outcome.kind !== "stale") throw new Error(`expected stale, got ${outcome.kind}`);
     expect([outcome.latest.revision, outcome.latest.question]).toEqual([read.revision + 1, "Written elsewhere first"]);
     expect(fake.state().specs).toHaveLength(written);
@@ -81,7 +77,7 @@ describe("writing the spec", () => {
   it("throws any other failure", async () => {
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ unavailable: true })) });
     const spec = await setup().api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as1" });
-    await expect(writeSpec(api, TOPIC, { spec }, { question: "x" })).rejects.toMatchObject({ status: 501 });
+    await expect(writeSpec(api, TOPIC, spec, { question: "x" })).rejects.toMatchObject({ status: 501 });
   });
 });
 
@@ -91,5 +87,6 @@ describe("what a failed write says", () => {
     expect(refused("A value is not in the vocabulary.")).toBe("The change was not saved: A value is not in the vocabulary.");
     expect(refused("A value is not in the vocabulary")).toBe("The change was not saved: A value is not in the vocabulary.");
     expect(writeFailure(new Error("down"))).toBe("The change was not saved: the write failed.");
+    expect(writeFailure(new Error("down"), "The exploration was not created")).toBe("The exploration was not created: the write failed.");
   });
 });

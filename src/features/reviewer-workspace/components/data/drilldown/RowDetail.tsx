@@ -6,7 +6,7 @@ import {
   humanizeDataWorkspaceField,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
-import { levelFieldLabel, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
+import { levelFieldLabel, levelLabel, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
 import { ColumnHeading, ValueButton } from "./parts";
 import { selectionKey, type Selection } from "./selection";
 
@@ -14,6 +14,7 @@ type SelectHandler = (selection: Selection) => void;
 
 export default function RowDetail({
   paper,
+  paperName,
   row,
   query,
   selectedKey,
@@ -22,6 +23,8 @@ export default function RowDetail({
   compact = false,
 }: {
   paper: PaperMeta;
+  /** The paper as its readers cite it. */
+  paperName: string;
   row: Row;
   query: string;
   selectedKey: string;
@@ -54,7 +57,7 @@ export default function RowDetail({
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <ColumnHeading>All extracted fields for this finding</ColumnHeading>
         <span className="text-[11px] text-muted-foreground">
-          {paper.paper_id} · row_index {row.row_index}
+          {[paperName, ...levelsOf(row).map((level) => levelLabel(labels, row, level))].join(" › ")}
         </span>
       </div>
       <div className={`mt-2 grid grid-cols-1 gap-x-6 gap-y-3 ${compact ? "" : "lg:grid-cols-2"}`}>
