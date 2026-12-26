@@ -1,7 +1,7 @@
 import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
-import { Button, Field, Input, Label, RadioGroup, Select, StatusLine } from "@metacensus/library-ui";
+import { Button, Field, Input, Label, Choice, Select, StatusLine } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
 import {
@@ -137,7 +137,7 @@ export function Upload({
       {versionId === another && (
         <>
           <Field error={tried ? stageError : undefined}>
-            <RadioGroup
+            <Choice
               label="Stage"
               options={stageOptions}
               value={stage}
