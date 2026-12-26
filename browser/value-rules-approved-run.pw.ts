@@ -70,9 +70,9 @@ test("Review lists the approved papers only, and a decision is recorded, with a 
   await page.goto("/topics/t1/topic-review");
   const only = page.getByLabel("Approved papers only");
   await expect(only).toBeChecked();
-  await expect(page.getByText("Showing 3 of 3")).toBeVisible();
+  await expect(page.getByTestId("review-progress")).toContainText("3 left · 0 of 3 decided");
   await only.uncheck();
-  await expect(page.getByText("Showing 4 of 4")).toBeVisible();
+  await expect(page.getByTestId("review-progress")).toContainText("4 left · 0 of 4 decided");
   await only.check();
 
   let posted: JudgmentCreateRequest | undefined;

@@ -336,6 +336,9 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const)
   test(`the question and its three buttons are in the first view at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await serveTask(page);
+    // A member, so the page draws no join band above the task.
+    await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+    await page.route(`**${api}/user/u1`, (route) => route.fulfill(json({ id: "u1", content: { name: "Test User" } })));
     await page.goto(task);
 
     const decide = page.getByTestId("task-decide");
@@ -367,6 +370,9 @@ test("a three-line title and an earlier own decision still leave the three butto
   const earlier: Judgment = { ...rejected, id: "j0", userId: "u1", acts: [{ ...rejected.acts[0]!, act: Provenance_Act.Confirmed, note: "" }] };
   const summary = "Total adult participants randomised across every site of the multicentre trial";
   await serveTask(page, [earlier], "value", undefined, { summary });
+  // A member, so the page draws no join band above the task.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+  await page.route(`**${api}/user/u1`, (route) => route.fulfill(json({ id: "u1", content: { name: "Test User" } })));
   await page.goto(task);
 
   await expect(page.getByText("Your latest decision")).toBeVisible();

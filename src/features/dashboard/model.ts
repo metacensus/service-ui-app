@@ -25,7 +25,7 @@ export type TopicOpen = {
 };
 
 /** Review is not read here: its reads are a review set of megabytes per run, and each topic's dashboard counts it. */
-export type HomeRead = Exclude<keyof OpenRecords, "review">;
+type HomeRead = Exclude<keyof OpenRecords, "review">;
 export type HomeReads = {
   [K in HomeRead]: { data: OpenRecords[K] | undefined; isError: boolean; refetch: () => unknown };
 };

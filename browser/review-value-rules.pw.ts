@@ -143,6 +143,9 @@ test("Review's value view shows no note for a migrated value that cites a passag
 test("a task of two questions shows its Decision group in the first view at 375x812", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await serve(page, "computed", [{ values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms] }], "n_events");
+  // A member, so the page draws no join band above the task.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+  await page.route(`**${api}/user/u1`, (route) => route.fulfill(json({ id: "u1", content: { name: "Test User" } })));
   const item = { key: "i1", kind: "row", selected: true, contentSha256: "", mandatory: false, tier: "", seconds: 0, summary: "Check the row.", evidenceKeys: [], covers: [{ rowKey: "g1", field: "outcome_id" }, { rowKey: "f1", field: "n_events" }] };
   await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),

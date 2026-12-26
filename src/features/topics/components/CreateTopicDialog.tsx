@@ -54,7 +54,7 @@ export function CreateTopicDialog({ open, onClose }: { open: boolean; onClose: (
           <Textarea rows={4} readOnly={!!created} {...register("description", { required: REQUIRED })} />
         </Field>
         <Field error={errors.question?.message}>
-          <Label>Question</Label>
+          <Label>Scientific question</Label>
           <Textarea rows={3} {...register("question", { required: REQUIRED })} />
         </Field>
         {create.error && !isChoice(create.error) && (

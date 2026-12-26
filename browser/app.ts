@@ -71,6 +71,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await respond("/topic/*/member", 200, { items: [] });
   // Every topic page reads the topic's papers to name them; a topic has none unless a spec serves them.
   await respond("/topic/*/paper", 200, { items: [] });
+  // Every topic page reads the topic's props to know whether the caller has asked to join; a topic has none unless a spec serves them.
+  await page.route(new RegExp(`${origin}${api}/topic/[^/]+/prop(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: [] }) }));
   // The topic dashboard counts a topic's evidence questions and votes; a topic has none unless a spec serves them.
   await respond("/topic/*/question", 200, { items: [] });
   await page.route(new RegExp(`${origin}${api}/topic/[^/]+/vote(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: [] }) }));
