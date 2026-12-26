@@ -57,6 +57,8 @@ export function TableDrawer({
   tree,
   table,
   header,
+  topicId,
+  runId,
   onClose,
 }: {
   frame: FrameRead;
@@ -64,6 +66,8 @@ export function TableDrawer({
   tree: RecordTree;
   table: RecordTable;
   header?: RefObject<HTMLElement | null>;
+  topicId: string;
+  runId: string;
   onClose: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -111,7 +115,7 @@ export function TableDrawer({
             value: "mapping",
             label: "Mapping",
             preview: "Which printed wording each field reads, as a list and a graph",
-            panel: <MappingTab frame={frame} paperIds={paperIds} table={table} />,
+            panel: <MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} />,
           },
           {
             value: "rows",

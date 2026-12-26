@@ -93,7 +93,7 @@ describe("signed write controls", () => {
         .map((tag) => `${file}: ${tag.replace(/\s+/g, " ")}`)
     );
     expect(wrong, "a Button with its own badges takes badgesOf(<signatures>), a number or a named count, or sealedBadges").toEqual([]);
-    const kinds = sources.filter(({ text }) => /["'](user-signature|org-signature|hash-chain)["']/.test(text)).map(({ file }) => file);
+    const kinds = sources.filter(({ text }) => /["'](user-signature|org-signature|org-seal|hash-chain)["']/.test(text)).map(({ file }) => file);
     expect(kinds, "no member's press makes a hash chain, and the badge kinds are named in SignedWrite.tsx alone").toEqual([]);
   });
 

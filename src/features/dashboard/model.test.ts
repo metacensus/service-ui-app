@@ -9,7 +9,7 @@ const statement = (id: string) => ({
   recorded: "",
   content: { topicId: "t1", type: Prop_Type.Statement, description: "Text." },
 });
-const read = (data: unknown, isError = false) => ({ data, isError, refetch: async () => {} });
+const read = (data: unknown, isError = false) => ({ data, isPending: data === undefined && !isError, isError, refetch: async () => {} });
 const reads = (state: Partial<Record<keyof HomeReads, ReturnType<typeof read>>> = {}) =>
   ({
     props: read([statement("s1"), statement("s2")]),

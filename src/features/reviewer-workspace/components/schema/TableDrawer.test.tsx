@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -14,7 +15,11 @@ const frame = {
 const table: RecordTable = { name: "sample", title: "Sample", parent: undefined, children: [], rows: 1200, columns: [], tickWidth: 3 };
 
 describe("TableDrawer", () => {
-  const html = renderToString(<TableDrawer frame={frame} paperIds={new Set()} table={table} tree={{ tables: new Map([["sample", table]]), roots: ["sample"] }} onClose={() => {}} />);
+  const html = renderToString(
+    <QueryClientProvider client={new QueryClient()}>
+      <TableDrawer frame={frame} paperIds={new Set()} runId="run-1" table={table} topicId="topic-1" tree={{ tables: new Map([["sample", table]]), roots: ["sample"] }} onClose={() => {}} />
+    </QueryClientProvider>
+  );
 
   it("heads with the table's name and row count, and an expand and a close control, contracted", () => {
     expect(html).toContain("Sample");
