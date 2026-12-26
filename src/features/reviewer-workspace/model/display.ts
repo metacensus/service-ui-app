@@ -1,6 +1,6 @@
 // Small display helpers for extracted values and row identity.
 
-import type { Identity, ProvenanceEntry } from "../types";
+import type { ProvenanceEntry } from "../types";
 
 export const fmt = (n: number) => n.toLocaleString("en-US");
 
