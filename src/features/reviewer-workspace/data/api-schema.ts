@@ -14,7 +14,7 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { runEntityName, type RunTerms } from "@metacensus/library-ui";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
 
 import { resultQuery, resultsQuery, runsQuery, useRunTerms, vocabulariesQuery } from "@/features/extraction";
 import type {
@@ -220,7 +220,7 @@ function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup
     return [
       {
         name: entity.name,
-        title: runEntityName(entity.name),
+        title: runFieldName("", entity.name),
         depth,
         fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
         vocabularies: held,
