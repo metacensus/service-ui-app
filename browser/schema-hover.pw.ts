@@ -262,8 +262,12 @@ async function audit(page: Page, seen: Set<string>, skip = AWAITING) {
       .then(() => true, () => false);
     if (!hovered) faults.push(`${said} shows no tooltip or preview on hover`);
     else if (item.clipped.length > 0) {
-      const words = await overlayText(page);
-      const lost = item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
+      // The pointer's path may open another overlay, as a tab's preview, which closes as this one opens.
+      const lostWords = async () => {
+        const words = await overlayText(page);
+        return item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
+      };
+      const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000 }).toBe(0).then(() => [], () => lostWords());
       if (lost.length > 0) faults.push(`${said} is clipped, and its overlay leaves out ${JSON.stringify(lost)}`);
     }
     await quiet(page);

@@ -104,7 +104,7 @@ export default function SignUp() {
       return;
     }
     queryClient.clear();
-    void navigate({ to: `${routes.app.account}#keys` });
+    void navigate({ to: routes.app.account, hash: "keys" });
   };
 
   return (

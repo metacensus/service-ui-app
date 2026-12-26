@@ -74,6 +74,8 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper }: 
       return selection ? VALUES[selection.includeDerived ? "derived" : "reported"] : undefined;
     case Part.Counts:
       return selection?.counts && countsText(selection.counts);
+    case Part.Tally:
+      return selection?.tally || undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
       return filter && `${filter.field} is ${filterText(data, filter)}`;
@@ -220,6 +222,7 @@ export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly Ana
             measure: one(Part.Measure, b.measure, a.measure),
             includeDerived: one(Part.Derived, b.includeDerived, a.includeDerived),
             counts: one(Part.Counts, b.counts, a.counts),
+            tally: one(Part.Tally, b.tally, a.tally),
             filters: pickKeyed((f) => f.field, takes(Part.Filter), b.filters, a.filters),
           }
         : b,
