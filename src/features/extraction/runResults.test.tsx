@@ -1,5 +1,5 @@
 import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
-import { Excerpt, runEntityName, runTerms } from "@metacensus/library-ui";
+import { Excerpt, runFieldName, runTerms } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -187,7 +187,7 @@ describe("cellText", () => {
 describe("RunResultsView", () => {
   it("lists the paper's rows with their values, and the paper's and the run's review sets as their own lists", () => {
     const markup = renderToStaticMarkup(<RunResultsView data={ready()} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" terms={unread} />);
-    expect(markup).toContain(runEntityName(result.rows[0].entity));
+    expect(markup).toContain(runFieldName("", result.rows[0].entity));
     expect(markup).toMatch(/<h2[^>]*>Review set<\/h2>/);
     expect(markup).toMatch(/<h2[^>]*>Run-wide review set<\/h2>/);
     expect(markup).toContain("foil");
@@ -316,7 +316,7 @@ describe("RunResults", () => {
 
     it("shows the paper once every holder has submitted", () => {
       const markup = read([question("q1", [paperId], [hold("u1", "2026-01-01T00:00:00Z"), hold("u2", "2026-01-02T00:00:00Z")])]);
-      expect(markup).toContain(runEntityName(result.rows[0].entity));
+      expect(markup).toContain(runFieldName("", result.rows[0].entity));
       expect(markup).not.toContain("Hidden until");
     });
 
@@ -334,7 +334,7 @@ describe("RunResults", () => {
 
     it("shows the paper to a member who holds nothing", () => {
       const markup = read([question("q1", [paperId], [hold("u2")])]);
-      expect(markup).toContain(runEntityName(result.rows[0].entity));
+      expect(markup).toContain(runFieldName("", result.rows[0].entity));
     });
   });
 });

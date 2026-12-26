@@ -35,7 +35,7 @@ test("?state=unclaimed shows the unclaimed questions of every category", async (
   await expect(table(page).getByRole("row").filter({ hasText: "Is measure 1 stated?" })).toHaveCount(0);
   await expect(table(page).getByRole("row").filter({ hasText: "Is measure 2 stated?" })).toHaveCount(1);
   await expect(table(page).getByRole("row").filter({ hasText: "Is measure 3 stated?" })).toHaveCount(1);
-  await table(page).getByRole("button", { name: "Status" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByRole("checkbox", { name: /Unclaimed/ })).toBeChecked();
 });
 
@@ -44,7 +44,7 @@ test("a reload restores the table, and its changes add no history entry", async 
   await page.goto("/topics/t1/topic-analysis");
   await expect(table(page)).toBeVisible();
   await page.getByRole("searchbox", { name: "Filter questions" }).fill("measure");
-  await table(page).getByRole("button", { name: "Category" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Alpha, beta/ }).check();
   await page.keyboard.press("Escape");
   await table(page).getByRole("columnheader", { name: "References" }).click();
@@ -58,7 +58,7 @@ test("a reload restores the table, and its changes add no history entry", async 
   await expect(table(page)).toBeVisible();
   expect(page.url()).toBe(address);
   await expect(page.getByRole("searchbox", { name: "Filter questions" })).toHaveValue("measure");
-  await expect(page.getByText("Rows 1–10 of 10")).toBeVisible();
+  await expect(page.getByText("10 rows")).toBeVisible();
 
   // Every change replaced its entry, so Back leaves the page.
   await page.goBack();
@@ -159,8 +159,10 @@ test("at 375px a category filter shows above the table and clears", async ({ pag
   await page.setViewportSize({ width: 375, height: 800 });
   await serve(page);
   await page.goto(`/topics/t1/topic-analysis?category=${encodeURIComponent("Alpha%2C beta")}`);
-  await expect(page.getByText("Category: Alpha, beta")).toBeVisible();
-  await page.getByRole("button", { name: "Clear category filter" }).click();
-  await expect(page.getByText(/^Category: /)).toHaveCount(0);
+  // The page's own chip, above the table; the table draws a chip of its own for the same filter.
+  const chip = page.locator("p > span", { hasText: /^Category: / });
+  await expect(chip).toHaveText("Category: Alpha, beta");
+  await page.getByRole("button", { name: "Clear category filter", exact: true }).click();
+  await expect(chip).toHaveCount(0);
   expect(place(page).get("category")).toBeNull();
 });

@@ -9,8 +9,8 @@ vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboar
 import { papersQuery } from "@/features/papers";
 import { reviewIndexFromSets } from "../data/api-units";
 import { buildReviewLanding, REVIEW_TASK_DEFAULT_FILTERS, reviewTasksFromIndex } from "../model/reviewTasks";
-import ReviewKindSection from "./ReviewKindSection";
-import ReviewProgressHeader from "./ReviewProgressHeader";
+import ReviewLandingFilters from "./ReviewLandingFilters";
+import ReviewTaskList from "./ReviewTaskList";
 
 const TOPIC = "topc:colours";
 
@@ -49,7 +49,7 @@ const sets: ReviewSet[] = [
 ];
 
 describe("the review landing", () => {
-  it("heads each kind and titles each task in a member's words, never a raw kind, key or field", () => {
+  it("names each kind and titles each task in a member's words, never a raw kind, key or field", () => {
     const terms = runTerms({});
     const index = reviewIndexFromSets("R", sets, new Map([["P1", batch]]), terms);
     const landing = buildReviewLanding({
@@ -57,16 +57,27 @@ describe("the review landing", () => {
       scope: { paperIds: ["P1"], emptyApproved: false },
       judgments: [],
       filters: REVIEW_TASK_DEFAULT_FILTERS,
-      terms,
     });
     const client = new QueryClient();
     client.setQueryData(papersQuery(TOPIC).queryKey, []);
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <ReviewProgressHeader panel={landing.panel} whole={landing.whole} toCheck={landing.toCheck} terms={terms} />
-        {landing.sections.map((section) => (
-          <ReviewKindSection key={section.kind} topicId={TOPIC} section={section} taskHref={() => "/t"} open onOpen={() => {}} />
-        ))}
+        <ReviewLandingFilters
+          topicId={TOPIC}
+          filters={REVIEW_TASK_DEFAULT_FILTERS}
+          paperIds={landing.scope.paperIds}
+          kinds={landing.kinds}
+          terms={terms}
+          candidates={0}
+          visibleCount={landing.list.length}
+          totalCount={landing.list.length}
+          onChange={() => {}}
+          approvedOnly={null}
+          onApprovedOnly={() => {}}
+          showCandidates={false}
+          onShowCandidates={() => {}}
+        />
+        <ReviewTaskList topicId={TOPIC} rows={landing.list} taskHref={() => "/t"} nameOf={(id) => id} terms={terms} />
       </QueryClientProvider>
     );
     const text = markup.replace(/<[^>]*>/g, " ");

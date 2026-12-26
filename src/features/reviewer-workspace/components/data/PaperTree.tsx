@@ -16,7 +16,6 @@ import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewInd
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
   buildDataWorkspaceFieldOptionGroups,
-  type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import { matchedRowIndexes, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";

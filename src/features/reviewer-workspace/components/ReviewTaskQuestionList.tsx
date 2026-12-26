@@ -133,7 +133,7 @@ const ReviewTaskQuestionList = ({
             )}
           </>
         }
-        actions={
+        action={
           <Button
             type="button"
             variant="secondary"

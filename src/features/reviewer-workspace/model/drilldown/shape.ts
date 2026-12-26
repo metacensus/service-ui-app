@@ -1,7 +1,7 @@
 // A run's findings read through its own schema: a level per entity, a finding's identity from its entity's key,
 // and its fields in the schema's order. The output names no field's role, so nothing here guesses one.
 
-import { runEntityName, runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
 import type { Row, RowLevel } from "@/features/reviewer-workspace/types";
 import { allFieldNames, displayText, isPopulated, type TreeNode } from "./groupedFindings";
 
@@ -19,7 +19,7 @@ export function fieldNameOf(row: Row, field: string) {
 }
 
 /** A level's entity as a member reads it. */
-export const levelName = (level: RowLevel) => (level.entity ? runEntityName(level.entity) : "Extracted fields");
+export const levelName = (level: RowLevel) => (level.entity ? runFieldName("", level.entity) : "Extracted fields");
 
 /** A field a line shows: its name in the summary, as a member reads it under its level, and its value in words. */
 export type ShownField = { field: string; name: string; text: string };
@@ -82,7 +82,7 @@ export function sharedFieldsOf(terms: RunTerms, node: TreeNode): ShownField[] {
 
 export function levelLabel(terms: RunTerms, row: Row, level: RowLevel) {
   const text = identityOf(terms, row, level).map((entry) => entry.text).join(" · ");
-  return text || runEntityName(level.entity);
+  return text || runFieldName("", level.entity);
 }
 
 /** A level per ancestor row, in the result's order, its findings beneath. */

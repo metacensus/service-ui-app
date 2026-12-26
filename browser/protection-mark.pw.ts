@@ -1,3 +1,4 @@
+import { methodology } from "../src/features/analysis/model/fixtures";
 import {
   apiPrefix as api,
   Prop_Type,
@@ -79,6 +80,8 @@ async function serve(page: Page, origin: string) {
 
   let keyReads = 0;
   await noLedger(page, origin);
+  await page.route(`${origin}${api}/topic/t1/**`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/protocol`, (route) => route.fulfill(json({ id: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480", recorded, topicId: "t1", sections: [] })));
   await page.route(`${origin}${api}/topic/t1/prop`, (route) => route.fulfill(json(props)));
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json(votes)));
   await page.route(`${origin}${api}/user`, (route) => route.fulfill(json(users)));
@@ -97,17 +100,16 @@ test("a signature the browser verifies shows its key; a changed or unsigned stat
   await page.goto("/topics/t1/topic-consensus-statements");
   const card = (text: string) => page.getByRole("listitem").filter({ hasText: text });
 
-  await expect(card(words.signed).getByRole("img", protectedBy)).toBeVisible();
-  await expect(card(words.signed)).toContainText("by Grace Hopper");
+  // The card holds the statement's mark, then the vote's in the members' reasons.
+  await expect(card(words.signed).first().getByRole("img", protectedBy)).toHaveCount(2);
+  await expect(card(words.signed).first()).toContainText("by Grace Hopper");
 
-  await card(words.signed).getByRole("button", { name: "View votes" }).click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText("Grace Hopper")).toBeVisible();
-  await expect(drawer.getByRole("img", protectedBy)).toBeVisible();
+  // A non-member reads the members' reasons in the card itself.
+  const reasons = card(words.signed).getByRole("list").filter({ hasText: "Two trials agree." });
+  await expect(reasons.getByText("Grace Hopper")).toBeVisible();
+  await expect(reasons.getByRole("img", protectedBy)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(drawer).toBeHidden();
 
   // Both checks above have answered, and the changed statement's ran over the same keys.
   await expect(card(words.tampered)).toBeVisible();
@@ -119,19 +121,19 @@ test("a signature the browser verifies shows its key; a changed or unsigned stat
 
 test("a question and a proposed admission show the key beside who made them", async ({ page, baseURL }) => {
   await serve(page, new URL(baseURL!).origin);
-  await page.goto("/topics/t1/topic-details");
-  const question = page.getByRole("definition").filter({ hasText: words.question });
+  await page.goto("/topics/t1/topic-dashboard");
+  const question = page.locator("p").filter({ hasText: words.question });
   await expect(question.getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   const admission = page.getByRole("row").filter({ hasText: words.admission });
   // The admission's title is Ada's, so the mark names its signer.
   await expect(admission.getByRole("gridcell", { name: `${tagged("u2", "Grace Hopper")} Protected: signed by ${tagged("u2", "Grace Hopper")}` })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a topic's name shows the key in the list, the header and the details once its signature verifies", async ({ page, baseURL }) => {
+test("a topic's name shows the key in the list and the header once its signature verifies", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const signUp = await signer();
   const grace: UserSigned = { id: "u2", recorded, ...(await signed(signUp, user, "metacensus.v1.User", { origin })) };
@@ -142,6 +144,8 @@ test("a topic's name shows the key in the list, the header and the details once 
     ...(await signed(signUp, { name: "Creatine and memory", description: "Does it help?" }, "metacensus.v1.Topic", { origin })),
   };
   await noLedger(page, origin);
+  await page.route(`${origin}${api}/topic/t1/**`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/protocol`, (route) => route.fulfill(json({ id: "prtc:0192a642-817d-7a3e-a282-d7a282ebd480", recorded, topicId: "t1", sections: [] })));
   await page.route(`${origin}${api}/topic/t1`, (route) => route.fulfill(json(topic)));
   await page.route(new RegExp(`${origin}${api}/topic(\\?.*)?$`), (route) => route.fulfill(json({ items: [topic] })));
   await page.route(`${origin}${api}/topic/t1/prop*`, (route) => route.fulfill(json({ items: [] })));
@@ -154,9 +158,7 @@ test("a topic's name shows the key in the list, the header and the details once 
   await expect(row.getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-details");
-  const name = page.getByRole("definition").filter({ hasText: "Creatine and memory" });
-  await expect(name.getByRole("img", protectedBy)).toBeVisible();
+  await page.goto("/topics/t1/topic-dashboard");
   await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: "Creatine and memory" }).getByRole("img", protectedBy)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -180,7 +182,7 @@ async function servePaper(page: Page, origin: string) {
     topicId: "t1",
     type: Prop_Type.GuidelineStatement,
     description: words.guideline,
-    guideline: { level: "High", strength: "", questionIds: ["q1"], reason: "", publishedLevel: "" },
+    guideline: { level: "High", strength: "", evidence: [{ questionId: "q1" }], reason: "", publishedLevel: "" },
   });
   const file = (id: string, sha256: string): Promise<PublicationFile> =>
     sealed(org, { id, recorded, authorId: "u2", publicationVersionId: "v1", sha256, name: words.file }, "metacensus.v1.PublicationFile");
@@ -200,14 +202,17 @@ async function servePaper(page: Page, origin: string) {
     const query = new URL(route.request().url()).searchParams;
     const items = query.get("paperId") === "p1" || query.get("type") === Prop_Type.PaperScreen
       ? [screening]
-      : query.get("type") === Prop_Type.GuidelineStatement
-        ? [guideline]
-        : [];
+      : [guideline];
     return route.fulfill(json({ items }));
   });
   await page.route(`${origin}${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }, { id: "u2" }] })));
-  await page.route(`${origin}${api}/topic/t1/question`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`${origin}${api}/topic/t1/question`, (route) =>
+    route.fulfill(json({ items: [{ id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "Alpha", paperIds: [], holders: [] }] }))
+  );
+  await page.route(`${origin}${api}/methodology/*`, (route) =>
+    route.fulfill(json({ ...methodology, id: "m1" }))
+  );
   await page.route(`${origin}${api}/topic/t1/question/q1/grade`, (route) => route.fulfill(json({ items: [] })));
   await page.route(`${origin}${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
   await page.route(`${origin}${api}/topic/t1/paper/p1`, (route) => route.fulfill(json(paper)));
@@ -225,14 +230,15 @@ async function servePaper(page: Page, origin: string) {
 test("a screening, a guideline statement and a paper's file show the key their signer earned, a file's the organization's", async ({ page, baseURL }) => {
   await servePaper(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: /^Screen n\.d\.\sCreatine and memory$/ }).click();
-  const drawer = page.getByRole("dialog", { name: /^Screen n\.d\.\sCreatine and memory$/ });
-  await expect(drawer.getByText(words.screening).getByRole("img", protectedBy)).toBeVisible();
+  await page.getByRole("link", { name: /^Screen n\.d\.\sCreatine and memory$/ }).click();
+  const screening = page.getByRole("region", { name: "Screening" });
+  await expect(screening.getByText(words.screening)).toBeVisible();
+  await expect(screening.getByRole("img", protectedBy)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/topics/t1/topic-analysis");
-  await expect(page.getByRole("heading", { name: words.guideline }).getByRole("img", protectedBy)).toBeVisible();
+  await page.goto("/topics/t1/topic-consensus-statements");
+  await expect(page.locator("#statement-g1").getByRole("img", protectedBy).first()).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.goto("/topics/t1/topic-papers/p1");
