@@ -1,6 +1,6 @@
 import type { MethodologyCriterion, MethodologyOption } from "@metacensus/library-api";
-import { Field, Label, RadioGroup, Textarea } from "@metacensus/library-ui";
-import { useState, type ComponentProps } from "react";
+import { Field, Label, Choice, Textarea } from "@metacensus/library-ui";
+import { useCallback, useEffect, useRef, type ComponentProps } from "react";
 import { asksReason, needsReason, type Draft } from "../model/review";
 
 /** A scale's options as a choice's: a not-applicable option is one more choice, never a blank. */
@@ -9,13 +9,18 @@ export const choicesFrom = (options: readonly MethodologyOption[]) =>
     value,
     label,
     description: definition,
-  })) satisfies ComponentProps<typeof RadioGroup>["options"];
+  })) satisfies ComponentProps<typeof Choice>["options"];
+
+/** How long a reason sits unchanged before it saves. */
+export const REASON_IDLE_MS = 800;
 
 /** A criterion's reason, where the methodology asks one: each keystroke changes
- *  the walk, and leaving the field after a change saves it. It is required
- *  only where a submission needs it. */
+ *  the walk, and the change saves once typing pauses, on leaving the field, on
+ *  leaving the page and when the field goes. It is required only where a
+ *  submission needs it. */
 export function ReasonField({
   id,
+  of,
   asks,
   required,
   value,
@@ -23,6 +28,8 @@ export function ReasonField({
   onChange,
 }: {
   id: string;
+  /** What the reason is for, as its label names it. */
+  of: string;
   /** The methodology asks a reason. */
   asks: boolean;
   /** A submission needs it. */
@@ -31,25 +38,41 @@ export function ReasonField({
   disabled?: boolean;
   onChange: (reason: string, save: boolean) => void;
 }) {
-  const [edited, setEdited] = useState(false);
+  const unsaved = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(onChange);
+  useEffect(() => {
+    latest.current = onChange;
+  });
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const reason = unsaved.current;
+    unsaved.current = null;
+    if (reason !== null) latest.current(reason, true);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [flush]);
   if (!asks) return null;
   return (
     <Field>
-      <Label htmlFor={id}>{required ? "Its reason" : "Its reason (optional)"}</Label>
+      <Label htmlFor={id}>{`Reason for ${of}${required ? "" : " (optional)"}`}</Label>
       <Textarea
         id={id}
         required={required}
         disabled={disabled}
         value={value}
         onChange={(event) => {
-          setEdited(true);
+          unsaved.current = event.target.value;
           onChange(event.target.value, false);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(flush, REASON_IDLE_MS);
         }}
-        onBlur={() => {
-          if (!edited) return;
-          setEdited(false);
-          onChange(value, true);
-        }}
+        onBlur={flush}
       />
     </Field>
   );
@@ -75,7 +98,13 @@ export function CriterionAnswer({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <RadioGroup
+      {criterion.guidance && (
+        <details className="text-sm">
+          <summary>How to answer it</summary>
+          <p>{criterion.guidance}</p>
+        </details>
+      )}
+      <Choice
         label={`${criterion.prompt}${criterion.required ? "" : " (optional)"}`}
         name={name}
         options={choicesFrom(options)}
@@ -85,18 +114,13 @@ export function CriterionAnswer({
       />
       <ReasonField
         id={`${name}:reason`}
+        of={criterion.label}
         asks={asksReason(criterion)}
         required={needsReason(criterion, criterion.required, draft.value)}
         value={draft.reason}
         disabled={disabled}
         onChange={(reason, save) => onChange({ reason }, save)}
       />
-      {criterion.guidance && (
-        <details className="text-sm">
-          <summary>How to answer it</summary>
-          <p>{criterion.guidance}</p>
-        </details>
-      )}
     </div>
   );
 }

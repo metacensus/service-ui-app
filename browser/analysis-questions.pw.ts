@@ -27,6 +27,10 @@ async function serve(page: Page) {
   const list = questions();
   for (const path of ["paper", "prop*", "run", "member", "vote"])
     await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/topic/t1/question/*/answer*`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
   await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json(methodology)));
   await page.route(`**${api}/topic/t1/question`, (route) => route.fulfill(json({ items: list })));
   await page.route(`**${api}/topic/t1/question/*/hold`, (route) => {
@@ -88,10 +92,11 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await serve(page);
   await page.goto("/topics/t1/topic-analysis");
   const table = page.getByRole("grid", { name: "Questions" });
-  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).check();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Rows 1–25 of 30")).toBeVisible();
+  await expect(page.getByText("1–25", { exact: true })).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(25);
 
   const all = page.getByRole("button", { name: "Claim all shown · 30" });
   await all.click();
@@ -100,9 +105,9 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   // Every other question is held now, so the Unclaimed filter leaves the refused one alone.
   const failed = table.getByRole("row").filter({ hasText: "Is measure 29 stated?" });
   await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
-  await expect(page.getByText("Rows 1–1 of 1")).toBeVisible();
+  await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(1);
 
-  await table.getByRole("button", { name: "Status" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Unclaimed/ }).uncheck();
   await page.keyboard.press("Escape");
   await expect(table.getByRole("button", { name: /^Leave:/ })).toHaveCount(25);

@@ -134,7 +134,7 @@ describe("the run's data", () => {
     expect(keeps(data, both, true, counts)).toEqual({ rows: 4, ofRows: 4, papers: ["p1"], ofPapers: 3 });
     expect(keeps(data, { ...both, arms: [both.arms[0]!] }, true, counts)).toMatchObject({ rows: 2, papers: ["p1", "p2"] });
     expect(keeps(data, both, true, undefined)).toMatchObject({ rows: 4, papers: ["p1", "p2", "p3"] });
-    const held = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: true, filters: [], exposure: both.arms[0], comparator: both.arms[1], counts };
+    const held = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, tally: "", includeDerived: true, filters: [], exposure: both.arms[0], comparator: both.arms[1], counts };
     expect(checkCounts(data, held, undefined)).toMatchObject({ every: false, rowsKept: 4, papersKept: ["p1"] });
   });
 
@@ -142,6 +142,7 @@ describe("the run's data", () => {
     const data = await read();
     expect(filterText(data, filter("outcome", ["toxicity", "response"]))).toBe("toxicity, response");
     expect(filterText(data, filter("outcome", ["toxicity"], AnalysisFilter_Operator.NotIn))).toBe("not toxicity");
+    expect(filterText(data, filter("outcome", ["toxicity"], AnalysisFilter_Operator.Unspecified))).toBe("not toxicity");
     expect(filterText(undefined, undefined)).toBe("Not set");
   });
 
@@ -155,7 +156,7 @@ describe("the run's data", () => {
   });
 
   it("orders a selection's clauses before its filters", () => {
-    const selection = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, includeDerived: false, filters: [filter("setting", ["a"])], outcome: filter("outcome", ["x"]) };
+    const selection = { runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.OddsRatio, tally: "", includeDerived: false, filters: [filter("setting", ["a"])], outcome: filter("outcome", ["x"]) };
     expect(filtersOf(selection).map((f) => f.field)).toEqual(["outcome", "setting"]);
   });
 
@@ -195,6 +196,7 @@ describe("the run's data", () => {
       retired: {},
     };
     expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, ofPapers: 2, papers: ["p1", "p2"] });
+    expect(keeps(data, [filter("outcome", ["tox"], AnalysisFilter_Operator.Unspecified)]).rows).toBe(1);
     expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, papers: ["p1"], ofPapers: 2 });
     expect(keeps(data, [filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 2, papers: ["p1"], ofPapers: 2 });
   });
@@ -259,6 +261,7 @@ describe("the fit of a study to the question", () => {
     comparator: filter("group", ["wild"]),
     measure: AnalysisMeasure_Kind.OddsRatio,
     includeDerived: true,
+    tally: "",
     filters: [],
     ...over,
   });
@@ -322,6 +325,12 @@ describe("the fit of a study to the question", () => {
     expect(fits.get("a")!.fails).toEqual(["Outcome is toxicity, and the question drops toxicity."]);
     expect(fits.has("b")).toBe(false);
     expect(fitOf(data, selection(), comparability([study("a", "a/f/x")], [], ["a"])).has("a")).toBe(false);
+  });
+
+  it("drops a value an unset operator names, as the API does", () => {
+    const sel = selection({ comparator: undefined, outcome: filter("outcome", ["toxicity"], AnalysisFilter_Operator.Unspecified) });
+    const fits = fitOf(data, sel, comparability([study("a", "a/f/x")]));
+    expect(fits.get("a")!.fails).toEqual(["Outcome is toxicity, and the question drops toxicity."]);
   });
 
   it("says a study was not checked when its rows are not in the run, or only one of its two groups", () => {
@@ -438,6 +447,7 @@ describe("the filter panel's model", () => {
     schemaVersion: "s001",
     measure: AnalysisMeasure_Kind.OddsRatio,
     includeDerived: false,
+    tally: "",
     filters: [filter("setting", ["inpatient"])],
     outcome: filter("outcome", ["toxicity"]),
     exposure,

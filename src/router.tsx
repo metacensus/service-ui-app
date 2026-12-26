@@ -32,12 +32,12 @@ import ErrorPage from "@/app/(marketing)/error/page";
 // Authenticated pages
 import Dashboard from "@/app/(authenticated)/dashboard/page";
 import Account from "@/app/(authenticated)/account/page";
-import Contributors from "@/app/(authenticated)/contributors/page";
 import { ApproveDevice } from "@/features/device-link";
 import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
+import { ProtocolPage } from "@/features/protocol";
 import TopicResultsIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
 import TopicResults from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
@@ -54,7 +54,7 @@ import {
   QuestionReview,
 } from "@/features/analysis";
 import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
-import { TopicDetailsPage, TopicsPage, topicsSearch } from "@/features/topics";
+import { TopicsPage, topicsSearch } from "@/features/topics";
 import { MembersPage } from "@/features/members";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
@@ -217,8 +217,9 @@ const approveDeviceRoute = createRoute({
 const contributorsRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: "/contributors",
-  head: () => pageHead({ title: "Contributors" }),
-  component: Contributors,
+  beforeLoad: () => {
+    throw redirect({ to: "/topics", replace: true });
+  },
 });
 
 const topicsRoute = createRoute({
@@ -239,19 +240,12 @@ const topicDashboardRoute = createRoute({
   },
 });
 
-const topicDetailsTab = topicTab("Details");
+// The old Details address opens the dashboard, which holds what it showed.
 const topicDetailsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-details",
-  head: topicDetailsTab.head,
-  component: function TopicDetailsRoute() {
-    const { topicId } = topicDetailsRoute.useParams();
-    return (
-      <>
-        {topicDetailsTab.heading}
-        <TopicDetailsPage topicId={topicId} />
-      </>
-    );
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/topics/$topicId/topic-dashboard", params, replace: true });
   },
 });
 
@@ -281,19 +275,28 @@ const topicPaperRoute = createRoute({
   },
 });
 
-const topicContributorsTab = topicTab("Contributors");
-const topicContributorsRoute = createRoute({
+const topicMembersTab = topicTab("Members");
+const topicMembersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
-  path: "topic-contributors",
-  head: topicContributorsTab.head,
-  component: function TopicContributorsRoute() {
-    const { topicId } = topicContributorsRoute.useParams();
+  path: "topic-members",
+  head: topicMembersTab.head,
+  component: function TopicMembersRoute() {
+    const { topicId } = topicMembersRoute.useParams();
     return (
       <>
-        {topicContributorsTab.heading}
+        {topicMembersTab.heading}
         <MembersPage topicId={topicId} />
       </>
     );
+  },
+});
+
+// The old Contributors address, which the dashboard's links still use, opens Members.
+const topicContributorsRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-contributors",
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/topics/$topicId/topic-members", params, search: true, replace: true });
   },
 });
 
@@ -308,6 +311,22 @@ const topicConsensusStatementsRoute = createRoute({
       <>
         {topicConsensusStatementsTab.heading}
         <ConsensusStatementsPage topicId={topicId} />
+      </>
+    );
+  },
+});
+
+const topicProtocolTab = topicTab("Protocol");
+const topicProtocolRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-protocol",
+  head: topicProtocolTab.head,
+  component: function TopicProtocolRoute() {
+    const { topicId } = topicProtocolRoute.useParams();
+    return (
+      <>
+        {topicProtocolTab.heading}
+        <ProtocolPage topicId={topicId} />
       </>
     );
   },
@@ -353,6 +372,7 @@ const topicResultsRoute = createRoute({
 const topicReviewRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review",
+  head: topicHead("Review"),
   component: function TopicReviewRoute() {
     const { topicId } = topicReviewRoute.useParams();
     return <TopicReview params={{ topicId }} />;
@@ -362,6 +382,7 @@ const topicReviewRoute = createRoute({
 const topicReviewUnitRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/units/$unitId",
+  head: topicHead("Review"),
   component: function TopicReviewUnitRoute() {
     const { topicId, unitId } = topicReviewUnitRoute.useParams();
     return <TopicReviewUnit params={{ topicId, unitId }} />;
@@ -387,6 +408,7 @@ const topicReviewSchemaRoute = createRoute({
 const topicReviewDataRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/data",
+  head: topicHead("Data"),
   validateSearch: (search: Record<string, unknown>) => ({
     // The rest of the address (the run) rides through untouched.
     ...search,
@@ -522,6 +544,7 @@ const routeTree = rootRoute.addChildren([
       topicDetailsRoute,
       topicPapersRoute,
       topicPaperRoute,
+      topicMembersRoute,
       topicContributorsRoute,
       topicConsensusStatementsRoute,
       topicExtractionIndexRoute,
@@ -532,6 +555,7 @@ const routeTree = rootRoute.addChildren([
       topicReviewUnitRoute,
       topicReviewSchemaRoute,
       topicReviewDataRoute,
+      topicProtocolRoute,
       topicAnalysisRoute,
       topicAnalysisQuestionRoute.addChildren([
         topicAnalysisOpenRoute,

@@ -51,9 +51,8 @@ test("on a phone the step bar keeps one row, scrolls sideways and shows the curr
 });
 
 for (const [path, name] of [
-  ["topic-details", "Details"],
   ["topic-papers", "Papers"],
-  ["topic-contributors", "Contributors"],
+  ["topic-members", "Members"],
   ["topic-consensus-statements", "Statements"],
 ]) {
   test(`the ${name} tab has one h1, naming the tab`, async ({ page }) => {

@@ -79,8 +79,10 @@ export function dataWorkspaceFieldIsVisible(row: Row, field: string): boolean {
   );
 }
 
+/** The field filter's options; `entities` are the run's entity names, which split a qualified field name. */
 export function buildDataWorkspaceFieldOptionGroups(
-  fields: SchemaField[]
+  fields: SchemaField[],
+  entities: readonly string[] = []
 ): DataWorkspaceFieldOptionGroup[] {
   const optionsByGroup = new Map<
     DataWorkspaceFieldOptionGroupId,
@@ -99,7 +101,7 @@ export function buildDataWorkspaceFieldOptionGroups(
 
     const option = {
       value: field.name,
-      label: summaryFieldName(field.name),
+      label: summaryFieldName(field.name, entities),
       field,
     };
     optionsByGroup

@@ -1,6 +1,5 @@
 import {
   Provenance_Act,
-  ResultEvidence_Kind,
   Value_Kind,
   type Judgment,
   type Result,

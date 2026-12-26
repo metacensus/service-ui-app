@@ -1,6 +1,6 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Notice, RadioGroup } from "@metacensus/library-ui";
+import { Notice, Choice, useToast } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { MEASURES, measureChange } from "../spec/measure";
@@ -51,8 +51,17 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   /** The last measure chosen and not yet saved: the control shows it until the last measure write settles. */
   const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
   const measuring = useRef(0);
+  const toast = useToast();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** The section's one write: `change` is worked out from what the write before it left, never from a previewed proposal,
-   *  and its note shows unless the write meets a newer revision. */
+   *  and its note shows unless the write meets a newer revision. Its failure shows in the section, or, once the section
+   *  has unmounted, as a toast wherever the member is. */
   const edit = (change: (content: SpecContent) => { patch: SpecPatch; note?: string }) => {
     setFailure(undefined);
     setNote(undefined);
@@ -66,11 +75,15 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       .then((outcome) => {
         if (outcome.kind !== "stale") setNote(told);
       })
-      .catch((cause: unknown) => setFailure(writeFailure(cause)));
+      .catch((cause: unknown) => {
+        const text = writeFailure(cause);
+        if (mounted.current) setFailure(text);
+        else toast.show({ title: "Your data", body: text, tone: "problem" });
+      });
   };
   const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
     void edit((content) => selectionChange(content, data, content.selection ? change(content.selection) : {}));
-  /** What a panel writes as it closes: the clause or filter it changed, over what the spec holds now. */
+  /** What a panel's Done writes: the clause or filter it changed, over what the spec holds now. */
   const commit = (slot: Slot) => (opened: AnalysisFilter | undefined, working: AnalysisFilter) =>
     select((saved) => {
       if (slot.kind === "clause") {
@@ -89,7 +102,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     });
   };
   const filters = selection?.filters ?? [];
-  // If `data` goes undefined while a panel is open, the panel is swapped for this line and unmounts, which writes what was ticked.
+  // If `data` goes undefined while a panel is open, the panel is swapped for this line and unmounts, dropping what was ticked.
   const panel = (slot: Slot, title: string, onRemove?: () => void) => (close: () => void) =>
     data ? (
       <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={includeDerived} onCommit={commit(slot)} onRemove={onRemove} close={close} />
@@ -112,10 +125,10 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
 
   return (
     <Section title="Your data">
-      {failure && <Notice tone="alert">{failure}</Notice>}
-      {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
+      {failure && <Notice tone="problem">{failure}</Notice>}
+      {refusals.length > 0 && <Notice tone="problem">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
-      {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
+      {Boolean(error) && <Notice tone="problem">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="flex flex-col gap-3">
         <Group name="The question" status={isComplete(view.content) ? "ready" : "all four needed to run"}>
           {CLAUSES.map((clause) => {
@@ -134,7 +147,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             {...rest(AnalysisSpec_Part.Measure)}
           >
             <div className="p-2">
-              <RadioGroup
+              <Choice
                 label={MEASURE}
                 name="measure"
                 value={pendingMeasure ?? selection?.measure ?? null}
@@ -191,7 +204,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           </LabelledValue>
           <LabelledValue label={VALUES_LABEL} value={valuesText(selection)} proposed={mark(AnalysisSpec_Part.Derived, "", valuesText(was))} {...rest(AnalysisSpec_Part.Derived)}>
             <div className="p-2">
-              <RadioGroup
+              <Choice
                 label={VALUES_LABEL}
                 name="values"
                 value={selection?.includeDerived ? "derived" : "reported"}

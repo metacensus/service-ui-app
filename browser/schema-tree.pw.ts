@@ -156,6 +156,8 @@ test("the tab is blue and accent-inked when opened, and keyboard focus draws a r
 
 test("a line and a card share one selection style, and a line says each child row belongs to one parent row", async ({ page }) => {
   await serve(page);
+  // A member sees no join band, which would move the tree after the pointer found it.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "u1" }] }) }));
   await page.goto("/topics/t1/topic-review/schema");
 
   const stroke = (child: string) => page.locator(`path[data-line="${child}"]`).evaluate((el) => getComputedStyle(el).stroke);
@@ -216,10 +218,13 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   await page.goto("/topics/t1/topic-review/schema");
   const filter = page.getByTestId("papers-filter");
   const run = page.getByText("Run:");
-  const [runBox, filterBox] = await Promise.all([run.boundingBox(), filter.boundingBox()]);
-  expect(Math.abs(runBox!.y + runBox!.height / 2 - (filterBox!.y + filterBox!.height / 2))).toBeLessThan(20);
+  const tabs = page.getByRole("navigation", { name: "Review sections" });
+  const [runBox, tabsBox, filterBox] = await Promise.all([run.boundingBox(), tabs.boundingBox(), filter.boundingBox()]);
+  // The run's name sits on the tabs' line, and the filter below it.
+  expect(runBox!.y).toBeLessThan(tabsBox!.y + tabsBox!.height);
+  expect(filterBox!.y).toBeGreaterThanOrEqual(tabsBox!.y + tabsBox!.height - 1);
   await expect(page.getByText(/^\d+ papers?$/)).toHaveCount(0);
-  // The filter is the one trigger, however few papers the frame has, so it sits within the run name's line.
+  // The filter is the one trigger, however few papers the frame has, so it is one line.
   expect(filterBox!.height).toBeLessThan(runBox!.height * 3);
   await expect(filter.getByRole("checkbox")).toHaveCount(0);
 
@@ -317,14 +322,14 @@ test.describe("a table's drawer", () => {
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
     }
 
-    // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
+    // Underlined tabs, not pills: square corners, and the selected tab has no fill of its own.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
     const style = await tab.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { background: s.backgroundColor, radius: s.borderTopLeftRadius, panel: getComputedStyle(el.closest("aside")!).backgroundColor };
+      return { background: s.backgroundColor, radius: s.borderTopLeftRadius };
     });
     expect(style.radius).toBe("0px");
-    expect(style.background).toBe(style.panel);
+    expect(style.background).toBe("rgba(0, 0, 0, 0)");
 
     await drawer(page).getByRole("tab", { name: "Rows" }).click();
     await expect(drawer(page).getByTestId("rows-grid")).toBeVisible();

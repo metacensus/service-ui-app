@@ -77,4 +77,9 @@ describe("data workspace", () => {
       ["other", ["effect_size", "outcome"]],
     ]);
   });
+
+  it("labels a field qualified by a known entity with that entity", () => {
+    const groups = buildDataWorkspaceFieldOptionGroups([schemaField("colour.batch.shade_name")], ["colour.batch"]);
+    expect(groups[0]!.options.map((o) => o.label)).toEqual(["colour.batch: shade name"]);
+  });
 });
