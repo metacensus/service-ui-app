@@ -54,7 +54,7 @@ export function ExpandableTable<R>({
     key: column.key,
     header: column.header,
     value: ({ row }) => column.value?.(row) ?? "",
-    render: ({ row, band }) => {
+    render: ({ row, band }, table) => {
       if (band) {
         return at === 0 ? (
           <div ref={span} data-band role="region" aria-label={`Data drawn from ${rowLabel(row)}`} className="py-2 pl-6 font-normal">
@@ -62,7 +62,7 @@ export function ExpandableTable<R>({
           </div>
         ) : null;
       }
-      const content = column.render ? column.render(row) : String(column.value?.(row) ?? "");
+      const content = column.render ? column.render(row, table) : String(column.value?.(row) ?? "");
       if (at !== 0) return content;
       const expanded = open.has(rowKey(row));
       return (
