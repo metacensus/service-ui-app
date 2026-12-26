@@ -16,7 +16,6 @@ import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewInd
 import { useRunSnapshot } from "@/features/reviewer-workspace/hooks/useRunSnapshot";
 import {
   buildDataWorkspaceFieldOptionGroups,
-  type DataWorkspaceFieldOptionGroup,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
 import { matchedRowIndexes, type TreeNode } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
@@ -114,8 +113,11 @@ export default function PaperTree({ topicId, paper, terms, rowFilter, initialSta
 
   const fieldGroups = useMemo(
     () =>
-      buildDataWorkspaceFieldOptionGroups(schemaFields ?? []),
-    [schemaFields]
+      buildDataWorkspaceFieldOptionGroups(
+        schemaFields ?? [],
+        run?.frames.flatMap((frame) => frame.entities.map((entity) => entity.name))
+      ),
+    [schemaFields, run]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).

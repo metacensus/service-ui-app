@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, Popover, SearchInput, SegmentedControl, runFieldName } from "@metacensus/library-ui";
+import { Button, Checkbox, Popover, SearchInput, Choice, runFieldName } from "@metacensus/library-ui";
 import {
-  changedBy,
   derivedChange,
   derivedReason,
   fieldMatches,
@@ -34,6 +33,7 @@ import {
   type RunData,
   type Slot,
 } from "./model";
+import { SAVE_RULE, savedBy } from "./save";
 
 /** The popover's width, set on its class since library-ui's `Popover` caps its surface at 480px. */
 export const PANEL_WIDTH = "w-[min(51rem,100vw-1.5rem)] max-w-none";
@@ -50,13 +50,13 @@ type PanelProps = {
   slot: Slot;
   title: string;
   includeDerived: boolean;
-  /** Called once as the panel closes holding a changed filter with a value, with the filter it opened on. */
+  /** Called once, on Done, when the panel holds a changed filter with a value, with the filter it opened on. */
   onCommit: (opened: AnalysisFilter | undefined, working: AnalysisFilter) => void;
   onRemove?: () => void;
   close: () => void;
 };
 
-/** What the selection keeps once the panel closes, through the count the Studies line reads: with nothing ticked, the
+/** What the selection keeps once Done saves, through the count the Studies line reads: with nothing ticked, the
  *  selection as it stands. */
 const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<PanelProps, "data" | "selection" | "slot"> & { opened: AnalysisFilter | undefined; working: AnalysisFilter | undefined; note?: string }) => {
   const placed = panelSelection(selection, slot, opened, working);
@@ -73,25 +73,13 @@ const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<Panel
 };
 
 /** The panel a clause, a filter and **+ Add filter** open in place: the fields with their top values, and the chosen
- *  field's values under an is / is not switch. Ticks change the panel's working filter only; the panel writes once, as
- *  it closes, from its unmount, since library-ui's `Popover` reports no close and unmounts its content when it closes. */
+ *  field's values under an is / is not switch. Ticks change the panel's working filter only, and Done writes it, by
+ *  `savedBy`; every other way the panel closes or unmounts drops it. */
 export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCommit, onRemove, close }: PanelProps) => {
   const [opened] = useState(() => slotFilter(selection, slot));
   const [working, setWorking] = useState<AnalysisFilter | undefined>(opened);
   const [query, setQuery] = useState("");
   const [listed, setListed] = useState(false);
-  const leaving = useRef({ working, onCommit });
-  const removed = useRef(false);
-  useEffect(() => {
-    leaving.current = { working, onCommit };
-  });
-  useEffect(
-    () => () => {
-      const { working, onCommit } = leaving.current;
-      if (!removed.current && working && working.values.length > 0 && changedBy(opened, working)) onCommit(opened, working);
-    },
-    [opened],
-  );
 
   const taken = useMemo(() => takenBy(selection, slot), [selection, slot]);
   const stats = useMemo(() => new Map(data.fields.map((field): [Field, FieldStats] => [field, statsOf(data, field, includeDerived)])), [data, includeDerived]);
@@ -115,9 +103,14 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const tick = (id: string) => {
     if (working) setWorking({ ...working, values: tickedOffered(data, working, id, !working.values.includes(id)) });
   };
+  const done = () => {
+    const saved = savedBy(opened, working);
+    if (saved) onCommit(opened, saved);
+    close();
+  };
   const note =
     working && picked && working.values.length === 0
-      ? `No value ticked: closing ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}`
+      ? `No value ticked: Done ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}`
       : undefined;
 
   return (
@@ -165,7 +158,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 <h3 className="text-sm font-semibold wrap-anywhere">{runFieldName(picked.entity, picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
-              <SegmentedControl
+              <Choice
+                look="segments"
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}
@@ -252,13 +246,12 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--mc-hairline) pt-3">
         <PanelTotal data={data} selection={selection} slot={slot} opened={opened} working={working} note={note} />
         <div className="flex items-center gap-3">
-          <span className="text-xs">Applies when closed</span>
+          <span className="text-xs">{SAVE_RULE}</span>
           {onRemove && (
             <button
               type="button"
               className="text-sm underline"
               onClick={() => {
-                removed.current = true;
                 onRemove();
                 close();
               }}
@@ -266,7 +259,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
               Remove filter
             </button>
           )}
-          <Button onClick={close}>Done</Button>
+          <Button onClick={done}>Done</Button>
         </div>
       </div>
     </div>

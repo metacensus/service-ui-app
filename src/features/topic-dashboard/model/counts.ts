@@ -69,7 +69,7 @@ export const PROP_KINDS: Record<Exclude<Prop_Type, Prop_Type.Unspecified>, PropK
   [Prop_Type.Statement]: { one: "statement", many: "statements", page: "statements" },
   [Prop_Type.GuidelineStatement]: { one: "guideline statement", many: "guideline statements", page: "statements" },
   [Prop_Type.TopicQuestion]: { one: "topic question", many: "topic questions", page: null },
-  [Prop_Type.TopicChange]: { one: "topic change", many: "topic changes", page: "details" },
+  [Prop_Type.TopicChange]: { one: "topic change", many: "topic changes", page: null },
   [Prop_Type.UserAdmit]: { one: "member admission", many: "member admissions", page: "contributors" },
   [Prop_Type.UserExpulse]: { one: "member expulsion", many: "member expulsions", page: "contributors" },
   [Prop_Type.PaperScreen]: { one: "paper screening", many: "paper screenings", page: "papers" },

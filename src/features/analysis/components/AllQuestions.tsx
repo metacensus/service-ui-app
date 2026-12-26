@@ -1,5 +1,5 @@
 import type { Question } from "@metacensus/library-api";
-import { EmptyState, SegmentedControl } from "@metacensus/library-ui";
+import { EmptyState, Choice } from "@metacensus/library-ui";
 import { useState } from "react";
 import { useClaimAll } from "../hooks/useEvidenceQuestions";
 import type { SetPlace } from "../hooks/usePlace";
@@ -44,13 +44,15 @@ const AllQuestions = ({ topicId, questions, people, userId, place, onPlace }: Pr
   };
   const claim = useClaimAll(topicId);
   if (questions.length === 0) {
-    return <EmptyState>No evidence questions yet. Once the topic&rsquo;s review sets them, they appear here, and you claim one to answer it paper by paper.</EmptyState>;
+    return <EmptyState title="No evidence questions yet.">
+Once the topic&rsquo;s review sets them, they appear here, and you claim one to answer it paper by paper.
+</EmptyState>;
   }
   return (
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        {view === "category" && <ClaimAllShown shown={shown} userId={userId} claim={claim} />}
+        <Choice look="segments" label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
+        <ClaimAllShown shown={shown} userId={userId} claim={claim} />
       </div>
       {view === "category" && (
         <QuestionsByCategory

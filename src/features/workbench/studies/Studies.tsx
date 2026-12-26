@@ -42,12 +42,14 @@ import {
 import { useStudyData } from "./useStudyData";
 
 /** The count of an uncounted revision: the rows its filters keep. */
-const keptText = (rows: number | undefined, unread: string | undefined, every: boolean) =>
+const keptText = (rows: number | undefined, unread: string | undefined, every: boolean, byRows: boolean) =>
   rows === undefined
     ? (unread ?? "Counting the rows these filters keep.")
     : rows === 0
       ? every
-        ? "Every study is left out by its count."
+        ? byRows
+          ? "Every row these filters match is left out by its count."
+          : "Every study is left out by its count."
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
@@ -94,6 +96,8 @@ export type StudiesViewProps = {
   derived?: DerivedCount[];
   /** No study the analysis would read is left. */
   every?: boolean;
+  /** No study the spec names stands, so the analysis would read the run's rows these filters match. */
+  byRows?: boolean;
   /** The fields the selection pools its counts from; the list shows each arm's events of total from them, and shows no number without them. */
   counts?: AnalysisCounts;
   /** Why the selection's counts could not be checked against the studies, where they are at stake. */
@@ -228,7 +232,7 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
 
 /** The count a previewed proposal makes, beside the saved content's and the papers it adds or drops. */
 const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & { name: (paperId: string) => string; unread?: string }) => {
-  if (!now) return <span>{keptText(undefined, unread, false)}</span>;
+  if (!now) return <span>{keptText(undefined, unread, false, false)}</span>;
   const unchanged = was && was.rows === now.rows && was.papers === now.papers && added.length + dropped.length === 0;
   if (unchanged) return <span>{tallyText(now)}, unchanged</span>;
   const names = (ids: string[]) => ids.map(name).join(", ");
@@ -348,7 +352,7 @@ export function StudiesView(view: StudiesViewProps) {
             </StatusChip>
           </>
         ) : (
-          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
+          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every), Boolean(view.byRows))}</span>
         )}
         {confirmation ? (
           <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
@@ -358,20 +362,28 @@ export function StudiesView(view: StudiesViewProps) {
           <Chip family="grey">Not confirmed</Chip>
         )}
       </p>
-      {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
+      {view.message && <Notice tone={view.message.tone === "alert" ? "problem" : "info"}>{view.message.text}</Notice>}
       {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
       {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
-        <Notice tone="alert">
-          {view.every
-            ? left.length === 1
-              ? "The study is left out"
-              : "Every study is left out"
-            : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
-          : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+        <Notice tone="problem">
+          {view.every && view.byRows ? (
+            <>
+              Every row these filters match is left out: {derivedReason(view.derived)} The analysis would refuse any study picked from these rows. {derivedChange}
+            </>
+          ) : (
+            <>
+              {view.every
+                ? left.length === 1
+                  ? "The study is left out"
+                  : "Every study is left out"
+                : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+              : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+            </>
+          )}
         </Notice>
       )}
       {unfit.length > 0 && (
-        <Notice tone="alert">
+        <Notice tone="problem">
           <span className="flex flex-col items-start gap-2">
             <span>
               {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
@@ -562,6 +574,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       preview={preview}
       derived={counting?.derived}
       every={counting?.every}
+      byRows={counting?.byRows}
       counts={selection?.counts}
       unchecked={unchecked}
       unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}

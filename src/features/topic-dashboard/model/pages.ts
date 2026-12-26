@@ -11,7 +11,6 @@ export const pagesOf = (topicId: string) => {
     workbench: `${base}/topic-workbench`,
     statements: `${base}/topic-consensus-statements`,
     contributors: `${base}/topic-contributors`,
-    details: `${base}/topic-details`,
     /** One paper's page. */
     paper: (paperId: string) => `${base}/topic-papers/${paperId}`,
     /** One evidence question's page. */

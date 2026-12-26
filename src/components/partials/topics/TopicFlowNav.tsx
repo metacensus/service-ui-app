@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useRunParam } from "@/features/extraction";
+import { readExtractionTab, useRunParam, type ExtractionTab } from "@/features/extraction";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
@@ -27,11 +27,13 @@ type TopicFlowNavViewProps = {
   analysis?: StageSearch;
   /** The run the address names, carried to the stages that read it. */
   run?: string;
+  /** The Extraction tab last used on the topic, where its stage opens. */
+  extraction?: ExtractionTab;
 };
 
 /** Pure view, so it renders in tests without a router. */
-export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlowNavViewProps) => {
-  const stages = topicFlowStages(topicId, analysis, run);
+export const TopicFlowNavView = ({ topicId, pathname, analysis, run, extraction }: TopicFlowNavViewProps) => {
+  const stages = topicFlowStages(topicId, analysis, run, extraction);
   const active = activeStageIndex(stages, pathname);
   const dashboardHref = `/topics/${topicId}/topic-dashboard`;
   const onDashboard = pathname === dashboardHref;
@@ -99,7 +101,15 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run }: TopicFlow
 
 const TopicFlowNav = ({ topicId }: { topicId: string }) => {
   const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
-  return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} run={useRunParam()} />;
+  return (
+    <TopicFlowNavView
+      topicId={topicId}
+      pathname={pathname}
+      analysis={readAnalysisList(topicId)}
+      run={useRunParam()}
+      extraction={readExtractionTab(localStorage, topicId)}
+    />
+  );
 };
 
 export default TopicFlowNav;
