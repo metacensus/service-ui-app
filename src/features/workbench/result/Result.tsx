@@ -260,7 +260,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         <Notice tone="info">The plan could not be read, so the model and the heterogeneity are not shown.</Notice>
       )}
       {warnings.length > 0 && (
-        <Notice tone="alert" title="Cautions">
+        <Notice tone="problem" title="Cautions">
           <ul>
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -299,7 +299,7 @@ export function ResultView(view: ResultViewProps) {
         ) : analysis.status === Analysis_Status.Running ? (
           <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
         ) : analysis.status === Analysis_Status.Failed ? (
-          <Notice tone="alert">
+          <Notice tone="problem">
             Result {view.number} failed: {analysis.error}
           </Notice>
         ) : (

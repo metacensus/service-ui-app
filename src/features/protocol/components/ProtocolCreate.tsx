@@ -78,7 +78,7 @@ function StartChooser({
       {start === "copy" &&
         sourceId !== "" &&
         (source.isPending ? (
-          <LoadingState label="Loading its protocol" lines={1} />
+          <LoadingState label="Loading its protocol" count={1} />
         ) : source.isError ? (
           <ErrorState onRetry={() => void source.refetch()}>
             Its protocol could not be loaded.

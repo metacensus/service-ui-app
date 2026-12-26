@@ -78,7 +78,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       .catch((cause: unknown) => {
         const text = writeFailure(cause);
         if (mounted.current) setFailure(text);
-        else toast.show({ title: "Your data", body: text, tone: "failed" });
+        else toast.show({ title: "Your data", body: text, tone: "problem" });
       });
   };
   const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
@@ -125,10 +125,10 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
 
   return (
     <Section title="Your data">
-      {failure && <Notice tone="alert">{failure}</Notice>}
-      {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
+      {failure && <Notice tone="problem">{failure}</Notice>}
+      {refusals.length > 0 && <Notice tone="problem">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
-      {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
+      {Boolean(error) && <Notice tone="problem">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="flex flex-col gap-3">
         <Group name="The question" status={isComplete(view.content) ? "ready" : "all four needed to run"}>
           {CLAUSES.map((clause) => {

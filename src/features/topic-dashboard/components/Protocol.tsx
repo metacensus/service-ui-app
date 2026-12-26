@@ -35,9 +35,7 @@ const Protocol = ({ protocolQuery, onCreate, onView, onEdit, member }: ProtocolP
       query={protocolQuery}
       isEmpty={(protocol) => !protocol}
       empty={
-        <EmptyState action={member && <Button variant="secondary" onClick={onCreate}>Create protocol</Button>}>
-          This topic has no protocol yet.
-        </EmptyState>
+        <EmptyState action={member && <Button variant="secondary" onClick={onCreate}>Create protocol</Button>} title="This topic has no protocol yet." />
       }
       loading={<LoadingState label="Loading the protocol" />}
       error={

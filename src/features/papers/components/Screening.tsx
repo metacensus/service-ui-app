@@ -222,7 +222,7 @@ function ProposeScreening({ topicId, paper, userId, initialType, onProposed }: P
         queryClient.invalidateQueries({ queryKey: screeningKey(topicId) }),
         queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) }),
       ]);
-      toast.show({ title: "Screening proposed", body: "Your vote is cast, and it is open for the others.", tone: "done" });
+      toast.show({ title: "Screening proposed", body: "Your vote is cast, and it is open for the others.", tone: "positive" });
       onProposed();
     },
   });

@@ -156,7 +156,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
       toast.show({
         title: added === 1 ? "1 paper added" : `${added} papers added`,
         body: already ? `${already} already in the topic.` : undefined,
-        tone: "done",
+        tone: "positive",
       });
       if (added > 0) onSuccess?.();
     }

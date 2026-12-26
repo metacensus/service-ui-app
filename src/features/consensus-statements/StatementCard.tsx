@@ -86,7 +86,7 @@ export function StatementCardView({
       }
     >
       {status === "pending" ? (
-        <LoadingState label="Loading the tally" lines={1} />
+        <LoadingState label="Loading the tally" count={1} />
       ) : status === "error" ? (
         <ErrorState onRetry={onRetry}>
           {failed === "members" ? "Could not load the members the votes are counted out of" : "Could not load the votes"}: {error}

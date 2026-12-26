@@ -152,7 +152,7 @@ export function OverallStep({
           From all its papers
         </h3>
         {!overall || grades.length === 0 ? (
-          <EmptyState>The methodology&rsquo;s grades are not set.</EmptyState>
+          <EmptyState title="The methodology&rsquo;s grades are not set." />
         ) : (
           <>
             <Choice look="cards"

@@ -23,7 +23,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
         description="Choose the data to explore and the sandbox to work in."
       />
       {isPending ? (
-        <LoadingState label="Loading the data sets" lines={2} />
+        <LoadingState label="Loading the data sets" count={2} />
       ) : error ? (
         <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
           {refusal(error, {
@@ -33,9 +33,9 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
           })}
         </ErrorState>
       ) : dataSets.length === 0 ? (
-        <EmptyState>
-          This topic has no extraction run yet. Once its papers are extracted, the run appears here as a data set.
-        </EmptyState>
+        <EmptyState title="This topic has no extraction run yet.">
+Once its papers are extracted, the run appears here as a data set.
+</EmptyState>
       ) : (
         <>
           <Choice

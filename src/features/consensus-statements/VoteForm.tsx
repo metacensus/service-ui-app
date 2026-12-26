@@ -92,7 +92,7 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
       toast.show({
         title: "Vote recorded",
         body: `You voted ${positionOf(chosen)?.label} on “${shortened(statement.content.description)}”.`,
-        tone: "done",
+        tone: "positive",
       });
       onCast?.();
     },

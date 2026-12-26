@@ -135,9 +135,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
                 {member ? "Propose a statement" : "Open Statements"}
               </Button>
             }
-          >
-            No statements yet.
-          </EmptyState>
+           title="No statements yet." />
         ) : (
           <ul className="flex min-w-0 flex-col gap-4">
             {statements.slice(0, LIMIT).map((row) => (
@@ -176,9 +174,9 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
                 Open Analysis
               </Button>
             }
-          >
-            No evidence questions yet. The topic can hold papers without one.
-          </EmptyState>
+           title="No evidence questions yet.">
+The topic can hold papers without one.
+</EmptyState>
         ) : (
           <ul className="flex min-w-0 flex-col gap-3">
             {evidence.slice(0, LIMIT).map((row) => (
