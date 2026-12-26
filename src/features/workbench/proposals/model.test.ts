@@ -133,6 +133,7 @@ describe("the button", () => {
     expect(buttonText([line(Part.Measure), line(Part.Outcome)], false)).toBe("Use 2 in my data");
     expect(buttonText([line(Part.Filter), line(Part.Counts)], false)).toBe("Use 2 in my data");
     expect(buttonText([line(Part.Measure), line(Part.Step)], false)).toBe("Use 2");
+    expect(buttonText([], false)).toBe("Use 0");
     expect(buttonText([line(Part.Step)], true)).toBe("Apply and run");
   });
 });
