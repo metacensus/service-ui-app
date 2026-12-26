@@ -90,8 +90,8 @@ const serve = async (page: Page) => {
 
 const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', '[data-testid="table-drawer"]'];
 const OVERLAY = ".mc-tooltip, .mc-preview";
-/** What library-ui 0.49.0 does not yet name on hover, until the release after library-ui#921: a filter chip's remove control, and a head's sort-and-filter opener. */
-const AWAITING = [".mc-chip-remove", "[data-slot]"];
+/** What library-ui 0.50.0 does not yet name on hover: a head's sort-and-filter opener, a `Popover` opener it gives no tooltip. */
+const AWAITING = ["[data-slot]"];
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
 type Found = { at: string; selector: string; name: string; why: string; focusable: boolean; clipped: string[] };
@@ -364,20 +364,20 @@ test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and K
   await expect(preview).toContainText(/no reason given|not_reported/);
 });
 
-test.fixme("a filter chip's remove control names itself on hover (library-ui#921)", async ({ page }) => {
+test("a filter chip's remove control names itself on hover", async ({ page }) => {
   await load(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
   await closePanel(page);
-  await audit(page, new Set(), ["[data-slot]"]);
+  await audit(page, new Set());
 });
 
-test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter (library-ui#921)", async ({ page }) => {
+test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter", async ({ page }) => {
   await load(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await audit(page, new Set(), [".mc-chip-remove"]);
+  await audit(page, new Set(), []);
   await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
   await closePanel(page);
   await expect(slot(page, "amount")).toHaveAccessibleName("Sort and filter amount · sorted descending");
