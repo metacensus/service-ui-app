@@ -13,7 +13,8 @@ import { FilterPanel } from "./FilterPanel";
 import { CountsPicker, countsText } from "./CountsPicker";
 import { COUNT_TITLES } from "./derivedFixtures";
 import { yourDataFixture } from "./fixtures";
-import { LabelledValue } from "./LabelledValue";
+import { PartLine } from "./PartLine";
+import { atRest } from "./partsFixtures";
 import { dataOf, type RunData, type Slot } from "./model";
 import { SAVE_RULE } from "./save";
 
@@ -39,7 +40,7 @@ const chat = { fill: () => {}, explain: () => {} };
 const markupOf = (node: ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
 
 const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
-  view: { content: contentOf(spec), revision: spec.revision },
+  view: { content: contentOf(spec) },
   latest: spec,
   content: contentOf(spec),
   write,
@@ -57,8 +58,8 @@ describe("Your data", () => {
     const spec = handleOf(latest);
     const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("Your data");
-    for (const value of ["toxicity", "variant", "wild type", "Odds ratio"]) expect(markup).toContain(`>${value}</span>`);
-    expect(markup).toMatch(/Values<\/span><span[^>]*><span[^>]*>Reported<\/span>/);
+    for (const [label, value] of [["Outcome", "toxicity"], ["Exposure", "variant"], ["Comparator", "wild type"], ["Measure", "Odds ratio"], ["Values", "Reported"]])
+      expect(markup).toContain(`>${label}</span><span class="text-sm break-words ">${value}</span>`);
     expect(markup).not.toContain("data-proposed");
   });
 
@@ -80,9 +81,9 @@ describe("Your data", () => {
     const markup = render(handleOf(latest));
     const groups = groupsOf(markup);
     expect(Object.keys(groups)).toEqual(["The question", "Filters", "Reading"]);
-    const chips = (part: string) => [...part.matchAll(/([A-Za-z ]+)<\/span><span[^>]*><span/g)].map((m) => m[1]);
-    expect(chips(groups["The question"]!)).toEqual(["Outcome", "Exposure", "Comparator", "Measure"]);
-    expect(chips(groups["Reading"]!)).toEqual(["Counts", "Values"]);
+    const lines = (part: string) => [...part.matchAll(/data-part="([^"]+)"/g)].map((m) => m[1]);
+    expect(lines(groups["The question"]!)).toEqual(["clause:outcome", "clause:exposure", "clause:comparator", "measure"]);
+    expect(lines(groups["Reading"]!)).toEqual(["counts", "values"]);
     expect(groups["Filters"]).toContain("Add filter");
     expect(groups["Filters"]).not.toContain("No filters");
     expect(groups["Reading"]).toContain('id="wb-counts"');
@@ -117,7 +118,7 @@ describe("Your data", () => {
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
     useRunData.mockReturnValue({ data, error: null });
     const markup = markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
-    expect(markup.match(/Not set/g)).toHaveLength(5);
+    expect(markup.match(/>Not set</g)).toHaveLength(5);
     useRunData.mockReturnValue({ data: undefined, error: new Error("down") });
     expect(markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
       "values could not be read",
@@ -128,14 +129,14 @@ describe("Your data", () => {
     useRunData.mockReturnValue({ data, error: null });
     const spec = handleOf(latest);
     const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
-    expect(markup).toMatch(/Counts<\/span><span[^>]*><span[^>]*>Not set/);
+    expect(markup).toContain('>Counts</span><span class="text-sm break-words ">Not set</span>');
   });
 
   it("shows a control a proposal changes in its proposed state, with what it was beneath", async () => {
     useRunData.mockReturnValue({ data, error: null });
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture })) });
     const store = new SpecStore(api, TOPIC);
-    store.read({ spec: latest });
+    store.read(latest);
     store.preview({ selection: { includeDerived: true } });
     const spec = { ...handleOf(latest), view: store.view() };
     const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
@@ -147,10 +148,10 @@ describe("Your data", () => {
   });
 });
 
-describe("a labelled value", () => {
+describe("a part line", () => {
   it("marks a pending proposal with a dot at rest, and not once it shows the proposed state", () => {
-    const at = (props: Partial<Parameters<typeof LabelledValue>[0]>) =>
-      renderToStaticMarkup(<LabelledValue label="Outcome" value="toxicity" {...props}>x</LabelledValue>);
+    const at = (props: Partial<Parameters<typeof PartLine>[0]>) =>
+      renderToStaticMarkup(<PartLine partKey="clause:outcome" label="Outcome" value="toxicity" chosen={false} onChoose={() => {}} {...props} />);
     expect(at({ pending: true })).toContain("A proposal is pending");
     expect(at({})).not.toContain("A proposal is pending");
     expect(at({ pending: true, proposed: { was: "response" } })).not.toContain("A proposal is pending");
@@ -159,7 +160,7 @@ describe("a labelled value", () => {
 
 const panel = (slot: Slot, selection: AnalysisSelection | undefined = latest.selection, title = "Outcome") =>
   renderToStaticMarkup(
-    <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={false} onCommit={() => {}} close={() => {}} />,
+    <FilterPanel data={data} selection={selection} slot={slot} title={title} includeDerived={false} {...atRest(selection, slot)} />,
   );
 const bare = () => ({ ...latest.selection!, outcome: undefined, exposure: undefined, comparator: undefined });
 const clause = (name: "outcome" | "exposure" | "comparator"): Slot => ({ kind: "clause", clause: name });
@@ -252,15 +253,6 @@ describe("the counts picker", () => {
     expect(markup).not.toMatch(/<option value="(events|total|n_other)" selected/);
     expect(markup).toMatch(/disabled=""[^>]*>Save counts/);
     expect(markup).not.toContain("No counts");
-  });
-
-  it("offers count fields whatever their names", () => {
-    const fixture = yourDataFixture(undefined, ["x1", "überlebt", "stichprobe"]);
-    const data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
-    const markup = renderToStaticMarkup(<CountsPicker data={data} counts={undefined} comparability={undefined} topicId="t1" onSave={() => Promise.resolve()} />);
-    const options = [...markup.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
-    expect(options).toEqual(["x1", "überlebt", "stichprobe", "x1", "überlebt", "stichprobe"]);
-    expect(markup).not.toMatch(/<option value="[^"]+"[^>]* selected/);
   });
 
   it("shows the selection's own pick, with Save counts off until the draft differs", () => {

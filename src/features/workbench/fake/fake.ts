@@ -1,12 +1,15 @@
 import {
   Analysis_Status,
   AnalysisChatMessage_Role,
+  AnalysisMeasure_Kind,
   AnalysisSandbox_Kind,
+  AnalysisSession_State,
   apiPrefix,
   type Analysis,
   type AnalysisCreateRequest,
   type AnalysisChatMessage,
   type AnalysisChatMessageSendRequest,
+  type AnalysisSession,
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
@@ -36,6 +39,8 @@ export type FakeOptions = {
   replies?: readonly (readonly AgentMessage[])[];
   /** Every route answers 501 `unimplemented`, as staging does until the routes are served. */
   unavailable?: boolean;
+  /** The state every spec's session is served in, in place of the one its messages give: `Idle` once every member message has its reply, else `Reading`. */
+  session?: Exclude<AnalysisSession_State, AnalysisSession_State.Unspecified>;
   /** Every spec is served without its `preview`, as the standard API serves them. */
   uncounted?: boolean;
 };
@@ -48,6 +53,7 @@ const ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/(analysis-spec|analysis)(?:/([^/]+))?(/confirmation)?$`,
 );
 const MESSAGE_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/message$`);
+const SESSION_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/session$`);
 const RUN_ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/run(?:/([^/]+)(?:/(result|vocabulary)(?:/([^/]+))?)?)?$`,
 );
@@ -58,7 +64,7 @@ const RUN_ROUTE = new RegExp(
  *  `unconfirmed`, and an update replaces the spec whole as a new revision.
  *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
-export function createFake({ fixture = sampleFixture(), replies = [], unavailable = false, uncounted = false }: FakeOptions = {}): Fake {
+export function createFake({ fixture = sampleFixture(), replies = [], session, unavailable = false, uncounted = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];
   const analyses = [...fixture.analyses];
   const messages: AnalysisChatMessage[] = [];
@@ -70,7 +76,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
   const revisions = (id: string) => specs.filter((s) => s.id === id);
   const latest = (id: string): AnalysisSpec | undefined => revisions(id).at(-1);
 
-  const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">) => {
+  const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">, fromProposal = 0) => {
     const spec: AnalysisSpec = {
       id,
       recorded: new Date().toISOString(),
@@ -82,7 +88,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       comparability: content.comparability,
       plan: content.plan,
       sandbox: content.sandbox,
-      fromProposal: 0,
+      fromProposal,
       changes: [],
       preview: previewOf(content, fixture.results, fixture.effects),
     };
@@ -142,14 +148,26 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
     return ok(sent);
   };
 
+  const handleSession = (method: string, [, topicId, specId]: RegExpExecArray): FakeResponse => {
+    const analysisSpecId = decodeURIComponent(specId!);
+    if (decodeURIComponent(topicId!) !== TOPIC || !latest(analysisSpecId)) return fail(404, "not_found");
+    if (method !== "GET") return fail(405, "method_not_allowed");
+    const last = messages.filter((m) => m.analysisSpecId === analysisSpecId).at(-1);
+    const state = session ?? (last?.role === AnalysisChatMessage_Role.Member ? AnalysisSession_State.Reading : AnalysisSession_State.Idle);
+    const found: AnalysisSession = { topicId: TOPIC, analysisSpecId, state, since: last?.recorded };
+    return ok(found);
+  };
+
   const handle: Fake["handle"] = (method, address, body) => {
     const url = new URL(address, "http://fake");
     const run = RUN_ROUTE.exec(url.pathname);
-    const message = run ? null : MESSAGE_ROUTE.exec(url.pathname);
-    const match = run || message ? null : ROUTE.exec(url.pathname);
-    if (!run && !message && !match) return undefined;
+    const sessionRoute = run ? null : SESSION_ROUTE.exec(url.pathname);
+    const message = run || sessionRoute ? null : MESSAGE_ROUTE.exec(url.pathname);
+    const match = run || sessionRoute || message ? null : ROUTE.exec(url.pathname);
+    if (!run && !sessionRoute && !message && !match) return undefined;
     if (unavailable) return fail(501, "unimplemented", "Not served yet.");
     if (run) return handleRun(method, url, run);
+    if (sessionRoute) return handleSession(method, sessionRoute);
     if (message) return handleMessage(method, url, message, body);
     if (!match) return undefined;
     const [, topicId, kind, rawId, confirmation] = match;
@@ -168,6 +186,9 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       if (confirmation) {
         const req = body as { revision: number };
         if (req.revision !== spec.revision) return stale();
+        // The contract's rule, written out: all four parts of the question are set.
+        const { selection: s } = spec;
+        if (!s?.outcome || !s.exposure || !s.comparator || !s.measure || s.measure === AnalysisMeasure_Kind.Unspecified) return fail(422, "incomplete", "The revision's question is not complete.");
         const confirmed = { recorded: new Date().toISOString(), topicId: TOPIC, analysisSpecId: id, revision: req.revision, userId: "u1" };
         specs[specs.lastIndexOf(spec)] = { ...spec, confirmation: confirmed };
         return ok(confirmed);
@@ -181,7 +202,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], unavailabl
       if (req.expectedRevision !== spec.revision) return stale();
       if (messages.some((m) => m.analysisSpecId === id) && req.sandbox !== spec.sandbox)
         return fail(409, "sandbox_changed", "The session runs in another sandbox.");
-      return ok(served(writeSpec(id, spec.revision + 1, "u1", req)));
+      return ok(served(writeSpec(id, spec.revision + 1, "u1", req, req.fromProposal ?? 0)));
     }
 
     if (!id) {

@@ -68,6 +68,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   // No topic has a run unless a spec serves one, nor a judgment or a member.
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
+  // A run's page reads its vocabularies for the words of its values; a run has none unless a spec serves them.
+  await respond("/topic/*/run/*/vocabulary", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
   // Every topic page reads the topic's papers to name them; a topic has none unless a spec serves them.
   await respond("/topic/*/paper", 200, { items: [] });

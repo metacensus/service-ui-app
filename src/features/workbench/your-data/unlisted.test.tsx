@@ -13,6 +13,7 @@ const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
 
 import { FilterPanel } from "./FilterPanel";
+import { atRest } from "./partsFixtures";
 import YourData from "./YourData";
 
 const fixture = unlistedFixture();
@@ -94,8 +95,7 @@ const list = (filter: AnalysisFilter) =>
       slot={{ kind: "clause", clause: "outcome" }}
       title="Outcome"
       includeDerived
-      onCommit={() => {}}
-      close={() => {}}
+      {...atRest({ ...latest(UNLISTED_SPECS.tox).selection!, outcome: filter }, { kind: "clause", clause: "outcome" })}
     />,
   );
 
@@ -119,7 +119,7 @@ describe("a panel holding a refused value", () => {
 });
 
 const handleOf = (spec: AnalysisSpec): SpecHandle => ({
-  view: { content: contentOf(spec), revision: spec.revision },
+  view: { content: contentOf(spec) },
   latest: spec,
   content: contentOf(spec),
   write: vi.fn(),

@@ -7,7 +7,7 @@ import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { retryUnlessRefused } from "@/features/extraction";
-import { Section, type SectionProps, type SourceSlot } from "../shell/section";
+import type { SectionProps, SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";
 import type { ShelfState } from "../shelf/useShelf";
@@ -288,25 +288,23 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   );
 };
 
-/** The result in view, under a rule: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
+/** The result in view, a region of the Results section: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
 export function ResultView(view: ResultViewProps) {
   const { analysis } = view;
   return (
-    <div className="border-t border-(--mc-hairline) pt-6">
-      <Section title="Result">
-        {!analysis ? (
-          <p className="text-sm">No result yet. Confirm the studies and run them to see one here.</p>
-        ) : analysis.status === Analysis_Status.Running ? (
-          <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
-        ) : analysis.status === Analysis_Status.Failed ? (
-          <Notice tone="problem">
-            Result {view.number} failed: {analysis.error}
-          </Notice>
-        ) : (
-          <Finished key={analysis.id} analysis={analysis} view={view} />
-        )}
-      </Section>
-    </div>
+    <section aria-label="Result" className="flex flex-col gap-3">
+      {!analysis ? (
+        <p className="text-sm">No result yet. Confirm the studies and run them to see one here.</p>
+      ) : analysis.status === Analysis_Status.Running ? (
+        <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
+      ) : analysis.status === Analysis_Status.Failed ? (
+        <Notice tone="problem">
+          Result {view.number} failed: {analysis.error}
+        </Notice>
+      ) : (
+        <Finished key={analysis.id} analysis={analysis} view={view} />
+      )}
+    </section>
   );
 }
 
