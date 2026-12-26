@@ -54,6 +54,8 @@ export type ReviewTaskHeader = {
 
 export type ReviewTaskQuestion = {
   field: string;
+  /** The entity of the row the field is read from, where known. */
+  entity?: string;
   value_text: string;
   basis?: string;
   /** Index into the task's `headers`. */
