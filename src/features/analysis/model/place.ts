@@ -101,6 +101,13 @@ export function placeSearch(place: AnalysisPlace): AnalysisSearch {
   return search;
 }
 
+/** The query string that opens Analysis at `patch` over the initial place: empty for the initial place itself. */
+export function analysisQuery(patch: Partial<AnalysisPlace>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(placeSearch({ ...INITIAL_PLACE, ...patch }))) params.set(key, String(value));
+  return params.size > 0 ? `?${params}` : "";
+}
+
 /** The address with `patch` applied to its place; every other key stays as it is. */
 export function patchedSearch(prev: Record<string, unknown>, patch: Partial<AnalysisPlace>): Record<string, unknown> {
   const kept = Object.fromEntries(Object.entries(prev).filter(([key]) => !(PLACE_KEYS as readonly string[]).includes(key)));
