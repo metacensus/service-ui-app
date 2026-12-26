@@ -83,12 +83,12 @@ test("Run starts the confirmed revision, its tab runs on the shelf, and the resu
   await expect(result.getByRole("grid", { name: "Leave one out" })).toBeVisible();
 
   // The plan stays in view beneath the open result, which sits in the Results section before it.
-  await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Agent's model" })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Data and model" })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Model", exact: true })).toBeVisible();
   const results = canvas.getByRole("region", { name: "Results", exact: true });
   await expect(results.getByRole("region", { name: "Result", exact: true })).toBeVisible();
   await expect(canvas.getByRole("region", { name: "Result", exact: true })).toHaveCount(1);
-  const [resultsTop, yourDataTop] = await Promise.all([results.boundingBox(), canvas.getByRole("heading", { name: "Your data" }).boundingBox()]);
+  const [resultsTop, yourDataTop] = await Promise.all([results.boundingBox(), canvas.getByRole("heading", { name: "Data and model" }).boundingBox()]);
   expect(resultsTop!.y).toBeLessThan(yourDataTop!.y);
 });
 
@@ -141,7 +141,7 @@ test.describe("while counts are not set", () => {
     const fixture = studiesFixture();
     const analyses = new FixtureBuilder().spec(STUDIES).analysis("a1", STUDIES, "Complete").build().analyses;
     const { canvas } = await withoutCounts(page, { ...fixture, analyses });
-    await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Data and model" })).toBeVisible();
     await goToCounts(page, canvas);
   });
 });
@@ -168,7 +168,7 @@ test("a failed run says its error on the canvas, and its tab says it failed", as
   await expect(chat.getByRole("listitem", { name: "Run" })).toContainText("Run failed · rev 1 · Python: The fit did not converge.");
   await expect(shelf.getByRole("tab", { name: /Result 1/ })).toContainText("Failed");
   await expect(canvas.getByRole("region", { name: "Result", exact: true }).getByText("Result 1 failed: The fit did not converge.")).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Data and model" })).toBeVisible();
 });
 
 test("studies that do not pool are a result: why, and what would unblock them, with no plot or tabs", async ({ page }) => {

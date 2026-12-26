@@ -10,7 +10,7 @@ import type { SectionProps } from "./section";
 
 const { seen, section } = vi.hoisted(() => {
   const seen = new Map<string, SectionProps>();
-  return { seen, section: (name: string) => ({ default: (props: SectionProps) => (seen.set(name, props), null) }) };
+  return { seen, section: (name: string) => ({ default: (props: SectionProps) => (seen.set(name, props), <i data-part={name} />) }) };
 });
 vi.mock("../shelf/Shelf", () => ({
   default: (props: SectionProps & { children: ReactNode }) => (seen.set("shelf", props), props.children),
@@ -46,5 +46,19 @@ describe("the canvas's sections", () => {
       </QueryClientProvider>,
     );
     expect([...seen.keys()]).toEqual(["shelf", "result", "your-data", "model-steps", "studies"]);
+  });
+
+  it("draws Your data, a hairline and the model in one Data and model section, in no grid", () => {
+    const spec = { view: { content: draftFor("run-1", "s001") }, latest: undefined, isPending: false, error: null } as unknown as SpecHandle;
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <Canvas topicId="t1" spec={spec} chat={{ fill: vi.fn(), explain: vi.fn() }} shelf={shelfOf()} />
+      </QueryClientProvider>,
+    );
+    expect(html.match(/<h2[^>]*>Data and model<\/h2>/g)).toHaveLength(1);
+    const section = html.slice(html.indexOf(">Data and model<"), html.indexOf('data-part="studies"'));
+    expect(section.indexOf('data-part="your-data"')).toBeLessThan(section.indexOf("<hr"));
+    expect(section.indexOf("<hr")).toBeLessThan(section.indexOf('data-part="model-steps"'));
+    expect(html).not.toContain("grid-cols");
   });
 });
