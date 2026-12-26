@@ -437,9 +437,12 @@ test("an import stays open on its summary, with a link to the topic's papers", a
   await drawer.getByLabel("Search term").fill("sleep");
   await drawer.getByRole("button", { name: "Search PubMed" }).click();
   const select = drawer.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
-  await select.focus();
-  await page.keyboard.press("Space");
-  await expect(select).toBeChecked();
+  // The hits table redraws as the search settles, so the check retries until it holds.
+  await expect(async () => {
+    await select.focus();
+    if (!(await select.isChecked())) await page.keyboard.press("Space");
+    await expect(select).toBeChecked({ timeout: 1000 });
+  }).toPass();
   await drawer.getByRole("button", { name: "Add 1 selected" }).click();
 
   await expect(drawer.getByText("1 of 1 done.")).toBeVisible();

@@ -112,7 +112,7 @@ function Admissions({ topicId }: { topicId: string }) {
             value: (a: Admission) => positionLabel(mineOf(a)?.content?.position) ?? "",
             render: (a: Admission) => (
               <Button variant="text" onClick={() => setVoting(a)}>
-                {positionLabel(mineOf(a)?.content?.position) ?? "Vote"}
+                {positionLabel(mineOf(a)?.content?.position) ? `Change vote: ${positionLabel(mineOf(a)?.content?.position)}` : "Vote"}
               </Button>
             ),
           },

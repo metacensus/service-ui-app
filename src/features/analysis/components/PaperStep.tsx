@@ -83,7 +83,7 @@ function DataElements({
                 <dd key={id}>
                   <Excerpt place={{ id, source: anchor.target.source.sha256, anchor }}>
                     <Button type="button" variant="text" onClick={() => onShow(id)}>
-                      Show in the PDF
+                      Show in the PDF<span className="sr-only"> for {element.label}</span>
                     </Button>
                   </Excerpt>
                 </dd>
