@@ -43,6 +43,8 @@ let root: Root | undefined;
 let host: HTMLElement | undefined;
 
 beforeEach(() => {
+  // jsdom has no Web Animations, which the library's button reads as it settles.
+  Element.prototype.getAnimations = () => [];
   queryClient.clear();
   vi.mocked(openDeviceLink).mockImplementation(async (pending) => {
     pending.current = created;

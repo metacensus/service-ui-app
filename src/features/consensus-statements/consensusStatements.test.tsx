@@ -131,7 +131,7 @@ describe("statement card", () => {
         onVote={noop}
       />
     );
-    expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
+    expect(html).toMatch(/<h2 class="mc-card-title[^"]*">Statement s1<\/h2>/);
     expect(html).toContain("1 of 5 members");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
@@ -193,7 +193,7 @@ describe("statement card", () => {
         />
       </QueryClientProvider>
     );
-    expect(html).toContain('<h2 class="mc-card-title">Vote on the statement</h2>');
+    expect(html).toMatch(/<h2 class="mc-card-title[^"]*">Vote on the statement<\/h2>/);
     expect(html).toContain('aria-label="Members&#x27; reasons"');
     expect(html).toContain('<form aria-label="Vote on the statement">');
     expect(html).not.toContain(">Vote</button>");

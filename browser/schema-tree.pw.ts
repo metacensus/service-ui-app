@@ -322,14 +322,14 @@ test.describe("a table's drawer", () => {
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
     }
 
-    // Underlined tabs, not pills: square corners, and the selected tab takes the panel's own background.
+    // Underlined tabs, not pills: square corners, and the selected tab has no fill of its own.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
     const style = await tab.evaluate((el) => {
       const s = getComputedStyle(el);
-      return { background: s.backgroundColor, radius: s.borderTopLeftRadius, panel: getComputedStyle(el.closest("aside")!).backgroundColor };
+      return { background: s.backgroundColor, radius: s.borderTopLeftRadius };
     });
     expect(style.radius).toBe("0px");
-    expect(style.background).toBe(style.panel);
+    expect(style.background).toBe("rgba(0, 0, 0, 0)");
 
     await drawer(page).getByRole("tab", { name: "Rows" }).click();
     await expect(drawer(page).getByTestId("rows-grid")).toBeVisible();

@@ -42,7 +42,7 @@ const TopicDashboard = ({ topicId }: { topicId: string }) => {
     <div className="mt-6 flex w-full min-w-0 flex-col gap-4">
       <TopicTabHeading>Dashboard</TopicTabHeading>
       {down ? (
-        <ErrorState onRetry={() => topic.retry(kinds)}>
+        <ErrorState onRetry={topic.retry(kinds)}>
           Could not load this topic: every one of its reads failed.
         </ErrorState>
       ) : (
