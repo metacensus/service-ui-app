@@ -373,8 +373,7 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   await expect(card(panel, arm1)).toBeFocused();
 });
 
-test("the paper scrolls without motion when the reader asks for reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("the paper scrolls in one step, so the pane and the page both end where the paper shows whole", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const panel = await openCase(page, "two-rules");
   await page.evaluate(() => {

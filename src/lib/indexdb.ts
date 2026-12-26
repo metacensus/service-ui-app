@@ -32,13 +32,3 @@ export async function del(key: string) {
   const db = await getPromise();
   return db.delete(DB_NAME, key);
 }
-
-async function clear() {
-  const db = await getPromise();
-  return db.clear(DB_NAME);
-}
-
-async function keys() {
-  const db = await getPromise();
-  return db.getAllKeys(DB_NAME);
-}

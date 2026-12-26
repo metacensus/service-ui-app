@@ -9,7 +9,7 @@ import { Button, Field, Label, Textarea } from "@metacensus/library-ui";
 import React, { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 
-type CreateMetaAnalysisQuestionProps = {
+type ProposeQuestionProps = {
   topicId: string;
   setDrawerOpen: (open: boolean) => void;
 };
@@ -33,7 +33,7 @@ export const createQuestion = async (topicId: string, statement: string) => {
   });
 };
 
-const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
+const ProposeQuestion: React.FC<ProposeQuestionProps> = ({
   topicId,
   setDrawerOpen,
 }) => {
@@ -54,10 +54,6 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
     setFailure(undefined);
     try {
       await createQuestion(topicId, statement);
-      toast({
-        title: "Meta Analysis Question",
-        description: "Meta Analysis Question created successfully",
-      });
       setDrawerOpen(false);
       reset();
     } catch (error) {
@@ -65,7 +61,7 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
       setFailure(error);
       if (!isChoice(error)) {
         toast({
-          title: "Meta Analysis Question",
+          title: "Scientific question",
           description: saveFailure(error, "the question", { kept: "your text" }),
           variant: "destructive",
         });
@@ -78,9 +74,9 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
       <Field error={errors.statement?.message}>
-        <Label>Meta Analysis Question</Label>
+        <Label>Scientific question</Label>
         <Textarea
-          placeholder="Enter the Meta Analysis Question here..."
+          placeholder="Does … affect …?"
           {...register("statement", { required: "This field is required" })}
         />
       </Field>
@@ -100,4 +96,4 @@ const CreateMetaAnalysisQuestion: React.FC<CreateMetaAnalysisQuestionProps> = ({
   );
 };
 
-export default CreateMetaAnalysisQuestion;
+export default ProposeQuestion;

@@ -1,6 +1,6 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
-import type { PropSigned, VoteSigned } from "@metacensus/library-api";
+import type { Member, PropSigned, VoteSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { VoteDialog } from "@/features/consensus-statements";
@@ -14,11 +14,13 @@ type QuestionProps = {
   member: boolean;
   propsQuery: UseQueryResult<PropSigned[], Error>;
   votesQuery: UseQueryResult<VoteSigned[], Error>;
+  /** The topic's members, whom the split is counted out of. */
+  membersQuery: UseQueryResult<Member[], Error>;
   onPropose: () => void;
 };
 
 /** The question the topic answers, how its votes split, and a member's vote on it. */
-const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }: QuestionProps) => {
+const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuery: members, onPropose }: QuestionProps) => {
   const [voting, setVoting] = useState(false);
   return (
     <Card title="Scientific question" level={2}>
@@ -56,7 +58,13 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, onPropose }
                     const mine = findVoteForUser(votes, userId);
                     return (
                       <div className="flex flex-col gap-3">
-                        <VoteMeters votes={votes} />
+                        {members.data ? (
+                          <VoteMeters prop={question} votes={votes} members={members.data} />
+                        ) : members.isError ? (
+                          <ErrorState onRetry={() => void members.refetch()}>Could not load the members the votes are counted out of.</ErrorState>
+                        ) : (
+                          <LoadingState label="Loading the members" lines={1} />
+                        )}
                         {member && (
                           <div>
                             <Button variant="secondary" onClick={() => setVoting(true)}>
