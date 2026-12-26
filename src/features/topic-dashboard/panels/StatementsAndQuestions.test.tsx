@@ -47,7 +47,7 @@ function render(field: Field, data: { unread?: boolean; noMembers?: boolean; sta
       ? [{ id: "s1", authorId: "a", recorded: "2026-05-01T00:00:00Z", content: { topicId: "t1", type: Prop_Type.Statement, description: field.statement } }]
       : []),
     ...(data.guideline
-      ? [{ id: "g1", authorId: "a", recorded: "2026-05-02T00:00:00Z", content: { topicId: "t1", type: Prop_Type.GuidelineStatement, description: "A guideline", guideline: { level: "Moderate", strength: "Strong", questionIds: [], reason: "", publishedLevel: "" } } }]
+      ? [{ id: "g1", authorId: "a", recorded: "2026-05-02T00:00:00Z", content: { topicId: "t1", type: Prop_Type.GuidelineStatement, description: "A guideline", guideline: { level: "Moderate", strength: "Strong", evidence: [], reason: "", publishedLevel: "" } } }]
       : []),
     { id: "q", authorId: "a", recorded: "2026-04-01T00:00:00Z", content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "the question" } },
   ]);
