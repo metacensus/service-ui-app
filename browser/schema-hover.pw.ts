@@ -33,7 +33,8 @@ const run = {
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
   frames: [frame],
 };
-const authors = { p1: ["Okafor", "2021"], p2: ["Lindqvist", "2019"] };
+// The second paper's name runs past the paper column and a group's head, so both clip.
+const authors = { p1: ["Okafor", "2021"], p2: ["Lindqvist-Abernathy-Oyelaran-Castellanos", "2019"] };
 
 const value = (kind: string, rest: Record<string, unknown> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest });
 const text = (t: string) => value("Text", { text: t });
@@ -122,6 +123,10 @@ const collect = (page: Page, skip: string[]) =>
         if (label) return label;
         const by = el.getAttribute("aria-labelledby");
         if (by) return by.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
+        // A form control is named by its label.
+        const labels = (el as HTMLInputElement).labels;
+        if (labels && labels.length > 0) return [...labels].map((label) => label.textContent ?? "").join(" ").trim();
+        if (el.matches("input, select, textarea")) return "";
         const marks = [...el.querySelectorAll("[role=img][aria-label], svg[aria-label]")].filter((mark) => !hidden(mark)).map((mark) => mark.getAttribute("aria-label"));
         return [...marks, (el.textContent ?? "").trim()].filter(Boolean).join(" ");
       };
@@ -144,11 +149,28 @@ const collect = (page: Page, skip: string[]) =>
         const clipped = why === "clipped" ? visible(clippedEl) : [];
         found.set(el, { at: "", selector: selectorOf(el), name, why, focusable, clipped });
       };
-      for (const el of within("button, [role=button], [role=tab], [tabindex]")) {
+      const CONTROL = "button, a[href], [role=button], [role=tab], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [tabindex]";
+      // A form control shows its label beside it, so it needs a name and no overlay of its own.
+      const FORM = "input, select, textarea, [role=slider], [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=searchbox], [role=textbox]";
+      const named = (el: Element) => nameOf(el) !== "";
+      for (const el of within(FORM)) {
+        if (shown(el) && !hidden(el) && !skip.some((s) => el.matches(s)) && !named(el)) faults.push(`${selectorOf(el)} (form control) has no accessible name`);
+      }
+      for (const el of within(CONTROL)) {
+        if (el.matches(FORM)) continue;
         // An empty grid cell holds nothing to name: it is a stop of the grid's roving focus.
         if (el.matches("[role=gridcell]") && !el.textContent!.trim() && el.children.length === 0) continue;
         if (visible(el).length === 0) add(el, "icon-only");
-        else if (el.matches("button") && (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1) add(el, "clipped");
+      }
+      // Any text that clips, a truncated label or name, gives its whole words in its own overlay or its control's.
+      for (const el of within("*")) {
+        const box = el as HTMLElement;
+        // Screen-reader-only text is clipped to nothing by design, and no one sees it.
+        if (!(box instanceof HTMLElement) || sr(box) || box.scrollWidth <= box.clientWidth + 1) continue;
+        if (!["hidden", "clip"].includes(getComputedStyle(box).overflowX)) continue;
+        if (![...box.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())) continue;
+        const control = box.closest(CONTROL);
+        add(control && !skip.some((s) => control.matches(s)) ? control : box, "clipped");
       }
       for (const el of within("svg.mc-icon, [role=img]")) {
         if (hidden(el)) continue;
