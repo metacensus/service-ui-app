@@ -259,7 +259,8 @@ test("a field read in no row waits in a foot, opens into a box with no line, and
 
 test("the kind icons are named on hover, in the list and beside a waiting value", async ({ page }) => {
   await open(page);
-  const tip = page.locator(".mc-tooltip");
+  // The open tooltip: the one the last hover left still plays its exit while the next opens.
+  const tip = page.locator(".mc-tooltip:not([data-exiting])");
   await page.getByTestId("table-drawer").locator('li:has(> [data-entry="label"]) svg').hover();
   await expect(tip).toHaveText("field");
   await away(page);
