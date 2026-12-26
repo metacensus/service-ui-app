@@ -7,6 +7,10 @@ export type Majority = "for" | "against" | "open";
 
 export type Tally = { for: number; against: number; abstain: number; majority: Majority };
 
+/** How `tally` reads a majority, in the words a page states it. */
+export const MAJORITY_RULE =
+  "Each member who had joined when it was proposed counts once, by their newest vote. A majority is more than half of the votes counted, abstentions included, on one side.";
+
 /** Each person's newest standing vote on each prop, once; a withdrawn vote is not standing, so an earlier one by the same person stands again. */
 export function standingVotes(votes: readonly VoteSigned[]): VoteSigned[] {
   const newest = new Map<string, VoteSigned>();
