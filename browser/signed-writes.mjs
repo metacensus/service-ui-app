@@ -13,24 +13,66 @@ const securityKey = {
 };
 
 /**
- * Waits for the first response the predicate accepts and reads its JSON body while the response is live,
- * since a navigation discards a body that has not been read. Resolves to the response and its parsed body.
- * A body that fails to read ends the wait with the cause when the status is 200; any other status leaves the body undefined, for the caller's status assert to report first.
+ * Routes the requests of one method to a URL through the test, which fetches each response, reads its JSON body
+ * and fulfils the page with it, so the page never holds a response a navigation can discard.
+ * Register it before the action that sends the request, and `await` the registration.
+ * `done` resolves to the first request's response and its parsed body: the response answers `status()`, `url()` and `request()`.
+ * A body that fails to read ends the wait with the cause when the status is 200; any other status may leave the body undefined, for the caller's status assert to report first.
+ * `hold` runs before a request is sent on; `accepts` filters the responses that resolve `done`, and the rest pass through.
+ * `redact` leaves the parse error's cause out, for a body that carries credentials.
+ * `stop()` removes the route.
  */
-async function waitForJSON(page, predicate) {
-  const bodies = new WeakMap();
-  const response = await page.waitForResponse(async (candidate) => {
-    if (!predicate(candidate)) return false;
+async function routeJSON(page, urlMatch, { method = "GET", hold, accepts = () => true, redact = false } = {}) {
+  let settle;
+  const done = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+  done.catch(() => {});
+  let settled = false;
+  const handler = async (route) => {
+    const request = route.request();
+    if (request.method() !== method) return route.fallback();
     try {
-      bodies.set(candidate, await candidate.json());
-    } catch (error) {
-      if (candidate.status() === 200) {
-        throw new Error(`The body of ${candidate.request().method()} ${candidate.url()} did not read as JSON`, { cause: error });
+      if (hold) await hold(request);
+      const fetched = await route.fetch();
+      const response = { status: () => fetched.status(), url: () => fetched.url(), request: () => request };
+      const wanted = !settled && accepts(response);
+      let body;
+      let failure;
+      if (wanted) {
+        try {
+          body = JSON.parse(await fetched.text());
+        } catch (error) {
+          if (fetched.status() === 200) {
+            failure = new Error(`The body of ${method} ${fetched.url()} did not read as JSON`, redact ? undefined : { cause: error });
+            failure.name = "UnreadableBody";
+          }
+        }
       }
+      // The body is in hand, so the wait ends before the page's navigation can cancel the route.
+      if (wanted) {
+        settled = true;
+        if (failure) settle.reject(failure);
+        else settle.resolve([response, body]);
+      }
+      try {
+        await route.fulfill({ response: fetched });
+      } catch (error) {
+        if (!String(error?.message).includes("Route is already handled")) throw error;
+      }
+    } catch (error) {
+      if (settled) return;
+      settled = true;
+      settle.reject(error);
+      throw error;
     }
-    return true;
-  });
-  return [response, bodies.get(response)];
+  };
+  await page.route(urlMatch, handler);
+  return { done, stop: () => page.unroute(urlMatch, handler) };
+}
+
+/** Routes the first 200 answer to GET /self, which carries the signed-in user. */
+function routeSelf(page, origin) {
+  const selfURL = new URL(`${apiPrefix}/self`, origin).href;
+  return routeJSON(page, selfURL, { accepts: (response) => response.status() === 200 });
 }
 
 /** Signs up and enrols a security key as the second key, ending on the dashboard. */
@@ -48,11 +90,16 @@ async function createAccount(page, origin, cdp, internal) {
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
   }
   // The authenticated layout holds a one-key account on the account page, whatever page it asks for.
-  const selfURL = new URL(`${apiPrefix}/self`, origin);
-  const [[, self]] = await Promise.all([
-    waitForJSON(page, response => response.url() === selfURL.href && response.status() === 200),
-    page.goto(new URL("/dashboard", origin).href),
-  ]);
+  const selfRoute = await routeSelf(page, origin);
+  let self;
+  try {
+    [[, self]] = await Promise.all([
+      selfRoute.done,
+      page.goto(new URL("/dashboard", origin).href),
+    ]);
+  } finally {
+    await selfRoute.stop();
+  }
   await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it holds a copy.
@@ -86,11 +133,16 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   // Waits on the redirect's URL rather than the page's load, so a navigation that loses the return path fails here by name.
   await page.goto(new URL("/device/approve#BCDFGHJK", origin).href, { waitUntil: "commit" });
   await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
-  const selfURL = new URL(`${apiPrefix}/self`, origin);
-  const [[, self]] = await Promise.all([
-    waitForJSON(page, response => response.url() === selfURL.href && response.status() === 200),
-    page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
-  ]);
+  const selfRoute = await routeSelf(page, origin);
+  let self;
+  try {
+    [[, self]] = await Promise.all([
+      selfRoute.done,
+      page.getByRole("button", { name: "Sign in with a passkey", exact: true }).click(),
+    ]);
+  } finally {
+    await selfRoute.stop();
+  }
   await page.waitForURL("**/device/approve#BCDFGHJK");
   assert.equal(self.content.email, email);
   assert.equal(await page.getByLabel("Code").inputValue(), "BCDF-GHJK");
@@ -107,32 +159,39 @@ function parseRefreshPayload(text) {
 }
 
 async function checkReload(page, origin, userBeforeReload) {
-  async function waitForRequest(method, path) {
-    const url = new URL(path, origin).href;
+  const refreshURL = new URL(`${apiPrefix}/refresh`, origin).href;
+  const refreshRoute = await routeJSON(page, refreshURL, { method: "POST", redact: true });
+  const selfRoute = await routeJSON(page, new URL(`${apiPrefix}/self`, origin).href);
+  /** A response that never comes names its request; a 200 whose body did not parse keeps its own error. */
+  async function sent(route, method, path) {
     try {
-      return await page.waitForRequest(req => req.method() === method && req.url() === url);
+      return await route.done;
     } catch (error) {
-      throw new Error(`Reload did not send ${method} ${path}`, { cause: error });
+      if (error?.name === "UnreadableBody") throw error;
+      throw new Error(`Reload did not get a response to ${method} ${path}`, { cause: error });
     }
   }
-  const [refresh, self] = await Promise.all([
-    waitForRequest("POST", `${apiPrefix}/refresh`),
-    waitForRequest("GET", `${apiPrefix}/self`),
-    page.reload(),
-  ]);
+  let refreshed, session, identified, user;
+  try {
+    [[refreshed, session], [identified, user]] = await Promise.all([
+      sent(refreshRoute, "POST", `${apiPrefix}/refresh`),
+      sent(selfRoute, "GET", `${apiPrefix}/self`),
+      page.reload(),
+    ]);
+  } finally {
+    await Promise.all([refreshRoute.stop(), selfRoute.stop()]);
+  }
+  const refresh = refreshed.request();
+  const self = identified.request();
   const cookieSent = /(?:^|;\s*)mc_refresh=[^;\s]+/.test(await refresh.headerValue("cookie") ?? "");
   assert.ok(cookieSent, "reload must send mc_refresh on the refresh request");
   const body = parseRefreshPayload(refresh.postData() || "{}");
   assert.ok(!body?.refreshToken && !body?.refresh_token, "refresh must use the cookie as its credential");
-  const refreshed = await refresh.response();
-  assert.equal(refreshed?.status(), 200, "the real API must accept the refresh");
-  const session = parseRefreshPayload(await refreshed.text());
-  assert.ok(session.token && await self.headerValue("authorization") === `Bearer ${session.token}`,
+  assert.equal(refreshed.status(), 200, "the real API must accept the refresh");
+  assert.ok(session?.token && await self.headerValue("authorization") === `Bearer ${session.token}`,
     "the post-reload identity request must use the refreshed access token");
-  const identified = await self.response();
-  assert.equal(identified?.status(), 200, "the real API must identify the restored session");
-  const userAfterReload = (await identified.json()).id;
-  assert.equal(userAfterReload, userBeforeReload);
+  assert.equal(identified.status(), 200, "the real API must identify the restored session");
+  assert.equal(user?.id, userBeforeReload);
   await page.getByRole("button", { name: "Browser Tester", exact: true }).waitFor();
   assert.equal(page.url(), new URL("/dashboard", origin).href);
   console.log("Reload sent mc_refresh and restored the signed-in user.");
@@ -171,7 +230,6 @@ export async function checkWrites(browser, origin, api) {
     return credentials[0];
   }
 
-  const posted = (url) => (response) => response.url() === url && response.request().method() === "POST";
   // WebAuthn puts the four-byte signature counter after the RP ID hash and flags.
   const signedCount = (record) =>
     Buffer.from(record.userSignature.assertion.authenticatorData, "base64url").readUInt32BE(33);
@@ -200,16 +258,18 @@ export async function checkWrites(browser, origin, api) {
   /** The POST is held until the dialog's notice says the prompt signed and the record is saving. */
   async function submitSignedRecord({ path, notice, button, content, scope = dialog }) {
     const url = new URL(path, origin).href;
-    await page.route(url, async (route) => {
-      if (route.request().method() === "POST") await scope.getByText(notice, { exact: true }).waitFor();
-      await route.continue();
-    });
+    // The POST is held until the notice shows, and its body is read before the page gets the response.
+    const route = await routeJSON(page, url, { method: "POST", hold: () => scope.getByText(notice, { exact: true }).waitFor() });
     const before = await credential();
-    const [[created, record]] = await Promise.all([
-      waitForJSON(page, posted(url)),
-      scope.getByRole("button", { name: button, exact: true }).click(),
-    ]);
-    await page.unroute(url);
+    let created, record;
+    try {
+      [[created, record]] = await Promise.all([
+        route.done,
+        scope.getByRole("button", { name: button, exact: true }).click(),
+      ]);
+    } finally {
+      await route.stop();
+    }
     const stored = await readBack({ created, record, path, content });
     await scope.waitFor({ state: "hidden" });
     const after = await credential();
@@ -226,22 +286,23 @@ export async function checkWrites(browser, origin, api) {
   const before = await credential();
   const topicURL = new URL(topicPath, origin).href;
   const isQuestion = (url) => url.href.startsWith(`${topicURL}/`) && url.href.endsWith("/prop");
-  for (const [matches, notice] of [[(url) => url.href === topicURL, "Signed. Saving the topic…"], [isQuestion, "Signed. Saving its question…"]]) {
-    await page.route(matches, async (route) => {
-      if (route.request().method() === "POST") await dialog.getByText(notice, { exact: true }).waitFor();
-      await route.continue();
-    });
+  const hold = (notice) => () => dialog.getByText(notice, { exact: true }).waitFor();
+  const topicRoute = await routeJSON(page, topicURL, { method: "POST", hold: hold("Signed. Saving the topic…") });
+  const questionRoute = await routeJSON(page, isQuestion, { method: "POST", hold: hold("Signed. Saving its question…") });
+  let createdTopic, topicRecord, createdQuestion, questionRecord;
+  try {
+    [[createdTopic, topicRecord], [createdQuestion, questionRecord]] = await Promise.all([
+      topicRoute.done,
+      questionRoute.done,
+      // A member's first press that signs a record opens its explanation before the device asks.
+      (async () => {
+        await dialog.getByRole("button", { name: "Create topic", exact: true }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Continue", exact: true }).click();
+      })(),
+    ]);
+  } finally {
+    await Promise.all([topicRoute.stop(), questionRoute.stop()]);
   }
-  const [[createdTopic, topicRecord], [createdQuestion, questionRecord]] = await Promise.all([
-    waitForJSON(page, posted(topicURL)),
-    waitForJSON(page, (response) =>
-      response.request().method() === "POST" && response.url().startsWith(`${topicURL}/`) && response.url().endsWith("/prop")),
-    // A member's first press that signs a record opens its explanation before the device asks.
-    (async () => {
-      await dialog.getByRole("button", { name: "Create topic", exact: true }).click();
-      await page.getByRole("alertdialog").getByRole("button", { name: "Continue", exact: true }).click();
-    })(),
-  ]);
   const topic = await readBack({ created: createdTopic, record: topicRecord, path: topicPath, content: { name, description } });
   const questionPath = `${topicPath}/${encodeURIComponent(topic.id)}/prop`;
   assert.equal(new URL(createdQuestion.url()).pathname, questionPath, "the question must be proposed on the new topic");
@@ -254,7 +315,6 @@ export async function checkWrites(browser, origin, api) {
   assert.equal(after.signCount - before.signCount, 2, "creating a topic must produce exactly two passkey assertions");
   assert.equal(signedCount(topic), before.signCount + 1, "the topic's signature must be the first assertion");
   assert.equal(signedCount(topicQuestion), after.signCount, "the question's signature must be the second assertion");
-  await page.unrouteAll();
   console.log(`POST ${topicPath} and its question signed twice (${before.signCount} → ${after.signCount}) and verified by GET`);
 
   const topicID = encodeURIComponent(topic.id);
