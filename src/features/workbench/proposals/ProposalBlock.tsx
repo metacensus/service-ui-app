@@ -71,7 +71,7 @@ const Folded = ({ text, detail, action, onAction, disabled, note, failure }: {
     </p>
     {detail && <p className="text-(--mc-ink-secondary)">{detail}</p>}
     {note && <p>{note}</p>}
-    {failure && <Notice tone="alert">{failure}</Notice>}
+    {failure && <Notice tone="problem">{failure}</Notice>}
   </ChatBlock>
 );
 
@@ -198,7 +198,7 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
             Dismiss
           </Button>
         </div>
-        {failure && <Notice tone="alert">{failure}</Notice>}
+        {failure && <Notice tone="problem">{failure}</Notice>}
       </div>
     </ChatBlock>
   );

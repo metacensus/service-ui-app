@@ -98,7 +98,7 @@ export function QuestionReview({
   // refetch must not unmount it and drop the changes it holds.
   if (answers.data === undefined || grades.data === undefined || userId === undefined) {
     if (isUnserved(answers.error) || isUnserved(grades.error)) return <ReviewNotAvailable />;
-    if (!answers.isError && !grades.isError) return <LoadingState label="Loading your answers" lines={2} />;
+    if (!answers.isError && !grades.isError) return <LoadingState label="Loading your answers" count={2} />;
     return <ErrorState onRetry={retry}>Your answers could not be loaded.</ErrorState>;
   }
 
@@ -196,7 +196,7 @@ export function Saving({ saving, missing }: { saving?: SaveState; missing?: read
 export function Submitted({ submitted }: { submitted?: string }) {
   if (!submitted) return null;
   return (
-    <Notice tone="success" title="Submitted">
+    <Notice tone="positive" title="Submitted">
       You submitted your review of this question on {new Date(submitted).toLocaleDateString()}. It no longer
       changes.
     </Notice>

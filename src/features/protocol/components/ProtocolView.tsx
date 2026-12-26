@@ -1,12 +1,11 @@
 import {
-  Checkbox,
   EmptyState,
   ErrorState,
   Field,
   Input,
   Label,
   LoadingState,
-  RadioGroup,
+  Choice,
   Textarea,
 } from "@metacensus/library-ui";
 import { useId } from "react";
@@ -28,20 +27,16 @@ function ElementPreview({ element }: { element: ProtocolElement }) {
   switch (element.type) {
     case ProtocolElement_Type.Radio:
       return (
-        <RadioGroup
+        <Choice
           label={label}
           disabled
           options={element.options}
+          visible={element.options.length}
         />
       );
     case ProtocolElement_Type.Checkbox:
       return (
-        <fieldset disabled className="mc-radio-group">
-          <legend className="mc-label">{label}</legend>
-          {element.options.map((o) => (
-            <Checkbox key={o.value} label={o.label} value={o.value} />
-          ))}
-        </fieldset>
+        <Choice multiple label={label} disabled options={element.options} visible={element.options.length} />
       );
     case ProtocolElement_Type.Textarea:
       return (
