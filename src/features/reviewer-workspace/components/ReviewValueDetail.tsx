@@ -14,7 +14,6 @@ type ReviewValueDetailProps = {
   rules: ValueRuleSet | undefined;
   /** The document's sources, which a rule's passages are objects of. */
   sources: readonly ReviewSource[];
-  /** What kind of item this is and where its source line sits. */
   meta: string;
 };
 
