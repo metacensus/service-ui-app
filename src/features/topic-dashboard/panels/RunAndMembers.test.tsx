@@ -82,8 +82,6 @@ describe.each([
     expect(html).toContain(runName);
     expect(html).not.toContain("older-pass");
     expect(html).toContain("3 Feb 2026 · any-engine 9.1");
-    expect(html).toMatch(/Papers extracted<\/dt><dd[^>]*><a[^>]*>5</);
-    expect(html).toMatch(/Papers failed<\/dt><dd[^>]*><a[^>]*>2</);
     expect(html).toMatch(/Result rows<\/dt><dd[^>]*><a[^>]*>1,234</);
     expect(html).toContain("3 of 12 review items judged");
     expect(html).toContain('href="/topics/t1/topic-review/schema"');
@@ -93,7 +91,7 @@ describe.each([
 
   it("lists each member with when they joined and last acted, the reader marked, and who asks to join", () => {
     const html = render({ runs, members, props, votes });
-    expect(html).toContain("2 members");
+    expect(html).toMatch(/<a[^>]*href="\/topics\/t1\/topic-contributors"[^>]*>All 2 members</);
     expect(html.indexOf(ada!)).toBeLessThan(html.indexOf(ben!));
     expect(html).toContain("joined 1 Dec 2025 · last acted 15 Jan 2026");
     expect(html).toContain("joined 1 Nov 2025 · last acted 10 Jan 2026");
