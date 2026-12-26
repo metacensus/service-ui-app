@@ -44,7 +44,8 @@ export type Standing = "member" | "asking" | "outside";
 export const useAdmissions = (topicId: string) => {
   const props = useProps(topicId);
   const members = useQuery(memberListQuery(topicId));
-  const self = useSelf().data?.id;
+  const caller = useSelf();
+  const self = caller.data?.id;
   const pending = props.data && members.data && pendingAdmissions(props.data, members.data);
   const standing: Standing | undefined =
     !self || !pending
@@ -58,8 +59,8 @@ export const useAdmissions = (topicId: string) => {
     pending,
     members: members.data,
     isPending: props.isPending || members.isPending,
-    isError: props.isError || members.isError,
-    refetch: () => void Promise.all([props.refetch(), members.refetch()]),
+    isError: props.isError || members.isError || caller.isError,
+    refetch: () => void Promise.all([props.refetch(), members.refetch(), caller.refetch()]),
     self,
     standing,
   };

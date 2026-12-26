@@ -18,8 +18,12 @@ export const isNotServed = (error: unknown): boolean => error instanceof ApiErro
 export const isUnfinished = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 422 && error.failure?.code === "incomplete";
 
-/** 422 `invalid_content`: the run's seal no longer verifies. */
+/** 422 `seal_unverified`: the run's seal no longer verifies. */
 export const isSealBroken = (error: unknown): boolean =>
+  error instanceof ApiError && error.status === 422 && error.failure?.code === "seal_unverified";
+
+/** 422 `invalid_content`: the save names a paper the run did not extract. */
+export const isUnknownPaper = (error: unknown): boolean =>
   error instanceof ApiError && error.status === 422 && error.failure?.code === "invalid_content";
 
 /** A paper taken out of the run's approved version, as the API holds it. */
@@ -128,6 +132,8 @@ export const UNSEALED_MESSAGE = "Only a finished, sealed run can have an approve
 
 export const SEAL_BROKEN_MESSAGE = "This run’s records have changed since it was sealed, so it can’t have an approved version. Choose another run.";
 
+export const UNKNOWN_PAPER_MESSAGE = "A paper in that save isn’t one this run extracted, so nothing changed. Reload the page to see the run’s papers.";
+
 export const saveFailedMessage = (
   outcome: Extract<SaveOutcome, { ok: false }>,
   nameOf: (userId: string) => string,
@@ -136,6 +142,7 @@ export const saveFailedMessage = (
   if (outcome.kind === "stale") return staleMessage(outcome.latest, nameOf, action);
   if (isUnfinished(outcome.error)) return UNSEALED_MESSAGE;
   if (isSealBroken(outcome.error)) return SEAL_BROKEN_MESSAGE;
+  if (isUnknownPaper(outcome.error)) return UNKNOWN_PAPER_MESSAGE;
   return FAILED_SAVE[action];
 };
 

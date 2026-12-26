@@ -15,7 +15,7 @@ const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; 
   const [code, setCode] = useState(false);
   return (
     <div className="contents">
-      <Popover trigger={<code className="text-left">{callOf(step)}</code>} variant="text" className="max-w-sm">
+      <Popover trigger={<code className="text-left break-all whitespace-normal">{callOf(step)}</code>} variant="text" className="max-w-sm">
         {(close) => (
           <div className="flex flex-col gap-3 p-3">
             <Prose size="compact">
