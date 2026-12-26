@@ -1,7 +1,7 @@
 import type { Result } from "@metacensus/library-api";
 
 import type { Column } from "../../model/schemaColumns";
-import { shownOf } from "../../model/schemaMarks";
+import { shownOf, type CellShown } from "../../model/schemaMarks";
 import { KindIcon, KINDS } from "./kinds";
 
 /** One row's values beside the grid, a line per column with a mark: its name, then its value as shown. */
@@ -23,15 +23,25 @@ export function RowPanel({ row, number, columns, labels, currentId }: { row: Res
                 {column.name}
               </dt>
               <dd className="m-0 break-words">
-                {shown.label !== undefined && <span>{shown.label}</span>}
-                {shown.wording ? <span className={`${KINDS.wording.className}${shown.label === undefined ? "" : " ml-1.5"}`}>“{shown.wording}”</span> : null}
-                {shown.mark === "gap" && <span className="text-muted-foreground">{shown.reason || "no reason given"}</span>}
-                {shown.text !== undefined && <span>{shown.text}</span>}
+                <ShownText full shown={shown} />
               </dd>
             </div>,
           ];
         })}
       </dl>
     </div>
+  );
+}
+
+/** A cell's words: a value's label plain, a wording quoted in its tone, a gap's reason muted, a number or text as printed. Short leaves out a read value's wording, and says nothing of a gap with no reason. */
+export function ShownText({ shown, full }: { shown: CellShown; full: boolean }) {
+  const wording = shown.mark === "read" && !full ? undefined : shown.wording;
+  return (
+    <>
+      {shown.label !== undefined && <span>{shown.label}</span>}
+      {wording ? <span className={`${KINDS.wording.className}${shown.label === undefined ? "" : " ml-1.5"}`}>“{wording}”</span> : null}
+      {shown.mark === "gap" && <span className="text-muted-foreground">{shown.reason || (full ? "no reason given" : "")}</span>}
+      {shown.text !== undefined && <span>{shown.text}</span>}
+    </>
   );
 }

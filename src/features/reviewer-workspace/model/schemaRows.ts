@@ -1,0 +1,26 @@
+import { fieldDisplayName } from "@metacensus/library-ui";
+
+import type { Column } from "./schemaColumns";
+
+/** What a rows grid's cells draw, in order: a mark, then its short text, then its full text. */
+export const LEVELS = ["Marks", "Short values", "Full text"] as const;
+export type Level = 0 | 1 | 2;
+
+/** The most characters a head's width grows to; a longer head clips. */
+export const HEAD_CHARS = 24;
+
+/** Each column's head: its field without the table's leading name, or its whole field name where that would read as another column's. */
+export function headsOf(table: string, columns: readonly Column[]): string[] {
+  const stripped = columns.map((column) => fieldDisplayName(table, column.field));
+  return columns.map((column, i) => {
+    const taken = columns.some((other, j) => j !== i && (stripped[j] === stripped[i] || other.field === stripped[i]));
+    return taken ? column.field : stripped[i];
+  });
+}
+
+/** A column's CSS grid track at a level, as wide as its head up to `HEAD_CHARS`. */
+export function trackOf(column: Column, head: string, level: Level): string {
+  const narrow = column.kind === "key" || column.kind === "number";
+  const least = [2, narrow ? 6 : 10, narrow ? 8 : 20][level];
+  return `max(${least}rem, calc(${Math.min(head.length, HEAD_CHARS)}ch + 1rem))`;
+}
