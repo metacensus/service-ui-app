@@ -134,7 +134,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
                 asks: ["the admission"],
               })}
             >
-              Propose
+              Propose admission
             </Button>
           )}
           <Button
