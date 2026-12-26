@@ -10,7 +10,7 @@ import {
   type Result,
   type Run,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, Chip, Notice, StatusChip, counted, runFieldName, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
@@ -29,9 +29,9 @@ import {
   agentChoices,
   armsOf,
   cellOf,
+  modeIn,
   countText,
   leaveOut,
-  obtained,
   printedCell,
   putBack,
   studyRows,
@@ -110,6 +110,7 @@ export type StudiesViewProps = {
   topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
+  terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
   /** At rest, the studies the live proposal touches and those an Apply just wrote. */
@@ -151,13 +152,13 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
-                const how = obtained(view.run, cell.field, result?.schemaVersion);
+                const how = modeIn(view.run, view.terms, cell.field, result?.schemaVersion, candidate.row!.entity);
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
-                    <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>
+                    <dt className="text-(--mc-ink-secondary)">{runFieldName(candidate.row!.entity, cell.field)}</dt>
                     <dd>
-                      {printedCell(cell)}
+                      {printedCell(cell, view.terms)}
                       {how && <span className="text-(--mc-ink-secondary)"> · {how}</span>}
                       {quotes.map((quote) => {
                         const text = (
@@ -192,9 +193,9 @@ const ARMS: Arm[] = ["exposure", "comparator"];
 /** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
 const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
   const armRow = armsOf(row)[arm];
-  const text = countText(armRow, counts);
+  const text = countText(armRow, counts, view.terms);
   if (!view.source || !armRow || text === "—") return <>{text}</>;
-  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
+  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field]), view.terms) });
   return (
     <>
       {number(counts.events)} of {number(counts.total)}
@@ -287,7 +288,7 @@ export function StudiesView(view: StudiesViewProps) {
       ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
           key: arm,
           header: CLAUSES.find(([clause]) => clause === arm)![1],
-          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          value: (row) => countText(armsOf(row)[arm], view.counts!, view.terms),
           render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
         }))
       : []),
@@ -584,6 +585,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       topicId={latest.topicId}
       name={name}
       run={data.run}
+      terms={data.terms}
       results={data.results}
       source={source}
       marks={marks}

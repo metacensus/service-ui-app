@@ -78,7 +78,7 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper, ru
       return selection?.tally || undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
-      return filter && `${plainOf(filter.field)} is ${filterText(data, filter)}`;
+      return filter && `${plainOf(data, filter.field)} is ${filterText(data, filter)}`;
     }
     case Part.Variant: {
       const variant = comparability?.variants.find((v) => v.name === key);
@@ -131,8 +131,8 @@ export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecCon
   const where = PART_NAMES[part];
   const was = textOf(part, key, before, names);
   const text = textOf(part, key, after, names);
-  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? (part === Part.Filter ? plainOf(key) : key)}` };
-  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? (part === Part.Filter ? plainOf(key) : key), now: "new" };
+  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? (part === Part.Filter ? plainOf(names.data, key) : key)}` };
+  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? (part === Part.Filter ? plainOf(names.data, key) : key), now: "new" };
   const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];
   const values = b && a && valuesLine(b, a, names.data);
   if (values) return { where, ...values };

@@ -105,11 +105,12 @@ describe("Your data", () => {
     expect(groupsOf(render(bare))["Filters"]).toContain("No filters");
   });
 
-  it("shows a data set that has not loaded by the ids the spec holds, with no Add filter", () => {
+  it("shows a data set that has not loaded by no id the spec holds, with no Add filter", () => {
     useRunData.mockReturnValue({ data: undefined, error: null });
     const spec = handleOf(latest);
     const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
-    expect(markup).toContain("toxicity");
+    expect(markup).toContain("Unknown term");
+    expect(markup).not.toContain("toxicity");
     expect(markup).not.toContain("Add filter");
   });
 

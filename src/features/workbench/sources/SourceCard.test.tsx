@@ -2,11 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ResultView } from "../result/Result";
 import { PASSAGE, sourcedFixture } from "./fixtures";
+import { termsOf } from "@/features/extraction";
 import { sourceOf, type SourceContext } from "./model";
 import { SourceCard } from "./SourceCard";
 
 const fixture = sourcedFixture();
-const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], results: new Map(fixture.results.map((r) => [r.paperId, r])) };
+const context: SourceContext = { analysis: fixture.analyses[0], run: fixture.runs[0], terms: termsOf(fixture.runs[0], fixture.vocabularies), results: new Map(fixture.results.map((r) => [r.paperId, r])) };
 
 vi.mock("@/features/papers", async (importOriginal) =>
   (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => `Paper ${id}`),

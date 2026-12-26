@@ -37,7 +37,7 @@ export default function Findings({ topicId }: { topicId: string }) {
           {hidden === 1 ? "1 paper is" : `${hidden} papers are`} hidden from the effects.
         </Notice>
       )}
-      <Effects run={data.run} papers={shown} agreed={data.agreed} />
+      <Effects topicId={topicId} run={data.run} papers={shown} agreed={data.agreed} />
       <section aria-labelledby="found-papers" className="flex flex-col gap-4">
         <h3 id="found-papers" className="font-bold">
           Paper by paper

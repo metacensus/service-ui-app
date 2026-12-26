@@ -1,20 +1,22 @@
 import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec_Change } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
+import { termsOf } from "@/features/extraction";
 import { SPEC as COUNTS, armKey, derivedCountsFixture } from "../your-data/derivedFixtures";
 import { AGENT, EFFECT, MEMBER, SPEC, studiesFixture } from "./fixtures";
 import {
   agentChoices,
   armsOf,
   countText,
+  modeIn,
   isAgentAct,
   leaveOut,
-  obtained,
   putBack,
   remaining,
   studyRows,
 } from "./model";
 
 const fixture = studiesFixture();
+const terms = termsOf(fixture.runs[0], fixture.vocabularies);
 const spec = fixture.specs.find((s) => s.id === SPEC)!;
 const run = fixture.runs[0];
 const results = new Map(fixture.results.map((r) => [r.paperId, r]));
@@ -61,16 +63,18 @@ describe("the study rows", () => {
     ]);
     const counted = { events: "n_events", total: "n_total" };
     const arms = armsOf(p1);
-    expect(countText(arms.exposure, counted)).toBe("12 of 80");
-    expect(countText(arms.comparator, counted)).toBe("7 of 80");
-    expect(countText(arms.exposure, { events: "n_events", total: "missing" })).toBe("—");
-    expect(countText(undefined, counted)).toBe("—");
+    expect(countText(arms.exposure, counted, terms)).toBe("12 of 80");
+    expect(countText(arms.comparator, counted, terms)).toBe("7 of 80");
+    expect(countText(arms.exposure, { events: "n_events", total: "missing" }, terms)).toBe("—");
+    expect(countText(undefined, counted, terms)).toBe("—");
   });
 
   it("describes how a field is obtained only from the frame of the result's version", () => {
-    expect(obtained(run, EFFECT, "s001")).toBe("Printed in the paper");
-    expect(obtained(run, EFFECT, "other")).toBe("");
-    expect(obtained(run, "no_such_field", "s001")).toBe("");
+    expect(modeIn(run, terms, EFFECT, "s001")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "finding")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "other_entity")).toBe("");
+    expect(modeIn(run, terms, EFFECT, "other")).toBe("");
+    expect(modeIn(run, terms, "no_such_field", "s001")).toBe("");
   });
 
   it("lists the row standing for a study and each candidate not used with its reason", () => {

@@ -1,14 +1,17 @@
-import { ResultEvidence_Kind } from "@metacensus/library-api";
+import { ResultEvidence_Kind, Value_Kind } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { EFFECT } from "../studies/fixtures";
 import { PASSAGE, sourcedFixture } from "./fixtures";
+import { termsOf } from "@/features/extraction";
 import { quoteOf, soughtOf, sourceOf, sourceReads, whereOf, type SourceContext } from "./model";
 
 const fixture = sourcedFixture();
 const context: SourceContext = {
   analysis: fixture.analyses[0],
   run: fixture.runs[0],
+  terms: termsOf(fixture.runs[0], fixture.vocabularies),
   results: new Map(fixture.results.map((r) => [r.paperId, r])),
 };
 const name = (paperId: string) => `Paper ${paperId}`;
@@ -45,7 +48,7 @@ describe("a sourced value", () => {
 
   it("names the second pool of a result with two, not the first", () => {
     const [two] = new FixtureBuilder().spec("s").analysis("t", "s", "TwoEstimates").build().analyses;
-    const how = (reference: string) => sourceOf(reference, { analysis: two, results: new Map() })!.how;
+    const how = (reference: string) => sourceOf(reference, { analysis: two, results: new Map(), terms: context.terms })!.how;
     expect(how("s3/estimate")).toBe("Pooled by step s3 from 3 studies");
     expect(how("s3/weight/paper-1")).toBe("Weighed by step s3");
   });
@@ -64,17 +67,35 @@ describe("a sourced value", () => {
 
   it("a row's cell reads as printed, says how its field is obtained, and where it rests", () => {
     const source = sourceOf(`p1-0/${EFFECT}`, context)!;
-    expect(source).toMatchObject({ paperId: "p1", value: "1.8", how: "Printed in the paper" });
+    expect(source).toMatchObject({ paperId: "p1", value: "1.8", how: "Printed in the paper, checked by a rule" });
     expect(source.printed.map((p) => p.evidence.text)).toEqual([PASSAGE]);
     expect(source.rests).toEqual([]);
     expect(soughtOf(source, source.printed[0]!)).toEqual([PASSAGE, "1.8"]);
   });
 
+  it("reads a cell's retired term and its field's name in the run's words", () => {
+    const entity = fixture.results[0]!.rows[0]!.entity;
+    const field = `${entity}.shade`;
+    const term = { kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "colour", id: "scarlet", printed: "" }, missing: "" };
+    const results = new Map(
+      [...context.results].map(([id, result]) => [
+        id,
+        { ...result, rows: result.rows.map((row) => ({ ...row, cells: [...row.cells, { field, values: [term], evidenceKeys: [], derivations: [] }] })) },
+      ]),
+    );
+    const terms = runTerms({
+      vocabularies: [{ name: "colour", entries: [{ id: "crimson", label: "Crimson" }], retired: [{ oldId: "scarlet", reason: "duplicate", replacedBy: "crimson" }] }],
+    });
+    const source = sourceOf(`p1-0/${field}`, { ...context, results, terms })!;
+    expect(source).toMatchObject({ label: "shade", value: "Crimson" });
+    expect(JSON.stringify([source.label, source.value, source.how, source.sought])).not.toMatch(/scarlet|finding\./);
+  });
+
   it("has no source until what names it is read", () => {
-    expect(sourceOf("s1/estimate", { results: new Map() })).toBeUndefined();
+    expect(sourceOf("s1/estimate", { results: new Map(), terms: context.terms })).toBeUndefined();
     expect(sourceOf("p9-0/estimate", context)).toBeUndefined();
     // A study's estimate rests on its paper's cells, so it waits for the paper's result.
-    expect(sourceOf("s0/estimate/p1", { analysis: context.analysis, results: new Map() })).toBeUndefined();
+    expect(sourceOf("s0/estimate/p1", { analysis: context.analysis, results: new Map(), terms: context.terms })).toBeUndefined();
   });
 
   it("is quoted to the agent by its study and what it measures, as it reads", () => {

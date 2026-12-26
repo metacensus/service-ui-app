@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { TOPIC } from "../fake/fixtures";
 import { contentOf } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import { dataOf, fieldOf, refusedAlert, refusedOf, refusedText, statsOf, tickedOffered, unlistedText, type RunData } from "./model";
+import { dataOf, fieldOf, labelOf, refusedAlert, refusedLabels, refusedOf, refusedText, statsOf, tickedOffered, unlistedText, type RunData } from "./model";
 import { UNLISTED_SPECS, unlistedFixture } from "./unlistedFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
@@ -43,16 +43,34 @@ describe("values a field's list does not offer", () => {
   });
 
   it("names a refused value's reason and the current entry that replaces it", () => {
-    expect(refusedOf(data, keeps("outcome", ["tox", "toxicity"]))).toEqual([{ id: "tox", reason: "retired", replacement: { id: "toxicity", label: "toxicity" } }]);
+    expect(refusedOf(data, keeps("outcome", ["tox", "toxicity"]))).toEqual([
+      { id: "tox", reason: "retired", why: "Duplicate of another entry", replacement: { id: "toxicity", label: "toxicity" } },
+    ]);
     expect(refusedOf(data, keeps("setting", ["ward", "home"]))).toEqual([
-      { id: "ward", reason: "retired" },
+      { id: "ward", reason: "retired", why: "Entered in error" },
       { id: "home", reason: "never" },
     ]);
-    expect(refusedText({ id: "tox", reason: "retired", replacement: { id: "toxicity", label: "toxicity" } })).toBe(
-      "“tox” was retired from the list, and “toxicity” replaces it. Tick a value to replace it: no change to this analysis saves while it holds “tox”.",
+    expect(refusedText({ id: "tox", reason: "retired", why: "Duplicate of another entry", replacement: { id: "toxicity", label: "toxicity" } })).toBe(
+      "A value was retired from the list (Duplicate of another entry), and “toxicity” replaces it. Tick a value to replace it: no change to this analysis saves while it holds it.",
     );
-    expect(refusedText({ id: "ward", reason: "retired" })).toBe("“ward” was retired from the list. Tick a value to replace it: no change to this analysis saves while it holds “ward”.");
-    expect(refusedText({ id: "home", reason: "never" })).toBe("“home” was never in the list. Tick a value to replace it: no change to this analysis saves while it holds “home”.");
+    expect(refusedText({ id: "ward", reason: "retired", why: "Entered in error" })).toBe(
+      "A value was retired from the list (Entered in error). Tick a value to replace it: no change to this analysis saves while it holds it.",
+    );
+    expect(refusedText({ id: "home", reason: "never" })).toBe("A value was never in the list. Tick a value to replace it: no change to this analysis saves while it holds it.");
+  });
+
+  it("reads an id no vocabulary lists as Unknown term, not as the id", () => {
+    expect(labelOf(data, fieldOf(data, "outcome"), "zzz")).toBe("Unknown term");
+    expect(labelOf(data, fieldOf(data, "outcome"), "tox")).toBe("toxicity");
+  });
+
+  it("tells refused values apart by the paper's spelling, else by kind and number", () => {
+    const outcome = fieldOf(data, "outcome");
+    const refused = refusedOf(data, keeps("outcome", ["tox"]));
+    expect(refusedLabels(data, outcome, refused)).toEqual(["tox"]);
+    const bare = { ...data, rows: [] };
+    const two = [{ id: "a", reason: "retired" as const }, { id: "b", reason: "retired" as const }, { id: "c", reason: "never" as const }];
+    expect(refusedLabels(bare, outcome, two)).toEqual(["Retired value 1", "Retired value 2", "Unlisted value"]);
   });
 
   it("refuses nothing of a field with no vocabulary, or before the data loads", () => {
@@ -78,10 +96,10 @@ describe("values a field's list does not offer", () => {
   it("words the section's alert for one clause and for several", () => {
     const tox = { id: "tox", reason: "retired" as const };
     expect(refusedAlert([{ label: "Outcome", refused: [tox] }])).toBe(
-      "Outcome holds “tox”, which its list doesn't offer. No change to this analysis saves until it is replaced: open it and tick another value.",
+      "Outcome holds a value, which its list doesn't offer. No change to this analysis saves until it is replaced: open it and tick another value.",
     );
     expect(refusedAlert([{ label: "Outcome", refused: [tox] }, { label: "setting", refused: [{ id: "fatigue", reason: "never" }] }])).toBe(
-      "Outcome holds “tox” and setting holds “fatigue”, which their lists don't offer. No change to this analysis saves until each is replaced: open it and tick another value.",
+      "Outcome holds a value and setting holds a value, which their lists don't offer. No change to this analysis saves until each is replaced: open it and tick another value.",
     );
   });
 });
@@ -107,7 +125,7 @@ describe("a panel holding a refused value", () => {
       "toxicity",
       "response",
     ]);
-    expect(markup).toContain("“tox” was retired from the list, and “toxicity” replaces it.");
+    expect(markup).toContain("A value was retired from the list (Duplicate of another entry), and “toxicity” replaces it.");
     expect(markup).toContain("2 rows hold a value that can&#x27;t be picked: it was retired from the list.");
   });
 
@@ -145,8 +163,9 @@ const yourData = (id: string) => {
 
 describe("Your data, for an analysis holding a refused value", () => {
   it("names each clause or filter holding one in an alert", () => {
-    expect(yourData(UNLISTED_SPECS.tox)).toContain("Outcome holds “tox”, which its list doesn&#x27;t offer.");
-    expect(yourData(UNLISTED_SPECS.home)).toContain("Setting holds “home”, which its list doesn&#x27;t offer.");
+    expect(yourData(UNLISTED_SPECS.tox)).toContain("Outcome holds a value, which its list doesn&#x27;t offer.");
+    expect(yourData(UNLISTED_SPECS.home)).toContain("Setting holds a value, which its list doesn&#x27;t offer.");
+    expect(yourData(UNLISTED_SPECS.tox)).not.toMatch(/\btox\b/);
     expect(yourData("as2")).not.toContain("which its list");
   });
 });

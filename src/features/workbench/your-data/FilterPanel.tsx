@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, Popover, SearchInput, Choice } from "@metacensus/library-ui";
+import { Button, Checkbox, Popover, SearchInput, Choice, runFieldName } from "@metacensus/library-ui";
 import {
   derivedChange,
   derivedReason,
@@ -14,9 +14,9 @@ import {
   labelOf,
   leftOutByCounts,
   panelSelection,
-  plainOf,
   readingOf,
   refusedOf,
+  refusedLabels,
   refusedText,
   selectionKeeps,
   slotFilter,
@@ -91,6 +91,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const pickedStats = picked && stats.get(picked);
   const used = picked && usedBy(selection, slot, picked.name);
   const refused = working ? refusedOf(data, working) : [];
+  const refusedNames = refusedLabels(data, picked, refused);
   const { shown, hidden } = pickedStats && working ? valuesShown(pickedStats.values, working.values, needle) : { shown: [], hidden: 0 };
   const listing = listed && hidden > 0;
 
@@ -135,7 +136,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                         className={`flex w-full flex-col gap-1 rounded border border-(--mc-hairline) p-2 text-left ${on ? "bg-(--wb-code)" : ""} ${sparse ? "border-dashed bg-(--mc-grey-tint)" : ""}`}
                         onClick={() => choose(field)}
                       >
-                        <span className="text-sm font-medium wrap-anywhere">{plainOf(field.name)}</span>
+                        <span className="text-sm font-medium wrap-anywhere">{runFieldName(field.entity, field.name)}</span>
                         <span className="text-xs">
                           {fieldStats.fill !== undefined && filledText(fieldStats.fill)}
                           {field.derived ? " · derived" : ""}
@@ -154,7 +155,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
           {working && picked && pickedStats ? (
             <>
               <div className="flex flex-col gap-1">
-                <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
+                <h3 className="text-sm font-semibold wrap-anywhere">{runFieldName(picked.entity, picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
               <Choice
@@ -165,7 +166,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                 value={working.operator}
                 onChange={(operator) => setWorking({ ...working, operator })}
               />
-              <table aria-label={`${plainOf(picked.name)} values`} className="w-full table-fixed text-sm">
+              <table aria-label={`${runFieldName(picked.entity, picked.name)} values`} className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
                   <col className="w-14" />
@@ -183,14 +184,14 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   </tr>
                 </thead>
                 <tbody>
-                  {refused.map(({ id }) => (
-                    <tr key={id}>
+                  {refused.map((value, at) => (
+                    <tr key={value.id}>
                       <td className="py-1 wrap-anywhere">
                         <Checkbox
-                          label={`${id} · not in the list`}
-                          checked={working.values.includes(id)}
-                          disabled={tickedOffered(data, working, id, false).length === 0}
-                          onChange={() => tick(id)}
+                          label={`${refusedNames[at]} · not in the list`}
+                          checked={working.values.includes(value.id)}
+                          disabled={tickedOffered(data, working, value.id, false).length === 0}
+                          onChange={() => tick(value.id)}
                         />
                       </td>
                       <td />
