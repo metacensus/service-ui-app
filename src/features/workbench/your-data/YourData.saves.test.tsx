@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const handleOf = (write: SpecHandle["write"]): SpecHandle => ({
-  view: { content: contentOf(latest), revision: latest.revision },
+  view: { content: contentOf(latest) },
   latest,
   content: contentOf(latest),
   write,
@@ -88,6 +88,18 @@ describe("Your data's filter panel writes only on Done", () => {
     const box = tick("response");
     act(() => {
       box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(panel()).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("closes on a click outside after a tick and leaves the spec as it was", () => {
+    const { write, panel, open, tick } = mount();
+    open();
+    tick("response");
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      document.body.click();
     });
     expect(panel()).toBeNull();
     expect(write).not.toHaveBeenCalled();

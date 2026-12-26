@@ -13,7 +13,7 @@ import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav"
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useTopicPapers } from "@/features/papers";
-import { useRunParam, useSelectedRun } from "@/features/extraction";
+import { NoRun, useRunParam, useRunSelection } from "@/features/extraction";
 import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -39,8 +39,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLink = useRouterLink()(backHref);
 
   const { name } = useTopicPapers(topicId);
-  const run = useSelectedRun(topicId);
-  const runId = run.data?.id ?? null;
+  const selection = useRunSelection(topicId);
+  const runId = selection.data?.run?.id ?? null;
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
@@ -111,8 +111,12 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
-  if (run.isPending) return loading;
-  if (!runId) return frame(<NoExtraction topicId={topicId} />, { back: false });
+  if (selection.isPending) return loading;
+  if (!runId) {
+    // As on the results pages, a topic whose runs cannot be read has no run to show.
+    const why = selection.data?.why ?? "none";
+    return frame(why === "none" ? <NoExtraction topicId={topicId} /> : <NoRun why={why} />, { back: false });
+  }
   if (indexQuery.isPending) return loading;
   if (indexQuery.isError) {
     return message("The review index could not be loaded, so this task can't be shown.", "error");

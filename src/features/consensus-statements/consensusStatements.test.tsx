@@ -388,9 +388,8 @@ describe("signed dialogs", () => {
 });
 
 describe("StatementCard", () => {
-  const statement = prop("s1", Prop_Type.Statement, "2026-01-01T00:00:00.000Z");
   const members = ["user:1", "user:2"].map((id) => ({ id }));
-  const read = (state: "pending" | "error" | "stale") => {
+  const read = (state: "pending" | "error" | "stale", type = Prop_Type.Statement) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
     const query = client.getQueryCache().build(client, { queryKey: [...memberListQuery("topic:1").queryKey] });
     if (state === "error") query.setState({ status: "error", error: new Error("boom") });
@@ -399,7 +398,7 @@ describe("StatementCard", () => {
       <QueryClientProvider client={client}>
         <StatementCard
           topicId="topic:1"
-          statement={statement}
+          statement={prop("s1", type, "2026-01-01T00:00:00.000Z")}
           votes={{ data: [vote("user:1", Vote_Position.For)], status: "success", error: null, refetch: (async () => {}) as never }}
           userId="user:1"
           canVote
@@ -422,8 +421,8 @@ describe("StatementCard", () => {
     expect(html).not.toContain("Could not load the votes");
   });
 
-  it("keeps the meter when a members refetch fails over data it already has", () => {
-    const html = read("stale");
+  it.each([Prop_Type.Statement, Prop_Type.GuidelineStatement])("keeps the meter when a members refetch fails over data it already has, on kind %s", (type) => {
+    const html = read("stale", type);
     expect(html).toContain("1 of 2 members");
     expect(html).not.toContain("Could not load");
   });

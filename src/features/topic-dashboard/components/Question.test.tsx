@@ -1,4 +1,5 @@
 import { Prop_Type, Vote_Position, type Member, type PropSigned, type VoteSigned } from "@metacensus/library-api";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -55,8 +56,10 @@ describe("Question", () => {
   });
 
   it("waits for the members the split is counted out of, and offers a retry when they fail", () => {
-    expect(render(undefined, undefined, false, pending())).toContain("Loading the members");
-    expect(render(undefined, undefined, false, failed())).toContain("Could not load the members the votes are counted out of.");
+    expect(render(undefined, undefined, false, pending())).toContain("Loading the tally");
+    expect(render(undefined, undefined, false, { ...failed<Member[]>(), error: new Error("boom") } as UseQueryResult<Member[], Error>)).toContain(
+      "Could not load the members the votes are counted out of: boom"
+    );
   });
 
   it("offers a member a vote, and a change once cast", () => {

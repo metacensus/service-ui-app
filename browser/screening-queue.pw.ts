@@ -43,6 +43,13 @@ const screening = (id: string, paperId: string): PropSigned => ({
 /** The topic of u1, a member, with a screening proposed on each paper, and the votes each cast is added to. */
 async function answerTopic(page: Page, held: { votes: VoteSigned[] }) {
   const props = [screening("s1", "p1"), screening("s2", "p2")];
+  await page.route(`**${api}/topic/t1/prop`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const content = route.request().postDataJSON().content;
+    const prop: PropSigned = { id: "s3", recorded: "2026-01-06T00:00:00Z", authorId: "u1", content };
+    props.push(prop);
+    return route.fulfill(json(prop));
+  });
   await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
   await page.route(`**${api}/user/u1`, (route) =>
     route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
@@ -99,6 +106,21 @@ test("two waiting papers are screened in sequence, and the last returns to the l
   expect(held.votes).toHaveLength(2);
   expect(held.votes[0].content).toMatchObject({ propId: "s1", position: "For" });
   expect(held.votes[1].content).toMatchObject({ propId: "s2", position: "Against" });
+});
+
+test("proposing a screening casts its own vote, and the queue steps on", async ({ context, page }) => {
+  const held = { votes: [] as VoteSigned[] };
+  await registerPasskey(context, page);
+  await answerTopic(page, held);
+  await signUp(page);
+
+  await page.goto("/topics/t1/topic-papers/p1?screen=queue");
+  const region = page.getByRole("region", { name: "Screening" });
+  await region.getByRole("button", { name: "Propose another screening" }).click();
+  await region.getByRole("button", { name: "Propose and vote" }).click();
+
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\/p2\?screen=queue$/);
+  expect(held.votes[0].content).toMatchObject({ propId: "s3", position: "For" });
 });
 
 test("a paper opened from its row stays on its page after the vote, which can be changed", async ({ context, page }) => {
