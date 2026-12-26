@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Notice } from "@metacensus/library-ui";
+import { Notice, useToast } from "@metacensus/library-ui";
 import { changeOf, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { measureChange } from "../spec/measure";
@@ -10,7 +10,8 @@ import { writeFailure } from "../spec/write";
 import { selectionChange } from "./drops";
 import { PartEditor } from "./PartEditor";
 import { PartsList } from "./PartsList";
-import { CLAUSES, changedBy, chosenKey, fieldName, filterText, panelChange, panelSelection, refusedAlert, refusedOf, slotFilter, takenBy, unreadOf, VALUES, type Chosen, type Slot } from "./model";
+import { CLAUSES, chosenKey, fieldName, filterText, panelChange, panelSelection, refusedAlert, refusedOf, slotFilter, takenBy, unreadOf, VALUES, type Chosen, type Slot } from "./model";
+import { savedBy } from "./save";
 import { useRunData } from "./useRunData";
 
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
@@ -26,8 +27,17 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   /** The last measure chosen and not yet saved: the control shows it until the last measure write settles. */
   const [pendingMeasure, setPendingMeasure] = useState<AnalysisMeasure_Kind>();
   const measuring = useRef(0);
+  const toast = useToast();
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   /** The section's one write: `change` is worked out from what the write before it left, never from a previewed proposal,
-   *  and its note shows unless the write meets a newer revision. */
+   *  and its note shows unless the write meets a newer revision. Its failure shows in the section, or, once the section
+   *  has unmounted, as a toast wherever the member is. */
   const edit = (change: (content: SpecContent) => { patch: SpecPatch; note?: string }) => {
     setFailure(undefined);
     setNote(undefined);
@@ -41,11 +51,15 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       .then((outcome) => {
         if (outcome.kind !== "stale") setNote(told);
       })
-      .catch((cause: unknown) => setFailure(writeFailure(cause)));
+      .catch((cause: unknown) => {
+        const text = writeFailure(cause);
+        if (mounted.current) setFailure(text);
+        else toast.show({ title: "Your data", body: text, tone: "problem" });
+      });
   };
   const select = (change: (selection: AnalysisSelection) => Partial<AnalysisSelection>) =>
     void edit((content) => selectionChange(content, data, content.selection ? change(content.selection) : {}));
-  /** What a panel writes as it closes: the clause or filter it changed, over what the spec holds now. */
+  /** What a panel's Done writes: the clause or filter it changed, over what the spec holds now. */
   const commit = (slot: Slot) => (opened: AnalysisFilter | undefined, working: AnalysisFilter) =>
     select((saved) => {
       if (slot.kind === "clause") {
@@ -88,8 +102,8 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
   };
   /** Done: the one write a filter's editor makes, and only for a changed filter with a value. */
   const done = () => {
-    const { opened, working } = draft;
-    if (slot && working && working.values.length > 0 && changedBy(opened, working)) commit(slot)(opened, working);
+    const saved = savedBy(draft.opened, draft.working);
+    if (slot && saved) commit(slot)(draft.opened, saved);
     close();
   };
   const titleOf = (part: Chosen): string =>
@@ -120,10 +134,10 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
 
   return (
     <section ref={root} aria-label="Your data" className="flex min-w-0 flex-col gap-3">
-      {failure && <Notice tone="alert">{failure}</Notice>}
-      {refusals.length > 0 && <Notice tone="alert">{refusedAlert(refusals)}</Notice>}
+      {failure && <Notice tone="problem">{failure}</Notice>}
+      {refusals.length > 0 && <Notice tone="problem">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
-      {Boolean(error) && <Notice tone="alert">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
+      {Boolean(error) && <Notice tone="problem">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <PartsList
           data={data}

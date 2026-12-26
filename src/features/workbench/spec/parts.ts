@@ -11,6 +11,7 @@ export const PART_NAMES: Record<Part, string> = {
   [Part.Measure]: "Measure",
   [Part.Derived]: "Values",
   [Part.Counts]: "Counts",
+  [Part.Tally]: "Tally",
   [Part.Filter]: "Filter",
   [Part.Variant]: "Variant",
   [Part.Study]: "Study",
@@ -18,7 +19,6 @@ export const PART_NAMES: Record<Part, string> = {
   [Part.Exclusion]: "Left out",
   [Part.Step]: "Step",
   [Part.Sandbox]: "Sandbox",
-  [Part.Tally]: "Tally",
 };
 
 export const YOUR_DATA_PARTS: ReadonlySet<Part> = new Set([
@@ -28,6 +28,5 @@ export const YOUR_DATA_PARTS: ReadonlySet<Part> = new Set([
   Part.Measure,
   Part.Derived,
   Part.Counts,
-  Part.Tally,
   Part.Filter,
 ]);

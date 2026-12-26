@@ -45,9 +45,9 @@ for (const [group, text] of [
     const tip = page.locator(".mc-tooltip", { hasText: text });
     await expect(tip).toHaveCount(0);
 
-    const box = (await info.boundingBox())!;
-    await page.mouse.move(box.x - 20, box.y - 20);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
+    // React Aria counts a hover once the pointer has moved on the page.
+    await page.mouse.move(1, 1);
+    await info.hover();
     await expect(tip).toBeVisible();
     await page.mouse.move(5, 5);
     await expect(tip).toHaveCount(0);

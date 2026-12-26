@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
-import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
@@ -260,7 +260,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         <Notice tone="info">The plan could not be read, so the model and the heterogeneity are not shown.</Notice>
       )}
       {warnings.length > 0 && (
-        <Notice tone="alert" title="Cautions">
+        <Notice tone="problem" title="Cautions">
           <ul>
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -269,7 +269,8 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         </Notice>
       )}
       {several && chosen && (
-        <SegmentedControl
+        <Choice
+          look="segments"
           label="Estimate shown below"
           value={chosen.pooled.step}
           onChange={setPicked}
@@ -297,7 +298,7 @@ export function ResultView(view: ResultViewProps) {
       ) : analysis.status === Analysis_Status.Running ? (
         <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
       ) : analysis.status === Analysis_Status.Failed ? (
-        <Notice tone="alert">
+        <Notice tone="problem">
           Result {view.number} failed: {analysis.error}
         </Notice>
       ) : (

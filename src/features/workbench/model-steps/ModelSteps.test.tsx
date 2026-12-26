@@ -58,7 +58,7 @@ describe("Agent's model", () => {
 
   it("reads a step with no sentence as its call, and a reference as a chip", () => {
     const html = render(content);
-    expect(html).toContain("<code>leave_one_out()</code>");
+    expect(html).toContain('<code class="break-all">leave_one_out()</code>');
     expect(html).toContain("step 1</span>");
   });
 
@@ -88,7 +88,7 @@ describe("Agent's model", () => {
     const removed = [{ part: AnalysisSpec_Part.Step, key: "s6", kind: AnalysisSpec_Change_Kind.Removed }];
     const html = render({ ...content, plan: plan.slice(0, 5) }, { proposed: removed, spec: { latest: saved as AnalysisSpec } as SpecHandle });
     expect(html.match(/<li/g)).toHaveLength(6);
-    expect(html).toMatch(/<li data-proposed="Removed" class="[^"]*"><span class="col-start-2 block text-xs">was leave_one_out\(\)<\/span><\/li>/);
+    expect(html).toMatch(/<li data-proposed="Removed" class="[^"]*"><span class="col-start-2 block text-xs break-all">was leave_one_out\(\)<\/span><\/li>/);
     expect(html.indexOf("Draws each study")).toBeLessThan(html.indexOf("was leave_one_out()"));
   });
 

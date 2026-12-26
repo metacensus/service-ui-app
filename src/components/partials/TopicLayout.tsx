@@ -4,6 +4,7 @@ import { Button, EmptyState, PaperNames } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
+import { JoinBand } from "@/features/members";
 import { papersQuery, publicationsOf } from "@/features/papers";
 import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
@@ -20,14 +21,14 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
     return (
       // The page's h1 takes the empty state's title, so the page names itself.
       <EmptyState
+        title={<span role="heading" aria-level={1}>Topic not found</span>}
         action={
           <Button variant="primary" href={topics.href} {...topics.linkProps}>
             Back to Topics
           </Button>
         }
       >
-        <h1 className="mc-empty-title">Topic not found</h1>
-        <p>This topic doesn&apos;t exist, or was removed.</p>
+        This topic doesn&apos;t exist, or was removed.
       </EmptyState>
     );
   }
@@ -36,6 +37,7 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
     <PaperNames papers={publications ?? []}>
       <TopicHeader topicId={topicId} />
       <TopicFlowNav topicId={topicId} />
+      <JoinBand topicId={topicId} />
       {data && <PushRecentlyViewedTopic topicId={topicId} />}
       {children}
     </PaperNames>
