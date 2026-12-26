@@ -6,8 +6,8 @@ import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
-async function open(page: Page, replies?: AgentMessage[][]) {
-  await serveFake(page, createFake({ fixture: stepsFixture(), replies }));
+async function open(page: Page, replies?: AgentMessage[][], fixture = stepsFixture()) {
+  await serveFake(page, createFake({ fixture, replies }));
   await page.goto("/topics/t1/topic-workbench/as1");
   await expect(page.getByRole("heading", { name: "Agent's model" })).toBeVisible();
 }
@@ -67,6 +67,16 @@ test("Explain this sends the step to the agent, whose answer arrives quoting it"
   const thread = page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" });
   await expect(thread).toContainText("pool(effect_sizes=s1, method=random_effects, tau_squared=reml)");
   await expect(thread).toContainText("Random effects lets each study have its own true effect.");
+});
+
+test("a step holding a long unbroken token wraps inside its row on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const fixture = stepsFixture();
+  fixture.specs[0]!.plan[5]!.call = `leave_one_out_${"x".repeat(120)}`;
+  await open(page, undefined, fixture);
+  const row = steps(page).getByRole("listitem").nth(5);
+  expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 });
 
 test("a wrapped line of a sentence starts at the sentence's left edge, not the number's", async ({ page }) => {

@@ -17,7 +17,7 @@ const VIEWS = [
 /** A step's sentence: words, values in code, and a chip naming an earlier step. The word before a chip travels with it in
  *  one unbroken span, so the chip never starts a line. A step with no sentence reads as its call. */
 const Sentence = ({ parts, fallback }: { parts: readonly Part[] | undefined; fallback: string }) => {
-  if (!parts) return <code>{fallback}</code>;
+  if (!parts) return <code className="break-all">{fallback}</code>;
   return parts.map((part, i) => {
     if ("text" in part) {
       const next = parts[i + 1];
@@ -33,7 +33,7 @@ const Sentence = ({ parts, fallback }: { parts: readonly Part[] | undefined; fal
         </Fragment>
       );
     }
-    if ("code" in part) return <code key={i}>{part.code}</code>;
+    if ("code" in part) return <code key={i} className="break-all">{part.code}</code>;
     return null;
   });
 };
@@ -56,7 +56,7 @@ const Step = ({ step, plan, position, chat }: { step: AnalysisStep; plan: readon
   </Popover>
 );
 
-const was = (call: string) => <span className="col-start-2 block text-xs">was {call}</span>;
+const was = (call: string) => <span className="col-start-2 block text-xs break-all">was {call}</span>;
 
 /** The agent's half of the plan, as Readable sentences or as Calls, the plan as written. The
  *  view already holds a previewed proposal's steps. One a proposal changes
