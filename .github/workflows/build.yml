@@ -38,10 +38,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # corepack, from npm since Node 25 ships without it, installs the pnpm that packageManager pins; it runs before setup-node, whose pnpm cache needs it.
+      - run: npm install -g corepack@0.36.0 && corepack enable
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: pnpm
 
       - name: Install dependencies
         run: make deps
@@ -54,6 +57,7 @@ jobs:
     permissions:
       contents: read
     with:
+      install: npm install -g corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile
       command: make test-browser
       append-args: false
       engines: '["chromium"]'
@@ -66,6 +70,7 @@ jobs:
     permissions:
       contents: read
     with:
+      install: npm install -g corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile
       command: make test-browser
       append-args: false
       engines: '["firefox", "webkit"]'
@@ -98,10 +103,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # corepack, from npm since Node 25 ships without it, installs the pnpm that packageManager pins; it runs before setup-node, whose pnpm cache needs it.
+      - run: npm install -g corepack@0.36.0 && corepack enable
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: pnpm
 
       - name: Install dependencies
         run: make deps
