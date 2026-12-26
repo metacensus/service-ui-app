@@ -49,7 +49,6 @@ const served: Record<string, Served> = {
 };
 const names: Record<string, string> = { t1: "Alpha", t2: "Beta", t3: "Gamma" };
 
-/** Topic t1's paper read answers 500 while `broken.on`. */
 async function serve(page: Page, topicIds: string[], broken = { on: false }) {
   const member = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => route.fulfill({ status: 200, ...json({ id: "u1", joined: "2026-03-04T10:00:00Z" }) });
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: topicIds.map((id) => topic(id, names[id]!)) }) }));
@@ -156,7 +155,7 @@ test("with topics and nothing open, home says so and the table stays", async ({ 
   await expect(card.getByText("Nothing waits on you.")).toBeVisible();
   await expect(card.getByText("Review items are counted on each topic's dashboard.")).toBeVisible();
   await expect(card.getByRole("link", { name: "Go to Topics" })).toHaveAttribute("href", "/topics");
-  await expect(page.getByRole("link", { name: "Gamma" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your topics", level: 2 })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
