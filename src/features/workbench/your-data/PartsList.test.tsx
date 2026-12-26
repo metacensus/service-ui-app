@@ -11,6 +11,7 @@ import { partsData, partsSelection } from "./partsFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
+vi.mock("./PapersLine", () => ({ PapersLine: () => null }));
 
 import YourData from "./YourData";
 

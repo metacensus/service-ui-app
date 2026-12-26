@@ -20,6 +20,7 @@ import { SAVE_RULE } from "./save";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
+vi.mock("./PapersLine", () => ({ PapersLine: () => null }));
 vi.mock("@/features/papers", async (importOriginal) =>
   (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => COUNT_TITLES[id as keyof typeof COUNT_TITLES] ?? id),
 );
