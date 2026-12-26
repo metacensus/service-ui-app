@@ -17,4 +17,3 @@ export function emptyText(provenance?: ProvenanceEntry | null): string {
 /** A value already in words, or what an empty one says. */
 export const wordsOrEmpty = (words: unknown, provenance?: ProvenanceEntry | null): string =>
   words === null || words === undefined || words === "" ? emptyText(provenance) : String(words);
-}
