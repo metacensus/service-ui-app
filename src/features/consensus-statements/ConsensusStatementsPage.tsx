@@ -7,7 +7,7 @@ import { useTopic } from "@/hooks/useTopics";
 import type { Prop } from "../../../types/Prop";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useEffect, useRef, useState } from "react";
-import { nextWaiting, sectionsOf, statementsOf } from "./positions";
+import { isGuideline, nextWaiting, sectionsOf, statementsOf } from "./positions";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 
@@ -71,9 +71,13 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         onOpen={() => {
           // The order the voter saw is where "next" is read, before the votes re-sort it.
           waitingIds.current = waiting.map((waiter) => waiter.id);
+          setFocusAfter(undefined);
           setOpenId(statement.id);
         }}
-        onClose={() => setOpenId(undefined)}
+        onClose={() => {
+          setFocusAfter(undefined);
+          setOpenId(undefined);
+        }}
         onCast={() => {
           setFocusAfter({ cast: statement.id, target: nextWaiting(waitingIds.current, statement.id) });
           setOpenId(undefined);
@@ -95,6 +99,12 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         <ErrorState onRetry={() => void refetchMembers()}>
           Could not read this topic&apos;s members, so Vote is hidden.
         </ErrorState>
+      )}
+
+      {!member && !settling && !membersError && statements.some(isGuideline) && (
+        <p role="status" className="text-sm">
+          Only this topic&apos;s members can see the evidence questions guideline statements rest on.
+        </p>
       )}
 
       {settling ? (

@@ -44,10 +44,17 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-/** The run `runId` names, sealed or not, or without one the most recently recorded sealed run; `null` when there is no such run. */
-export function selectRun(runs: Run[], runId?: string): Run | null {
-  if (runId) return runs.find((r) => r.id === runId) ?? null;
-  return latestSealed(runs);
+/** Why no run is selected: the topic has no run, none is sealed, or the address names an id the topic lacks. */
+export type NoRunWhy = "none" | "unsealed" | "unknown";
+
+export type RunSelection = { run: Run | null; why?: NoRunWhy };
+
+/** The run `runId` names, sealed or not, or without one the most recently recorded sealed run; `why` says what is missing when `run` is null. */
+export function runSelection(runs: Run[], runId?: string): RunSelection {
+  const run = runId ? (runs.find((r) => r.id === runId) ?? null) : latestSealed(runs);
+  if (run) return { run };
+  if (runId) return { run, why: "unknown" };
+  return { run, why: runs.length > 0 ? "unsealed" : "none" };
 }
 
 export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);

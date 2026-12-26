@@ -28,7 +28,6 @@ import {
   useReviewEvidence,
 } from "../model/reviewEvidence";
 import {
-  questionDetail,
   questionField,
   taskHistory,
   taskQuestionMembers,
@@ -70,16 +69,13 @@ type ReviewTaskViewProps = {
   /** Why no member decides here, shown in place of the controls. */
   readOnly: string | null;
   decide: (decision: JudgmentDecision) => Promise<unknown>;
-  /** A member's name, by user id. */
   nameOf: (userId: string) => string;
   comments: ReviewComment[];
   reviewerName: string | null;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
-  /** Where comments are kept. */
   storageMode: "persistent" | "memory";
 };
 
-// What a one-question task says of the rows its one decision covers, when no row headers name them.
 const rowEntriesLine = (rows: number) =>
   rows > 1 ? `Applies to ${rows.toLocaleString("en-US")} rows; the decision covers every one.` : "";
 
@@ -134,9 +130,9 @@ const ReviewTaskView = ({
     name(task.paperId),
   );
 
-  // Every question holds a value, which `focusValue` below reads too.
-  const focusDetail = questionDetail(doc, detail, focus)!;
-  const focusValue = wordsOrEmpty(detail.questions[focus].values[0].value);
+  // Every question holds a value.
+  const first = detail.questions[focus].values[0];
+  const focusValue = wordsOrEmpty(first.value);
 
   // Any member's latest judgment is the task's state; the member's own is their decision.
   const taskState = reviewState(judgments, itemKey);
@@ -173,7 +169,6 @@ const ReviewTaskView = ({
     })),
   };
 
-  // The item's kind and source line sit in "Where the value comes from".
   const meta = [terms.reviewKind(detail.kind), detail.source_line].filter(Boolean).join(" · ");
   const rowsEntry = single && detail.questions[0].spans;
   const scope = single
@@ -253,7 +248,7 @@ const ReviewTaskView = ({
         evidence={evidence}
         subject={questionSubject(focus)}
         value={focusValue}
-        rules={focusDetail.rules}
+        rules={first.rules}
         sources={doc.evidence.sources}
         meta={meta}
       />

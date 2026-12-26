@@ -32,9 +32,9 @@ describe("Upload", () => {
 
   it("shows the organization's seal its press makes, and no signature of the member's own", () => {
     const markup = render();
-    expect(markup).toContain('data-badge="org-signature"');
+    expect(markup).toContain('data-badge="org-seal"');
     expect(markup).not.toContain('data-badge="user-signature"');
-    expect(markup).toContain("An organization signs it");
+    expect(markup).toContain("An organization seals it");
   });
 
   it("says what was not saved, with the refusal's own words", () => {

@@ -26,7 +26,8 @@ import {
   cellText,
   type RunResultsData,
 } from "./runModel";
-import { usePaperPdf, useRunResults, useRunTerms } from "./runQueries";
+import { NoRun } from "./NoRun";
+import { usePaperPdf, useRunResults, useRunSelection, useRunTerms } from "./runQueries";
 
 type RunResultsProps = {
   topicId: string;
@@ -141,6 +142,7 @@ export function RunResultsView({
 
 export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
   const { data, error, isPending, refetch } = useRunResults(topicId, paperId);
+  const why = useRunSelection(topicId).data?.why;
   // The files are read once the run's results are, and not for a topic without a run.
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
   const { name } = useTopicPapers(topicId);
@@ -165,7 +167,7 @@ export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
       </ErrorState>
     );
   if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
-  if (!data) return <EmptyState title="No run yet">This topic has no run to show.</EmptyState>;
+  if (!data) return <NoRun why={why} />;
   if (gate.error || !gate.withheld)
     return <ErrorState onRetry={gate.retry}>The run's results could not be loaded.</ErrorState>;
   const withheld = gate.withheld.get(paperId);
