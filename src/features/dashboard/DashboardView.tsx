@@ -13,7 +13,7 @@ import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialo
 import { LINE_NAMES } from "@/features/topic-dashboard/model/open";
 import { formatDate } from "@/lib/date";
 import { useState } from "react";
-import { OpenLine, type Link } from "./OpenLine";
+import { OpenLine, type Link } from "@/features/topic-dashboard/components/OpenLine";
 import { HOME_LINES, type TopicOpen, type TopicRef, type TopicRow } from "./model";
 
 export type DashboardState =
@@ -132,7 +132,6 @@ export function DashboardView({
   ];
 
   const topics = link("/topics");
-  const filterLabel = "Filter topics";
   return (
     <>
       <PageHeader title={state.name ? `Hello, ${state.name}` : "Hello"} />
@@ -157,11 +156,10 @@ export function DashboardView({
         <>
           <OpenCard open={state.open} retryOpen={state.retryOpen} link={link} />
           <Card title="Your topics" level={2} className="mt-6">
-            <p aria-hidden="true" className="mb-2 text-sm text-muted-foreground">{filterLabel}</p>
             <DataTable
               className="[contain:inline-size]"
               label="Your topics"
-              filterLabel={filterLabel}
+              filterLabel="Filter topics"
               rows={state.rows}
               columns={columns}
               rowKey={(row) => row.id}

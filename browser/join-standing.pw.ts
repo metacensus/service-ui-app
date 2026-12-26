@@ -42,18 +42,27 @@ async function emptyTopic(page: Page, members: unknown[] = []) {
   await page.route(`**${api}/topic/t1/member/*`, (route) => route.fulfill(json({ id: "u1", recorded })));
 }
 
+test("a non-member's dashboard holds the join band and its one Ask to join, with no Open for you card", async ({ page }) => {
+  await emptyTopic(page);
+  await page.goto("/topics/t1/topic-dashboard");
+  await expect(page.getByRole("region", { name: "Join this topic" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
 test("the retired Details address opens the topic's dashboard", async ({ page }) => {
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-details");
   await expect(page).toHaveURL(/\/topics\/t1\/topic-dashboard$/);
 });
 
-test("the empty Members panel says where people ask to join, with one Contributors link", async ({ page }) => {
+test("the empty Members panel says where people ask to join, with no link to all its members", async ({ page }) => {
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-dashboard");
   const panel = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });
-  await expect(panel.getByText("No one has joined yet. People ask to join from Topics or from this page.")).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Contributors" })).toHaveCount(1);
+  await expect(panel.getByText("No one has joined yet.")).toBeVisible();
+  await expect(panel.getByText("People ask to join from Topics or from this page.")).toBeVisible();
+  await expect(panel.getByRole("link", { name: /^All \d+ members?$/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

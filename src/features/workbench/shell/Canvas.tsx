@@ -17,18 +17,16 @@ import type { Marks } from "../proposals/model";
 import "../proposals/preview.css";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
-import { UnusableRun, type SpecHandle } from "../spec/useSpec";
+import type { SpecHandle } from "../spec/useSpec";
 import type { Proposed, SectionChat } from "./section";
 import YourData, { COUNTS_CONTROL } from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
 
-const final = (error: unknown) => isRefusal(error) || missing(error) || error instanceof UnusableRun;
+const final = (error: unknown) => isRefusal(error) || missing(error);
 
 const failure = (error: unknown) =>
-  error instanceof UnusableRun
-    ? error.message
-    : missing(error)
+  missing(error)
     ? "This exploration does not exist in this topic."
     : refusal(error, {
         unavailable: "The Workbench is not available yet.",
@@ -38,8 +36,7 @@ const failure = (error: unknown) =>
 
 /** The member's canvas: the spec in view, each section mounted from its own
  *  folder. While a proposal is previewed, each section is told what it changes
- *  from the latest revision, a held exploration having none to compare with,
- *  and the rest of the canvas dims. At rest, `marks` tells Your data, the
+ *  from the latest revision, and the rest of the canvas dims. At rest, `marks` tells Your data, the
  *  Agent's model and the studies what the live proposal touches and what an
  *  Apply just wrote. With a finished result in view the plan folds to one
  *  line per half. While results are compared, the comparison takes the
@@ -112,7 +109,7 @@ const Canvas = ({
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
       ) : (
-        <LoadingState label="Loading the exploration" lines={4} />
+        <LoadingState label="Loading the exploration" count={4} />
       )}
     </section>
   );

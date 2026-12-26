@@ -1,6 +1,7 @@
 import {
   Analysis_Status,
   AnalysisChatMessage_Role,
+  AnalysisMeasure_Kind,
   AnalysisSandbox_Kind,
   AnalysisSession_State,
   apiPrefix,
@@ -75,7 +76,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const revisions = (id: string) => specs.filter((s) => s.id === id);
   const latest = (id: string): AnalysisSpec | undefined => revisions(id).at(-1);
 
-  const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">) => {
+  const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">, fromProposal = 0) => {
     const spec: AnalysisSpec = {
       id,
       recorded: new Date().toISOString(),
@@ -87,7 +88,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       comparability: content.comparability,
       plan: content.plan,
       sandbox: content.sandbox,
-      fromProposal: 0,
+      fromProposal,
       changes: [],
       preview: previewOf(content, fixture.results, fixture.effects),
     };
@@ -185,6 +186,9 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       if (confirmation) {
         const req = body as { revision: number };
         if (req.revision !== spec.revision) return stale();
+        // The contract's rule, written out: all four parts of the question are set.
+        const { selection: s } = spec;
+        if (!s?.outcome || !s.exposure || !s.comparator || !s.measure || s.measure === AnalysisMeasure_Kind.Unspecified) return fail(422, "incomplete", "The revision's question is not complete.");
         const confirmed = { recorded: new Date().toISOString(), topicId: TOPIC, analysisSpecId: id, revision: req.revision, userId: "u1" };
         specs[specs.lastIndexOf(spec)] = { ...spec, confirmation: confirmed };
         return ok(confirmed);
@@ -198,7 +202,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       if (req.expectedRevision !== spec.revision) return stale();
       if (messages.some((m) => m.analysisSpecId === id) && req.sandbox !== spec.sandbox)
         return fail(409, "sandbox_changed", "The session runs in another sandbox.");
-      return ok(served(writeSpec(id, spec.revision + 1, "u1", req)));
+      return ok(served(writeSpec(id, spec.revision + 1, "u1", req, req.fromProposal ?? 0)));
     }
 
     if (!id) {

@@ -1,5 +1,5 @@
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { AskToJoin, isMember, useTopicMembers, useUsers } from "@/features/members";
+import { isMember, useTopicMembers, useUsers } from "@/features/members";
 import { useProps, useTopicVotes } from "@/hooks/useProps";
 import { sameEntityId } from "@/lib/entityId";
 import { useRouterLink } from "@/lib/routerLink";
@@ -7,7 +7,7 @@ import { useTopic } from "@/hooks/useTopics";
 import type { Prop } from "../../../types/Prop";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useEffect, useRef, useState } from "react";
-import { nextWaiting, sectionsOf, statementsOf } from "./positions";
+import { isGuideline, nextWaiting, sectionsOf, statementsOf } from "./positions";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 
@@ -71,9 +71,13 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         onOpen={() => {
           // The order the voter saw is where "next" is read, before the votes re-sort it.
           waitingIds.current = waiting.map((waiter) => waiter.id);
+          setFocusAfter(undefined);
           setOpenId(statement.id);
         }}
-        onClose={() => setOpenId(undefined)}
+        onClose={() => {
+          setFocusAfter(undefined);
+          setOpenId(undefined);
+        }}
         onCast={() => {
           setFocusAfter({ cast: statement.id, target: nextWaiting(waitingIds.current, statement.id) });
           setOpenId(undefined);
@@ -91,17 +95,16 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
 
   return (
     <div className="mt-6 grid gap-4">
-      {members && !member && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm">Members vote on statements.</p>
-          <AskToJoin topicId={topicId} />
-        </div>
-      )}
-
       {membersError && (
         <ErrorState onRetry={() => void refetchMembers()}>
           Could not read this topic&apos;s members, so Vote is hidden.
         </ErrorState>
+      )}
+
+      {!member && !settling && !membersError && statements.some(isGuideline) && (
+        <p role="status" className="text-sm">
+          Only this topic&apos;s members can see the evidence questions guideline statements rest on.
+        </p>
       )}
 
       {settling ? (

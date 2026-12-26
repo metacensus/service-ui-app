@@ -6,7 +6,7 @@ import { useState } from "react";
 import { VoteDialog } from "@/features/consensus-statements";
 import { findVoteForUser } from "@/lib/entityId";
 import { questionOf } from "../model";
-import VoteMeters from "./VoteMeters";
+import VoteMeters, { membersFailure, tallyLoading } from "./VoteMeters";
 
 type QuestionProps = {
   topicId: string;
@@ -30,9 +30,7 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
         empty={
           <EmptyState
             action={member && <Button variant="secondary" onClick={onPropose}>Propose a scientific question</Button>}
-          >
-            No scientific question has been set for this topic.
-          </EmptyState>
+           title="No scientific question has been set for this topic." />
         }
         loading={<LoadingState label="Loading the question" />}
         error={<ErrorState onRetry={() => void propsQuery.refetch()}>Could not load the scientific question.</ErrorState>}
@@ -50,7 +48,7 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
                   query={votesQuery}
                   isEmpty={() => false}
                   empty={null}
-                  loading={<LoadingState label="Loading the votes" lines={1} />}
+                  loading={<LoadingState label="Loading the votes" count={1} />}
                   error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
                   className="max-w-xl"
                 >
@@ -61,9 +59,9 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
                         {members.data ? (
                           <VoteMeters prop={question} votes={votes} members={members.data} />
                         ) : members.isError ? (
-                          <ErrorState onRetry={() => void members.refetch()}>Could not load the members the votes are counted out of.</ErrorState>
+                          <ErrorState onRetry={() => void members.refetch()}>{membersFailure(members.error.message)}</ErrorState>
                         ) : (
-                          <LoadingState label="Loading the members" lines={1} />
+                          <LoadingState label={tallyLoading} count={1} />
                         )}
                         {member && (
                           <div>

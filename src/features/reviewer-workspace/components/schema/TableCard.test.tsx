@@ -6,7 +6,7 @@ import { COLUMN_KINDS } from "./kinds";
 import { columnsLabel, TableCard } from "./TableCard";
 
 const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [], tickWidth: 3 };
-const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ field, name: field, printed: undefined, filled, kind });
+const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ table: "sample", field, name: field, printed: undefined, filled, kind });
 type Over = { opened?: boolean; selected?: boolean; rows?: number; columns?: ReturnType<typeof column>[]; tickWidth?: number; children?: string[] };
 const render = (over: Over = {}) =>
   renderToString(

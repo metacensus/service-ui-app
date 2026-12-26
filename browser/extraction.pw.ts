@@ -5,7 +5,7 @@ import {
   type Publication,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({
   signedIn: true,
@@ -73,7 +73,7 @@ test("a successful empty run list needs no retry", async ({ page }) => {
   await stubPaper(page);
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [] })));
   await page.goto("/topics/t1/topic-review/results/p1");
-  await expect(page.getByText("No run yet")).toBeVisible();
+  await expect(page.getByText("No run yet.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
@@ -197,7 +197,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   // One column leaves the Columns menu nothing to choose.
   await expect(page.getByRole("button", { name: "Columns" })).toHaveCount(0);
   // The flow nav's steps fade to their new state, and axe reads a colour mid-fade.
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   const names = page.getByRole("grid", { name: "Papers with results" }).getByRole("link");
@@ -287,4 +287,22 @@ test("Extraction's old addresses redirect, keeping the query", async ({ page }) 
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema\?run=r1$/);
   await page.goto("/topics/t1/topic-extraction/p1?run=r1&sort=descending");
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\/p1\?run=r1&sort=descending$/);
+});
+
+test("the results index of a lone unsealed run says no run is sealed and lists the run", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "still-writing", papers: [], frames: [] }] })),
+  );
+  await page.goto("/topics/t1/topic-review/results");
+  await expect(page.getByText("No sealed run yet.")).toBeVisible();
+  await expect(page.getByLabel("Run").getByRole("option", { name: /still-writing/ })).toHaveCount(1);
+});
+
+test("the results index of an unknown run offers the newest sealed run, keeping the order", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/run`, (route) =>
+    route.fulfill(json({ items: [{ id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", papers: [], frames: [], seal: {} }] })),
+  );
+  await page.goto("/topics/t1/topic-review/results?run=gone&sort=ascending");
+  await expect(page.getByText("Unknown run.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Show the newest sealed run" })).toHaveAttribute("href", "/topics/t1/topic-review/results?sort=ascending");
 });

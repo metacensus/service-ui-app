@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, EmptyState, ErrorState, LoadingState, PageHeader, RadioGroup, SegmentedControl } from "@metacensus/library-ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice, PageHeader, Choice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
-import { dataSetCounts, SANDBOXES, startTarget, type Sandbox } from "./model";
+import { useCreateSpec } from "../spec/useSpec";
+import { writeFailure } from "../spec/write";
+import { dataSetCounts, SANDBOXES, specTarget, startContent, type Sandbox } from "./model";
 import { useDataSets } from "./useDataSets";
 
 const NewExploration = ({ topicId }: { topicId: string }) => {
@@ -11,9 +13,15 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
   const [runId, setRunId] = useState<string | null>(null);
   const [sandbox, setSandbox] = useState<Sandbox>("python");
 
+  const create = useCreateSpec(topicId);
+
+  // The spec is created at once, with the question's parts unset, and the Workbench opens at its id.
   const start = () => {
-    if (runId === null) return;
-    void navigate(startTarget(topicId, runId, sandbox));
+    const dataSet = dataSets.find((d) => d.runId === runId);
+    if (!dataSet || create.isPending) return;
+    create.mutate(startContent(dataSet, sandbox), {
+      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id)),
+    });
   };
 
   return (
@@ -23,7 +31,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
         description="Choose the data to explore and the sandbox to work in."
       />
       {isPending ? (
-        <LoadingState label="Loading the data sets" lines={2} />
+        <LoadingState label="Loading the data sets" count={2} />
       ) : error ? (
         <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
           {refusal(error, {
@@ -33,15 +41,16 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
           })}
         </ErrorState>
       ) : dataSets.length === 0 ? (
-        <EmptyState>
-          This topic has no extraction run yet. Once its papers are extracted, the run appears here as a data set.
-        </EmptyState>
+        <EmptyState title="This topic has no extraction run yet.">
+Once its papers are extracted, the run appears here as a data set.
+</EmptyState>
       ) : (
         <>
-          <RadioGroup
+          <Choice
             label="Data set"
             name="data-set"
             value={runId}
+            visible={dataSets.length}
             onChange={setRunId}
             options={dataSets.map((dataSet) => ({
               value: dataSet.runId,
@@ -52,7 +61,8 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
                 dataSet.fields === undefined ? "No schema yet, so it can't be explored." : dataSetCounts(dataSet) || undefined,
             }))}
           />
-          <SegmentedControl
+          <Choice
+            look="segments"
             label="Sandbox"
             name="sandbox"
             value={sandbox}
@@ -64,10 +74,11 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
             Fixed for this exploration.
           </p>
           <div>
-            <Button disabled={runId === null} onClick={start}>
+            <Button disabled={runId === null || create.isPending} onClick={start}>
               Start
             </Button>
           </div>
+          {create.error && <Notice tone="problem" role="alert">{writeFailure(create.error, "The exploration was not created")}</Notice>}
         </>
       )}
     </section>

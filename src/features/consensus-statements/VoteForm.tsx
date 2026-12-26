@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { PropCitation, VoteSigned } from "@metacensus/library-api";
 import {
   Button,
-  ChoiceCards,
+  Choice,
   Field,
   Label,
   StatusLine,
@@ -92,7 +92,7 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
       toast.show({
         title: "Vote recorded",
         body: `You voted ${positionOf(chosen)?.label} on “${shortened(statement.content.description)}”.`,
-        tone: "done",
+        tone: "positive",
       });
       onCast?.();
     },
@@ -168,6 +168,9 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
     <form
       aria-label={`Vote on ${voteSubject(statement.content.type).noun}`}
       className="grid gap-4"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && onCancel && !cast.isPending) onCancel();
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (position) cast.mutate(position);
@@ -191,7 +194,7 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
         )}
       </p>
 
-      <ChoiceCards
+      <Choice look="cards"
         label="Your position"
         options={positionsFor(statement.content.type)}
         value={position}

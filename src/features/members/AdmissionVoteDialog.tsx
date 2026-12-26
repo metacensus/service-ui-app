@@ -6,8 +6,8 @@ import { apiClient } from "@/lib/apiClient";
 import { countryName } from "@/lib/countries";
 import { formatDate } from "@/lib/date";
 import { Vote_Position, type Member, type UserRecord, type VoteSigned } from "@metacensus/library-api";
-import { Button, ChoiceCards, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
-import { tally } from "../topic-dashboard/model/tally";
+import { Button, Choice, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { MAJORITY_RULE, tally } from "../topic-dashboard/model/tally";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { noteOf, type Admission } from "./admissions";
@@ -94,7 +94,7 @@ function VoteForm({ topicId, admission, self, mine, user, proposer, votes, membe
       }}
     >
       <WhoIsAsking admission={admission} name={name} user={user} proposer={proposer} votes={votes} members={members} />
-      <ChoiceCards
+      <Choice look="cards"
         label="Your position"
         options={POSITIONS}
         value={position}
@@ -133,7 +133,7 @@ function VoteForm({ topicId, admission, self, mine, user, proposer, votes, membe
   );
 }
 
-/** Who is asking, what they wrote, who proposed them, how the vote stands and the rule that decides it. */
+/** Who is asking, what they wrote, who proposed them, how the vote stands and the rule its tally counts by. */
 export function WhoIsAsking({
   admission,
   name,
@@ -167,9 +167,7 @@ export function WhoIsAsking({
       <p>
         {counts.for} admit, {counts.against} do not admit, {counts.abstain} abstain.
       </p>
-      <p className="text-sm text-mc-ink-secondary">
-        It passes when more than half of the members counted vote Admit; an abstention counts as counted. A passed vote admits them.
-      </p>
+      <p className="text-sm text-mc-ink-secondary">{MAJORITY_RULE}</p>
     </div>
   );
 }

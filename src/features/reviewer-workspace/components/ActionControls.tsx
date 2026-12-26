@@ -28,6 +28,10 @@ type ActionControlsProps = {
 };
 
 type Open = "corrected" | "rejected" | null;
+type Act = Exclude<Open, null> | "confirmed";
+
+const firstField = (form: HTMLFormElement | null) =>
+  form?.querySelector<HTMLElement>("input, textarea");
 
 // Confirm records at once; Correct and Reject open the field their record needs. The
 // member's latest decision is always shown, so deciding again is explicit.
@@ -47,19 +51,23 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
 
   // The opened field takes focus, the first one a person types in.
   useEffect(() => {
-    if (shown) formRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+    if (shown) firstField(formRef.current)?.focus();
   }, [shown]);
 
-  // The button a closed form hands focus back to, once the buttons are enabled again.
-  const [refocus, setRefocus] = useState<Exclude<Open, null> | null>(null);
+  // Where focus goes once the buttons are enabled again: a button, or the open form's refused field.
+  const [refocus, setRefocus] = useState<Act | "field" | null>(null);
   useEffect(() => {
     if (!refocus || busy) return;
-    rowRef.current?.querySelector<HTMLElement>(`[data-act="${refocus}"]`)?.focus();
+    const target =
+      refocus === "field"
+        ? firstField(formRef.current)
+        : rowRef.current?.querySelector<HTMLElement>(`[data-act="${refocus}"]`);
+    target?.focus();
     setRefocus(null);
   }, [refocus, busy]);
 
-  const close = () => {
-    setRefocus(shown);
+  const close = (back: Open = shown) => {
+    setRefocus(back);
     setOpen(null);
     setError(null);
   };
@@ -75,32 +83,34 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
     setError(null);
     try {
       await onDecide(decision);
-      setRefocus(shown);
-      setOpen(null);
+      close(decision.act === "confirmed" ? null : shown);
       setCorrectedValue("");
       setNote("");
     } catch (cause) {
       setError(decisionRefusal(cause));
+      setRefocus(decision.act === "confirmed" ? "confirmed" : "field");
     } finally {
       setBusy(false);
     }
   };
 
+  const complete =
+    shown === "corrected" ? correctedValue.trim() !== "" : shown === "rejected" && reason !== "";
   const submit = () => {
-    if (shown === "rejected" && reason) return void run({ itemKey, act: "rejected", note: reason });
-    if (shown === "corrected" && cell && correctedValue.trim() !== "") {
+    if (!complete || disabled) return;
+    if (shown === "rejected") return void run({ itemKey, act: "rejected", note: reason });
+    if (shown === "corrected" && cell) {
       const parsed = parseCorrectionValue(correctedValue, cell);
       if (!parsed.ok) return setError(parsed.error);
       void run({ itemKey, act: "corrected", corrected: parsed.value, note: reason || undefined });
     }
   };
 
-  const complete = shown === "corrected" ? correctedValue.trim() !== "" : reason !== "";
   // Enter in a note submits it; Shift+Enter breaks the line.
   const enterSubmits = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (complete && !disabled) submit();
+      submit();
     }
   };
 
@@ -115,11 +125,12 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
         ref={rowRef}
         role="group"
         aria-label="Decision"
-        className="flex flex-wrap items-center gap-3"
+        className="grid auto-cols-fr grid-flow-col items-center gap-2 sm:flex sm:flex-wrap sm:gap-3"
       >
         <Button
           type="button"
           variant="primary"
+          data-act="confirmed"
           disabled={disabled}
           onClick={() => {
             // A refusal of Confirm shows under the row, not in a form it left open.
@@ -162,7 +173,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
           className="flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (complete && !disabled) submit();
+            submit();
           }}
         >
           {shown === "corrected" && (
@@ -175,7 +186,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
               />
             </Field>
           )}
-          <Field>
+          <Field error={shown === "rejected" ? error : null}>
             <Label>{shown === "rejected" ? "Why is it wrong?" : "Note (optional)"}</Label>
             <Textarea
               rows={2}
@@ -193,13 +204,13 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
             <Button type="submit" variant="primary" disabled={disabled || !complete}>
               {shown === "corrected" ? "Save correction" : "Save rejection"}
             </Button>
-            <Button type="button" variant="text" disabled={busy} onClick={close}>
+            <Button type="button" variant="text" disabled={busy} onClick={() => close()}>
               Cancel
             </Button>
           </div>
         </form>
       )}
-      {error && shown !== "corrected" && <FieldError>{error}</FieldError>}
+      {error && !shown && <FieldError>{error}</FieldError>}
     </div>
   );
 };

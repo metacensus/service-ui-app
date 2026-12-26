@@ -1,7 +1,7 @@
 import { AnalysisSandbox_Kind, AnalysisSession_State, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import { NOT_CONNECTED } from "../src/features/workbench/chat/seam";
-import { NO_SANDBOX, NOT_READ, NOT_SAVED, PENDING } from "../src/features/workbench/chat/thread";
+import { NO_SANDBOX, NOT_READ, PENDING } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -116,15 +116,38 @@ test("a sent message is pending until the agent's proposal is listed, a full-wid
   expect(latest("as2").sandbox).toBe(AnalysisSandbox_Kind.StatsPython);
 });
 
-test("a new exploration shows its sandbox from the address and is held until its selection is complete", async ({ page }) => {
-  await open(page, "/topics/t1/topic-workbench/new?run=run-1&sandbox=r");
+test("a new exploration is saved at Start, and its chat takes a message before any part of the question is set", async ({ page }) => {
+  const { latest } = await open(page, "/topics/t1/topic-workbench", { replies: [[{ text: "It holds toxicity outcomes by variant." }]] });
+  await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+  await page.getByRole("radio", { name: "R", exact: true }).check({ force: true });
+  await page.getByRole("button", { name: "Start" }).click();
+
+  await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
   await expect(page.getByRole("heading", { name: "New exploration", level: 1 })).toBeVisible();
   await expect(page.getByText("R · fixed")).toBeVisible();
   await expect(page.getByRole("region", { name: "Your data" })).toContainText("Not set");
+  expect(latest("as-new-1")).toMatchObject({ revision: 1, sandbox: AnalysisSandbox_Kind.StatsR });
   const chat = page.getByRole("complementary", { name: "Stats agent" });
-  await expect(chat.getByText(NOT_SAVED)).toBeVisible();
-  await expect(chat.getByRole("list", { name: "Suggestions" })).toHaveCount(0);
-  await expect(page).toHaveURL(/\/topic-workbench\/new\?run=run-1&sandbox=r$/);
+  await expect(chat.getByRole("list", { name: "Suggestions" }).getByRole("button")).toHaveCount(3);
+
+  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
+  await expect(chat.getByRole("list", { name: "Thread" }).getByText("It holds toxicity outcomes by variant.")).toBeVisible();
+});
+
+test.describe("confirming a new exploration", () => {
+  // The browser logs the confirmation the server refuses.
+  test.use({ tolerated: ["/confirmation"] });
+
+  test("names the parts of the question still unset", async ({ page }) => {
+    await open(page, "/topics/t1/topic-workbench");
+    await page.getByRole("radio", { name: /PLUGS2 run 1/ }).check({ force: true });
+    await page.getByRole("button", { name: "Start" }).click();
+    await expect(page).toHaveURL(/as-new-1$/);
+
+    const studies = page.getByRole("region", { name: "Studies" });
+    await studies.getByRole("button", { name: /^Confirm/ }).click();
+    await expect(studies.getByText("The studies can't be confirmed until the question is complete: set its Outcome, Exposure, Comparator and Measure under Your data.")).toBeVisible();
+  });
 });
 
 test.describe("reopened with no run and no sandbox in the address", () => {

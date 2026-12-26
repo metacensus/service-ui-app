@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, Checkbox, Popover, SearchInput, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Checkbox, Popover, SearchInput, Choice } from "@metacensus/library-ui";
 import {
   derivedChange,
   derivedReason,
@@ -12,13 +12,13 @@ import {
   isSparse,
   keepsText,
   labelOf,
-  leftOutByCounts,
   panelSelection,
   plainOf,
-  readingOf,
+  readableBy,
   refusedOf,
   refusedText,
   selectionKeeps,
+  selectionLeftOut,
   slotFilter,
   statsOf,
   takenBy,
@@ -26,6 +26,7 @@ import {
   topText,
   topValues,
   unlistedText,
+  unreadText,
   usedBy,
   valuesShown,
   type Field,
@@ -61,7 +62,7 @@ type PanelProps = {
 const PanelTotal = ({ data, selection, slot, opened, working, note }: Pick<PanelProps, "data" | "selection" | "slot"> & { opened: AnalysisFilter | undefined; working: AnalysisFilter | undefined; note?: string }) => {
   const placed = panelSelection(selection, slot, opened, working);
   const counts = selectionKeeps(data, placed);
-  const derived = leftOutByCounts(data, readingOf(placed), placed?.includeDerived ?? false, placed?.counts);
+  const derived = selectionLeftOut(data, placed);
   return (
     <p role="status" className="text-sm">
       {keepsText(counts)}
@@ -84,7 +85,8 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
   const taken = useMemo(() => takenBy(selection, slot), [selection, slot]);
   const stats = useMemo(() => new Map(data.fields.map((field): [Field, FieldStats] => [field, statsOf(data, field, includeDerived)])), [data, includeDerived]);
   const needle = query.trim().toLowerCase();
-  const groups = groupsOf(data.fields, taken)
+  const readable = useMemo(() => readableBy(data, selection, slot), [data, selection, slot]);
+  const groups = groupsOf(data.fields, taken, readable)
     .map((group) => ({ ...group, fields: group.fields.filter((field) => fieldMatches(field, stats.get(field)!, needle)) }))
     .filter((group) => group.fields.length > 0);
   const picked = working && fieldOf(data, working.field);
@@ -121,8 +123,15 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title} className="flex flex-col gap-1">
               <h3 className="text-sm font-semibold wrap-anywhere">{group.title}</h3>
+              {group.reason && <p className="text-xs">{group.reason}</p>}
               <ul className="flex flex-col gap-1">
                 {group.fields.map((field) => {
+                  if (group.reason)
+                    return (
+                      <li key={field.name} className="rounded border border-dashed border-(--mc-hairline) p-2 text-sm wrap-anywhere">
+                        {plainOf(field.name)}
+                      </li>
+                    );
                   const fieldStats = stats.get(field)!;
                   const sparse = isSparse(fieldStats.fill);
                   const on = working?.field === field.name;
@@ -151,17 +160,24 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
           {groups.length === 0 && <p className="text-sm">No field matches.</p>}
         </div>
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto sm:max-h-[min(28rem,60vh)]">
-          {working && picked && pickedStats ? (
+          {working && picked && pickedStats && !readable(working.field) ? (
+            <>
+              <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
+              <p className="text-sm">{unreadText(working, slot.kind === "clause")}</p>
+            </>
+          ) : working && picked && pickedStats ? (
             <>
               <div className="flex flex-col gap-1">
                 <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
                 {picked.description && <p className="text-xs wrap-anywhere">{picked.description}</p>}
               </div>
-              <SegmentedControl
+              <Choice
+                look="segments"
                 label="Keep rows where the value"
                 name="operator"
                 options={OPERATORS}
-                value={working.operator}
+                // An unset operator keeps no more than an is-not does, as `filterText` reads it.
+                value={working.operator === AnalysisFilter_Operator.In ? AnalysisFilter_Operator.In : AnalysisFilter_Operator.NotIn}
                 onChange={(operator) => setWorking({ ...working, operator })}
               />
               <table aria-label={`${plainOf(picked.name)} values`} className="w-full table-fixed text-sm">

@@ -22,6 +22,8 @@ const fixture = yourDataFixture();
 let data: RunData;
 let latest: AnalysisSpec;
 beforeAll(() => {
+  // jsdom has no ResizeObserver, which the library's overlays and tables read.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
   latest = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
 });
@@ -35,7 +37,7 @@ afterEach(() => {
 });
 
 const handleOf = (write: SpecHandle["write"]): SpecHandle => ({
-  view: { content: contentOf(latest), revision: latest.revision },
+  view: { content: contentOf(latest) },
   latest,
   content: contentOf(latest),
   write,
@@ -86,6 +88,18 @@ describe("Your data's filter panel writes only on Done", () => {
     const box = tick("response");
     act(() => {
       box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(panel()).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("closes on a click outside after a tick and leaves the spec as it was", () => {
+    const { write, panel, open, tick } = mount();
+    open();
+    tick("response");
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      document.body.click();
     });
     expect(panel()).toBeNull();
     expect(write).not.toHaveBeenCalled();

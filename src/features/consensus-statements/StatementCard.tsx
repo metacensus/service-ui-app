@@ -1,14 +1,14 @@
 import { GuidelineFacts } from "@/features/analysis";
-import { VoteMeters } from "@/features/topic-dashboard";
+import { membersFailure, tallyLoading, VoteMeters, votesFailure } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
-import { Prop_Type, type Member, type VoteSigned } from "@metacensus/library-api";
+import { type Member, type VoteSigned } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { memberListQuery } from "@/features/members/queries";
 import { useRef, type ReactNode, type Ref } from "react";
 import type { Prop } from "../../../types/Prop";
-import { kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
+import { isGuideline, kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
 import { VoteForm } from "./VoteForm";
 import { VoteReasons } from "./VoteReasons";
 
@@ -75,7 +75,7 @@ export function StatementCardView({
           {own && <Chip family={own.chip}>Your vote: {own.label}</Chip>}
         </>
       }
-      actions={
+      action={
         <>
           {canVote && !form && (
             <Button ref={voteRef} variant={mine ? "secondary" : "primary"} onClick={onVote}>
@@ -86,10 +86,10 @@ export function StatementCardView({
       }
     >
       {status === "pending" ? (
-        <LoadingState label="Loading the tally" lines={1} />
+        <LoadingState label={tallyLoading} count={1} />
       ) : status === "error" ? (
         <ErrorState onRetry={onRetry}>
-          {failed === "members" ? "Could not load the members the votes are counted out of" : "Could not load the votes"}: {error}
+          {failed === "members" ? membersFailure(error) : votesFailure(error)}
         </ErrorState>
       ) : (
         <div className="grid gap-4">
@@ -155,12 +155,12 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
       status={status}
       failed={failed?.name}
       error={failed?.read.error?.message}
-      onRetry={() => reads.forEach(({ read }) => void read.refetch())}
+      onRetry={() => reads.filter(({ read }) => read.status === "error").forEach(({ read }) => void read.refetch())}
       mine={mine}
       canVote={canVote}
       compact={!!mine && !open}
       detail={
-        statement.content.type === Prop_Type.GuidelineStatement ? (
+        isGuideline(statement) && canVote ? (
           <GuidelineFacts topicId={topicId} statement={statement} />
         ) : undefined
       }

@@ -37,6 +37,7 @@ import { TopicDashboard } from "@/features/topic-dashboard";
 import { Papers } from "@/features/papers";
 import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
 import { ConsensusStatementsPage } from "@/features/consensus-statements";
+import { ProtocolPage } from "@/features/protocol";
 import TopicResultsIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
 import TopicResults from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
 import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
@@ -290,7 +291,7 @@ const topicMembersRoute = createRoute({
   },
 });
 
-// The old Contributors address, which the dashboard's links still use, opens Members.
+// The old Contributors address, which bookmarks and old links still use, opens Members.
 const topicContributorsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-contributors",
@@ -310,6 +311,22 @@ const topicConsensusStatementsRoute = createRoute({
       <>
         {topicConsensusStatementsTab.heading}
         <ConsensusStatementsPage topicId={topicId} />
+      </>
+    );
+  },
+});
+
+const topicProtocolTab = topicTab("Protocol");
+const topicProtocolRoute = createRoute({
+  getParentRoute: () => topicLayoutRoute,
+  path: "topic-protocol",
+  head: topicProtocolTab.head,
+  component: function TopicProtocolRoute() {
+    const { topicId } = topicProtocolRoute.useParams();
+    return (
+      <>
+        {topicProtocolTab.heading}
+        <ProtocolPage topicId={topicId} />
       </>
     );
   },
@@ -478,26 +495,6 @@ const topicWorkbenchRoute = createRoute({
   },
 });
 
-// A new exploration: the run and the sandbox ride in the address until its
-// first run. Without a run there is nothing to explore, so it is the entry page.
-const topicWorkbenchNewRoute = createRoute({
-  getParentRoute: () => topicLayoutRoute,
-  path: "topic-workbench/new",
-  head: topicHead("Workbench"),
-  validateSearch: (search: Record<string, unknown>) => ({
-    run: typeof search.run === "string" ? search.run : "",
-    sandbox: sandboxOf(search.sandbox),
-  }),
-  beforeLoad: ({ search, params }) => {
-    if (!search.run) throw redirect({ to: "/topics/$topicId/topic-workbench", params, replace: true });
-  },
-  component: function TopicWorkbenchNewRoute() {
-    const { topicId } = topicWorkbenchNewRoute.useParams();
-    const { run, sandbox } = topicWorkbenchNewRoute.useSearch();
-    return <Workbench key={run} topicId={topicId} runId={run} sandbox={sandbox} />;
-  },
-});
-
 const topicWorkbenchSpecRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-workbench/$analysisSpecId",
@@ -538,6 +535,7 @@ const routeTree = rootRoute.addChildren([
       topicReviewUnitRoute,
       topicReviewSchemaRoute,
       topicReviewDataRoute,
+      topicProtocolRoute,
       topicAnalysisRoute,
       topicAnalysisQuestionRoute.addChildren([
         topicAnalysisOpenRoute,
@@ -545,7 +543,6 @@ const routeTree = rootRoute.addChildren([
         topicAnalysisAnswerRoute,
       ]),
       topicWorkbenchRoute,
-      topicWorkbenchNewRoute,
       topicWorkbenchSpecRoute,
     ]),
   ]),

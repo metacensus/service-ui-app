@@ -28,7 +28,7 @@ import {
   REVIEW_TASK_DEFAULT_FILTERS,
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
-import { resultsIndexPath, useRunParam, useSelectedRun } from "@/features/extraction";
+import { NoRun, resultsIndexPath, useRunParam, useRunSelection } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
@@ -51,8 +51,10 @@ const TopicReview = ({ params }: Props) => {
   const [showCandidates, setShowCandidates] = useReviewSessionFlag("showCandidates");
 
   const runParam = useRunParam();
-  const run = useSelectedRun(topicId);
-  const runId = run.data?.id ?? null;
+  const selection = useRunSelection(topicId);
+  const runId = selection.data?.run?.id ?? null;
+  // As on the results pages, a topic whose runs cannot be read has no run to show.
+  const why = selection.isPending || runId ? undefined : (selection.data?.why ?? "none");
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
@@ -132,7 +134,7 @@ const TopicReview = ({ params }: Props) => {
           </>
           )
         }
-        actions={
+        action={
           startNext && (
             <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
               Start next task
@@ -143,8 +145,13 @@ const TopicReview = ({ params }: Props) => {
 
       {landing && !emptyApproved && <ReviewProgressHeader panel={landing.panel} />}
 
-      {run.isPending && <LoadingState className="mt-6" label="Loading the run" />}
-      {!run.isPending && !runId && <NoExtraction topicId={topicId} />}
+      {selection.isPending && <LoadingState className="mt-6" label="Loading the run" />}
+      {why === "none" && <NoExtraction topicId={topicId} />}
+      {why && why !== "none" && (
+        <div className="my-6">
+          <NoRun why={why} />
+        </div>
+      )}
 
       {loading && <LoadingState className="mt-6" label="Loading the review" />}
 
@@ -198,7 +205,7 @@ const TopicReview = ({ params }: Props) => {
           {filterBar}
 
           {allDecided && (
-            <Notice tone="success" data-testid="all-decided">
+            <Notice tone="positive" data-testid="all-decided">
               <p>Every task to check is decided.</p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button variant="secondary" size="compact" {...results.linkProps} href={results.href}>
@@ -212,7 +219,7 @@ const TopicReview = ({ params }: Props) => {
           )}
 
           {listedCount === 0 && !(allDecided && shownFilters.status === "open") && (
-            <EmptyState>No tasks match these filters.</EmptyState>
+            <EmptyState title="No tasks match these filters." />
           )}
 
           {listedCount > 0 && (

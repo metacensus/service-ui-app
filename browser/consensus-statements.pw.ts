@@ -274,7 +274,8 @@ test("a non-member is told how to join and is offered no Vote", async ({ page, b
   const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
   await page.goto("/topics/t1/topic-consensus-statements");
   await read;
-  await expect(page.getByText("Members vote on statements.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Join this topic" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(1);
   await expect(vote(page)).toHaveCount(0);
   await expect(propose(page)).toHaveCount(0);
 });
@@ -362,6 +363,11 @@ test.describe("signed out until it signs up", () => {
     await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1280, height: 800 });
     await card.getByRole("button", { name: "Cancel" }).click();
+    await expect(card.getByRole("form")).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Vote", exact: true })).toBeFocused();
+
+    await card.getByRole("button", { name: "Vote", exact: true }).click();
+    await card.getByLabel("Explanation").press("Escape");
     await expect(card.getByRole("form")).toHaveCount(0);
     await expect(card.getByRole("button", { name: "Vote", exact: true })).toBeFocused();
 
