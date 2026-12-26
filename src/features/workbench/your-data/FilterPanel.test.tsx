@@ -51,9 +51,14 @@ describe("the filter panel's write on Done, in strict mode", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("writes nothing on Done unchanged, or when a tick is undone", () => {
-    const { onCommit, done, tick } = mount();
+  it("writes nothing on Done unchanged", () => {
+    const { onCommit, done } = mount();
     done();
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing on Done when a tick is undone", () => {
+    const { onCommit, done, tick } = mount();
     tick("response");
     tick("response");
     done();

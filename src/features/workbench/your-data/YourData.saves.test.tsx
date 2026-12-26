@@ -93,6 +93,18 @@ describe("Your data's filter panel writes only on Done", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("closes on a click outside after a tick and leaves the spec as it was", () => {
+    const { write, panel, open, tick } = mount();
+    open();
+    tick("response");
+    act(() => {
+      document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      document.body.click();
+    });
+    expect(panel()).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("writes nothing when the run's data goes undefined mid-edit, or when the section then unmounts", () => {
     const { write, draw, panel, open, tick } = mount();
     open();

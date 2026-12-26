@@ -20,7 +20,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
     const dataSet = dataSets.find((d) => d.runId === runId);
     if (!dataSet || create.isPending) return;
     create.mutate(startContent(dataSet, sandbox), {
-      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id, undefined)),
+      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id)),
     });
   };
 

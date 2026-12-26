@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused } from "@/features/extraction";
 import type { SpecChange, SpecContent, SpecPatch, SpecView } from "./model";
 import { SpecStore } from "./store";
-import { createSpec, type WriteOutcome } from "./write";
+import type { WriteOutcome } from "./write";
 
 export const specQuery = (topicId: string, analysisSpecId: string) =>
   queryOptions({
@@ -68,11 +68,11 @@ export function useSpec({ topicId, analysisSpecId }: SpecSource): SpecHandle {
   };
 }
 
-/** Creates an exploration of a run from Start: caches the spec it returns and refreshes the explorations list. */
+/** Creates an exploration of a run from Start, as revision 1 with whatever of its question is set: caches the spec it returns and refreshes the explorations list. */
 export function useCreateSpec(topicId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (content: SpecContent) => createSpec(apiClient.unsigned, topicId, content),
+    mutationFn: (content: SpecContent) => apiClient.unsigned.createAnalysisSpec({ topicId, ...content }),
     onSuccess: (spec) => {
       queryClient.setQueryData(specQuery(topicId, spec.id).queryKey, spec);
       void queryClient.invalidateQueries({ queryKey: ["analysis-specs", topicId] });

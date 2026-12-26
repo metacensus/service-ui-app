@@ -42,7 +42,7 @@ describe("the rows a selection with counts reads", () => {
 
   it("keeps the rows of one arm when only that arm is read", () => {
     const { data, reading, selection } = setup({ mode: "stated" });
-    const only = { filters: reading.filters, arms: [reading.arms[0]!] };
+    const only = { ...reading, arms: [reading.arms[0]!] };
     expect(keeps(data, only, false, selection.counts)).toMatchObject({ rows: 3, ofRows: 8 });
   });
 });
@@ -125,7 +125,7 @@ describe("where the counts sit", () => {
   it("leaves out the rows of a parent entity whose children hold the derived count", () => {
     expect(tally(keeps(data("arm"), filters, false, counts))).toEqual({ rows: 0, ofRows: 2, papers: 0, ofPapers: 2 });
     expect(tally(keeps(data("arm"), filters, true, counts))).toEqual({ rows: 2, ofRows: 2, papers: 2, ofPapers: 2 });
-    expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
+    expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [], unread: new Set<string>() }, false, counts))).toContain("n_events");
   });
 
   it("leaves out the rows of the entity that holds it, and applies none where the rows and the count are unrelated", () => {
@@ -262,6 +262,12 @@ describe("the studies list under a derived count", () => {
       expect(html).not.toContain("No row matches these filters");
       expect(html).not.toContain("The analysis refuses them");
     }
+  });
+
+  it("says nothing of a refused study when the studies are read by the run's rows and some rows stay", () => {
+    const html = view({}, { inclusion: undefined, rowsKept: 5, every: false }, undefined, leftOutEach);
+    expect(html).not.toContain("so it would fail");
+    expect(html).not.toContain("The analysis refuses");
   });
 
   it("says the counts could not be checked, with a server preview and without", () => {
