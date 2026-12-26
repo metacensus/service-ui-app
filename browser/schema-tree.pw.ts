@@ -363,8 +363,7 @@ test.describe("a table's drawer", () => {
     await expect(card(page, "site")).toBeFocused();
   });
 
-  // library-ui 0.49.0 predates library-ui#931, whose react-aria 3.54 lets Escape through a closed preview; this comes back with the bump to the release after it.
-  test.fixme("Escape from a focused tab contracts the drawer, then closes it onto its card", async ({ page }) => {
+  test("Escape from a focused tab contracts the drawer, then closes it onto its card", async ({ page }) => {
     await serve(page);
     await page.goto("/topics/t1/topic-review/schema");
     await card(page, "batch").click();
