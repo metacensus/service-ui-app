@@ -140,9 +140,21 @@ test("a field name of 40 or more characters truncates in its box and its list li
     expect(right.x).toBeGreaterThan(inList.x + inList.width);
     const first = (await page.getByTestId("table-drawer").locator("[data-entry]").first().boundingBox())!;
     expect(Math.abs(right.y - first.y)).toBeLessThan(40);
-    // Each box and line names the field in full while its text is cut.
-    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long.replaceAll("_", " "));
-    await expect(list).toHaveAttribute("title", long.replaceAll("_", " "));
+    // Each box and line previews the field's whole name, on hover and on keyboard focus, while its text is cut.
+    const whole = long.replaceAll("_", " ");
+    const named = page.locator(".mc-preview [data-details] > span").first();
+    for (const line of [node(page, `f:${long}`), list]) {
+      await line.hover();
+      await expect(named).toHaveText(whole);
+      await away(page);
+      await expect(page.locator(".mc-preview")).toHaveCount(0);
+      // A key press on the page puts React Aria in keyboard modality, so the focus that follows is a keyboard focus.
+      await page.keyboard.press("q");
+      await line.focus();
+      await expect(named).toHaveText(whole);
+      await line.blur();
+      await expect(page.locator(".mc-preview")).toHaveCount(0);
+    }
     const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(cut).toBe(true);
     await page.reload();
