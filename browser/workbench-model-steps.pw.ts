@@ -87,9 +87,15 @@ test("a wrapped line of a sentence starts at the sentence's left edge, not the n
   const starts = await row.getByRole("button").evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
-    const lines = new Map<number, number>();
-    for (const r of range.getClientRects()) lines.set(Math.round(r.top / 4), Math.min(lines.get(Math.round(r.top / 4)) ?? Infinity, r.left));
-    return [...lines.entries()].sort(([a], [b]) => a - b).map(([, left]) => left);
+    // A line is the rects whose vertical centres lie within 8px of one another, so a taller chip stays on its line.
+    const lines: { centre: number; left: number }[] = [];
+    for (const r of [...range.getClientRects()].sort((a, b) => a.top + a.height / 2 - (b.top + b.height / 2))) {
+      const centre = r.top + r.height / 2;
+      const line = lines.at(-1);
+      if (line && centre - line.centre < 8) line.left = Math.min(line.left, r.left);
+      else lines.push({ centre, left: r.left });
+    }
+    return lines.map(({ left }) => left);
   });
   expect(starts.length).toBeGreaterThan(1);
   expect(starts[0]).toBeGreaterThanOrEqual(number.x + number.width);
