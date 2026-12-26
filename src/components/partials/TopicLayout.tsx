@@ -4,6 +4,7 @@ import { Button, EmptyState, PaperNames } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { PushRecentlyViewedTopic } from "@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic";
 import TopicFlowNav from "@/components/partials/topics/TopicFlowNav";
+import { JoinBand } from "@/features/members";
 import { papersQuery, publicationsOf } from "@/features/papers";
 import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
@@ -36,6 +37,7 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
     <PaperNames papers={publications ?? []}>
       <TopicHeader topicId={topicId} />
       <TopicFlowNav topicId={topicId} />
+      <JoinBand topicId={topicId} />
       {data && <PushRecentlyViewedTopic topicId={topicId} />}
       {children}
     </PaperNames>

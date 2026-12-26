@@ -3,19 +3,14 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
-  Field,
-  Label,
   LoadingState,
-  Select,
   type DataTableColumn,
 } from "@metacensus/library-ui";
-import { useQuery } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useRouterLink } from "@/lib/routerLink";
 import { PaperLink } from "@/features/papers";
-import type { Run } from "@metacensus/library-api";
-import { pickerRuns, runLabel, selectRun, sortedEntries, type ResultsEntry } from "./runModel";
-import { runSearch, runsQuery, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { sortedEntries, type ResultsEntry } from "./runModel";
+import { runSearch, useResultsIndex, useRunParam, useSortParam, type TitleSort } from "./runQueries";
 
 /** The path of the topic's results index; `runId` keeps a chosen run and `sort` its order. */
 export const resultsIndexPath = (topicId: string, runId?: string, sort?: TitleSort) =>
@@ -24,38 +19,6 @@ export const resultsIndexPath = (topicId: string, runId?: string, sort?: TitleSo
 /** A paper's results path keeps the chosen run and the index's order, which its Previous and Next follow. */
 const resultsPaperPath = (topicId: string, paperId: string, runId?: string, sort?: TitleSort) =>
   `/topics/${topicId}/topic-review/results/${paperId}${runSearch(runId, sort)}`;
-
-/** Chooses the run this page reads, by its name and the day it was recorded. */
-export function RunPicker({ topicId }: { topicId: string }) {
-  const runs = useQuery(runsQuery(topicId)).data ?? [];
-  const runId = useRunParam();
-  const selected = selectRun(runs, runId);
-  const sort = useSortParam();
-  const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
-  const navigate = useNavigate();
-  if (runs.length < 2) return null;
-  const { named, earlier } = pickerRuns(runs);
-  const options = (list: Run[]) =>
-    list.map((run) => (
-      <option key={run.id} value={run.id}>
-        {runLabel(run)}
-      </option>
-    ));
-  return (
-    <Field>
-      <Label htmlFor="extraction-run">Run</Label>
-      <Select id="extraction-run" value={selected?.id ?? ""} onChange={(event) => void navigate({ to: pathname + runSearch(event.target.value, sort) })}>
-        {!selected && (
-          <option value="" disabled>
-            {runId ? "Unknown run" : "No sealed run"}
-          </option>
-        )}
-        {options(named)}
-        {earlier.length > 0 && <optgroup label="Earlier loads">{options(earlier)}</optgroup>}
-      </Select>
-    </Field>
-  );
-}
 
 /** Every paper the chosen run holds results for, each opening its results. */
 export function ResultsIndex({ topicId }: { topicId: string }) {

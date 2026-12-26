@@ -156,6 +156,8 @@ test("the tab is blue and accent-inked when opened, and keyboard focus draws a r
 
 test("a line and a card share one selection style, and a line says each child row belongs to one parent row", async ({ page }) => {
   await serve(page);
+  // A member sees no join band, which would move the tree after the pointer found it.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [{ id: "u1" }] }) }));
   await page.goto("/topics/t1/topic-review/schema");
 
   const stroke = (child: string) => page.locator(`path[data-line="${child}"]`).evaluate((el) => getComputedStyle(el).stroke);
@@ -216,10 +218,13 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   await page.goto("/topics/t1/topic-review/schema");
   const filter = page.getByTestId("papers-filter");
   const run = page.getByText("Run:");
-  const [runBox, filterBox] = await Promise.all([run.boundingBox(), filter.boundingBox()]);
-  expect(Math.abs(runBox!.y + runBox!.height / 2 - (filterBox!.y + filterBox!.height / 2))).toBeLessThan(20);
+  const tabs = page.getByRole("navigation", { name: "Review sections" });
+  const [runBox, tabsBox, filterBox] = await Promise.all([run.boundingBox(), tabs.boundingBox(), filter.boundingBox()]);
+  // The run's name sits on the tabs' line, and the filter below it.
+  expect(runBox!.y).toBeLessThan(tabsBox!.y + tabsBox!.height);
+  expect(filterBox!.y).toBeGreaterThanOrEqual(tabsBox!.y + tabsBox!.height - 1);
   await expect(page.getByText(/^\d+ papers?$/)).toHaveCount(0);
-  // The filter is the one trigger, however few papers the frame has, so it sits within the run name's line.
+  // The filter is the one trigger, however few papers the frame has, so it is one line.
   expect(filterBox!.height).toBeLessThan(runBox!.height * 3);
   await expect(filter.getByRole("checkbox")).toHaveCount(0);
 
@@ -356,6 +361,22 @@ test.describe("a table's drawer", () => {
     await card(page, "site").click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "site")).toBeFocused();
+  });
+
+  // library-ui 0.49.0 predates library-ui#931, whose react-aria 3.54 lets Escape through a closed preview; this comes back with the bump to the release after it.
+  test.fixme("Escape from a focused tab contracts the drawer, then closes it onto its card", async ({ page }) => {
+    await serve(page);
+    await page.goto("/topics/t1/topic-review/schema");
+    await card(page, "batch").click();
+    await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
+    await expect(drawer(page)).toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "batch")).toBeFocused();
   });
 
   test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {
