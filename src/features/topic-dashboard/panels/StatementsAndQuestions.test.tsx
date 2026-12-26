@@ -101,7 +101,7 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     const html = render(field, {});
     expect(html).toContain("No statements yet.");
     expect(html).toContain("Propose a statement");
-    expect(html).toContain("No evidence questions yet. The topic can hold papers without one.");
+    expect(html).toContain("No evidence questions yet.</p><div class=\"mc-view-state-body\">The topic can hold papers without one.");
     expect(html).toContain("Open Analysis");
     expect(html).not.toContain("All 0");
   });

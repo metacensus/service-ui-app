@@ -1,14 +1,14 @@
-import type { ProtocolRegistrationRecord } from "@metacensus/library-api";
+import type { ProtocolRegistrationSigned } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 
 import { ProtocolElement_Type, relabel, updateElement, type Protocol } from "./protocol";
 import { newestFirst, registerBlock, sameSections, shortFingerprint, standing, statusOf } from "./registration";
 
 const sha = (c: string) => `sha256:${c.repeat(64)}`;
-const registration = (id: string, protocolSha256: string, recorded: string, removed = false): ProtocolRegistrationRecord =>
+const registration = (id: string, protocolSha256: string, recorded: string, removed = false): ProtocolRegistrationSigned =>
   removed
-    ? ({ id, recorded, authorId: "u1", removal: { userId: "u1" } } as unknown as ProtocolRegistrationRecord)
-    : { id, recorded, authorId: "u1", topicId: "t1", protocolId: "p", protocolSha256 };
+    ? ({ id, recorded, authorId: "u1", removal: { userId: "u1" } } as unknown as ProtocolRegistrationSigned)
+    : { id, recorded, authorId: "u1", content: { topicId: "t1", protocolId: "p", protocolSha256 } };
 
 const first = registration("r1", sha("a"), "2026-01-01T00:00:00Z");
 const second = registration("r2", sha("b"), "2026-01-02T00:00:00Z");
