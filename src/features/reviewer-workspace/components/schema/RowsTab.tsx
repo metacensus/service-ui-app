@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FocusEvent, type KeyboardEvent, type SetStateAction } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Preview, Select } from "@metacensus/library-ui";
+import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Preview, Select, Tooltip } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
@@ -438,7 +438,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
                   col={i + 1}
                   head={heads[i]}
                   kind={column.kind}
-                  name={column.table === table.name ? heads[i] : names[i]}
+                  name={column.table === table.name ? column.field : names[i]}
                   opened={opened.has(ids[i])}
                   tabIndex={stop(i + 1)}
                   onPress={() => toggle(ids[i])}
@@ -524,8 +524,9 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
 
 /**
  * A column's head: its name on one line, and a toggle that opens the column to
- * full text. It previews `Details`: the field's whole `name`, which leads with
- * its table's for a parent table's column, its kind, and whether it is open.
+ * full text. It previews `Details`: `name`, the field's whole name for its own
+ * table's column and its table's then its head for a parent table's, its kind,
+ * and whether it is open.
  */
 function Head({ head, name, kind, opened, col, tabIndex, onPress }: { head: string; name: string; kind: ColumnKind; opened: boolean; col: number; tabIndex: number; onPress: () => void }) {
   return (
@@ -584,13 +585,15 @@ function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort
   );
 }
 
-/** A group's head: one line across every column, its label kept in view as the grid scrolls sideways, and how many rows are under it. */
+/** A group's head: one line across every column, its label kept in view as the grid scrolls sideways, and how many rows are under it; a label that clips names itself whole on hover and focus. */
 function GroupHead({ index, label, count, colspan, tabIndex }: { index: number; label: string; count: number; colspan: number; tabIndex: number }) {
   return (
     <div aria-rowindex={index + 2} className="absolute inset-x-0 flex border-b border-mc-line bg-muted" data-group="" data-line={index} role="row" style={{ height: ROW, top: index * ROW }}>
-      <span aria-colspan={colspan} className={`sticky left-0 truncate px-2 font-medium leading-5 ${FOCUS}`} role="rowheader" tabIndex={tabIndex}>
-        {label} <span className="font-normal text-muted-foreground">· {rowsLabel(count)}</span>
-      </span>
+      <Tooltip label={`${label} · ${rowsLabel(count)}`}>
+        <span aria-colspan={colspan} className={`sticky left-0 truncate px-2 font-medium leading-5 ${FOCUS}`} role="rowheader" tabIndex={tabIndex}>
+          {label} <span className="font-normal text-muted-foreground">· {rowsLabel(count)}</span>
+        </span>
+      </Tooltip>
     </div>
   );
 }
@@ -648,7 +651,12 @@ const GridRow = memo(function GridRow({
           variant="text"
           onClick={() => onPin(entry)}
         />
-        <span className="truncate leading-5">{paper}</span>
+        {/* A paper's name may clip, so it names itself whole on hover; it takes no Tab stop of its own. */}
+        <Tooltip label={paper}>
+          <span className="truncate leading-5" tabIndex={-1}>
+            {paper}
+          </span>
+        </Tooltip>
       </span>
       {columns.map((column, i) => (
         <RowCell
