@@ -127,7 +127,8 @@ const collect = (page: Page, skip: string[]) =>
         // A form control is named by its label.
         const labels = (el as HTMLInputElement).labels;
         if (labels && labels.length > 0) return [...labels].map((label) => label.textContent ?? "").join(" ").trim();
-        if (el.matches("input, select, textarea")) return "";
+        // A form control, a combobox included, is named by a label, never by the value it shows.
+        if (el.matches("input, select, textarea, [role=combobox]")) return "";
         const marks = [...el.querySelectorAll("[role=img][aria-label], svg[aria-label]")].filter((mark) => !hidden(mark)).map((mark) => mark.getAttribute("aria-label"));
         return [...marks, (el.textContent ?? "").trim()].filter(Boolean).join(" ");
       };

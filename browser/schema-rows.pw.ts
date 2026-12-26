@@ -660,8 +660,16 @@ test("a field the pinned rows read differently says so, and Only fields that dif
 
 test("a pinned row that fills no field says the row has no field to show, whatever the only-differing choice", async ({ page }) => {
   await open(page, "sample");
-  await pin(page, "2021 Okafor · empty-row").click();
+  const empty = "2021 Okafor · empty-row";
+  await pin(page, empty).click();
   await expect(tray(page).locator("[data-field]")).toHaveCount(0);
+  await expect(tray(page)).toContainText("This row has no field to show.");
+  await expect(tray(page)).not.toContainText("No field differs");
+  // The choice, made while two rows are pinned, holds when one is left.
+  await pin(page, "2021 Okafor · read-row").click();
+  await only(page).check();
+  await unpin(page, "2021 Okafor · read-row").click();
+  await expect(only(page)).toHaveCount(0);
   await expect(tray(page)).toContainText("This row has no field to show.");
   await expect(tray(page)).not.toContainText("No field differs");
 });
