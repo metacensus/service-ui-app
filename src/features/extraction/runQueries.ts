@@ -116,7 +116,7 @@ function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
 
 /** The chosen run's terms, built once from the vocabularies the page reads; a failed read leaves them unread, which shows as such. */
 export function useRunTerms(topicId: string, run: Run | null | undefined) {
-  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, run?.id ?? ""), enabled: !!run, retry: false });
+  const vocabularies = useQuery({ ...vocabulariesQuery(topicId, run?.id ?? ""), enabled: !!run });
   const terms = useMemo(() => termsOf(run ?? undefined, vocabularies.data), [run, vocabularies.data]);
   return { terms, isPending: !!run && vocabularies.isPending };
 }
