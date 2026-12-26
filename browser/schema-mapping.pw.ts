@@ -1,13 +1,13 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, over: Record<string, string> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
 const reader = (name: string, printedField: string, vocabulary: string) => field(name, { mode: "read", printedField, vocabulary });
-const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
+const entry = (id: string, label: string, scope = "", excludes = "") => ({ id, label, status: "Active", scope, excludes, aliases: [], broader: "", components: [], attributes: [] });
 const vocabulary = (name: string, entries: unknown[], retired: unknown[] = []) => ({
   id: name, topicId: "t1", runId: "r1", name, version: "v001", sha256: "", closed: true, authority: "", entries, retired,
 });
@@ -25,14 +25,17 @@ const sample = {
     reader("size_alt", "size_printed", "sizes"),
   ],
 };
+// A second table, for a drawer to move to.
+const site = { name: "site", parent: "", key: ["site_id"], fields: [field("site_id")] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
-  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample] }],
+  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample, site] }],
 };
 const vocabularies = [
   // "old" was retired in favour of "a", so its printed wording is read into Alpha.
-  vocabulary("labels", [entry("a", "Alpha"), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
+  // Alpha has a scope and an excludes; Beta has neither.
+  vocabulary("labels", [entry("a", "Alpha", "Every alpha grade.", "Beta grades."), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
   vocabulary("sizes", [entry("s", "Small")]),
 ];
 
@@ -349,21 +352,172 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {
+test("hundreds of wordings show their top entries with +n more, and a search keeps its survivors behind it", async ({ page }) => {
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await expect(heading("wording")).toHaveText("Printed · 300 wordings");
   await expect(wordings.locator("[data-node]")).toHaveCount(12);
   await expect(wordings.locator("[data-more]")).toHaveText("+288 more wordings");
-  // The fields and values are few: no search and no more.
-  await expect(graph(page).getByLabel("Search fields")).toHaveCount(0);
+  // Every column holds a search, whatever it holds.
+  for (const unit of ["wordings", "fields", "values"]) await expect(graph(page).getByLabel(`Search ${unit}`)).toBeVisible();
   await expect(graph(page).locator('[data-column="value"] [data-more]')).toHaveCount(0);
 
   await graph(page).getByLabel("Search wordings").fill("wording 29");
   // "wording 29" and "wording 290" to "wording 299".
   await expect(wordings.locator("[data-node]")).toHaveCount(11);
   await expect(wordings.locator("[data-more]")).toHaveCount(0);
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed · 11 of 300 wordings");
   await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
   expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // What survives past the twelfth waits behind "+n more", and opens whole.
+  await graph(page).getByLabel("Search wordings").fill("wording 1");
+  await expect(heading("wording")).toHaveText("Printed · 111 of 300 wordings");
+  await expect(wordings.locator("[data-more]")).toHaveText("+99 more wordings");
+  await wordings.locator("[data-more]").click();
+  await expect(wordings.locator("[data-box]")).toHaveCount(111);
+});
+
+test("every head's search and order sit level and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
+  for (const served of [results, many]) {
+    await open(page, served);
+    const tops = await graph(page).evaluate((root) => {
+      const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
+      return { searches: top('[data-head] input'), orders: top("[data-head] button:not([data-head-name])"), bodies: top("[data-column]") };
+    });
+    for (const level of Object.values(tops)) expect(new Set(level).size).toBe(1);
+    expect(tops.searches).toHaveLength(3);
+    expect(tops.orders).toHaveLength(3);
+  }
+});
+
+test("a search keeps the other columns to what connects to a match, and two searches to what connects to both", async ({ page }) => {
+  await open(page);
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await graph(page).getByLabel("Search wordings").fill("grade 3");
+  await expect(heading("wording")).toHaveText("Printed · 1 of 4 wordings");
+  await expect(heading("field")).toHaveText("Field · 2 of 4 fields");
+  await expect(heading("value")).toHaveText("Value · 2 of 3 values");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "f:label_alt", "v:labels:a", "v:labels:b", "w:grade 3"]);
+  const links = () => graph(page).locator("[data-link]").evaluateAll((els) => els.map((el) => el.getAttribute("data-link")).sort());
+  expect(await links()).toEqual(["f:label>v:labels:a", "f:label_alt>v:labels:b", "w:grade 3>f:label", "w:grade 3>f:label_alt"]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await graph(page).getByLabel("Search values").fill("Alpha");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "v:labels:a", "w:grade 3"]);
+  expect(await links()).toEqual(["f:label>v:labels:a", "w:grade 3>f:label"]);
+});
+
+test("each column orders by rows, fewest first, and Printed and Value follow the Field column in Field order", async ({ page }) => {
+  await open(page);
+  const order = (kind: string) => graph(page).locator(`[data-column="${kind}"] [data-node]`).evaluateAll((els) => els.map((el) => el.getAttribute("data-node")));
+  const menu = (kind: string) => graph(page).locator(`[data-head="${kind}"]`).getByRole("button", { name: /^Order/ });
+  await expect(menu("field")).toHaveText(/Most rows/);
+  expect(await order("field")).toEqual(["f:label", "f:label_alt", "f:size"]);
+
+  await menu("field").click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Field order" })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await page.getByRole("menuitemcheckbox", { name: "Fewest rows" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("field")).toHaveText(/Fewest rows/);
+  expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
+
+  await menu("wording").click();
+  await page.getByRole("menuitemcheckbox", { name: "Field order" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("wording")).toHaveText(/Field order/);
+  expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
+});
+
+const preview = (page: Page) => page.locator(".mc-preview");
+const ALPHA = /Alpha.*Covers.*Every alpha grade\..*Does not cover.*Beta grades\./;
+
+test("hovering a value whose entry has a scope and excludes previews them, each named, and Escape closes it", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:a").hover();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await expect(node(page, "v:labels:a")).toHaveAccessibleDescription(/Every alpha grade\..*Beta grades\./);
+  await expect(node(page, "v:labels:a")).not.toHaveAttribute("title");
+  await settled(page);
+  expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+
+  await node(page, "v:labels:a").focus();
+  await page.keyboard.press("Escape");
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(page.getByTestId("table-drawer")).toBeVisible();
+});
+
+test("focus previews a value too, and Enter and a click still select it", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "normal");
+  await node(page, "v:labels:a").click();
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+});
+
+test("a value whose entry has neither scope nor excludes opens no preview, and keeps its title", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").hover();
+  await page.waitForTimeout(1000);
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:b")).toHaveAttribute("title", "Beta");
+});
+
+test("a value waiting for an entry says so in its preview", async ({ page }) => {
+  await open(page);
+  await node(page, "v:sizes:?tiny").hover();
+  await expect(preview(page)).toContainText("tiny");
+  await expect(preview(page)).toContainText("Waiting for a value");
+});
+
+test("each head's icon and name are one button previewing what its column holds, on hover and on focus", async ({ page }) => {
+  await open(page);
+  const nameOf = (kind: string) => graph(page).locator(`[data-head-name="${kind}"]`);
+  const heads = [
+    ["wording", "Printed", "The words each paper printed"],
+    ["field", "Field", "The fields that read those words"],
+    ["value", "Value", "What each field read the words as"],
+  ] as const;
+  for (const [kind, name, about] of heads) {
+    await expect(nameOf(kind)).toHaveAccessibleName(name);
+    await nameOf(kind).hover();
+    await expect(preview(page)).toContainText(about);
+    await away(page);
+    await expect(preview(page)).toHaveCount(0);
+  }
+  // Keyboard focus last: React Aria opens no preview on hover until the pointer presses again.
+  for (const [kind, , about] of heads) {
+    await nameOf(kind).focus();
+    await expect(preview(page)).toContainText(about);
+    await expect(nameOf(kind)).toHaveAccessibleDescription(new RegExp(about));
+    if (kind === "value") {
+      await settled(page);
+      expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+    }
+    await nameOf(kind).blur();
+    await expect(preview(page)).toHaveCount(0);
+  }
+});
+
+test("the page reads the run's vocabularies once, shared by every drawer", async ({ page }) => {
+  let reads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/run/r1/vocabulary")) reads += 1;
+  });
+  await open(page);
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  await page.locator('button[data-table="site"]').click();
+  await expect(page.getByTestId("table-drawer")).toHaveAccessibleName("Site fields");
+  await page.locator('button[data-table="sample"]').click();
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  expect(reads).toBe(1);
 });

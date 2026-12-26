@@ -11,7 +11,21 @@ import { RowsTab } from "./RowsTab";
  * tree stays usable above it; `SchemaTree` leaves room under the tree for it. It is a fixed share of the viewport's height with its own
  * scroll, and closes by its button or Escape.
  */
-export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; onClose: () => void }) {
+export function TableDrawer({
+  frame,
+  paperIds,
+  table,
+  topicId,
+  runId,
+  onClose,
+}: {
+  frame: FrameRead;
+  paperIds: ReadonlySet<string>;
+  table: RecordTable;
+  topicId: string;
+  runId: string;
+  onClose: () => void;
+}) {
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       // An Escape a tooltip or dialog already handled is theirs.
@@ -43,7 +57,7 @@ export function TableDrawer({ frame, paperIds, table, onClose }: { frame: FrameR
         className="contents [&>.mc-tab-bar]:col-start-2 [&>.mc-tab-bar]:row-start-1"
         label={`${table.title} views`}
         panels={[
-          { value: "mapping", label: "Mapping", panel: <MappingTab frame={frame} paperIds={paperIds} table={table} /> },
+          { value: "mapping", label: "Mapping", panel: <MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} /> },
           { value: "rows", label: "Rows", panel: <RowsTab frame={frame} paperIds={paperIds} table={table} /> },
         ]}
       />
