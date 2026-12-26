@@ -9,10 +9,10 @@ test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 async function open(page: Page, replies?: AgentMessage[][], fixture = stepsFixture()) {
   await serveFake(page, createFake({ fixture, replies }));
   await page.goto("/topics/t1/topic-workbench/as1");
-  await expect(page.getByRole("heading", { name: "Agent's model" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Model", exact: true })).toBeVisible();
 }
 
-const steps = (page: Page) => page.getByRole("region", { name: "Agent's model" });
+const steps = (page: Page) => page.getByRole("region", { name: "Model", exact: true });
 
 const POOL = /^Pools the studies of step 1 into one estimate/;
 
@@ -80,7 +80,7 @@ test("a step holding a long unbroken token wraps inside its row on a phone", asy
 });
 
 test("a wrapped line of a sentence starts at the sentence's left edge, not the number's", async ({ page }) => {
-  await page.setViewportSize({ width: 600, height: 900 });
+  await page.setViewportSize({ width: 800, height: 900 });
   await open(page);
   const row = steps(page).getByRole("listitem").nth(2);
   const number = (await row.locator("span").first().boundingBox())!;
