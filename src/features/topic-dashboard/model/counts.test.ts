@@ -40,8 +40,8 @@ const fields: Record<string, Field> = {
       item("prop-Statement", "2 statements proposed", statements),
       item("prop-PaperScreen", "1 paper screening proposed", "topic-papers"),
       item("votes", "2 votes by others", statements),
-      item("runs", "1 run recorded", "topic-review/schema"),
-      item("members", "1 member joined", "topic-contributors"),
+      item("runs", "1 run recorded", "topic-review/data"),
+      item("members", "1 member joined", "topic-members"),
     ],
   },
   orbits: {
@@ -64,11 +64,11 @@ const fields: Record<string, Field> = {
       item("papers", "1 paper added", "topic-papers"),
       item("prop-Statement", "1 statement proposed", statements),
       item("prop-GuidelineStatement", "2 guideline statements proposed", statements),
-      item("prop-UserAdmit", "1 member admission proposed", "topic-contributors"),
+      item("prop-UserAdmit", "1 member admission proposed", "topic-members"),
       item("prop-PaperEligible", "1 full-text eligibility assessment proposed", "topic-papers"),
       item("votes", "3 votes by others", statements),
-      item("runs", "3 runs recorded", "topic-review/schema"),
-      item("members", "3 members joined", "topic-contributors"),
+      item("runs", "3 runs recorded", "topic-review/data"),
+      item("members", "3 members joined", "topic-members"),
     ],
   },
 };
@@ -80,7 +80,7 @@ describe.each(Object.entries(fields))("the band of the %s topic", (_name, { reco
 
   it("counts what is new since the reader last voted, each linking to its page", () => {
     expect(since.label).toBe("Since you last voted · 10 Dec");
-    expect(bandItems("t1", records, since, "me")).toEqual(band);
+    expect(bandItems("t1", records, since, "me", "data")).toEqual(band);
   });
 });
 

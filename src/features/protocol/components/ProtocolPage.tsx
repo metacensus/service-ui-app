@@ -4,25 +4,26 @@ import { useId, useState } from "react";
 import { isMember, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/apiClient";
-import { useRouterLink } from "@/lib/routerLink";
 import { useProtocol } from "../data/queries";
 import type { Protocol } from "../model/protocol";
 import { sameSections } from "../model/registration";
 import { NotAvailable } from "./NotAvailable";
+import { ProtocolCreate } from "./ProtocolCreate";
 import { ProtocolDraft } from "./ProtocolDraft";
-import { ProtocolSections } from "./ProtocolView";
+import { ProtocolSections } from "./ProtocolSections";
 import { RegisterPanel } from "./RegisterPanel";
 
-/** A topic with no protocol yet: it is created on the topic's dashboard. */
+/** A topic with no protocol yet; a member creates it here. */
 function NoProtocol({ topicId, member }: { topicId: string; member: boolean }) {
-  const dashboard = useRouterLink()(`/topics/${topicId}/topic-dashboard`);
+  const [creating, setCreating] = useState(false);
+  if (creating) return <ProtocolCreate topicId={topicId} onDone={() => setCreating(false)} />;
   return (
     <EmptyState
       title="No protocol yet"
       action={
         member ? (
-          <Button variant="secondary" href={dashboard.href} {...dashboard.linkProps}>
-            Create it from the topic dashboard
+          <Button variant="secondary" onClick={() => setCreating(true)}>
+            Create protocol
           </Button>
         ) : undefined
       }

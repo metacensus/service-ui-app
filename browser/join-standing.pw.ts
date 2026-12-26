@@ -42,6 +42,14 @@ async function emptyTopic(page: Page, members: unknown[] = []) {
   await page.route(`**${api}/topic/t1/member/*`, (route) => route.fulfill(json({ id: "u1", recorded })));
 }
 
+test("a non-member's dashboard holds the join band and its one Ask to join, with no Open for you card", async ({ page }) => {
+  await emptyTopic(page);
+  await page.goto("/topics/t1/topic-dashboard");
+  await expect(page.getByRole("region", { name: "Join this topic" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
 test("the retired Details address opens the topic's dashboard", async ({ page }) => {
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-details");
