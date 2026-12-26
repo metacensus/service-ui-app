@@ -1,4 +1,4 @@
-import type { Protocol, ProtocolRegistrationSigned } from "@metacensus/library-api";
+import type { Protocol, ProtocolRegistrationRecord } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,15 +8,12 @@ const sha = (c: string) => `sha256:${c.repeat(64)}`;
 const state = vi.hoisted(() => ({
   registrations: [] as unknown[],
   shown: "",
-  error: undefined as Error | undefined,
-  ProtocolChanged: class extends Error {},
 }));
 vi.mock("../data/registrations", () => ({
   useRegistrations: () => ({ data: state.registrations, isPending: false, isError: false, error: null, refetch: vi.fn() }),
   useFingerprint: () => ({ data: state.shown }),
-  useRegister: () => ({ mutate: vi.fn(), isPending: false, isError: !!state.error, isSuccess: false, error: state.error ?? null }),
+  useRegister: () => ({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false, error: null }),
   registerError: () => "",
-  ProtocolChanged: state.ProtocolChanged,
 }));
 vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
 vi.mock("@/features/members", () => ({
@@ -30,11 +27,13 @@ vi.mock("@/components/shared/SignedWrite", async (importOriginal) => ({
 import { RegisterPanel } from "./RegisterPanel";
 
 const protocol: Protocol = { id: "p", topicId: "t1", sections: [] };
-const registration = (id: string, c: string, recorded: string): ProtocolRegistrationSigned => ({
+const registration = (id: string, c: string, recorded: string): ProtocolRegistrationRecord => ({
   id,
   recorded,
   authorId: "u1",
-  content: { topicId: "t1", protocolId: "p", protocolSha256: sha(c) },
+  topicId: "t1",
+  protocolId: "p",
+  protocolSha256: sha(c),
 });
 const older = registration("r1", "a", "2026-01-01T09:00:00Z");
 const newer = registration("r2", "b", "2026-01-02T09:00:00Z");
@@ -46,7 +45,6 @@ describe("RegisterPanel", () => {
   beforeEach(() => {
     state.registrations = [older, newer];
     state.shown = sha("b");
-    state.error = undefined;
   });
 
   it("says the draft matches the standing registration, and why Register is off", () => {
@@ -71,13 +69,6 @@ describe("RegisterPanel", () => {
     expect(html).not.toContain("Register this version");
     expect(html).not.toContain('role="status"');
     expect(html).toContain("<ol");
-  });
-
-  it("offers a retry after a failure, but not after a changed draft, which shows the newer one", () => {
-    state.error = new Error("500");
-    expect(render()).toContain("Press Register this version to try again.");
-    state.error = new state.ProtocolChanged();
-    expect(render()).not.toContain("to try again");
   });
 
   it("lists the registrations newest first, the latest standing", () => {

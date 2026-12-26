@@ -7,7 +7,6 @@ import {
 } from "@metacensus/library-api";
 import { leaf } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
-import { signed, signer } from "../src/features/protection/fixtures";
 import { axe, expect, json, registerPasskey, signUp, test } from "./app";
 
 const protocolId = "prtc:0192a642-817d-7a3e-a282-d7a282ebd480";
@@ -77,7 +76,6 @@ test.beforeEach(async ({ context, page }) => {
   await answer("/topic", { items: [topic] });
   await answer("/topic/t1/member", { items: [{ id: "u1" }] });
   await answer("/user/u1", { id: "u1", name: "Ada Lovelace" });
-  await answer("/user/u1/key", { items: [] });
   await answer("/topic/t1/prop", { items: [] });
   await answer("/topic/t1/vote", { items: [] });
   await answer("/topic/t1/member/u1", { id: "u1", joined: "2026-01-01T00:00:00Z" });
@@ -218,32 +216,5 @@ test("a non-member reads the protocol and its registrations, with no Register an
   await expect(page.getByRole("button", { name: "Save draft" })).toHaveCount(0);
   await expect(registration(page).getByRole("listitem")).toHaveCount(1);
   await expect(registration(page).getByText("matches the draft")).toBeVisible();
-  expect((await axe(page).analyze()).violations).toEqual([]);
-});
-
-test("a registration signed by its author shows the signed-record mark; one changed since it was signed shows none", async ({ page, baseURL }) => {
-  const origin = new URL(baseURL!).origin;
-  const author = await signer();
-  const content = { topicId: "t1", protocolId, protocolSha256: await fingerprint(saved) };
-  const base = { authorId: "u1", recorded: "2026-01-01T12:00:00Z" };
-  const intact = { id: "preg:1", ...base, ...(await signed(author, content, "metacensus.v1.ProtocolRegistration", { origin })) };
-  const changed = {
-    ...intact,
-    id: "preg:2",
-    recorded: "2026-01-02T12:00:00Z",
-    content: { ...content, protocolSha256: `sha256:${"0".repeat(64)}` },
-  };
-  server.registrations = [intact, changed];
-  await page.route(`${origin}${api}/healthcheck`, (route) => route.fulfill(json({ status: "ok", ledger: false })));
-  await page.route(`${origin}${api}/user/u1/key`, (route) =>
-    route.fulfill(json({ items: [{ id: "key:1", content: { publicKey: author.publicKey, credentialId: "c", userId: "u1" } }] }))
-  );
-  await open(page);
-  const rows = registration(page).getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  const mark = { name: /^Protected: signed by/ };
-  // Newest first: the changed one, then the intact one.
-  await expect(rows.last().getByRole("img", mark)).toBeVisible();
-  await expect(rows.first().getByRole("img", { name: /^Protected/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

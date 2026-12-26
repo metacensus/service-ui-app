@@ -9,7 +9,7 @@ import { protocolQuery } from "./queries";
 const registrationsQuery = (topicId: string, protocolId: string) =>
   queryOptions({
     queryKey: [...protocolQuery(topicId).queryKey, "registrations", protocolId],
-    queryFn: () => apiClient.listProtocolRegistrationsSigned({ topicId, protocolId }),
+    queryFn: () => apiClient.listProtocolRegistrations({ topicId, protocolId }),
   });
 
 export const useRegistrations = (topicId: string, protocolId: string) =>
