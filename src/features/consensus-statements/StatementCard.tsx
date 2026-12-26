@@ -2,13 +2,13 @@ import { GuidelineFacts } from "@/features/analysis";
 import { VoteMeters } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
-import { Prop_Type, type Member, type VoteSigned } from "@metacensus/library-api";
+import { type Member, type VoteSigned } from "@metacensus/library-api";
 import { Button, Card, Chip, ErrorState, LoadingState, SignedRecordMark } from "@metacensus/library-ui";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { memberListQuery } from "@/features/members/queries";
 import { useRef, type ReactNode, type Ref } from "react";
 import type { Prop } from "../../../types/Prop";
-import { kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
+import { isGuideline, kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
 import { VoteForm } from "./VoteForm";
 import { VoteReasons } from "./VoteReasons";
 
@@ -160,7 +160,7 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
       canVote={canVote}
       compact={!!mine && !open}
       detail={
-        statement.content.type === Prop_Type.GuidelineStatement ? (
+        isGuideline(statement) && canVote ? (
           <GuidelineFacts topicId={topicId} statement={statement} />
         ) : undefined
       }
