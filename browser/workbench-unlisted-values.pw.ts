@@ -52,7 +52,7 @@ test("a saved analysis holding a retired id names it and its replacement, and ti
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await values.getByRole("checkbox", { name: "toxicity" }).click();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(alert).toHaveCount(0);
   expect(saved().revision).toBe(before + 1);
   expect(saved().selection?.outcome?.values).toEqual(["toxicity"]);
@@ -66,7 +66,7 @@ test("a filter whose only value was never listed is replaced by ticking a curren
   await expect(values.getByRole("checkbox", { name: "home · not in the list" })).toBeDisabled();
   await expect(page.getByText("“home” was never in the list.")).toBeVisible();
   await values.getByRole("checkbox", { name: "inpatient" }).click();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(yourData.getByRole("note")).toHaveCount(0);
   expect(saved().selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient"]]]);
 });

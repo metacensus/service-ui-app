@@ -28,7 +28,6 @@ const filter = (field: string, values: string[]) => ({ field, operator: Analysis
 /** The open panel, which a clause's chip, a filter's chip and + Add filter each open in place. */
 const panelOf = (page: Page) => page.getByRole("dialog");
 
-/** Closes the open panel, which writes what was ticked. */
 /** Starts a new exploration of the first data set in R, as the entry page does, and lands on its Workbench. */
 async function start(page: Page) {
   await page.goto("/topics/t1/topic-workbench");
@@ -38,8 +37,9 @@ async function start(page: Page) {
   await expect(page).toHaveURL(/\/topic-workbench\/as-new-1$/);
 }
 
+/** Closes the open panel with Done, which writes what was ticked. */
 async function closePanel(page: Page) {
-  await page.keyboard.press("Escape");
+  await panelOf(page).getByRole("button", { name: "Done" }).click();
   await expect(panelOf(page)).toBeHidden();
 }
 
@@ -164,7 +164,7 @@ test("a measure chosen while another saves is saved after it, with focus kept on
   await expect(page.getByRole("radio", { name: "Odds ratio" }).locator("xpath=ancestor::div[@aria-disabled]")).toHaveCount(0);
 });
 
-test("two values ticked in one panel are written together as it closes, with no notice", async ({ page }) => {
+test("two values ticked in one panel are written together on Done, with no notice", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const release = await holdSaves(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -329,7 +329,7 @@ test("in a tall viewport the panel opens below its trigger, its top edge meeting
   await expectInPlace(page, outcome);
 });
 
-test("ticks write nothing while the panel is open, and closing it writes one revision", async ({ page }) => {
+test("ticks write nothing while the panel is open, and Done writes one revision", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const revisions = savedOf(fake);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -355,7 +355,21 @@ test("ticks write nothing while the panel is open, and closing it writes one rev
   expect(fake.state().specs.filter((s) => s.id === "as2").at(-1)!.selection?.includeDerived).toBe(true);
 });
 
-test("closing a panel unchanged writes nothing, and neither does one with no value ticked", async ({ page }) => {
+test("Escape closes a panel without writing, and the panel reopens on the saved filter", async ({ page }) => {
+  const { fake, yourData } = await open(page);
+  const revisions = savedOf(fake);
+  const before = revisions().length;
+  await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
+  await page.getByRole("checkbox", { name: "response" }).click();
+  await page.keyboard.press("Escape");
+  await expect(panelOf(page)).toBeHidden();
+  await yourData.getByRole("button", { name: /Outcome toxicity$/ }).click();
+  await expect(page.getByRole("checkbox", { name: "response" })).not.toBeChecked();
+  await expect(panelOf(page).getByText("Done saves · Escape or a click outside discards")).toBeVisible();
+  expect(revisions()).toHaveLength(before);
+});
+
+test("Done on a panel unchanged writes nothing, and neither does it with no value ticked", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const revisions = savedOf(fake);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
@@ -364,14 +378,14 @@ test("closing a panel unchanged writes nothing, and neither does one with no val
   await closePanel(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await page.getByRole("checkbox", { name: "toxicity" }).click();
-  await expect(panelOf(page).getByRole("status")).toContainText("No value ticked: closing leaves Outcome as it was");
+  await expect(panelOf(page).getByRole("status")).toContainText("No value ticked: Done leaves Outcome as it was");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(panelOf(page)).toBeHidden();
   await expect(yourData.getByRole("button", { name: /Outcome toxicity$/ })).toBeVisible();
   expect(revisions()).toHaveLength(3);
 });
 
-test("is not writes a NotIn on close, and the footer's total follows the switch", async ({ page }) => {
+test("is not writes a NotIn on Done, and the footer's total follows the switch", async ({ page }) => {
   const { fake, yourData } = await open(page);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   const panel = panelOf(page);
@@ -558,7 +572,7 @@ test("a new exploration whose fields are not named after its clauses is complete
   expect(fake.state().specs.find((s) => s.id === "as-new-1")?.selection?.counts).toBeUndefined();
 });
 
-test("+ Add filter opens the panel in place: fields with top values, values ticked, and one filter written on close", async ({ page }) => {
+test("+ Add filter opens the panel in place: fields with top values, values ticked, and one filter written on Done", async ({ page }) => {
   const { fake, yourData } = await open(page);
   const add = yourData.getByRole("button", { name: "Add filter" });
   await add.click();
@@ -592,12 +606,12 @@ test("+ Add filter opens the panel in place: fields with top values, values tick
   expect(savedOf(fake)().at(-1)!.selection?.filters.map((f) => [f.field, f.values])).toEqual([["setting", ["inpatient"]]]);
 });
 
-test("closing + Add filter with a field chosen and no value ticked writes nothing", async ({ page }) => {
+test("Done on + Add filter with a field chosen and no value ticked writes nothing", async ({ page }) => {
   const { fake, yourData } = await open(page);
   await yourData.getByRole("button", { name: "Add filter" }).click();
   const panel = panelOf(page);
   await panel.getByRole("button", { name: /^setting/ }).click();
-  await expect(panel.getByRole("status")).toContainText("No value ticked: closing adds no filter");
+  await expect(panel.getByRole("status")).toContainText("No value ticked: Done adds no filter");
   await closePanel(page);
   expect(savedOf(fake)()).toHaveLength(3);
 });

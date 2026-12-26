@@ -24,13 +24,16 @@ const list = (props: Partial<Parameters<typeof TopicList>[0]>) =>
       loading={false}
       filter=""
       onFilterChange={() => {}}
+      onCreate={() => {}}
       {...props}
     />
   );
 
 describe("TopicList", () => {
-  it("shows a visible label for its search", () => {
-    expect(list({})).toContain("Search topics.");
+  it("names its search by its label", () => {
+    const html = list({});
+    expect(html).toContain('aria-label="Search topics"');
+    expect(html).not.toContain("Search topics.");
   });
 
   it("rows each topic with its link, description, created date and member count", () => {
@@ -76,5 +79,9 @@ describe("TopicList", () => {
 
   it("says there are no topics yet", () => {
     expect(list({})).toContain("No topics yet");
+  });
+
+  it("offers Create topic when there are no topics", () => {
+    expect(list({})).toMatch(/<button[^>]*>.*Create topic<\/button>/);
   });
 });
