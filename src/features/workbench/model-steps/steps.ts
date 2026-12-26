@@ -15,8 +15,5 @@ export const quoteOf = (step: AnalysisStep, position: number): Quote => ({
   text: callOf(step),
 });
 
-/** What View code shows: the call, one parameter to a line. */
-export const codeOf = (step: AnalysisStep): string =>
-  step.params.length === 0
-    ? `${step.call}()`
-    : `${step.call}(\n${step.params.map((p) => `  ${p.name}=${p.value}`).join(",\n")}\n)`;
+/** The whole plan as written, one step to a line: `s1 = pool(method=random_effects)`. */
+export const planCode = (plan: readonly AnalysisStep[]): string => plan.map((step) => `${step.step} = ${callOf(step)}`).join("\n");

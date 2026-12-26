@@ -42,14 +42,17 @@ export type SectionProps = {
   source?: SourceSlot;
 };
 
-/** A section of the canvas: a titled region. */
-export const Section = ({ title, children }: { title: string; children: ReactNode }) => {
+/** A section of the canvas: a titled region drawn as a framed card, with
+ *  `actions` at its top right, outside the flow so the title stays the section's first child. A class over the tokens and not library-ui's
+ *  `Card`, which draws no region name and puts its actions below its body. */
+export const Section = ({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) => {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
+    <section aria-labelledby={id} className="relative flex min-w-0 flex-col gap-3 rounded-lg border border-(--mc-hairline) bg-(--mc-ground) p-4">
       <h2 id={id} className="text-lg font-semibold">
         {title}
       </h2>
+      {actions && <div className="absolute top-3 right-4">{actions}</div>}
       {children}
     </section>
   );

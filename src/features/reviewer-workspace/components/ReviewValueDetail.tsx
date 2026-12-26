@@ -14,7 +14,6 @@ type ReviewValueDetailProps = {
   rules: ValueRuleSet | undefined;
   /** The document's sources, which a rule's passages are objects of. */
   sources: readonly ReviewSource[];
-  /** What kind of item this is and where its source line sits. */
   meta: string;
 };
 
@@ -76,6 +75,7 @@ const ReviewValueDetail = ({
               noun={rules.several ? "values" : "value"}
               shown={[]}
               column={(name) => rules.columns[name]}
+              entity=""
               passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);
                 if (where.kind === "again")

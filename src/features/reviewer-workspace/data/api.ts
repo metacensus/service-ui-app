@@ -12,15 +12,13 @@ import {
   type ResultSummary,
   type Run,
   type Value,
-  type Vocabulary,
 } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { resultsQuery, runsQuery } from "@/features/extraction";
 import type { Catalog, PaperIndex, SchemaIndex } from "../model/schemaSelect";
 import { isStated, passageFrom, rulesOf, type Provenance } from "../model/valueRules";
-import type { Manifest, PaperMeta, QuantityValue, Row, RowLevel, RunLabels } from "../types";
-import { cellKey, fieldNames, fieldNamer } from "../model/fieldNames";
-import { vocabulariesQuery } from "./api-schema";
+import type { Manifest, PaperMeta, ProvSource, Row, RowLevel } from "../types";
+import { fieldNamer } from "../model/fieldNames";
 
 export type ReviewReader = Pick<UnsignedClient, "listPapers">;
 
@@ -149,35 +147,15 @@ export const withCategoryCounts = (
   }),
 });
 
-/** The labels of a run whose vocabularies are not read: every value shows as stored. */
-export const NO_LABELS: RunLabels = { field_labels: {}, id_labels: {} };
-
-/** Each vocabulary's entry labels, under every field of the run's frames that holds it. */
-export function labelsOf(run: Run, vocabularies: Vocabulary[]): RunLabels {
-  const entries = new Map(
-    vocabularies.map((v) => [v.name, Object.fromEntries(v.entries.map((e) => [e.id, e.label]))])
-  );
-  const id_labels: RunLabels["id_labels"] = {};
-  for (const frame of run.frames) {
-    const names = fieldNames(frame.entities);
-    for (const entity of frame.entities)
-      for (const field of entity.fields) {
-        const labels = entries.get(field.vocabulary);
-        if (labels) id_labels[names.get(cellKey(entity.name, field.name))!] = labels;
-      }
-  }
-  return { field_labels: {}, id_labels };
+/** A quantity's stored text: as printed, else its bounds, else its value. */
+function quantityStored({ asPrinted, value, lower, upper }: NonNullable<Value["quantity"]>): string | null {
+  const bound = (b: { asPrinted: string; value: string } | undefined) => b?.asPrinted || b?.value || "";
+  const range = [bound(lower), bound(upper)].filter(Boolean).join("–");
+  return asPrinted || range || value || null;
 }
 
-const quantityOf = ({ asPrinted, scale, value, lower, upper }: NonNullable<Value["quantity"]>): QuantityValue => ({
-  asPrinted,
-  scale,
-  value,
-  ...(lower && { lower: { asPrinted: lower.asPrinted, value: lower.value } }),
-  ...(upper && { upper: { asPrinted: upper.asPrinted, value: upper.value } }),
-});
-
-function valueOf(v: Value): unknown {
+/** What a cell stores, for matching and filtering, never for showing: a term's id, else what was printed. */
+function storedOf(v: Value): unknown {
   switch (v.kind) {
     case Value_Kind.Text:
       return v.text;
@@ -190,7 +168,7 @@ function valueOf(v: Value): unknown {
     case Value_Kind.Term:
       return v.term?.id || v.term?.printed || null;
     case Value_Kind.Quantity:
-      return v.quantity ? quantityOf(v.quantity) : null;
+      return v.quantity ? quantityStored(v.quantity) : null;
     default:
       return null;
   }
@@ -229,29 +207,29 @@ export function rowsOf(result: Result, run: Run): Row[] {
     .filter((r) => !parents.has(r.key))
     .map((leaf, row_index) => {
       const fields: Row["fields"] = {};
+      const values: Row["values"] = {};
       const provenance: Record<string, Provenance> = {};
       const chain = lineage(leaf.key);
       for (const row of chain)
         for (const cell of row.cells) {
           const name = nameOf(row.entity, cell.field);
-          const values = cell.values.map(valueOf);
-          fields[name] = values.length === 1 ? values[0] : values;
+          const stored = cell.values.map(storedOf);
+          fields[name] = stored.length === 1 ? stored[0] : stored;
+          values[name] = cell.values;
           const passageOf = (k: string) => {
             const e = evidence.get(k);
             return e ? passageFrom(e) : undefined;
           };
           const sources = cell.evidenceKeys.flatMap((k) => passageOf(k) ?? []);
-          const missing = cell.values.find((v) => v.kind === Value_Kind.Missing)?.missing;
           provenance[name] = {
             type: cell.evidenceKeys.length > 0 ? "paper" : "derived",
             sources,
             rules: rulesOf(cell, passageOf),
             migration: cell.migration?.version,
             stated: isStated(run, result.schemaVersion, row.entity, cell.field),
-            ...(missing && { missing_reason: missing.replaceAll("_", " ") }),
           };
         }
-      return { row_index, identity: { document_id: result.paperId }, fields, provenance, lineage: chain.map(levelOf) };
+      return { row_index, identity: { document_id: result.paperId }, fields, values, provenance, lineage: chain.map(levelOf) };
     });
 }
 
@@ -285,12 +263,4 @@ export async function fetchSchemaIndex(
   reader: ReviewReader = apiClient.unsigned
 ): Promise<SchemaIndex> {
   return schemaIndexOf(await fetchManifest(queryClient, topicId, runId, reader));
-}
-
-export async function fetchRunLabels(queryClient: QueryClient, topicId: string, runId: string): Promise<RunLabels> {
-  const [run, vocabularies] = await Promise.all([
-    readRun(queryClient, topicId, runId),
-    queryClient.ensureQueryData(vocabulariesQuery(topicId, runId)),
-  ]);
-  return labelsOf(run, vocabularies);
 }

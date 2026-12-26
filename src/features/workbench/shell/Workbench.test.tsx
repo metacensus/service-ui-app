@@ -22,7 +22,7 @@ describe("the Workbench", () => {
   it("shows the reason in place of the surface while a paper is withheld", () => {
     useSelf.mockReturnValue({ data: { id: "u1" }, error: null, isPending: false });
     useEvidenceQuestions.mockReturnValue({ data: [question("q1", ["a"], [hold("u1")])], error: null, isPending: false, refetch: vi.fn() });
-    const markup = renderToStaticMarkup(<Workbench topicId="t1" runId="r1" />);
+    const markup = renderToStaticMarkup(<Workbench topicId="t1" analysisSpecId="as1" />);
     expect(markup).toContain("Hidden until every holder of");
     expect(markup).toContain("Question q1?");
     expect(markup).not.toContain("chat surface");
@@ -32,7 +32,7 @@ describe("the Workbench", () => {
   it("shows the surface when nothing is withheld", () => {
     useSelf.mockReturnValue({ data: { id: "u1" }, error: null, isPending: false });
     useEvidenceQuestions.mockReturnValue({ data: [], error: null, isPending: false, refetch: vi.fn() });
-    const markup = renderToStaticMarkup(<Workbench topicId="t1" runId="r1" />);
+    const markup = renderToStaticMarkup(<Workbench topicId="t1" analysisSpecId="as1" />);
     expect(markup).toContain("chat surface");
     expect(markup).toContain("canvas surface");
   });

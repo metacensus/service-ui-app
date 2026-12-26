@@ -3,7 +3,7 @@
 import DataModeShell from "@/features/reviewer-workspace/components/DataModeShell";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { useSelectedRun } from "@/features/extraction";
+import { NoRun, useRunSelection } from "@/features/extraction";
 import { LoadingState } from "@metacensus/library-ui";
 import {
   parseDataMode,
@@ -23,18 +23,24 @@ const TopicReviewData = ({ params }: Props) => {
     readLastDataMode(localStorage)
   );
 
-  const run = useSelectedRun(params.topicId);
-  const runId = run.data?.id;
+  const selection = useRunSelection(params.topicId);
+  const runId = selection.data?.run?.id;
+  // As on the results pages, a topic whose runs cannot be read has no run to show.
+  const why = selection.data?.why ?? "none";
 
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      {run.isPending ? (
+      {selection.isPending ? (
         <LoadingState label="Loading the run" className="mt-6" />
       ) : runId ? (
         <DataModeShell topicId={params.topicId} runId={runId} mode={mode} />
-      ) : (
+      ) : why === "none" ? (
         <NoExtraction topicId={params.topicId} />
+      ) : (
+        <div className="my-6">
+          <NoRun why={why} />
+        </div>
       )}
     </div>
   );
