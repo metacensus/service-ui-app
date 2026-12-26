@@ -15,7 +15,7 @@ import "../proposals/preview.css";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
-import type { Proposed, SectionChat } from "./section";
+import { Section, type Proposed, type SectionChat } from "./section";
 import YourData, { COUNTS_CONTROL } from "../your-data/YourData";
 
 const missing = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -33,7 +33,7 @@ const failure = (error: unknown) =>
 
 /** The member's canvas: the spec in view, each section mounted from its own
  *  folder, the Results section first, holding the open result or, while results
- *  are compared, the comparison in its place. While a proposal is previewed, each section is told what it changes
+ *  are compared, the comparison in its place, then Your data and the Agent's model in one Data and model section. While a proposal is previewed, each section is told what it changes
  *  from the latest revision, and the rest of the canvas dims. At rest, `marks` tells Your data, the
  *  Agent's model and the studies what the live proposal touches and what an
  *  Apply just wrote. */
@@ -72,10 +72,11 @@ const Canvas = ({
               <Result topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} shelf={shelf} />
             )}
           </Shelf>
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+          <Section title="Data and model">
             <YourData topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
+            <hr className="border-(--mc-hairline)" />
             <ModelSteps topicId={topicId} view={view} spec={spec} chat={chat} proposed={proposed} marks={marks} />
-          </div>
+          </Section>
           <Studies
             topicId={topicId}
             view={view}

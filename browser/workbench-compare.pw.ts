@@ -28,7 +28,7 @@ test("a Draft tab stands for the latest revision while the result in view ran fr
 
   await shelf.getByRole("tab", { name: /Draft/ }).click();
   await expect(shelf.getByRole("tab", { selected: true })).toContainText("Draft");
-  await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Data and model" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
