@@ -89,9 +89,9 @@ const serve = async (page: Page) => {
   );
 };
 
-const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', '[data-testid="table-drawer"]'];
-/** The table drawer, where the Rows tab's filter bar sits. */
+/** The table drawer. */
 const DRAWER = '[data-testid="table-drawer"]';
+const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', DRAWER];
 const OVERLAY = ".mc-tooltip, .mc-preview";
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
@@ -243,15 +243,19 @@ const pointAt = async (page: Page, target: Locator) => {
 const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " "));
 
 /**
- * Runs the audit over the legend, the tree and the drawer: each element it needs is hovered and, where it takes
- * focus, focused from the keyboard, and must show a tooltip or a preview; a clipped button's must hold its words
- * whole. An element is checked once for each pair of selector and accessible name across the walk, kept in `seen`.
- * `scopes` narrows the walk to the elements it names, and each must match one; without it the walk covers the legend, tree and drawer, whichever are open.
+ * Runs the audit over `scopes`, by default the legend, the tree and the drawer, whichever are open: each element it
+ * needs is hovered and, where it takes focus, focused from the keyboard, and must show a tooltip or a preview; a
+ * clipped button's must hold its words whole. Scopes passed must each match an element, and hold at least one element
+ * to check between them. An element is checked once for each pair of selector and accessible name across the walk,
+ * kept in `seen`.
  */
 async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
   await quiet(page);
   const { faults, found, missing } = await collect(page, scopes ?? SCOPES);
-  if (scopes) expect(missing, "every scope of the audit matches an element").toEqual([]);
+  if (scopes !== undefined) {
+    expect(missing, "every scope of the audit matches an element").toEqual([]);
+    expect(found.length, "the scopes hold at least one element to check").toBeGreaterThan(0);
+  }
   for (const item of found) {
     const key = `${item.selector} ${item.name}`;
     if (seen.has(key)) continue;
