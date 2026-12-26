@@ -363,6 +363,22 @@ test.describe("a table's drawer", () => {
     await expect(card(page, "site")).toBeFocused();
   });
 
+  // library-ui 0.49.0 predates library-ui#931, whose react-aria 3.54 lets Escape through a closed preview; this comes back with the bump to the release after it.
+  test.fixme("Escape from a focused tab contracts the drawer, then closes it onto its card", async ({ page }) => {
+    await serve(page);
+    await page.goto("/topics/t1/topic-review/schema");
+    await card(page, "batch").click();
+    await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
+    await expect(drawer(page)).toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+    await drawer(page).getByRole("tab", { name: "Rows" }).focus();
+    await page.keyboard.press("Escape");
+    await expect(drawer(page)).toHaveCount(0);
+    await expect(card(page, "batch")).toBeFocused();
+  });
+
   test("a selected line leaves the drawer as it is, and the tree stays usable above it", async ({ page }) => {
     await serve(page);
     await page.goto("/topics/t1/topic-review/schema");
