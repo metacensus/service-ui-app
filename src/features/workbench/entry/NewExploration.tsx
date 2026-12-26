@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, EmptyState, ErrorState, LoadingState, Notice, PageHeader, RadioGroup, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Choice, EmptyState, ErrorState, LoadingState, Notice, PageHeader } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import { useCreateSpec } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
@@ -31,7 +31,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
         description="Choose the data to explore and the sandbox to work in."
       />
       {isPending ? (
-        <LoadingState label="Loading the data sets" lines={2} />
+        <LoadingState label="Loading the data sets" count={2} />
       ) : error ? (
         <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
           {refusal(error, {
@@ -41,15 +41,16 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
           })}
         </ErrorState>
       ) : dataSets.length === 0 ? (
-        <EmptyState>
-          This topic has no extraction run yet. Once its papers are extracted, the run appears here as a data set.
-        </EmptyState>
+        <EmptyState title="This topic has no extraction run yet.">
+Once its papers are extracted, the run appears here as a data set.
+</EmptyState>
       ) : (
         <>
-          <RadioGroup
+          <Choice
             label="Data set"
             name="data-set"
             value={runId}
+            visible={dataSets.length}
             onChange={setRunId}
             options={dataSets.map((dataSet) => ({
               value: dataSet.runId,
@@ -60,7 +61,8 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
                 dataSet.fields === undefined ? "No schema yet, so it can't be explored." : dataSetCounts(dataSet) || undefined,
             }))}
           />
-          <SegmentedControl
+          <Choice
+            look="segments"
             label="Sandbox"
             name="sandbox"
             value={sandbox}
@@ -76,7 +78,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
               Start
             </Button>
           </div>
-          {create.error && <Notice tone="alert">{writeFailure(create.error, "The exploration was not created")}</Notice>}
+          {create.error && <Notice tone="problem">{writeFailure(create.error, "The exploration was not created")}</Notice>}
         </>
       )}
     </section>

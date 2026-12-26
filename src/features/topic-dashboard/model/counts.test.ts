@@ -77,7 +77,6 @@ const fields: Record<string, Field> = {
       item("prop-Statement", "1 statement proposed", statements),
       item("prop-GuidelineStatement", "2 guideline statements proposed", statements),
       item("prop-UserAdmit", "1 member admission proposed", "topic-contributors"),
-      item("prop-TopicChange", "1 topic change proposed", "topic-details"),
       item("prop-PaperEligible", "1 full-text eligibility assessment proposed", "topic-papers"),
       item("votes", "3 votes by others", statements),
       item("runs", "3 runs recorded", "topic-review/schema"),

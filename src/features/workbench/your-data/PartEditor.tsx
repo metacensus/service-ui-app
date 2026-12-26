@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { AnalysisMeasure_Kind, type AnalysisComparability, type AnalysisCounts, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Button, RadioGroup } from "@metacensus/library-ui";
+import { Button, Choice } from "@metacensus/library-ui";
 import { MEASURES } from "../spec/measure";
 import { CountsPicker } from "./CountsPicker";
 import { FilterPanel } from "./FilterPanel";
@@ -66,7 +66,7 @@ export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, o
         <>
           <h2 className="text-sm font-semibold">{title}</h2>
           {chosen.kind === "measure" && (
-            <RadioGroup
+            <Choice
               label={title}
               name="measure"
               value={measure.value}
@@ -90,7 +90,7 @@ export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, o
               NOT_LOADED
             ))}
           {chosen.kind === "values" && (
-            <RadioGroup
+            <Choice
               label={title}
               name="values"
               value={values.value}

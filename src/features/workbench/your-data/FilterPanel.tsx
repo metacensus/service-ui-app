@@ -36,6 +36,7 @@ import {
   type Slot,
 } from "./model";
 import { TallyPicker } from "./TallyPicker";
+import { SAVE_RULE } from "./save";
 import { filterOf, idsAt, ruleText, setStance, stancesOf, type Stance, type Stances } from "./stance";
 
 const STANCES: [Stance, string][] = [
@@ -61,9 +62,6 @@ type PanelProps = {
   /** Writes the selection's tally at once, from the value table's total column; without it the panel offers no total. */
   onTally?: (tally: string) => void;
 };
-
-/** What the editor says of when it saves. */
-export const SAVE_RULE = "Done saves · Escape or choosing another part discards";
 
 /** What the selection keeps once Done saves, through the count the Studies line reads: with nothing chosen, the
  *  selection as it stands. */

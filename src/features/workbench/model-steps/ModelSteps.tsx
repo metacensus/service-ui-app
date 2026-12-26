@@ -1,6 +1,6 @@
 import { Fragment, useId, useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
-import { Button, Chip, Notice, Popover, SegmentedControl } from "@metacensus/library-ui";
+import { Button, Chip, Choice, Notice, Popover } from "@metacensus/library-ui";
 import { changeOf, type SectionChat, type SectionProps } from "../shell/section";
 import { MEASURES, measureOfParam, mismatches } from "../spec/measure";
 import { sentenceOf, type Part } from "./sentences";
@@ -17,7 +17,7 @@ const VIEWS = [
 /** A step's sentence: words, values in code, and a chip naming an earlier step. The word before a chip travels with it in
  *  one unbroken span, so the chip never starts a line. A step with no sentence reads as its call. */
 const Sentence = ({ parts, fallback }: { parts: readonly Part[] | undefined; fallback: string }) => {
-  if (!parts) return <code>{fallback}</code>;
+  if (!parts) return <code className="break-all">{fallback}</code>;
   return parts.map((part, i) => {
     if ("text" in part) {
       const next = parts[i + 1];
@@ -33,7 +33,7 @@ const Sentence = ({ parts, fallback }: { parts: readonly Part[] | undefined; fal
         </Fragment>
       );
     }
-    if ("code" in part) return <code key={i}>{part.code}</code>;
+    if ("code" in part) return <code key={i} className="break-all">{part.code}</code>;
     return null;
   });
 };
@@ -56,7 +56,7 @@ const Step = ({ step, plan, position, chat }: { step: AnalysisStep; plan: readon
   </Popover>
 );
 
-const was = (call: string) => <span className="col-start-2 block text-xs">was {call}</span>;
+const was = (call: string) => <span className="col-start-2 block text-xs break-all">was {call}</span>;
 
 /** The agent's half of the plan, as Readable sentences or as Calls, the plan as written. The
  *  view already holds a previewed proposal's steps. One a proposal changes
@@ -79,7 +79,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
       </h3>
       <p className="text-sm">{CAPTION}</p>
       {apart.map(({ step, has, wants, known }) => (
-        <Notice key={step} tone="alert">
+        <Notice key={step} tone="problem">
           {known
             ? `Step ${step} computes ${labelOf(has)}, but the Measure is ${MEASURES[measure]}. A run will fail until they match. Ask the agent to change the step, or set the Measure under Your data to match.`
             : has === undefined
@@ -91,7 +91,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
         <p className="text-sm">{NO_PLAN}</p>
       ) : (
         <>
-          <SegmentedControl label="Show steps as" options={VIEWS} value={shown} onChange={setShown} />
+          <Choice look="segments" label="Show steps as" options={VIEWS} value={shown} onChange={setShown} />
           {shown === "calls" ? (
             <pre tabIndex={0} aria-label="Calls" className="overflow-x-auto text-sm whitespace-pre">
               <code>{planCode(view.content.plan)}</code>

@@ -32,7 +32,7 @@ test("the vote dialog names the candidate by a tag an account with the same name
   });
   await page.route(`${origin}${api}/user/*/key`, (route) => route.fulfill(json({ items: [] })));
 
-  await page.goto("/topics/t1/topic-contributors");
+  await page.goto("/topics/t1/topic-members");
   // The table holds the columns it first rendered, before the caller's standing loaded, so "Your vote" is shown by hand.
   const admissions = page.getByRole("region", { name: "Pending admissions" });
   await admissions.getByRole("button", { name: "Columns" }).click();
@@ -43,6 +43,11 @@ test("the vote dialog names the candidate by a tag an account with the same name
   const dialog = page.getByRole("dialog", { name: /^Vote on admitting/ });
   await expect(dialog).toContainText("Vote on admitting c3d4e5f6 · ");
   await expect(dialog).not.toContainText("7a8b9c0d");
+  await expect(dialog.getByText("United Kingdom")).toBeVisible();
+  await expect(dialog.getByText("Account created")).toBeVisible();
+  await expect(dialog.getByRole("blockquote")).toBeVisible();
+  await expect(dialog.getByText("0 admit, 0 do not admit, 0 abstain.")).toBeVisible();
+  await expect(dialog.getByText(/more than half of the members counted vote Admit/)).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

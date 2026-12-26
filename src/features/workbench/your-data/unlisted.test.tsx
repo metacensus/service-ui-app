@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, type AnalysisFilter, type AnalysisSpec } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -119,7 +120,9 @@ const yourData = (id: string) => {
   const spec = handleOf(latest(id));
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+      <ToastProvider>
+        <YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={{ fill: () => {}, explain: () => {} }} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 };

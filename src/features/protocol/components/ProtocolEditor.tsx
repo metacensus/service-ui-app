@@ -41,7 +41,7 @@ export function ProtocolEditor({
     >
       <ProtocolBuilder protocol={draft} onChange={setDraft} />
       {blocking.length > 0 && (
-        <Notice role="alert" tone="alert" title="Before it can be saved">
+        <Notice role="alert" tone="problem" title="Before it can be saved">
           <ul className="list-disc pl-5">
             {blocking.map((problem) => (
               <li key={problem}>{problem}</li>

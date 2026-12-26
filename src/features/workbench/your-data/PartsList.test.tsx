@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { AnalysisSandbox_Kind } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpecContent } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
@@ -23,6 +24,8 @@ const write = vi.fn();
 
 beforeEach(() => {
   selection = partsSelection();
+  // jsdom has no ResizeObserver, which the library's overlays and tables read.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   data = partsData();
   useRunData.mockReturnValue({ data, error: null });
   write.mockReset();
@@ -52,7 +55,11 @@ const handle = (): SpecHandle => ({
 
 const element = () => {
   const spec = handle();
-  return <YourData topicId="t1" view={spec.view!} spec={spec} chat={chat} />;
+  return (
+    <ToastProvider>
+      <YourData topicId="t1" view={spec.view!} spec={spec} chat={chat} />
+    </ToastProvider>
+  );
 };
 
 const mount = () => {
