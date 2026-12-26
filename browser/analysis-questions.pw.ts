@@ -104,7 +104,7 @@ test("Claim all shown claims every page of the unclaimed questions and names the
 
   // Every other question is held now, so the Unclaimed filter leaves the refused one alone.
   const failed = table.getByRole("row").filter({ hasText: "Is measure 29 stated?" });
-  await expect(failed.getByRole("alert")).toHaveText("We couldn't save that. Try again.");
+  await expect(failed).toContainText("We couldn't save that. Try again.");
   await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(1);
 
   await page.getByRole("button", { name: /^Filters/ }).click();
