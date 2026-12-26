@@ -48,13 +48,13 @@ test("the retired Details address opens the topic's dashboard", async ({ page })
   await expect(page).toHaveURL(/\/topics\/t1\/topic-dashboard$/);
 });
 
-test("the empty Members panel says where people ask to join, with one Contributors link", async ({ page }) => {
+test("the empty Members panel says where people ask to join, with no link to all its members", async ({ page }) => {
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-dashboard");
   const panel = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });
   await expect(panel.getByText("No one has joined yet.")).toBeVisible();
   await expect(panel.getByText("People ask to join from Topics or from this page.")).toBeVisible();
-  await expect(panel.getByRole("link", { name: "Contributors" })).toHaveCount(1);
+  await expect(panel.getByRole("link", { name: /^All \d+ members?$/ })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
