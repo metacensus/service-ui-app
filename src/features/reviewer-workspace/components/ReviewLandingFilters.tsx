@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkbox, Field, Label, Select, SegmentedControl } from "@metacensus/library-ui";
+import { Checkbox, Field, Label, Select, Choice } from "@metacensus/library-ui";
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { Of } from "./Of";
 import { fmt } from "../model/display";
@@ -96,7 +96,7 @@ const ReviewLandingFilters = ({
             ))}
           </Select>
         </Field>
-        <SegmentedControl
+        <Choice look="segments"
           label="Status"
           options={STATUS_OPTIONS}
           value={filters.status}
