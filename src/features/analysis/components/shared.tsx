@@ -45,12 +45,13 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
-export const StateGlyph = ({ state }: { state: QuestionState }) => {
+/** A state's glyph and its word; `bare` shows the glyph alone, the word heard and on hover. */
+export const StateGlyph = ({ state, bare = false }: { state: QuestionState; bare?: boolean }) => {
   const Glyph = stateGlyph[state];
   return (
-    <span className="inline-flex items-center gap-1 text-sm">
+    <span className="inline-flex items-center gap-1 text-sm" title={bare ? stateLabel[state] : undefined}>
       <Glyph aria-hidden />
-      <span>{stateLabel[state]}</span>
+      <span className={bare ? "sr-only" : undefined}>{stateLabel[state]}</span>
     </span>
   );
 };
