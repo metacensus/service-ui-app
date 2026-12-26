@@ -6,7 +6,7 @@
 import type { Result } from "@metacensus/library-api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { LoadingState, SplitView } from "@metacensus/library-ui";
+import { LoadingState, SplitView, type RunTerms } from "@metacensus/library-ui";
 import useNarrow from "@/hooks/useNarrow";
 import { rowsOf } from "@/features/reviewer-workspace/data/api";
 import { judgmentsQuery, resultQuery, resultsQuery, runsQuery } from "@/features/extraction";
@@ -25,7 +25,6 @@ import type {
   PaperMeta,
   ProvSource,
   Row,
-  RunLabels,
 } from "@/features/reviewer-workspace/types";
 import {
   parseSelectionParam,
@@ -44,7 +43,7 @@ export type PaperTreeState = Pick<TableState, "paper" | "q" | "field" | "status"
 type PaperTreeProps = {
   topicId: string;
   paper: PaperMeta;
-  labels: RunLabels;
+  terms: RunTerms;
   /** Show only findings in the schema selection; acts like a search (opens matching branches). */
   rowFilter?: (row: Row) => boolean;
   /** Seed/mirror for the URL restore: only the focused paper's tree state is carried. */
@@ -52,7 +51,7 @@ type PaperTreeProps = {
   onStateChange?: (state: PaperTreeState) => void;
 };
 
-export default function PaperTree({ topicId, paper, labels, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
+export default function PaperTree({ topicId, paper, terms, rowFilter, initialState: seed, onStateChange }: PaperTreeProps) {
   const paperId = paper.paper_id;
   const { runId } = useRunSnapshot(topicId);
   const { name } = useTopicPapers(topicId);
@@ -114,17 +113,20 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
 
   const fieldGroups = useMemo(
     () =>
-      buildDataWorkspaceFieldOptionGroups(schemaFields ?? []),
-    [schemaFields]
+      buildDataWorkspaceFieldOptionGroups(
+        schemaFields ?? [],
+        run?.frames.flatMap((frame) => frame.entities.map((entity) => entity.name))
+      ),
+    [schemaFields, run]
   );
 
   // Built from every shown row of the paper; filters only hide nodes (see CleanTree).
-  const tree = useMemo(() => (rows.length > 0 ? buildFindingsTree(labels, rows) : null), [labels, rows]);
+  const tree = useMemo(() => (rows.length > 0 ? buildFindingsTree(terms, rows) : null), [terms, rows]);
 
   const matchedIndexes = useMemo(
     () =>
-      matchedRowIndexes(labels, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, reviewStateOf),
-    [fieldFilter, labels, query, reviewStateOf, rowFilter, rows, statusFilter]
+      matchedRowIndexes(terms, rowFilter ? rows.filter(rowFilter) : rows, { query, fieldFilter, statusFilter }, reviewStateOf),
+    [fieldFilter, terms, query, reviewStateOf, rowFilter, rows, statusFilter]
   );
 
   const filtersActive =
@@ -257,7 +259,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
           query={query}
           selected={selectedNode}
           onSelect={select}
-          labels={labels}
+          terms={terms}
         />
       )}
       {filtersActive && rowsQuery.isSuccess && matchedIndexes.size === 0 && (
@@ -284,7 +286,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
             query={query}
             selectedKey={selectedKeyText}
             onSelect={(next) => select(next, selectedNode)}
-            labels={labels}
+            terms={terms}
           />
         </div>
       )}
@@ -292,11 +294,12 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         <div className="rounded-lg border bg-white px-4 pb-3 shadow-sm">
           <RowDetail
             paper={paper}
+            paperName={name(paper.paper_id)}
             row={finding}
             query={query}
             selectedKey={selectedKeyText}
             onSelect={(next) => select(next, selectedNode)}
-            labels={labels}
+            terms={terms}
             compact
           />
         </div>
@@ -306,7 +309,7 @@ export default function PaperTree({ topicId, paper, labels, rowFilter, initialSt
         paper={paper}
         selection={shownSelection}
         rowsByIndex={rowsByIndex}
-        labels={labels}
+        terms={terms}
         activeSource={activeSource}
         onSourceSelect={setActiveSource}
         onClose={() => select(null)}

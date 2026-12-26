@@ -1,6 +1,9 @@
 import { Value_Kind, type Result, type Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { bandOf, countsOf } from "./band";
+import { runTerms } from "@metacensus/library-ui";
+import { bandOf as bandIn, countsOf } from "./band";
+
+const bandOf = (run: Run, result: Result) => bandIn(run, result, runTerms({}));
 
 type Entity = { name: string; parent: string; key: string[]; fields: string[] };
 

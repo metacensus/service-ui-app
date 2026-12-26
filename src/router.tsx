@@ -291,7 +291,7 @@ const topicMembersRoute = createRoute({
   },
 });
 
-// The old Contributors address, which the dashboard's links still use, opens Members.
+// The old Contributors address, which bookmarks and old links still use, opens Members.
 const topicContributorsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-contributors",

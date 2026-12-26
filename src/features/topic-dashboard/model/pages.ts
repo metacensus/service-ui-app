@@ -1,16 +1,19 @@
-/** The topic's pages, each written once; every link the dashboard makes to one of them is read from here. */
-export const pagesOf = (topicId: string) => {
+import { extractionTabPath, type ExtractionTab } from "@/features/extraction";
+
+/** The topic's pages, each written once; every link the dashboard makes to one of them is read from here. `extraction` is the tab Extraction opens on. */
+export const pagesOf = (topicId: string, extraction?: ExtractionTab) => {
   const base = `/topics/${topicId}`;
   return {
     papers: `${base}/topic-papers`,
-    extraction: `${base}/topic-review/schema`,
+    extraction: extractionTabPath(topicId, extraction),
     review: `${base}/topic-review`,
     analysis: `${base}/topic-analysis`,
     /** Analysis opened on the questions no one holds. */
     unclaimed: `${base}/topic-analysis?state=unclaimed`,
     workbench: `${base}/topic-workbench`,
     statements: `${base}/topic-consensus-statements`,
-    contributors: `${base}/topic-contributors`,
+    members: `${base}/topic-members`,
+    protocol: `${base}/topic-protocol`,
     /** One paper's page. */
     paper: (paperId: string) => `${base}/topic-papers/${paperId}`,
     /** One evidence question's page. */

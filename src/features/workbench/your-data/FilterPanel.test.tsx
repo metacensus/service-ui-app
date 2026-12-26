@@ -2,6 +2,7 @@
 import { act, StrictMode, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { AnalysisFilter_Operator } from "@metacensus/library-api";
 import { yourDataFixture } from "./fixtures";
 import { FilterPanel } from "./FilterPanel";
 import { SAVE_RULE } from "./save";
@@ -51,6 +52,15 @@ const mount = (selection = fixture.specs.filter((s) => s.id === "as2").at(-1)!.s
   const done = () => act(() => [...host!.querySelectorAll("button")].find((b) => b.textContent === "Done")!.click());
   return { onDone, done, tick, status, selection };
 };
+
+describe("the filter panel's operator", () => {
+  it("shows a saved filter with no operator as is not, which is how it acts", () => {
+    const saved = fixture.specs.filter((s) => s.id === "as2").at(-1)!.selection!;
+    mount({ ...saved, outcome: { ...saved.outcome!, operator: AnalysisFilter_Operator.Unspecified } });
+    const checked = [...host!.querySelectorAll<HTMLInputElement>('input[name="operator"]')].filter((input) => input.checked);
+    expect(checked.map((input) => input.closest("label")?.textContent)).toEqual(["is not"]);
+  });
+});
 
 describe("the filter panel's Done, in strict mode", () => {
   it("states when it saves, and writes nothing itself as it mounts, ticks or unmounts", () => {

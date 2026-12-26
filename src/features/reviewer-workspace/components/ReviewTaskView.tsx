@@ -12,14 +12,14 @@ import {
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
-import { useRunParam, type JudgmentDecision } from "@/features/extraction";
+import { useRunParam, useRunTerms, useSelectedRun, type JudgmentDecision } from "@/features/extraction";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import { count, displayValue } from "../model/display";
+import { count, wordsOrEmpty } from "../model/display";
 import { unitHrefWithOrigin, type ReviewOrigin } from "../model/returnContext";
 import {
   placeSource,
@@ -28,7 +28,6 @@ import {
   useReviewEvidence,
 } from "../model/reviewEvidence";
 import {
-  questionDetail,
   taskHistory,
   taskQuestionMembers,
 } from "../model/reviewTaskPage";
@@ -70,16 +69,13 @@ type ReviewTaskViewProps = {
   /** Why no member decides here, shown in place of the controls. */
   readOnly: string | null;
   decide: (decision: JudgmentDecision) => Promise<unknown>;
-  /** A member's name, by user id. */
   nameOf: (userId: string) => string;
   comments: ReviewComment[];
   reviewerName: string | null;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
-  /** Where comments are kept. */
   storageMode: "persistent" | "memory";
 };
 
-// What a one-question task says of the rows its one decision covers, when no row headers name them.
 const rowEntriesLine = (rows: number) =>
   rows > 1 ? `Applies to ${rows.toLocaleString("en-US")} rows; the decision covers every one.` : "";
 
@@ -109,6 +105,7 @@ const ReviewTaskView = ({
   const runParam = useRunParam();
   const paperId = doc.paper_id;
   const { name } = useTopicPapers(topicId);
+  const { terms } = useRunTerms(topicId, useSelectedRun(topicId).data);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;
@@ -133,14 +130,14 @@ const ReviewTaskView = ({
     name(task.paperId),
   );
 
-  // Every question holds a value, which `focusValue` below reads too.
-  const focusDetail = questionDetail(doc, detail, focus)!;
-  const focusValue = displayValue(detail.questions[focus].values[0].value);
+  // Every question holds a value.
+  const first = detail.questions[focus].values[0];
+  const focusValue = wordsOrEmpty(first.value);
 
   // Any member's latest judgment is the task's state; the member's own is their decision.
   const taskState = reviewState(judgments, itemKey);
   const ownState = userId ? reviewState(judgments, itemKey, userId) : "open";
-  const history = useMemo(() => taskHistory(judgments, itemKey), [judgments, itemKey]);
+  const history = useMemo(() => taskHistory(judgments, itemKey, terms), [judgments, itemKey, terms]);
   // A "value" item covers one cell, whose kind its correction keeps.
   const cell = detail.kind === "value" ? (detail.questions[0]?.values[0]?.cell ?? null) : null;
 
@@ -172,7 +169,6 @@ const ReviewTaskView = ({
     })),
   };
 
-  // The item's kind and source line sit in "Where the value comes from".
   const meta = [kindHeading(detail.kind), detail.source_line].filter(Boolean).join(" · ");
   const rowsEntry = single && detail.questions[0].spans;
   const scope = single
@@ -252,7 +248,7 @@ const ReviewTaskView = ({
         evidence={evidence}
         subject={questionSubject(focus)}
         value={focusValue}
-        rules={focusDetail.rules}
+        rules={first.rules}
         sources={doc.evidence.sources}
         meta={meta}
       />

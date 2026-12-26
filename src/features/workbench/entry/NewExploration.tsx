@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Choice, EmptyState, ErrorState, LoadingState, Notice, PageHeader } from "@metacensus/library-ui";
+import { Button, EmptyState, ErrorState, LoadingState, Notice, PageHeader, Choice } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import { useCreateSpec } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
@@ -20,7 +20,7 @@ const NewExploration = ({ topicId }: { topicId: string }) => {
     const dataSet = dataSets.find((d) => d.runId === runId);
     if (!dataSet || create.isPending) return;
     create.mutate(startContent(dataSet, sandbox), {
-      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id, undefined)),
+      onSuccess: (spec) => void navigate(specTarget(topicId, spec.id)),
     });
   };
 
@@ -78,7 +78,7 @@ Once its papers are extracted, the run appears here as a data set.
               Start
             </Button>
           </div>
-          {create.error && <Notice tone="problem">{writeFailure(create.error, "The exploration was not created")}</Notice>}
+          {create.error && <Notice tone="problem" role="alert">{writeFailure(create.error, "The exploration was not created")}</Notice>}
         </>
       )}
     </section>
