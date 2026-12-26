@@ -1,6 +1,8 @@
 import type { Result } from "@metacensus/library-api";
 import { Preview } from "@metacensus/library-ui";
 
+import { cn } from "@/lib/utils";
+
 import type { Column } from "../../model/schemaColumns";
 import { shownOf, type CellShown } from "../../model/schemaMarks";
 import type { Level } from "../../model/schemaRows";
@@ -30,8 +32,10 @@ function CellDetails({ head, shown }: { head: string; shown: CellShown }) {
 /**
  * One cell of a rows grid at a level: a filled cell is a button drawing its
  * mark, then its words past Marks on one clipped line, which previews the whole
- * cell; an empty cell draws nothing. `col` and `tabIndex` place it in the
- * grid's roving focus, and `onPress` is a click, Enter or Space on its button.
+ * cell; an empty cell, or one with no `row` to read, draws nothing. `head`
+ * names its column in the preview, and `ruled` draws a rule before it. `col`
+ * and `tabIndex` place it in the grid's roving focus, and `onPress` is a
+ * click, Enter or Space on its button.
  */
 export function RowCell({
   row,
@@ -42,9 +46,10 @@ export function RowCell({
   currentId,
   col,
   tabIndex,
+  ruled = false,
   onPress,
 }: {
-  row: Result["rows"][number];
+  row: Result["rows"][number] | undefined;
   column: Column;
   head: string;
   level: Level;
@@ -52,12 +57,14 @@ export function RowCell({
   currentId: (vocabulary: string, id: string) => string;
   col: number;
   tabIndex: number;
+  ruled?: boolean;
   onPress: () => void;
 }) {
-  const shown = shownOf(row, column, labels, currentId);
-  if (!shown) return <span className={FOCUS} data-col={col} role="gridcell" tabIndex={tabIndex} />;
+  const shown = row && shownOf(row, column, labels, currentId);
+  const rule = ruled && "border-l border-mc-line";
+  if (!shown) return <span className={cn(FOCUS, rule)} data-col={col} role="gridcell" tabIndex={tabIndex} />;
   return (
-    <span className="flex min-w-0" role="gridcell">
+    <span className={cn("flex min-w-0", rule)} role="gridcell">
       <Preview details={<CellDetails head={head} shown={shown} />}>
         <button
           className={`flex h-full w-full min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap bg-transparent px-2 text-left [--mc-icon-size:14px] ${FOCUS}`}
