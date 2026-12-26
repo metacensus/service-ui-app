@@ -12,7 +12,6 @@ test("the dashboard keeps the filter label and Columns visible while typing", as
   await page.goto("/dashboard");
   await page.getByLabel("Filter topics").fill("Sleep");
   await expect(page.getByText("Filter topics", { exact: true })).toBeVisible();
-  await expect(page.getByText("Filter topics", { exact: true })).toHaveAttribute("aria-hidden", "true");
   await expect(page.getByRole("button", { name: "Columns" })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });

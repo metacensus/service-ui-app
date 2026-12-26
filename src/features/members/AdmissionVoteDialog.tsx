@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/apiClient";
 import { countryName } from "@/lib/countries";
 import { formatDate } from "@/lib/date";
 import { Vote_Position, type Member, type UserRecord, type VoteSigned } from "@metacensus/library-api";
-import { Button, ChoiceCards, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { Button, Choice, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
 import { tally } from "../topic-dashboard/model/tally";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -94,7 +94,7 @@ function VoteForm({ topicId, admission, self, mine, user, proposer, votes, membe
       }}
     >
       <WhoIsAsking admission={admission} name={name} user={user} proposer={proposer} votes={votes} members={members} />
-      <ChoiceCards
+      <Choice look="cards"
         label="Your position"
         options={POSITIONS}
         value={position}

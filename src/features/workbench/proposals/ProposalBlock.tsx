@@ -7,8 +7,8 @@ import { buttonText, rowsOf, type Line, type Status } from "./model";
 export type Applied = {
   used: number;
   of: number;
-  /** Every change written is one Your data holds. */
-  filters: boolean;
+  /** Where the changes written went, when every one is Your data's: its filters, or its data. */
+  into?: "filters" | "data";
   leftOut: readonly string[];
   /** The write also confirmed and ran. */
   andRun: boolean;
@@ -71,7 +71,7 @@ const Folded = ({ text, detail, action, onAction, disabled, note, failure }: {
     </p>
     {detail && <p className="text-(--mc-ink-secondary)">{detail}</p>}
     {note && <p>{note}</p>}
-    {failure && <Notice tone="alert">{failure}</Notice>}
+    {failure && <Notice tone="problem">{failure}</Notice>}
   </ChatBlock>
 );
 
@@ -85,7 +85,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
         text={
           applied.andRun
             ? `Applied ${counted(applied.used, "change", "changes")}`
-            : `Used ${applied.used} of ${applied.of}${applied.filters ? " in your filters" : ""}`
+            : `Used ${applied.used} of ${applied.of}${applied.into ? ` in your ${applied.into}` : ""}`
         }
         detail={applied.andRun ? undefined : detailOf(applied, revision)}
         action="Undo"
@@ -198,7 +198,7 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
             Dismiss
           </Button>
         </div>
-        {failure && <Notice tone="alert">{failure}</Notice>}
+        {failure && <Notice tone="problem">{failure}</Notice>}
       </div>
     </ChatBlock>
   );

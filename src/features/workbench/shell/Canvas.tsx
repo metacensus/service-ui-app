@@ -112,7 +112,7 @@ const Canvas = ({
       ) : spec.error ? (
         <ErrorState onRetry={final(spec.error) ? undefined : spec.refetch}>{failure(spec.error)}</ErrorState>
       ) : (
-        <LoadingState label="Loading the exploration" lines={4} />
+        <LoadingState label="Loading the exploration" count={4} />
       )}
     </section>
   );

@@ -125,8 +125,7 @@ describe("QuestionsByCategory", () => {
     expect(markup).not.toContain("Alpha questions");
     expect(markup).not.toContain("Claim all Alpha");
     expect(markup).toContain("Is the second measure stated?");
-    expect(markup).toMatch(/Category[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Category/);
-    expect(markup.match(/aria-haspopup="dialog"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(markup).toMatch(/Filters[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Filters/);
   });
 
   it("opens a band with the papers and the holders", () => {

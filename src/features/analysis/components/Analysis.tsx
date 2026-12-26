@@ -42,7 +42,7 @@ type LoadedProps = {
 
 const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedProps) =>
   pending ? (
-    <LoadingState label={loading} lines={2} />
+    <LoadingState label={loading} count={2} />
   ) : failed ? (
     <ErrorState onRetry={onRetry}>{error}</ErrorState>
   ) : (
@@ -82,7 +82,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
           Scientific question
         </h2>
         {isPending ? (
-          <LoadingState label="Loading the scientific question" lines={2} />
+          <LoadingState label="Loading the scientific question" count={2} />
         ) : isError ? (
           <ErrorState onRetry={() => void refetch()}>
             The scientific question could not be loaded.
@@ -109,8 +109,8 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
           <h2 id="analysis-none" className="text-lg font-bold">
             Evidence questions
           </h2>
-          <EmptyState>
-            No evidence questions yet. The members of the topic set them in its Review, and each is then claimed and
+          <EmptyState title="No evidence questions yet.">
+            The members of the topic set them in its Review, and each is then claimed and
             answered here, paper by paper.
             {member && (
               <>

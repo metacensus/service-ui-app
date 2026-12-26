@@ -54,7 +54,7 @@ export function RemovalPanel({
         />
       </Field>
       <div role="alert">
-        {error && <Notice tone="alert">{error}</Notice>}
+        {error && <Notice tone="problem">{error}</Notice>}
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>

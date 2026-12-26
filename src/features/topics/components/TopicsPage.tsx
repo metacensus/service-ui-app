@@ -34,7 +34,7 @@ export function TopicsPage() {
     <div className="flex flex-col w-full gap-6">
       <PageHeader
         title="Topics"
-        actions={
+        action={
           <Button onClick={() => setCreating(true)}>
             <PlusIcon /> Create topic
           </Button>

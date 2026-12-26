@@ -17,7 +17,7 @@ type RestingGradesProps = {
 export const RestingGrades = ({ topicId, questionId, people, methodology }: RestingGradesProps) => {
   const grades = useQuery(questionGradesQuery(topicId, questionId));
   const options = methodology ? gradeOptions(methodology) : [];
-  if (grades.isPending) return <LoadingState label="Loading the members' grades" lines={1} />;
+  if (grades.isPending) return <LoadingState label="Loading the members' grades" count={1} />;
   if (grades.isError)
     return (
       <ErrorState onRetry={isRefusal(grades.error) ? undefined : () => void grades.refetch()}>

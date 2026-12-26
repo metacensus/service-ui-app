@@ -21,7 +21,7 @@ const GuidelineFacts = ({ topicId, statement }: { topicId: string; statement: Pr
   const first = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = first ? scalesOf(first) : noScales;
 
-  if (questions.isPending) return <LoadingState label="Loading the questions this statement rests on" lines={1} />;
+  if (questions.isPending) return <LoadingState label="Loading the questions this statement rests on" count={1} />;
   if (questions.isError)
     return (
       <ErrorState onRetry={isRefusal(questions.error) ? undefined : () => void questions.refetch()}>

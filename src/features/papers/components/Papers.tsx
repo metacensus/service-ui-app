@@ -8,7 +8,7 @@ import {
   Button,
   DataTable,
   type DataTableColumn,
-  Drawer,
+  Dialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -155,12 +155,12 @@ export function Papers({ topicId }: { topicId: string }) {
         topicId={topicId}
         topicName={topic.data?.name}
       />
-      <Drawer
+      <Dialog
+        side="end"
         open={importing}
         onClose={() => setImporting(false)}
-        side="end"
         title="Import from PubMed"
-        className="w-[min(64rem,calc(100vw-3rem))]"
+        size="large"
       >
         {importing && (
           <BulkImportPapers
@@ -169,7 +169,7 @@ export function Papers({ topicId }: { topicId: string }) {
             onShowPapers={() => setImporting(false)}
           />
         )}
-      </Drawer>
+      </Dialog>
     </div>
   );
 }

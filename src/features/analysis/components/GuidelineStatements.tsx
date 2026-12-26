@@ -45,11 +45,11 @@ const GuidelineStatements = ({ topicId, questions, member, propose }: Props) => 
   return (
     <div className="mt-2 flex flex-col gap-4">
       {guidelines.isPending ? (
-        <LoadingState label="Loading the guideline statements" lines={2} />
+        <LoadingState label="Loading the guideline statements" count={2} />
       ) : guidelines.isError ? (
         <ErrorState onRetry={() => void guidelines.refetch()}>The guideline statements could not be loaded.</ErrorState>
       ) : count === 0 ? (
-        <EmptyState>No guideline statements yet.</EmptyState>
+        <EmptyState title="No guideline statements yet." />
       ) : (
         <p>
           <a href={link.href} {...link.linkProps} className="underline">
@@ -106,10 +106,9 @@ const ProposeGuideline = ({ topicId, questions, chosen: start }: ProposeProps) =
 
   if (questions.length === 0) {
     return (
-      <EmptyState>
-        A guideline statement rests on fully answered questions. Once every holder of a question submits, one can be
-        proposed here.
-      </EmptyState>
+      <EmptyState title="A guideline statement rests on fully answered questions.">
+Once every holder of a question submits, one can be proposed here.
+</EmptyState>
     );
   }
 

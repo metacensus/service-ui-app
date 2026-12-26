@@ -274,7 +274,8 @@ test("a non-member is told how to join and is offered no Vote", async ({ page, b
   const read = page.waitForResponse(`${origin}${api}/topic/t1/member`);
   await page.goto("/topics/t1/topic-consensus-statements");
   await read;
-  await expect(page.getByText("Members vote on statements.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Join this topic" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(1);
   await expect(vote(page)).toHaveCount(0);
   await expect(propose(page)).toHaveCount(0);
 });

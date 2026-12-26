@@ -1,5 +1,5 @@
 import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
-import type { ChoiceCards, Chip } from "@metacensus/library-ui";
+import type { Choice, Chip } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import { findVoteForUser } from "@/lib/entityId";
 import type { Prop } from "../../../types/Prop";
@@ -7,7 +7,7 @@ import type { Prop } from "../../../types/Prop";
 /** A position a voter takes; `Unspecified` is the wire's zero value, never cast. */
 export type Position = Exclude<Vote_Position, Vote_Position.Unspecified>;
 
-type Choice = ComponentProps<typeof ChoiceCards<Position>>["options"][number] & {
+type Choice = ComponentProps<typeof Choice<Position>>["options"][number] & {
   chip: NonNullable<ComponentProps<typeof Chip>["family"]>;
 };
 

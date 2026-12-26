@@ -21,14 +21,14 @@ const TopicLayout = ({ topicId, children }: { topicId: string; children: ReactNo
     return (
       // The page's h1 takes the empty state's title, so the page names itself.
       <EmptyState
+        title={<span role="heading" aria-level={1}>Topic not found</span>}
         action={
           <Button variant="primary" href={topics.href} {...topics.linkProps}>
             Back to Topics
           </Button>
         }
       >
-        <h1 className="mc-empty-title">Topic not found</h1>
-        <p>This topic doesn&apos;t exist, or was removed.</p>
+        This topic doesn&apos;t exist, or was removed.
       </EmptyState>
     );
   }

@@ -141,7 +141,7 @@ export function PaperStep({
   onStep,
   data,
   source,
-  noSource = <EmptyState>This paper&rsquo;s PDF is not served yet.</EmptyState>,
+  noSource = <EmptyState title="This paper&rsquo;s PDF is not served yet." />,
   shown,
   onShow,
 }: PaperStepProps) {
@@ -182,9 +182,9 @@ export function PaperStep({
         <p className="text-sm">{heading?.title ?? "Loading the paper"}</p>
       </header>
       {at === -1 ? (
-        <EmptyState>This paper is not among the question&rsquo;s papers.</EmptyState>
+        <EmptyState title="This paper is not among the question&rsquo;s papers." />
       ) : criteria.length === 0 ? (
-        <EmptyState>This question&rsquo;s methodology asks nothing of its papers.</EmptyState>
+        <EmptyState title="This question&rsquo;s methodology asks nothing of its papers." />
       ) : (
         <form className="flex flex-col gap-6" onSubmit={(event) => event.preventDefault()}>
           {[...new Set(criteria.map((asked) => asked.group))].map((group) => (

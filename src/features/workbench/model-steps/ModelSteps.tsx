@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisStep } from "@metacensus/library-api";
-import { Button, Drawer, Notice, Popover, Prose } from "@metacensus/library-ui";
+import { Button, Dialog, Notice, Popover, Prose } from "@metacensus/library-ui";
 import { changeOf, Section, type SectionChat, type SectionProps } from "../shell/section";
 import { MEASURES, measureOfParam, mismatches } from "../spec/measure";
 import { askToChange, callOf, codeOf, quoteOf } from "./steps";
@@ -42,11 +42,11 @@ const Step = ({ step, position, chat }: { step: AnalysisStep; position: number; 
           </div>
         )}
       </Popover>
-      <Drawer open={code} onClose={() => setCode(false)} title={`Step ${position}`}>
+      <Dialog side="end" open={code} onClose={() => setCode(false)} title={`Step ${position}`}>
         <pre className="text-sm whitespace-pre-wrap">
           <code>{codeOf(step)}</code>
         </pre>
-      </Drawer>
+      </Dialog>
     </div>
   );
 };
@@ -69,7 +69,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
     <Section title="Agent's model">
       <p className="text-sm">{CAPTION}</p>
       {apart.map(({ step, has, wants, known }) => (
-        <Notice key={step} tone="alert">
+        <Notice key={step} tone="problem">
           {known
             ? `Step ${step} computes ${labelOf(has)}, but the Measure is ${MEASURES[measure]}. A run will fail until they match. Ask the agent to change the step, or set the Measure under Your data to match.`
             : has === undefined

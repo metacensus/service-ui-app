@@ -22,6 +22,8 @@ const fixture = yourDataFixture();
 let data: RunData;
 let latest: AnalysisSpec;
 beforeAll(() => {
+  // jsdom has no ResizeObserver, which the library's overlays and tables read.
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   data = dataOf(fixture.runs[0]!, "s001", fixture.vocabularies, fixture.results);
   latest = fixture.specs.filter((s) => s.id === "as2").at(-1)!;
 });

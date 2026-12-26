@@ -76,8 +76,8 @@ const MyQueue = ({ topicId, questions, userId }: Props) => {
   ];
   if (queue.length === 0 || !userId) {
     return (
-      <EmptyState>
-        Nothing is waiting for you. Claim a question in <a href="#analysis-all">All questions</a> to answer it paper by
+      <EmptyState title="Nothing is waiting for you.">
+        Claim a question in <a href="#analysis-all">All questions</a> to answer it paper by
         paper.
       </EmptyState>
     );

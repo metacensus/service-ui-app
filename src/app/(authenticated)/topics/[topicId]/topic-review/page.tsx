@@ -132,7 +132,7 @@ const TopicReview = ({ params }: Props) => {
           </>
           )
         }
-        actions={
+        action={
           startNext && (
             <Button variant="primary" {...startNext.linkProps} href={startNext.href}>
               Start next task
@@ -198,7 +198,7 @@ const TopicReview = ({ params }: Props) => {
           {filterBar}
 
           {allDecided && (
-            <Notice tone="success" data-testid="all-decided">
+            <Notice tone="positive" data-testid="all-decided">
               <p>Every task to check is decided.</p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <Button variant="secondary" size="compact" {...results.linkProps} href={results.href}>
@@ -212,7 +212,7 @@ const TopicReview = ({ params }: Props) => {
           )}
 
           {listedCount === 0 && !(allDecided && shownFilters.status === "open") && (
-            <EmptyState>No tasks match these filters.</EmptyState>
+            <EmptyState title="No tasks match these filters." />
           )}
 
           {listedCount > 0 && (

@@ -43,7 +43,7 @@ export function CiteLens({ topicId, cell, onClose }: { topicId: string; cell: An
       />
     );
   } else if (read.failed) {
-    body = <Notice tone="alert">The run&apos;s results could not be read, so this passage cannot be shown. Close this and try again.</Notice>;
+    body = <Notice tone="problem">The run&apos;s results could not be read, so this passage cannot be shown. Close this and try again.</Notice>;
   } else if (complete) {
     body = <Notice tone="info">This value is not in the run&apos;s results, so its passage cannot be shown.</Notice>;
   } else {

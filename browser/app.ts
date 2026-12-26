@@ -91,6 +91,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     if (route.request().method() === "POST") keys = [key];
     return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
   });
+  // No key is revoked unless a spec serves a revocation.
+  await respond("/self/key-revocation", 200, { items: [] });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
   // The log-in page holds a challenge from its first render.
@@ -143,10 +145,12 @@ export const mark = (page: Page) =>
 export const survived = (page: Page) =>
   page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
 
-/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, is not waited on. */
+/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, and one driven by a scroll position, which has no end of its own, is not waited on. */
 export const settled = (page: Page) =>
   page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
+    document
+      .getAnimations()
+      .every((a) => a.timeline !== document.timeline || a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
   );
 
 /** Waits `count` animation frames of the page. */

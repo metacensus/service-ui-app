@@ -115,7 +115,7 @@ const ActionControls = ({ itemKey, state, ready, cell, onDecide }: ActionControl
         ref={rowRef}
         role="group"
         aria-label="Decision"
-        className="flex flex-wrap items-center gap-3"
+        className="grid auto-cols-fr grid-flow-col items-center gap-2 sm:flex sm:flex-wrap sm:gap-3"
       >
         <Button
           type="button"

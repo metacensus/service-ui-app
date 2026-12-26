@@ -9,7 +9,7 @@ import PaperByPaper from "./PaperByPaper";
 export default function Findings({ topicId }: { topicId: string }) {
   const { data, error, isPending, refetch } = useFindings(topicId);
   const gate = useWithheld(topicId);
-  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" lines={2} />;
+  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" count={2} />;
   if (isRefusal(error))
     return (
       <Notice tone="info">
@@ -23,7 +23,7 @@ export default function Findings({ topicId }: { topicId: string }) {
   if (error) return <ErrorState onRetry={refetch}>The run&rsquo;s results could not be loaded.</ErrorState>;
   if (gate.error || !gate.withheld)
     return <ErrorState onRetry={gate.retry}>The run&rsquo;s results could not be loaded.</ErrorState>;
-  if (!data) return <EmptyState>Results across the papers appear here once a run over them finishes.</EmptyState>;
+  if (!data) return <EmptyState title="Results across the papers appear here once a run over them finishes." />;
   const withheld = gate.withheld;
   const shown = data.papers.filter((p) => !withheld.has(p.paperId));
   const hidden = data.papers.length - shown.length;

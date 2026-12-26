@@ -3,7 +3,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Info } from "lucide-react";
 import { byPaperName, PaperLink, useTopicPapers } from "@/features/papers";
-import { Button, Chip, Combobox, Meter, SegmentedControl, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Chip, Combobox, Meter, Choice, Select, Tooltip } from "@metacensus/library-ui";
 import { cleanReason, saveFailedMessage, UNSEALED_MESSAGE } from "@/features/extraction";
 import { fmt } from "@/features/reviewer-workspace/model/display";
 import { formatOf } from "@/features/reviewer-workspace/model/counts";
@@ -230,7 +230,8 @@ export default function SchemaSelect({
     <div className="pb-16">
       {/* scope */}
       <div className="flex flex-col gap-2 pt-5 md:flex-row md:items-center">
-        <SegmentedControl
+        <Choice
+          look="segments"
           className={QUIET_LEGEND}
           label="Scope"
           value={state.scope}
@@ -261,7 +262,8 @@ export default function SchemaSelect({
       <div className="mt-4 rounded-lg border bg-white p-4 shadow-sm md:p-5">
         {/* 1. group */}
         <StepLabel n={1}>Group</StepLabel>
-        <SegmentedControl
+        <Choice
+          look="segments"
           className={QUIET_LEGEND}
           label="Schema group"
           value={group}
@@ -376,7 +378,8 @@ export default function SchemaSelect({
           </div>
           {approved.status === "ready" && (
             <div className="inline-flex items-center gap-1">
-              <SegmentedControl
+              <Choice
+                look="segments"
                 className={QUIET_LEGEND}
                 label="Papers shown"
                 value={view}
@@ -391,7 +394,8 @@ export default function SchemaSelect({
           )}
           {terms.length > 1 && (
             <div className="inline-flex items-center gap-1">
-              <SegmentedControl
+              <Choice
+                look="segments"
                 className={QUIET_LEGEND}
                 label="Combine selections"
                 value={state.combine}
@@ -406,7 +410,8 @@ export default function SchemaSelect({
           )}
           {terms.length > 0 && (
             <div className="inline-flex items-center gap-1">
-              <SegmentedControl
+              <Choice
+                look="segments"
                 className={QUIET_LEGEND}
                 label="Findings shown in open papers"
                 value={state.onlySelection ? "sel" : "all"}

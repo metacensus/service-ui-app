@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, CheckboxGroup, RadioGroup, SearchInput } from "@metacensus/library-ui";
+import { Button, Choice as ChoiceList, SearchInput } from "@metacensus/library-ui";
 
 import { choicesOf, nameOf, type Choice, type Direction, type Filter, type ReadTable, type Tools } from "../../model/schemaTable";
 import { KINDS } from "./kinds";
@@ -52,10 +52,12 @@ export function ColumnPanel({
 
   return (
     <div className="flex flex-col gap-3 text-sm">
-      <RadioGroup label="Sort" options={SORTS} value={sort ?? "none"} onChange={(value) => onSort(value === "none" ? undefined : value)} />
+      <ChoiceList label="Sort" options={SORTS} value={sort ?? "none"} onChange={(value) => onSort(value === "none" ? undefined : value)} />
       {marks.length > 0 && (
-        <CheckboxGroup
+        <ChoiceList
+          multiple
           label="Marks"
+          visible={marks.length}
           options={marks.map(({ choice, count }) => ({ value: choice, label: choiceLabel(choice), description: counted(count) }))}
           value={filter.marks}
           onChange={(chosen) => set({ ...filter, marks: chosen })}
@@ -64,9 +66,11 @@ export function ColumnPanel({
       <div className="flex flex-col gap-2">
         <SearchInput aria-label="Find a value" placeholder="Find a value" value={query} onChange={setQuery} />
         {drawn.length > 0 ? (
-          <CheckboxGroup
+          <ChoiceList
+            multiple
             className="max-h-64 overflow-auto"
             label="Values"
+            visible={drawn.length}
             options={drawn.map(({ value, count }) => ({ value, label: nameOf(table, column, value), description: counted(count) }))}
             value={filter.values}
             onChange={(next) => set({ ...filter, values: next })}

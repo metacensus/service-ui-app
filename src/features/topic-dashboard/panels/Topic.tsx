@@ -6,7 +6,7 @@ import { useProtocol } from "@/features/protocol";
 import { useProps, useVotes } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
 import { memberListQuery } from "@/features/members/queries";
-import { Drawer } from "@metacensus/library-ui";
+import { Dialog } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import Protocol from "../components/Protocol";
@@ -63,9 +63,9 @@ const Topic = ({ topicId }: { topicId: string }) => {
         onEdit={() => setForm("editProtocol")}
         member={member}
       />
-      <Drawer open={form !== null} onClose={close} title={form ? forms[form].title : ""}>
+      <Dialog side="end" open={form !== null} onClose={close} title={form ? forms[form].title : ""}>
         {form && forms[form].body()}
-      </Drawer>
+      </Dialog>
     </div>
   );
 };

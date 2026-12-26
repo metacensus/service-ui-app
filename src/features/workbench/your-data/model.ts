@@ -13,7 +13,8 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { isDerived, printed } from "../studies/model";
+import { derived as frameDerives } from "@metacensus/library-api/analysis";
+import { printed } from "../studies/model";
 import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -89,7 +90,8 @@ const READS_AT_ONCE = 6;
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
 
 export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
-  const entities = run.frames.find((frame) => frame.version === schemaVersion)?.entities ?? [];
+  const frame = run.frames.find((f) => f.version === schemaVersion);
+  const entities = frame?.entities ?? [];
   return {
     parents: Object.fromEntries(entities.map((entity) => [entity.name, entity.parent])),
     fields: entities.flatMap((entity) =>
@@ -99,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: isDerived(field),
+        derived: frame !== undefined && frameDerives(frame, entity.name, field.name),
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),
@@ -165,7 +167,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
-export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
+const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
 /** A field's fill, its vocabulary's entries with the rows and papers that hold
@@ -306,7 +308,7 @@ export const readingOf = (selection: AnalysisSelection | undefined): Reading =>
     : { filters: filtersOf(selection), arms: [] };
 
 /** The ancestors of a row, itself first. */
-export const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
+const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
   const chain: Row[] = [];
   for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) chain.push(at);
   return chain;
@@ -346,7 +348,7 @@ function read(data: RunData, { filters, arms }: Reading, includeDerived: boolean
     const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
     if (!at) return true;
     const hit = idsOf(at, fieldOf(data, filter.field), includeDerived).some((id) => filter.values.includes(id));
-    return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
+    return filter.operator === AnalysisFilter_Operator.In ? hit : !hit;
   };
   const passed = rows.filter(
     (row) =>
@@ -531,7 +533,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
           continue;
         }
         const hit = ids.some((id) => filter.values.includes(id));
-        const drops = filter.operator === AnalysisFilter_Operator.NotIn;
+        const drops = filter.operator !== AnalysisFilter_Operator.In;
         if (hit === drops) {
           fails.push({ side, text: `${label} is ${labels(field, ids)}${derivedOff ? ", a value the run derived" : ""}, and the question ${drops ? "drops" : "keeps"} ${labels(field, filter.values)}.` });
         } else if (derivedOff) {
@@ -568,7 +570,7 @@ export const filterText = (data: RunData | undefined, filter: AnalysisFilter | u
   if (!filter) return "Not set";
   const field = data && fieldOf(data, filter.field);
   const labels = filter.values.map((id) => labelOf(data, field, id)).join(", ");
-  return filter.operator === AnalysisFilter_Operator.NotIn ? `not ${labels}` : labels;
+  return filter.operator === AnalysisFilter_Operator.In ? labels : `not ${labels}`;
 };
 
 /** The fields the panel offers, in groups: the required ones first, then each

@@ -32,7 +32,8 @@ const list = (props: Partial<Parameters<typeof TopicList>[0]>) =>
 describe("TopicList", () => {
   it("names its search by its label", () => {
     const html = list({});
-    expect(html).toContain('aria-label="Search topics"');
+    expect(html).toMatch(/<label [^>]*for="([^"]+)"[^>]*>Search topics<\/label>/);
+    expect(html).toMatch(/<input [^>]*type="search" id="/);
     expect(html).not.toContain("Search topics.");
   });
 

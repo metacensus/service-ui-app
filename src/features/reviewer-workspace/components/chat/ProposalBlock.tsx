@@ -92,7 +92,7 @@ export function ProposalBlock({
       {state === "applied" && <p className="mt-3 text-xs text-muted-foreground">Applied.</p>}
       {state === "unchanged" && <p className="mt-3 text-xs text-muted-foreground">The approved version already holds this.</p>}
       <div role="alert" className="mt-2">
-        {error && <Notice tone="alert">{error}</Notice>}
+        {error && <Notice tone="problem">{error}</Notice>}
       </div>
     </ChatBlock>
   );

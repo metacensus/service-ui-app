@@ -31,6 +31,7 @@ const data: RunData = {
   parents: {},
   fields: [
     { name: "outcome", type: "term", entity: "finding", description: "", required: true, derived: false, vocabulary: "v.outcome" },
+    { name: "dose_level", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.dose" },
     { name: "dose", type: "term", entity: "finding", description: "", required: false, derived: false, vocabulary: "v.dose" },
   ],
   countFields: [],
@@ -40,7 +41,7 @@ const data: RunData = {
     "v.dose": [["std", "Standard"], ["low", "Low"]],
   },
 } as unknown as RunData;
-const names = { data, paper: (id: string) => `Paper ${id.toUpperCase()}` };
+const names = { data, paper: (id: string) => `Paper ${id.toUpperCase()}`, run: (id: string) => (id === "run-2" ? "Second data set" : id === "run-1" ? "First data set" : id) };
 const read = (before: SpecContent, change: SpecPatch) => {
   const after = applyPatch(before, change);
   return changesOf(before, after).map((c) => lineOf(c, before, after, names));
@@ -74,10 +75,37 @@ describe("a proposal's lines", () => {
     expect(read(base, { selection: { filters: [] } })).toEqual([{ where: "Filter", what: "Remove setting is inpatient" }]);
   });
 
+  it("read a filter by its field as the chips print it", () => {
+    expect(read(base, { selection: { filters: [...base.selection!.filters, keeps("dose_level", ["std"])] } })).toEqual([
+      { where: "Filter", what: "dose level is Standard", now: "new" },
+    ]);
+  });
+
+  it("read a not-in filter's change as values left out", () => {
+    const left = (values: string[]) => ({ field: "dose", operator: AnalysisFilter_Operator.NotIn, values, acts: [] });
+    const held = withSelection({ filters: [left(["low"])] });
+    expect(read(held, { selection: { filters: [left(["low", "std"])] } })).toEqual([{ where: "Filter", what: "Leave out Standard", now: "now leaving out Low" }]);
+    expect(read(held, { selection: { filters: [left(["std"])] } })).toEqual([
+      { where: "Filter", what: "Leave out Standard, stop leaving out Low", now: "now leaving out Low" },
+    ]);
+    expect(read(held, { selection: { filters: [left([])] } })[0]).toMatchObject({ what: "Stop leaving out Low", now: "now leaving out Low" });
+  });
+
+  it("name the data set a change moves to, and the one it leaves", () => {
+    expect(read(base, { selection: { runId: "run-2" } })).toEqual([{ where: "Data set", what: "Second data set", now: "now First data set" }]);
+  });
+
   it("read a changed study without a row as its paper's name alone", () => {
     const study = { paperId: "p1", rowId: "", why: "", acts: [], exposedRowId: "", comparatorRowId: "" };
     const held = { ...base, comparability: { variants: [], overlaps: [], exclusions: [], studies: [{ ...study, why: "a" }] } };
     expect(read(held, { comparability: { studies: [{ ...study, why: "b" }] } })).toEqual([{ where: "Study", what: "Paper P1" }]);
+  });
+
+  it("name a study by its paper's name, never its rows", () => {
+    const study = { paperId: "p1", rowId: "r1", why: "", acts: [], exposedRowId: "", comparatorRowId: "" };
+    const held = { ...base, comparability: { variants: [], overlaps: [], exclusions: [], studies: [study] } };
+    const moved = read(held, { comparability: { studies: [{ ...study, rowId: "r2" }] } });
+    expect(moved).toEqual([{ where: "Study", what: "Paper P1" }]);
   });
 
   it("name a study by its paper's name and a step by its call", () => {
@@ -96,8 +124,10 @@ describe("a proposal's lines", () => {
 describe("the button", () => {
   const line = (part: Part): Line => ({ change: { part, key: "", kind: Kind.Changed }, where: "", what: "" });
 
-  it("counts the ticked lines, and names the filters when each is one Your data holds", () => {
-    expect(buttonText([line(Part.Measure), line(Part.Outcome)], false)).toBe("Use 2 in my filters");
+  it("counts the ticked lines, and names where they go: filters when each is a filter, data when each is Your data's", () => {
+    expect(buttonText([line(Part.Filter), line(Part.Filter)], false)).toBe("Use 2 in my filters");
+    expect(buttonText([line(Part.Measure), line(Part.Outcome)], false)).toBe("Use 2 in my data");
+    expect(buttonText([line(Part.Filter), line(Part.Counts)], false)).toBe("Use 2 in my data");
     expect(buttonText([line(Part.Measure), line(Part.Step)], false)).toBe("Use 2");
     expect(buttonText([line(Part.Step)], true)).toBe("Apply and run");
   });
@@ -126,7 +156,7 @@ describe("the ticked changes", () => {
 
 describe("a proposal's model", () => {
   const model = { plan: [step("s1", "random_effects"), step("s2", "fixed"), { ...step("s3", "fixed"), params: [{ name: "input", value: "s2" }] }] };
-  const lines = linesOf(base, model).map((change) => ({ change, ...lineOf(change, base, applyPatch(base, model), { data: undefined, paper: String }) }));
+  const lines = linesOf(base, model).map((change) => ({ change, ...lineOf(change, base, applyPatch(base, model), { data: undefined, paper: String, run: String }) }));
 
   it("is one Model line in place of a line per step", () => {
     expect(lines).toHaveLength(3);
