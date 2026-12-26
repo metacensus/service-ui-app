@@ -126,7 +126,7 @@ const smith = (id: string, n: number): Paper =>
     publication: { ...publication, id: `pub${n}`, title: `Trial ${n}`, published: { year: "2023", month: "", day: "", season: "", medlineDate: "" }, authors: [{ family: "Smith", given: "Ada", literal: "", orcid: "" }] },
   }) as Paper;
 
-test("a clash pair reads 2023a Smith and 2023b Smith on the Review list and the task page", async ({ page }) => {
+test("a clash pair's first paper reads 2023a Smith on the Review list and the task page", async ({ page }) => {
   await serveTask(page, [], "value", [smith("p1", 1), smith("p2", 2)]);
   await page.goto("/topics/t1/topic-review");
   const row = page.locator("[data-task-id]").first();
@@ -197,7 +197,7 @@ test("an item that is not a value offers no correction", async ({ page }) => {
   await expect(decision.getByRole("button", { name: "Correct" })).toHaveCount(0);
 });
 
-test("the task shows every member's judgment by name, and the member's own as theirs", async ({ page }) => {
+test("the task names another member's judgment and note, and shows none as the member's own", async ({ page }) => {
   await serveTask(page, [rejected]);
   await page.goto(task);
 
@@ -212,20 +212,25 @@ test("the task shows every member's judgment by name, and the member's own as th
 test.describe("when the topic refuses the member's judgment", () => {
   test.use({ tolerated: [`${api}/topic/t1/run/r1/judgment`] });
 
-  test("the refusal shows at the controls", async ({ page }) => {
-    await serveTask(page);
-    await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill(json({ error: "not a member", code: "not_member" }, 403))
-        : route.fallback(),
-    );
-    await page.goto(task);
+  for (const [act, field] of [
+    ["Reject", "Why is it wrong?"],
+    ["Correct", "Corrected value"],
+  ] as const)
+    test(`${act}'s refusal sits in its first field, which takes focus`, async ({ page }) => {
+      await serveTask(page);
+      await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill(json({ error: "not a member", code: "not_member" }, 403))
+          : route.fallback(),
+      );
+      await page.goto(task);
 
-    await page.getByRole("button", { name: "Reject" }).click();
-    await page.getByLabel("Why is it wrong?").fill("Wrong row.");
-    await page.getByRole("button", { name: "Save rejection" }).click();
-    await expect(page.getByText("Only the topic's members decide review items.")).toBeVisible();
-  });
+      await page.getByRole("button", { name: act, exact: true }).click();
+      await page.getByLabel(field).fill("118");
+      await page.getByRole("button", { name: /^Save/ }).click();
+      await expect(page.getByLabel(field)).toBeFocused();
+      await expect(page.getByLabel(field)).toHaveAccessibleDescription(/Only the topic's members/);
+    });
 });
 
 test.describe("when no API serves judgments", () => {
@@ -309,24 +314,25 @@ test("Enter with no reason posts nothing, and Shift+Enter breaks the line", asyn
 test.describe("a refused Confirm", () => {
   test.use({ tolerated: [`${api}/topic/t1/run/r1/judgment`] });
 
-test("shows under the row, not in the correction form it closed", async ({ page }) => {
-  await serveTask(page);
-  await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) =>
-    route.request().method() === "POST"
-      ? route.fulfill(json({ error: "not a member", code: "not_member" }, 403))
-      : route.fallback(),
-  );
-  await page.goto(task);
+  test("closes the correction form, shows the refusal, and returns focus to Confirm", async ({ page }) => {
+    await serveTask(page);
+    await page.route(`**${api}/topic/t1/run/r1/judgment`, (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill(json({ error: "not a member", code: "not_member" }, 403))
+        : route.fallback(),
+    );
+    await page.goto(task);
 
-  await page.getByRole("button", { name: "Correct", exact: true }).click();
-  await page.getByLabel("Corrected value").fill("118");
-  await page.getByRole("button", { name: "Confirm" }).click();
-  await expect(page.getByText("Only the topic's members decide review items.")).toBeVisible();
-  await expect(page.getByLabel("Corrected value")).toHaveCount(0);
-});
+    await page.getByRole("button", { name: "Correct", exact: true }).click();
+    await page.getByLabel("Corrected value").fill("118");
+    await page.getByRole("button", { name: "Confirm" }).click();
+    await expect(page.getByText("Only the topic's members decide review items.")).toBeVisible();
+    await expect(page.getByLabel("Corrected value")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Confirm" })).toBeFocused();
+  });
 });
 
-test("the scope line says how many rows one decision covers, and how many questions", async ({ page }) => {
+test("the scope line says how many rows one decision covers", async ({ page }) => {
   await serveTask(page, [], "value", undefined, { rows: 3 });
   await page.goto(task);
   await expect(page.getByTestId("task-scope")).toHaveText("Applies to 3 rows; the decision covers every one.");
@@ -355,13 +361,14 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const)
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
 
-test("the item's kind and source line sit in Where the value comes from, not in the header or the decision card", async ({ page }) => {
+test("the item's kind and source line sit in Where the value comes from, not in the header or the Question card", async ({ page }) => {
   await serveTask(page);
   await page.goto(task);
 
   const where = page.getByRole("heading", { name: "Where the value comes from" }).locator("xpath=ancestor::section[1]");
   await expect(where).toContainText(/value · Methods/i);
-  await expect(page.getByTestId("task-decide")).not.toContainText("Methods");
+  const question = page.getByRole("heading", { name: /^Question/ }).locator("xpath=ancestor::section[1]");
+  await expect(question).not.toContainText("Methods");
   await expect(page.getByTestId("task-header")).not.toContainText("Methods");
 });
 
