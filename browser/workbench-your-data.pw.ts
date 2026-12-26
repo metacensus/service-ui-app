@@ -102,7 +102,7 @@ test("a new measure sets the plan's effect_sizes steps with it, says so, and the
   await expect(yourData).toContainText("Measure changed from Odds ratio to Risk ratio. The plan's step s1 now computes Risk ratio.");
   await expect(page.getByRole("radio", { name: "Risk ratio" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Odds ratio" })).not.toBeChecked();
-  await expect(page.getByRole("region", { name: "Agent's model" })).toContainText("effect_sizes(measure=risk_ratio)");
+  await expect(page.getByRole("region", { name: "Model", exact: true })).toContainText("effect_sizes(measure=risk_ratio)");
   const saved = fake.state().specs.filter((s) => s.id === "as2").at(-1)!;
   expect(saved.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
   expect(saved.plan[0]!.params[0]!.value).toBe("risk_ratio");
@@ -240,7 +240,7 @@ test.describe("a refused measure change", () => {
     await page.getByRole("radio", { name: "Risk ratio" }).click();
     await expect(yourData).toContainText("The change was not saved: Refused.");
     await expect(yourData).not.toContainText("Measure changed from");
-    await expect(page.getByRole("region", { name: "Agent's model" })).toContainText("effect_sizes(measure=odds_ratio)");
+    await expect(page.getByRole("region", { name: "Model", exact: true })).toContainText("effect_sizes(measure=odds_ratio)");
   });
 });
 

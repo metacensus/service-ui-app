@@ -42,7 +42,7 @@ describe("Agent's model", () => {
 
   it("is labelled and captioned, with one numbered sentence per step in order, each with its why beneath", () => {
     const html = render(content);
-    expect(html).toContain("Agent&#x27;s model");
+    expect(html).toContain(">Model</h3>");
     expect(html).toContain(CAPTION.replace("'", "&#x27;"));
     expect(html.indexOf("Works out the odds ratio of each study in")).toBeLessThan(html.indexOf("Sets aside row"));
     expect(html).toContain("Pools the studies");
