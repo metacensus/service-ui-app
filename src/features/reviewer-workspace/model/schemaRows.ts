@@ -7,7 +7,7 @@ export const LEVELS = ["Marks", "Short values", "Full text"] as const;
 export type Level = 0 | 1 | 2;
 
 /** The most characters a head's width grows to; a longer head clips. */
-export const HEAD_CHARS = 24;
+const HEAD_CHARS = 24;
 
 /**
  * Each column's head: its field without its own table's leading name, or its

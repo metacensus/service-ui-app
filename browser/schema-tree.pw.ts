@@ -98,7 +98,7 @@ test("an opened parent shows its child count and lines to its children; folding 
   await page.goto("/topics/t1/topic-review/schema");
   await expect(card(page, "sample")).toBeVisible();
 
-  await expect(tab(page, "batch")).toHaveAccessibleName("Fold the 2 child tables of Batch");
+  await expect(tab(page, "batch")).toHaveAccessibleName("Hide the 2 child tables of Batch");
   await expect(tab(page, "batch")).toContainText("2");
   await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "true");
   // The tab is as tall as the card, clipped to a chevron, and stands against its right edge.
@@ -345,6 +345,10 @@ test.describe("a table's drawer", () => {
     await expect(card(page, "batch")).toBeFocused();
 
     await card(page, "batch").click();
+    // The card previews while the pointer rests on it, and an open preview takes the first Escape, so the pointer leaves first.
+    const away = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+    await page.mouse.move(away.x + 4, away.y + away.height / 2, { steps: 3 });
+    await expect(page.locator(".mc-preview")).toHaveCount(0);
     // A tab with a preview takes every Escape itself, open or not, so Escape here starts from the drawer's own control.
     await drawer(page).getByRole("button", { name: "Expand Batch" }).focus();
     await page.keyboard.press("Escape");

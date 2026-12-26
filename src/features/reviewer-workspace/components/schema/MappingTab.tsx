@@ -1,17 +1,20 @@
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { counted, Preview } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import { useRun, vocabulariesQuery, type FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
 import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
-import { KindTip, type Kind, type Mark } from "./kinds";
+import { Details, KINDS, type Kind, type Mark } from "./kinds";
 
 type EntryProps = {
   entry: MappingEntry;
   /** The mark it wears where that is not its kind's own. */
   mark?: Kind | Mark;
+  /** For a printed field, the fields that read it. */
+  readers?: MappingEntry[];
   selected: boolean;
   onSelect: () => void;
   onPoint: (on: boolean) => void;
@@ -19,32 +22,44 @@ type EntryProps = {
   nested?: boolean;
 };
 
-/** One line of the list: its kind's icon, named on hover, and its name, a button that selects it. */
-function Entry({ entry, mark, selected, onSelect, onPoint, nested }: EntryProps) {
-  const tip = useId();
+/** One line of the list: a button that selects it, holding its kind's icon and its name, and previewing both, and for a printed field the fields that read it. */
+function Entry({ entry, mark, readers, selected, onSelect, onPoint, nested }: EntryProps) {
+  const of = mark ?? entry.kind;
+  const { Icon, className } = KINDS[of];
   return (
     <li
       className={cn(
-        "flex items-center gap-2 rounded-md px-2 py-1 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
+        "flex items-center rounded-md px-2 py-1 text-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-mc-ink-accent",
         selected && "ring-2 ring-inset ring-mc-ink-accent",
         nested && "ml-6"
       )}
       onPointerEnter={() => onPoint(true)}
       onPointerLeave={() => onPoint(false)}
     >
-      <KindTip id={tip} of={mark ?? entry.kind} />
-      <button
-        aria-describedby={tip}
-        aria-pressed={selected}
-        className="min-w-0 flex-1 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-hidden"
-        data-entry={entry.key}
-        type="button"
-        onBlur={() => onPoint(false)}
-        onClick={onSelect}
-        onFocus={() => onPoint(true)}
+      <Preview
+        details={
+          <Details name={entry.name} of={of}>
+            {readers && (
+              <span className="text-xs">
+                {readers.length === 0 ? "No field reads it." : `Read by ${counted(readers.length, "field")}: ${readers.map((reader) => reader.name).join(", ")}`}
+              </span>
+            )}
+          </Details>
+        }
       >
-        <span className="block truncate">{entry.name}</span>
-      </button>
+        <button
+          aria-pressed={selected}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 bg-transparent p-0 text-left focus-visible:outline-hidden"
+          data-entry={entry.key}
+          type="button"
+          onBlur={() => onPoint(false)}
+          onClick={onSelect}
+          onFocus={() => onPoint(true)}
+        >
+          <Icon className={`shrink-0 ${className}`} />
+          <span className="block truncate">{entry.name}</span>
+        </button>
+      </Preview>
     </li>
   );
 }
@@ -70,9 +85,9 @@ export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: 
   // Leaving clears the point only where it still names the item left.
   const point = (key: string, on: boolean) => setPointed((now) => (on ? key : now === key ? null : now));
   const pick = (key: string) => setSelected((now) => (key === now ? null : key));
-  const item = (entry: MappingEntry, nested = false, mark?: Kind | Mark) => {
+  const item = (entry: MappingEntry, { nested = false, mark, readers }: { nested?: boolean; mark?: Kind | Mark; readers?: MappingEntry[] } = {}) => {
     const key = keyOf(entry);
-    return <Entry entry={entry} key={entry.key} mark={mark} nested={nested} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
+    return <Entry entry={entry} key={entry.key} mark={mark} nested={nested} readers={readers} selected={selected === key} onPoint={(on) => point(key, on)} onSelect={() => pick(key)} />;
   };
 
   if (mapping.printed.length + mapping.unprinted.length + mapping.unread.length === 0)
@@ -84,13 +99,13 @@ export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: 
         {mapping.printed.map((printed) => (
           <li key={printed.key}>
             <ul className="grid gap-0.5">
-              {item(printed)}
-              {printed.readers.map((reader) => item(reader, true))}
+              {item(printed, { readers: printed.readers })}
+              {printed.readers.map((reader) => item(reader, { nested: true }))}
             </ul>
           </li>
         ))}
         {mapping.unprinted.map((entry) => item(entry))}
-        {mapping.unread.map((entry) => item(entry, false, "printed"))}
+        {mapping.unread.map((entry) => item(entry, { mark: "printed", readers: [] }))}
       </ul>
       <div className="overflow-x-auto">
         {graph.links.length === 0 ? (

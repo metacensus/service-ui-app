@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import { Button, Checkbox, CloseIcon, counted, IconButton } from "@metacensus/library-ui";
 
 import type { CellShown } from "../../model/schemaMarks";
-import { KindIcon, KINDS } from "./kinds";
+import { KINDS, KindTip } from "./kinds";
 
 /** A cell's words: a value's label plain, a wording quoted in its tone, a gap's reason muted, a number or text as printed. Short leaves out a read value's wording, and says nothing of a gap with no reason. */
 export function ShownText({ shown, full }: { shown: CellShown; full: boolean }) {
@@ -35,12 +35,14 @@ const UNPIN = "size-6 shrink-0 [--mc-icon-size:14px]";
 /** The width the tray asks for, in rem: the wider pane's, a first column and one per pin. */
 const needOf = (rows: number, columns: number) => Math.max(rows > 0 ? FIRST_ROWS + EACH * rows : 0, columns > 0 ? FIRST_COLUMNS + EACH * columns : 0);
 
-/** A cell at full text: its mark, then its words, wrapping. */
+/** A cell at full text: its mark, named on hover, then its words, wrapping. */
 function Cell({ shown }: { shown: CellShown | undefined }) {
   if (!shown) return null;
   return (
     <span className="flex items-start gap-1.5 [--mc-icon-size:14px]">
-      <KindIcon className="mt-0.5 shrink-0" of={shown.mark} />
+      <span className="mt-0.5 flex shrink-0">
+        <KindTip of={shown.mark} />
+      </span>
       <span className="min-w-0 break-words">
         <ShownText full shown={shown} />
       </span>

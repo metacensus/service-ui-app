@@ -116,7 +116,8 @@ const open = async (page: Page, table: string) => {
 const gridRow = (page: Page, index: number) => page.locator(`[data-row="${index}"]`);
 const at = (page: Page, index: number, col: number) => gridRow(page, index).locator(`[data-col="${col}"]`);
 const head = (page: Page, name: string) => grid(page).getByRole("columnheader").getByRole("button", { name, exact: true });
-const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: `Sort and filter ${name}`, exact: true });
+/** A head's sort-and-filter button, whose name goes on to say its sort and filter. */
+const slot = (page: Page, name: string) => grid(page).getByRole("button", { name: new RegExp(`^Sort and filter ${name}( · |$)`) });
 const lineOf = (page: Page, index: number) => grid(page).locator(`[data-line="${index}"]`);
 const grouping = (page: Page) => drawer(page).getByLabel("Group rows");
 const groupBy = (page: Page, option: string) => grouping(page).selectOption({ label: option });
@@ -154,7 +155,7 @@ test("the tab opens quiet: horizontal heads read whole without their table's nam
   expect(await marks(page, 0)).toEqual(["read into a value", "text", "text", "text", "text"]);
   expect(await marks(page, 1)).toEqual(["waiting for a value"]);
   expect(await marks(page, 2)).toEqual(["printed, not read"]);
-  expect(await marks(page, 3)).toEqual(["gap with a reason", "gap with a reason"]);
+  expect(await marks(page, 3)).toEqual(["gap", "gap"]);
   expect(await marks(page, 4)).toEqual(["number"]);
   expect(await marks(page, 5)).toEqual(["text"]);
   expect(await marks(page, 6)).toEqual([]);
@@ -316,11 +317,11 @@ test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End f
   await expect(drawer(page).getByRole("heading")).toHaveText("Reading · 5,000 rows");
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2019 Lindqvist");
-  // A name longer than a head holds clips, and names itself on hover.
+  // A name longer than a head holds clips, and its preview names it whole.
   const longHead = head(page, "measured_concentration_at_baseline");
   expect(await longHead.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await longHead.hover();
-  await expect(page.locator(".mc-tooltip")).toHaveText("measured_concentration_at_baseline");
+  await expect(page.locator(".mc-preview [data-details] > span").first()).toHaveText("measured_concentration_at_baseline");
 
   await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(gridRow(page, 4999)).toBeVisible();
@@ -401,14 +402,14 @@ test("each column sorts up or down from its panel, gaps and empties last either 
 test("a filter narrows the rows and every other column's counts, shows as a token, and its removal restores them", async ({ page }) => {
   await open(page, "sample");
   const note = await openPanel(page, "note");
-  await note.getByRole("checkbox", { name: "gap with a reason" }).check();
+  await note.getByRole("checkbox", { name: "gap" }).check();
   await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(1);
-  await expect(tokens(page).getByText("note: gap with a reason")).toBeVisible();
+  await expect(tokens(page).getByText("note: gap")).toBeVisible();
   await expect(page.getByTestId("rows-shown")).toHaveText("Showing 1 of 8 rows");
   await expect(slot(page, "note").locator("svg.fill-current")).toHaveCount(1);
   const label = await openPanel(page, "label");
-  await expect(label.getByRole("checkbox", { name: "gap with a reason" })).toHaveAccessibleDescription("1");
+  await expect(label.getByRole("checkbox", { name: "gap" })).toHaveAccessibleDescription("1");
   await expect(label.getByRole("checkbox", { name: "read into a value" })).toHaveAccessibleDescription("0");
   // A column's own filter never narrows its counts.
   await closePanel(page);
@@ -478,13 +479,15 @@ test("filters that leave no row say so, and Clear filters restores them", async 
   await open(page, "sample");
   await (await openPanel(page, "amount")).getByRole("checkbox", { name: "2", exact: true }).check();
   await closePanel(page);
-  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap with a reason" }).check();
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap" }).check();
   await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(0);
   await expect(drawer(page).getByText("No row matches these filters.")).toBeVisible();
   await expect(grid(page).getByRole("columnheader")).toHaveCount(8);
   expect((await checked(page)).violations).toEqual([]);
-  await drawer(page).getByRole("button", { name: "Clear filters" }).click();
+  // The bar's and the empty grid's buttons say the one act in the one word.
+  await expect(drawer(page).getByRole("button", { name: "Clear filters" })).toHaveCount(2);
+  await drawer(page).getByRole("button", { name: "Clear filters" }).last().click();
   await expect(page.locator("[data-row]")).toHaveCount(8);
 });
 

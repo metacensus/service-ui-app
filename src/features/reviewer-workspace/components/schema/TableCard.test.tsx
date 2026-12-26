@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { COLUMN_KINDS } from "./kinds";
-import { columnsLabel, TableCard } from "./TableCard";
+import { columnsLabel, TableCard, TableDetails } from "./TableCard";
 
 const table = { name: "study_arm", title: "Study Arm", parent: undefined, children: [], rows: 212, columns: [], tickWidth: 3 };
 const column = (field: string, filled: boolean, kind: ColumnKind = "text") => ({ table: "sample", field, name: field, printed: undefined, filled, kind });
@@ -58,13 +58,13 @@ describe("TableCard", () => {
     expect(tab).toContain("bg-mc-tint-grey-fill");
     expect(tab).toContain("text-mc-ink-secondary");
     expect(tab).toContain('aria-expanded="false"');
-    expect(tab).toContain('aria-label="Open the 1 child table of Study Arm"');
+    expect(tab).toContain('aria-label="Show the 1 child table of Study Arm"');
     expect(tab).toContain(">1<");
     for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(tab).not.toContain(glyph);
     // The outline runs past the card's right edge to the tab's point.
     expect(html).toMatch(/<svg[^>]*width="252"/);
     expect(render()).toMatch(/<svg[^>]*width="200"/);
-    expect(render({ children: ["arm_dose"], opened: true })).toContain('aria-label="Fold the 1 child table of Study Arm"');
+    expect(render({ children: ["arm_dose"], opened: true })).toContain('aria-label="Hide the 1 child table of Study Arm"');
   });
 
   it("draws one tick per column at the table's tick width, tall and solid where filled, short and hollow where not", () => {
@@ -85,5 +85,19 @@ describe("TableCard", () => {
   it("names the strip with its counts and the kinds present, in a fixed order", () => {
     expect(columnsLabel([column("a", true, "text"), column("b", false, "key"), column("c", false, "text")])).toBe("3 fields, 2 never filled; 1 key field, 2 text");
     expect(columnsLabel([column("a", true, "number")])).toBe("1 field, all filled; 1 number");
+  });
+
+  it("previews the table's whole title, its rows, and its strip in words: each kind present with its swatch and count, then the fields never filled", () => {
+    const words = (columns: ReturnType<typeof column>[]) =>
+      renderToString(<TableDetails table={{ ...table, columns }} />)
+        .replace(/<!-- -->/g, "")
+        .replace(/<[^>]+>/g, "|")
+        .split("|")
+        .filter(Boolean);
+    expect(words([column("a", true, "key"), column("b", false, "text"), column("c", false, "text")])).toEqual(["Study Arm", "212 rows", "key field · 1 field", "text · 2 fields", "2 fields never filled"]);
+    expect(words([column("a", true, "number")])).toEqual(["Study Arm", "212 rows", "number · 1 field", "every field filled"]);
+    expect(words([])).toEqual(["Study Arm", "212 rows"]);
+    const html = renderToString(<TableDetails table={{ ...table, columns: [column("a", true, "term")] }} />);
+    expect(html).toContain(COLUMN_KINDS.term.className);
   });
 });
