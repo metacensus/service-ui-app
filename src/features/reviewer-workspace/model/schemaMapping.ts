@@ -1,4 +1,5 @@
-import { Value_Kind, type Value } from "@metacensus/library-api";
+import { Value_Kind, type Value, type Vocabulary } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../data/api-schema";
 import { cellKey, fieldNames } from "./fieldNames";
@@ -73,6 +74,10 @@ export type GraphNode = {
   shared: number;
   /** For a wording, the printed fields it was read from, in the entity's order. */
   printed: string[];
+  /** As `VocabularyEntry.scope`, of the entry a value reads as; empty for none, and on every other box. */
+  scope: string;
+  /** As `VocabularyEntry.excludes`, of the entry a value reads as; empty for none, and on every other box. */
+  excludes: string;
 };
 
 /** A line: a field read from a wording, or a value a field read, in `rows` rows. */
@@ -94,39 +99,46 @@ const readId = (read: GraphRead) => `${read.wording ?? ""}|${read.field}|${read.
 /** How many of a column's entries show before "+n more". */
 export const COLUMN_SHOWN = 12;
 
-const terms = (values: Value[] | undefined) => (values ?? []).flatMap((value) => (value.kind === Value_Kind.Term && value.term ? [value.term] : []));
+const terms = (values: Value[] | undefined) => (values ?? []).flatMap((value) => (value.kind === Value_Kind.Term && value.term ? [{ value, term: value.term }] : []));
 const distinct = (texts: string[]) => [...new Set(texts.map((text) => text.trim()).filter(Boolean))];
+
+/** The run a graph's values read through: its vocabularies, left out where they were not read, and its engine's version. */
+export type MappingRun = { vocabularies?: readonly Vocabulary[]; engineVersion?: string };
 
 /**
  * What an entity's readers read in the shown papers' rows. A term's wording is
  * its printed text, or, where it prints none, the text of the printed field its
- * reader names. A term's value is its vocabulary entry, a retired id resolved
- * by `frame.currentId`; one with no replacement is a box of its own, and a
- * request with no id is a value that waits. Each term pairs its own wording
- * with its own value, so a path follows what was read and nothing else.
+ * reader names. A term's value is its vocabulary entry, as `runTerms` reads the
+ * run's vocabularies, a retired id folded onto the entry that replaced it, and
+ * named by the entry's label; one with no live entry is a box of its own, named
+ * by its printed text, and a request with no id is a value that waits. Each
+ * term pairs its own wording with its own value, so a path follows what was
+ * read and nothing else.
  */
-export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: ReadonlySet<string>): MappingGraph {
+export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: ReadonlySet<string>, run: MappingRun): MappingGraph {
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: MappingGraph = { wordings: [], fields: [], values: [], links: [], reads: [] };
   if (!entity) return empty;
   const names = fieldNames(frame.entities);
   const readers = entity.fields.filter((field) => field.printedField);
 
-  const labels = new Map<string, string>();
-  for (const group of frame.groups ?? []) for (const label of group.labels) labels.set(`${label.vocabulary}:${label.id}`, label.label);
-  const valueOf = (term: { vocabulary: string; id: string; printed: string }) => {
-    if (!term.id) return { key: `v:${term.vocabulary}:?${term.printed}`, name: term.printed, waiting: true };
-    const id = frame.currentId(term.vocabulary, term.id);
-    const label = labels.get(`${term.vocabulary}:${id}`);
-    return { key: `v:${term.vocabulary}:${id}`, name: label ?? (term.printed || term.id), waiting: false };
+  const words = runTerms(run);
+  const entries = new Map((run.vocabularies ?? []).flatMap((vocabulary) => vocabulary.entries.map((entry) => [`${vocabulary.name}:${entry.id}`, entry] as const)));
+  const valueOf = (value: Value, term: { vocabulary: string; id: string; printed: string }) => {
+    const name = words.value(value);
+    const settled = words.entry(term.vocabulary, term.id);
+    if (settled.status === "pending") return { key: `v:${term.vocabulary}:?${term.printed}`, name, waiting: true, scope: "", excludes: "" };
+    if (settled.status !== "listed") return { key: `v:${term.vocabulary}:${term.id}`, name, waiting: false, scope: "", excludes: "" };
+    const entry = entries.get(`${term.vocabulary}:${settled.id}`);
+    return { key: `v:${term.vocabulary}:${settled.id}`, name, waiting: false, scope: entry?.scope ?? "", excludes: entry?.excludes ?? "" };
   };
 
   const nodes = new Map<string, GraphNode>();
   const links = new Map<string, GraphLink>();
   const reads = new Map<string, GraphRead>();
-  const node = (key: string, kind: GraphKind, name: string, waiting = false) => {
+  const node = (key: string, kind: GraphKind, name: string, about: Pick<GraphNode, "waiting" | "scope" | "excludes"> = { waiting: false, scope: "", excludes: "" }) => {
     let found = nodes.get(key);
-    if (!found) nodes.set(key, (found = { key, kind, name, rows: 0, waiting, shared: 0, printed: [] }));
+    if (!found) nodes.set(key, (found = { key, kind, name, rows: 0, shared: 0, printed: [], ...about }));
     return found;
   };
   for (const field of readers) node(`f:${field.name}`, "field", names.get(cellKey(entityName, field.name)) ?? field.name);
@@ -147,11 +159,11 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
           const read = { wording: wording === undefined ? undefined : `w:${wording}`, field: fieldKey, value };
           here.set(readId(read), read);
         };
-        for (const term of held) {
-          const value = valueOf(term);
-          node(value.key, "value", value.name, value.waiting);
+        for (const { value, term } of held) {
+          const box = valueOf(value, term);
+          node(box.key, "value", box.name, box);
           const own = term.printed.trim();
-          for (const text of own ? [own] : stated.length > 0 ? stated : [undefined]) add(text, value.key);
+          for (const text of own ? [own] : stated.length > 0 ? stated : [undefined]) add(text, box.key);
         }
         if (held.length === 0) for (const text of stated) add(text, undefined);
       }

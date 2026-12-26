@@ -21,7 +21,7 @@ const inView = (selection: string | null, shown: Map<string, Place>) =>
   selection !== null && [...shown.keys()].some((name) => selection === key("table", name) || selection === key("line", name));
 
 /** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. */
-export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: ReadonlySet<string> }) {
+export function SchemaTree({ frame, paperIds, topicId, runId }: { frame: FrameRead; paperIds: ReadonlySet<string>; topicId: string; runId: string }) {
   const tree = useMemo(() => recordTreeOf(frame, paperIds), [frame, paperIds]);
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => initialOpened(tree));
   const [selected, setSelected] = useState<string | null>(null);
@@ -204,7 +204,7 @@ export function SchemaTree({ frame, paperIds }: { frame: FrameRead; paperIds: Re
           {explains(line)}
         </p>
       )}
-      {drawn !== null && <TableDrawer frame={frame} key={drawn} paperIds={paperIds} table={tree.tables.get(drawn)!} onClose={closeDrawer} />}
+      {drawn !== null && <TableDrawer frame={frame} key={drawn} paperIds={paperIds} runId={runId} table={tree.tables.get(drawn)!} topicId={topicId} onClose={closeDrawer} />}
     </section>
   );
 }

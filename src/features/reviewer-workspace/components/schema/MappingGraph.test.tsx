@@ -12,6 +12,8 @@ const node = (kind: GraphKind, name: string, over: Partial<GraphNode> = {}): Gra
   waiting: false,
   shared: 1,
   printed: [],
+  scope: "",
+  excludes: "",
   ...over,
 });
 const graph: Graph = {
@@ -47,11 +49,11 @@ describe("MappingGraph", () => {
     expect(html).toContain("label read from grade 3 in 3 rows");
   });
 
-  it("heads every column the same: the kind's icon, a search, and an order reading Most rows", () => {
+  it("heads every column the same: the kind's icon and name as one button in its heading, a search, and an order reading Most rows", () => {
     const html = render(null, null);
-    for (const [kind, label, unit] of [["wording", "printed wording", "wordings"], ["field", "field", "fields"], ["value", "value", "values"]] as const) {
+    for (const [kind, name, unit] of [["wording", "Printed", "wordings"], ["field", "Field", "fields"], ["value", "Value", "values"]] as const) {
       const head = html.match(new RegExp(`data-head="${kind}".*?(?=data-head=|data-column=)`))![0];
-      expect(head).toContain(`aria-label="${label}"`);
+      expect(head).toMatch(new RegExp(`<h3[^>]*><button[^>]*data-head-name="${kind}"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?</svg>${name}</button>`));
       expect(head).toContain(`aria-label="Search ${unit}"`);
       expect(head.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(`Order ${unit}: Most rows`);
     }
@@ -65,7 +67,15 @@ describe("MappingGraph", () => {
     const id = html.match(/<svg[^>]*id="([^"]+)"[^>]*aria-label="waiting for a value"/)?.[1];
     expect(id).toBeTruthy();
     expect(html).toContain(`aria-describedby="${id}"`);
-    expect(html).toContain('title="tiny"');
+  });
+
+  it("titles a box with no preview, and leaves the title to the preview of a value that waits or has a scope", () => {
+    const scoped = { ...graph, values: [...graph.values, node("value", "Gamma", { scope: "Gamma and its kin." })] };
+    const html = render(null, null, scoped);
+    expect(html).toContain('title="Alpha"');
+    expect(html).toContain('title="label"');
+    expect(html).not.toContain('title="tiny"');
+    expect(html).not.toContain('title="Gamma"');
   });
 
   it("gives each kind its tint pair, and a selected box an inset ring", () => {

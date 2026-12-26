@@ -1,13 +1,13 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, over: Record<string, string> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
 const reader = (name: string, printedField: string, vocabulary: string) => field(name, { mode: "read", printedField, vocabulary });
-const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
+const entry = (id: string, label: string, scope = "", excludes = "") => ({ id, label, status: "Active", scope, excludes, aliases: [], broader: "", components: [], attributes: [] });
 const vocabulary = (name: string, entries: unknown[], retired: unknown[] = []) => ({
   id: name, topicId: "t1", runId: "r1", name, version: "v001", sha256: "", closed: true, authority: "", entries, retired,
 });
@@ -25,14 +25,17 @@ const sample = {
     reader("size_alt", "size_printed", "sizes"),
   ],
 };
+// A second table, for a drawer to move to.
+const site = { name: "site", parent: "", key: ["site_id"], fields: [field("site_id")] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
-  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample] }],
+  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample, site] }],
 };
 const vocabularies = [
   // "old" was retired in favour of "a", so its printed wording is read into Alpha.
-  vocabulary("labels", [entry("a", "Alpha"), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
+  // Alpha has a scope and an excludes; Beta has neither.
+  vocabulary("labels", [entry("a", "Alpha", "Every alpha grade.", "Beta grades."), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
   vocabulary("sizes", [entry("s", "Small")]),
 ];
 
@@ -381,7 +384,7 @@ test("every head's search and order sit level and the bodies start level, with 4
     await open(page, served);
     const tops = await graph(page).evaluate((root) => {
       const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
-      return { searches: top('[data-head] input'), orders: top("[data-head] button"), bodies: top("[data-column]") };
+      return { searches: top('[data-head] input'), orders: top("[data-head] button:not([data-head-name])"), bodies: top("[data-column]") };
     });
     for (const level of Object.values(tops)) expect(new Set(level).size).toBe(1);
     expect(tops.searches).toHaveLength(3);
@@ -428,8 +431,93 @@ test("each column orders by rows, fewest first, and Printed and Value follow the
   expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
 });
 
-test("the head's kind icon is named on hover", async ({ page }) => {
+const preview = (page: Page) => page.locator(".mc-preview");
+const ALPHA = /Alpha.*Covers.*Every alpha grade\..*Does not cover.*Beta grades\./;
+
+test("hovering a value whose entry has a scope and excludes previews them, each named, and Escape closes it", async ({ page }) => {
   await open(page);
-  await graph(page).locator('[data-head="value"]').getByRole("img", { name: "value" }).hover();
-  await expect(page.locator(".mc-tooltip")).toHaveText("value");
+  await node(page, "v:labels:a").hover();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await expect(node(page, "v:labels:a")).toHaveAccessibleDescription(/Every alpha grade\..*Beta grades\./);
+  await expect(node(page, "v:labels:a")).not.toHaveAttribute("title");
+  await settled(page);
+  expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+
+  await node(page, "v:labels:a").focus();
+  await page.keyboard.press("Escape");
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(page.getByTestId("table-drawer")).toBeVisible();
+});
+
+test("focus previews a value too, and Enter and a click still select it", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "normal");
+  await node(page, "v:labels:a").click();
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+});
+
+test("a value whose entry has neither scope nor excludes opens no preview, and keeps its title", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").hover();
+  await page.waitForTimeout(1000);
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:b")).toHaveAttribute("title", "Beta");
+});
+
+test("a value waiting for an entry says so in its preview", async ({ page }) => {
+  await open(page);
+  await node(page, "v:sizes:?tiny").hover();
+  await expect(preview(page)).toContainText("tiny");
+  await expect(preview(page)).toContainText("Waiting for a value");
+});
+
+test("each head's icon and name are one button previewing what its column holds, on hover and on focus", async ({ page }) => {
+  await open(page);
+  const nameOf = (kind: string) => graph(page).locator(`[data-head-name="${kind}"]`);
+  const heads = [
+    ["wording", "Printed", "The words each paper printed"],
+    ["field", "Field", "The fields that read those words"],
+    ["value", "Value", "What each field read the words as"],
+  ] as const;
+  for (const [kind, name, about] of heads) {
+    await expect(nameOf(kind)).toHaveAccessibleName(name);
+    await nameOf(kind).hover();
+    await expect(preview(page)).toContainText(about);
+    await away(page);
+    await expect(preview(page)).toHaveCount(0);
+  }
+  // Keyboard focus last: React Aria opens no preview on hover until the pointer presses again.
+  for (const [kind, , about] of heads) {
+    await nameOf(kind).focus();
+    await expect(preview(page)).toContainText(about);
+    await expect(nameOf(kind)).toHaveAccessibleDescription(new RegExp(about));
+    if (kind === "value") {
+      await settled(page);
+      expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+    }
+    await nameOf(kind).blur();
+    await expect(preview(page)).toHaveCount(0);
+  }
+});
+
+test("the page reads the run's vocabularies once, shared by every drawer", async ({ page }) => {
+  let reads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/run/r1/vocabulary")) reads += 1;
+  });
+  await open(page);
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  await page.locator('button[data-table="site"]').click();
+  await expect(page.getByTestId("table-drawer")).toHaveAccessibleName("Site fields");
+  await page.locator('button[data-table="sample"]').click();
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  expect(reads).toBe(1);
 });
