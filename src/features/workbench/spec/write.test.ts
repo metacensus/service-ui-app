@@ -4,7 +4,7 @@ import { createFake } from "../fake/fake";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { contentOf, draftFor, missingParts, type SpecPatch } from "./model";
-import { createSpec, writeFailure, writeSpec } from "./write";
+import { writeFailure, writeSpec } from "./write";
 
 const setup = () => {
   const fake = createFake();
@@ -24,7 +24,7 @@ describe("writing the spec", () => {
   it("creates a new exploration as revision 1 with no clause set and an unspecified measure", async () => {
     const { api, fake } = setup();
     const specsBefore = fake.state().specs.length;
-    const created = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    const created = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") });
     expect(created.revision).toBe(1);
     expect(created.selection).toMatchObject({ runId: RUN, schemaVersion: "s001", measure: AnalysisMeasure_Kind.Unspecified });
     expect(created.selection?.outcome).toBeUndefined();
@@ -33,7 +33,7 @@ describe("writing the spec", () => {
 
   it("writes each clause of a new exploration as the next revision", async () => {
     const { api } = setup();
-    let spec = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    let spec = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") });
     for (const selection of clauses) {
       const outcome = await writeSpec(api, TOPIC, spec, { selection });
       if (outcome.kind !== "saved") throw new Error(`expected saved, got ${outcome.kind}`);
@@ -45,7 +45,7 @@ describe("writing the spec", () => {
 
   it("sends fromProposal 0 on an update", async () => {
     const { api } = setup();
-    const spec = await createSpec(api, TOPIC, draftFor(RUN, "s001"));
+    const spec = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") });
     const update = vi.spyOn(api, "updateAnalysisSpec");
     await writeSpec(api, TOPIC, spec, { question: "Q" });
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ fromProposal: 0 }));

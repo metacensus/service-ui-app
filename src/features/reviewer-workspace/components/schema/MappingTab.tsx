@@ -1,7 +1,8 @@
 import { useId, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import { cn } from "@/lib/utils";
-import type { FrameRead } from "../../data/api-schema";
+import { useRun, vocabulariesQuery, type FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
 import { mappingGraphOf, mappingOf, type MappingEntry } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
@@ -37,6 +38,7 @@ function Entry({ entry, mark, selected, onSelect, onPoint, nested }: EntryProps)
         aria-pressed={selected}
         className="min-w-0 flex-1 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-hidden"
         data-entry={entry.key}
+        title={entry.name}
         type="button"
         onBlur={() => onPoint(false)}
         onClick={onSelect}
@@ -56,11 +58,14 @@ const keyOf = (entry: MappingEntry) => `${entry.kind === "field" ? "f" : "p"}:${
  * it under it, then the fields with no printed field, then the printed fields
  * no field reads; and, beside it, the graph of the wordings, fields and values
  * read. The list and the graph share one selection, which a click sets, and
- * one pointed item, which hover or focus sets.
+ * one pointed item, which hover or focus sets. The graph's values read through
+ * the run's vocabularies, the one read every reader of them shares.
  */
-export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
+export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; topicId: string; runId: string }) {
+  const vocabularies = useQuery(vocabulariesQuery(topicId, runId)).data;
+  const engineVersion = useRun(topicId, runId)?.engine?.version;
   const mapping = useMemo(() => mappingOf(frame, table.name), [frame, table.name]);
-  const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds), [frame, table.name, paperIds]);
+  const graph = useMemo(() => mappingGraphOf(frame, table.name, paperIds, { vocabularies, engineVersion }), [frame, table.name, paperIds, vocabularies, engineVersion]);
   const [selected, setSelected] = useState<string | null>(null);
   const [pointed, setPointed] = useState<string | null>(null);
   // Leaving clears the point only where it still names the item left.
@@ -76,10 +81,10 @@ export function MappingTab({ frame, paperIds, table }: { frame: FrameRead; paper
 
   return (
     <div className="grid grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)] items-start gap-6">
-      <ul className="grid content-start gap-0.5">
+      <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5">
         {mapping.printed.map((printed) => (
           <li key={printed.key}>
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {item(printed)}
               {printed.readers.map((reader) => item(reader, true))}
             </ul>

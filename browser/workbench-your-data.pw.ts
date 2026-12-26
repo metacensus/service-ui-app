@@ -5,6 +5,7 @@ import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import type { SpecPatch } from "../src/features/workbench/spec/model";
 import { OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
+import { SAVE_RULE } from "../src/features/workbench/your-data/save";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -365,7 +366,7 @@ test("Escape closes a panel without writing, and the panel reopens on the saved 
   await expect(panelOf(page)).toBeHidden();
   await yourData.getByRole("button", { name: /Outcome toxicity$/ }).click();
   await expect(page.getByRole("checkbox", { name: "response" })).not.toBeChecked();
-  await expect(panelOf(page).getByText("Done saves · Escape or a click outside discards")).toBeVisible();
+  await expect(panelOf(page).getByText(SAVE_RULE)).toBeVisible();
   expect(revisions()).toHaveLength(before);
 });
 

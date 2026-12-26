@@ -1,5 +1,5 @@
 import { ApiError, type AnalysisSpec, type UnsignedClient } from "@metacensus/library-api";
-import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "./model";
+import { applyPatch, contentOf, type SpecPatch } from "./model";
 
 export type SpecApi = Pick<UnsignedClient, "getAnalysisSpec" | "createAnalysisSpec" | "updateAnalysisSpec">;
 
@@ -10,10 +10,6 @@ export type WriteOutcome =
 
 const isStale = (error: unknown) =>
   error instanceof ApiError && error.status === 409 && error.failure?.code === "stale_revision";
-
-/** Creates an exploration as revision 1, with whatever of its question is set. */
-export const createSpec = (api: SpecApi, topicId: string, content: SpecContent): Promise<AnalysisSpec> =>
-  api.createAnalysisSpec({ topicId, ...content });
 
 /** Writes a patch over a revision, at that revision's `expected_revision`, as a
  *  member's own change (`fromProposal` 0). Any failure but a stale revision is thrown. */

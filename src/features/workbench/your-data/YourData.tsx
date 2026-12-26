@@ -11,7 +11,7 @@ import { CountsPicker, countsText } from "./CountsPicker";
 import AddFilter, { FilterPanel, PANEL_WIDTH } from "./FilterPanel";
 import { selectionChange } from "./drops";
 import { LabelledValue } from "./LabelledValue";
-import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, slotFilter, takenBy, VALUES, type Slot } from "./model";
+import { CLAUSES, filterText, panelChange, plainOf, refusedAlert, refusedOf, slotFilter, takenBy, unreadOf, VALUES, type Slot } from "./model";
 import { useRunData } from "./useRunData";
 
 const valuesText = (selection: AnalysisSelection | undefined) => VALUES[selection?.includeDerived ? "derived" : "reported"];
@@ -37,6 +37,20 @@ const Group = ({ name, status, children }: { name: string; status?: string; chil
     </div>
   );
 };
+
+/** What a chip says of a clause or filter the analysis cannot read with the question. */
+const UNREAD_CHIP = "Can't be read with this question";
+
+/** A chip with one line beneath it when its field cannot be read, beside where a proposal's `was` sits. */
+const Cautioned = ({ caution, children }: { caution: boolean; children: ReactNode }) =>
+  caution ? (
+    <div className="flex min-w-0 flex-col gap-1">
+      {children}
+      <span className="text-xs text-(--mc-tone-caution-ink)">{UNREAD_CHIP}</span>
+    </div>
+  ) : (
+    children
+  );
 
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
@@ -102,6 +116,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     });
   };
   const filters = selection?.filters ?? [];
+  const unread = data ? unreadOf(data, selection) : new Set<string>();
   // If `data` goes undefined while a panel is open, the panel is swapped for this line and unmounts, dropping what was ticked.
   const panel = (slot: Slot, title: string, onRemove?: () => void) => (close: () => void) =>
     data ? (
@@ -135,9 +150,11 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             const [key, label, part] = clause;
             const filter = selection?.[key];
             return (
-              <LabelledValue key={key} label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} className={PANEL_WIDTH} {...rest(part)}>
-                {panel({ kind: "clause", clause: key }, label)}
-              </LabelledValue>
+              <Cautioned key={key} caution={filter !== undefined && unread.has(filter.field)}>
+                <LabelledValue label={label} value={filterText(data, filter)} proposed={mark(part, "", filterText(data, was?.[key]))} className={PANEL_WIDTH} {...rest(part)}>
+                  {panel({ kind: "clause", clause: key }, label)}
+                </LabelledValue>
+              </Cautioned>
             );
           })}
           <LabelledValue
@@ -163,22 +180,23 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
         <Group name="Filters" status="optional">
           {filters.length === 0 && !data && <p className="text-sm">No filters</p>}
           {filters.map((filter) => (
-            <LabelledValue
-              key={filter.field}
-              label={plainOf(filter.field)}
-              value={filterText(data, filter)}
-              proposed={mark(
-                AnalysisSpec_Part.Filter,
-                filter.field,
-                filterText(data, was?.filters.find((before) => before.field === filter.field)),
-              )}
-              className={PANEL_WIDTH}
-              {...rest(AnalysisSpec_Part.Filter, filter.field)}
-            >
-              {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
-                select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
-              )}
-            </LabelledValue>
+            <Cautioned key={filter.field} caution={unread.has(filter.field)}>
+              <LabelledValue
+                label={plainOf(filter.field)}
+                value={filterText(data, filter)}
+                proposed={mark(
+                  AnalysisSpec_Part.Filter,
+                  filter.field,
+                  filterText(data, was?.filters.find((before) => before.field === filter.field)),
+                )}
+                className={PANEL_WIDTH}
+                {...rest(AnalysisSpec_Part.Filter, filter.field)}
+              >
+                {panel({ kind: "filter", field: filter.field }, plainOf(filter.field), () =>
+                  select((saved) => ({ filters: saved.filters.filter((other) => other.field !== filter.field) })),
+                )}
+              </LabelledValue>
+            </Cautioned>
           ))}
           {data && <AddFilter data={data} selection={selection} includeDerived={includeDerived} onCommit={commit({ kind: "add" })} />}
         </Group>
