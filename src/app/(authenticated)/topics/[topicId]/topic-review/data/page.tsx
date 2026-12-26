@@ -3,7 +3,7 @@
 import DataModeShell from "@/features/reviewer-workspace/components/DataModeShell";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
-import { RunName, useSelectedRun } from "@/features/extraction";
+import { useSelectedRun } from "@/features/extraction";
 import { LoadingState } from "@metacensus/library-ui";
 import {
   parseDataMode,
@@ -29,7 +29,6 @@ const TopicReviewData = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      <RunName topicId={params.topicId} />
       {run.isPending ? (
         <LoadingState label="Loading the run" className="mt-6" />
       ) : runId ? (

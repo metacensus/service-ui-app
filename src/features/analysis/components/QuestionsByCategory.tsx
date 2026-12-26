@@ -1,5 +1,5 @@
 import type { Question } from "@metacensus/library-api";
-import { DataTable, type DataTableColumn, type DataTableFacets } from "@metacensus/library-ui";
+import { Button, DataTable, type DataTableColumn, type DataTableFacets } from "@metacensus/library-ui";
 import { useState } from "react";
 import useNarrow from "@/hooks/useNarrow";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
@@ -90,8 +90,18 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
   if (table.category.length > 0) facets.category = table.category;
   if (table.state.length > 0) facets.state = table.state.map((k) => stateLabel[k]);
 
+  const hiddenFacet = table.category.length > 0 && !visibleColumns.includes("category");
+
   return (
     <>
+      {hiddenFacet && (
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+          <span>{`Category: ${table.category.join(", ")}`}</span>
+          <Button variant="secondary" onClick={() => onTableChange({ category: [], page: 0 })}>
+            Clear category filter
+          </Button>
+        </p>
+      )}
       <DataTable
         label="Questions"
         className="max-md:[&_.mc-table_th:not(:has(>.mc-data-table-head))]:px-1 max-md:[&_.mc-table_td]:px-1 max-md:[&_.mc-data-table-head]:px-1"

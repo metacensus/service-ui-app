@@ -155,13 +155,14 @@ test("By status marks the question last opened, and switching back restores the 
   expect(place(page).get("view")).toBeNull();
 });
 
-test("at 375px a category filter on a hidden column shows in the table's toolbar and clears", async ({ page }) => {
+test("at 375px a category filter shows above the table and clears", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await serve(page);
   await page.goto(`/topics/t1/topic-analysis?category=${encodeURIComponent("Alpha%2C beta")}`);
-  const held = page.locator(".mc-data-table-held");
-  await expect(held).toHaveText("Category: Alpha, betaClear");
-  await page.getByRole("button", { name: "Clear Category filter" }).click();
-  await expect(held).toHaveCount(0);
+  // The page's own chip, above the table; the table draws a chip of its own for the same filter.
+  const chip = page.locator("p > span", { hasText: /^Category: / });
+  await expect(chip).toHaveText("Category: Alpha, beta");
+  await page.getByRole("button", { name: "Clear category filter", exact: true }).click();
+  await expect(chip).toHaveCount(0);
   expect(place(page).get("category")).toBeNull();
 });

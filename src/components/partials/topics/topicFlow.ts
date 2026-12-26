@@ -1,3 +1,5 @@
+import { extractionTabPath, type ExtractionTab } from "@/features/extraction";
+
 export type TopicFlowStage = {
   name: string;
   href: string;
@@ -36,15 +38,21 @@ export function writeAnalysisList(topicId: string, search: StageSearch): void {
 
 /** The topic's stages in the order work moves through them. The dashboard is
  *  the overview of all of them, so it sits outside the flow. `run`, the run the
- *  address names, rides to the stages that read it, over the stored list's. */
-export function topicFlowStages(topicId: string, analysis: StageSearch = {}, run?: string): TopicFlowStage[] {
+ *  address names, rides to the stages that read it, over the stored list's.
+ *  `extraction`, the tab last used there, is where the Extraction stage opens. */
+export function topicFlowStages(
+  topicId: string,
+  analysis: StageSearch = {},
+  run?: string,
+  extraction?: ExtractionTab
+): TopicFlowStage[] {
   const base = `/topics/${topicId}`;
   const kept = run ? { ...analysis, run } : analysis;
   return [
     { name: "Papers", href: `${base}/topic-papers` },
     {
       name: "Extraction",
-      href: `${base}/topic-review/schema`,
+      href: extraction ? extractionTabPath(topicId, extraction) : `${base}/topic-review/schema`,
       activePrefixes: [`${base}/topic-review`],
       search: run ? { run } : undefined,
     },

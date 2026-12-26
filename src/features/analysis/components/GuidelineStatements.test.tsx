@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type Grade, type Question, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, type Question } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,10 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { createProp } = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
-import { memberListQuery } from "@/features/members/queries";
-import { topicVotesQuery } from "@/hooks/useProps";
+vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
+
 import { codedFailure } from "@/test/codedFailure";
-import { methodologyQuery, questionGradesQuery } from "../data/review";
+import { methodologyQuery } from "../data/review";
 import { guidelinesQuery, proposeError, proposeGuideline } from "../hooks/useGuidelines";
 import { methodology } from "../model/fixtures";
 import { answeredQuestions, blankGuideline, guidelineErrors, scalesOf, type GuidelineDraft } from "../model/guideline";
@@ -43,8 +43,6 @@ const statement: Prop = {
   },
 };
 
-const vote = { content: { propId: "prop:1", userId: "u2", position: Vote_Position.For } } as VoteSigned;
-
 const draft: GuidelineDraft = {
   ...blankGuideline,
   text: "Genotype first.",
@@ -53,33 +51,13 @@ const draft: GuidelineDraft = {
   strength: "high",
 };
 
-const grade = (userId: string, value: string, reason: string) =>
-  ({ topicId: "t1", questionId: "evq:1", userId, grade: value, reason, submitted: "2026-01-01T00:00:00Z" }) as Grade;
-
-function render(
-  member: boolean,
-  grades: Grade[] | Error = [grade("u1", "strong", "Two trials agree."), grade("u2", "weak", "")],
-  members: "ready" | "pending" | "failed" = "ready",
-) {
+function render(member: boolean, statements: Prop[] = [statement]) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  if (grades instanceof Error) {
-    client.getQueryCache().build(client, { queryKey: [...questionGradesQuery("t1", "evq:1").queryKey] }).setState({ status: "error", error: grades });
-  } else client.setQueryData(questionGradesQuery("t1", "evq:1").queryKey, grades);
-  client.setQueryData(guidelinesQuery("t1").queryKey, [statement]);
-  client.setQueryData(topicVotesQuery("t1").queryKey, [vote]);
-  if (members === "ready") client.setQueryData(memberListQuery("t1").queryKey, [{ id: "u1" }, { id: "u2" }]);
-  else if (members === "failed")
-    client.getQueryCache().build(client, { queryKey: [...memberListQuery("t1").queryKey] }).setState({ status: "error", error: new Error("boom") });
+  client.setQueryData(guidelinesQuery("t1").queryKey, statements);
   client.setQueryData(methodologyQuery(methodology.id).queryKey, withStrength);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <GuidelineStatements
-        topicId="t1"
-        questions={[answered, open]}
-        people={[{ id: "u1", name: "Ada" }]}
-        userId="u1"
-        member={member}
-      />
+      <GuidelineStatements topicId="t1" questions={[answered, open]} member={member} />
     </QueryClientProvider>,
   );
 }
@@ -88,28 +66,12 @@ const refused = (status: number, code: string) =>
   codedFailure("POST", "/api/topic/t1/prop", status, code);
 
 describe("GuidelineStatements", () => {
-  it("lists each statement with its level, strength, votes and every holder's grade of the questions it rests on", () => {
+  it("counts the guideline statements as a link to where they are voted on", () => {
     const markup = render(true);
-    expect(markup).toContain("Genotype before prescribing clopidogrel.");
-    expect(markup).toContain("Level: Strong");
-    expect(markup).toContain("Strength: High");
-    expect(markup).toContain("The published guideline gives Weak: Newer trials.");
-    expect(markup).toContain("Question evq:1");
-    expect(markup).toContain("Ada: Strong");
-    expect(markup).toContain("Two trials agree.");
-    expect(markup).toContain("u2: Weak");
-    expect(markup).not.toContain("/answer");
-    expect(markup).toContain("For");
-    expect(markup).toContain("1 of 2 members");
-    expect(markup).toContain(">Vote<");
-  });
-
-  it("names the members, with a retry, when they fail to load, and waits while they load", () => {
-    const failed = render(true, undefined, "failed");
-    expect(failed).toContain("Could not load the members the votes are counted out of.");
-    expect(failed).toContain("Try again");
-    expect(failed).not.toContain("The votes could not be loaded.");
-    expect(render(true, undefined, "pending")).toContain("Loading the tally");
+    expect(markup).toContain(">1 guideline statement, voted on Statements<");
+    expect(markup).toContain('href="/topics/t1/topic-consensus-statements"');
+    expect(markup).not.toContain(">Vote<");
+    expect(render(true, [statement, { ...statement, id: "prop:2" }])).toContain(">2 guideline statements, voted on Statements<");
   });
 
   it("offers a member the proposal, resting only on fully answered questions", () => {
@@ -119,17 +81,14 @@ describe("GuidelineStatements", () => {
     expect(markup).not.toContain("Question evq:2");
   });
 
-  it("says why the holders' grades are refused, with no Try again", () => {
-    const markup = render(false, refused(403, "not_member"));
-    expect(markup).toContain("Only this topic&#x27;s members can see its grades.");
-    expect(markup).not.toContain("Try again");
+  it("shows a non-member the count and no proposal", () => {
+    const markup = render(false);
+    expect(markup).toContain("1 guideline statement, voted on Statements");
+    expect(markup).not.toContain("<form");
   });
 
-  it("shows a non-member the list read-only", () => {
-    const markup = render(false);
-    expect(markup).toContain("Genotype before prescribing clopidogrel.");
-    expect(markup).not.toContain("<form");
-    expect(markup).not.toContain(">Vote<");
+  it("says when there are none", () => {
+    expect(render(false, [])).toContain("No guideline statements yet.");
   });
 });
 
