@@ -1,6 +1,6 @@
 import "@/features/pdf-reader";
 import { fileSource, filesQuery } from "@/features/paper";
-import { PaperLink } from "@/features/papers";
+import { PaperLink, useTopicPapers } from "@/features/papers";
 import { isUnserved } from "@/lib/apiClient";
 import {
   Button,
@@ -8,14 +8,13 @@ import {
   ErrorState,
   Excerpt,
   LoadingState,
-  Menu,
   SplitView,
   StickyBar,
 } from "@metacensus/library-ui";
 import { PdfReader, type PdfMark, type PdfSource } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import {
   paperHeadingQuery,
   questionDataQuery,
@@ -23,9 +22,10 @@ import {
 } from "../data/review";
 import {
   draftOf,
-  firstOpen,
-  next,
+  nextPaper,
   paperCriteria,
+  paperDone,
+  paperToGive,
   type Asked,
   type Choices,
   type Draft,
@@ -34,10 +34,14 @@ import {
   type WalkQuestion,
 } from "../model/review";
 import { CriterionAnswer } from "./Criterion";
+import { PaperRail } from "./PaperRail";
 import { Saving, Submitted, useReview, useWalk, type SaveState } from "./QuestionReview";
 
-const nextLabel = (step: Step | undefined) =>
-  step?.to === "paper" ? "Next paper" : step?.to === "overall" ? "Answer the question overall" : "Next";
+const nextLabel = (step: Step, name: (paperId: string) => string) =>
+  step.to === "paper" ? `Next paper: ${name(step.paperId)}` : "Answer the question overall";
+
+/** The id of a criterion's place in the paper's form, which the address brings into view. */
+const criterionAnchor = (criterionId: string) => `criterion-${criterionId}`;
 
 /** Each data element's evidence as the PDF's marks, by element. */
 const marksOf = (data: QuestionData | null): Map<string, PdfMark[]> =>
@@ -62,9 +66,9 @@ function DataElements({
   if (data.elements.length === 0) return null;
   return (
     <section aria-labelledby="review-data" className="flex flex-col gap-3">
-      <h3 id="review-data" className="font-bold">
+      <h4 id="review-data" className="font-bold">
         Data elements
-      </h3>
+      </h4>
       <dl className="flex flex-col gap-3">
         {data.elements.map((element) => {
           const value = data.values.find((v) => v.elementId === element.elementId);
@@ -79,7 +83,7 @@ function DataElements({
                 <dd key={id}>
                   <Excerpt place={{ id, source: anchor.target.source.sha256, anchor }}>
                     <Button type="button" variant="text" onClick={() => onShow(id)}>
-                      Show in the PDF
+                      Show in the PDF<span className="sr-only"> for {element.label}</span>
                     </Button>
                   </Excerpt>
                 </dd>
@@ -100,13 +104,14 @@ type PaperStepProps = {
   /** The methodology's criteria for each paper, in order. */
   criteria: Asked[];
   choices: Choices;
-  /** The criterion under way, an index into `criteria`. */
-  index: number;
+  /** The criterion the address names, brought into view and focused. */
+  focus?: string;
+  /** A paper's name, for the rail and the submit. */
+  name: (paperId: string) => string;
   /** When the review was submitted; once it is, the answers show and no longer change. */
   submitted?: string;
   saving?: SaveState;
   onChoose: (criterionId: string, change: Partial<Draft>, save: boolean) => void;
-  onJump: (index: number) => void;
   onStep: (step: Step) => void;
   data: QuestionData | null;
   source: PdfSource | null;
@@ -118,8 +123,9 @@ type PaperStepProps = {
   onShow: (mark: string) => void;
 };
 
-/** One question on one paper: its criteria one at a time on the left, Next
- *  the form's default; the paper's PDF on the right. */
+/** One question on one paper: every criterion of the paper in one form on the
+ *  left, under the rail of the question's papers, its submit the form's
+ *  default; the paper's PDF on the right. */
 export function PaperStep({
   topicId,
   question,
@@ -127,11 +133,11 @@ export function PaperStep({
   heading,
   criteria,
   choices,
-  index,
+  focus,
+  name,
   submitted,
   saving,
   onChoose,
-  onJump,
   onStep,
   data,
   source,
@@ -140,66 +146,74 @@ export function PaperStep({
   onShow,
 }: PaperStepProps) {
   const marks = useMemo(() => marksOf(data), [data]);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   const paperIds = question.paperIds;
   const at = paperIds.indexOf(paperId);
-  const asked = criteria[index];
-  const step = next(criteria, choices, paperIds, paperId, index);
+  const done = paperDone(criteria, choices, paperId);
+  const step = nextPaper(criteria, choices, paperIds, paperId);
+  const missing = paperToGive(criteria, choices, paperId);
+
+  // The address's criterion comes into view with its first choice focused;
+  // with none, a paper opened by a submit, whose button is gone, lands focus on
+  // the paper's name.
+  useEffect(() => {
+    if (focus) {
+      const place = document.getElementById(criterionAnchor(focus));
+      place?.scrollIntoView({ block: "center", behavior: "instant" });
+      place?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    } else if (!document.activeElement || document.activeElement === document.body)
+      headingRef.current?.focus({ preventScroll: true });
+  }, [focus]);
 
   // A form's implicit submission clicks its default button, so Enter and a
   // click both arrive here.
   const go = (event: MouseEvent) => {
     event.preventDefault();
-    if (step) onStep(step);
+    if (done) onStep(step);
   };
 
   const start = (
     <div className="flex flex-col gap-6 p-4">
       <header className="flex flex-col gap-1">
-        {at >= 0 && (
-          <p className="text-sm text-muted-foreground">
-            Paper {at + 1} of {paperIds.length}
-          </p>
-        )}
-        <h2 className="text-lg font-bold">
+        <h3 ref={headingRef} tabIndex={-1} className="text-lg font-bold">
           <PaperLink topicId={topicId} paperId={paperId} />
-        </h2>
+        </h3>
         <p className="text-sm">{heading?.title ?? "Loading the paper"}</p>
       </header>
-      <p className="font-semibold">{question.text}</p>
-      <Submitted submitted={submitted} />
       {at === -1 ? (
         <EmptyState>This paper is not among the question&rsquo;s papers.</EmptyState>
-      ) : !asked ? (
+      ) : criteria.length === 0 ? (
         <EmptyState>This question&rsquo;s methodology asks nothing of its papers.</EmptyState>
       ) : (
-        <form className="flex flex-col gap-4" onSubmit={(event) => event.preventDefault()}>
-          <Menu
-            trigger={`Criterion ${index + 1} of ${criteria.length}`}
-            variant="text"
-            items={criteria.map(({ criterion }, i) => ({
-              id: String(i),
-              label: `${i + 1}. ${criterion.label}${draftOf(choices, paperId, criterion.criterionId).value ? "" : " (unanswered)"}`,
-            }))}
-            onAction={(id) => onJump(Number(id))}
-          />
-          <p className="text-sm text-muted-foreground">
-            {[asked.group.title, asked.criterion.subgroup].filter(Boolean).join(" · ")}
-          </p>
-          <CriterionAnswer
-            key={asked.criterion.criterionId}
-            name={asked.criterion.criterionId}
-            criterion={asked.criterion}
-            options={asked.options}
-            draft={draftOf(choices, paperId, asked.criterion.criterionId)}
-            disabled={submitted !== undefined}
-            onChange={(change, save) => onChoose(asked.criterion.criterionId, change, save)}
-          />
+        <form className="flex flex-col gap-6" onSubmit={(event) => event.preventDefault()}>
+          {[...new Set(criteria.map((asked) => asked.group))].map((group) => (
+            <section key={group.groupId} aria-label={group.title} className="flex flex-col gap-4">
+              <h4 className="font-bold">{group.title}</h4>
+              {criteria
+                .filter((asked) => asked.group === group)
+                .map(({ criterion, options }, i, all) => (
+                  <div key={criterion.criterionId} id={criterionAnchor(criterion.criterionId)} className="flex flex-col gap-2">
+                    {criterion.subgroup && criterion.subgroup !== all[i - 1]?.criterion.subgroup && (
+                      <h5 className="font-semibold">{criterion.subgroup}</h5>
+                    )}
+                    <CriterionAnswer
+                      name={criterion.criterionId}
+                      criterion={criterion}
+                      options={options}
+                      draft={draftOf(choices, paperId, criterion.criterionId)}
+                      disabled={submitted !== undefined}
+                      onChange={(change, save) => onChoose(criterion.criterionId, change, save)}
+                    />
+                  </div>
+                ))}
+            </section>
+          ))}
           <StickyBar side="bottom" className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={!step} onClick={go}>
-              {nextLabel(step)}
+            <Button type="submit" disabled={!done} onClick={go}>
+              {nextLabel(step, name)}
             </Button>
-            {!step && <span>Answer this criterion to go on.</span>}
+            {missing.length > 0 && <span>Still to give: {missing.join(", ")}.</span>}
             <Saving saving={saving} />
           </StickyBar>
         </form>
@@ -209,28 +223,42 @@ export function PaperStep({
   );
 
   return (
-    <SplitView
-      className="my-6 h-[80vh]"
-      start={start}
-      end={
-        source ? (
-          <PdfReader
-            source={source}
-            marks={[...marks.values()].flat()}
-            current={shown?.mark}
-            target={shown ? { mark: shown.mark } : undefined}
-            jump={shown?.jump}
-            onMarkActivate={onShow}
-            className="h-full"
-          />
-        ) : (
-          noSource
-        )
-      }
-      startLabel="Question"
-      endLabel="Paper"
-      storageKey="evidence-review"
-    />
+    <article className="my-6 flex flex-col gap-4">
+      <header>
+        <h2 className="text-lg font-bold">{question.text}</h2>
+      </header>
+      <PaperRail
+        topicId={topicId}
+        question={question}
+        paperId={paperId}
+        criteria={criteria}
+        choices={choices}
+        name={name}
+      />
+      <Submitted submitted={submitted} />
+      <SplitView
+        className="h-[80vh]"
+        start={start}
+        end={
+          source ? (
+            <PdfReader
+              source={source}
+              marks={[...marks.values()].flat()}
+              current={shown?.mark}
+              target={shown ? { mark: shown.mark } : undefined}
+              jump={shown?.jump}
+              onMarkActivate={onShow}
+              className="h-full"
+            />
+          ) : (
+            noSource
+          )
+        }
+        startLabel="Question"
+        endLabel="Paper"
+        storageKey="evidence-review"
+      />
+    </article>
   );
 }
 
@@ -252,38 +280,22 @@ function usePaperSource(publicationId: string | undefined, headingPending: boole
   return { source, noSource };
 }
 
-/** `criterion` is the id the address names; one the methodology does not ask opens the first open criterion. */
+/** `criterion` is the id the address names, brought into view in the paper's form. */
 export function PaperStepPage({ paperId, criterion }: { paperId: string; criterion?: string }) {
   const { topicId, questionId, choices, setChoice, submitted, saving } = useReview();
   const navigate = useNavigate();
+  const { name } = useTopicPapers(topicId);
   const heading = useQuery(paperHeadingQuery(topicId, paperId));
   const walk = useWalk(topicId, questionId);
   const data = useQuery(questionDataQuery(topicId, questionId, paperId));
   const { source, noSource } = usePaperSource(heading.data?.publicationId, heading.isPending);
   const [shown, setShown] = useState<{ mark: string; jump: number }>();
-  // The criterion the page last wrote to the address, standing in for it until the address names it,
-  // so an answer that completes the criterion under way does not move the form off it.
-  const [held, setHeld] = useState<string>();
 
   if (walk.gate !== null) return walk.gate;
   if (heading.isError)
     return (
       <ErrorState onRetry={() => void heading.refetch()}>The paper could not be loaded.</ErrorState>
     );
-  const criteria = paperCriteria(walk.methodology);
-  const named = criteria.findIndex((asked) => asked.criterion.criterionId === (criterion ?? held));
-  const current = named !== -1 ? named : firstOpen(criteria, choices, paperId);
-  const setIndex = (to: number) => {
-    const id = criteria[to]?.criterion.criterionId;
-    if (!id) return;
-    setHeld(id);
-    void navigate({
-      to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",
-      params: { topicId, questionId, paperId },
-      search: { criterion: id },
-      replace: true,
-    });
-  };
 
   return (
     <PaperStep
@@ -291,20 +303,15 @@ export function PaperStepPage({ paperId, criterion }: { paperId: string; criteri
       question={walk.question}
       paperId={paperId}
       heading={heading.data}
-      criteria={criteria}
+      criteria={paperCriteria(walk.methodology)}
       choices={choices}
-      index={current}
+      focus={criterion}
+      name={name}
       submitted={submitted}
       saving={saving}
-      onChoose={(criterionId, change, save) => {
-        // The address holds the criterion under way, so answering it does not move on, and a reload returns to it.
-        if (named === -1) setIndex(current);
-        setChoice(paperId, criterionId, change, save);
-      }}
-      onJump={(to) => setIndex(to)}
+      onChoose={(criterionId, change, save) => setChoice(paperId, criterionId, change, save)}
       onStep={(step) => {
-        // Moving between criteria replaces the entry; moving between papers adds one.
-        if (step.to === "criterion") return setIndex(step.index);
+        // Moving between papers adds a history entry.
         if (step.to === "paper")
           return void navigate({
             to: "/topics/$topicId/topic-analysis/questions/$questionId/papers/$paperId",

@@ -117,14 +117,14 @@ describe.each([
 
   it("says when a topic has no members and names the next step", () => {
     const html = render({ runs });
-    expect(html).toContain("No one has joined this topic yet.");
-    expect(html).toContain("Contributors page");
+    expect(html).toContain("No one has joined yet.");
+    expect(html).toContain("People ask to join from Topics or from this page.");
   });
 
   it("reads a topic that is only papers: no run and no members", () => {
     const html = render({ papers: [{ id: "p1", authorId: "ada", recorded: "2026-01-01T00:00:00Z" } as PaperRow] });
     expect(html).toContain("No run yet.");
-    expect(html).toContain("No one has joined this topic yet.");
+    expect(html).toContain("No one has joined yet.");
   });
 });
 
