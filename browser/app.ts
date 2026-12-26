@@ -143,10 +143,12 @@ export const mark = (page: Page) =>
 export const survived = (page: Page) =>
   page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
 
-/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, is not waited on. */
+/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, and one driven by a scroll position, which has no end of its own, is not waited on. */
 export const settled = (page: Page) =>
   page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
+    document
+      .getAnimations()
+      .every((a) => a.timeline !== document.timeline || a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
   );
 
 /** Waits `count` animation frames of the page. */
