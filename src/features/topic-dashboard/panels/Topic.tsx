@@ -1,4 +1,4 @@
-import CreateMetaAnalysisQuestion from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import CreateProtocol from "@/components/forms/CreateProtocol/CreateProtocol";
 import EditProtocol from "@/components/forms/EditProtocol/EditProtocol";
 import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
@@ -32,7 +32,7 @@ const Topic = ({ topicId }: { topicId: string }) => {
   const forms: Record<Form, { title: string; body: () => ReactNode }> = {
     question: {
       title: `Propose a scientific question${forTopic}`,
-      body: () => <CreateMetaAnalysisQuestion topicId={topicId} setDrawerOpen={close} />,
+      body: () => <ProposeQuestion topicId={topicId} setDrawerOpen={close} />,
     },
     createProtocol: {
       title: `Create protocol${forTopic}`,

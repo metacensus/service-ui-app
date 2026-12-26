@@ -138,3 +138,23 @@ test("Review's value view shows no note for a migrated value that cites a passag
   const detail = await openUnit(page, "migrated-cited");
   await expect(detail.getByText("Set when the columns changed")).toHaveCount(0);
 });
+
+test("a task of two questions shows its Decision group in the first view at 375x812", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await serve(page, "computed", [{ values: [number("21")], evidenceKeys: [], derivations: [eventsFromArms] }], "n_events");
+  // A member, so the page draws no join band above the task.
+  await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u1" }] })));
+  await page.route(`**${api}/user/u1`, (route) => route.fulfill(json({ id: "u1", content: { name: "Test User" } })));
+  const item = { key: "i1", kind: "row", selected: true, contentSha256: "", mandatory: false, tier: "", seconds: 0, summary: "Check the row.", evidenceKeys: [], covers: [{ rowKey: "g1", field: "outcome_id" }, { rowKey: "f1", field: "n_events" }] };
+  await page.route(new RegExp(`${api}/topic/t1/run/r1/review-set(\\?.*)?$`), (route) =>
+    route.fulfill(json({ items: [{ id: "rs1", topicId: "t1", runId: "r1", paperId: "p1", reviewItems: [item] }] })),
+  );
+  await page.route(`**${api}/topic/t1/runs/r1/working-set`, (route) =>
+    route.fulfill(json({ topic_id: "t1", run_id: "r1", revision: 1, members: [{ paper_id: "p1", membership: "active", decision_origin: "default", reason: null, actor: null, changed_at: null }], history: [] })),
+  );
+  await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
+  await expect(page.getByTestId("task-focus-question")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Decision" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("task-scope")).toContainText("2 questions");
+  await expect(page.getByTestId("task-scope")).toContainText("one decision covers every question.");
+});
