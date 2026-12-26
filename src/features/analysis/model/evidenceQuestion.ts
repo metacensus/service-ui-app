@@ -22,6 +22,9 @@ export function stateOf(q: Question): QuestionState {
   return holds.every((h) => holdState(h) === "answered") ? "answered" : "held";
 }
 
+/** Whether no member holds the question. */
+export const isUnclaimed = (q: Question): boolean => stateOf(q) === "unclaimed";
+
 export const holdOf = (q: Question, userId: string | undefined): Hold | undefined =>
   holdsOf(q).find((h) => h.userId === userId);
 

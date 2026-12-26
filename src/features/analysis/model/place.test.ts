@@ -1,6 +1,6 @@
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { analysisSearch, walkSearch, decodeList, encodeList, INITIAL_PLACE, parsePlace, patchedSearch, placeSearch, type AnalysisPlace } from "./place";
+import { analysisQuery, analysisSearch, walkSearch, decodeList, encodeList, INITIAL_PLACE, parsePlace, patchedSearch, placeSearch, type AnalysisPlace } from "./place";
 
 const through = (place: AnalysisPlace) => {
   const address = defaultStringifySearch(placeSearch(place));
@@ -64,6 +64,13 @@ describe("the place in the address", () => {
     const search = analysisSearch({ run: "r2", q: "x" });
     expect(search.run).toBe("r2");
     expect(patchedSearch(search, { q: "" })).toEqual({ run: "r2" });
+  });
+});
+
+describe("analysisQuery", () => {
+  it("writes the place's non-default keys, and nothing for the initial place", () => {
+    expect(analysisQuery({ state: ["unclaimed"] })).toBe("?state=unclaimed");
+    expect(analysisQuery({})).toBe("");
   });
 });
 

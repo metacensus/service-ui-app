@@ -1,4 +1,4 @@
-import { evidenceQuestionsQuery } from "@/features/analysis";
+import { evidenceQuestionsQuery, isUnclaimed } from "@/features/analysis";
 import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
@@ -108,7 +108,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
 
   const statements = props.data && votes.data && members.members ? statementRows(props.data, votes.data, members.members) : null;
   const evidence = questions.data ? questionRows(questions.data) : null;
-  const unclaimed = evidence ? evidence.filter((row) => row.holders.length === 0).length : 0;
+  const unclaimed = questions.data ? questions.data.filter(isUnclaimed).length : 0;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -153,7 +153,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
             <>
               {unclaimed > 0 && (
                 <Button variant="secondary" href={unclaimedPage.href} {...unclaimedPage.linkProps}>
-                  {unclaimed} unclaimed
+                  {counted(unclaimed, "unclaimed question", "unclaimed questions")}
                 </Button>
               )}
               <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
