@@ -12,7 +12,7 @@ const PREVIEW_DELAY = 300;
 /** What the preview holds of the papers the selection keeps:
  *  - `papers`, the preview's once it has answered, and undefined where no filter needs a request or the first answer is yet to come;
  *  - `waiting`, when a request is needed and no answer has come;
- *  - `unavailable`, why there are no papers to show: the data set is unread, a filter holds a value the run refuses, or the read failed;
+ *  - `unavailable`, why there are no papers to show: the data set is unread, a filter names a field or value the run refuses, or the read failed;
  *  - `busy`, while a new selection is read and `papers` are the answer to the last. */
 export type PaperPreview = { papers: PaperFilter_Paper[] | undefined; waiting: boolean; unavailable: string | undefined; busy: boolean };
 
@@ -35,7 +35,7 @@ export function usePaperPreview(topicId: string, data: RunData | undefined, sele
   });
   const none = { papers: undefined, waiting: false, busy: false };
   if (!data) return { ...none, unavailable: "The data set's values could not be read." };
-  if (filters === undefined) return { ...none, unavailable: "A filter holds a value its list does not offer; replace it to see the papers." };
+  if (filters === undefined) return { ...none, unavailable: "A filter names a field or value this data set does not offer, so its papers cannot be listed." };
   if (filters.length === 0) return { ...none, unavailable: undefined };
   if (query.isError) return { ...none, unavailable: "The papers could not be read just now." };
   return { papers: query.data?.papers, waiting: query.data === undefined, unavailable: undefined, busy: request !== held || query.isFetching };

@@ -32,6 +32,11 @@ describe("what the preview sends", () => {
     expect(previewFilters(data, refused)).toBeUndefined();
   });
 
+  it("is nothing to send where a filter names a field the schema lacks", () => {
+    expect(previewFilters(data, { ...partsSelection(), filters: [keeps("nowhere", ["a"])] })).toBeUndefined();
+    expect(previewFilters({ ...data, fields: [] }, partsSelection())).toBeUndefined();
+  });
+
   it("leaves a working filter that holds no value as the selection stood", () => {
     const selection = partsSelection();
     const slot = { kind: "filter", field: "colour" } as const;

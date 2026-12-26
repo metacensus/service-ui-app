@@ -127,7 +127,7 @@ describe("the papers line", () => {
     host!.remove();
     await mount(withFilters(keeps("setting", ["on the moon"])));
     expect(said()).toBe("Papers · unavailable");
-    expect(host!.textContent).toContain("replace it");
+    expect(host!.textContent).toContain("does not offer");
     expect(fake.state().previews).toEqual([]);
   });
 

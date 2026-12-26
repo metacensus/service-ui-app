@@ -4,11 +4,11 @@ import { CLAUSES, VALUES, armKeeps, derivedChange, fieldName, fieldOf, filtersOf
 /** The filters a preview of the selection sends: those the parts list reads its counts by. Without Counts the outcome,
  *  exposure, comparator and every filter, of which one row must pass them all; under Counts the outcome and every filter
  *  only, since the arms pick a study's two rows apart and may share a field, which a list of filters refuses. Empty for no
- *  filter at all; undefined when a filter holds a value its vocabulary refuses, which the request would be refused for. */
+ *  filter at all; undefined when a filter names a field the schema lacks or holds a value its vocabulary refuses, which the request would be refused for. */
 export function previewFilters(data: RunData, selection: AnalysisSelection | undefined): AnalysisFilter[] | undefined {
   if (!selection) return [];
   const filters = selection.counts ? [selection.outcome, ...selection.filters].filter((filter): filter is AnalysisFilter => filter !== undefined) : filtersOf(selection);
-  return filters.some((filter) => refusedOf(data, filter).length > 0) ? undefined : filters;
+  return filters.some((filter) => !fieldOf(data, filter.field) || refusedOf(data, filter).length > 0) ? undefined : filters;
 }
 
 /** A paper of the list: whether the selection keeps it, and if not why, in words. */
