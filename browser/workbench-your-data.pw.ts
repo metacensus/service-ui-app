@@ -358,11 +358,12 @@ test("Escape closes a panel without writing, and the panel reopens on the saved 
   const revisions = savedOf(fake);
   const before = revisions().length;
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
-  await page.getByRole("checkbox", { name: "response" }).click();
+  const response = () => page.getByRole("group", { name: "response", exact: true }).getByRole("button", { name: "is", exact: true });
+  await response().click();
   await page.keyboard.press("Escape");
   await expect(panelOf(page)).toBeHidden();
   await yourData.getByRole("button", { name: /Outcome toxicity$/ }).click();
-  await expect(page.getByRole("checkbox", { name: "response" })).not.toBeChecked();
+  await expect(response()).toHaveAttribute("aria-pressed", "false");
   await expect(panelOf(page).getByText("Done saves · Escape or choosing another part discards")).toBeVisible();
   expect(revisions()).toHaveLength(before);
 });
