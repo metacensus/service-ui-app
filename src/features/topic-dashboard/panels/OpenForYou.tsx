@@ -1,4 +1,4 @@
-import { AskToJoin, isMember, useTopicMembers } from "@/features/members";
+import { isMember, useTopicMembers } from "@/features/members";
 import { papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { topicVotesQuery, useProps } from "@/hooks/useProps";
@@ -16,7 +16,7 @@ import { useExtraction } from "../data/reads";
 import { unreadLines } from "../data/unread";
 import { LINE_NAMES, LINE_NEEDS, openLines, type LineKey, type OpenRecords } from "../model/open";
 
-/** What waits on the reader in this topic, each count leading to the page where it is done. Each line waits on, and fails with, only the reads it is built from. */
+/** What waits on the reader in this topic, a member's only; each count leading to the page where it is done. Each line waits on, and fails with, only the reads it is built from. */
 const OpenForYou = ({ topicId }: { topicId: string }) => {
   const link = useRouterLink();
   const self = useSelf();
@@ -56,17 +56,7 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
       </Card>
     );
 
-  if (userId === undefined || !isMember(members.data ?? [], userId))
-    return (
-      <Card title={title} level={2}>
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            Only the topic&apos;s members vote on its statements and papers.
-          </p>
-          <AskToJoin topicId={topicId} />
-        </div>
-      </Card>
-    );
+  if (userId === undefined || !isMember(members.data ?? [], userId)) return null;
 
   const { lost, arriving, retry } = unreadLines(Object.keys(LINE_NEEDS) as LineKey[], records, reads);
   const lines = openLines(topicId, records);

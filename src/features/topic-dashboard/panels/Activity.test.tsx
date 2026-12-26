@@ -10,6 +10,7 @@ const frame = vi.hoisted(() => ({ read: undefined as unknown }));
 
 vi.mock("@/lib/routerLink", async () => (await import("../queryFixtures")).routerLinkStub());
 vi.mock("../data/frame", () => ({ useTopicRecords: () => frame.read }));
+vi.mock("../data/reads", () => ({ useExtractionTab: () => "review" }));
 vi.mock("@/features/members", async (importOriginal) => {
   const { loaded } = await import("../queryFixtures");
   return {

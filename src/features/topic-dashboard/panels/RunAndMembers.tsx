@@ -8,11 +8,11 @@ import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Me
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
-import { useExtraction, type Extraction, type Part } from "../data/reads";
+import { useExtraction, useExtractionTab, type Extraction, type Part } from "../data/reads";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
 
-/** The members the panel lists; the card's action leads to the Contributors page for all of them. */
+/** The members the panel lists; the card's action leads to the Members page for all of them. */
 const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -24,7 +24,8 @@ const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; f
 /** The run, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
-  const pages = pagesOf(topicId);
+  const tab = useExtractionTab(topicId);
+  const pages = pagesOf(topicId, tab);
   const extractionLink = routerLink(pages.extraction);
   const reviewLink = routerLink(pages.review);
   const { rows, review } = extraction;
@@ -111,12 +112,12 @@ A run appears here once the topic&apos;s papers are extracted.
 
 /** Each member with their join date and latest act, and the people asking to join. */
 const Members = ({ topicId }: { topicId: string }) => {
-  const contributors = useRouterLink()(pagesOf(topicId).contributors);
+  const membersPage = useRouterLink()(pagesOf(topicId).members);
   const self = useSelf().data?.id;
   const members = useTopicMembers(topicId);
   const [papers, props, votes] = useQueries({ queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId)] });
   const users = useUsers();
-  const to = { href: contributors.href, ...contributors.linkProps };
+  const to = { href: membersPage.href, ...membersPage.linkProps };
 
   // The member list serves the panel; when each member last acted, and who is asking to join, serve their own parts.
   const actReads = [papers, props, votes];

@@ -44,6 +44,7 @@ vi.mock("@/features/protocol", async (importOriginal) => {
 });
 vi.mock("./data/reads", () => {
   return {
+    useExtractionTab: () => "review",
     // A run with one extracted paper, three of its four selected items unjudged.
     useExtraction: () => {
       const part = (data: unknown) => ({ data, isPending: false, isError: false, refetch: async () => {} });
