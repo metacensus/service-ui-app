@@ -1,4 +1,6 @@
 import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
@@ -13,6 +15,7 @@ import { COUNT_TITLES } from "./derivedFixtures";
 import { yourDataFixture } from "./fixtures";
 import { LabelledValue } from "./LabelledValue";
 import { dataOf, type RunData, type Slot } from "./model";
+import { SAVE_RULE } from "./save";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
@@ -32,6 +35,9 @@ beforeAll(() => {
 
 const chat = { fill: () => {}, explain: () => {} };
 
+/** The markup of the section under the app's toasts, which a write that fails after it unmounts raises. */
+const markupOf = (node: ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
+
 const handleOf = (spec: AnalysisSpec, write = vi.fn()): SpecHandle => ({
   view: { content: contentOf(spec), revision: spec.revision },
   latest: spec,
@@ -49,7 +55,7 @@ describe("Your data", () => {
   it("names each control above its value", () => {
     useRunData.mockReturnValue({ data, error: null });
     const spec = handleOf(latest);
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("Your data");
     for (const value of ["toxicity", "variant", "wild type", "Odds ratio"]) expect(markup).toContain(`>${value}</span>`);
     expect(markup).toMatch(/Values<\/span><span[^>]*><span[^>]*>Reported<\/span>/);
@@ -67,7 +73,7 @@ describe("Your data", () => {
       }),
     );
   };
-  const render = (spec: SpecHandle) => renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+  const render = (spec: SpecHandle) => markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
 
   it("draws the question, the filters and the reading as three groups, each chip in one", () => {
     useRunData.mockReturnValue({ data, error: null });
@@ -89,7 +95,7 @@ describe("Your data", () => {
     expect(saved["The question"]).not.toContain("all four needed to run");
     expect(saved["Filters"]).toContain("optional");
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
     expect(groupsOf(markup)["The question"]).toContain("all four needed to run");
   });
 
@@ -102,7 +108,7 @@ describe("Your data", () => {
   it("shows a data set that has not loaded by the ids the spec holds, with no Add filter", () => {
     useRunData.mockReturnValue({ data: undefined, error: null });
     const spec = handleOf(latest);
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toContain("toxicity");
     expect(markup).not.toContain("Add filter");
   });
@@ -110,10 +116,10 @@ describe("Your data", () => {
   it("shows a clause not yet set as Not set, and says when the data set could not be read", () => {
     const draft = { ...handleOf(latest), view: { content: draftFor("run-1", "s001") } };
     useRunData.mockReturnValue({ data, error: null });
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />);
     expect(markup.match(/Not set/g)).toHaveLength(5);
     useRunData.mockReturnValue({ data: undefined, error: new Error("down") });
-    expect(renderToStaticMarkup(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
+    expect(markupOf(<YourData topicId={TOPIC} view={draft.view} spec={draft} chat={chat} />)).toContain(
       "values could not be read",
     );
   });
@@ -121,7 +127,7 @@ describe("Your data", () => {
   it("shows the counts as Not set until a selection holds them", () => {
     useRunData.mockReturnValue({ data, error: null });
     const spec = handleOf(latest);
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} />);
     expect(markup).toMatch(/Counts<\/span><span[^>]*><span[^>]*>Not set/);
   });
 
@@ -133,7 +139,7 @@ describe("Your data", () => {
     store.preview({ selection: { includeDerived: true } });
     const spec = { ...handleOf(latest), view: store.view() };
     const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
-    const markup = renderToStaticMarkup(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} proposed={proposed} />);
+    const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} proposed={proposed} />);
     expect(markup).toMatch(/data-proposed[^>]*>.*Reported and derived/);
     expect(markup).toContain("was Reported");
     expect(markup.match(/data-proposed/g)).toHaveLength(1);
@@ -206,7 +212,7 @@ describe("the filter panel", () => {
 
   it("says what the filters keep", () => {
     expect(panel(clause("outcome"))).toContain("Keeps 4 of 8 rows · 3 of 3 papers");
-    expect(panel({ kind: "add" })).toContain("Applies when closed");
+    expect(panel({ kind: "add" })).toContain(SAVE_RULE);
   });
 
   describe("under counts, on a field both arms use", () => {

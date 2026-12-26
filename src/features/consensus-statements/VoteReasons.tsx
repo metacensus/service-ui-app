@@ -1,22 +1,22 @@
-import { formatDateTime } from "@/lib/date";
 import { useUsers } from "@/features/members";
+import { formatDateTime } from "@/lib/date";
 import { sameEntityId } from "@/lib/entityId";
-import type { UserRecord, VoteSigned } from "@metacensus/library-api";
-import { Chip, Drawer, SignedRecordMark } from "@metacensus/library-ui";
-import type { Prop } from "../../../types/Prop";
+import type { VoteSigned } from "@metacensus/library-api";
+import { Chip, SignedRecordMark } from "@metacensus/library-ui";
 import { positionOf } from "./positions";
-import { StatementHeatmap } from "./StatementHeatmap";
 import { excerptForCitation, parseStatementCitation } from "./statementCitations";
 
-type VoteListProps = {
+type VoteReasonsProps = {
   statement: string;
   votes: readonly VoteSigned[];
-  users: readonly Pick<UserRecord, "id" | "name">[] | undefined;
 };
 
-export function VoteList({ statement, votes, users }: VoteListProps) {
+/** Each voter's position and reasons, with the words they cite. */
+export function VoteReasons({ statement, votes }: VoteReasonsProps) {
+  const { data: users } = useUsers();
+  if (votes.length === 0) return <p className="text-sm">No one has voted yet.</p>;
   return (
-    <ul className="grid gap-4">
+    <ul className="grid gap-4 [overflow-wrap:anywhere]">
       {votes.flatMap((vote) => {
         const { content } = vote;
         if (!content) return [];
@@ -46,24 +46,5 @@ export function VoteList({ statement, votes, users }: VoteListProps) {
         );
       })}
     </ul>
-  );
-}
-
-type VotesDrawerProps = {
-  open: boolean;
-  onClose: () => void;
-  statement: Prop;
-  votes: readonly VoteSigned[];
-};
-
-export function VotesDrawer({ open, onClose, statement, votes }: VotesDrawerProps) {
-  const { data: users } = useUsers();
-  return (
-    <Drawer open={open} onClose={onClose} title="Votes">
-      <div className="grid gap-6">
-        <StatementHeatmap statement={statement.content.description} votes={votes} />
-        <VoteList statement={statement.content.description} votes={votes} users={users} />
-      </div>
-    </Drawer>
   );
 }
