@@ -15,15 +15,22 @@ const securityKey = {
 /**
  * Waits for the first response the predicate accepts and reads its JSON body while the response is live,
  * since a navigation discards a body that has not been read. Resolves to the response and its parsed body.
+ * A body that fails to read ends the wait with the cause when the status is 200; any other status leaves the body undefined, for the caller's status assert to report first.
  */
 async function waitForJSON(page, predicate) {
-  let json;
+  const bodies = new WeakMap();
   const response = await page.waitForResponse(async (candidate) => {
     if (!predicate(candidate)) return false;
-    json = await candidate.json().catch(() => undefined);
+    try {
+      bodies.set(candidate, await candidate.json());
+    } catch (error) {
+      if (candidate.status() === 200) {
+        throw new Error(`The body of ${candidate.request().method()} ${candidate.url()} did not read as JSON`, { cause: error });
+      }
+    }
     return true;
   });
-  return [response, json];
+  return [response, bodies.get(response)];
 }
 
 /** Signs up and enrols a security key as the second key, ending on the dashboard. */
