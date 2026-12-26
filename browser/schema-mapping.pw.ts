@@ -65,8 +65,8 @@ const many = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(
 // Three hundred distinct values, each read by the one field from the one wording.
 const manyValues = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label", term("labels", `v${i}`, "same wording")))))];
 
-const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
-  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
+const serve = async (page: Page, served: ReturnType<typeof result>[], held = run) => {
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [held] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: vocabularies })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: served.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: r.schemaVersion, rows: r.rows.length })) })),
@@ -77,8 +77,8 @@ const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
   );
 };
 
-const open = async (page: Page, served = results) => {
-  await serve(page, served);
+const open = async (page: Page, served = results, held = run) => {
+  await serve(page, served, held);
   await page.goto("/topics/t1/topic-review/schema");
   await page.locator('button[data-table="sample"]').click();
   await expect(page.getByTestId("mapping-graph")).toBeVisible();
@@ -121,6 +121,32 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   await expect(graph(page).locator('[data-link="w:grade 3>f:label"], [data-link="w:grade 3>f:label_alt"]')).toHaveCount(2);
   await expect(graph(page).locator('[data-link="w:grade 3>f:label_alt"]')).toHaveAttribute("data-rows", "1");
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a field name of 40 or more characters truncates in its box and its list line, named in full, and the columns stay side by side", async ({ page }) => {
+  const long = "a_field_name_that_runs_on_well_past_forty_characters_and_more";
+  const wide = { ...sample, fields: [...sample.fields, field("label_printed_long"), reader(long, "label_printed_long", "labels")] };
+  const held = { ...run, frames: [{ ...run.frames[0], entities: [wide, site] }] };
+  const served = [result("res1", "p1", row("r1", cell("label_printed_long", text("grade 3")), cell(long, term("labels", "a", "grade 3"))))];
+  for (const width of [900, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, served, held);
+    const list = entryOf(page, long);
+    const inList = (await list.boundingBox())!;
+    const inGraph = box(page, `f:${long}`);
+    await expect(inGraph).toBeVisible();
+    const right = (await graph(page).boundingBox())!;
+    // The list ends before the graph begins.
+    expect(right.x).toBeGreaterThan(inList.x + inList.width);
+    const first = (await page.getByTestId("table-drawer").locator("[data-entry]").first().boundingBox())!;
+    expect(Math.abs(right.y - first.y)).toBeLessThan(40);
+    // Each box and line names the field in full while its text is cut.
+    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long);
+    await expect(list).toHaveAttribute("title", long);
+    const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(cut).toBe(true);
+    await page.reload();
+  }
 });
 
 test("a box takes its kind's tint pair", async ({ page }) => {

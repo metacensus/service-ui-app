@@ -95,10 +95,10 @@ export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: 
 
   return (
     <div className="grid grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)] items-start gap-6">
-      <ul className="grid content-start gap-0.5">
+      <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5">
         {mapping.printed.map((printed) => (
           <li key={printed.key}>
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {item(printed, { readers: printed.readers })}
               {printed.readers.map((reader) => item(reader, { nested: true }))}
             </ul>
