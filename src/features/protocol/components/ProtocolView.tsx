@@ -1,12 +1,11 @@
 import {
-  Checkbox,
   EmptyState,
   ErrorState,
   Field,
   Input,
   Label,
   LoadingState,
-  RadioGroup,
+  Choice,
   Textarea,
 } from "@metacensus/library-ui";
 import { useId } from "react";
@@ -15,6 +14,7 @@ import { isUnserved } from "@/lib/apiClient";
 import { useProtocol } from "../data/queries";
 import {
   ProtocolElement_Type,
+  type Protocol,
   type ProtocolElement,
   type ProtocolSection,
 } from "../model/protocol";
@@ -27,20 +27,16 @@ function ElementPreview({ element }: { element: ProtocolElement }) {
   switch (element.type) {
     case ProtocolElement_Type.Radio:
       return (
-        <RadioGroup
+        <Choice
           label={label}
           disabled
           options={element.options}
+          visible={element.options.length}
         />
       );
     case ProtocolElement_Type.Checkbox:
       return (
-        <fieldset disabled className="mc-radio-group">
-          <legend className="mc-label">{label}</legend>
-          {element.options.map((o) => (
-            <Checkbox key={o.value} label={o.label} value={o.value} />
-          ))}
-        </fieldset>
+        <Choice multiple label={label} disabled options={element.options} visible={element.options.length} />
       );
     case ProtocolElement_Type.Textarea:
       return (
@@ -100,11 +96,14 @@ export function ProtocolView({ topicId }: { topicId: string }) {
         This topic has no protocol. Create one to say what is extracted from each paper.
       </EmptyState>
     );
-  return (
-    <div className="flex flex-col gap-8">
-      {protocol.sections.map((section) => (
-        <SectionView key={section.sectionId} section={section} />
-      ))}
-    </div>
-  );
+  return <ProtocolSections protocol={protocol} />;
 }
+
+/** A protocol's sections as an extractor meets them, each under an h3. */
+export const ProtocolSections = ({ protocol }: { protocol: Protocol }) => (
+  <div className="flex flex-col gap-8">
+    {protocol.sections.map((section) => (
+      <SectionView key={section.sectionId} section={section} />
+    ))}
+  </div>
+);
