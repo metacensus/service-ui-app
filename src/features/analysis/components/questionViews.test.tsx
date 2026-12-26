@@ -125,8 +125,7 @@ describe("QuestionsByCategory", () => {
     expect(markup).not.toContain("Alpha questions");
     expect(markup).not.toContain("Claim all Alpha");
     expect(markup).toContain("Is the second measure stated?");
-    expect(markup).toMatch(/Category[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Category/);
-    expect(markup.match(/aria-haspopup="dialog"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(markup).toMatch(/Filters[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Filters/);
   });
 
   it("opens a band with the papers and the holders", () => {
@@ -199,9 +198,9 @@ describe("a bulk claim with several failures", () => {
         />
       </>,
     );
-    // The table's own row count is a status of the library's; the bulk claim adds exactly one.
+    // The table's own row count and filter note are statuses of the library's; the bulk claim adds exactly one.
     expect(markup.match(/role="status"[^>]*>[^<]*could not be claimed/g)).toHaveLength(1);
-    expect(markup.match(/role="status"/g)).toHaveLength(2);
+    expect(markup.match(/role="status"/g)).toHaveLength(3);
     expect(markup).not.toContain('role="alert"');
     expect(markup).toContain("2 questions could not be claimed");
     expect(markup.match(/aria-describedby="claim-reason-q[14]"/g)).toHaveLength(2);

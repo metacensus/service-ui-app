@@ -1,41 +1,36 @@
-import { AnalysisFilter_Operator, type AnalysisComparability, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
+import { Value_Kind, type AnalysisComparability, type AnalysisSelection, type ResultRow } from "@metacensus/library-api";
+import { refusal, type Role, type Rows } from "@metacensus/library-api/analysis";
 import { counted } from "@metacensus/library-ui";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
-import { chainOf, fieldOf, idsOf, type Row, type RunData } from "./model";
-
-/** The entries a row's value for a field holds, as the API reads them: the vocabulary entries its own cells name, else
- *  those of the nearest ancestor that names one. */
-const valueOf = (data: RunData, byKey: Map<string, Row>, row: Row, name: string): string[] => {
-  const field = fieldOf(data, name);
-  const listed = new Set((data.vocabularies[field?.vocabulary ?? ""] ?? []).map(([id]) => id));
-  for (const at of chainOf(byKey, row)) {
-    const ids = idsOf(at, field, true).filter((id) => listed.has(id));
-    if (ids.length > 0) return ids;
-  }
-  return [];
-};
-
-const keeps = (data: RunData, byKey: Map<string, Row>, row: Row, filter: AnalysisFilter) => {
-  const hit = valueOf(data, byKey, row, filter.field).some((id) => filter.values.includes(id));
-  return filter.operator === AnalysisFilter_Operator.NotIn ? !hit : hit;
-};
+import type { Row, RunData } from "./model";
 
 type StudyRows = Pick<AnalysisComparability["studies"][number], "paperId" | "rowId" | "exposedRowId" | "comparatorRowId">;
 
-/** Whether the selection keeps the rows a study names, each looked up among its own paper's rows. */
+/** A row as the results hold it: the term ids its cells name, which are all the rule reads of it. */
+const resultRow = (row: Row): ResultRow => ({
+  entity: row.entity,
+  key: row.key,
+  parentKey: row.parentKey,
+  cells: Object.entries(row.cells).map(([field, ids]) => ({
+    field,
+    values: ids.map((id) => ({ kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "", id, printed: "" }, missing: "" })),
+    evidenceKeys: [],
+    derivations: [],
+  })),
+});
+
+/** One paper's rows by key, a key held twice staying twice. */
+const rowsOfPaper = (data: RunData, paperId: string): Rows => {
+  const rows: Rows = new Map();
+  for (const row of data.rows) if (row.paperId === paperId) rows.set(row.key, [...(rows.get(row.key) ?? []), resultRow(row)]);
+  return rows;
+};
+
+/** Whether the selection keeps the rows a study names, as the API reads them. */
 const studyKept = (data: RunData, selection: AnalysisSelection, study: StudyRows) => {
-  const byKey = new Map(data.rows.filter((row) => row.paperId === study.paperId).map((row) => [row.key, row]));
-  const shared = [selection.outcome, ...selection.filters];
-  const reads: [string, (AnalysisFilter | undefined)[]][] = selection.counts
-    ? [
-        [study.exposedRowId, [...shared, selection.exposure]],
-        [study.comparatorRowId, [...shared, selection.comparator]],
-      ]
-    : [[study.rowId, [...shared, selection.exposure, selection.comparator]]];
-  return reads.every(([key, filters]) => {
-    const row = byKey.get(key);
-    return row !== undefined && filters.every((filter) => !filter || keeps(data, byKey, row, filter));
-  });
+  const rows = rowsOfPaper(data, study.paperId);
+  const keeps = (key: string, role: Role) => refusal(selection, rows, key, role) === "";
+  return selection.counts ? keeps(study.exposedRowId, "exposed") && keeps(study.comparatorRowId, "comparator") : keeps(study.rowId, "study");
 };
 
 /** The patch of a change to the selection's clauses and filters: the change, and the studies, with their exclusions, that
