@@ -12,7 +12,7 @@ import {
 import { counted, type Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
-import { membersAt, tally } from "./tally";
+import { tally } from "./tally";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
@@ -31,22 +31,24 @@ const positions = [
 ] as const;
 
 /**
- * Where the members who could vote on `prop` stand, counted as `tally` counts them, each out of those members, so every page
- * gives a statement's split in the one unit the dashboard gives it in.
+ * The meters for `prop`: each position's count out of the members who could vote on it, counted as `tally` counts them; or,
+ * when no member's vote stands, the sentence that says why there is nothing to show.
  */
 export function voteMeters(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]) {
-  const eligible = membersAt(prop, members).length;
   const counts = tally(prop, votes, members);
-  const voted = counts.for + counts.against + counts.abstain;
-  return voted === 0
-    ? []
-    : positions.map(({ key, label, tone }) => ({
-        label,
-        value: counts[key],
-        max: eligible,
-        valueText: `${counts[key]} of ${counted(eligible, "member", "members")}`,
-        tone,
-      }) satisfies ComponentProps<typeof Meter>);
+  if (counts.for + counts.against + counts.abstain === 0) {
+    const cast = votes.some((vote) => !vote.removal && vote.content?.propId === prop.id);
+    return { empty: cast ? "No member has voted yet." : "No votes cast yet." };
+  }
+  return {
+    meters: positions.map(({ key, label, tone }) => ({
+      label,
+      value: counts[key],
+      max: counts.eligible,
+      valueText: `${counts[key]} of ${counted(counts.eligible, "member", "members")}`,
+      tone,
+    }) satisfies ComponentProps<typeof Meter>),
+  };
 }
 
 /** Items judged of the items a count covers. */
