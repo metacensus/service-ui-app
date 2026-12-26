@@ -20,16 +20,16 @@ describe("headsOf", () => {
 describe("trackOf", () => {
   it("widens by level, less for a key or number column", () => {
     expect([0, 1, 2].map((level) => trackOf(column("n", "number"), "n", level as 0 | 1 | 2))).toEqual([
-      "max(2rem, calc(1ch + 1rem))",
-      "max(6rem, calc(1ch + 1rem))",
-      "max(8rem, calc(1ch + 1rem))",
+      "max(2rem, calc(1ch + 1rem + 2.25rem))",
+      "max(6rem, calc(1ch + 1rem + 2.25rem))",
+      "max(8rem, calc(1ch + 1rem + 2.25rem))",
     ]);
-    expect(trackOf(column("k", "key"), "k", 2)).toBe("max(8rem, calc(1ch + 1rem))");
-    expect(trackOf(column("t"), "t", 1)).toBe("max(10rem, calc(1ch + 1rem))");
-    expect(trackOf(column("t", "term"), "t", 2)).toBe("max(20rem, calc(1ch + 1rem))");
+    expect(trackOf(column("k", "key"), "k", 2)).toBe("max(8rem, calc(1ch + 1rem + 2.25rem))");
+    expect(trackOf(column("t"), "t", 1)).toBe("max(10rem, calc(1ch + 1rem + 2.25rem))");
+    expect(trackOf(column("t", "term"), "t", 2)).toBe("max(20rem, calc(1ch + 1rem + 2.25rem))");
   });
-  it("is as wide as its head, up to the cap", () => {
-    expect(trackOf(column("t"), "seven c", 0)).toBe("max(2rem, calc(7ch + 1rem))");
-    expect(trackOf(column("t"), "x".repeat(40), 0)).toBe("max(2rem, calc(24ch + 1rem))");
+  it("is as wide as its head, up to the cap, and its slot", () => {
+    expect(trackOf(column("t"), "seven c", 0)).toBe("max(2rem, calc(7ch + 1rem + 2.25rem))");
+    expect(trackOf(column("t"), "x".repeat(40), 0)).toBe("max(2rem, calc(24ch + 1rem + 2.25rem))");
   });
 });

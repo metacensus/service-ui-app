@@ -236,6 +236,13 @@ export function traceOf(graph: MappingGraph, key: string): Trace | undefined {
   return held.length === 0 ? undefined : pathOf(held);
 }
 
+/** The lines a path holds, a wording's before a value's, each most rows first. */
+export function linksOf(graph: MappingGraph, trace: Trace): GraphLink[] {
+  const wordings = new Set(graph.wordings.map((entry) => entry.key));
+  const gap = (link: GraphLink) => (wordings.has(link.from) ? 0 : 1);
+  return graph.links.filter((link) => trace.links.has(linkId(link))).sort((a, b) => gap(a) - gap(b) || b.rows - a.rows);
+}
+
 /** How a column's items run: by rows, most or fewest first, or, in Printed and Value, under the Field column's order. */
 export type ColumnOrder = "most" | "fewest" | "fields";
 
