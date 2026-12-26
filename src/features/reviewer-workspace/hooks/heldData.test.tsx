@@ -18,10 +18,13 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1", name: "Test User" } }), useGetUserId: () => ({ userId: "u1" }) }));
 vi.mock("./useMemberName", () => ({ useMemberName: () => (id: string) => id }));
 
-import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/features/extraction";
-import { useApiSchemaSummary, useRunResults, vocabulariesQuery } from "../data/api-schema";
+import { judgmentsQuery, resultQuery, resultsQuery, reviewSetsQuery, runsQuery, vocabulariesQuery } from "@/features/extraction";
+import { useApiSchemaSummary, useRunResults } from "../data/api-schema";
 import { useReviewIndex, useReviewTasksDocument } from "./useReviewIndex";
 import { useReviewState } from "./useReviewState";
+import { runTerms } from "@metacensus/library-ui";
+
+const terms = runTerms({ report: () => {} });
 
 // A background read that fails while its data is held is not a failed read.
 
@@ -127,7 +130,7 @@ describe("the review index's reads", () => {
   it("is built, and not failed, when a paper's result is read again and fails", async () => {
     hold();
     await failRead(resultQuery("t1", "r1", "res1"), "getResult");
-    const read = render(() => useReviewIndex("t1", "r1"));
+    const read = render(() => useReviewIndex("t1", "r1", terms));
     expect(read.query.isError).toBe(false);
     expect(read.index).not.toBeNull();
   });
@@ -136,14 +139,14 @@ describe("the review index's reads", () => {
     hold();
     client.removeQueries({ queryKey: resultQuery("t1", "r1", "res1").queryKey });
     await failRead(resultQuery("t1", "r1", "res1"), "getResult");
-    expect(render(() => useReviewIndex("t1", "r1")).query.isError).toBe(true);
+    expect(render(() => useReviewIndex("t1", "r1", terms)).query.isError).toBe(true);
   });
 
   it("is not failed when the review sets or the result list are read again and fail", async () => {
     hold();
     await failRead(reviewSetsQuery("t1", "r1"), "listReviewSets");
     await failRead(resultsQuery("t1", "r1"), "listResults");
-    const read = render(() => useReviewIndex("t1", "r1"));
+    const read = render(() => useReviewIndex("t1", "r1", terms));
     expect(read.query.isError).toBe(false);
     expect(read.index).not.toBeNull();
   });

@@ -18,6 +18,7 @@ const row: Row = {
     empty_context: null,
     note: "reported subgroup",
   },
+  values: {},
   provenance: {},
 };
 
@@ -45,6 +46,7 @@ describe("data workspace", () => {
       row_index: 0,
       identity: {},
       fields: { hwe_p_value: null, effect_size: null, n_events: 0 },
+      values: {},
       provenance: {
         hwe_p_value: {
           type: "paper",
@@ -74,5 +76,10 @@ describe("data workspace", () => {
       ["key", ["variant"]],
       ["other", ["effect_size", "outcome"]],
     ]);
+  });
+
+  it("labels a field qualified by a known entity with that entity", () => {
+    const groups = buildDataWorkspaceFieldOptionGroups([schemaField("colour.batch.shade_name")], ["colour.batch"]);
+    expect(groups[0]!.options.map((o) => o.label)).toEqual(["colour.batch: shade name"]);
   });
 });

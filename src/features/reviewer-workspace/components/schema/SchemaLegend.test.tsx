@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToString } from "react-dom/server";
+import { runTerms } from "@metacensus/library-ui";
+
 import type { FrameRead } from "../../data/api-schema";
 import { SchemaLegend } from "./SchemaLegend";
 import { COLUMN_KINDS } from "./kinds";
@@ -10,7 +12,7 @@ const frame = (version: string, sha256: string, paperIds: string[]): FrameRead =
   summary: { field_count: 0, top_n: 10, fields: [] },
   groups: [],
   forms: new Map(),
-  currentId: (_vocabulary: string, id: string) => id,
+  terms: runTerms({ vocabularies: [] }),
   paperIds,
   entities: [],
   results: [],

@@ -187,7 +187,6 @@ for (const [name, names] of BRANCHES) {
         expect((await axe(page).analyze()).violations).toEqual([]);
 
         await page.setViewportSize({ width: 390, height: 844 });
-        await page.getByRole("button", { name: "Fold Stats agent" }).click();
         await expect(panel.getByText(UNREAD_REASON)).toBeVisible();
         await settled(page);
         expect((await axe(page).analyze()).violations).toEqual([]);

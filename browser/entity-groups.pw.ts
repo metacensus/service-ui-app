@@ -61,13 +61,13 @@ test.describe("Data", () => {
     const reads = await serve(page);
     await page.goto("/topics/t1/topic-review/data?mode=table");
     const groups = page.getByRole("group", { name: "Schema group" });
-    await expect(groups.locator("label")).toHaveText(["Study Arm", "Dose", "Site", "Paper"]);
-    await expect(groups.getByRole("radio", { name: "Study Arm" })).toBeChecked();
+    await expect(groups.locator("label")).toHaveText(["study arm", "dose", "site", "Paper"]);
+    await expect(groups.getByRole("radio", { name: "study arm" })).toBeChecked();
 
-    await groups.getByText("Dose").click();
+    await groups.getByText("dose").click();
     await expect(page.getByRole("button", { name: /^(Oral|Intravenous)\b/ })).toHaveText([/^Oral/, /^Intravenous/]);
     await page.getByRole("button", { name: /^Oral/ }).click();
-    await expect(groups.getByRole("radio", { name: "Dose · 1" })).toBeChecked();
+    await expect(groups.getByRole("radio", { name: "dose · 1" })).toBeChecked();
 
     await expect(page.getByRole("button", { name: /^Remove Oral/ })).toBeVisible();
     // The paper's findings hold the entry, so it is listed.

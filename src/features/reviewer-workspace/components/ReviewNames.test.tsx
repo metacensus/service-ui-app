@@ -1,4 +1,4 @@
-import { PaperNames } from "@metacensus/library-ui";
+import { PaperNames, runTerms } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -46,8 +46,8 @@ const onP = (paperId: string) => taskRows.find((r) => r.task.paperId === paperId
 
 describe("Review names each paper as its readers do", () => {
   it("names a task row's paper", () => {
-    expect(render(<ReviewTaskRow topicId={TOPIC} row={onP("P1")} href="/t" nameOf={(id) => id} />)).toMatch(/2023a\sSmith/);
-    expect(render(<ReviewTaskRow topicId={TOPIC} row={onP("P2")} href="/t" nameOf={(id) => id} />)).toMatch(/2023b\sSmith/);
+    expect(render(<ReviewTaskRow topicId={TOPIC} row={onP("P1")} href="/t" nameOf={(id) => id} terms={runTerms({})} />)).toMatch(/2023a\sSmith/);
+    expect(render(<ReviewTaskRow topicId={TOPIC} row={onP("P2")} href="/t" nameOf={(id) => id} terms={runTerms({})} />)).toMatch(/2023b\sSmith/);
   });
 
   it("names the filter's options by name, in order", () => {
@@ -57,6 +57,7 @@ describe("Review names each paper as its readers do", () => {
         filters={REVIEW_TASK_DEFAULT_FILTERS}
         paperIds={["P3", "P2", "P1"]}
         kinds={[]}
+        terms={runTerms({})}
         candidates={0}
         visibleCount={1}
         totalCount={1}
