@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const handleOf = (write: SpecHandle["write"]): SpecHandle => ({
-  view: { content: contentOf(latest), revision: latest.revision },
+  view: { content: contentOf(latest) },
   latest,
   content: contentOf(latest),
   write,
