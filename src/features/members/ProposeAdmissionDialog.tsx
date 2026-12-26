@@ -120,7 +120,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
                 })
             : voteOnly
               ? "The admission is proposed. Vote For to finish."
-              : "Members vote on it once it is proposed, and a passed vote admits them."}
+              : "Members vote on it once it is proposed."}
       </StatusLine>
       <div className={signRow}>
         <div className="flex flex-wrap gap-2">
