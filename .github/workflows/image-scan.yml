@@ -14,7 +14,7 @@ jobs:
       issues: write
       packages: read
       id-token: write
-    uses: metacensus/skills/.github/workflows/image-scan.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    uses: metacensus/skills/.github/workflows/image-scan.yml@aa0437eca775682bbd01e24c499a994e23563347 # main
     with:
       image: metacensus/service-ui-app:main
       aws-role-arn: ${{ vars.MAIN_IMAGE_ROLE_ARN }}
