@@ -4,7 +4,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { signer, type Signer } from "@/features/protection/fixtures";
+import { signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
 import { keysQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
