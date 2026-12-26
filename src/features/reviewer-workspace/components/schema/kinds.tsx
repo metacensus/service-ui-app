@@ -122,7 +122,7 @@ export const KINDS: Record<Kind | Mark, Entry> = {
   read: { label: "read into a value", className: "text-mc-ink-accent", Icon: ReadIcon },
   printed: { label: "printed, not read", className: "text-mc-code", Icon: WordingIcon },
   waiting: { label: "waiting for a value", className: "text-mc-series-2", Icon: WaitingIcon },
-  gap: { label: "gap with a reason", className: "text-mc-series-3", Icon: GapIcon },
+  gap: { label: "gap", className: "text-mc-series-3", Icon: GapIcon },
   number: { label: "number", className: "text-mc-ink", Icon: NumberIcon },
   text: { label: "text", className: "text-mc-ink", Icon: TextIcon },
 };
@@ -133,12 +133,36 @@ export function KindIcon({ of, ...props }: { of: Kind | Mark } & Omit<IconProps,
   return <Icon {...props} label={label} className={`${className} ${props.className ?? ""}`.trim()} />;
 }
 
-/** A kind's or mark's icon with its name on hover and focus, and no Tab stop of its own: its neighbour, a button, names it to a screen reader by `aria-describedby`. */
-export function KindTip({ of, id }: { of: Kind | Mark; id?: string }) {
+/** A mark with no button of its own: its icon, with its word on hover and focus, and no Tab stop. */
+export function KindTip({ of }: { of: Kind | Mark }) {
   return (
     <Tooltip label={KINDS[of].label}>
-      <KindIcon id={id} of={of} tabIndex={-1} />
+      <KindIcon of={of} tabIndex={-1} />
     </Tooltip>
+  );
+}
+
+/**
+ * Every preview's shape on the Schema page: the thing's whole `name`, then its
+ * kind's icon and word, then `children`, its detail. `of` is a kind or mark of
+ * `KINDS`, or `column`, a column kind of `COLUMN_KINDS`, drawn as its strip's
+ * swatch; a thing with neither, a table, goes straight from its name to its detail.
+ */
+export function Details({ name, of, column, children }: { name: ReactNode; of?: Kind | Mark; column?: ColumnKind; children?: ReactNode }) {
+  const kind = of ? KINDS[of] : column ? COLUMN_KINDS[column] : undefined;
+  // The word beside it names the icon, so the icon is decoration.
+  const Icon = of && KINDS[of].Icon;
+  return (
+    <div className="flex max-w-sm flex-col gap-1 text-sm" data-details="">
+      <span className="text-xs font-medium break-words">{name}</span>
+      {kind && (
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground [--mc-icon-size:14px]" data-details-kind="">
+          {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-[3px] bg-current ${kind.className}`} />}
+          {kind.label}
+        </span>
+      )}
+      {children}
+    </div>
   );
 }
 

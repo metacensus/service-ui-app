@@ -161,7 +161,7 @@ test("card and tab share one outline, stroked alike by the pointer over either a
   const overTab = await stroke();
   expect(overCard).not.toBe(opened);
   expect(overTab).toBe(overCard);
-  await expect(page.locator(".mc-tooltip")).toHaveText("Fold the 3 child tables of Site");
+  await expect(page.locator(".mc-tooltip")).toHaveText("Hide the 3 child tables of Site");
 
   await page.locator('button[data-table="site"]').click();
   const selected = await stroke();
