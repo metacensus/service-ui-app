@@ -1,46 +1,37 @@
-// What the drill-down reads from a row: its values as text, its fields, search over both, and the sources behind a shared value.
-// Nothing here names a field: every rule reads the row's own fields.
-
+import { Value_Kind } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import {
   dataWorkspaceFieldStatusTargets,
   dataWorkspaceFieldValue,
   dataWorkspaceHasPopulatedValue,
   dataWorkspaceRowMatchesField,
-  dataWorkspaceValueText,
-  humanizeDataWorkspaceField,
   type DataWorkspaceStatusFilter,
 } from "@/features/reviewer-workspace/model/dataWorkspace";
+import { emptyText } from "@/features/reviewer-workspace/model/display";
 import type { RowReviewState } from "@/features/reviewer-workspace/model/rowStatus";
-import type { Row, RunLabels } from "@/features/reviewer-workspace/types";
-
-/** Display label for a field; the field name itself stays visible in detail. */
-export function fieldLabel(labels: RunLabels, field: string): string {
-  const override = labels.field_labels[field];
-  if (override) return override;
-  // Raw-only fields drop the "Raw" suffix; the field name stays in tooltips.
-  return humanizeDataWorkspaceField(field).replace(/ Raw$/, "");
-}
+import type { Row } from "@/features/reviewer-workspace/types";
 
 /* ------------------------------------------------------------------ values */
 
-function readableToken(text: string): string {
-  return /^[a-z0-9]+(?:_[a-z0-9]+)+$/i.test(text) ? text.replace(/_/g, " ") : text;
+/** A field's values in the run's terms, comma-joined; what a value that holds nothing says where it holds none. */
+export function displayText(terms: RunTerms, row: Row, field: string): string {
+  const values = row.values[field];
+  if (values && values.length > 0 && dataWorkspaceHasPopulatedValue(dataWorkspaceFieldValue(row, field)))
+    return values.map((value) => terms.value(value)).join(", ");
+  const identity = row.identity[field];
+  if (identity !== undefined && identity !== null) return String(identity);
+  return emptyText(row.provenance[field]);
 }
 
-/** Product's own value text, plus comma-joined arrays and readable tokens. */
-export function displayText(row: Row, field: string): string {
-  const value = dataWorkspaceFieldValue(row, field);
-  const provenance = row.provenance[field];
-  if (Array.isArray(value) && value.length > 0) {
-    return value.map((entry) => readableToken(dataWorkspaceValueText(entry))).join(", ");
-  }
-  return readableToken(dataWorkspaceValueText(value, provenance));
+/** Why a field holds no value, in the run's terms; empty where the cell records no reason. */
+export function missingText(terms: RunTerms, row: Row, field: string): string {
+  const missing = row.values[field]?.find((value) => value.kind === Value_Kind.Missing);
+  return missing ? terms.value(missing) : "";
 }
 
 /** Table text: missing values say so in the table's own voice. */
-export function cellText(row: Row, field: string): string {
-  const value = dataWorkspaceFieldValue(row, field);
-  if (dataWorkspaceHasPopulatedValue(value)) return displayText(row, field);
+export function cellText(terms: RunTerms, row: Row, field: string): string {
+  if (dataWorkspaceHasPopulatedValue(dataWorkspaceFieldValue(row, field))) return displayText(terms, row, field);
   return row.provenance[field]?.extraction_certainty === "abstained"
     ? "abstained — not recoverable from source"
     : "not recorded";
@@ -78,23 +69,22 @@ export function allFieldNames(rows: Row[]): string[] {
 
 /* -------------------------------------------------------------- searching */
 
+/** What a cell stores, as text to search. */
+const storedText = (value: unknown): string => [value].flat().filter((part) => part !== null && typeof part !== "object").join(", ");
+
 /**
- * Literal matching over what a value is and what the tree shows of it: the
- * case-insensitive query must be a substring of its stored text, its displayed
- * text, or the label the run's vocabulary gives a stored ID. Field names are
- * never searched.
+ * Literal matching over what a value stores and what the tree shows of it: the
+ * case-insensitive query must be a substring of its stored text or of its text
+ * in the run's terms. Field names are never searched.
  */
-export function rowMatchesQuery(labels: RunLabels, row: Row, query: string): boolean {
+export function rowMatchesQuery(terms: RunTerms, row: Row, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   const hit = (text: string | undefined) => Boolean(text && text.toLowerCase().includes(needle));
-  if (Object.values(row.identity).some((value) => hit(dataWorkspaceValueText(value)))) return true;
-  return Object.keys(row.fields).some((field) => {
-    if (!isPopulated(row, field)) return false;
-    if (hit(dataWorkspaceValueText(row.fields[field], row.provenance[field])) || hit(displayText(row, field))) return true;
-    const names = labels.id_labels[field];
-    return Boolean(names) && hit([row.fields[field]].flat().map((id) => names[String(id)] ?? "").join(", "));
-  });
+  if (Object.values(row.identity).some((value) => hit(storedText(value)))) return true;
+  return Object.keys(row.fields).some(
+    (field) => isPopulated(row, field) && (hit(storedText(row.fields[field])) || hit(displayText(terms, row, field)))
+  );
 }
 
 /**
@@ -103,7 +93,7 @@ export function rowMatchesQuery(labels: RunLabels, row: Row, query: string): boo
  * built from the complete row set — this only narrows what is displayed.
  */
 export function matchedRowIndexes(
-  labels: RunLabels,
+  terms: RunTerms,
   rows: Row[],
   filters: {
     query: string;
@@ -114,7 +104,7 @@ export function matchedRowIndexes(
 ): Set<number> {
   const matched = new Set<number>();
   for (const row of rows) {
-    if (!rowMatchesQuery(labels, row, filters.query)) continue;
+    if (!rowMatchesQuery(terms, row, filters.query)) continue;
     if (!dataWorkspaceRowMatchesField(row, filters.fieldFilter)) continue;
     if (filters.statusFilter !== "all") {
       const targets = dataWorkspaceFieldStatusTargets(row, filters.fieldFilter);
@@ -175,8 +165,6 @@ export function sharedSourcesFor(
     rowsWithoutSource,
   };
 }
-
-export { humanizeDataWorkspaceField };
 
 /* ------------------------------------------------------------ study tree */
 

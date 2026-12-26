@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { startContent } from "./model";
 
 const { useDataSets, useCreateSpec, navigate } = vi.hoisted(() => ({ useDataSets: vi.fn(), useCreateSpec: vi.fn(), navigate: vi.fn() }));
@@ -27,10 +27,10 @@ const mount = () => {
 const start = () => [...host!.querySelectorAll("button")].find((b) => b.textContent === "Start")!;
 const choose = () => act(() => host!.querySelector<HTMLInputElement>('input[type="radio"]')!.click());
 
+// jsdom has no ResizeObserver, which the library's PageHeader reads.
+beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 beforeEach(() => {
   vi.clearAllMocks();
-  // jsdom has no ResizeObserver, which the library's PageHeader reads.
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   useDataSets.mockReturnValue({ dataSets: [dataSet], isPending: false, error: undefined, refetch: vi.fn() });
   useCreateSpec.mockReturnValue({ isPending: false, error: null, mutate });
 });
