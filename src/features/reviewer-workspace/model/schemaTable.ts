@@ -1,7 +1,7 @@
 import { Value_Kind, type Value } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 
 import type { Mark } from "../components/schema/kinds";
-import { display } from "../data/api-schema";
 import { columnId, type Column } from "./schemaColumns";
 import { markOf, present, rowFor, shownOf, valuesOf, type TableRow } from "./schemaMarks";
 
@@ -54,9 +54,9 @@ const finite = (decimal: string | undefined) => (decimal ? Number(decimal) : NaN
 export function readTable(
   rows: readonly TableRow[],
   columns: readonly Column[],
-  show: { labels: Map<string, string>; currentId: (vocabulary: string, id: string) => string; papers: readonly { id: string; name: string }[] },
+  show: { terms: RunTerms; papers: readonly { id: string; name: string }[] },
 ): ReadTable {
-  const shown = (value: Value) => display(value, show.labels, show.currentId, false);
+  const shown = (value: Value) => show.terms.value(value);
   const read = new Map<string, ReadColumn>();
 
   const order = new Map(show.papers.map((paper, i) => [paper.id, i]));
@@ -90,7 +90,7 @@ export function readTable(
       const held = mark === "read" ? all[i].filter((value) => value.kind === Value_Kind.Term && value.term?.id) : mark === "number" || mark === "text" ? present(all[i]) : [];
       const values = [...new Set(held.map(shown))];
       held.forEach((value) => target.keys.has(shown(value)) || target.keys.set(shown(value), keyOf(value)));
-      const key = held.length > 0 ? keyOf(held[0]) : RANKS[mark] === 2 ? shownOf(row, column, show.labels, show.currentId)?.wording : undefined;
+      const key = held.length > 0 ? keyOf(held[0]) : RANKS[mark] === 2 ? shownOf(row, column, show.terms)?.wording : undefined;
       target.cells.push({ choice: mark, values, rank: RANKS[mark], key });
     });
     read.set(columnId(column), target);

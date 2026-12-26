@@ -14,10 +14,9 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
 
-import { apiClient } from "@/lib/apiClient";
-import { resultQuery, resultsQuery, runsQuery, vocabulariesQuery } from "@/features/extraction";
-import { humanizeSchemaFieldName } from "@/features/reviewer-workspace/model/schemaView";
+import { resultQuery, resultsQuery, runsQuery, useRunTerms, vocabulariesQuery } from "@/features/extraction";
 import type {
   NumericStats,
   SchemaField,
@@ -53,8 +52,8 @@ export type FrameRead = {
   groups: SchemaGroup[];
   /** Each label's reported forms over the results read so far, by `labelKey`. */
   forms: Map<string, ReportedForm[]>;
-  /** The id a term resolves to: the end of its `replacedBy` chain; an id with no replacement is its own. */
-  currentId: (vocabulary: string, id: string) => string;
+  /** The run's terms as a member reads them: an entry by `entry()`, whose `id` is the one it settles on, and a value by `value()`. */
+  terms: RunTerms;
   /** The papers whose results name the schema, sorted. */
   paperIds: string[];
   /** The schema's entities as the contract gives them, each field with its `printedField`, `vocabulary` and `missingReasons`. */
@@ -124,6 +123,7 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   const queryClient = useQueryClient();
   const id = runId ?? "";
   const { run, vocabularies, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
+  const { terms } = useRunTerms(topicId, run);
   const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
@@ -139,8 +139,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const adopted = useMemo(
-    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, vocabulariesFailed),
-    [run, summaries.data, loaded, vocabularies, vocabulariesFailed]
+    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, terms),
+    [run, summaries.data, loaded, vocabularies, terms]
   );
   const latest = adopted?.frames.at(-1);
   return {
@@ -220,7 +220,7 @@ function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup
     return [
       {
         name: entity.name,
-        title: humanizeSchemaFieldName(entity.name),
+        title: runFieldName("", entity.name),
         depth,
         fields: entity.fields.map((field) => names.get(cellKey(entity.name, field.name))!),
         vocabularies: held,
@@ -244,39 +244,15 @@ function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup
   return [...roots, ...entities].flatMap((entity) => (visited.has(entity.name) ? [] : groupOf(entity, 0)));
 }
 
-/** The id a term resolves to: the end of its `replacedBy` chain, which stops at a cycle; an id with no replacement is its own. */
-function currentIdOf(vocabularies: Vocabulary[]): (vocabulary: string, id: string) => string {
-  const replaced = new Map(
-    vocabularies.flatMap((vocabulary) =>
-      vocabulary.retired
-        .filter((retired) => retired.replacedBy)
-        .map((retired) => [labelKey(vocabulary.name, retired.oldId), retired.replacedBy] as const)
-    )
-  );
-  return (vocabulary, id) => {
-    const seen = new Set([id]);
-    for (let next = replaced.get(labelKey(vocabulary, id)); next && !seen.has(next); next = replaced.get(labelKey(vocabulary, id))) {
-      seen.add(next);
-      id = next;
-    }
-    return id;
-  };
-}
-
 /**
  * Each label's reported forms, by `labelKey`: the distinct `printed` spellings
  * of the Term values that name it, most cells first, then by spelling, and a
  * value with no printed label last, as one form with an empty `printed`.
- * A retired id folds onto the entry its `replacedBy` chain ends at; one with
- * no replacement keeps its own key, which names no entry, so it is listed under
- * no label. A pending request, which has no id, and a missing value name no
+ * A retired id folds onto the entry it settles on; one that settles on none is
+ * listed under no label. A pending request, which has no id, and a missing value name no
  * label.
  */
-export function reportedFormsOf(
-  results: Result[],
-  vocabularies: Vocabulary[]
-): Map<string, ReportedForm[]> {
-  const current = currentIdOf(vocabularies);
+export function reportedFormsOf(results: Result[], terms: RunTerms): Map<string, ReportedForm[]> {
   const tallies = new Map<string, Map<string, { cells: number; papers: Set<string> }>>();
   for (const result of results)
     for (const row of result.rows)
@@ -284,7 +260,9 @@ export function reportedFormsOf(
         for (const value of cell.values) {
           const term = value.kind === Value_Kind.Term ? value.term : undefined;
           if (!term?.id) continue;
-          const key = labelKey(term.vocabulary, current(term.vocabulary, term.id));
+          const settled = terms.entry(term.vocabulary, term.id).id;
+          if (!settled) continue;
+          const key = labelKey(term.vocabulary, settled);
           const forms = tallies.get(key) ?? new Map();
           const form = forms.get(term.printed) ?? { cells: 0, papers: new Set<string>() };
           form.cells += 1;
@@ -324,7 +302,7 @@ export function schemaFramesOf(
   summaries: ResultSummary[],
   results: Result[],
   vocabularies: Vocabulary[],
-  vocabulariesFailed = false
+  terms: RunTerms
 ): { frames: FrameRead[]; stray: Stray } {
   const versions = new Set(run.frames.map((frame) => frame.version));
   const strayRows = results.reduce((sum, result) => {
@@ -338,10 +316,10 @@ export function schemaFramesOf(
       return {
         sha256: frame.sha256,
         version: frame.version,
-        summary: frameSummaryOf(frame, named, vocabularies, vocabulariesFailed),
+        summary: frameSummaryOf(frame, named, terms),
         groups: frameGroupsOf(frame, vocabularies),
-        forms: reportedFormsOf(named, vocabularies),
-        currentId: currentIdOf(vocabularies),
+        forms: reportedFormsOf(named, terms),
+        terms,
         entities: frame.entities,
         results: named,
         paperIds: [...new Set(summaries.filter((summary) => summary.schemaVersion === frame.version).map((summary) => summary.paperId))].sort(),
@@ -354,13 +332,10 @@ export function schemaFramesOf(
 export function frameSummaryOf(
   frame: RunFrame,
   results: Result[],
-  vocabularies: Vocabulary[],
-  vocabulariesFailed = false
+  terms: RunTerms
 ): SchemaSummary {
   const entities = frame.entities;
   const names = fieldNames(entities);
-  const labels = termLabels(vocabularies);
-  const current = currentIdOf(vocabularies);
   const tallies = new Map<string, Tally>(
     [...names.keys()].map((key) => [
       key,
@@ -382,7 +357,7 @@ export function frameSummaryOf(
         tally.filled += 1;
         tally.papers.add(result.paperId);
         for (const value of present) {
-          const shown = display(value, labels, current, vocabulariesFailed);
+          const shown = terms.value(value);
           tally.counts.set(shown, (tally.counts.get(shown) ?? 0) + 1);
           const number = numberOf(value);
           if (number !== undefined) tally.numbers.push(number);
@@ -417,38 +392,6 @@ export function frameSummaryOf(
     top_n: TOP_N,
     fields,
   };
-}
-
-const termLabels = (vocabularies: Vocabulary[]): Map<string, string> =>
-  new Map(
-    vocabularies.flatMap((vocabulary) =>
-      vocabulary.entries.map((entry) => [cellKey(vocabulary.name, entry.id), entry.label] as const)
-    )
-  );
-
-/** A value as a reviewer reads it: a term by its entry's label, a retired id by its replacement's, or by its id when the vocabularies could not be read. */
-export function display(
-  value: Value,
-  labels: Map<string, string>,
-  current: (vocabulary: string, id: string) => string,
-  vocabulariesFailed: boolean
-): string {
-  switch (value.kind) {
-    case Value_Kind.Number:
-      return value.number;
-    case Value_Kind.Flag:
-      return String(value.flag);
-    case Value_Kind.Term: {
-      const term = value.term;
-      if (!term) return "";
-      if (vocabulariesFailed) return term.id || term.printed;
-      return labels.get(cellKey(term.vocabulary, current(term.vocabulary, term.id))) || term.printed || term.id;
-    }
-    case Value_Kind.Quantity:
-      return value.quantity?.asPrinted ?? "";
-    default:
-      return value.text;
-  }
 }
 
 function numberOf(value: Value): number | undefined {

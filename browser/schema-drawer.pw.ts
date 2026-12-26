@@ -110,13 +110,13 @@ test("the papers filter opens over the expanded drawer and drives its rows", asy
   await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
   await settled(page);
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 6 rows");
+  await expect(drawer(page).getByRole("heading")).toHaveText("batch · 6 rows");
   await expect(drawer(page).getByRole("grid", { name: "Batch rows" })).toHaveAttribute("aria-rowcount", "7");
 
   await page.getByRole("button", { name: "Papers · 3 of 3 shown" }).click();
   const filter = page.getByRole("dialog");
   await filter.getByRole("checkbox", { name: "2023 Cole" }).uncheck();
-  await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 3 rows");
+  await expect(drawer(page).getByRole("heading")).toHaveText("batch · 3 rows");
   await expect(drawer(page).getByRole("grid", { name: "Batch rows" })).toHaveAttribute("aria-rowcount", "4");
 
   await page.keyboard.press("Escape");

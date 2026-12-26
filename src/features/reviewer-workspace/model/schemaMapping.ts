@@ -1,14 +1,13 @@
 import { Value_Kind, type Value, type Vocabulary } from "@metacensus/library-api";
-import { runTerms } from "@metacensus/library-ui";
+import { runFieldName, runTerms } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../data/api-schema";
-import { cellKey, fieldNames } from "./fieldNames";
 
 /** One line of an entity's mapping list: a field, or a field's printed wording. */
 export type MappingEntry = {
   /** Identifies the line among its entity's: the field's own name. */
   key: string;
-  /** The name `fieldNames` gives. */
+  /** The name `runFieldName` gives. */
   name: string;
   kind: "field" | "wording";
 };
@@ -35,8 +34,7 @@ export function mappingOf(frame: FrameRead, entityName: string): Mapping {
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: Mapping = { printed: [], unprinted: [], unread: [] };
   if (!entity) return empty;
-  const names = fieldNames(frame.entities);
-  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: names.get(cellKey(entityName, name)) ?? name, kind });
+  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: runFieldName(entityName, name), kind });
 
   const readers = new Map<string, MappingEntry[]>();
   for (const field of entity.fields)
@@ -119,7 +117,6 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: MappingGraph = { wordings: [], fields: [], values: [], links: [], reads: [] };
   if (!entity) return empty;
-  const names = fieldNames(frame.entities);
   const readers = entity.fields.filter((field) => field.printedField);
 
   const words = runTerms(run);
@@ -141,7 +138,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
     if (!found) nodes.set(key, (found = { key, kind, name, rows: 0, shared: 0, printed: [], ...about }));
     return found;
   };
-  for (const field of readers) node(`f:${field.name}`, "field", names.get(cellKey(entityName, field.name)) ?? field.name);
+  for (const field of readers) node(`f:${field.name}`, "field", runFieldName(entityName, field.name));
 
   for (const result of frame.results ?? []) {
     if (!paperIds.has(result.paperId)) continue;

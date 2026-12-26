@@ -195,7 +195,7 @@ test("hovering or focusing a cell previews it, and Escape closes the preview bef
   await page.keyboard.press("Tab");
   for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight"]) await page.keyboard.press(key);
   await expect(at(page, 3, 4)).toBeFocused();
-  await expect(preview(page)).toContainText("not_applicable");
+  await expect(preview(page)).toContainText("Not applicable");
 
   await page.keyboard.press("Escape");
   await expect(preview(page)).toHaveCount(0);
@@ -209,7 +209,7 @@ test("a click on a head opens its column to full text, and a second returns it t
   await head(page, "note").click();
   await expect(head(page, "note")).toHaveAttribute("aria-pressed", "true");
   await expect(at(page, 5, 4)).toHaveText(long);
-  await expect(at(page, 3, 4)).toHaveText("not_applicable");
+  await expect(at(page, 3, 4)).toHaveText("Not applicable");
   await expect(at(page, 0, 2)).toHaveText("");
   expect(await heights(page)).toEqual(Array(8).fill(20));
   expect((await checked(page)).violations).toEqual([]);
@@ -312,7 +312,7 @@ test("Home and ArrowUp to the head scroll the grid back on their own axis alone,
 
 test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End focuses it", async ({ page }) => {
   await open(page, "reading");
-  await expect(drawer(page).getByRole("heading")).toHaveText("Reading · 5,000 rows");
+  await expect(drawer(page).getByRole("heading")).toHaveText("reading · 5,000 rows");
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2019 Lindqvist");
   // A name longer than a head holds clips, and names itself on hover.
@@ -518,9 +518,9 @@ test("parent tables are off by default, and a root table offers none", async ({ 
 test("including parent tables adds each ancestor's columns under its name, from each row's own chain", async ({ page }) => {
   await open(page, "core");
   await including(page).check();
-  await expect(band(page)).toHaveText(["", "Core", "Plot", "Site"]);
+  await expect(band(page)).toHaveText(["", "core", "plot", "site"]);
   expect(await heads(page)).toEqual(["core_id", "depth", "plot_id", "cover", "site_id", "name"]);
-  await expect(grid(page).getByRole("columnheader").nth(3)).toHaveAccessibleName(/^Plot, plot_id/);
+  await expect(grid(page).getByRole("columnheader").nth(3)).toHaveAccessibleName(/^plot, plot_id/);
   await expect(page.locator("[data-row]")).toHaveCount(4);
   await dial(page).fill("1");
   expect(await shownText(page, 6)).toEqual(["North", "South", "", "North"]);
@@ -536,16 +536,16 @@ test("the tools reach parent tables' columns, each named by its table outside it
   await open(page, "core");
   await including(page).check();
   await dial(page).fill("1");
-  const name = await openPanel(page, "Site · name");
+  const name = await openPanel(page, "site · name");
   await name.getByRole("radio", { name: "Descending" }).check();
   expect(await shownText(page, 1)).toEqual(["C2", "C1", "C4", "C3"]);
   await page.keyboard.press("Escape");
-  await groupBy(page, "Plot · cover");
+  await groupBy(page, "plot · cover");
   await expect(page.locator("[data-group]")).toHaveText(["Deep shade · 1 row", "Pale shade · 2 rows", "No value · 1 row"]);
   await groupBy(page, "None");
-  await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
+  await (await openPanel(page, "site · name")).getByRole("checkbox", { name: "North" }).check();
   await page.keyboard.press("Escape");
-  await expect(tokens(page).getByText("Site · name: North")).toBeVisible();
+  await expect(tokens(page).getByText("site · name: North")).toBeVisible();
   await expect(page.locator("[data-row]")).toHaveCount(2);
   expect((await checked(page)).violations).toEqual([]);
 });
@@ -554,11 +554,11 @@ test("turning parent tables off removes the tools on their columns and says what
   await open(page, "core");
   await including(page).check();
   await dial(page).fill("1");
-  await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
+  await (await openPanel(page, "site · name")).getByRole("checkbox", { name: "North" }).check();
   await page.keyboard.press("Escape");
-  await (await openPanel(page, "Plot · cover")).getByRole("checkbox", { name: "Pale shade" }).check();
+  await (await openPanel(page, "plot · cover")).getByRole("checkbox", { name: "Pale shade" }).check();
   await page.keyboard.press("Escape");
-  await (await openPanel(page, "Core · depth")).getByRole("checkbox", { name: "10" }).check();
+  await (await openPanel(page, "core · depth")).getByRole("checkbox", { name: "10" }).check();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-row]")).toHaveCount(1);
 
@@ -710,11 +710,11 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
 test("turning parent tables off drops the pins on their columns, and says so with the filters", async ({ page }) => {
   await open(page, "core");
   await including(page).check();
-  await pin(page, "Site · name").click();
-  await pin(page, "Core · depth").click();
-  await (await openPanel(page, "Site · name")).getByRole("checkbox", { name: "North" }).check();
+  await pin(page, "site · name").click();
+  await pin(page, "core · depth").click();
+  await (await openPanel(page, "site · name")).getByRole("checkbox", { name: "North" }).check();
   await closePanel(page);
-  await expect(tray(page).locator("[data-pane=columns]").getByRole("columnheader")).toHaveText(["Paper", "Site · name", "Core · depth"]);
+  await expect(tray(page).locator("[data-pane=columns]").getByRole("columnheader")).toHaveText(["Paper", "site · name", "core · depth"]);
   await including(page).uncheck();
   await expect(drawer(page).getByRole("status")).toHaveText("Removed 1 filter and 1 pin on parent tables' columns.");
   await expect(tray(page).locator("[data-pane=columns]").getByRole("columnheader")).toHaveText(["Paper", "depth"]);
