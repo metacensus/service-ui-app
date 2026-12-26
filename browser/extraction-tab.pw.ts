@@ -45,6 +45,7 @@ test("Extraction opens on Review, then on the tab the member left last", async (
 
   await tabs(page).getByRole("link", { name: "Data" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/data/);
+  await expect(stages(page).getByRole("link", { name: "Extraction" })).toHaveAttribute("href", /\/topic-review\/data(\?|$)/);
   await stages(page).getByRole("link", { name: "Papers" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-papers/);
 
@@ -52,6 +53,13 @@ test("Extraction opens on Review, then on the tab the member left last", async (
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/data(\?|$)/);
   await expect(tabs(page).getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
   expect(await page.evaluate(() => localStorage.getItem("metacensus:extraction-tab:t1"))).toBe("data");
+});
+
+test("a stored Results tab opens Review while the topic has no results", async ({ page }) => {
+  await serve(page, []);
+  await page.addInitScript(() => localStorage.setItem("metacensus:extraction-tab:t1", "results"));
+  await page.goto("/topics/t1/topic-dashboard");
+  await expect(stages(page).getByRole("link", { name: "Extraction" })).toHaveAttribute("href", /\/topic-review(\?|$)/);
 });
 
 const pages = ["/topics/t1/topic-review", "/topics/t1/topic-review/data?mode=table", "/topics/t1/topic-review/schema", "/topics/t1/topic-review/results"];

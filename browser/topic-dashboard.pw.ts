@@ -118,9 +118,9 @@ test("the topic dashboard leads with what is open for the reader and passes axe"
   await expect(page.getByRole("dialog", { name: "Vote on the scientific question" })).toBeVisible();
 });
 
-const tile = (page: Page, name: string) => page.getByRole("list", { name: "The topic's pages" }).getByRole("link", { name: new RegExp(`^${name}`) });
+const card = (page: Page, title: string) => page.getByRole("article").filter({ has: page.getByRole("heading", { name: title, level: 2 }) });
 
-test("the dashboard opens on what is new since the reader joined and a count linking to each page", async ({ page, baseURL }) => {
+test("each count of the dashboard is in the one card that lists what it counts, and the page passes axe", async ({ page, baseURL }) => {
   await stubTopic(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-dashboard");
 
@@ -128,29 +128,24 @@ test("the dashboard opens on what is new since the reader joined and a count lin
   await expect(band.getByRole("heading", { name: "Since you joined · 1 Dec" })).toBeVisible();
   await expect(band.getByRole("link", { name: "1 paper added" })).toHaveAttribute("href", "/topics/t1/topic-papers");
   await expect(band.getByRole("link", { name: "1 statement proposed" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
-  await expect(tile(page, "Papers")).toContainText("1 paper");
-  await expect(tile(page, "Papers")).toHaveAttribute("href", "/topics/t1/topic-papers");
-  await expect(tile(page, "Statements")).toContainText("1 statement");
-  await expect(tile(page, "Statements")).toContainText("1 with no majority yet");
-  await expect(tile(page, "Extraction")).toContainText("0 runs");
-  await expect(tile(page, "Contributors")).toHaveAttribute("href", "/topics/t1/topic-contributors");
-  await expect(tile(page, "Workbench")).toHaveAttribute("href", "/topics/t1/topic-workbench");
-  await expect(tile(page, "Workbench")).not.toContainText("0");
+  await expect(card(page, "Papers").getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toHaveAttribute("href", "/topics/t1/topic-papers");
+  await expect(card(page, "Consensus statements").getByRole("link", { name: "All 1 statement" })).toHaveAttribute("href", "/topics/t1/topic-consensus-statements");
+  await expect(card(page, "Members").getByRole("link", { name: "All 1 member" })).toHaveAttribute("href", "/topics/t1/topic-contributors");
+  expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a topic that is only papers reads its other counts as zero", async ({ page, baseURL }) => {
+test("a topic that is only papers reads its other cards as empty", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
   await page.route(`${origin}${api}/topic/t1/prop`, (route) => route.fulfill({ json: { items: [] } }));
   await page.goto("/topics/t1/topic-dashboard");
 
-  await expect(tile(page, "Papers")).toContainText("1 paper");
-  await expect(tile(page, "Statements")).toContainText("0 statements");
-  await expect(tile(page, "Statements")).toContainText("none yet");
-  await expect(tile(page, "Analysis")).toContainText("0 evidence questions");
+  await expect(card(page, "Papers").getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toBeVisible();
+  await expect(card(page, "Consensus statements").getByText("No statements yet.")).toBeVisible();
+  await expect(card(page, "Evidence questions").getByText("No evidence questions yet.")).toBeVisible();
 });
 
-test("a new topic has an empty band and every count at zero", async ({ page, baseURL }) => {
+test("a new topic has an empty band and empty cards", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
   for (const path of ["/topic/t1/prop", "/topic/t1/paper"]) await page.route(`${origin}${api}${path}`, (route) => route.fulfill({ json: { items: [] } }));
@@ -160,8 +155,8 @@ test("a new topic has an empty band and every count at zero", async ({ page, bas
   const band = page.getByRole("region", { name: "New in this topic" });
   await expect(band.getByRole("heading", { name: "Last 7 days" })).toBeVisible();
   await expect(band).toContainText("No papers, propositions, votes, runs or members were added.");
-  await expect(tile(page, "Papers")).toContainText("0 papers");
-  await expect(tile(page, "Contributors")).toContainText("0 members");
+  await expect(card(page, "Papers").getByText("The topic's members add its papers.")).toBeVisible();
+  await expect(card(page, "Members").getByText("No one has joined yet.")).toBeVisible();
 });
 
 test("the selected run and the members read from the records, each linking to its page, and pass axe", async ({ page, baseURL }) => {
@@ -221,7 +216,7 @@ test.describe("when a read behind the counts fails", () => {
     const band = page.getByRole("region", { name: "New in this topic" });
     await expect(band.getByText("Could not load the runs.")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("heading", { name: "Scientific question", level: 2 })).toBeVisible();
-    await expect(tile(page, "Papers")).toBeVisible();
+    await expect(card(page, "Papers")).toBeVisible();
     answers = true;
     await band.getByRole("button", { name: "Try again" }).click();
     await expect(band.getByText("Could not load the runs.")).toBeHidden();
