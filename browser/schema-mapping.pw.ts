@@ -1,13 +1,13 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 const field = (name: string, over: Record<string, string> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
 const reader = (name: string, printedField: string, vocabulary: string) => field(name, { mode: "read", printedField, vocabulary });
-const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
+const entry = (id: string, label: string, scope = "", excludes = "") => ({ id, label, status: "Active", scope, excludes, aliases: [], broader: "", components: [], attributes: [] });
 const vocabulary = (name: string, entries: unknown[], retired: unknown[] = []) => ({
   id: name, topicId: "t1", runId: "r1", name, version: "v001", sha256: "", closed: true, authority: "", entries, retired,
 });
@@ -25,14 +25,17 @@ const sample = {
     reader("size_alt", "size_printed", "sizes"),
   ],
 };
+// A second table, for a drawer to move to.
+const site = { name: "site", parent: "", key: ["site_id"], fields: [field("site_id")] };
 const run = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
   papers: ["p1", "p2"].map((paperId) => ({ paperId, publicationFileId: "f1", inputSha256: "" })),
-  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample] }],
+  frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [sample, site] }],
 };
 const vocabularies = [
   // "old" was retired in favour of "a", so its printed wording is read into Alpha.
-  vocabulary("labels", [entry("a", "Alpha"), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
+  // Alpha has a scope and an excludes; Beta has neither.
+  vocabulary("labels", [entry("a", "Alpha", "Every alpha grade.", "Beta grades."), entry("b", "Beta")], [{ oldId: "old", reason: "duplicate", version: "v001", replacedBy: "a", candidates: [] }]),
   vocabulary("sizes", [entry("s", "Small")]),
 ];
 
@@ -62,8 +65,8 @@ const many = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(
 // Three hundred distinct values, each read by the one field from the one wording.
 const manyValues = [result("res1", "p1", ...Array.from({ length: 300 }, (_, i) => row(`n${i}`, cell("label", term("labels", `v${i}`, "same wording")))))];
 
-const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
-  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run] })));
+const serve = async (page: Page, served: ReturnType<typeof result>[], held = run) => {
+  await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [held] })));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) => route.fulfill(json({ items: vocabularies })));
   await page.route(new RegExp(`${api}/topic/t1/run/r1/result(\\?.*)?$`), (route) =>
     route.fulfill(json({ items: served.map((r) => ({ id: r.id, paperId: r.paperId, schemaVersion: r.schemaVersion, rows: r.rows.length })) })),
@@ -74,8 +77,8 @@ const serve = async (page: Page, served: ReturnType<typeof result>[]) => {
   );
 };
 
-const open = async (page: Page, served = results) => {
-  await serve(page, served);
+const open = async (page: Page, served = results, held = run) => {
+  await serve(page, served, held);
   await page.goto("/topics/t1/topic-review/schema");
   await page.locator('button[data-table="sample"]').click();
   await expect(page.getByTestId("mapping-graph")).toBeVisible();
@@ -118,6 +121,32 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   await expect(graph(page).locator('[data-link="w:grade 3>f:label"], [data-link="w:grade 3>f:label_alt"]')).toHaveCount(2);
   await expect(graph(page).locator('[data-link="w:grade 3>f:label_alt"]')).toHaveAttribute("data-rows", "1");
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a field name of 40 or more characters truncates in its box and its list line, named in full, and the columns stay side by side", async ({ page }) => {
+  const long = "a_field_name_that_runs_on_well_past_forty_characters_and_more";
+  const wide = { ...sample, fields: [...sample.fields, field("label_printed_long"), reader(long, "label_printed_long", "labels")] };
+  const held = { ...run, frames: [{ ...run.frames[0], entities: [wide, site] }] };
+  const served = [result("res1", "p1", row("r1", cell("label_printed_long", text("grade 3")), cell(long, term("labels", "a", "grade 3"))))];
+  for (const width of [900, 1280, 1600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, served, held);
+    const list = entryOf(page, long);
+    const inList = (await list.boundingBox())!;
+    const inGraph = box(page, `f:${long}`);
+    await expect(inGraph).toBeVisible();
+    const right = (await graph(page).boundingBox())!;
+    // The list ends before the graph begins.
+    expect(right.x).toBeGreaterThan(inList.x + inList.width);
+    const first = (await page.getByTestId("table-drawer").locator("[data-entry]").first().boundingBox())!;
+    expect(Math.abs(right.y - first.y)).toBeLessThan(40);
+    // Each box and line names the field in full while its text is cut.
+    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long.replaceAll("_", " "));
+    await expect(list).toHaveAttribute("title", long.replaceAll("_", " "));
+    const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
+    expect(cut).toBe(true);
+    await page.reload();
+  }
 });
 
 test("a box takes its kind's tint pair", async ({ page }) => {
@@ -230,7 +259,8 @@ test("a field read in no row waits in a foot, opens into a box with no line, and
 
 test("the kind icons are named on hover, in the list and beside a waiting value", async ({ page }) => {
   await open(page);
-  const tip = page.locator(".mc-tooltip");
+  // The open tooltip: the one the last hover left still plays its exit while the next opens.
+  const tip = page.locator(".mc-tooltip:not([data-exiting])");
   await page.getByTestId("table-drawer").locator('li:has(> [data-entry="label"]) svg').hover();
   await expect(tip).toHaveText("field");
   await away(page);
@@ -337,8 +367,10 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   expect(await pointedKeys(page)).toEqual(["f:size", "v:sizes:?tiny", "w:tiny"]);
   await node(page, "v:sizes:?tiny").blur();
   expect(await pointedKeys(page)).toEqual([]);
-  // Tab walks on from one box to the next, tracing each as it arrives.
+  // Tab walks on from one box to the next, through the gap's one stop between columns, tracing each box as it arrives.
   await node(page, "w:tiny").focus();
+  await page.keyboard.press("Tab");
+  await expect(graph(page).getByRole("group", { name: "Lines from each wording to the field that read it" }).getByRole("img").first()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(node(page, "f:label")).toBeFocused();
   expect(await pointedKeys(page)).toEqual(["f:label", "v:labels:a", "w:grade 3", "w:grade 4", "w:old alpha"]);
@@ -349,21 +381,223 @@ test("pointing traces a path in a second colour through dimmed boxes, and moving
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("hundreds of wordings show their top entries with +n more and a search over the column", async ({ page }) => {
+test("hundreds of wordings show their top entries with +n more, and a search keeps its survivors behind it", async ({ page }) => {
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await expect(heading("wording")).toHaveText("Printed · 300 wordings");
   await expect(wordings.locator("[data-node]")).toHaveCount(12);
   await expect(wordings.locator("[data-more]")).toHaveText("+288 more wordings");
-  // The fields and values are few: no search and no more.
-  await expect(graph(page).getByLabel("Search fields")).toHaveCount(0);
+  // Every column holds a search, whatever it holds.
+  for (const unit of ["wordings", "fields", "values"]) await expect(graph(page).getByLabel(`Search ${unit}`)).toBeVisible();
   await expect(graph(page).locator('[data-column="value"] [data-more]')).toHaveCount(0);
 
   await graph(page).getByLabel("Search wordings").fill("wording 29");
   // "wording 29" and "wording 290" to "wording 299".
   await expect(wordings.locator("[data-node]")).toHaveCount(11);
   await expect(wordings.locator("[data-more]")).toHaveCount(0);
-  await expect(graph(page).locator('[data-head="wording"] h3')).toHaveText("Printed · 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed · 11 of 300 wordings");
   await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // What survives past the twelfth waits behind "+n more", and opens whole.
+  await graph(page).getByLabel("Search wordings").fill("wording 1");
+  await expect(heading("wording")).toHaveText("Printed · 111 of 300 wordings");
+  await expect(wordings.locator("[data-more]")).toHaveText("+99 more wordings");
+  await wordings.locator("[data-more]").click();
+  await expect(wordings.locator("[data-box]")).toHaveCount(111);
+});
+
+test("every head's search and order sit level and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
+  for (const served of [results, many]) {
+    await open(page, served);
+    const tops = await graph(page).evaluate((root) => {
+      const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
+      return { searches: top('[data-head] input'), orders: top("[data-head] button:not([data-head-name])"), bodies: top("[data-column]") };
+    });
+    for (const level of Object.values(tops)) expect(new Set(level).size).toBe(1);
+    expect(tops.searches).toHaveLength(3);
+    expect(tops.orders).toHaveLength(3);
+  }
+});
+
+test("a search keeps the other columns to what connects to a match, and two searches to what connects to both", async ({ page }) => {
+  await open(page);
+  const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
+  await graph(page).getByLabel("Search wordings").fill("grade 3");
+  await expect(heading("wording")).toHaveText("Printed · 1 of 4 wordings");
+  await expect(heading("field")).toHaveText("Field · 2 of 4 fields");
+  await expect(heading("value")).toHaveText("Value · 2 of 3 values");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "f:label_alt", "v:labels:a", "v:labels:b", "w:grade 3"]);
+  const links = () => graph(page).locator("[data-link]").evaluateAll((els) => els.map((el) => el.getAttribute("data-link")).sort());
+  expect(await links()).toEqual(["f:label>v:labels:a", "f:label_alt>v:labels:b", "w:grade 3>f:label", "w:grade 3>f:label_alt"]);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  await graph(page).getByLabel("Search values").fill("Alpha");
+  expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "v:labels:a", "w:grade 3"]);
+  expect(await links()).toEqual(["f:label>v:labels:a", "w:grade 3>f:label"]);
+});
+
+test("each column orders by rows, fewest first, and Printed and Value follow the Field column in Field order", async ({ page }) => {
+  await open(page);
+  const order = (kind: string) => graph(page).locator(`[data-column="${kind}"] [data-node]`).evaluateAll((els) => els.map((el) => el.getAttribute("data-node")));
+  const menu = (kind: string) => graph(page).locator(`[data-head="${kind}"]`).getByRole("button", { name: /^Order/ });
+  await expect(menu("field")).toHaveText(/Most rows/);
+  expect(await order("field")).toEqual(["f:label", "f:label_alt", "f:size"]);
+
+  await menu("field").click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Field order" })).toHaveCount(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await page.getByRole("menuitemcheckbox", { name: "Fewest rows" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("field")).toHaveText(/Fewest rows/);
+  expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
+
+  await menu("wording").click();
+  await page.getByRole("menuitemcheckbox", { name: "Field order" }).click();
+  await page.keyboard.press("Escape");
+  await expect(menu("wording")).toHaveText(/Field order/);
+  expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
+});
+
+const preview = (page: Page) => page.locator(".mc-preview");
+const ALPHA = /Alpha.*Covers.*Every alpha grade\..*Does not cover.*Beta grades\./;
+
+test("hovering a value whose entry has a scope and excludes previews them, each named, and Escape closes it", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:a").hover();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await expect(node(page, "v:labels:a")).toHaveAccessibleDescription(/Every alpha grade\..*Beta grades\./);
+  await expect(node(page, "v:labels:a")).not.toHaveAttribute("title");
+  await settled(page);
+  expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+
+  await node(page, "v:labels:a").focus();
+  await page.keyboard.press("Escape");
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(page.getByTestId("table-drawer")).toBeVisible();
+});
+
+test("focus previews a value too, and Enter and a click still select it", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(node(page, "v:labels:a")).toBeFocused();
+  await expect(preview(page)).toHaveText(ALPHA);
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+  await page.keyboard.press("Enter");
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "normal");
+  await node(page, "v:labels:a").click();
+  await expect(node(page, "v:labels:a")).toHaveAttribute("data-state", "selected");
+});
+
+test("a value whose entry has neither scope nor excludes opens no preview, and keeps its title", async ({ page }) => {
+  await open(page);
+  await node(page, "v:labels:b").hover();
+  await page.waitForTimeout(1000);
+  await expect(preview(page)).toHaveCount(0);
+  await expect(node(page, "v:labels:b")).toHaveAttribute("title", "Beta");
+});
+
+test("a value waiting for an entry says so in its preview", async ({ page }) => {
+  await open(page);
+  await node(page, "v:sizes:?tiny").hover();
+  await expect(preview(page)).toContainText("tiny");
+  await expect(preview(page)).toContainText("Waiting for a value");
+});
+
+test("each head's icon and name are one button previewing what its column holds, on hover and on focus", async ({ page }) => {
+  await open(page);
+  const nameOf = (kind: string) => graph(page).locator(`[data-head-name="${kind}"]`);
+  const heads = [
+    ["wording", "Printed", "The words each paper printed"],
+    ["field", "Field", "The fields that read those words"],
+    ["value", "Value", "What each field read the words as"],
+  ] as const;
+  for (const [kind, name, about] of heads) {
+    await expect(nameOf(kind)).toHaveAccessibleName(name);
+    await nameOf(kind).hover();
+    await expect(preview(page)).toContainText(about);
+    await away(page);
+    await expect(preview(page)).toHaveCount(0);
+  }
+  // Keyboard focus last: React Aria opens no preview on hover until the pointer presses again.
+  for (const [kind, , about] of heads) {
+    await nameOf(kind).focus();
+    await expect(preview(page)).toContainText(about);
+    await expect(nameOf(kind)).toHaveAccessibleDescription(new RegExp(about));
+    if (kind === "value") {
+      await settled(page);
+      expect((await axe(page).disableRules(["aria-dialog-name"]).analyze()).violations).toEqual([]);
+    }
+    await nameOf(kind).blur();
+    await expect(preview(page)).toHaveCount(0);
+  }
+});
+
+test("the page reads the run's vocabularies once, shared by every drawer", async ({ page }) => {
+  let reads = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/run/r1/vocabulary")) reads += 1;
+  });
+  await open(page);
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  await page.locator('button[data-table="site"]').click();
+  await expect(page.getByTestId("table-drawer")).toHaveAccessibleName("site fields");
+  await page.locator('button[data-table="sample"]').click();
+  await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
+  expect(reads).toBe(1);
+});
+
+test("a selected box says its path in words, and each line says what it joins on hover and on focus", async ({ page }) => {
+  await open(page);
+  const status = page.getByTestId("table-drawer").getByRole("status");
+  await expect(status).toHaveText("Select a box to read its path in words.");
+
+  // Selecting a field box says every reading of its path, from the accessible tree.
+  await node(page, "f:label_alt").click();
+  await away(page);
+  await expect(status).toHaveText("Path · 2 readings: label alt read “grade 3” in 1 row; label alt became Beta in 1 row");
+
+  // Enter selects a focused box, and the status says its path; a point leaves it be.
+  await node(page, "w:grade 4").focus();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Path · 1 reading: label read “grade 4” in 1 row");
+  await node(page, "f:label").hover();
+  await expect(status).toHaveText("Path · 1 reading: label read “grade 4” in 1 row");
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText("Select a box to read its path in words.");
+
+  // Hover shows a line's words, and the line takes the pointed colour.
+  await away(page);
+  // The pointer rests on the line's own middle: a box around a curve holds other lines.
+  const middle = await graph(page).locator('[data-line-target="w:grade 3>f:label"]').evaluate((el: SVGPathElement) => {
+    const at = el.getPointAtLength(el.getTotalLength() / 2).matrixTransform(el.getScreenCTM()!);
+    return { x: at.x, y: at.y };
+  });
+  await page.mouse.move(middle.x, middle.y);
+  await expect(page.locator(".mc-tooltip")).toHaveText("label read “grade 3” in 1 row");
+  await expect(graph(page).locator('[data-pointed-link="w:grade 3>f:label"]')).toHaveCount(1);
+
+  // Each gap is one tab stop, a group of lines the arrow keys walk, each named by its words.
+  const gap = graph(page).getByRole("group", { name: "Lines from each wording to the field that read it" });
+  const lines = gap.getByRole("img");
+  await expect(gap.locator('[tabindex="0"]')).toHaveCount(1);
+  await lines.first().focus();
+  await expect(page.locator(".mc-tooltip")).toHaveText((await lines.first().getAttribute("aria-label"))!);
+  await page.keyboard.press("ArrowDown");
+  await expect(lines.nth(1)).toBeFocused();
+  await expect(lines.nth(1)).toHaveAccessibleName(/ read “/);
+  await page.keyboard.press("ArrowUp");
+  await expect(lines.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(lines.last()).toBeFocused();
+  await expect(gap.locator('[tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press("Home");
+  await expect(lines.first()).toBeFocused();
+  // No line or gap carries a title.
+  expect(await graph(page).locator("title, [title]").evaluateAll((els) => els.filter((el) => el.closest("svg")).length)).toBe(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

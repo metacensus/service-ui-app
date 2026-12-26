@@ -1,3 +1,4 @@
+import type { ExtractionTab } from "@/features/extraction";
 import { Prop_Type } from "@metacensus/library-api";
 import { PROP_KINDS, type Loaded } from "./counts";
 import { pagesOf, type Pages } from "./pages";
@@ -54,8 +55,8 @@ const pageOfProp = (type: Prop_Type | undefined, pages: Pages) => {
  * member joined, and a day's standing votes (each person's newest on a prop) folded into one event led by its latest
  * voter. A record with no timestamp, or of a kind whose read has not arrived, is left out.
  */
-export function activityEvents(topicId: string, records: Loaded): ActivityEvent[] {
-  const pages = pagesOf(topicId);
+export function activityEvents(topicId: string, records: Loaded, extraction?: ExtractionTab): ActivityEvent[] {
+  const pages = pagesOf(topicId, extraction);
   const events: ActivityEvent[] = [];
   const add = (event: Omit<ActivityEvent, "at" | "count" | "people"> & { time: number; count?: number; people?: number }) => {
     if (Number.isNaN(event.time)) return;
@@ -99,7 +100,7 @@ export function activityEvents(topicId: string, records: Loaded): ActivityEvent[
     add({ key: `run-${run.id}`, kind: "run", time: timeOf(run.recorded), actorId: run.userId, to: pages.extraction });
 
   for (const member of records.members ?? [])
-    add({ key: `member-${member.id}`, kind: "member", time: timeOf(member.joined), actorId: member.id, to: pages.contributors });
+    add({ key: `member-${member.id}`, kind: "member", time: timeOf(member.joined), actorId: member.id, to: pages.members });
 
   return events.sort((a, b) => b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key));
 }

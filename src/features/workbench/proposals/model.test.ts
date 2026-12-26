@@ -115,6 +115,10 @@ describe("a proposal's lines", () => {
     expect(read(base, { plan: [step("s1", "random_effects")] })[0]).toEqual({ where: "Step", what: "pool(method=random_effects)", now: "now pool(method=fixed)" });
   });
 
+  it("name a tally field as a member does", () => {
+    expect(read(base, { selection: { tally: "dose" } })).toEqual([{ where: "Tally", what: "dose", now: "now not set" }]);
+  });
+
   it("offer a run only where they change the model", () => {
     expect(changesModel(linesOf(base, patch))).toBe(true);
     expect(changesModel(linesOf(base, { selection: { measure: AnalysisMeasure_Kind.RiskRatio } }))).toBe(false);
@@ -129,6 +133,7 @@ describe("the button", () => {
     expect(buttonText([line(Part.Measure), line(Part.Outcome)], false)).toBe("Use 2 in my data");
     expect(buttonText([line(Part.Filter), line(Part.Counts)], false)).toBe("Use 2 in my data");
     expect(buttonText([line(Part.Measure), line(Part.Step)], false)).toBe("Use 2");
+    expect(buttonText([], false)).toBe("Use 0");
     expect(buttonText([line(Part.Step)], true)).toBe("Apply and run");
   });
 });
@@ -147,6 +152,13 @@ describe("the ticked changes", () => {
     expect(after.selection?.filters.map((f) => f.field)).toEqual(["region", "setting"]);
     expect(after.plan).toEqual(base.plan);
     expect(linesOf(base, picked(base, patch, only([Part.Measure, ""])))).toEqual([{ part: Part.Measure, key: "", kind: Kind.Changed }]);
+  });
+
+  it("take a tally only when its line is ticked", () => {
+    const tallied = { selection: { tally: "dose" } };
+    const all = linesOf(base, tallied);
+    expect(applyPatch(base, picked(base, tallied, all)).selection?.tally).toBe("dose");
+    expect(applyPatch(base, picked(base, tallied, [])).selection?.tally).toBe("");
   });
 
   it("change nothing when none is ticked", () => {

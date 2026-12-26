@@ -79,7 +79,7 @@ test("a tree of fewer than 25 tables lands with every table shown, each opened p
 
 test("a tree of 29 tables lands with its root open and the level that would pass 25 folded", async ({ page }) => {
   await serve(page, wide);
-  await expect(tables(page)).toHaveText(["Farm", "North", "South", "East", "West"]);
+  await expect(tables(page)).toHaveText(["farm", "north", "south", "east", "west"]);
   await expect(page.locator('button[data-tab="farm"]')).toHaveAttribute("aria-expanded", "true");
   for (const side of ["north", "south", "east", "west"]) await expect(page.locator(`button[data-tab="${side}"]`)).toHaveAttribute("aria-expanded", "false");
 });
@@ -161,7 +161,7 @@ test("card and tab share one outline, stroked alike by the pointer over either a
   const overTab = await stroke();
   expect(overCard).not.toBe(opened);
   expect(overTab).toBe(overCard);
-  await expect(page.locator(".mc-tooltip")).toHaveText("Fold the 3 child tables of Site");
+  await expect(page.locator(".mc-tooltip")).toHaveText("Fold the 3 child tables of site");
 
   await page.locator('button[data-table="site"]').click();
   const selected = await stroke();

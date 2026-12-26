@@ -8,11 +8,16 @@ import {
   type Run,
   type Value,
 } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import {
   reviewIndexFromSets,
   reviewTaskId,
-  reviewTasksFromSets,
+  reviewTasksFromSets as tasksIn,
 } from "./api-units";
+
+const terms = runTerms({ report: () => {} });
+const reviewTasksFromSets = (paperId: string, sets: ReviewSet[], result: Result, run?: Run, given = terms) =>
+  tasksIn(paperId, sets, result, run, given);
 
 // Synthetic: two papers, P1 with rows r1 and r2, P2 with row s1.
 
@@ -92,7 +97,7 @@ const RESULTS = new Map([
 ]);
 
 describe("reviewIndexFromSets", () => {
-  const index = reviewIndexFromSets("R", SETS, RESULTS);
+  const index = reviewIndexFromSets("R", SETS, RESULTS, terms);
   const p1 = index.papers.find((p) => p.paper_id === "P1")!;
 
   it("makes every item a task, selected or not, under its engine kind", () => {
@@ -112,7 +117,7 @@ describe("reviewIndexFromSets", () => {
       ]),
     ];
     const p3 = result("P3", [{ entity: "study", key: "p", parentKey: "", cells: [{ field: "design", values: [text("RCT")], evidenceKeys: [], derivations: [] }] }]);
-    const [paper] = reviewIndexFromSets("R", flagged, new Map([["P3", p3]])).papers;
+    const [paper] = reviewIndexFromSets("R", flagged, new Map([["P3", p3]]), terms).papers;
     expect(paper.task_list.map((t) => [t.selected, t.mandatory])).toEqual([
       [true, true],
       [true, false],
@@ -147,15 +152,32 @@ describe("reviewIndexFromSets", () => {
   });
 
   it("leaves out a paper whose result is not read", () => {
-    expect(reviewIndexFromSets("R", SETS, new Map([["P2", P2]])).papers.map((p) => p.paper_id)).toEqual(["P2"]);
+    expect(reviewIndexFromSets("R", SETS, new Map([["P2", P2]]), terms).papers.map((p) => p.paper_id)).toEqual(["P2"]);
   });
 });
 
 describe("reviewTasksFromSets", () => {
   const doc = reviewTasksFromSets("P1", SETS, P1);
 
+  it("titles a task by the paper's words for it, else the fields it covers, else its kind's words, never its key", () => {
+    const shade = { rowKey: "b1", field: "colour_batch.shade" };
+    const batch = result("P9", [{ entity: "colour_batch", key: "b1", parentKey: "", cells: [{ field: shade.field, values: [text("red")], evidenceKeys: ["e1"], derivations: [] }] }], [{ key: "e1", kind: ResultEvidence_Kind.Quote, ref: "", at: "", text: "q" }]);
+    const sets = [
+      set("P9", [
+        item('["colour","crimson"]', { kind: "low_confidence", summary: "", covers: [shade] }),
+        item("said", { summary: "shade as printed", covers: [shade] }),
+        item("bare", { kind: "rule", summary: "", evidenceKeys: ["e1"] }),
+      ]),
+      set("", [item("wide", { kind: "rule", summary: "", covers: [shade, { rowKey: "elsewhere", field: "colour_batch.tone" }] })]),
+    ];
+    const titles = (tasks: { title: string }[]) => tasks.map((t) => t.title);
+    const expected = ["shade", "shade as printed", "Rule", "shade, colour batch.tone"];
+    expect(titles(reviewIndexFromSets("R", sets, new Map([["P9", batch]]), terms).papers[0].task_list)).toEqual(expected);
+    expect(titles(reviewTasksFromSets("P9", sets, batch).tasks)).toEqual(expected);
+  });
+
   it("holds a task for each task of the index, by the same ids", () => {
-    const index = reviewIndexFromSets("R", SETS, RESULTS);
+    const index = reviewIndexFromSets("R", SETS, RESULTS, terms);
     expect(doc.tasks.map((t) => t.id)).toEqual(index.papers[0].task_list.map((t) => t.id));
   });
 
@@ -163,6 +185,7 @@ describe("reviewTasksFromSets", () => {
     const [question] = doc.tasks[0].questions;
     expect(question).toEqual({
       field: "dose",
+      entity: "arm",
       value_text: "5",
       values: [{ field: "dose", value: "5", sources: [0], rows: [0, 1], cell: text("5") }],
     });
@@ -184,7 +207,7 @@ describe("a parent row's cell", () => {
   const sets = [set("P3", [item("d", { covers: [{ rowKey: "p", field: "design" }] })])];
 
   it("is a member on every row beneath it, as the Data page shows it", () => {
-    const [task] = reviewIndexFromSets("R", sets, new Map([["P3", P3]])).papers[0].task_list;
+    const [task] = reviewIndexFromSets("R", sets, new Map([["P3", P3]]), terms).papers[0].task_list;
     expect(task.members).toEqual([
       [0, 0],
       [1, 0],
@@ -240,7 +263,19 @@ describe("a cell's rules", () => {
   });
 
   it("takes an uncovering item's members only from the cells that cite its evidence, not from cells whose rules used it", () => {
-    const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]])).papers[0].task_list;
+    const [, atom] = reviewIndexFromSets("R", sets, new Map([["P4", P4]]), terms).papers[0].task_list;
     expect(atom).toBeUndefined();
+  });
+});
+
+describe("a review task's values", () => {
+  it("read through the run's terms: a retired entry shows as the one that replaced it", () => {
+    const colours = runTerms({
+      vocabularies: [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }],
+    });
+    const crimson: Value = { kind: Value_Kind.Term, text: "", number: "", flag: false, missing: "", term: { vocabulary: "colour", id: "crimson", printed: "" } };
+    const row = { entity: "colour_batch", key: "c1", parentKey: "", cells: [{ field: "colour", values: [crimson], evidenceKeys: [], derivations: [] }] };
+    const doc = reviewTasksFromSets("P9", [set("P9", [item("v", { covers: [{ rowKey: "c1", field: "colour" }] })])], result("P9", [row]), undefined, colours);
+    expect(doc.tasks[0].questions[0].values[0].value).toBe("Scarlet");
   });
 });

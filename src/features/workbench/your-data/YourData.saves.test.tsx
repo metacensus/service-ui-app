@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const handleOf = (write: SpecHandle["write"]): SpecHandle => ({
-  view: { content: contentOf(latest), revision: latest.revision },
+  view: { content: contentOf(latest) },
   latest,
   content: contentOf(latest),
   write,
@@ -67,21 +67,23 @@ const mount = (write: SpecHandle["write"] = vi.fn(() => new Promise<never>(() =>
   document.body.append(host);
   root = createRoot(host);
   act(() => draw());
-  const panel = () => document.querySelector('[role="dialog"]');
+  const panel = () => document.querySelector('section[role="region"][aria-label^="Edit "]');
   const button = (scope: ParentNode, name: RegExp) => [...scope.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
   const open = () => {
     act(() => button(host!, /^Outcome/).click());
     expect(panel()).not.toBeNull();
   };
+  /** Chooses a value with its "is". */
   const tick = (label: string) => {
-    const box = [...panel()!.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
+    const group = [...panel()!.querySelectorAll('[role="group"]')].find((g) => g.getAttribute("aria-label") === label)!;
+    const box = [...group.querySelectorAll("button")].find((b) => b.textContent === "is")!;
     act(() => box.click());
     return box;
   };
   return { write, draw, panel, open, tick, done: () => act(() => button(panel()!, /^Done$/).click()) };
 };
 
-describe("Your data's filter panel writes only on Done", () => {
+describe("Your data's filter editor writes only on Done", () => {
   it("closes on Escape after a tick and leaves the spec as it was", () => {
     const { write, panel, open, tick } = mount();
     open();
@@ -99,7 +101,7 @@ describe("Your data's filter panel writes only on Done", () => {
     tick("response");
     useRunData.mockReturnValue({ data: undefined, error: new Error("refetch failed") });
     act(() => draw());
-    expect(panel()?.textContent).toContain("The data set's fields are not loaded.");
+    expect(panel()).toBeNull();
     act(() => draw(false));
     expect(write).not.toHaveBeenCalled();
   });
