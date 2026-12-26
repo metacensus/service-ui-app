@@ -103,7 +103,6 @@ const QuestionsByCategory = ({ topicId, questions, shown, people, userId, table,
   return (
     <DataTable
       label="Questions"
-      className="max-md:[&_.mc-table_th]:px-0.5 max-md:[&_.mc-table_td]:px-0.5"
       filterLabel="Filter questions"
       rows={rows}
       total={shown.length}
