@@ -4,7 +4,7 @@ import { Maximize2, Minimize2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
-import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
+import { rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
 import { MappingTab } from "./MappingTab";
 import { RowsTab } from "./RowsTab";
 
@@ -49,8 +49,27 @@ function useWholeView(header: RefObject<HTMLElement | null> | undefined, expande
  * A table's fields, docked at the bottom of the viewport and not modal, so the tree stays usable above it;
  * `SchemaTree` leaves room under the tree for it. It is the page's `--schema-drawer` tall with its own scroll, and
  * expands to the whole view below the page's `header` line. Escape contracts it, then closes it; its button closes it.
+ * `tree` is the record tree `table` sits in.
  */
-export function TableDrawer({ frame, paperIds, table, header, topicId, runId, onClose }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; header?: RefObject<HTMLElement | null>; topicId: string; runId: string; onClose: () => void }) {
+export function TableDrawer({
+  frame,
+  paperIds,
+  tree,
+  table,
+  header,
+  topicId,
+  runId,
+  onClose,
+}: {
+  frame: FrameRead;
+  paperIds: ReadonlySet<string>;
+  tree: RecordTree;
+  table: RecordTable;
+  header?: RefObject<HTMLElement | null>;
+  topicId: string;
+  runId: string;
+  onClose: () => void;
+}) {
   const [expanded, setExpanded] = useState(false);
   const top = useWholeView(header, expanded);
   useEffect(() => {
@@ -102,7 +121,7 @@ export function TableDrawer({ frame, paperIds, table, header, topicId, runId, on
             value: "rows",
             label: "Rows",
             preview: "Every row the shown papers read for this table, a column per field",
-            panel: <RowsTab frame={frame} paperIds={paperIds} table={table} />,
+            panel: <RowsTab frame={frame} paperIds={paperIds} table={table} tree={tree} />,
           },
         ]}
       />

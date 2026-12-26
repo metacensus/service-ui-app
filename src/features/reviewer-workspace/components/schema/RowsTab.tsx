@@ -1,41 +1,48 @@
 import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Chip, Field, Label, Popover, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Checkbox, Chip, counted, Field, Label, Popover, Select, Tooltip } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
-import { cellKey } from "../../model/fieldNames";
-import type { Column } from "../../model/schemaColumns";
-import { labelsOf, rowsOfEntity } from "../../model/schemaMarks";
-import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
+import { columnId, type Column } from "../../model/schemaColumns";
+import { labelsOf, rowFor, rowsOfEntity, type TableRow } from "../../model/schemaMarks";
+import { ancestorsOf, rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
-import { linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Tools } from "../../model/schemaTable";
+import { dropColumns, linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
 import { choiceLabel, ColumnPanel } from "./ColumnPanel";
 import { FOCUS, RowCell } from "./RowCell";
 import { RowPanel } from "./RowPanel";
 
 /** A line's height, which every row and group head shares at every level, so the window is found by arithmetic. */
 const ROW = 20;
-/** The head's height. */
+/** The heads' line's height; the band of tables' names above it, while parent tables are included, is a line's. */
 const HEAD = 32;
 /** Lines drawn beyond the ones in view, on each side. */
 const MARGIN = 10;
 /** The paper column's track, which stays in view as the grid scrolls sideways. */
 const PAPER_TRACK = "10rem";
 
-type Entry = ReturnType<typeof rowsOfEntity>[number];
 /** The grid's one tab stop: a line, -1 for the head, and a column, 0 for the paper; in the head, `slot` is the column's sort-and-filter button. */
 type Cursor = { row: number; col: number; slot?: boolean };
 const startOf = (columns: readonly Column[]): Cursor => ({ row: 0, col: columns.length > 0 ? 1 : 0 });
 const isGroup = (line: Line | undefined): line is Extract<Line, { group: unknown }> => line !== undefined && "group" in line;
 
-/** A table's rows as a grid, or the words for none. */
-export function RowsTab({ frame, paperIds, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable }) {
-  const rows = useMemo(() => rowsOfEntity(frame.results, paperIds, table.name), [frame.results, paperIds, table.name]);
+/** A table's rows as a grid, or the words for none. Each row is joined up its parent tables in `tree`, which the grid shows while they are included. */
+export function RowsTab({ frame, paperIds, tree, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; tree: RecordTree; table: RecordTable }) {
+  const ancestors = useMemo(() => ancestorsOf(tree, table.name), [tree, table.name]);
+  const rows = useMemo(() => rowsOfEntity(frame.results, paperIds, table.name, ancestors.map((ancestor) => ancestor.name)), [frame.results, paperIds, table.name, ancestors]);
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{rowsLabel(0)}</p>;
-  return <RowsGrid frame={frame} rows={rows} table={table} />;
+  return <RowsGrid ancestors={ancestors} frame={frame} rows={rows} table={table} />;
+}
+
+/** What turning the parent tables off removed, in words: "Removed 2 filters, the sort and the grouping on parent tables' columns." */
+function removedText({ filters, sort, groupBy }: Removed): string | undefined {
+  const parts = [...(filters > 0 ? [counted(filters, "filter")] : []), ...(sort ? ["the sort"] : []), ...(groupBy ? ["the grouping"] : [])];
+  if (parts.length === 0) return undefined;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return `Removed ${list} on parent tables' columns.`;
 }
 
 /**
@@ -43,30 +50,61 @@ export function RowsTab({ frame, paperIds, table }: { frame: FrameRead; paperIds
  * drawn, under a bar holding a density dial that sets what every cell draws and
  * the rows' grouping; a column opened from its head draws its full text
  * whatever the dial says. Each head's slot sorts and filters its column, each
- * filter in force a token that removes it. The values of the row pointed at, or
- * the one last focused or pressed, show in a panel beside it.
+ * filter in force a token that removes it. Including the parent tables adds
+ * their columns after the table's own, nearest first, under a band naming each
+ * table; turning them off removes what the tools held on them, and says so.
+ * The values of the row pointed at, or the one last focused or pressed, show
+ * in a panel beside it.
  */
-function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; table: RecordTable }) {
-  const columns = table.columns;
+function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: TableRow[]; table: RecordTable; ancestors: RecordTable[] }) {
+  const [joined, setJoined] = useState(false);
+  const tables = useMemo(() => (joined ? [table, ...ancestors] : [table]), [joined, table, ancestors]);
+  const columns = useMemo(() => tables.flatMap((each) => each.columns), [tables]);
+  const titles = useMemo(() => new Map(tables.map((each) => [each.name, each.title])), [tables]);
   const labels = useMemo(() => labelsOf(frame.groups), [frame.groups]);
-  const heads = useMemo(() => headsOf(table.name, columns), [table.name, columns]);
+  const heads = useMemo(() => headsOf(columns), [columns]);
   const { topicId } = useParams({ strict: false }) as { topicId: string };
   const { name } = useTopicPapers(topicId);
   const [level, setLevel] = useState<Level>(0);
+  // Columns opened to full text, by `columnId`; a parent table's stay opened while it is off.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const levels = useMemo(() => columns.map((column) => (opened.has(column.field) ? 2 : level)), [columns, opened, level]);
+  const ids = useMemo(() => columns.map(columnId), [columns]);
+  const levels = useMemo(() => ids.map((key) => (opened.has(key) ? 2 : level)), [ids, opened, level]);
   const template = [PAPER_TRACK, ...columns.map((column, i) => trackOf(column, heads[i], levels[i]))].join(" ");
+  // While joined, each table's first column draws a rule before it.
+  const ruled = useMemo(() => columns.map((column, i) => joined && (i === 0 || columns[i - 1].table !== column.table)), [columns, joined]);
+  const head = joined ? HEAD + ROW : HEAD;
 
-  // The tools: one column's sort, the grouping, and a filter per column, keyed by `cellKey(table, field)` and `PAPER`.
+  // The tools: one column's sort, the grouping, and a filter per column, keyed by `columnId` and `PAPER`.
   const [sort, setSort] = useState<Tools["sort"]>();
   const [groupBy, setGroupBy] = useState<string>();
   const [filters, setFilters] = useState<ReadonlyMap<string, Filter>>(new Map());
-  const ids = useMemo(() => columns.map((column) => cellKey(table.name, column.field)), [table.name, columns]);
-  const headOf = useMemo(() => new Map([[PAPER, "Paper"], ...ids.map((key, i) => [key, heads[i]] as const)]), [ids, heads]);
+  // What turning the parent tables off removed, said until the tools change again.
+  const [removed, setRemoved] = useState<{ text: string; tools: Tools }>();
+  const said = removed && removed.tools.sort === sort && removed.tools.groupBy === groupBy && removed.tools.filters === filters ? removed.text : "";
+  // A column's name outside its head: its table's name and its head while joined, its head alone while not.
+  const headOf = useMemo(
+    () => new Map([[PAPER, "Paper"], ...ids.map((key, i) => [key, joined ? `${titles.get(columns[i].table)} · ${heads[i]}` : heads[i]] as const)]),
+    [ids, heads, joined, titles, columns]
+  );
+  const names = useMemo(() => ids.map((key) => headOf.get(key)!), [ids, headOf]);
   const papers = useMemo(() => [...new Set(rows.map((entry) => entry.paperId))].map((id) => ({ id, name: name(id) })).sort(byPaperName), [rows, name]);
-  const read = useMemo(() => readTable(rows, table.name, columns, { labels, currentId: frame.currentId, papers }), [rows, table.name, columns, labels, frame.currentId, papers]);
+  const read = useMemo(() => readTable(rows, columns, { labels, currentId: frame.currentId, papers }), [rows, columns, labels, frame.currentId, papers]);
   const { lines, shown } = useMemo(() => linesOf(read, { sort, groupBy, filters }), [read, sort, groupBy, filters]);
-  const groupings = [{ id: PAPER, head: "Paper" }, ...columns.flatMap((column, i) => (column.kind === "term" ? [{ id: ids[i], head: heads[i] }] : []))];
+  const groupings = [{ id: PAPER, head: "Paper" }, ...columns.flatMap((column, i) => (column.kind === "term" ? [{ id: ids[i], head: headOf.get(ids[i])! }] : []))];
+  const join = (on: boolean) => {
+    setJoined(on);
+    setRemoved(undefined);
+    if (on) return;
+    const parents = new Set(ancestors.flatMap((ancestor) => ancestor.columns.map(columnId)));
+    const dropped = dropColumns({ sort, groupBy, filters }, parents);
+    const text = removedText(dropped.removed);
+    if (!text) return;
+    setSort(dropped.tools.sort);
+    setGroupBy(dropped.tools.groupBy);
+    setFilters(dropped.tools.filters);
+    setRemoved({ text, tools: dropped.tools });
+  };
 
   const scroller = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -96,6 +134,8 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
     setPinned(undefined);
     setCursor((was) => (was.row < lines.length ? was : { row: lines.length - 1, col: was.col }));
   }, [lines]);
+  // Fewer columns, as when the parent tables go, keep the tab stop within them.
+  useEffect(() => setCursor((was) => (was.col <= columns.length ? was : { ...was, col: columns.length })), [columns.length]);
   // A key move focuses the stop it reached once that stop is drawn, and scrolls the grid alone by the least that shows it clear of the sticky head and paper column.
   useLayoutEffect(() => {
     const grid = scroller.current;
@@ -115,8 +155,8 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
     else if (el.offsetLeft + el.offsetWidth > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = el.offsetLeft + el.offsetWidth - grid.clientWidth;
     if (cursor.row < 0) grid.scrollTop = 0;
     else if (cursor.row * ROW < grid.scrollTop) grid.scrollTop = cursor.row * ROW;
-    else if (HEAD + (cursor.row + 1) * ROW > grid.scrollTop + grid.clientHeight) grid.scrollTop = HEAD + (cursor.row + 1) * ROW - grid.clientHeight;
-  }, [cursor, lines]);
+    else if (head + (cursor.row + 1) * ROW > grid.scrollTop + grid.clientHeight) grid.scrollTop = head + (cursor.row + 1) * ROW - grid.clientHeight;
+  }, [cursor, lines, head]);
   /** Puts focus back on the grid's tab stop, as when the control that held it goes. */
   const refocus = () => {
     focusing.current = true;
@@ -124,8 +164,8 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
   };
 
   const id = useId();
-  const first = Math.max(0, Math.floor((top - HEAD) / ROW) - MARGIN);
-  const last = Math.min(lines.length, Math.ceil((top + height - HEAD) / ROW) + MARGIN);
+  const first = Math.max(0, Math.floor((top - head) / ROW) - MARGIN);
+  const last = Math.min(lines.length, Math.ceil((top + height - head) / ROW) + MARGIN);
   const drawn = Array.from({ length: last - first }, (_, i) => first + i);
   // The tab stop's line is always drawn, so focus never falls out of the grid.
   if (cursor.row >= 0 && cursor.row < lines.length && (cursor.row < first || cursor.row >= last)) drawn.push(cursor.row);
@@ -136,7 +176,7 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
   const move = (event: KeyboardEvent) => {
     // A panel's keys bubble here through React though it portals out of the grid; they are the panel's.
     if (!event.currentTarget.contains(event.target as Node)) return;
-    const page = Math.max(1, Math.floor((height - HEAD) / ROW));
+    const page = Math.max(1, Math.floor((height - head) / ROW));
     const { row, col } = cursor;
     const ctrl = event.ctrlKey || event.metaKey;
     // A modified key is the browser's or the reader's, but Ctrl or Meta with Home or End.
@@ -191,10 +231,10 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
     setPointed(undefined);
     setPinned(row);
   };
-  const toggle = (field: string) =>
+  const toggle = (key: string) =>
     setOpened((was) => {
       const next = new Set(was);
-      if (!next.delete(field)) next.add(field);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   const stop = (col: number, slot = false) => (cursor.row === -1 && cursor.col === col && Boolean(cursor.slot) === slot ? 0 : -1);
@@ -267,6 +307,14 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
               ))}
             </Select>
           </Field>
+          {ancestors.length > 0 && (
+            <span className="flex items-center gap-3">
+              <Checkbox checked={joined} className="text-xs" label="Include parent tables" onChange={(event) => join(event.target.checked)} />
+              <span className="text-xs text-muted-foreground" role="status">
+                {said}
+              </span>
+            </span>
+          )}
           {filters.size > 0 && (
             <span className="ml-auto text-xs text-muted-foreground" data-testid="rows-shown">
               Showing {shown.toLocaleString("en-US")} of {rowsLabel(rows.length)}
@@ -305,13 +353,23 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
           data-testid="rows-grid"
           ref={scroller}
           role="grid"
-          style={{ scrollPaddingTop: HEAD, scrollPaddingLeft: PAPER_TRACK }}
+          style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}
           onKeyDown={move}
           onMouseLeave={() => setPointed(undefined)}
           onScroll={measure}
         >
-          <div aria-rowindex={1} className="sticky top-0 z-20 grid w-max min-w-full border-b border-mc-line bg-background" data-head="" role="row" style={{ gridTemplateColumns: template, height: HEAD }}>
+          {joined && (
+            <div aria-hidden="true" className="sticky top-0 z-20 grid w-max min-w-full bg-background font-medium text-muted-foreground" data-band="" style={{ gridTemplateColumns: template, height: ROW }}>
+              <span className="sticky left-0 z-10 bg-background" />
+              {tables.map((each) => (
+                <span className="truncate border-l border-mc-line px-2 leading-5" key={each.name} style={{ gridColumn: `span ${each.columns.length}` }}>
+                  {each.title}
+                </span>
+              ))}
+            </div>
+          )}
+          <div aria-rowindex={1} className="sticky z-20 grid w-max min-w-full border-b border-mc-line bg-background" data-head="" role="row" style={{ gridTemplateColumns: template, height: HEAD, top: joined ? ROW : 0 }}>
             <span aria-sort={ariaSort(PAPER)} className="sticky left-0 z-10 flex min-w-0 bg-background" role="columnheader">
               <span className={`flex min-w-0 flex-1 items-center px-2 font-medium ${FOCUS}`} data-col={0} tabIndex={stop(0)}>
                 Paper
@@ -319,8 +377,9 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
               {slot(PAPER, 0)}
             </span>
             {columns.map((column, i) => (
-              <span aria-sort={ariaSort(ids[i])} className="flex min-w-0" key={column.field} role="columnheader">
-                <Head col={i + 1} head={heads[i]} opened={opened.has(column.field)} tabIndex={stop(i + 1)} onPress={() => toggle(column.field)} />
+              <span aria-sort={ariaSort(ids[i])} className={cn("flex min-w-0", ruled[i] && "border-l border-mc-line")} key={ids[i]} role="columnheader">
+                {joined && <span className="sr-only">{titles.get(column.table)}, </span>}
+                <Head col={i + 1} head={heads[i]} opened={opened.has(ids[i])} tabIndex={stop(i + 1)} onPress={() => toggle(ids[i])} />
                 {slot(ids[i], i + 1)}
               </span>
             ))}
@@ -345,13 +404,15 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
                   currentId={frame.currentId}
                   cursorCol={cursor.row === index ? cursor.col : undefined}
                   entry={rows[line.row]}
-                  heads={heads}
+                  names={names}
+                  ids={ids}
                   index={index}
                   key={index}
                   labels={labels}
                   levels={levels}
                   paper={name(rows[line.row].paperId)}
                   pinned={index === pinned}
+                  ruled={ruled}
                   setPinned={setPinned}
                   setPointed={setPointed}
                   template={template}
@@ -370,7 +431,7 @@ function RowsGrid({ frame, rows, table }: { frame: FrameRead; rows: Entry[]; tab
         )}
       </div>
       <section aria-label="Row values" aria-live="polite" className="min-h-0 w-72 shrink-0 overflow-auto" data-testid="row-panel" tabIndex={0}>
-        <RowPanel columns={columns} currentId={frame.currentId} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active].row} />
+        <RowPanel columns={table.columns} currentId={frame.currentId} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active].row} />
       </section>
     </div>
   );
@@ -450,8 +511,10 @@ const GridRow = memo(function GridRow({
   index,
   paper,
   columns,
-  heads,
+  names,
+  ids,
   levels,
+  ruled,
   template,
   labels,
   currentId,
@@ -460,12 +523,14 @@ const GridRow = memo(function GridRow({
   setPinned,
   setPointed,
 }: {
-  entry: Entry;
+  entry: TableRow;
   index: number;
   paper: string;
   columns: Column[];
-  heads: string[];
+  names: string[];
+  ids: string[];
   levels: Level[];
+  ruled: boolean[];
   template: string;
   labels: Map<string, string>;
   currentId: (vocabulary: string, id: string) => string;
@@ -500,11 +565,12 @@ const GridRow = memo(function GridRow({
           col={i + 1}
           column={column}
           currentId={currentId}
-          head={heads[i]}
-          key={column.field}
+          head={names[i]}
+          key={ids[i]}
           labels={labels}
           level={levels[i]}
-          row={entry.row}
+          row={rowFor(entry, column)}
+          ruled={ruled[i]}
           tabIndex={cursorCol === i + 1 ? 0 : -1}
           onPress={() => setPinned(index)}
         />

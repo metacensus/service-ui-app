@@ -17,7 +17,7 @@ const table: RecordTable = { name: "sample", title: "Sample", parent: undefined,
 describe("TableDrawer", () => {
   const html = renderToString(
     <QueryClientProvider client={new QueryClient()}>
-      <TableDrawer frame={frame} paperIds={new Set()} runId="run-1" table={table} topicId="topic-1" onClose={() => {}} />
+      <TableDrawer frame={frame} paperIds={new Set()} runId="run-1" table={table} topicId="topic-1" tree={{ tables: new Map([["sample", table]]), roots: ["sample"] }} onClose={() => {}} />
     </QueryClientProvider>
   );
 
