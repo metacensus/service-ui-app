@@ -23,7 +23,7 @@ const props: PropSigned[] = [
       topicId: "t1",
       type: Prop_Type.GuidelineStatement,
       description: words.guideline,
-      guideline: { level: "high", strength: "", questionIds: ["q1"], reason: "", publishedLevel: "" },
+      guideline: { level: "high", strength: "", evidence: [{ questionId: "q1" }], reason: "", publishedLevel: "" },
     },
   },
 ];

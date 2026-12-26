@@ -182,7 +182,7 @@ async function servePaper(page: Page, origin: string) {
     topicId: "t1",
     type: Prop_Type.GuidelineStatement,
     description: words.guideline,
-    guideline: { level: "High", strength: "", questionIds: ["q1"], reason: "", publishedLevel: "" },
+    guideline: { level: "High", strength: "", evidence: [{ questionId: "q1" }], reason: "", publishedLevel: "" },
   });
   const file = (id: string, sha256: string): Promise<PublicationFile> =>
     sealed(org, { id, recorded, authorId: "u2", publicationVersionId: "v1", sha256, name: words.file }, "metacensus.v1.PublicationFile");

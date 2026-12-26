@@ -14,7 +14,7 @@ const GuidelineFacts = ({ topicId, statement }: { topicId: string; statement: Pr
   const { members } = useTopicMembers(topicId);
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
   const guideline = statement.content.guideline ?? blankGuideline;
-  const rests = guideline.questionIds.map((id) => ({ id, question: questions.data?.find((q) => q.id === id) }));
+  const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.data?.find((q) => q.id === id) }));
   const methodologyIds = [...new Set(rests.flatMap(({ question }) => (question ? [question.methodologyId] : [])))];
   const methodologies = useQueries({ queries: methodologyIds.map(methodologyQuery) });
   const methodologyOf = (id: string) => methodologies[methodologyIds.indexOf(id)]?.data;

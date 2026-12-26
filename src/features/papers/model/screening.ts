@@ -34,8 +34,6 @@ const lineOf = (screening?: (typeof SCREENINGS)[number]): string =>
 
 export const proposalLine = (prop: Prop | undefined): string => lineOf(prop && screeningOf(prop.content.type));
 
-const PROPOSAL_LINES = [lineOf(), ...SCREENINGS.map(lineOf)];
-
 /** What a screening's majority is, a tally and not a decision: "passing" holds while more than half of those counted vote For. */
 const STATES: Record<Majority, string> = { for: "passing", against: "failing", open: "open" };
 

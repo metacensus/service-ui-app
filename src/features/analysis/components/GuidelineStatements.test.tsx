@@ -39,14 +39,14 @@ const statement: Prop = {
     topicId: "t1",
     type: Prop_Type.GuidelineStatement,
     description: "Genotype before prescribing clopidogrel.",
-    guideline: { level: "strong", strength: "high", questionIds: ["evq:1"], reason: "Newer trials.", publishedLevel: "weak" },
+    guideline: { level: "strong", strength: "high", evidence: [{ questionId: "evq:1" }], reason: "Newer trials.", publishedLevel: "weak" },
   },
 };
 
 const draft: GuidelineDraft = {
   ...blankGuideline,
   text: "Genotype first.",
-  questionIds: ["evq:1"],
+  evidence: [{ questionId: "evq:1" }],
   level: "strong",
   strength: "high",
 };
@@ -107,8 +107,8 @@ describe("guidelineErrors", () => {
 
   it("asks for the text, the questions and a level on the scale", () => {
     expect(Object.keys(guidelineErrors({ ...blankGuideline, level: "na" }, scalesOf(methodology))).sort()).toEqual([
+      "evidence",
       "level",
-      "questionIds",
       "text",
     ]);
   });
@@ -132,7 +132,7 @@ describe("proposeGuideline", () => {
         topicId: "t1",
         type: Prop_Type.GuidelineStatement,
         description: "Genotype first.",
-        guideline: { level: "strong", strength: "high", questionIds: ["evq:1"], reason: "", publishedLevel: "strong" },
+        guideline: { level: "strong", strength: "high", evidence: [{ questionId: "evq:1" }], reason: "", publishedLevel: "strong" },
       },
     });
   });

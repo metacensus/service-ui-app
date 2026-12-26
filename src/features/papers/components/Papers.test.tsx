@@ -31,10 +31,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
   };
 });
 
-import { canSignQuery } from "@/hooks/useCanSign";
 import { memberListQuery } from "@/features/members/queries";
 import { topicVotesQuery } from "@/hooks/useProps";
-import appQueryClient from "@/lib/queryClient";
 import { papersQuery } from "../data/papers";
 import { publicationsOf } from "../model/names";
 import { paperScreeningQuery, screeningQuery } from "../data/screening";

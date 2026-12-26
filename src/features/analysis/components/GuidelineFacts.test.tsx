@@ -35,7 +35,7 @@ const statement: Prop = {
     topicId: "t1",
     type: Prop_Type.GuidelineStatement,
     description: "Genotype before prescribing clopidogrel.",
-    guideline: { level: "strong", strength: "high", questionIds: ["evq:1"], reason: "Newer trials.", publishedLevel: "weak" },
+    guideline: { level: "strong", strength: "high", evidence: [{ questionId: "evq:1" }], reason: "Newer trials.", publishedLevel: "weak" },
   },
 };
 

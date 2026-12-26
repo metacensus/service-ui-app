@@ -1,9 +1,10 @@
 import { Prop_Type, Vote_Position, type Vote, type VoteSigned } from "@metacensus/library-api";
 import { ToastProvider } from "@metacensus/library-ui";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { memberListQuery } from "@/features/members/queries";
 import { canSignQuery } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
@@ -11,7 +12,7 @@ import { VoteDialog } from ".";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { kindOf, nextWaiting, POSITIONS, type Position, positionOf, sectionsOf, statementsOf, votesOfProp } from "./positions";
 import { clearVoteDraft, keepVoteDraft, readVoteDraft } from "./voteDraft";
-import { StatementCardView } from "./StatementCard";
+import { StatementCard, StatementCardView } from "./StatementCard";
 import { VoteForm } from "./VoteForm";
 import { VoteReasons } from "./VoteReasons";
 
@@ -116,12 +117,14 @@ describe("positions", () => {
 describe("statement card", () => {
   const statement = prop("s1", Prop_Type.Statement, "2026-01-01T00:00:00.000Z");
   const votes = [vote("user:1", Vote_Position.For), vote("user:2", Vote_Position.Against)];
+  const members = ["user:1", "user:2", "user:3", "user:4", "user:5"].map((id) => ({ id }));
 
   it("shows the statement, its tally and the caller's own position", () => {
     const html = renderToStaticMarkup(
       <StatementCardView
         statement={statement}
         votes={votes}
+        members={members}
         status="success"
         onRetry={noop}
         mine={votes[1]}
@@ -129,7 +132,7 @@ describe("statement card", () => {
       />
     );
     expect(html).toContain("<h2 class=\"mc-card-title\">Statement s1</h2>");
-    expect(html).toContain("1 of 2 votes");
+    expect(html).toContain("1 of 5 members");
     expect(html).toContain('<span class="mc-chip mc-chip-red">Your vote: Against</span>');
     expect(html).toContain("Change your vote");
   });
@@ -137,14 +140,15 @@ describe("statement card", () => {
   it("marks its kind beside the caller's position and draws a kind's detail above the tally", () => {
     const html = (node: Prop, extra = {}) =>
       renderToStaticMarkup(
-        <StatementCardView statement={node} votes={votes} status="success" onRetry={noop} mine={votes[1]} onVote={noop} {...extra} />
+        <StatementCardView statement={node} votes={votes} members={members} status="success" onRetry={noop} mine={votes[1]} onVote={noop} {...extra} />
       );
     expect(html(statement)).toContain(">Statement</span>");
     const guideline = prop("g1", Prop_Type.GuidelineStatement, "2026-01-01T00:00:00.000Z");
-    const marked = html(guideline, { detail: <p>Rests on facts</p> });
+    const onGuideline = votes.map((v) => ({ ...v, content: v.content && { ...v.content, propId: "g1" } }));
+    const marked = html(guideline, { detail: <p>Rests on facts</p>, votes: onGuideline, mine: onGuideline[1] });
     expect(marked).toContain(">Guideline statement</span>");
     expect(marked).toContain("Your vote: Against");
-    expect(marked.indexOf("Rests on facts")).toBeLessThan(marked.indexOf("1 of 2 votes"));
+    expect(marked.indexOf("Rests on facts")).toBeLessThan(marked.indexOf("mc-meter"));
   });
 
   it("takes only its own prop's votes from the topic's one read", () => {
@@ -156,7 +160,7 @@ describe("statement card", () => {
   it("styles Vote as the primary action and Change your vote as secondary", () => {
     const render = (mine: VoteSigned | undefined) =>
       renderToStaticMarkup(
-        <StatementCardView statement={statement} votes={votes} status="success" onRetry={noop} mine={mine} onVote={noop} />
+        <StatementCardView statement={statement} votes={votes} members={members} status="success" onRetry={noop} mine={mine} onVote={noop} />
       );
     expect(render(undefined)).toMatch(/mc-button-primary[^>]*>Vote</);
     expect(render(votes[0])).toMatch(/mc-button-secondary[^>]*>Change your vote</);
@@ -165,13 +169,13 @@ describe("statement card", () => {
   it("offers a non-member no Vote, and a voted card is compact", () => {
     const html = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
-        <StatementCardView statement={statement} author="Ada" votes={votes} status="success" onRetry={noop} mine={votes[0]} canVote={false} compact onVote={noop} />
+        <StatementCardView statement={statement} author="Ada" votes={votes} members={members} status="success" onRetry={noop} mine={votes[0]} canVote={false} compact onVote={noop} />
       </QueryClientProvider>
     );
     expect(html).not.toContain(">Vote<");
     expect(html).not.toContain("Change your vote");
     expect(html).not.toContain("by Ada");
-    expect(html).toContain("1 of 2 votes");
+    expect(html).toContain("1 of 5 members");
     expect(html).toContain("A member");
   });
 
@@ -180,7 +184,7 @@ describe("statement card", () => {
       <QueryClientProvider client={queryClient}>
         <StatementCardView
           statement={statement}
-          votes={votes}
+          votes={votes} members={members}
           status="success"
           onRetry={noop}
           mine={undefined}
@@ -200,6 +204,7 @@ describe("statement card", () => {
       <StatementCardView
         statement={statement}
         votes={[]}
+        members={members}
         status="success"
         onRetry={noop}
         mine={undefined}
@@ -216,6 +221,7 @@ describe("statement card", () => {
         statement={{ ...statement, conclusion: "passed", concluded: "2026-02-01" }}
         author="Ada"
         votes={votes}
+        members={members}
         status="success"
         onRetry={noop}
         mine={undefined}
@@ -232,6 +238,7 @@ describe("statement card", () => {
         <StatementCardView
           statement={statement}
           votes={undefined}
+          members={undefined}
           status={status}
           error="boom"
           onRetry={noop}
@@ -239,8 +246,26 @@ describe("statement card", () => {
           onVote={noop}
         />
       );
-    expect(render("pending")).toContain("Loading votes");
+    expect(render("pending")).toContain("Loading the tally");
     expect(render("error")).toContain("Could not load the votes: boom");
+  });
+
+  it("names the members when they are what failed", () => {
+    const html = renderToStaticMarkup(
+      <StatementCardView
+        statement={statement}
+        votes={votes}
+        members={undefined}
+        status="error"
+        failed="members"
+        error="boom"
+        onRetry={noop}
+        mine={undefined}
+        onVote={noop}
+      />
+    );
+    expect(html).toContain("Could not load the members the votes are counted out of: boom");
+    expect(html).not.toContain("Could not load the votes");
   });
 });
 
@@ -359,5 +384,47 @@ describe("signed dialogs", () => {
 
   it.each(dialogs)("%s names no device's own prompt", (_, dialog) => {
     expect(renderOn(true, dialog)).not.toMatch(/Face ID|Touch ID/);
+  });
+});
+
+describe("StatementCard", () => {
+  const statement = prop("s1", Prop_Type.Statement, "2026-01-01T00:00:00.000Z");
+  const members = ["user:1", "user:2"].map((id) => ({ id }));
+  const read = (state: "pending" | "error" | "stale") => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+    const query = client.getQueryCache().build(client, { queryKey: [...memberListQuery("topic:1").queryKey] });
+    if (state === "error") query.setState({ status: "error", error: new Error("boom") });
+    if (state === "stale") query.setState({ status: "error", error: new Error("boom"), data: members });
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <StatementCard
+          topicId="topic:1"
+          statement={statement}
+          votes={{ data: [vote("user:1", Vote_Position.For)], status: "success", error: null, refetch: (async () => {}) as never }}
+          userId="user:1"
+          canVote
+          open={false}
+          onOpen={() => {}}
+          onClose={() => {}}
+          onCast={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+  };
+
+  it("waits on the members as well as the votes", () => {
+    expect(read("pending")).toContain("Loading the tally");
+  });
+
+  it("says the members could not load when they are what failed", () => {
+    const html = read("error");
+    expect(html).toContain("Could not load the members the votes are counted out of: boom");
+    expect(html).not.toContain("Could not load the votes");
+  });
+
+  it("keeps the meter when a members refetch fails over data it already has", () => {
+    const html = read("stale");
+    expect(html).toContain("1 of 2 members");
+    expect(html).not.toContain("Could not load");
   });
 });
