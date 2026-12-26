@@ -45,6 +45,8 @@ describe("Protocol", () => {
       expect(html).toContain("2 elements");
       expect(html).toMatch(/<a[^>]*href="\/topics\/t1\/topic-protocol"[^>]*>Open the protocol</);
       expect(html).not.toContain("<button");
+      expect(html).not.toContain("View protocol");
+      expect(html).not.toContain("Edit protocol");
     }
   });
 

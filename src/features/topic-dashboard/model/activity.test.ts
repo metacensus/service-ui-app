@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PaperRow } from "@/features/papers";
 import { activityEvents, ago, KINDS, segments, weekStart, weeklyBins, type Kind } from "./activity";
 import type { TopicRecords } from "./counts";
+import { pagesOf } from "./pages";
 
 const now = new Date("2026-12-21T10:00:00Z");
 const at = (iso: string) => `${iso}T12:00:00Z`;
@@ -93,6 +94,12 @@ describe.each(Object.entries(fields))("the activity of the %s topic", (_name, fi
     expect(events.length - linked.length).toBe(field.unlinked);
     for (const event of linked) expect(event.to).toMatch(/^\/topics\/t1\/topic-[a-z-]+(\/[a-z-]+)?$/);
     expect(events.every((event) => event.to !== "/topics/t1/topic-dashboard")).toBe(true);
+  });
+
+  it("links a member event to Members and a run event to the Extraction tab given", () => {
+    const tabbed = activityEvents("t1", field.records, "data");
+    for (const event of tabbed.filter((event) => event.kind === "member")) expect(event.to).toBe("/topics/t1/topic-members");
+    for (const event of tabbed.filter((event) => event.kind === "run")) expect(event.to).toBe(pagesOf("t1", "data").extraction);
   });
 
   it("bins the last 16 weeks by kind, each week starting on a Monday", () => {

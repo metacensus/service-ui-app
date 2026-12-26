@@ -78,7 +78,6 @@ test.beforeEach(async ({ context, page }) => {
   await answer("/topic/t1/member", { items: [{ id: "u1" }] });
   await answer("/user/u1", { id: "u1", name: "Ada Lovelace" });
   await answer("/user/u1/key", { items: [] });
-  // The page lists the protocol's registrations beside the draft.
   await page.route(new RegExp(`${api}/topic/t1/protocol/[^/]+/registration$`), (route) =>
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) })
   );

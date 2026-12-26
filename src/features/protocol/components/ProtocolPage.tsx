@@ -10,10 +10,10 @@ import { sameSections } from "../model/registration";
 import { NotAvailable } from "./NotAvailable";
 import { ProtocolCreate } from "./ProtocolCreate";
 import { ProtocolDraft } from "./ProtocolDraft";
-import { ProtocolSections } from "./ProtocolView";
+import { ProtocolSections } from "./ProtocolSections";
 import { RegisterPanel } from "./RegisterPanel";
 
-/** A topic with no protocol yet: a member creates it here, from the start chooser to the editor, and Cancel returns to this state. */
+/** A topic with no protocol yet; a member creates it here. */
 function NoProtocol({ topicId, member }: { topicId: string; member: boolean }) {
   const [creating, setCreating] = useState(false);
   if (creating) return <ProtocolCreate topicId={topicId} onDone={() => setCreating(false)} />;

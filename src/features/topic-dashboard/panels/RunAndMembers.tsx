@@ -24,7 +24,8 @@ const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; f
 /** The run, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
-  const pages = pagesOf(topicId, useExtractionTab(topicId));
+  const tab = useExtractionTab(topicId);
+  const pages = pagesOf(topicId, tab);
   const extractionLink = routerLink(pages.extraction);
   const reviewLink = routerLink(pages.review);
   const { rows, review } = extraction;

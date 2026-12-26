@@ -56,7 +56,6 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
       </Card>
     );
 
-  // A non-member has nothing to vote on; the join band above this card holds their one Ask to join.
   if (userId === undefined || !isMember(members.data ?? [], userId)) return null;
 
   const { lost, arriving, retry } = unreadLines(Object.keys(LINE_NEEDS) as LineKey[], records, reads);

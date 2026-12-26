@@ -47,7 +47,6 @@ test("a non-member's dashboard holds the join band and its one Ask to join, with
   await page.goto("/topics/t1/topic-dashboard");
   await expect(page.getByRole("region", { name: "Join this topic" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask to join" })).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Open for you" })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

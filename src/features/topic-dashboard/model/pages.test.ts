@@ -8,6 +8,10 @@ describe("pagesOf", () => {
     for (const stage of topicFlowStages("t1", {}, undefined, "data")) expect(pages, stage.name).toContain(stage.href);
   });
 
+  it("opens Extraction where the flow nav does by default", () => {
+    expect(topicFlowStages("t1", {}, undefined, "review")).toContainEqual(expect.objectContaining({ href: pagesOf("t1").extraction }));
+  });
+
   it("opens Extraction on Review unless a tab is named", () => {
     expect(pagesOf("t2").extraction).toBe("/topics/t2/topic-review");
     expect(pagesOf("t2", "data").extraction).toBe("/topics/t2/topic-review/data");
