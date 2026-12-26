@@ -25,7 +25,7 @@ async function open(page: Page) {
   );
   await serveFake(page, createFake({ fixture: studiesFixture(), replies: [[PROPOSAL]] }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
-  const steps = page.getByRole("region", { name: "Agent's model" });
+  const steps = page.getByRole("region", { name: "Model", exact: true });
   const studies = page.getByRole("region", { name: "Studies" });
   await expect(studies.getByRole("grid", { name: "Studies" })).toBeVisible();
   const chat = page.getByRole("complementary", { name: "Stats agent" });

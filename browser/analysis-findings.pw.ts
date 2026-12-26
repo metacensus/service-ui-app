@@ -268,5 +268,5 @@ test("the stage bar carries the named run to Extraction and back, and no other r
 
 test("a topic with no finished run shows its empty state", async ({ page }) => {
   await page.goto("/topics/t1/topic-analysis");
-  await expect(page.getByText("Results across the papers appear here once a run over them finishes.")).toBeVisible();
+  await expect(page.getByText("No run yet.")).toBeVisible();
 });

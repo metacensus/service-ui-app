@@ -78,6 +78,13 @@ describe("the shelf's tabs", () => {
     expect(markup({})).toContain("All results (3)");
   });
 
+  it("frame the Results section as a card, its Compare and All results beside the title and the open result beneath the tabs", () => {
+    const html = markup({ children: <p>The open result</p> });
+    expect(html).toMatch(/<section[^>]*rounded-lg border[^>]*><h2[^>]*>Results<\/h2><div[^>]*absolute[^>]*><div[^>]*><button[^>]*>Compare<\/button>.*All results \(3\)/);
+    expect(html.indexOf("role=\"tablist\"")).toBeLessThan(html.indexOf("The open result"));
+    expect(html.indexOf("The open result")).toBeGreaterThan(html.indexOf("All results (3)"));
+  });
+
   it("hold a Draft tab for a revision not yet run", () => {
     expect(markup({})).not.toContain("Draft");
     const html = markup({ draft: 3, selected: DRAFT });
