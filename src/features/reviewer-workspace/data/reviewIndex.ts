@@ -1,5 +1,5 @@
 import type { Value } from "@metacensus/library-api";
-import type { Identity, ProvSource } from "../types";
+import type { Identity } from "../types";
 import type { Passage, ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
@@ -38,7 +38,7 @@ export type ReviewIndex = {
   papers: ReviewIndexPaper[];
 };
 
-export type ReviewTaskHeaderState =
+type ReviewTaskHeaderState =
   | "row"
   | "study_wide"
   | "none"
@@ -63,7 +63,7 @@ export type ReviewTaskQuestion = {
   values: ReviewTaskValue[];
 };
 
-export type ReviewTaskCitation = {
+type ReviewTaskCitation = {
   location: string;
   label: string;
   quote: string;
@@ -73,7 +73,7 @@ export type ReviewTaskCitation = {
   source: number;
 };
 
-export type ReviewTaskValue = {
+type ReviewTaskValue = {
   field: string;
   value: unknown;
   extraction_certainty?: string;

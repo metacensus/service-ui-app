@@ -19,7 +19,7 @@ The SPA host never proxies to an API. Putting the SPA and the API on one origin 
 Install dependencies:
 
 ```bash
-npm install
+pnpm install
 ```
 
 Copy the environment template and adjust as needed:
@@ -31,7 +31,7 @@ cp .env.example .env
 Start the dev server:
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 The app runs on Vite's default port (http://localhost:5173). The dev server stands
@@ -48,32 +48,32 @@ The app supports the browsers that have WebAuthn.
 
 | Command                  | Description                                         |
 | ------------------------ | --------------------------------------------------- |
-| `npm run dev`            | Start the Vite dev server                           |
-| `npm run build`          | Build the production bundle to `dist/`              |
-| `npm run preview`        | Preview the production build locally                |
-| `npm run tsc`            | Type-check the SPA (`tsc --noEmit`)                 |
-| `npm test`               | Run the test suite                                  |
-| `npm run e2e`            | Check signed writes against the standard API        |
-| `npm run test:browser`   | Run the browser specs against the built app         |
+| `pnpm dev`               | Start the Vite dev server                           |
+| `pnpm build`             | Build the production bundle to `dist/`              |
+| `pnpm preview`           | Preview the production build locally                |
+| `pnpm tsc`               | Type-check the SPA (`tsc --noEmit`)                 |
+| `pnpm test`              | Run the test suite                                  |
+| `pnpm e2e`               | Check signed writes against the standard API        |
+| `pnpm test:browser`      | Run the browser specs against the built app         |
 
 ## Testing
 
-There is no linter (`eslint` / `npm run lint`). Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`:
+There is no linter (`eslint` / `pnpm lint`). Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`:
 
 ```bash
 make check
 ```
 
-`make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a light Chromium project, and each page also passes an axe accessibility check under both colour schemes. Set `BASE_URL` to run them against a server that is already up.
+`make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a `chromium` project, and each page also passes an axe accessibility check under both colour schemes. Set `BASE_URL` to run them against a server that is already up.
 
-The passkey spec runs in the light Chromium project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
+The passkey spec runs in the `chromium` project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
 
 CI also builds the `metacensus/service-ui-app` image and probes it with `make test-image SERVICE_IMAGE=<image>`: it serves `/` and SPA deep links, 404s a missing asset, serves pdf.js's worker as JavaScript, and refuses to be framed. Run the probe only if you changed the Dockerfile or Caddy config.
 
 For a browser check of the vote list, start an API on `:3001` (for example [service-api-standard](https://github.com/metacensus/service-api-standard), following its README, with seed data), then:
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
 1. Open http://localhost:5173 and sign in (use an account from your API's seed data).
@@ -83,7 +83,7 @@ npm run dev
 
 ### End-to-end test
 
-After `npm ci` and `make browsers`, run `npm run e2e` with Node 26 and Docker Compose v2 or later using Linux containers. The first run downloads the [standard API](https://github.com/metacensus/service-api-standard) and Postgres images.
+After `make deps` and `make browsers`, run `pnpm e2e` with Node 26 and Docker Compose v2 or later using Linux containers. The first run downloads the [standard API](https://github.com/metacensus/service-api-standard) and Postgres images.
 
 The test builds the SPA and starts a disposable Compose project. Chromium registers a virtual passkey, signs out and back in, and reloads the dashboard with the refresh cookie. For a topic, a proposal and a vote, the test checks the signing notice, counts one passkey assertion and reads the saved record back from the API. Each pull request runs this test separately from `make check`.
 

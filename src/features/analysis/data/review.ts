@@ -6,6 +6,7 @@ import {
 } from "@metacensus/library-api";
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
+import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
 import type { QuestionData } from "../model/review";
 
 // One query per record. The API serves no question data yet, so that read is
@@ -82,7 +83,14 @@ export function useSave(
           ...cached.filter((a) => a.paperId !== answer.paperId || a.criterionId !== answer.criterionId),
           answer,
         ]);
-      } else client.setQueryData(grades, [saved as Grade]);
+      } else {
+        client.setQueryData(grades, [saved as Grade]);
+        // A submit changes who holds the question unsubmitted, and what every holder sees of it.
+        if (save.grade.submit) {
+          void client.invalidateQueries({ queryKey: evidenceQuestionsQuery(topicId).queryKey });
+          void client.invalidateQueries({ queryKey: questionGradesQuery(topicId, questionId).queryKey });
+        }
+      }
     },
     onError: () =>
       Promise.all([
@@ -96,7 +104,7 @@ export function useSave(
 export const questionDataQuery = (topicId: string, questionId: string, paperId: string) =>
   queryOptions({
     queryKey: key(topicId, "data", questionId, paperId),
-    queryFn: async (): Promise<QuestionData | null> => null, // library-api#198
+    queryFn: async (): Promise<QuestionData | null> => null, // https://github.com/metacensus/library-api/issues/198
   });
 
 /** The paper's title, shown beneath its name; and its publication, whose files hold the paper's PDF. */

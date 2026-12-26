@@ -14,6 +14,8 @@ type ReviewValueDetailProps = {
   rules: ValueRuleSet | undefined;
   /** The document's sources, which a rule's passages are objects of. */
   sources: readonly ReviewSource[];
+  /** What kind of item this is and where its source line sits. */
+  meta: string;
 };
 
 const ReviewValueDetail = ({
@@ -22,6 +24,7 @@ const ReviewValueDetail = ({
   value,
   rules,
   sources,
+  meta,
 }: ReviewValueDetailProps) => {
   const cited = evidence.links.some((link) => link.subject === subject);
   const items = [
@@ -48,6 +51,7 @@ const ReviewValueDetail = ({
       as="section"
       level={2}
       title="Where the value comes from"
+      meta={meta || undefined}
       className="[overflow-wrap:anywhere]"
     >
       <div data-testid="value-detail">

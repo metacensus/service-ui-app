@@ -13,7 +13,8 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
-import { isDerived, printed } from "../studies/model";
+import { derived as frameDerives } from "@metacensus/library-api/analysis";
+import { printed } from "../studies/model";
 import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -81,7 +82,7 @@ export type RunReads = {
 };
 
 /** The most results read at once. */
-export const READS_AT_ONCE = 6;
+const READS_AT_ONCE = 6;
 
 /** A value's id: the vocabulary entry a term names. A pending term, which names
  *  none, and a value of a field with no vocabulary have no id, since a filter's
@@ -89,7 +90,8 @@ export const READS_AT_ONCE = 6;
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
 
 export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
-  const entities = run.frames.find((frame) => frame.version === schemaVersion)?.entities ?? [];
+  const frame = run.frames.find((f) => f.version === schemaVersion);
+  const entities = frame?.entities ?? [];
   return {
     parents: Object.fromEntries(entities.map((entity) => [entity.name, entity.parent])),
     fields: entities.flatMap((entity) =>
@@ -99,7 +101,7 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
         entity: entity.name,
         description: field.description,
         required: field.required,
-        derived: isDerived(field),
+        derived: frame !== undefined && frameDerives(frame, entity.name, field.name),
         vocabulary: field.vocabulary,
         printedField: field.printedField,
       })),
@@ -165,7 +167,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
-export const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
+const idsOf = (row: Row, field: Field | undefined, includeDerived: boolean): string[] =>
   !field || (!includeDerived && field.derived) ? [] : (row.cells[field.name] ?? []);
 
 /** A field's fill, its vocabulary's entries with the rows and papers that hold
@@ -271,13 +273,13 @@ export const VALUES = { reported: "Reported", derived: "Reported and derived" } 
 const depth = (data: RunData, entity: string): number => (data.parents[entity] ? 1 + depth(data, data.parents[entity]!) : 0);
 
 /** How a selection's two counts read for a reader: "events" or "total". */
-export type CountRole = "events" | "total";
+type CountRole = "events" | "total";
 
 /** A count field the run derived, which a selection keeping reported values cannot read. */
 export type DerivedCount = { role: CountRole; field: string };
 
 /** The selection's count fields the run derived, when it keeps reported values only. */
-export const derivedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): DerivedCount[] =>
+const derivedCounts = (data: RunData, counts: AnalysisCounts | undefined, includeDerived: boolean): DerivedCount[] =>
   includeDerived || !counts
     ? []
     : (["events", "total"] as const).flatMap((role) => (fieldOf(data, counts[role])?.derived ? [{ role, field: counts[role] }] : []));
@@ -306,7 +308,7 @@ export const readingOf = (selection: AnalysisSelection | undefined): Reading =>
     : { filters: filtersOf(selection), arms: [] };
 
 /** The ancestors of a row, itself first. */
-export const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
+const chainOf = (byKey: Map<string, Row>, row: Row): Row[] => {
   const chain: Row[] = [];
   for (let at: Row | undefined = row; at; at = byKey.get(at.parentKey)) chain.push(at);
   return chain;
@@ -407,22 +409,22 @@ export function refusedStudies(
 }
 
 /** What the spec's studies and the run's rows say of a selection's derived counts: the rows the reading keeps, the
- *  count fields the analysis refuses, whether no study it would read is left, and each study refused with its reason. A
- *  spec that names studies is read by them, as the worker reads it; one that names none, by the run's rows. */
+ *  count fields the analysis refuses, whether no study it would read is left, whether it is read by the run's rows,
+ *  and each study refused with its reason. A spec with a study standing is read by its studies, as the worker reads
+ *  it; one with none standing, whether it names none or the member left out each it names, by the run's rows. */
 export function checkCounts(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined) {
   const includeDerived = selection?.includeDerived ?? false;
-  const reading = readingOf(selection);
   const counted = selectionKeeps(data, selection);
   const held = comparability?.studies ?? [];
   const spec = refusedStudies(data, held, includeDerived, selection?.counts);
-  const derived = held.length > 0 ? spec.derived : leftOutByCounts(data, reading, includeDerived, selection?.counts);
   const standing = held.filter((study) => !(comparability?.exclusions ?? []).some((e) => e.paperId === study.paperId));
+  const byRows = standing.length === 0;
+  const derived = byRows ? leftOutByCounts(data, readingOf(selection), includeDerived, selection?.counts) : spec.derived;
   const every =
-    derived.length > 0 &&
-    (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.rows === 0 && counted.ofRows > 0);
-  const reason = derivedReason(derived);
-  const refused = new Map(derived.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
-  return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, refused };
+    derived.length > 0 && (byRows ? counted.rows === 0 && counted.ofRows > 0 : standing.every((study) => spec.papers.includes(study.paperId)));
+  const reason = derivedReason(spec.derived);
+  const refused = new Map(spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]));
+  return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, byRows, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */
@@ -431,7 +433,7 @@ export const plainOf = (name: string) => name.replaceAll("_", " ");
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** A clause's field in which a study's row holds no coded value. */
-export type Unsaid = {
+type Unsaid = {
   text: string;
   /** The field of the clause or filter, as a reader names it. */
   field: string;
@@ -596,7 +598,7 @@ export const CLAUSES: [Clause, string, AnalysisSpec_Part][] = [
 ];
 
 /** The exposure's pair is the comparator, and the comparator's the exposure. */
-export const pairOf = (selection: AnalysisSelection, clause: Clause) =>
+const pairOf = (selection: AnalysisSelection, clause: Clause) =>
   clause === "exposure" ? selection.comparator : clause === "comparator" ? selection.exposure : undefined;
 
 /** What a filter panel edits: a clause, a filter by its field, or a filter yet to be added. */
@@ -630,7 +632,7 @@ const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined
 /** Whether `working` differs from the filter its panel opened on. */
 export const changedBy = (opened: AnalysisFilter | undefined, working: AnalysisFilter | undefined) => !sameFilter(opened, working);
 
-/** The filter a panel writes when it closes, or undefined for no write. A field the member chose gives the working filter
+/** The filter a panel's Done writes, or undefined for no write. A field the member chose gives the working filter
  *  whole, unless another clause or filter now uses it (`usedElsewhere`) or the slot, empty when the panel opened, has been
  *  filled since. The field the panel opened on gives the saved filter with the values the member ticked added, those they
  *  unticked removed, and the operator replaced only if they flipped it, unless the saved slot holds another field now, as

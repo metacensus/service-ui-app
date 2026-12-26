@@ -32,7 +32,7 @@ export const memberTopicsQuery = (memberId: string | undefined) =>
 export const useTopics = () => useQuery({ ...topicsQuery, select: flatTopics });
 
 /** One topic as signed: the one read of it, whose projections are `useTopic` and the mark's record. */
-export const topicQuery = (topicId: string) =>
+const topicQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["topic", topicId],
     queryFn: (): Promise<TopicSigned> => apiClient.getTopicSigned({ topicId }),
@@ -57,9 +57,6 @@ export const membersQuery = (topicId: string) =>
       );
     },
   });
-
-export const useMembers = (topicId: string) =>
-  useQuery(membersQuery(topicId));
 
 /** Under `membersQuery`'s key, so invalidating a topic's members recounts them. */
 export const memberCountQuery = (topicId: string) =>

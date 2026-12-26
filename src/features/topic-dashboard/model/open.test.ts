@@ -116,6 +116,9 @@ describe.each(Object.keys(topics))("openLines over a %s topic", (field) => {
   it("lists the members of each line, the record's own text beside it", () => {
     expect(entries("statements").map((entry) => entry.label)).toEqual(topic.statements);
     expect(entries("members").map((entry) => entry.label)).toEqual(topic.members);
+    for (const entry of entries("statements")) expect(entry.to).toBe(page("topic-consensus-statements"));
+    for (const entry of entries("members")) expect(entry.to).toBe(page("topic-contributors"));
+    for (const line of lines.filter((line) => line.key !== "review")) expect(line.entries).toHaveLength(line.count);
     expect(entries("screening").map((entry) => entry.key)).toEqual(topic.screening);
     expect(entries("unscreened").map((entry) => [entry.key, entry.paperId, entry.to])).toEqual(topic.unscreened.map((id) => [id, id, page(`topic-papers/${id}`)]));
     expect(entries("review").map((entry) => entry.label)).toEqual(topic.review);

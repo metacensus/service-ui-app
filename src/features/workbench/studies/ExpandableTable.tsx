@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { DataTable, type DataTableColumn } from "@metacensus/library-ui";
 
-// stand-in: library-ui#611
+// stand-in: https://github.com/metacensus/library-ui/issues/611
 /** DataTable rows that expand in place to a full-width band of detail, with a
- *  per-row action: the shape library-ui#611 asks for. The first column holds
+ *  per-row action: the shape https://github.com/metacensus/library-ui/issues/611 asks for. The first column holds
  *  each row's toggle; an open row is followed by a row of its own whose one
  *  cell spans every column. The table's pager is hidden, since a band is a
  *  row to it. */
@@ -54,7 +54,7 @@ export function ExpandableTable<R>({
     key: column.key,
     header: column.header,
     value: ({ row }) => column.value?.(row) ?? "",
-    render: ({ row, band }) => {
+    render: ({ row, band }, view) => {
       if (band) {
         return at === 0 ? (
           <div ref={span} data-band role="region" aria-label={`Data drawn from ${rowLabel(row)}`} className="py-2 pl-6 font-normal">
@@ -62,7 +62,7 @@ export function ExpandableTable<R>({
           </div>
         ) : null;
       }
-      const content = column.render ? column.render(row) : String(column.value?.(row) ?? "");
+      const content = column.render ? column.render(row, view) : String(column.value?.(row) ?? "");
       if (at !== 0) return content;
       const expanded = open.has(rowKey(row));
       return (

@@ -2,7 +2,6 @@ import type { Tone } from "@metacensus/library-ui";
 import type { Judgment } from "@metacensus/library-api";
 import { judgedState, type JudgedState } from "@/features/extraction";
 import type { ReviewIndexPaper } from "../data/reviewIndex";
-import type { ReviewComment } from "../types";
 
 export type RowReviewState = "approved" | "corrected" | "flagged" | "open";
 
@@ -51,18 +50,4 @@ export function cellReviewStates(
     const judgment = judgments[byCell.get(`${rowIndex} ${field}`) ?? -1];
     return judgment ? reviewState([judgment], judgment.itemKey) : "open";
   };
-}
-
-export function commentsFor(
-  comments: ReviewComment[],
-  paperId: string,
-  rowIndex: number | null,
-  field: string | null
-): ReviewComment[] {
-  return comments.filter(
-    (comment) =>
-      comment.paper_id === paperId &&
-      (comment.row_index ?? null) === (rowIndex ?? null) &&
-      (comment.field ?? null) === (field ?? null)
-  );
 }

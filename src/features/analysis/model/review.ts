@@ -113,7 +113,7 @@ export const needsReason = (criterion: MethodologyCriterion, required: boolean, 
   criterion.reason === MethodologyCriterion_Reason.Required && (required || value !== "");
 
 /** What a submission refuses: a required criterion left blank, or a reason it needs left empty. */
-export const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
+const lacking = (criterion: MethodologyCriterion, { value, reason }: Pick<Draft, "value" | "reason">) =>
   (criterion.required && value === "") || (needsReason(criterion, criterion.required, value) && reason === "");
 
 const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
@@ -123,42 +123,54 @@ const lacks = ({ criterion }: Asked, choices: Choices, paperId: string) =>
 const open = (asked: Asked, choices: Choices, paperId: string) =>
   draftOf(choices, paperId, asked.criterion.criterionId).value === "" || lacks(asked, choices, paperId);
 
-/** Where a paper's walk opens: its first criterion still open, else its last. */
-export const firstOpen = (criteria: readonly Asked[], choices: Choices, paperId: string) => {
-  const at = criteria.findIndex((asked) => open(asked, choices, paperId));
-  return at === -1 ? Math.max(criteria.length - 1, 0) : at;
-};
-
 /** Nothing on the paper lacks what a submission needs. */
 export const paperDone = (criteria: readonly Asked[], choices: Choices, paperId: string) =>
   !criteria.some((asked) => lacks(asked, choices, paperId));
 
+/** One answer as the overall step's table shows it: the chosen option's label,
+ *  or `undefined` while the criterion has none; `open` while it still lacks
+ *  something a submission needs. */
+export const answerCell = (asked: Asked, choices: Choices, paperId: string) => {
+  const { value } = draftOf(choices, paperId, asked.criterion.criterionId);
+  return {
+    label: value === "" ? undefined : (asked.options.find((option) => option.value === value)?.label ?? value),
+    open: open(asked, choices, paperId),
+  };
+};
+
 export const firstOpenPaper = (criteria: readonly Asked[], choices: Choices, paperIds: readonly string[]) =>
   paperIds.find((paperId) => criteria.some((asked) => open(asked, choices, paperId)));
 
-/** Where Next leads from criterion `index` of `paperId`: the paper's next
- *  criterion, else its first one lacking, else the question's next paper, else
- *  the overall answer; none while the criterion under way lacks its answer or
- *  reason. */
-export type Step =
-  | { to: "criterion"; index: number }
-  | { to: "paper"; paperId: string }
-  | { to: "overall" };
+/** Where a paper's submit leads: another paper, or the overall answer. */
+export type Step = { to: "paper"; paperId: string } | { to: "overall" };
 
-export const next = (
+/** Where a paper's submit leads: the first other paper not done after it,
+ *  wrapping round to those before it, else the overall answer. The submit
+ *  itself waits on `paperDone`. */
+export const nextPaper = (
   criteria: readonly Asked[],
   choices: Choices,
   paperIds: readonly string[],
   paperId: string,
-  index: number,
-): Step | undefined => {
-  const asked = criteria[index];
-  if (!asked || lacks(asked, choices, paperId)) return undefined;
-  if (index < criteria.length - 1) return { to: "criterion", index: index + 1 };
-  if (!paperDone(criteria, choices, paperId))
-    return { to: "criterion", index: criteria.findIndex((c) => lacks(c, choices, paperId)) };
-  const after = paperIds[paperIds.indexOf(paperId) + 1];
+): Step => {
+  const at = paperIds.indexOf(paperId);
+  const after = [...paperIds.slice(at + 1), ...paperIds.slice(0, Math.max(at, 0))].find(
+    (id) => !paperDone(criteria, choices, id),
+  );
   return after ? { to: "paper", paperId: after } : { to: "overall" };
+};
+
+/** What a paper still lacks, in words, as `toGive` names the question's: each
+ *  criterion missing its required answer, then the reason for each missing its
+ *  required reason. */
+export const paperToGive = (criteria: readonly Asked[], choices: Choices, paperId: string): string[] => {
+  const drafts = criteria.map((asked) => ({ asked, draft: draftOf(choices, paperId, asked.criterion.criterionId) }));
+  return [
+    ...drafts.filter(({ asked, draft }) => asked.criterion.required && draft.value === "").map(({ asked }) => asked.criterion.label),
+    ...drafts
+      .filter(({ asked, draft }) => needsReason(asked.criterion, asked.criterion.required, draft.value) && draft.reason === "")
+      .map(({ asked }) => `the reason for ${asked.criterion.label}`),
+  ];
 };
 
 /** The caller's grade as the overall step holds it. */
