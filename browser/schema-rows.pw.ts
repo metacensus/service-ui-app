@@ -722,7 +722,8 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(tray(page).getByRole("columnheader", { name: V1 })).toContainText("Hidden by a filter");
-  // Escape returns focus to the slot, whose Tooltip then lies over the chips, so the chip's remove is pressed from the keyboard.
+  // Escape returns focus to the slot, whose Tooltip then lies over the chips and takes a click (library-ui#941), so the chip's
+  // remove is pressed from the keyboard.
   await tokens(page).getByRole("button", { name: /^Remove filter/ }).press("Enter");
   await expect(tray(page).getByRole("columnheader", { name: V1 })).not.toContainText("Hidden by a filter");
 
@@ -741,6 +742,16 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await expect(grid(page)).toBeVisible();
   await expect(tray(page)).toHaveCount(0);
+});
+
+// library-ui#941: the slot's Tooltip, shown as Escape returns focus to the slot, lies over the chips and takes the click.
+test.fixme("a click on a chip's remove control lands after Escape returns focus to the slot", async ({ page }) => {
+  await open(page, "visit");
+  await (await openPanel(page, "Paper")).getByRole("checkbox", { name: "2019 Lindqvist" }).check();
+  await closePanel(page);
+  await expect(slot(page, "Paper")).toBeFocused();
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  await expect(tokens(page)).toHaveCount(0);
 });
 
 test("turning parent tables off drops the pins on their columns, and says so with the filters", async ({ page }) => {
