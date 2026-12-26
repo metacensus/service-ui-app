@@ -2,11 +2,13 @@ import { Meter } from "@metacensus/library-ui";
 import type { Member, PropSigned, VoteSigned } from "@metacensus/library-api";
 import { voteMeters } from "../model";
 
-/** The word every card waits for its votes and members with. */
 export const tallyLoading = "Loading the tally";
 
-/** The sentence every card gives when the members its votes are counted out of cannot be read; `detail` is the error's message. */
-export const membersFailure = (detail: string) => `Could not load the members the votes are counted out of: ${detail}`;
+const failure = (what: string, detail?: string) => (detail ? `${what}: ${detail}` : what);
+
+export const membersFailure = (detail?: string) => failure("Could not load the members the votes are counted out of", detail);
+
+export const votesFailure = (detail?: string) => failure("Could not load the votes", detail);
 
 type VoteMetersProps = {
   prop: PropSigned;

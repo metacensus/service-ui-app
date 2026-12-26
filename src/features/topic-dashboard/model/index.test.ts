@@ -61,6 +61,8 @@ describe("voteMeters", () => {
   it("says why there is no meter when no member's vote stands", () => {
     expect(voteMeters(statement, [], members)).toEqual({ empty: "No votes cast yet." });
     expect(voteMeters(statement, [cast("u9", Vote_Position.For)], members)).toEqual({ empty: "No member has voted yet." });
+    const elsewhere = { recorded: "2026-01-11T00:00:00Z", content: { propId: "s2", userId: "u1", position: Vote_Position.For } } as VoteSigned;
+    expect(voteMeters(statement, [elsewhere], members)).toEqual({ empty: "No votes cast yet." });
   });
 });
 

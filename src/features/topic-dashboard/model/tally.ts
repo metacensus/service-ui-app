@@ -10,7 +10,7 @@ export type Tally = {
   against: number;
   abstain: number;
   majority: Majority;
-  /** How many members could vote: the count each position is out of. */
+  /** The denominator each position is counted out of. */
   eligible: number;
 };
 
@@ -46,8 +46,8 @@ export function membersAt(prop: PropSigned, members: readonly Member[]): Member[
 /** A prop's standing votes by position, and its majority, among those who were members when it was `recorded`; a member whose `joined` is unknown counts. The rule in words is `MAJORITY_RULE`. */
 export function tally(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]): Tally {
   const voters = membersAt(prop, members);
-  const eligible = new Set(voters.map((member) => member.id));
-  const counted = standingVotes(votes).filter((vote) => vote.content?.propId === prop.id && eligible.has(vote.content.userId));
+  const ids = new Set(voters.map((member) => member.id));
+  const counted = standingVotes(votes).filter((vote) => vote.content?.propId === prop.id && ids.has(vote.content.userId));
   const count = (position: Vote_Position) => counted.filter((vote) => vote.content?.position === position).length;
   const result = { for: count(Vote_Position.For), against: count(Vote_Position.Against), abstain: count(Vote_Position.Abstain) };
   const half = counted.length / 2;

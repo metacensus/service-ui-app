@@ -1,5 +1,5 @@
 import { GuidelineFacts } from "@/features/analysis";
-import { membersFailure, tallyLoading, VoteMeters } from "@/features/topic-dashboard";
+import { membersFailure, tallyLoading, VoteMeters, votesFailure } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
 import { type Member, type VoteSigned } from "@metacensus/library-api";
@@ -89,7 +89,7 @@ export function StatementCardView({
         <LoadingState label={tallyLoading} count={1} />
       ) : status === "error" ? (
         <ErrorState onRetry={onRetry}>
-          {failed === "members" ? membersFailure(error ?? "") : `Could not load the votes: ${error}`}
+          {failed === "members" ? membersFailure(error) : votesFailure(error)}
         </ErrorState>
       ) : (
         <div className="grid gap-4">
@@ -155,7 +155,7 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
       status={status}
       failed={failed?.name}
       error={failed?.read.error?.message}
-      onRetry={() => reads.forEach(({ read }) => read.status === "error" && void read.refetch())}
+      onRetry={() => reads.filter(({ read }) => read.status === "error").forEach(({ read }) => void read.refetch())}
       mine={mine}
       canVote={canVote}
       compact={!!mine && !open}

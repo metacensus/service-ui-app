@@ -43,4 +43,3 @@ describe("StatementCard", () => {
     expect(votes.refetch).not.toHaveBeenCalled();
   });
 });
-
