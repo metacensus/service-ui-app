@@ -49,13 +49,16 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   );
 }
 
+/** The id of the findings a paper's count opens. */
+const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+
 /** Mounted only while its row is open, so the paper's file list is read then. */
 function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {
   const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper), terms });
   const { tables, stray } = bandOf(run, result, terms);
   return (
     <ReadingLayout evidence={evidence}>
-      <div className="flex w-full flex-col gap-4 [contain:inline-size]">
+      <div id={findingsId(paper.paperId)} className="flex w-full flex-col gap-4 [contain:inline-size]">
         {tables.map((table) => (
           <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} terms={terms} />
         ))}
@@ -68,9 +71,6 @@ function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper;
     </ReadingLayout>
   );
 }
-
-/** The id of the findings a paper's count opens. */
-const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
 
 type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
 
@@ -157,7 +157,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
       rows={papers}
       columns={columns}
       rowKey={(p) => p.paperId}
-      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <div id={findingsId(p.paperId)}><PaperBand run={run} paper={p} result={p.result} terms={terms} /></div> : null)}
+      detail={(p) => (!noRead(p) && p.result && p.result.rows.length > 0 ? <PaperBand run={run} paper={p} result={p.result} terms={terms} /> : null)}
       detailLabel={(p) => `Show findings for ${p.name}`}
       expanded={place.found}
       onExpandedChange={(keys) => void setPlace({ found: keys.map(String) })}

@@ -80,7 +80,7 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
         { field: "tag", values: [{ kind: "Text", text: `T-${id}` }], evidenceKeys: [] },
         { field: "count", values: [{ kind: "Number", number: count }], evidenceKeys: [`${id}-e`] },
         { field: "span", values: [range(lower, upper)], evidenceKeys: [] },
-        ...["f1", "f2", "f3", "f4", "f5"].map((field) => ({ field, values: [{ kind: "Text", text: `${field} of a wide row` }], evidenceKeys: [] })),
+        ...["f1", "f2", "f3", "f4", "f5"].map((field) => ({ field, values: [{ kind: "Text", text: `${field}_of_a_row_too_wide_to_wrap` }], evidenceKeys: [] })),
       ],
     },
     ...[["pale", "12"], ["dark", "15"]].map(([shade, weight], i) => ({
@@ -219,6 +219,8 @@ test("at 375px an open band scrolls inside itself", async ({ page }) => {
   await expect(crate).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await crate.evaluate((el) => { const box = el.closest(".mc-data-table-scroll")!; return box.scrollWidth > box.clientWidth; })).toBe(true);
+  const controls = await page.locator('button[aria-controls^="findings-"]').first().getAttribute("aria-controls");
+  expect(await crate.evaluate((el, id) => document.getElementById(id!)?.contains(el), controls)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
