@@ -159,7 +159,7 @@ export const rowsOf = (lines: readonly Line[]): Row[] => {
 export const leftOutText = ({ change, where, what }: Line) => (KEYED.has(change.part) ? what : `${where} ${what}`);
 
 /** Whether every line changes what Your data holds. */
-export const inYourData = (lines: readonly Line[]) => lines.every((line) => YOUR_DATA_PARTS.has(line.change.part));
+const inYourData = (lines: readonly Line[]) => lines.every((line) => YOUR_DATA_PARTS.has(line.change.part));
 
 /** Where ticked lines land when all are Your data's: its filters when each is a filter, else its data. */
 export const intoOf = (lines: readonly Line[]): "filters" | "data" | undefined =>
