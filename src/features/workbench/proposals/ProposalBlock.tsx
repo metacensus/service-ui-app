@@ -7,8 +7,8 @@ import { buttonText, rowsOf, type Line, type Status } from "./model";
 export type Applied = {
   used: number;
   of: number;
-  /** Every change written is one Your data holds. */
-  filters: boolean;
+  /** Where the changes written went, when every one is Your data's: its filters, or its data. */
+  into?: "filters" | "data";
   leftOut: readonly string[];
   /** The write also confirmed and ran. */
   andRun: boolean;
@@ -85,7 +85,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
         text={
           applied.andRun
             ? `Applied ${counted(applied.used, "change", "changes")}`
-            : `Used ${applied.used} of ${applied.of}${applied.filters ? " in your filters" : ""}`
+            : `Used ${applied.used} of ${applied.of}${applied.into ? ` in your ${applied.into}` : ""}`
         }
         detail={applied.andRun ? undefined : detailOf(applied, revision)}
         action="Undo"
