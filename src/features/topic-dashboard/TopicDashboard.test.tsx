@@ -42,8 +42,7 @@ vi.mock("@/features/protocol", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
   return { ...(await importOriginal<object>()), useProtocol: () => loaded({ id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
 });
-vi.mock("./data/reads", async () => {
-  const { loaded } = await import("./queryFixtures");
+vi.mock("./data/reads", () => {
   return {
     // A run with one extracted paper, three of its four selected items unjudged.
     useExtraction: () => {

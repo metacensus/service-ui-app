@@ -20,6 +20,16 @@ const STEP: AgentMessage = {
   proposal: proposalOver(AS2, { plan: [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." }] }),
 };
 
+const MODEL: AgentMessage = {
+  text: "Pools the same three studies, then checks the heterogeneity.",
+  proposal: proposalOver(AS2, {
+    plan: [
+      { step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "The studies agree." },
+      { step: "s2", call: "heterogeneity", params: [{ name: "input", value: "s1" }], why: "To confirm it." },
+    ],
+  }),
+};
+
 /** Opens as2 with the agent scripted to answer each message with one proposal, and asks for the first. */
 async function open(page: Page, script: AgentMessage[] = [MEASURE], fixture = yourDataFixture(), titles: Record<string, string> = {}) {
   // The result in view names its studies' papers.
@@ -160,11 +170,24 @@ test("Undo stands only while the revision the Apply wrote is the latest", async 
 
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await page.getByRole("checkbox", { name: "response" }).click();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Done" }).click();
   await expect(yourData.getByRole("button", { name: /Outcome toxicity, response/ })).toBeVisible();
   expect(latest().revision).toBe(5);
   await expect(block).toContainText("Used 2 of 2 in your filters");
   await expect(block.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("a proposal's steps are one Model line, ticked and dropped together", async ({ page }) => {
+  const { block } = await open(page, [MODEL]);
+  const group = block.getByRole("group", { name: "Proposal · 1 change" });
+  await expect(group.getByRole("checkbox")).toHaveCount(1);
+  await expect(group.getByRole("checkbox", { name: /Model/ })).toBeChecked();
+  await expect(group).toContainText("pool(method=fixed_effect), heterogeneity(input=s1)");
+  await group.getByRole("checkbox", { name: /Model/ }).uncheck();
+  await expect(group.getByRole("button", { name: /^Use|Apply/ })).toBeDisabled();
+  await group.getByRole("checkbox", { name: /Model/ }).check();
+  await group.getByRole("button", { name: /^Use 1/ }).click();
+  await expect(block).toContainText("Used 1 of 1");
 });
 
 test("a previewed step takes the agent fill with one pulse of its ring, and the rest dims over 120ms", async ({ page }) => {
