@@ -52,7 +52,7 @@ Once the topic&rsquo;s review sets them, they appear here, and you claim one to 
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Choice look="segments" label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        <ClaimAllShown shown={shown} userId={userId} claim={claim} />
+        <ClaimAllShown shown={shown} onPage={view === "category" ? pageOf(shown, table).rows : shown} userId={userId} claim={claim} />
       </div>
       {view === "category" && (
         <QuestionsByCategory
