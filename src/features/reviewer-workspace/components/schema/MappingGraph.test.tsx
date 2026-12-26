@@ -47,6 +47,16 @@ describe("MappingGraph", () => {
     expect(html).toContain("label read from grade 3 in 3 rows");
   });
 
+  it("heads every column the same: the kind's icon, a search, and an order reading Most rows", () => {
+    const html = render(null, null);
+    for (const [kind, label, unit] of [["wording", "printed wording", "wordings"], ["field", "field", "fields"], ["value", "value", "values"]] as const) {
+      const head = html.match(new RegExp(`data-head="${kind}".*?(?=data-head=|data-column=)`))![0];
+      expect(head).toContain(`aria-label="${label}"`);
+      expect(head).toContain(`aria-label="Search ${unit}"`);
+      expect(head.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(`Order ${unit}: Most rows`);
+    }
+  });
+
   it("quotes a wording, draws no diamond, and names the hourglass beside a waiting value's button", () => {
     const html = render(null, null);
     expect(html).toContain("“grade 3”");
@@ -106,7 +116,7 @@ describe("MappingGraph", () => {
     expect(render("f:id", null)).not.toContain('data-state="dim"');
   });
 
-  it("shows a column's top 12 with +n more as a button and a search once it holds more, for 300 wordings", () => {
+  it("shows a column's top 12 with +n more as a button, for 300 wordings", () => {
     const wordings = Array.from({ length: 300 }, (_, i) => node("wording", `wording ${i}`, { rows: 300 - i }));
     const links = wordings.map((w) => ({ from: w.key, to: "f:label", rows: 1 }));
     const html = render(null, null, { ...graph, wordings, links });
@@ -115,7 +125,6 @@ describe("MappingGraph", () => {
     expect(html).toContain('data-link="more:wording&gt;f:label"');
     expect(html).toContain("label read from 288 more wordings");
     expect(html).toContain('aria-label="Search wordings"');
-    expect(html).not.toContain('aria-label="Search fields"');
     expect(html.replace(/<!-- -->/g, "")).toContain("· 300 wordings");
   });
 
