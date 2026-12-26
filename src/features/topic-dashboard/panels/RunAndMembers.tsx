@@ -3,6 +3,7 @@ import { papersQuery } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
+import { NoRun } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter, counted, longDate, plural } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
@@ -84,15 +85,11 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
 const SelectedRun = ({ topicId }: { topicId: string }) => {
   const workbench = useRouterLink()(pagesOf(topicId).workbench);
   const extraction = useExtraction(topicId);
-  const { run, read, noneSealed, unknownRun } = extraction;
+  const { run, read, why } = extraction;
   const body = () => {
     if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the run.</ErrorState>;
     if (run === undefined) return <LoadingState label="Loading the run" />;
-    if (!run && unknownRun) return <EmptyState title="Unknown run." />;
-    if (!run && noneSealed) return <EmptyState title="No sealed run yet." />;
-    if (!run) return <EmptyState title="No run yet.">
-A run appears here once the topic&apos;s papers are extracted.
-</EmptyState>;
+    if (!run) return <NoRun why={why} />;
     return <RunBody topicId={topicId} run={run} extraction={extraction} />;
   };
   return (
