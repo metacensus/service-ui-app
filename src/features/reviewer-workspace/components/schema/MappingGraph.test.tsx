@@ -12,6 +12,8 @@ const node = (kind: GraphKind, name: string, over: Partial<GraphNode> = {}): Gra
   waiting: false,
   shared: 1,
   printed: [],
+  scope: "",
+  excludes: "",
   ...over,
 });
 const graph: Graph = {
@@ -47,6 +49,16 @@ describe("MappingGraph", () => {
     expect(html).toContain("label read from grade 3 in 3 rows");
   });
 
+  it("heads every column the same: the kind's icon and name as one button in its heading, a search, and an order reading Most rows", () => {
+    const html = render(null, null);
+    for (const [kind, name, unit] of [["wording", "Printed", "wordings"], ["field", "Field", "fields"], ["value", "Value", "values"]] as const) {
+      const head = html.match(new RegExp(`data-head="${kind}".*?(?=data-head=|data-column=)`))![0];
+      expect(head).toMatch(new RegExp(`<h3[^>]*><button[^>]*data-head-name="${kind}"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?</svg>${name}</button>`));
+      expect(head).toContain(`aria-label="Search ${unit}"`);
+      expect(head.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(`Order ${unit}: Most rows`);
+    }
+  });
+
   it("quotes a wording, draws no diamond, and names the hourglass beside a waiting value's button", () => {
     const html = render(null, null);
     expect(html).toContain("“grade 3”");
@@ -55,7 +67,15 @@ describe("MappingGraph", () => {
     const id = html.match(/<svg[^>]*id="([^"]+)"[^>]*aria-label="waiting for a value"/)?.[1];
     expect(id).toBeTruthy();
     expect(html).toContain(`aria-describedby="${id}"`);
-    expect(html).toContain('title="tiny"');
+  });
+
+  it("titles a box with no preview, and leaves the title to the preview of a value that waits or has a scope", () => {
+    const scoped = { ...graph, values: [...graph.values, node("value", "Gamma", { scope: "Gamma and its kin." })] };
+    const html = render(null, null, scoped);
+    expect(html).toContain('title="Alpha"');
+    expect(html).toContain('title="label"');
+    expect(html).not.toContain('title="tiny"');
+    expect(html).not.toContain('title="Gamma"');
   });
 
   it("gives each kind its tint pair, and a selected box an inset ring", () => {
@@ -106,7 +126,7 @@ describe("MappingGraph", () => {
     expect(render("f:id", null)).not.toContain('data-state="dim"');
   });
 
-  it("shows a column's top 12 with +n more as a button and a search once it holds more, for 300 wordings", () => {
+  it("shows a column's top 12 with +n more as a button, for 300 wordings", () => {
     const wordings = Array.from({ length: 300 }, (_, i) => node("wording", `wording ${i}`, { rows: 300 - i }));
     const links = wordings.map((w) => ({ from: w.key, to: "f:label", rows: 1 }));
     const html = render(null, null, { ...graph, wordings, links });
@@ -115,7 +135,6 @@ describe("MappingGraph", () => {
     expect(html).toContain('data-link="more:wording&gt;f:label"');
     expect(html).toContain("label read from 288 more wordings");
     expect(html).toContain('aria-label="Search wordings"');
-    expect(html).not.toContain('aria-label="Search fields"');
     expect(html.replace(/<!-- -->/g, "")).toContain("· 300 wordings");
   });
 
