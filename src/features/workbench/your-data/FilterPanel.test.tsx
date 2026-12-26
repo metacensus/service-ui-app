@@ -36,37 +36,47 @@ const mount = (selection = fixture.specs.filter((s) => s.id === "as2").at(-1)!.s
     ),
   );
   const close = () => act(() => root!.unmount());
+  const done = () => act(() => [...host!.querySelectorAll("button")].find((b) => b.textContent === "Done")!.click());
   const tick = (label: string) => {
     const box = [...host!.querySelectorAll("label")].find((l) => l.textContent === label)!.querySelector("input")!;
     act(() => box.click());
   };
   const status = () => host!.querySelector('[role="status"]')!.textContent;
-  return { onCommit, close, tick, status, selection };
+  return { onCommit, close, done, tick, status, selection };
 };
 
-describe("the filter panel's write on close, in strict mode", () => {
+describe("the filter panel's write on Done, in strict mode", () => {
   it("writes nothing as it mounts, which strict mode rehearses by unmounting it once", () => {
     const { onCommit } = mount();
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("writes nothing when it closes unchanged, or when a tick is undone", () => {
-    const { onCommit, close, tick } = mount();
+  it("writes nothing on Done unchanged, or when a tick is undone", () => {
+    const { onCommit, done, tick } = mount();
+    done();
     tick("response");
     tick("response");
-    close();
+    done();
     expect(onCommit).not.toHaveBeenCalled();
   });
 
-  it("writes once when it closes after a tick, with the filter it opened on", () => {
-    const { onCommit, close, tick } = mount();
+  it("writes once on Done after a tick, with the filter it opened on", () => {
+    const { onCommit, done, close, tick } = mount();
     tick("response");
     expect(onCommit).not.toHaveBeenCalled();
+    done();
     close();
     expect(onCommit).toHaveBeenCalledTimes(1);
     const [opened, working] = onCommit.mock.calls[0]!;
     expect(opened.values).toEqual(["toxicity"]);
     expect(working.values).toEqual(["toxicity", "response"]);
+  });
+
+  it("writes nothing when it unmounts after a tick without Done", () => {
+    const { onCommit, close, tick } = mount();
+    tick("response");
+    close();
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });
 

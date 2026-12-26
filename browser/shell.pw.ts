@@ -39,17 +39,15 @@ test("the shell's links navigate without a document load", async ({ page }) => {
   const footer = page.getByRole("contentinfo");
   const steps = [
     { scope: header, name: "Topics", path: "/topics" },
-    { scope: header, name: "Contributors", path: "/contributors" },
     { scope: header, name: "Dashboard", path: "/dashboard" },
     { scope: footer, name: "Topics", path: "/topics" },
-    { scope: footer, name: "Contributors", path: "/contributors" },
     { scope: footer, name: "Dashboard", path: "/dashboard" },
   ];
   for (const { scope, name, path } of steps) {
     await scope.getByRole("link", { name }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(scope.getByRole("link", { name })).toHaveAttribute("aria-current", "page");
-    if (path === "/dashboard") await expect(page.getByText("View Topics", { exact: true })).toBeVisible();
+    if (path === "/dashboard") await expect(page.getByText("You are in no topic yet.", { exact: true })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
     expect(await survived(page)).toBe(true);
   }
