@@ -92,7 +92,7 @@ describe("MappingGraph", () => {
     expect(html).not.toMatch(/aria-describedby="[^"]/);
   });
 
-  it("titles no box: every box previews", () => {
+  it("draws no `title` on a box: every box previews", () => {
     expect(render(null, null)).not.toMatch(/ title="/);
   });
 

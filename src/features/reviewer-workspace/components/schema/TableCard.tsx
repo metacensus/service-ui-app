@@ -5,11 +5,7 @@ import type { ColumnKind } from "../../model/schemaColumns";
 import { CARD_HEIGHT, TAB_WIDTH } from "../../model/schemaLayout";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
-import { COLUMN_KINDS, Details } from "./kinds";
-
-/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
-export const tickClass = (kind: ColumnKind, filled: boolean) =>
-  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");
+import { COLUMN_KINDS, Details, tickClass } from "./kinds";
 
 /** The strip's accessible name: the columns with their unit, how many the shown papers never filled, and how many of each kind. */
 export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
@@ -56,11 +52,14 @@ const TAB_SHAPE = `polygon(0 0, ${TAB_BODY * 100}% 0, 100% 50%, ${TAB_BODY * 100
 /** The card's corner radius, `--mc-radius`. */
 const RADIUS = 6;
 
-/** The card's one outline, half a pixel inside its box: a rounded rectangle whose right side, where it has a tab, runs into the tab's point. */
+/** How far the outline sits inside its box, so its stroke is whole. */
+const INSET = 0.5;
+
+/** The card's one outline: a rounded rectangle whose right side, where it has a tab, runs into the tab's point. */
 function outline(tabbed: boolean) {
-  const [left, top, bottom, r] = [0.5, 0.5, CARD_HEIGHT - 0.5, RADIUS];
+  const [left, top, bottom, r] = [INSET, INSET, CARD_HEIGHT - INSET, RADIUS];
   const right = tabbed
-    ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - 0.5} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
+    ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - INSET} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
     : `H${CARD_WIDTH - left - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left} ${top + r} V${bottom - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left - r} ${bottom}`;
   return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
 }
@@ -150,7 +149,7 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
           </button>
         </Tooltip>
       )}
-      {/* Drawn over both parts, so the one stroke shows above the tab's fill; selected wins over hovered, hovered over opened. */}
+      {/* Drawn over both parts, so the one stroke shows above the tab's fill. */}
       <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" height={CARD_HEIGHT} width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}>
         <path
           className={cn(

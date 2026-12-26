@@ -18,9 +18,9 @@ import { CompareTray, type TrayView } from "./CompareTray";
 import { Details } from "./kinds";
 import { FOCUS, RowCell } from "./RowCell";
 
-/** A line's height, which every row and group head shares at every level, so the window is found by arithmetic. */
+/** A line's height, set as the `height` of every row, group head and the band, so the window is found by arithmetic. */
 const ROW = 20;
-/** The heads' line's height; the band of tables' names above it, while parent tables are included, is a line's. */
+/** The heads' line's height, set as the `height` of the head row; the band of tables' names above it, while parent tables are included, is a line's. */
 const HEAD = 32;
 /** Lines drawn beyond the ones in view, on each side. */
 const MARGIN = 10;
@@ -215,6 +215,10 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
   const rowName = (entry: TableRow) => `${name(entry.paperId)} · ${entry.row.key}`;
   const inGrid = useMemo(() => new Set(lines.flatMap((line) => (isGroup(line) ? [] : [rows[line.row].row]))), [lines, rows]);
   const byId = useMemo(() => new Map(columns.map((column, i) => [ids[i], column])), [columns, ids]);
+  const trayLines = useMemo(
+    () => compareLines(pins.rows, columns, shownAt).map((line) => ({ id: columnId(line.column), head: headOf.get(columnId(line.column))!, cells: line.cells, differs: line.differs })),
+    [pins.rows, columns, shownAt, headOf]
+  );
   // Each line's place among the grid's rows, which a group head shares with the row before it.
   const places = useMemo(() => {
     let place = 0;
@@ -409,6 +413,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
           data-testid="rows-grid"
           ref={scroller}
           role="grid"
+          // The browser's own scroll to a focused cell, as by Tab or a click, clears the sticky head and paper column.
           style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}
           onKeyDown={move}
@@ -505,7 +510,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
       {pinCount > 0 && (
         <CompareTray
           columns={pins.columns.map((key) => ({ id: key, head: headOf.get(key) ?? key }))}
-          lines={compareLines(pins.rows, columns, shownAt).map((line) => ({ id: columnId(line.column), head: headOf.get(columnId(line.column))!, cells: line.cells, differs: line.differs }))}
+          lines={trayLines}
           only={only}
           rows={pins.rows.map((entry) => ({ id: cellKey(entry.paperId, entry.row.key), name: rowName(entry), hidden: !inGrid.has(entry.row) }))}
           view={pins.columns.length > 0 ? view() : { from: 0, to: 0, of: 0, rows: [] }}
@@ -524,8 +529,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
 
 /**
  * A column's head: its name on one line, and a toggle that opens the column to
- * full text. It previews `Details`: the field's whole `name`, which leads with
- * its table's for a parent table's column, its kind, and whether it is open.
+ * full text. It previews `Details` of the column's whole `name`, its kind and whether it is open.
  */
 function Head({ head, name, kind, opened, col, tabIndex, onPress }: { head: string; name: string; kind: ColumnKind; opened: boolean; col: number; tabIndex: number; onPress: () => void }) {
   return (

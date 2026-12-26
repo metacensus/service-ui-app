@@ -1,5 +1,6 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
+import { KINDS } from "../src/features/reviewer-workspace/components/schema/kinds";
 import { expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
@@ -307,7 +308,7 @@ test("every control and mark on the Schema page names itself on hover and keyboa
   // A sort, a filter, so a chip shows, a grouping, the parent tables joined, and a row and a column pinned to compare.
   await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
   await closePanel(page);
-  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: KINDS.gap.label, exact: true }).check();
   await closePanel(page);
   await expect(drawer(page).getByRole("group", { name: "Filters" })).toBeVisible();
   await drawer(page).getByLabel("Group rows").selectOption({ label: "Paper" });
@@ -332,9 +333,9 @@ test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and K
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await dial(page).fill("0");
-  // A gap with no reason reads "gap" beside "no reason given".
-  await pointAt(page, grid(page).locator('[data-row] button:has([aria-label="gap"])').nth(1));
-  await expect(preview.locator("[data-details-kind]")).toHaveText("gap");
+  // A gap with no reason reads its kind's word beside "no reason given".
+  await pointAt(page, grid(page).locator(`[data-row] button:has([aria-label="${KINDS.gap.label}"])`).nth(1));
+  await expect(preview.locator("[data-details-kind]")).toHaveText(KINDS.gap.label);
   await expect(preview).toContainText(/no reason given|not_reported/);
 });
 
@@ -342,7 +343,7 @@ test.fixme("a filter chip's remove control names itself on hover (library-ui#921
   await load(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
+  await (await openPanel(page, "note")).getByRole("checkbox", { name: KINDS.gap.label, exact: true }).check();
   await closePanel(page);
   await audit(page, new Set(), ["[data-slot]"]);
 });

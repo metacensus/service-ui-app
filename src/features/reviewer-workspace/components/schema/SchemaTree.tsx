@@ -20,8 +20,7 @@ const key = (kind: "table" | "line", name: string) => `${kind}:${name}`;
 const inView = (selection: string | null, shown: Map<string, Place>) =>
   selection !== null && [...shown.keys()].some((name) => selection === key("table", name) || selection === key("line", name));
 
-/** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. */
-/** `header` is the page line above the tree: an expanded drawer takes the view below it. */
+/** A frame's tables over the shown papers as a record tree drilled left to right; a card or a line is selected by a click. `header` is the page line an expanded drawer leaves in view. */
 export function SchemaTree({
   frame,
   paperIds,
@@ -47,8 +46,7 @@ export function SchemaTree({
   useEffect(() => {
     if (drawerOpen) section.current?.scrollIntoView({ block: "start" });
   }, [drawerOpen]);
-  // The card the drawer shows, its outline and margin with it, is scrolled into view inside the canvas alone, so the
-  // page's one scroll is the tree's to the top.
+  // The card the drawer shows, its outline and margin with it, is scrolled into view inside the canvas alone.
   const canvas = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = canvas.current;

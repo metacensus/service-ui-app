@@ -84,7 +84,7 @@ test("a tree of 29 tables lands with its root open and the level that would pass
   for (const side of ["north", "south", "east", "west"]) await expect(page.locator(`button[data-tab="${side}"]`)).toHaveAttribute("aria-expanded", "false");
 });
 
-test("folding a table moves only what must, through the places between, every line ending on its child's left edge", async ({ page }) => {
+test("a toggle holds every card of the root subtrees before the one holding it, and moves that subtree as one where its contour changes, every line ending on its child's left edge", async ({ page }) => {
   await serve(page, small);
   const frames = await sampleToggle(page, "crate");
   const [first, last] = [frames[0]!, frames.at(-1)!];

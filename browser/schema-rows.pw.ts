@@ -424,6 +424,20 @@ test("a filter narrows the rows and every other column's counts, shows as a toke
   expect((await checked(page)).violations).toEqual([]);
 });
 
+test("a chosen value past the first 50 stays in its panel when the search misses it, and unchecks from there", async ({ page }) => {
+  await open(page, "reading");
+  const panel = await openPanel(page, "value");
+  const search = panel.getByRole("searchbox", { name: "Find a value" });
+  await search.fill("4999");
+  await panel.getByRole("checkbox", { name: "4999", exact: true }).check();
+  await search.fill("no such value");
+  await expect(panel.getByRole("checkbox")).toHaveCount(1);
+  await panel.getByRole("checkbox", { name: "4999", exact: true }).uncheck();
+  await closePanel(page);
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]").first()).toBeVisible();
+});
+
 test("the paper column filters by paper with a token of its own", async ({ page }) => {
   await open(page, "visit");
   await expect(page.locator("[data-row]")).toHaveCount(3);
@@ -640,6 +654,14 @@ test("a field the pinned rows read differently says so, and Only fields that dif
   await expect(only(page)).toBeChecked();
   await expect(tray(page)).toContainText("No field differs among these rows.");
   await expect(tray(page).getByTestId("differing")).toHaveText("0 of 3 fields");
+});
+
+test("a pinned row that fills no field says the row has no field to show, whatever the only-differing choice", async ({ page }) => {
+  await open(page, "sample");
+  await pin(page, "2021 Okafor · empty-row").click();
+  await expect(tray(page).locator("[data-field]")).toHaveCount(0);
+  await expect(tray(page)).toContainText("This row has no field to show.");
+  await expect(tray(page)).not.toContainText("No field differs");
 });
 
 test("a pinned column reads the grid's rows in view at full text, and follows the grid's scroll", async ({ page }) => {

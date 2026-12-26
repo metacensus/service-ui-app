@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Tooltip, type IconProps } from "@metacensus/library-ui";
 
+import { cn } from "@/lib/utils";
 import type { ColumnKind } from "../../model/schemaColumns";
 
 /** What a schema's fields, wordings and values are, drawn from the objects they stand for. */
@@ -148,9 +149,8 @@ export function KindTip({ of }: { of: Kind | Mark }) {
  * `KINDS`, or `column`, a column kind of `COLUMN_KINDS`, drawn as its strip's
  * swatch; a thing with neither, a table, goes straight from its name to its detail.
  */
-export function Details({ name, of, column, children }: { name: ReactNode; of?: Kind | Mark; column?: ColumnKind; children?: ReactNode }) {
+export function Details({ name, of, column, children }: { name: ReactNode; children?: ReactNode } & ({ of: Kind | Mark; column?: never } | { column: ColumnKind; of?: never } | { of?: never; column?: never })) {
   const kind = of ? KINDS[of] : column ? COLUMN_KINDS[column] : undefined;
-  // The word beside it names the icon, so the icon is decoration.
   const Icon = of && KINDS[of].Icon;
   return (
     <div className="flex max-w-sm flex-col gap-1 text-sm" data-details="">
@@ -179,3 +179,7 @@ export const COLUMN_KINDS: Record<ColumnKind, { label: string; className: string
   number: { label: "number", className: "text-mc-blue-mid" },
   text: { label: "text", className: "text-mc-line-input" },
 };
+
+/** A tick's classes: its kind's colour, tall and solid where filled, short and hollow where not. */
+export const tickClass = (kind: ColumnKind, filled: boolean) =>
+  cn("shrink-0", COLUMN_KINDS[kind].className, filled ? "h-3 bg-current" : "h-2 bg-current/25 shadow-[inset_0_0_0_1px_currentColor]");

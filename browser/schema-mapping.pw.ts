@@ -123,7 +123,7 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a field name of 40 or more characters truncates in its box and its list line, named in full, and the columns stay side by side", async ({ page }) => {
+test("a field name of 40 or more characters is cut in its box and its list line, each named in full, and the columns stay side by side", async ({ page }) => {
   const long = "a_field_name_that_runs_on_well_past_forty_characters_and_more";
   const wide = { ...sample, fields: [...sample.fields, field("label_printed_long"), reader(long, "label_printed_long", "labels")] };
   const held = { ...run, frames: [{ ...run.frames[0], entities: [wide, site] }] };
@@ -143,9 +143,7 @@ test("a field name of 40 or more characters truncates in its box and its list li
     // Each box and line names the field in full while its text is cut.
     await expect(node(page, `f:${long}`)).toHaveAttribute("title", long);
     await expect(list).toHaveAttribute("title", long);
-    const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
-    expect(cut).toBe(true);
-    await page.reload();
+    for (const line of [node(page, `f:${long}`), list]) expect(await line.locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   }
 });
 

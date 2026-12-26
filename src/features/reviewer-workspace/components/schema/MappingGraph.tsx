@@ -178,11 +178,10 @@ type GapProps = {
 
 /**
  * The lines between two columns, one tab stop whose lines the arrow keys walk
- * in slot order. A line names itself by its words, shown on hover and on
+ * in the order `lines` come. A line names itself by its words, shown on hover and on
  * focus, and draws in the pointed colour while hovered or focused.
  */
-function Gap({ gap, lines, height, wordsOf, stateOf, traced }: GapProps) {
-  const ordered = useMemo(() => [...lines].sort((a, b) => a.from.slot - b.from.slot || a.to.slot - b.to.slot), [lines]);
+function Gap({ gap, lines: ordered, height, wordsOf, stateOf, traced }: GapProps) {
   const [current, setCurrent] = useState<string | null>(null);
   const [hot, setHot] = useState<string | null>(null);
   const stop = ordered.some((line) => lineId(line) === current) ? current : ordered[0] && lineId(ordered[0]);
@@ -300,7 +299,10 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
   const onPath = (line: PlacedLine) => selection !== undefined && line.links.some((id) => selection.links.has(id));
   const traced = (line: PlacedLine) => tracing !== undefined && line.links.some((id) => tracing.links.has(id));
   // The selection's path in words; a point leaves it be, so hovering never moves the page.
-  const told = (selection ? linksOf(graph, selection) : []).map((link) => `${gapOf(nodes.get(link.from)!.kind).says(nameOf(link.from), nameOf(link.to))} ${inRows(link.rows)}`);
+  const told = (selection ? linksOf(graph, selection) : []).flatMap((link) => {
+    const from = nodes.get(link.from);
+    return from ? [`${gapOf(from.kind).says(nameOf(link.from), nameOf(link.to))} ${inRows(link.rows)}`] : [];
+  });
 
   return (
     <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
@@ -393,7 +395,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
             gap={gap}
             height={height}
             key={`${kind}-lines`}
-            lines={lines.filter((line) => line.from.kind === gap.from)}
+            lines={lines.filter((line) => line.from.kind === gap.from).sort((a, b) => a.from.slot - b.from.slot || a.to.slot - b.to.slot)}
             stateOf={(line) => (!selection ? "normal" : onPath(line) ? "path" : "dim")}
             traced={traced}
             wordsOf={wordsOf}

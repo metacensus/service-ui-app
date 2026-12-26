@@ -3,10 +3,9 @@ import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { frameName } from "../../model/schemaFrames";
-import { COLUMN_KINDS } from "./kinds";
-import { tickClass } from "./TableCard";
+import { COLUMN_KINDS, tickClass } from "./kinds";
 
-/** The key to every strip: a swatch tick and a word for each column kind, and a hollow one for a column no shown paper filled. */
+/** Each column kind's tick and word, then the hollow tick of a column no shown paper filled. */
 function StripKey() {
   const swatch = "inline-block w-[3px] align-bottom";
   return (
@@ -25,11 +24,7 @@ function StripKey() {
   );
 }
 
-/**
- * The schema's legend, fixed at the viewport's bottom left: the schema's version and digest, which a run with several
- * schemas chooses from, and the strip key. It never takes the focus or the pointer from the tree around it, and rises
- * above the table drawer where one is open.
- */
+/** Fixed at the viewport's bottom left: the schema's version and digest, chosen from among a run's schemas, and the strip key. */
 export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[]; frame: FrameRead; onSelect: (sha256: string) => void }) {
   return (
     <aside

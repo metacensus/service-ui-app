@@ -127,10 +127,10 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   const valueOf = (value: Value, term: { vocabulary: string; id: string; printed: string }) => {
     const name = words.value(value);
     const settled = words.entry(term.vocabulary, term.id);
-    if (settled.status === "pending") return { key: `v:${term.vocabulary}:?${term.printed}`, name, waiting: true, scope: "", excludes: "" };
-    if (settled.status !== "listed") return { key: `v:${term.vocabulary}:${term.id}`, name, waiting: false, scope: "", excludes: "" };
+    if (settled.status === "pending") return { key: `v:${term.vocabulary}:?${term.printed}`, name, about: { waiting: true, scope: "", excludes: "" } };
+    if (settled.status !== "listed") return { key: `v:${term.vocabulary}:${term.id}`, name, about: { waiting: false, scope: "", excludes: "" } };
     const entry = entries.get(`${term.vocabulary}:${settled.id}`);
-    return { key: `v:${term.vocabulary}:${settled.id}`, name, waiting: false, scope: entry?.scope ?? "", excludes: entry?.excludes ?? "" };
+    return { key: `v:${term.vocabulary}:${settled.id}`, name, about: { waiting: false, scope: entry?.scope ?? "", excludes: entry?.excludes ?? "" } };
   };
 
   const nodes = new Map<string, GraphNode>();
@@ -161,7 +161,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
         };
         for (const { value, term } of held) {
           const box = valueOf(value, term);
-          node(box.key, "value", box.name, box);
+          node(box.key, "value", box.name, box.about);
           const own = term.printed.trim();
           for (const text of own ? [own] : stated.length > 0 ? stated : [undefined]) add(text, box.key);
         }
