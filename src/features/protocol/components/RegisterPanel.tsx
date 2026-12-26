@@ -1,5 +1,5 @@
-import type { ProtocolRegistrationRecord } from "@metacensus/library-api";
-import { Button, ErrorState, LoadingState, StatusChip, StatusLine } from "@metacensus/library-ui";
+import type { ProtocolRegistrationSigned } from "@metacensus/library-api";
+import { Button, ErrorState, LoadingState, SignedRecordMark, StatusChip, StatusLine } from "@metacensus/library-ui";
 import { useId } from "react";
 
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
@@ -23,7 +23,7 @@ import { NotAvailable } from "./NotAvailable";
 const at = (iso: string | undefined) => (iso ? ` ${formatDateTime(iso)}` : "");
 
 /** The saved draft against the standing registration, in words. */
-function Status({ shown, current }: { shown: string; current: ProtocolRegistrationRecord | undefined }) {
+function Status({ shown, current }: { shown: string; current: ProtocolRegistrationSigned | undefined }) {
   const status = statusOf(shown, current);
   return (
     <p className="font-semibold">
@@ -36,7 +36,7 @@ function Status({ shown, current }: { shown: string; current: ProtocolRegistrati
   );
 }
 
-function Registration({ registration, stands, name }: { registration: ProtocolRegistrationRecord; stands: boolean; name: string }) {
+function Registration({ registration, stands, name }: { registration: ProtocolRegistrationSigned; stands: boolean; name: string }) {
   return (
     <li className="flex flex-col gap-2 border-t border-border pt-3">
       {stands && (
@@ -48,17 +48,20 @@ function Registration({ registration, stands, name }: { registration: ProtocolRe
         <dt className="text-muted-foreground">Registered</dt>
         <dd>{registration.recorded ? formatDateTime(registration.recorded) : "—"}</dd>
         <dt className="text-muted-foreground">By</dt>
-        <dd className="break-words">{name}</dd>
+        <dd className="break-words">
+          {name}
+          <SignedRecordMark record={registration} readAs="metacensus.v1.ProtocolRegistration" className="ms-1.5" />
+        </dd>
         <dt className="text-muted-foreground">Fingerprint</dt>
         <dd>
           {registration.removal ? (
             "Removed"
           ) : (
             <>
-              <code className="font-mono text-xs">{shortFingerprint(registration.protocolSha256)}</code>
+              <code className="font-mono text-xs">{shortFingerprint(registration.content?.protocolSha256 ?? "")}</code>
               <details className="mt-1">
                 <summary className="cursor-pointer text-xs">Full fingerprint</summary>
-                <code className="block break-all font-mono text-xs">{registration.protocolSha256}</code>
+                <code className="block break-all font-mono text-xs">{registration.content?.protocolSha256}</code>
               </details>
             </>
           )}
@@ -96,7 +99,7 @@ export function RegisterPanel({
   const current = standing(registrations);
   const shown = fingerprint.data;
   const listState: ListState = list.isPending ? "pending" : isUnserved(list.error) ? "unserved" : list.isError ? "error" : "read";
-  const reason = registerBlock({ list: listState, dirty, shown, standingSha: current?.protocolSha256 });
+  const reason = registerBlock({ list: listState, dirty, shown, standingSha: current?.content?.protocolSha256 });
   const matches = shown !== undefined && listState === "read" && statusOf(shown, current).kind === "matches";
 
   const outcome = register.isError && !isChoice(register.error)
