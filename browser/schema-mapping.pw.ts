@@ -141,8 +141,12 @@ test("a field name of 40 or more characters is cut in its box and its list line,
     const first = (await page.getByTestId("table-drawer").locator("[data-entry]").first().boundingBox())!;
     expect(Math.abs(right.y - first.y)).toBeLessThan(40);
     // Each box and line names the field in full while its text is cut.
-    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long);
-    await expect(list).toHaveAttribute("title", long);
+    for (const line of [node(page, `f:${long}`), list]) {
+      await line.hover();
+      await expect(page.locator(".mc-preview")).toContainText(long);
+      await page.mouse.move(0, 0);
+      await expect(page.locator(".mc-preview")).toHaveCount(0);
+    }
     for (const line of [node(page, `f:${long}`), list]) expect(await line.locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   }
 });

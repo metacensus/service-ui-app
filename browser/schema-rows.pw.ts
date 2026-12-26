@@ -431,8 +431,10 @@ test("a chosen value past the first 50 stays in its panel when the search misses
   await search.fill("4999");
   await panel.getByRole("checkbox", { name: "4999", exact: true }).check();
   await search.fill("no such value");
-  await expect(panel.getByRole("checkbox")).toHaveCount(1);
-  await panel.getByRole("checkbox", { name: "4999", exact: true }).uncheck();
+  await expect(panel.getByRole("group", { name: "Values" }).getByRole("checkbox")).toHaveCount(1);
+  // Unchecked, it is only a miss of the search, so it leaves the list.
+  await panel.getByRole("checkbox", { name: "4999", exact: true }).click();
+  await expect(panel.getByText("No value matches.")).toBeVisible();
   await closePanel(page);
   await expect(tokens(page)).toHaveCount(0);
   await expect(page.locator("[data-row]").first()).toBeVisible();
