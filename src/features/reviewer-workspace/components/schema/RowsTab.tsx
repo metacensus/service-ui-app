@@ -415,7 +415,8 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
           // The browser's own scroll to a focused cell, as by Tab or a click, clears the sticky head and paper column.
           style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}
-          onKeyDown={move}
+          // Taken on the way down: a head's slot, named through library-ui's Tooltip, keeps its keys from bubbling.
+          onKeyDownCapture={move}
           onScroll={measure}
         >
           {joined && (
@@ -563,13 +564,12 @@ type SlotProps = {
 /**
  * A head's sort-and-filter button: the sort's arrow while its column is
  * sorted, and a funnel, muted, or filled in the accent while it is filtered;
- * its name says both. It opens the column's panel.
+ * its name, which its Tooltip shows, says both. It opens the column's panel.
  */
 function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort, onFilter }: SlotProps) {
   const Arrow = sort === "descending" ? ArrowDown : ArrowUp;
   const opener = (
     <button
-      aria-label={`Sort and filter ${head}${sort ? ` · sorted ${sort}` : ""}${filter ? " · filtered" : ""}`}
       className={`flex h-full shrink-0 cursor-pointer items-center justify-center gap-0.5 bg-transparent ${FOCUS}`}
       data-slot={col}
       style={{ width: SLOT }}
@@ -581,7 +581,7 @@ function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort
     </button>
   );
   return (
-    <Popover align="end" label={head} opener={opener}>
+    <Popover align="end" label={head} opener={opener} openerLabel={`Sort and filter ${head}${sort ? ` · sorted ${sort}` : ""}${filter ? " · filtered" : ""}`}>
       <ColumnPanel column={column} filters={filters} sort={sort} table={read} onFilter={onFilter} onSort={onSort} />
     </Popover>
   );

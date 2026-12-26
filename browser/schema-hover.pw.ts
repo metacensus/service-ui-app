@@ -93,8 +93,6 @@ const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', 
 /** The table drawer, where the Rows tab's filter bar sits. */
 const DRAWER = '[data-testid="table-drawer"]';
 const OVERLAY = ".mc-tooltip, .mc-preview";
-/** What library-ui 0.50.0 does not yet name on hover: a head's sort-and-filter opener, a `Popover` opener it gives no tooltip. */
-const AWAITING = ["[data-slot]"];
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
 type Found = { at: string; selector: string; name: string; why: string; focusable: boolean; clipped: string[] };
@@ -103,9 +101,9 @@ type Found = { at: string; selector: string; name: string; why: string; focusabl
  * Marks each element in the scopes that must show an overlay, and returns them with the faults no hover is needed to
  * find: a `title`, an SVG `<title>`, and an icon-only control or a mark with no accessible name.
  */
-const collect = (page: Page, skip: string[], scopes: string[]) =>
+const collect = (page: Page, scopes: string[]) =>
   page.evaluate(
-    ({ scopes, skip }) => {
+    (scopes) => {
       const roots = scopes.flatMap((scope) => [...document.querySelectorAll<HTMLElement>(scope)]);
       const within = (selector: string) => [...new Set(roots.flatMap((root) => [root, ...root.querySelectorAll<Element>(selector)].filter((el) => el.matches(selector))))];
       const hidden = (el: Element) => el.closest("[aria-hidden=true]") !== null;
@@ -145,7 +143,7 @@ const collect = (page: Page, skip: string[], scopes: string[]) =>
 
       const found = new Map<Element, Found>();
       const add = (el: Element, why: string) => {
-        if (found.has(el) || !shown(el) || hidden(el) || skip.some((s) => el.matches(s))) return;
+        if (found.has(el) || !shown(el) || hidden(el)) return;
         const name = nameOf(el);
         if (!name) return void faults.push(`${selectorOf(el)} (${why}) has no accessible name`);
         const focusable = el.matches("button:not([disabled]), [tabindex]");
@@ -158,7 +156,7 @@ const collect = (page: Page, skip: string[], scopes: string[]) =>
       const FORM = "input, select, textarea, [role=slider], [role=checkbox], [role=switch], [role=radio], [role=combobox], [role=searchbox], [role=textbox]";
       const named = (el: Element) => nameOf(el) !== "";
       for (const el of within(FORM)) {
-        if (shown(el) && !hidden(el) && !skip.some((s) => el.matches(s)) && !named(el)) faults.push(`${selectorOf(el)} (form control) has no accessible name`);
+        if (shown(el) && !hidden(el) && !named(el)) faults.push(`${selectorOf(el)} (form control) has no accessible name`);
       }
       for (const el of within(CONTROL)) {
         if (el.matches(FORM)) continue;
@@ -174,13 +172,13 @@ const collect = (page: Page, skip: string[], scopes: string[]) =>
         if (!["hidden", "clip"].includes(getComputedStyle(box).overflowX)) continue;
         if (![...box.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim())) continue;
         const control = box.closest(CONTROL);
-        add(control && !skip.some((s) => control.matches(s)) ? control : box, "clipped");
+        add(control ?? box, "clipped");
       }
       for (const el of within("svg.mc-icon, [role=img]")) {
         if (hidden(el)) continue;
         // A mark inside a control is named by the control's own overlay.
         const control = el.parentElement?.closest("button, [role=button], [role=tab]");
-        add(control && !hidden(control) && !skip.some((s) => control.matches(s)) ? control : el, "mark");
+        add(control && !hidden(control) ? control : el, "mark");
       }
       let n = 0;
       for (const [el, item] of found) {
@@ -189,7 +187,7 @@ const collect = (page: Page, skip: string[], scopes: string[]) =>
       }
       return { faults, found: [...found.values()], missing: scopes.filter((scope) => document.querySelector(scope) === null) };
     },
-    { scopes, skip },
+    scopes,
   );
 
 /**
@@ -250,9 +248,9 @@ const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) 
  * whole. An element is checked once for each pair of selector and accessible name across the walk, kept in `seen`.
  * `scopes` narrows the walk to the elements it names, and each must match one; without it the walk covers the legend, tree and drawer, whichever are open.
  */
-async function audit(page: Page, seen: Set<string>, skip = AWAITING, scopes?: string[]) {
+async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
   await quiet(page);
-  const { faults, found, missing } = await collect(page, skip, scopes ?? SCOPES);
+  const { faults, found, missing } = await collect(page, scopes ?? SCOPES);
   if (scopes) expect(missing, "every scope of the audit matches an element").toEqual([]);
   for (const item of found) {
     const key = `${item.selector} ${item.name}`;
@@ -344,8 +342,9 @@ test("every control and mark on the Schema page names itself on hover and keyboa
   await expect(drawer(page).getByRole("group", { name: "Filters" })).toBeVisible();
   await drawer(page).getByLabel("Group rows").selectOption({ label: "Paper" });
   await drawer(page).getByRole("checkbox", { name: "Include parent tables" }).check();
-  await grid(page).getByRole("button", { name: /^Pin 2021 Okafor · a1 to compare$/ }).click();
-  await grid(page).getByRole("button", { name: /^Pin .*shade to compare$/ }).first().click();
+  // Pinned from the keyboard: the tray a pin opens moves the grid under a resting pointer, whose hover then never ends.
+  await grid(page).getByRole("button", { name: /^Pin 2021 Okafor · a1 to compare$/ }).press("Enter");
+  await grid(page).getByRole("button", { name: /^Pin .*shade to compare$/ }).first().press("Enter");
   await expect(page.getByTestId("compare-tray")).toBeVisible();
   for (const level of [0, 2]) {
     await dial(page).fill(String(level));
@@ -380,14 +379,15 @@ test("a filter chip's remove control names itself on hover", async ({ page }) =>
   const bar = drawer(page).getByRole("group", { name: "Filters" });
   await expect(bar).toBeVisible();
   await expect(bar.getByRole("button", { name: /^Remove filter/ })).toBeVisible();
-  await audit(page, new Set(), AWAITING, [`${DRAWER} [role=group][aria-label="Filters"]`]);
+  await audit(page, new Set(), [`${DRAWER} [role=group][aria-label="Filters"]`]);
 });
 
-test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter", async ({ page }) => {
+test("a head's sort-and-filter opener names itself on hover, with its sort and filter", async ({ page }) => {
   await load(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await audit(page, new Set(), []);
+  // The heads alone: a walk of the whole page takes longer than a spec's timeout.
+  await audit(page, new Set(), [`${DRAWER} [data-head]`]);
   await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
   await closePanel(page);
   await expect(slot(page, "amount")).toHaveAccessibleName("Sort and filter amount · sorted descending");

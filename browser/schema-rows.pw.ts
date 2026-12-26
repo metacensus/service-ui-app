@@ -722,7 +722,8 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(tray(page).getByRole("columnheader", { name: V1 })).toContainText("Hidden by a filter");
-  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  // Escape returns focus to the slot, whose Tooltip then lies over the chips, so the chip's remove is pressed from the keyboard.
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).press("Enter");
   await expect(tray(page).getByRole("columnheader", { name: V1 })).not.toContainText("Hidden by a filter");
 
   await page.getByRole("button", { name: "Papers · 2 of 2 shown" }).click();
