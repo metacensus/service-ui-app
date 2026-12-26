@@ -89,6 +89,8 @@ const serve = async (page: Page) => {
 };
 
 const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', '[data-testid="table-drawer"]'];
+/** The table drawer, where the Rows tab's filter bar sits. */
+const DRAWER = '[data-testid="table-drawer"]';
 const OVERLAY = ".mc-tooltip, .mc-preview";
 /** What library-ui 0.50.0 does not yet name on hover: a head's sort-and-filter opener, a `Popover` opener it gives no tooltip. */
 const AWAITING = ["[data-slot]"];
@@ -183,7 +185,7 @@ const collect = (page: Page, skip: string[], scopes: string[]) =>
         item.at = `${n++}`;
         el.setAttribute("data-audit", item.at);
       }
-      return { faults, found: [...found.values()] };
+      return { faults, found: [...found.values()], missing: scopes.filter((scope) => document.querySelector(scope) === null) };
     },
     { scopes, skip },
   );
@@ -244,10 +246,12 @@ const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) 
  * Runs the audit over the legend, the tree and the drawer: each element it needs is hovered and, where it takes
  * focus, focused from the keyboard, and must show a tooltip or a preview; a clipped button's must hold its words
  * whole. An element is checked once for each pair of selector and accessible name across the walk, kept in `seen`.
+ * `scopes` narrows the walk to the elements it names, and each must match one; without it the walk covers the legend, tree and drawer, whichever are open.
  */
-async function audit(page: Page, seen: Set<string>, skip = AWAITING, scopes = SCOPES) {
+async function audit(page: Page, seen: Set<string>, skip = AWAITING, scopes?: string[]) {
   await quiet(page);
-  const { faults, found } = await collect(page, skip, scopes);
+  const { faults, found, missing } = await collect(page, skip, scopes ?? SCOPES);
+  if (scopes) expect(missing, "every scope of the audit matches an element").toEqual([]);
   for (const item of found) {
     const key = `${item.selector} ${item.name}`;
     if (seen.has(key)) continue;
@@ -370,8 +374,11 @@ test("a filter chip's remove control names itself on hover", async ({ page }) =>
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
   await closePanel(page);
-  // The chip bar alone: the walk of the whole page is every other spec's, and takes longer than a spec's timeout.
-  await audit(page, new Set(), AWAITING, [`${SCOPES[2]} [role=group][aria-label="Filters"]`]);
+  // The chip bar alone: this spec's walk of the whole page takes longer than a spec's timeout.
+  const bar = drawer(page).getByRole("group", { name: "Filters" });
+  await expect(bar).toBeVisible();
+  await expect(bar.getByRole("button", { name: /^Remove filter/ })).toBeVisible();
+  await audit(page, new Set(), AWAITING, [`${DRAWER} [role=group][aria-label="Filters"]`]);
 });
 
 test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter", async ({ page }) => {
