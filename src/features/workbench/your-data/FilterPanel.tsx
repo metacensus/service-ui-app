@@ -130,7 +130,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
                   if (group.reason)
                     return (
                       <li key={field.name} className="rounded border border-dashed border-(--mc-hairline) p-2 text-sm wrap-anywhere">
-                        {plainOf(field.name)}
+                        {runFieldName(field.entity, field.name)}
                       </li>
                     );
                   const fieldStats = stats.get(field)!;
@@ -163,7 +163,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, onCo
         <div className="flex min-h-0 flex-col gap-2 overflow-y-auto sm:max-h-[min(28rem,60vh)]">
           {working && picked && pickedStats && !readable(working.field) ? (
             <>
-              <h3 className="text-sm font-semibold wrap-anywhere">{plainOf(picked.name)}</h3>
+              <h3 className="text-sm font-semibold wrap-anywhere">{runFieldName(picked.entity, picked.name)}</h3>
               <p className="text-sm">{unreadText(working, slot.kind === "clause")}</p>
             </>
           ) : working && picked && pickedStats ? (

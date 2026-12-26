@@ -92,7 +92,7 @@ for (const [name, names] of FIXTURES) {
     await expect(options).toHaveCount(3);
 
     await panel.getByRole("button", { name: /^region/ }).click();
-    await panel.getByRole("button", { name: new RegExp(`^${plainOf(names.outcome)}`) }).click();
+    await panel.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.outcome)}`) }).click();
     await expect(panel.getByRole("button", { name: "Show 1 value with no rows" })).toHaveAttribute("aria-expanded", "false");
   });
 }
@@ -130,7 +130,7 @@ async function openBranch(page: Page, names: typeof BRANCH_FIELDS, spec: string)
   await serveFake(page, createFake({ fixture: branchFixture(names), uncounted: true }));
   await page.goto(`/topics/t1/topic-workbench/${spec}`);
   const yourData = page.getByRole("region", { name: "Your data" });
-  const region = yourData.getByRole("button", { name: new RegExp(`^${plainOf(names.region)} EU`) });
+  const region = yourData.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.region)} EU`) });
   await expect(region).toBeVisible();
   return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("dialog") };
 }
@@ -145,10 +145,10 @@ for (const [name, names] of BRANCHES) {
         await expect(panel.getByRole("heading", { name: UNREAD_TITLE })).toBeVisible();
         await expect(panel.getByText(UNREAD_REASON)).toBeVisible();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
-        await expect(panel.getByRole("button", { name: new RegExp(`^${plainOf(names.region)}`) })).toHaveCount(0);
+        await expect(panel.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.region)}`) })).toHaveCount(0);
         await expect(panel.getByRole("table")).toHaveCount(0);
 
-        await panel.getByRole("listitem").filter({ hasText: plainOf(names.region) }).click();
+        await panel.getByRole("listitem").filter({ hasText: plainOf(undefined, names.region) }).click();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
         await expect(panel.getByRole("table")).toHaveCount(0);
 
