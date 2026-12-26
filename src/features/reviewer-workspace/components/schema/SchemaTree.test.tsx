@@ -1,5 +1,8 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+
+import { runTerms } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../../data/api-schema";
 import type { SchemaGroup } from "../../types";
@@ -12,12 +15,17 @@ const frameOf = (groups: SchemaGroup[]): FrameRead => ({
   summary: { field_count: 0, top_n: 10, fields: [] },
   groups,
   forms: new Map(),
-  currentId: (_vocabulary: string, id: string) => id,
+  terms: runTerms({ vocabularies: [] }),
   paperIds: [],
   entities: [],
   results: [],
 });
-const render = (groups: SchemaGroup[]) => renderToString(<SchemaTree frame={frameOf(groups)} paperIds={new Set()} />);
+const render = (groups: SchemaGroup[]) =>
+  renderToString(
+    <QueryClientProvider client={new QueryClient()}>
+      <SchemaTree frame={frameOf(groups)} paperIds={new Set()} runId="run-1" topicId="topic-1" />
+    </QueryClientProvider>
+  );
 
 describe("SchemaTree", () => {
   const html = render([group("batch", 0), group("trial", 1), group("sample", 2), group("site", 0)]);
