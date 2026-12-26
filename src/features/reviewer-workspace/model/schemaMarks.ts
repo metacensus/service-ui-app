@@ -12,7 +12,7 @@ type Row = Result["rows"][number];
 export type CellMark = { mark: Mark; reason?: string };
 
 /** What the row's cell holds in a column: the field's values, and those of its folded printed field. */
-function valuesOf(row: Row, column: Column) {
+export function valuesOf(row: Row, column: Column) {
   const of = (name: string | undefined) => row.cells.find((cell) => cell.field === name)?.values ?? [];
   return { field: of(column.field), printed: of(column.printed) };
 }
@@ -21,7 +21,7 @@ const isMissing = (value: Value) => value.kind === Value_Kind.Missing;
 /** Whether a value is one: not `Missing`, and not an empty Text or Number. */
 const hasValue = (value: Value) =>
   !isMissing(value) && value.kind !== Value_Kind.Unspecified && !(value.kind === Value_Kind.Text && value.text === "") && !(value.kind === Value_Kind.Number && value.number === "");
-const present = (values: Value[]) => values.filter(hasValue);
+export const present = (values: Value[]) => values.filter(hasValue);
 
 /**
  * The mark of one cell, the first rule that holds: a Term with an id is read

@@ -38,6 +38,7 @@ function Entry({ entry, mark, selected, onSelect, onPoint, nested }: EntryProps)
         aria-pressed={selected}
         className="min-w-0 flex-1 cursor-pointer bg-transparent p-0 text-left focus-visible:outline-hidden"
         data-entry={entry.key}
+        title={entry.name}
         type="button"
         onBlur={() => onPoint(false)}
         onClick={onSelect}
@@ -80,10 +81,10 @@ export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: 
 
   return (
     <div className="grid grid-cols-[minmax(11rem,18rem)_minmax(0,1fr)] items-start gap-6">
-      <ul className="grid content-start gap-0.5">
+      <ul className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-0.5">
         {mapping.printed.map((printed) => (
           <li key={printed.key}>
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
               {item(printed)}
               {printed.readers.map((reader) => item(reader, true))}
             </ul>
