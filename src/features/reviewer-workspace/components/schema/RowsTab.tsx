@@ -1,19 +1,21 @@
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FocusEvent, type KeyboardEvent, type SetStateAction } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Checkbox, Chip, counted, Field, Label, Popover, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Select, Tooltip } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
+import { cellKey } from "../../model/fieldNames";
 import { columnId, type Column } from "../../model/schemaColumns";
-import { labelsOf, rowFor, rowsOfEntity, type TableRow } from "../../model/schemaMarks";
+import { compareLines } from "../../model/schemaCompare";
+import { labelsOf, rowFor, rowsOfEntity, shownOf, type TableRow } from "../../model/schemaMarks";
 import { ancestorsOf, rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
 import { dropColumns, linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
 import { choiceLabel, ColumnPanel } from "./ColumnPanel";
+import { CompareTray, type TrayView } from "./CompareTray";
 import { FOCUS, RowCell } from "./RowCell";
-import { RowPanel } from "./RowPanel";
 
 /** A line's height, which every row and group head shares at every level, so the window is found by arithmetic. */
 const ROW = 20;
@@ -24,22 +26,31 @@ const MARGIN = 10;
 /** The paper column's track, which stays in view as the grid scrolls sideways. */
 const PAPER_TRACK = "10rem";
 
-/** The grid's one tab stop: a line, -1 for the head, and a column, 0 for the paper; in the head, `slot` is the column's sort-and-filter button. */
-type Cursor = { row: number; col: number; slot?: boolean };
+/** A pin's look in the grid's head and in a row's paper cell. */
+const PIN_HEAD = "h-6 min-h-0 w-8 shrink-0 self-center [--mc-icon-size:14px]";
+const PIN_ROW = "size-5 min-h-0 shrink-0 [--mc-icon-size:14px]";
+
+/** The grid's one tab stop: a line, -1 for the head, and a column, 0 for the paper; in the head, `part` is the column's sort-and-filter button or its pin. */
+type Cursor = { row: number; col: number; part?: "slot" | "pin" };
 const startOf = (columns: readonly Column[]): Cursor => ({ row: 0, col: columns.length > 0 ? 1 : 0 });
 const isGroup = (line: Line | undefined): line is Extract<Line, { group: unknown }> => line !== undefined && "group" in line;
 
-/** A table's rows as a grid, or the words for none. Each row is joined up its parent tables in `tree`, which the grid shows while they are included. */
+/** What the compare tray holds, each in pin order: rows, held by the frame's row itself so they outlast every change of lines, and columns, by `columnId`. */
+type Pins = { rows: readonly TableRow[]; columns: readonly string[] };
+const NO_PINS: Pins = { rows: [], columns: [] };
+
+/** A table's rows as a grid, or the words for none. Each row is joined up its parent tables in `tree`, which the grid shows while they are included. The pins outlast a papers filter that leaves no row. */
 export function RowsTab({ frame, paperIds, tree, table }: { frame: FrameRead; paperIds: ReadonlySet<string>; tree: RecordTree; table: RecordTable }) {
   const ancestors = useMemo(() => ancestorsOf(tree, table.name), [tree, table.name]);
   const rows = useMemo(() => rowsOfEntity(frame.results, paperIds, table.name, ancestors.map((ancestor) => ancestor.name)), [frame.results, paperIds, table.name, ancestors]);
+  const [pins, setPins] = useState<Pins>(NO_PINS);
   if (rows.length === 0) return <p className="text-sm text-muted-foreground">{rowsLabel(0)}</p>;
-  return <RowsGrid ancestors={ancestors} frame={frame} rows={rows} table={table} />;
+  return <RowsGrid ancestors={ancestors} frame={frame} pins={pins} rows={rows} setPins={setPins} table={table} />;
 }
 
-/** What turning the parent tables off removed, in words: "Removed 2 filters, the sort and the grouping on parent tables' columns." */
-function removedText({ filters, sort, groupBy }: Removed): string | undefined {
-  const parts = [...(filters > 0 ? [counted(filters, "filter")] : []), ...(sort ? ["the sort"] : []), ...(groupBy ? ["the grouping"] : [])];
+/** What turning the parent tables off removed, in words: "Removed 2 filters, 1 pin, the sort and the grouping on parent tables' columns." */
+function removedText({ filters, pins, sort, groupBy }: Removed & { pins: number }): string | undefined {
+  const parts = [...(filters > 0 ? [counted(filters, "filter")] : []), ...(pins > 0 ? [counted(pins, "pin")] : []), ...(sort ? ["the sort"] : []), ...(groupBy ? ["the grouping"] : [])];
   if (parts.length === 0) return undefined;
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
   return `Removed ${list} on parent tables' columns.`;
@@ -52,11 +63,12 @@ function removedText({ filters, sort, groupBy }: Removed): string | undefined {
  * whatever the dial says. Each head's slot sorts and filters its column, each
  * filter in force a token that removes it. Including the parent tables adds
  * their columns after the table's own, nearest first, under a band naming each
- * table; turning them off removes what the tools held on them, and says so.
- * The values of the row pointed at, or the one last focused or pressed, show
- * in a panel beside it.
+ * table; turning them off removes what the tools and pins held on them, and
+ * says so. A pin in a row's paper cell or a column's head puts it in the
+ * compare tray beside the grid, which is there only while something is pinned;
+ * a filter never unpins.
  */
-function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: TableRow[]; table: RecordTable; ancestors: RecordTable[] }) {
+function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: FrameRead; rows: TableRow[]; table: RecordTable; ancestors: RecordTable[]; pins: Pins; setPins: Dispatch<SetStateAction<Pins>> }) {
   const [joined, setJoined] = useState(false);
   const tables = useMemo(() => (joined ? [table, ...ancestors] : [table]), [joined, table, ancestors]);
   const columns = useMemo(() => tables.flatMap((each) => each.columns), [tables]);
@@ -98,7 +110,9 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     if (on) return;
     const parents = new Set(ancestors.flatMap((ancestor) => ancestor.columns.map(columnId)));
     const dropped = dropColumns({ sort, groupBy, filters }, parents);
-    const text = removedText(dropped.removed);
+    const unpinned = pins.columns.filter((key) => parents.has(key)).length;
+    if (unpinned > 0) setPins((was) => ({ ...was, columns: was.columns.filter((key) => !parents.has(key)) }));
+    const text = removedText({ ...dropped.removed, pins: unpinned });
     if (!text) return;
     setSort(dropped.tools.sort);
     setGroupBy(dropped.tools.groupBy);
@@ -109,8 +123,6 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
   const scroller = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [height, setHeight] = useState(400);
-  const [pointed, setPointed] = useState<number>();
-  const [pinned, setPinned] = useState<number>();
   const [cursor, setCursor] = useState(() => startOf(columns));
   const focusing = useRef(false);
 
@@ -128,12 +140,8 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  // Other lines, as when the shown papers or the tools change, leave nothing pointed at or kept, and the tab stop within the lines.
-  useEffect(() => {
-    setPointed(undefined);
-    setPinned(undefined);
-    setCursor((was) => (was.row < lines.length ? was : { row: lines.length - 1, col: was.col }));
-  }, [lines]);
+  // Other lines, as when the shown papers or the tools change, keep the tab stop within the lines.
+  useEffect(() => setCursor((was) => (was.row < lines.length ? was : { row: lines.length - 1, col: was.col })), [lines]);
   // Fewer columns, as when the parent tables go, keep the tab stop within them.
   useEffect(() => setCursor((was) => (was.col <= columns.length ? was : { ...was, col: columns.length })), [columns.length]);
   // A key move focuses the stop it reached once that stop is drawn, and scrolls the grid alone by the least that shows it clear of the sticky head and paper column.
@@ -144,7 +152,7 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     const group = isGroup(lines[cursor.row]);
     const selector =
       cursor.row < 0
-        ? `[data-head] ${cursor.slot ? `[data-slot="${cursor.col}"]` : `[data-col="${cursor.col}"]`}`
+        ? `[data-head] [data-${cursor.part ?? "col"}="${cursor.col}"]`
         : `[data-line="${cursor.row}"] ${group ? "[role=rowheader]" : `[data-col="${cursor.col}"]`}`;
     const el = grid.querySelector<HTMLElement>(selector);
     if (!el) return;
@@ -169,9 +177,61 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
   const drawn = Array.from({ length: last - first }, (_, i) => first + i);
   // The tab stop's line is always drawn, so focus never falls out of the grid.
   if (cursor.row >= 0 && cursor.row < lines.length && (cursor.row < first || cursor.row >= last)) drawn.push(cursor.row);
-  const activeLine = pointed ?? pinned;
-  const activeEntry = activeLine === undefined ? undefined : lines[activeLine];
-  const active = activeEntry && !isGroup(activeEntry) ? activeEntry.row : undefined;
+  // The head's stops, three a column, its name, its slot and its pin; the paper's has no pin.
+  const headStops: Cursor[] = [
+    { row: -1, col: 0 },
+    { row: -1, col: 0, part: "slot" },
+    ...columns.flatMap((_, i): Cursor[] => [
+      { row: -1, col: i + 1 },
+      { row: -1, col: i + 1, part: "slot" },
+      { row: -1, col: i + 1, part: "pin" },
+    ]),
+  ];
+
+  // The pins, and what the tray reads of them.
+  const [only, setOnly] = useState(false);
+  const pinnedRows = useMemo(() => new Set(pins.rows.map((entry) => entry.row)), [pins.rows]);
+  const pinnedColumns = useMemo(() => new Set(pins.columns), [pins.columns]);
+  const pinRow = useCallback(
+    (entry: TableRow) =>
+      setPins((was) => {
+        const kept = was.rows.filter((each) => each.row !== entry.row);
+        return { ...was, rows: kept.length < was.rows.length ? kept : [...was.rows, entry] };
+      }),
+    [setPins]
+  );
+  const pinColumn = (key: string) => setPins((was) => ({ ...was, columns: was.columns.includes(key) ? was.columns.filter((each) => each !== key) : [...was.columns, key] }));
+  const pinCount = pins.rows.length + pins.columns.length;
+  // The last unpin takes the tray away, so focus goes back to the grid's tab stop.
+  const unpin = (change: (was: Pins) => Pins) => {
+    if (pinCount === 1) refocus();
+    setPins(change);
+  };
+  const shownAt = useCallback((entry: TableRow, column: Column) => {
+    const row = rowFor(entry, column);
+    return row && shownOf(row, column, labels, frame.currentId);
+  }, [labels, frame.currentId]);
+  const rowName = (entry: TableRow) => `${name(entry.paperId)} · ${entry.row.key}`;
+  const inGrid = useMemo(() => new Set(lines.flatMap((line) => (isGroup(line) ? [] : [rows[line.row].row]))), [lines, rows]);
+  const byId = useMemo(() => new Map(columns.map((column, i) => [ids[i], column])), [columns, ids]);
+  // Each line's place among the grid's rows, which a group head shares with the row before it.
+  const places = useMemo(() => {
+    let place = 0;
+    return lines.map((line) => (isGroup(line) ? place : ++place));
+  }, [lines]);
+  // The grid's lines in view, not the margin: the pinned columns' pane reads their rows.
+  const view = (): TrayView => {
+    const from = Math.floor(top / ROW);
+    const to = Math.min(lines.length, Math.ceil((top + height - head) / ROW));
+    const placed = Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i).filter((i) => !isGroup(lines[i]));
+    const at = [...new Set(placed.map((i) => (lines[i] as { row: number }).row))];
+    return {
+      from: placed.length > 0 ? places[placed[0]] : 0,
+      to: placed.length > 0 ? places[placed.at(-1)!] : 0,
+      of: places.at(-1) ?? 0,
+      rows: at.map((index) => ({ id: String(index), name: rowName(rows[index]), cells: pins.columns.map((key) => (byId.has(key) ? shownAt(rows[index], byId.get(key)!) : undefined)) })),
+    };
+  };
 
   const move = (event: KeyboardEvent) => {
     // A panel's keys bubble here through React though it portals out of the grid; they are the panel's.
@@ -186,11 +246,8 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     if (sideways && isGroup(lines[row])) return event.preventDefault();
     let to: Cursor | undefined;
     if (sideways && row === -1) {
-      // The head holds two stops a column: its name, then its slot.
-      const stops = (columns.length + 1) * 2;
-      const at = col * 2 + (cursor.slot ? 1 : 0);
-      const next = Math.min(stops - 1, Math.max(0, { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: stops - 1 }[event.key]!));
-      to = { row, col: Math.floor(next / 2), slot: next % 2 === 1 };
+      const at = headStops.findIndex((stop) => stop.col === col && stop.part === cursor.part);
+      to = headStops[Math.min(headStops.length - 1, Math.max(0, { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: headStops.length - 1 }[event.key]!))];
     } else {
       to = {
         ArrowRight: { row, col: col + 1 },
@@ -206,20 +263,20 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     if (!to) return;
     event.preventDefault();
     focusing.current = true;
-    setCursor({ row: Math.min(lines.length - 1, Math.max(-1, to.row)), col: Math.min(columns.length, Math.max(0, to.col)), slot: to.row === -1 && to.slot });
+    setCursor({ row: Math.min(lines.length - 1, Math.max(-1, to.row)), col: Math.min(columns.length, Math.max(0, to.col)), part: to.row === -1 ? to.part : undefined });
   };
-  // Focus anywhere in the grid makes its stop the tab stop, and a row's focus keeps that row in the panel.
+  // Focus anywhere in the grid makes its stop the tab stop.
   const follow = (event: FocusEvent) => {
     const target = event.target as HTMLElement;
     if (!event.currentTarget.contains(target)) return;
     const line = target.closest<HTMLElement>("[data-line], [data-head]");
     if (!line) return;
     if (line.dataset.head !== undefined) {
-      const slot = target.closest<HTMLElement>("[data-slot]");
-      const name = target.closest<HTMLElement>("[data-col]");
-      if (!slot && !name) return;
-      const at = { row: -1, col: Number(slot ? slot.dataset.slot : name!.dataset.col), slot: Boolean(slot) };
-      setCursor((was) => (was.row === at.row && was.col === at.col && Boolean(was.slot) === at.slot ? was : at));
+      const part = target.closest<HTMLElement>("[data-slot]") ? "slot" : target.closest<HTMLElement>("[data-pin]") ? "pin" : undefined;
+      const stop = target.closest<HTMLElement>(part ? `[data-${part}]` : "[data-col]");
+      if (!stop) return;
+      const at: Cursor = { row: -1, col: Number(stop.dataset[part ?? "col"]), part };
+      setCursor((was) => (was.row === at.row && was.col === at.col && was.part === at.part ? was : at));
       return;
     }
     const row = Number(line.dataset.line);
@@ -227,9 +284,7 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
     const cell = target.closest<HTMLElement>("[data-col]");
     if (!cell) return;
     const at = { row, col: Number(cell.dataset.col) };
-    setCursor((was) => (was.row === at.row && was.col === at.col && !was.slot ? was : at));
-    setPointed(undefined);
-    setPinned(row);
+    setCursor((was) => (was.row === at.row && was.col === at.col && !was.part ? was : at));
   };
   const toggle = (key: string) =>
     setOpened((was) => {
@@ -237,7 +292,7 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const stop = (col: number, slot = false) => (cursor.row === -1 && cursor.col === col && Boolean(cursor.slot) === slot ? 0 : -1);
+  const stop = (col: number, part?: Cursor["part"]) => (cursor.row === -1 && cursor.col === col && cursor.part === part ? 0 : -1);
   const setFilter = (column: string, filter: Filter | undefined) =>
     setFilters((was) => {
       const next = new Map(was);
@@ -258,7 +313,7 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
       head={headOf.get(column)!}
       read={read}
       sort={sort?.column === column ? sort.direction : undefined}
-      tabIndex={stop(col, true)}
+      tabIndex={stop(col, "slot")}
       onFilter={(filter) => setFilter(column, filter)}
       onSort={(direction) => setSort(direction && { column, direction })}
     />
@@ -356,7 +411,6 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
           style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}
           onKeyDown={move}
-          onMouseLeave={() => setPointed(undefined)}
           onScroll={measure}
         >
           {joined && (
@@ -381,6 +435,16 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
                 {joined && <span className="sr-only">{titles.get(column.table)}, </span>}
                 <Head col={i + 1} head={heads[i]} opened={opened.has(ids[i])} tabIndex={stop(i + 1)} onPress={() => toggle(ids[i])} />
                 {slot(ids[i], i + 1)}
+                <IconButton
+                  className={PIN_HEAD}
+                  data-pin={i + 1}
+                  icon={<PinIcon />}
+                  label={`Pin ${headOf.get(ids[i])} to compare`}
+                  pressed={pinnedColumns.has(ids[i])}
+                  tabIndex={stop(i + 1, "pin")}
+                  variant="text"
+                  onClick={() => pinColumn(ids[i])}
+                />
               </span>
             ))}
           </div>
@@ -411,11 +475,10 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
                   labels={labels}
                   levels={levels}
                   paper={name(rows[line.row].paperId)}
-                  pinned={index === pinned}
+                  pinned={pinnedRows.has(rows[line.row].row)}
                   ruled={ruled}
-                  setPinned={setPinned}
-                  setPointed={setPointed}
                   template={template}
+                  onPin={pinRow}
                 />
               );
             })}
@@ -430,9 +493,22 @@ function RowsGrid({ frame, rows, table, ancestors }: { frame: FrameRead; rows: T
           </div>
         )}
       </div>
-      <section aria-label="Row values" aria-live="polite" className="min-h-0 w-72 shrink-0 overflow-auto" data-testid="row-panel" tabIndex={0}>
-        <RowPanel columns={table.columns} currentId={frame.currentId} labels={labels} number={(active ?? 0) + 1} row={active === undefined ? undefined : rows[active].row} />
-      </section>
+      {pinCount > 0 && (
+        <CompareTray
+          columns={pins.columns.map((key) => ({ id: key, head: headOf.get(key) ?? key }))}
+          lines={compareLines(pins.rows, columns, shownAt).map((line) => ({ id: columnId(line.column), head: headOf.get(columnId(line.column))!, cells: line.cells, differs: line.differs }))}
+          only={only}
+          rows={pins.rows.map((entry) => ({ id: cellKey(entry.paperId, entry.row.key), name: rowName(entry), hidden: !inGrid.has(entry.row) }))}
+          view={pins.columns.length > 0 ? view() : { from: 0, to: 0, of: 0, rows: [] }}
+          onClear={() => {
+            setPins(NO_PINS);
+            refocus();
+          }}
+          onOnly={setOnly}
+          onUnpinColumn={(at) => unpin((was) => ({ ...was, columns: was.columns.filter((_, i) => i !== at) }))}
+          onUnpinRow={(at) => unpin((was) => ({ ...was, rows: was.rows.filter((_, i) => i !== at) }))}
+        />
+      )}
     </div>
   );
 }
@@ -505,7 +581,7 @@ function GroupHead({ index, label, count, colspan, tabIndex }: { index: number; 
   );
 }
 
-/** One row of the grid: its paper, then a cell per column at that column's level. Memoized, so a scroll or a move draws only the rows it touches. */
+/** One row of the grid: its paper after its pin, then a cell per column at that column's level. Memoized, so a scroll or a move draws only the rows it touches. */
 const GridRow = memo(function GridRow({
   entry,
   index,
@@ -520,8 +596,7 @@ const GridRow = memo(function GridRow({
   currentId,
   pinned,
   cursorCol,
-  setPinned,
-  setPointed,
+  onPin,
 }: {
   entry: TableRow;
   index: number;
@@ -536,29 +611,30 @@ const GridRow = memo(function GridRow({
   currentId: (vocabulary: string, id: string) => string;
   pinned: boolean;
   cursorCol: number | undefined;
-  setPinned: (index: number) => void;
-  setPointed: (index: number) => void;
+  onPin: (entry: TableRow) => void;
 }) {
   return (
     <div
       aria-rowindex={index + 2}
-      aria-selected={pinned}
-      className={cn("group absolute inset-x-0 grid cursor-pointer", pinned ? "bg-mc-tint-blue-fill" : "hover:bg-muted")}
+      className={cn("group absolute inset-x-0 grid", pinned ? "bg-mc-tint-blue-fill" : "hover:bg-muted")}
       data-line={index}
       data-pinned={pinned}
       data-row={index}
       role="row"
       style={{ gridTemplateColumns: template, height: ROW, top: index * ROW }}
-      onClick={() => setPinned(index)}
-      onMouseEnter={() => setPointed(index)}
     >
-      <span
-        className={cn(`sticky left-0 z-10 truncate px-2 leading-5 ${FOCUS}`, pinned ? "bg-mc-tint-blue-fill" : "bg-background group-hover:bg-muted")}
-        data-col={0}
-        role="rowheader"
-        tabIndex={cursorCol === 0 ? 0 : -1}
-      >
-        {paper}
+      <span className={cn("sticky left-0 z-10 flex min-w-0 items-center gap-1 pr-2 pl-0.5", pinned ? "bg-mc-tint-blue-fill" : "bg-background group-hover:bg-muted")} role="rowheader">
+        <IconButton
+          className={PIN_ROW}
+          data-col={0}
+          icon={<PinIcon />}
+          label={`Pin ${paper} · ${entry.row.key} to compare`}
+          pressed={pinned}
+          tabIndex={cursorCol === 0 ? 0 : -1}
+          variant="text"
+          onClick={() => onPin(entry)}
+        />
+        <span className="truncate leading-5">{paper}</span>
       </span>
       {columns.map((column, i) => (
         <RowCell
@@ -572,7 +648,6 @@ const GridRow = memo(function GridRow({
           row={rowFor(entry, column)}
           ruled={ruled[i]}
           tabIndex={cursorCol === i + 1 ? 0 : -1}
-          onPress={() => setPinned(index)}
         />
       ))}
     </div>
