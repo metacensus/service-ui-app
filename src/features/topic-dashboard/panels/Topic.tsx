@@ -5,7 +5,9 @@ import TopicProtocolView from "@/components/partials/topics/TopicProtocolView";
 import { useProtocol } from "@/features/protocol";
 import { useProps, useVotes } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
+import { memberListQuery } from "@/features/members/queries";
 import { Drawer } from "@metacensus/library-ui";
+import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import Protocol from "../components/Protocol";
 import Question from "../components/Question";
@@ -20,6 +22,7 @@ const Topic = ({ topicId }: { topicId: string }) => {
   const topic = useTopic(topicId).data;
   const propsQuery = useProps(topicId);
   const votesQuery = useVotes(topicId, questionOf(propsQuery.data ?? [])?.id);
+  const membersQuery = useQuery(memberListQuery(topicId));
   const protocolQuery = useProtocol(topicId);
   const protocol = protocolQuery.data;
   const [form, setForm] = useState<Form | null>(null);
@@ -50,6 +53,7 @@ const Topic = ({ topicId }: { topicId: string }) => {
         member={member}
         propsQuery={propsQuery}
         votesQuery={votesQuery}
+        membersQuery={membersQuery}
         onPropose={() => setForm("question")}
       />
       <Protocol
