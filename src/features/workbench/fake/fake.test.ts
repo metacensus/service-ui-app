@@ -4,6 +4,7 @@ import {
   AnalysisChatMessage_Role,
   AnalysisFilter_Operator,
   AnalysisMeasure_Kind,
+  PaperFilter_Paper_Outcome,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
@@ -18,6 +19,7 @@ import { FixtureBuilder, TOPIC } from "./fixtures";
 import { contentOf, draftFor } from "../spec/model";
 import { previewOf } from "./preview";
 import { fakeFetch } from "./serve";
+import { yourDataFixture } from "../your-data/fixtures";
 
 const client = (options?: FakeOptions) =>
   new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake(options)) });
@@ -215,6 +217,77 @@ describe("the Run routes", () => {
   it("answers 501 unimplemented when unavailable", async () => {
     const error = await failure(client({ unavailable: true }).listRuns({ topicId: TOPIC }));
     expect([error.status, error.failure?.code]).toEqual([501, "unimplemented"]);
+  });
+});
+
+describe("the paper filter preview", () => {
+  const fixture = yourDataFixture();
+  const filter = (field: string, values: string[], operator = AnalysisFilter_Operator.In) => ({ field, operator, values, acts: [] });
+  const preview = (filters: ReturnType<typeof filter>[], options: FakeOptions = {}, at: { runId?: string; schemaVersion?: string } = {}) => {
+    const fake = createFake({ fixture, ...options });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    return { fake, call: api.previewPaperFilter({ topicId: TOPIC, runId: at.runId ?? "run-1", schemaVersion: at.schemaVersion ?? "s001", filters }) };
+  };
+  const outcomes = async (filters: ReturnType<typeof filter>[]) =>
+    Object.fromEntries((await preview(filters).call).papers.map((paper) => [paper.paperId, [paper.outcome, paper.droppedBy]]));
+
+  it("names each paper the run holds, a paper with no row at the schema version NoResult", async () => {
+    expect(await outcomes([])).toEqual({
+      "paper-1": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-2": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-3": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-0": [PaperFilter_Paper_Outcome.NoResult, []],
+    });
+  });
+
+  it("keeps a paper with the rows every filter keeps, and names a filter that keeps none of a paper's rows", async () => {
+    const kept = await preview([filter("setting", ["inpatient"]), filter("outcome", ["toxicity"])]).call;
+    expect(kept.papers.find((paper) => paper.paperId === "paper-1")).toMatchObject({ outcome: PaperFilter_Paper_Outcome.Kept, rowIds: ["paper-1-0", "paper-1-1"] });
+    expect(await outcomes([filter("setting", ["inpatient"]), filter("region", ["US"]), filter("outcome", ["survival"])])).toMatchObject({
+      "paper-1": [PaperFilter_Paper_Outcome.Filtered, ["region", "outcome"]],
+      "paper-2": [PaperFilter_Paper_Outcome.Filtered, ["setting", "region", "outcome"]],
+    });
+  });
+
+  it("answers NoRow where each filter keeps some row of a paper and no one row passes them all", async () => {
+    expect(await outcomes([filter("region", ["EU"]), filter("outcome", ["response"])])).toMatchObject({ "paper-1": [PaperFilter_Paper_Outcome.NoRow, []] });
+  });
+
+  it("counts a not-in filter by the rows that do not hold the value", async () => {
+    expect(await outcomes([filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn)])).toMatchObject({
+      "paper-1": [PaperFilter_Paper_Outcome.Filtered, ["setting"]],
+      "paper-2": [PaperFilter_Paper_Outcome.Kept, []],
+    });
+  });
+
+  it("refuses 400 paper_filter_invalid for an unset operator, an empty list of values or a field twice", async () => {
+    for (const filters of [[filter("setting", ["inpatient"], AnalysisFilter_Operator.Unspecified)], [filter("setting", [])], [filter("setting", ["inpatient"]), filter("setting", ["outpatient"])]]) {
+      const error = await failure(preview(filters).call);
+      expect([error.status, error.failure?.code]).toEqual([400, "paper_filter_invalid"]);
+    }
+  });
+
+  it("refuses 422 invalid_content for a run, schema version, field or value the fixture lacks", async () => {
+    for (const [filters, at] of [
+      [[], { runId: "run-9" }],
+      [[], { schemaVersion: "s009" }],
+      [[filter("nowhere", ["a"])], {}],
+      [[filter("setting", ["on the moon"])], {}],
+    ] as const) {
+      const error = await failure(preview([...filters], {}, at).call);
+      expect([error.status, error.failure?.code]).toEqual([422, "invalid_content"]);
+    }
+  });
+
+  it("records each body posted, a refused one too, and answers 501 for this route alone when unpreviewed", async () => {
+    const { fake, call } = preview([filter("setting", ["inpatient"])]);
+    await call;
+    expect(fake.state().previews).toEqual([{ topicId: TOPIC, runId: "run-1", schemaVersion: "s001", filters: [filter("setting", ["inpatient"])] }]);
+    const unpreviewed = preview([filter("setting", ["inpatient"])], { unpreviewed: true });
+    expect((await failure(unpreviewed.call)).failure?.code).toBe("unimplemented");
+    expect(unpreviewed.fake.state().previews).toEqual([]);
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture, unpreviewed: true })) });
+    expect(await api.listAnalysisSpecs({ topicId: TOPIC })).not.toEqual([]);
   });
 });
 

@@ -13,8 +13,10 @@ import {
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
+  type PaperFilterPreviewRequest,
 } from "@metacensus/library-api";
 import { latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
+import { previewPaperFilter } from "./paperFilter";
 import { previewOf, studiesOf } from "./preview";
 
 export type FakeResponse = { status: number; body: unknown };
@@ -23,7 +25,8 @@ export type Fake = {
   /** The response for a request to the API, or undefined for a URL it holds
    *  no route for. The URL's path carries the API prefix. */
   handle(method: string, url: string, body?: unknown): FakeResponse | undefined;
-  state(): Fixture;
+  /** What the fake holds, and each body posted to the paper filter preview, in order. */
+  state(): Fixture & { previews: PaperFilterPreviewRequest[] };
   /** Ends an analysis still `Running` in `state`, as its worker would post it:
    *  the one `id` names, else the latest. A `Complete` one pools the studies
    *  its revision's preview counts, unless `options` names them. */
@@ -43,6 +46,8 @@ export type FakeOptions = {
   session?: Exclude<AnalysisSession_State, AnalysisSession_State.Unspecified>;
   /** Every spec is served without its `preview`, as the standard API serves them. */
   uncounted?: boolean;
+  /** The paper filter preview answers 501 `unimplemented`, as staging does until the route is served; no other route changes. */
+  unpreviewed?: boolean;
 };
 
 const ok = (body: unknown): FakeResponse => ({ status: 200, body });
@@ -54,6 +59,7 @@ const ROUTE = new RegExp(
 );
 const MESSAGE_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/message$`);
 const SESSION_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/session$`);
+const PREVIEW_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/paper-filter-preview$`);
 const RUN_ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/run(?:/([^/]+)(?:/(result|vocabulary)(?:/([^/]+))?)?)?$`,
 );
@@ -64,9 +70,10 @@ const RUN_ROUTE = new RegExp(
  *  `unconfirmed`, and an update replaces the spec whole as a new revision.
  *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
-export function createFake({ fixture = sampleFixture(), replies = [], session, unavailable = false, uncounted = false }: FakeOptions = {}): Fake {
+export function createFake({ fixture = sampleFixture(), replies = [], session, unavailable = false, uncounted = false, unpreviewed = false }: FakeOptions = {}): Fake {
   const specs = [...fixture.specs];
   const analyses = [...fixture.analyses];
+  const previews: PaperFilterPreviewRequest[] = [];
   const messages: AnalysisChatMessage[] = [];
   const waiting: AnalysisChatMessage[] = [];
   let sends = 0;
@@ -158,8 +165,20 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
     return ok(found);
   };
 
+  const handlePreview = (method: string, [, topicId]: RegExpExecArray, body: unknown): FakeResponse => {
+    if (decodeURIComponent(topicId!) !== TOPIC) return fail(404, "not_found");
+    if (method !== "POST") return fail(405, "method_not_allowed");
+    if (unpreviewed) return fail(501, "unimplemented", "Not served yet.");
+    const request = body as PaperFilterPreviewRequest;
+    previews.push(request);
+    const answer = previewPaperFilter(fixture, request);
+    return "status" in answer ? fail(answer.status, answer.code, answer.error) : ok(answer);
+  };
+
   const handle: Fake["handle"] = (method, address, body) => {
     const url = new URL(address, "http://fake");
+    const preview = PREVIEW_ROUTE.exec(url.pathname);
+    if (preview) return unavailable ? fail(501, "unimplemented", "Not served yet.") : handlePreview(method, preview, body);
     const run = RUN_ROUTE.exec(url.pathname);
     const sessionRoute = run ? null : SESSION_ROUTE.exec(url.pathname);
     const message = run || sessionRoute ? null : MESSAGE_ROUTE.exec(url.pathname);
@@ -247,5 +266,5 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
     return finished;
   };
 
-  return { handle, finish, state: () => ({ ...fixture, specs: [...specs], analyses: [...analyses] }) };
+  return { handle, finish, state: () => ({ ...fixture, specs: [...specs], analyses: [...analyses], previews: [...previews] }) };
 }
