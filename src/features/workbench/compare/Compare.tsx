@@ -6,7 +6,6 @@ import { memberLabel } from "../memberLabel";
 import { ForestPlot } from "../result/ForestPlot";
 import { Headline } from "../result/Headline";
 import { MEASURES, formatNumber } from "../result/model";
-import { Section } from "../shell/section";
 import { between, changeWords } from "../shelf/history";
 import { useRevisions } from "../shelf/revisions";
 import type { ShelfState } from "../shelf/useShelf";
@@ -46,48 +45,46 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
     })),
   ];
   return (
-    <div className="border-t border-(--mc-hairline) pt-6">
-      <Section title="Comparison">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1 text-sm">
-            {differs(sides, name).map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-            {mixed && <p>Their measures differ, so each plot keeps a scale of its own.</p>}
-          </div>
-          <Button variant="secondary" size="compact" onClick={onClose}>
-            Close comparison
-          </Button>
+    <section aria-label="Comparison" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1 text-sm">
+          {differs(sides, name).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+          {mixed && <p>Their measures differ, so each plot keeps a scale of its own.</p>}
         </div>
-        <div className="@container">
-          <div className="grid gap-6 @xl:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
-            {columns.map((column) => (
-              <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
-                <p className="text-sm font-semibold">{column.title}</p>
-                {column.headlineOf && <p className="text-sm">{column.headlineOf}</p>}
-                {column.headline ? (
-                  <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
-                ) : (
-                  <p className="text-[32px] leading-none font-semibold">Not poolable</p>
-                )}
-                {order.length > 0 && (
-                  <ForestPlot
-                    label={`Result ${column.side.number}'s forest plot`}
-                    measure={MEASURES[column.measure].name}
-                    rows={rowsIn(column, order, name)}
-                    pooled={column.pooled}
-                    scale={scale(column)}
-                    order={order}
-                    format={formatNumber}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
+        <Button variant="secondary" size="compact" onClick={onClose}>
+          Close comparison
+        </Button>
+      </div>
+      <div className="@container">
+        <div className="grid gap-6 @xl:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
+          {columns.map((column) => (
+            <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
+              <p className="text-sm font-semibold">{column.title}</p>
+              {column.headlineOf && <p className="text-sm">{column.headlineOf}</p>}
+              {column.headline ? (
+                <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
+              ) : (
+                <p className="text-[32px] leading-none font-semibold">Not poolable</p>
+              )}
+              {order.length > 0 && (
+                <ForestPlot
+                  label={`Result ${column.side.number}'s forest plot`}
+                  measure={MEASURES[column.measure].name}
+                  rows={rowsIn(column, order, name)}
+                  pooled={column.pooled}
+                  scale={scale(column)}
+                  order={order}
+                  format={formatNumber}
+                />
+              )}
+            </div>
+          ))}
         </div>
-        <DataTable label="Compared figures" rows={rows} columns={table} rowKey={(row) => row.id} filterLabel="" />
-      </Section>
-    </div>
+      </div>
+      <DataTable label="Compared figures" rows={rows} columns={table} rowKey={(row) => row.id} filterLabel="" />
+    </section>
   );
 }
 
