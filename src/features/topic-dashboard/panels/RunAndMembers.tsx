@@ -9,12 +9,11 @@ import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Me
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
-import { useExtraction, type Extraction, type Part } from "../data/reads";
-import { runOutcomes } from "../model";
+import { useExtraction, useExtractionTab, type Extraction, type Part } from "../data/reads";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
 
-/** The members the panel lists before it points to the Contributors page for the rest. */
+/** The members the panel lists; the card's action leads to the Members page for all of them. */
 const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
@@ -23,19 +22,14 @@ const count = (n: number) => n.toLocaleString("en-US");
 const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; failed: string }) =>
   part.isError ? <ErrorState onRetry={() => void part.refetch()}>{failed}</ErrorState> : <LoadingState label={label} count={1} />;
 
-/** The run, its papers' outcomes from the run itself, then the parts that wait on reads of their own: the result rows and the review. */
+/** The run, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
   const routerLink = useRouterLink();
-  const pages = pagesOf(topicId);
+  const tab = useExtractionTab(topicId);
+  const pages = pagesOf(topicId, tab);
   const extractionLink = routerLink(pages.extraction);
   const reviewLink = routerLink(pages.review);
   const { rows, review } = extraction;
-  const outcomes = runOutcomes(run);
-  const link = (value: string) => (
-    <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
-      {value}
-    </a>
-  );
   const engine = run.engine && `${run.engine.name} ${run.engine.version}`.trim();
   return (
     <div className="flex flex-col gap-4">
@@ -47,13 +41,13 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
       </div>
       <DescriptionList
         items={[
-          { label: "Papers extracted", value: link(count(outcomes.extracted)) },
-          { label: "Papers failed", value: link(count(outcomes.failed)) },
           {
             label: "Result rows",
             value:
               rows.data !== undefined ? (
-                link(count(rows.data))
+                <a href={extractionLink.href} {...extractionLink.linkProps} className="underline">
+                  {count(rows.data)}
+                </a>
               ) : rows.isError ? (
                 <>
                   Could not load the rows.
@@ -115,12 +109,12 @@ const SelectedRun = ({ topicId }: { topicId: string }) => {
 
 /** Each member with their join date and latest act, and the people asking to join. */
 const Members = ({ topicId }: { topicId: string }) => {
-  const contributors = useRouterLink()(pagesOf(topicId).contributors);
+  const membersPage = useRouterLink()(pagesOf(topicId).members);
   const self = useSelf().data?.id;
   const members = useTopicMembers(topicId);
   const [papers, props, votes] = useQueries({ queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId)] });
   const users = useUsers();
-  const to = { href: contributors.href, ...contributors.linkProps };
+  const to = { href: membersPage.href, ...membersPage.linkProps };
 
   // The member list serves the panel; when each member last acted, and who is asking to join, serve their own parts.
   const actReads = [papers, props, votes];
@@ -173,11 +167,6 @@ People ask to join from Topics or from this page.
         ) : (
           arriving(actReads) && <LoadingState label="Loading when members last acted" count={1} />
         )}
-        {rows.length > MEMBER_LIMIT && (
-          <a {...to} className="text-sm underline">
-            All {count(rows.length)} members
-          </a>
-        )}
         {lostAsks.length > 0 ? (
           <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>
         ) : (
@@ -208,11 +197,13 @@ People ask to join from Topics or from this page.
     <Card
       title="Members"
       level={2}
-      meta={members.members && counted(members.members.length, "member", "members")}
       action={
-        <Button variant="text" {...to}>
-          Contributors
-        </Button>
+        members.members &&
+        members.members.length > 0 && (
+          <Button variant="secondary" {...to}>
+            All {counted(members.members.length, "member", "members")}
+          </Button>
+        )
       }
     >
       {body()}

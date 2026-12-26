@@ -7,7 +7,6 @@ import { fixtureP1Tasks, judgment, T1, T3 } from "./__fixtures__/reviewTaskFixtu
 import {
   decisionRefusal,
   NOT_MEMBER,
-  questionDetail,
   questionLabel,
   questionRowCount,
   questionRowHeaders,
@@ -139,20 +138,6 @@ describe("questions under their row headers", () => {
     const t3 = doc.tasks.find((t) => t.id === T3.id)!;
     const bare = { ...t3, headers: [] as [number, number][], questions: t3.questions.map((q) => ({ ...q, header: undefined })) };
     expect(taskQuestionSections(doc, bare)).toEqual([{ header: null, questionIndexes: [0] }]);
-  });
-});
-
-describe("a question's detail", () => {
-  it("the detail is the first value's whole sources and rules", () => {
-    const { doc, task } = sectionedDoc();
-    const detail = questionDetail(doc, task, 1)!;
-    expect(detail.value).toBe(2);
-    expect(detail.sources).toEqual([doc.evidence.sources[3], doc.evidence.sources[4]]);
-    expect(detail.rules).toBeUndefined();
-    const rules = { groups: [{ rowIndexes: [0], rules: [{ rule: "r", version: "", fields: [], passages: [] }] }], withoutRules: [], columns: {} };
-    const ruled = { ...task, questions: task.questions.map((q, i) => (i === 1 ? { ...q, values: [{ ...q.values[0], rules }, ...q.values.slice(1)] } : q)) };
-    expect(questionDetail(doc, ruled, 1)!.rules).toBe(rules);
-    expect(questionDetail(doc, task, 9)).toBeNull();
   });
 });
 

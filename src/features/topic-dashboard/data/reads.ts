@@ -1,4 +1,12 @@
-import { judgmentsQuery, resultsQuery, reviewSetsQuery, useRunSelection } from "@/features/extraction";
+import {
+  judgmentsQuery,
+  readExtractionTab,
+  resultsQuery,
+  reviewSetsQuery,
+  useResultsPapers,
+  useRunSelection,
+  type ExtractionTab,
+} from "@/features/extraction";
 import { useQueries } from "@tanstack/react-query";
 import { resultRows, reviewProgress } from "../model";
 import { retryFailed, type Read } from "./read";
@@ -45,3 +53,10 @@ export const useExtraction = (topicId: string) => {
 };
 
 export type Extraction = ReturnType<typeof useExtraction>;
+
+/** The tab the dashboard's links into Extraction open: the one used last on this topic, and Review where Results is kept but the selected run has none, as the flow nav does. */
+export const useExtractionTab = (topicId: string): ExtractionTab => {
+  const kept = readExtractionTab(localStorage, topicId);
+  const hasResults = (useResultsPapers(topicId).data?.length ?? 0) > 0;
+  return kept === "results" && !hasResults ? "review" : kept;
+};

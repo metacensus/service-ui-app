@@ -1,5 +1,5 @@
 import { plural } from "@metacensus/library-ui";
-import { runSelection } from "@/features/extraction";
+import { runSelection, type ExtractionTab } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf } from "./pages";
@@ -90,8 +90,8 @@ const MAJORITY: Record<Majority, { state: string; tone: Segment["tone"] }> = {
  * selected run read. Each proposal row splits its papers by the majority of those who were members when the proposal was
  * made, a tally and not a decision; the run row splits the selected run's papers by outcome.
  */
-export function pipeline(topicId: string, records: PipelineRecords, since: Since | null): Pipeline {
-  const pages = pagesOf(topicId);
+export function pipeline(topicId: string, records: PipelineRecords, since: Since | null, extraction?: ExtractionTab): Pipeline {
+  const pages = pagesOf(topicId, extraction);
   const papersPage = pages.papers;
   const ids = new Set(records.papers.map((paper) => paper.id));
   const segment = (row: string, key: string, count: number, state: string, tone: Segment["tone"], to: string): Segment => ({
