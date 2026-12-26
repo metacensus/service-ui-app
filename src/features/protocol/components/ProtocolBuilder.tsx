@@ -75,7 +75,7 @@ export function ProtocolBuilder({
           as="section"
           level={3}
           title={`Section ${s + 1} · ${section.title.trim() || "Untitled"}`}
-          actions={
+          action={
             <>
               <MoveButtons
                 what="section"
@@ -110,7 +110,7 @@ export function ProtocolBuilder({
                 level={4}
                 title={`Element ${e + 1} · ${element.label.trim() || "Untitled"}`}
                 meta={TYPE_LABELS[element.type]}
-                actions={
+                action={
                   <>
                     <MoveButtons
                       what="element"

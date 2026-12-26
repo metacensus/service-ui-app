@@ -52,7 +52,8 @@ test("the empty Members panel says where people ask to join, with one Contributo
   await emptyTopic(page);
   await page.goto("/topics/t1/topic-dashboard");
   const panel = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Members", level: 2 }) });
-  await expect(panel.getByText("No one has joined yet. People ask to join from Topics or from this page.")).toBeVisible();
+  await expect(panel.getByText("No one has joined yet.")).toBeVisible();
+  await expect(panel.getByText("People ask to join from Topics or from this page.")).toBeVisible();
   await expect(panel.getByRole("link", { name: "Contributors" })).toHaveCount(1);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
