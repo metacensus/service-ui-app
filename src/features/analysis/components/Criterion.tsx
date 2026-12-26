@@ -98,6 +98,12 @@ export function CriterionAnswer({
 }) {
   return (
     <div className="flex flex-col gap-3">
+      {criterion.guidance && (
+        <details className="text-sm">
+          <summary>How to answer it</summary>
+          <p>{criterion.guidance}</p>
+        </details>
+      )}
       <RadioGroup
         label={`${criterion.prompt}${criterion.required ? "" : " (optional)"}`}
         name={name}
@@ -115,12 +121,6 @@ export function CriterionAnswer({
         disabled={disabled}
         onChange={(reason, save) => onChange({ reason }, save)}
       />
-      {criterion.guidance && (
-        <details className="text-sm">
-          <summary>How to answer it</summary>
-          <p>{criterion.guidance}</p>
-        </details>
-      )}
     </div>
   );
 }

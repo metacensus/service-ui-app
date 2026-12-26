@@ -168,11 +168,11 @@ describe("ClaimAllShown", () => {
 });
 
 describe("CategoryHue", () => {
-  it("draws the swatch alone, with the category's name read aloud", () => {
+  it("draws the swatch with the category's name beside it", () => {
     const markup = markupOf(<CategoryHue category="Beta" hue={CATEGORY_HUES[1]} />);
     expect(markup).toContain(`background:${CATEGORY_HUES[1]}`);
-    expect(markup).toContain('<span class="sr-only">Beta</span>');
-    expect(markup.replace('<span class="sr-only">Beta</span>', "")).not.toContain("Beta");
+    expect(markup).toContain("<span>Beta</span>");
+    expect(markup).not.toContain("sr-only");
   });
 });
 
@@ -232,7 +232,7 @@ describe("MyQueue", () => {
   it("is one line per held question, with its glyph, hue, link, Continue and row menu", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(markup.match(/<li /g)).toHaveLength(2);
-    expect(markup).toContain('<span class="sr-only">Held</span>');
+    expect(markup).toContain("<span>Held</span>");
     expect(markup).toContain('aria-label="Continue: Is the second measure stated?"');
     expect(markup).toContain('aria-label="View: Is the third measure stated?"');
     expect(markup).not.toContain("mc-card");

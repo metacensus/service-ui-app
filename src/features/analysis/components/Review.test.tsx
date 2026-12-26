@@ -84,7 +84,9 @@ import { Held, QuestionReview, useReview } from "./QuestionReview";
 const heading = { title: "Clopidogrel and CYP2C19", publicationId: "pub:1" };
 
 const button = (label: string) => {
-  const found = [...seen.buttons].reverse().find((props) => props.children === label);
+  const found = [...seen.buttons].reverse().find((props) =>
+    Array.isArray(props.children) ? props.children[0] === label : props.children === label,
+  );
   if (!found) throw new Error(`no button ${label}`);
   return found;
 };

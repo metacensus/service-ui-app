@@ -1,6 +1,5 @@
 import {
   Button,
-  Card,
   DataTable,
   type DataTableColumn,
   Field,
@@ -41,7 +40,7 @@ const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
   id: hit.publication.id || hitKey(hit) || `hit ${at}`,
 });
 
-const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
+const columns = (name: (hit: HitRow) => string) =>
   [
     {
       key: "paper",
@@ -79,20 +78,6 @@ const columns = (name: (hit: HitRow) => string, open: (hit: HitRow) => void) =>
       header: "Identifiers",
       value: (hit) => identifiersLine(hit.publication.identifiers),
     },
-    {
-      key: "abstract",
-      header: "Abstract",
-      value: () => "",
-      render: (hit) => (
-        <Button
-          variant="text"
-          onClick={() => open(hit)}
-          aria-label={`Abstract of ${name(hit)}`}
-        >
-          Read
-        </Button>
-      ),
-    },
   ] satisfies DataTableColumn<HitRow>[];
 
 /** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
@@ -128,7 +113,6 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
   const [term, setTerm] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<(string | number)[]>([]);
-  const [opened, setOpened] = useState<HitRow>();
   const [progress, setProgress] = useState<ImportProgress>();
 
   const hits = useQuery(hitsQuery(topicId, submitted));
@@ -154,7 +138,6 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
     const next = term.trim();
     if (!next || tooLong) return;
     setSelected([]);
-    setOpened(undefined);
     setProgress(undefined);
     setSubmitted(next);
   };
@@ -219,7 +202,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
               setText("");
             }}
           >
-            Add {operator}
+            Add with {operator}
           </Button>
         </div>
         <div className="flex flex-wrap items-end gap-2">
@@ -247,7 +230,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
             disabled={!from && !to}
             onClick={() => add(dateClause(from, to))}
           >
-            Add dates {operator}
+            Add dates with {operator}
           </Button>
         </div>
         <Field
@@ -298,38 +281,25 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
             label="PubMed hits"
             filterLabel="Filter hits"
             rows={rows}
-            columns={columns(name, setOpened)}
+            columns={columns(name)}
+            detail={(hit) => (
+              <div className="grid gap-1 px-4 py-3">
+                <p className="text-sm text-mc-ink-secondary">
+                  {[hit.publication.title, hit.publication.journal, publicationDateText(hit.publication.published)]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+                <p className="whitespace-pre-line">{hit.publication.abstract || "PubMed holds no abstract for it."}</p>
+              </div>
+            )}
+            detailLabel={(hit) => `Abstract of ${name(hit)}`}
             rowKey={hitKey}
             selectable
             selected={selected}
             onSelectedChange={(keys) =>
               setSelected(keys.filter((key) => !inTopic.has(String(key))))
             }
-            onOpen={setOpened}
           />
-
-          {opened && (
-            <Card
-              level={3}
-              title={name(opened)}
-              meta={[opened.publication.title, opened.publication.journal, publicationDateText(opened.publication.published)]
-                .filter(Boolean)
-                .join(" · ")}
-              actions={
-                <Button
-                  variant="secondary"
-                  onClick={() => setOpened(undefined)}
-                >
-                  Hide abstract
-                </Button>
-              }
-            >
-              <p className="whitespace-pre-line">
-                {opened.publication.abstract ||
-                  "PubMed holds no abstract for it."}
-              </p>
-            </Card>
-          )}
 
           <div className="grid gap-2">
             {progress && (

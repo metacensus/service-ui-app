@@ -137,13 +137,13 @@ async function proposeAndVote({ context, page }: { context: BrowserContext; page
   const dialog = page.getByRole("dialog", { name: "Propose an admission" });
   await dialog.getByLabel("Person").selectOption({ label: tagged("u2", "Ada Byron") });
   await dialog.getByLabel("Why admit them").fill("Ada screens papers.");
-  await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Propose admission", exact: true })).toBeVisible();
   await noOverflow(page);
   await dialog.getByRole("button", { name: "Propose and vote for" }).click();
 
   await expect(dialog.getByText(/The admission is proposed\./)).toBeVisible();
   await expect.poll(() => posts).toEqual(["prop", "vote"]);
-  await expect(dialog.getByRole("button", { name: "Propose", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Propose admission", exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await noOverflow(page);
 
