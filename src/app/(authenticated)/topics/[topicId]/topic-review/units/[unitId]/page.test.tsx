@@ -2,13 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const held = vi.hoisted(() => ({ selection: {} as Record<string, unknown> }));
-vi.mock("@/features/extraction", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/features/extraction")>()),
-  useRunSelection: () => held.selection,
-  useRunParam: () => undefined,
-  useSelectedRun: () => held.selection,
-  NoRun: ({ why }: { why: string }) => `[NoRun ${why}]`,
-}));
+vi.mock("@/features/extraction", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/features/extraction")>();
+  return {
+    ...original,
+    useRunTerms: () => ({ terms: original.UNREAD, isPending: false }),
+    useRunSelection: () => held.selection,
+    useRunParam: () => undefined,
+    useSelectedRun: () => held.selection,
+    NoRun: ({ why }: { why: string }) => `[NoRun ${why}]`,
+  };
+});
 vi.mock("@/features/reviewer-workspace/components/NoExtraction", () => ({ default: () => "[NoExtraction]" }));
 vi.mock("@/features/reviewer-workspace/components/ReviewSubNav", () => ({ default: () => null }));
 const idle = { isPending: false, isError: false };

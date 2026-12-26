@@ -13,7 +13,7 @@ import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav"
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useTopicPapers } from "@/features/papers";
-import { NoRun, useRunParam, useRunSelection } from "@/features/extraction";
+import { NoRun, useRunParam, useRunSelection, useRunTerms } from "@/features/extraction";
 import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -41,7 +41,8 @@ const TopicReviewUnit = ({ params }: Props) => {
   const { name } = useTopicPapers(topicId);
   const selection = useRunSelection(topicId);
   const runId = selection.data?.run?.id ?? null;
-  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
+  const { terms } = useRunTerms(topicId, selection.data?.run);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
   const [showCandidates] = useReviewSessionFlag("showCandidates");

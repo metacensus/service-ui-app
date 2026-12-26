@@ -28,6 +28,7 @@ import {
   useReviewEvidence,
 } from "../model/reviewEvidence";
 import {
+  questionField,
   taskHistory,
   taskQuestionMembers,
 } from "../model/reviewTaskPage";
@@ -37,7 +38,6 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { reviewState, stateTone } from "../model/rowStatus";
-import { kindHeading } from "../model/unitMeta";
 import type { NewReviewComment, ReviewComment } from "../types";
 import ActionControls from "./ActionControls";
 import ReviewStorageNotice from "./ReviewStorageNotice";
@@ -169,7 +169,7 @@ const ReviewTaskView = ({
     })),
   };
 
-  const meta = [kindHeading(detail.kind), detail.source_line].filter(Boolean).join(" · ");
+  const meta = [terms.reviewKind(detail.kind), detail.source_line].filter(Boolean).join(" · ");
   const rowsEntry = single && detail.questions[0].spans;
   const scope = single
     ? rowEntriesLine(rowEntries)
@@ -195,7 +195,7 @@ const ReviewTaskView = ({
             data-testid="task-focus-question"
             className="font-bold [overflow-wrap:anywhere]"
           >
-            {`Should ${detail.questions[focus].field} = `}
+            {`Should ${questionField(detail.questions[focus])} = `}
             <SourceRef evidence={evidence} subject={questionSubject(focus)}>
               {focusValue}
             </SourceRef>

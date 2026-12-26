@@ -1,10 +1,11 @@
-import { latestSealed, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
+import { latestSealed, runFieldName, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
   ResultEvidence_Kind,
   type Result,
   type ResultCell,
+  type ResultRow,
   type ResultSummary,
   type ReviewItem,
   type ReviewSet,
@@ -107,6 +108,12 @@ export const cellText = (c: ResultCell, terms: RunTerms) => c.values.map((v) => 
 export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
 
+export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
+  if (item.summary) return item.summary;
+  const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
+  return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
+}
+
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {
   paperId: string;
@@ -149,6 +156,7 @@ export function runEvidence({ paperId, title, name, result, items = [], pdf, ter
   for (const row of result?.rows ?? [])
     for (const cell of row.cells)
       add(cellSubject(row.key, cell.field), cellText(cell, terms), cell.field, cellEvidenceKeys(cell));
-  for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
+  for (const item of items)
+    add(itemSubject(item.key), reviewItemText(item, result?.rows ?? []), terms.reviewKind(item.kind), item.evidenceKeys);
   return evidence;
 }

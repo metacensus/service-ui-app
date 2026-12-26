@@ -28,7 +28,7 @@ import {
   REVIEW_TASK_DEFAULT_FILTERS,
   type ReviewTaskRow,
 } from "@/features/reviewer-workspace/model/reviewTasks";
-import { NoRun, resultsIndexPath, useRunParam, useRunSelection } from "@/features/extraction";
+import { NoRun, resultsIndexPath, useRunParam, useRunSelection, useRunTerms } from "@/features/extraction";
 import { useReviewIndex } from "@/features/reviewer-workspace/hooks/useReviewIndex";
 import { useReviewScope } from "@/features/reviewer-workspace/hooks/useReviewScope";
 import { useReviewState } from "@/features/reviewer-workspace/hooks/useReviewState";
@@ -55,7 +55,8 @@ const TopicReview = ({ params }: Props) => {
   const runId = selection.data?.run?.id ?? null;
   // As on the results pages, a topic whose runs cannot be read has no run to show.
   const why = selection.isPending || runId ? undefined : (selection.data?.why ?? "none");
-  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
+  const { terms } = useRunTerms(topicId, selection.data?.run);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
   const { judgments, judgmentsStatus, readOnly, nameOf, reviewerName, userId, storageMode } =
@@ -98,6 +99,7 @@ const TopicReview = ({ params }: Props) => {
       filters={shownFilters}
       paperIds={landing?.scope.paperIds ?? []}
       kinds={landing?.kinds ?? []}
+      terms={terms}
       candidates={landing?.candidates ?? 0}
       visibleCount={listedCount}
       totalCount={landing?.rows.length ?? 0}
@@ -229,6 +231,7 @@ const TopicReview = ({ params }: Props) => {
               rows={landing.list}
               taskHref={taskHref}
               nameOf={nameOf}
+              terms={terms}
             />
           )}
         </div>

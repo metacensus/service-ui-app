@@ -98,11 +98,11 @@ test("opening a rule's passage keeps the question the reviewer is on", async ({ 
   await page.goto(`/topics/t1/topic-review/units/${encodeURIComponent("p1 i1")}?run=r1`);
   const focus = page.getByTestId("task-focus-question");
   await page.getByTestId("task-question").nth(1).click();
-  await expect(focus).toContainText("n_events = 21");
+  await expect(focus).toContainText("n events = 21");
   const detail = page.getByTestId("value-detail");
   await detail.getByRole("button", { name: "Show in paper" }).first().click();
   await expect(page.locator("[data-mark]").first()).toBeVisible();
-  await expect(focus).toContainText("n_events = 21");
+  await expect(focus).toContainText("n events = 21");
   await expect(detail.getByRole("heading", { name: /events_from_arm_counts/ })).toBeVisible();
 });
 
