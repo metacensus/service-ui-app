@@ -6,6 +6,7 @@ import {
   type AnalysisFilter,
   type AnalysisSpec_Change,
 } from "@metacensus/library-api";
+import { runFieldName } from "@metacensus/library-ui";
 import type { Held } from "../run/model";
 import { callOf } from "../model-steps/steps";
 import { sandboxLabel } from "../entry/model";
@@ -54,6 +55,12 @@ const CLAUSES = { [Part.Outcome]: "outcome", [Part.Exposure]: "exposure", [Part.
 type Clause = keyof typeof CLAUSES;
 const isClause = (part: Part): part is Clause => part in CLAUSES;
 
+/** A tally field as a member names it; the field's own name where the run is not read yet. */
+const tallyText = (data: RunData | undefined, name: string) => {
+  const field = data && fieldOf(data, name);
+  return field ? runFieldName(field.entity, field.name) : name;
+};
+
 /** A part's text in `content`, as the canvas prints it; undefined where the content holds none. */
 const textOf = (part: Part, key: string, content: SpecContent, { data, paper, run }: Names): string | undefined => {
   const { selection, comparability } = content;
@@ -75,7 +82,7 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper, ru
     case Part.Counts:
       return selection?.counts && countsText(selection.counts);
     case Part.Tally:
-      return selection?.tally || undefined;
+      return selection?.tally ? tallyText(data, selection.tally) : undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
       return filter && `${plainOf(filter.field)} is ${filterText(data, filter)}`;
