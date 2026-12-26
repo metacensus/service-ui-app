@@ -24,7 +24,11 @@ import {
   panelSelection,
   readingOf,
   selectionKeeps,
+  valueKeeps,
   valuesShown,
+  restOf,
+  place,
+  keepersFirst,
   checkCounts,
   readRunResults,
   statsOf,
@@ -529,15 +533,20 @@ describe("the filter panel's model", () => {
     expect(selectionKeeps(data, undefined)).toEqual(keeps(data, [], false));
   });
 
-  it("shows the values with rows, the ones held and the ones a search matches, and how many it leaves out", async () => {
+  it("shows the values the run holds, the ones picked and the ones a search matches, those keeping rows first, and how many it leaves out", async () => {
     const data = await read();
-    const { values } = statsOf(data, fieldOf(data, "outcome")!);
-    expect(values.map((v) => [v.id, v.rows])).toEqual([["toxicity", 4], ["response", 4], ["survival", 0]]);
+    const values = valueKeeps(data, undefined, { kind: "add" }, fieldOf(data, "outcome")!);
+    expect(values.map((v) => [v.id, v.rows, v.held])).toEqual([["toxicity", 4, true], ["response", 4, true], ["survival", 0, false]]);
     expect(valuesShown(values, [], "").shown.map((v) => v.id)).toEqual(["toxicity", "response"]);
     expect(valuesShown(values, [], "")).toMatchObject({ hidden: 1 });
     expect(valuesShown(values, ["survival"], "")).toMatchObject({ hidden: 0 });
     expect(valuesShown(values, [], "surv")).toMatchObject({ hidden: 0 });
     expect(valuesShown(values, [], "resp")).toMatchObject({ hidden: 1 });
+  });
+
+  it("lists the values that keep none after every value that keeps some, in vocabulary order", () => {
+    const value = (id: string, rows: number) => ({ id, label: id, rows, papers: rows, held: true });
+    expect(keepersFirst([value("a", 0), value("b", 2), value("c", 0), value("d", 1)]).map((v) => v.id)).toEqual(["b", "d", "a", "c"]);
   });
 
   describe("the filter a panel writes", () => {
@@ -588,5 +597,83 @@ describe("the filter panel's model", () => {
       expect(changedBy(opened, filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn))).toBe(true);
       expect(changedBy(undefined, undefined)).toBe(false);
     });
+  });
+});
+describe("the counts a value keeps under the rest of the selection", () => {
+  const base = (over: Partial<AnalysisSelection> = {}): AnalysisSelection => ({
+    runId: RUN,
+    schemaVersion: "s001",
+    measure: AnalysisMeasure_Kind.OddsRatio,
+    includeDerived: false,
+    filters: [],
+    outcome: filter("outcome", ["toxicity"]),
+    exposure: filter("exposure", ["variant"]),
+    comparator: filter("comparator", ["wild type"]),
+    tally: "",
+    ...over,
+  });
+  const ofValue = (rows: ReturnType<typeof valueKeeps>, id: string) => rows.find((row) => row.id === id)!;
+
+  it("reads 0 rows and 0 papers for a value the run holds but the rest of the selection leaves none of", async () => {
+    const data = await read();
+    const selection = base({ filters: [filter("region", ["EU"])] });
+    const setting = fieldOf(data, "setting")!;
+    expect(ofValue(statsOf(data, setting).values.map((v) => ({ ...v, held: true })), "outpatient")).toMatchObject({ rows: 3, papers: 1 });
+    const kept = valueKeeps(data, selection, { kind: "add" }, setting);
+    expect(ofValue(kept, "outpatient")).toMatchObject({ rows: 0, papers: 0, held: true });
+    expect(ofValue(kept, "inpatient")).toMatchObject({ rows: 1, papers: 1, held: true });
+  });
+
+  it("leaves the slot's own filter out", async () => {
+    const data = await read();
+    const selection = base({ filters: [filter("setting", ["inpatient"])] });
+    const setting = fieldOf(data, "setting")!;
+    expect(restOf(selection, { kind: "filter", field: "setting" })!.filters).toEqual([]);
+    const kept = valueKeeps(data, selection, { kind: "filter", field: "setting" }, setting);
+    expect(ofValue(kept, "outpatient").rows).toBe(1);
+    expect(ofValue(valueKeeps(data, selection, { kind: "add" }, setting), "outpatient").rows).toBe(0);
+  });
+
+  it("counts a derived field's values only when the selection reads derived values", async () => {
+    const data = await read();
+    const derived = { ...data, fields: data.fields.map((field) => (field.name === "setting" ? { ...field, derived: true } : field)) };
+    const setting = fieldOf(derived, "setting")!;
+    expect(valueKeeps(derived, base(), { kind: "add" }, setting).map((v) => [v.rows, v.held])).toEqual([[0, false], [0, false]]);
+    expect(ofValue(valueKeeps(derived, base({ includeDerived: true }), { kind: "add" }, setting), "inpatient")).toMatchObject({ rows: 3, held: true });
+  });
+
+  it("sets an arm's pair aside under counts, and keeps it without", async () => {
+    const data = await read();
+    const exposure = fieldOf(data, "exposure")!;
+    const slot: Slot = { kind: "clause", clause: "exposure" };
+    const counted = base({ counts: { events: "events", total: "total" }, outcome: filter("outcome", ["response"]), comparator: filter("exposure", ["other"]) });
+    expect(restOf(counted, slot)).toMatchObject({ exposure: undefined, comparator: undefined });
+    expect(restOf({ ...counted, counts: undefined }, slot)).toMatchObject({ exposure: undefined, comparator: counted.comparator });
+    expect(ofValue(valueKeeps(data, counted, slot, exposure), "variant").rows).toBe(3);
+  });
+
+  it("leaves both arms when the slot is the outcome, under counts too", async () => {
+    const data = await read();
+    const counted = base({ counts: { events: "events", total: "total" }, exposure: filter("exposure", ["variant"]), comparator: filter("exposure", ["other"]) });
+    const slot: Slot = { kind: "clause", clause: "outcome" };
+    expect(restOf(counted, slot)).toMatchObject({ outcome: undefined, exposure: counted.exposure, comparator: counted.comparator });
+    const outcome = fieldOf(data, "outcome")!;
+    const kept = valueKeeps(data, counted, slot, outcome);
+    for (const value of kept) {
+      const total = selectionKeeps(data, place(counted, slot, filter("outcome", [value.id])));
+      expect([value.rows, value.papers]).toEqual([total.rows, total.papers.length]);
+    }
+    expect(ofValue(kept, "toxicity").rows).toBe(4);
+  });
+
+  it("counts a single value as the selection with it placed counts, so the values and the total agree", async () => {
+    const data = await read();
+    const selection = base({ filters: [filter("setting", ["inpatient"])] });
+    const slot: Slot = { kind: "clause", clause: "outcome" };
+    const outcome = fieldOf(data, "outcome")!;
+    for (const value of valueKeeps(data, selection, slot, outcome)) {
+      const total = selectionKeeps(data, place(selection, slot, filter("outcome", [value.id])));
+      expect([value.rows, value.papers]).toEqual([total.rows, total.papers.length]);
+    }
   });
 });
