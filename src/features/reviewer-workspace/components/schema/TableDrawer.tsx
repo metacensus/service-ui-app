@@ -50,7 +50,7 @@ function useWholeView(header: RefObject<HTMLElement | null> | undefined, expande
  * `SchemaTree` leaves room under the tree for it. It is the page's `--schema-drawer` tall with its own scroll, and
  * expands to the whole view below the page's `header` line. Escape contracts it, then closes it; its button closes it.
  */
-export function TableDrawer({ frame, paperIds, table, header, onClose }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; header?: RefObject<HTMLElement | null>; onClose: () => void }) {
+export function TableDrawer({ frame, paperIds, table, header, topicId, runId, onClose }: { frame: FrameRead; paperIds: ReadonlySet<string>; table: RecordTable; header?: RefObject<HTMLElement | null>; topicId: string; runId: string; onClose: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const top = useWholeView(header, expanded);
   useEffect(() => {
@@ -96,7 +96,7 @@ export function TableDrawer({ frame, paperIds, table, header, onClose }: { frame
             value: "mapping",
             label: "Mapping",
             preview: "Which printed wording each field reads, as a list and a graph",
-            panel: <MappingTab frame={frame} paperIds={paperIds} table={table} />,
+            panel: <MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} />,
           },
           {
             value: "rows",

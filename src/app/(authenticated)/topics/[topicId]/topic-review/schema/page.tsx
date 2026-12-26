@@ -74,7 +74,7 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} header={header} paperIds={paperIds} />}
+      {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} header={header} paperIds={paperIds} runId={runId} topicId={topicId} />}
     </div>
   );
 };
