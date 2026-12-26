@@ -100,7 +100,7 @@ type Found = { at: string; selector: string; name: string; why: string; focusabl
  * Marks each element in the scopes that must show an overlay, and returns them with the faults no hover is needed to
  * find: a `title`, an SVG `<title>`, and an icon-only control or a mark with no accessible name.
  */
-const collect = (page: Page, skip: string[]) =>
+const collect = (page: Page, skip: string[], scopes: string[]) =>
   page.evaluate(
     ({ scopes, skip }) => {
       const roots = scopes.flatMap((scope) => [...document.querySelectorAll<HTMLElement>(scope)]);
@@ -185,7 +185,7 @@ const collect = (page: Page, skip: string[]) =>
       }
       return { faults, found: [...found.values()] };
     },
-    { scopes: SCOPES, skip },
+    { scopes, skip },
   );
 
 /**
@@ -245,9 +245,9 @@ const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) 
  * focus, focused from the keyboard, and must show a tooltip or a preview; a clipped button's must hold its words
  * whole. An element is checked once for each pair of selector and accessible name across the walk, kept in `seen`.
  */
-async function audit(page: Page, seen: Set<string>, skip = AWAITING) {
+async function audit(page: Page, seen: Set<string>, skip = AWAITING, scopes = SCOPES) {
   await quiet(page);
-  const { faults, found } = await collect(page, skip);
+  const { faults, found } = await collect(page, skip, scopes);
   for (const item of found) {
     const key = `${item.selector} ${item.name}`;
     if (seen.has(key)) continue;
@@ -370,7 +370,8 @@ test("a filter chip's remove control names itself on hover", async ({ page }) =>
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await (await openPanel(page, "note")).getByRole("checkbox", { name: "gap", exact: true }).check();
   await closePanel(page);
-  await audit(page, new Set());
+  // The chip bar alone: the walk of the whole page is every other spec's, and takes longer than a spec's timeout.
+  await audit(page, new Set(), AWAITING, [`${SCOPES[2]} [role=group][aria-label="Filters"]`]);
 });
 
 test.fixme("a head's sort-and-filter opener names itself on hover, with its sort and filter", async ({ page }) => {
