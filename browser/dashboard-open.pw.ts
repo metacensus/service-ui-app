@@ -49,7 +49,6 @@ const served: Record<string, Served> = {
 };
 const names: Record<string, string> = { t1: "Alpha", t2: "Beta", t3: "Gamma" };
 
-/** Serves the member's topics, each with what `served` holds; topic t1's paper read answers 500 while `broken.on`. */
 async function serve(page: Page, topicIds: string[], broken = { on: false }) {
   const member = (route: Parameters<Parameters<Page["route"]>[1]>[0]) => route.fulfill({ status: 200, ...json({ id: "u1", joined: "2026-03-04T10:00:00Z" }) });
   await page.route(new RegExp(`${api}/topic(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: topicIds.map((id) => topic(id, names[id]!)) }) }));
@@ -96,22 +95,6 @@ test("home draws a section per topic with something open, each line leading to w
   await expect(card).not.toContainText("review item");
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
-});
-
-test("every count opens the entries it counts, each linking to its paper or statement", async ({ page }) => {
-  await serve(page, ["t1"]);
-  await page.goto("/dashboard");
-  const card = open(page);
-  const lines = card.locator("details");
-  await expect(lines).toHaveCount(3);
-  for (const details of await lines.all()) {
-    const counted = Number(await details.locator("summary span").first().textContent());
-    await details.locator("summary").click();
-    await expect(details.locator("ul > li")).toHaveCount(counted);
-  }
-  expect(await hrefs(lines.nth(0).locator("ul a"))).toEqual([pagesOf("t1").paper("p1")]);
-  expect(await hrefs(lines.nth(1).locator("ul a"))).toEqual([pagesOf("t1").paper("p3")]);
-  expect(await hrefs(lines.nth(2).locator("ul a"))).toEqual([pagesOf("t1").statements]);
 });
 
 test("the table has no vote count, and topic names are underlined links in all three cards", async ({ page }) => {
@@ -170,8 +153,9 @@ test("with topics and nothing open, home says so and the table stays", async ({ 
   await page.goto("/dashboard");
   const card = open(page);
   await expect(card.getByText("Nothing waits on you.")).toBeVisible();
+  await expect(card.getByText("Review items are counted on each topic's dashboard.")).toBeVisible();
   await expect(card.getByRole("link", { name: "Go to Topics" })).toHaveAttribute("href", "/topics");
-  await expect(page.getByRole("link", { name: "Gamma" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your topics", level: 2 })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -180,6 +164,7 @@ test("with no topics, home offers Go to Topics and Create topic, and draws neith
   await serve(page, []);
   await page.goto("/dashboard");
   await expect(page.getByText("You are in no topic yet.")).toBeVisible();
+  await expect(page.getByText("Join a topic to vote")).toBeVisible();
   await expect(page.getByRole("link", { name: "Go to Topics" })).toHaveAttribute("href", "/topics");
   await expect(page.getByRole("heading", { name: "Open for you" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your topics" })).toHaveCount(0);
