@@ -81,7 +81,7 @@ export function RevokeKey({ keyId, name }: { keyId: string; name: string }) {
               Cancel
             </Button>
             <Button
-              variant="danger"
+              danger
               disabled={!self}
               {...signsProps(canSign, () => revoke.mutate(), { busy: revoke.isPending || revoke.isSuccess, signing: "the revocation" })}
             >

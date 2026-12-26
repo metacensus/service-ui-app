@@ -5,7 +5,7 @@ import {
   type Publication,
 } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
-import { axe, expect, test } from "./app";
+import { axe, expect, settled, test } from "./app";
 
 test.use({
   signedIn: true,
@@ -197,7 +197,7 @@ test("Extraction's Results tab lists every paper with results, and each paper's 
   // One column leaves the Columns menu nothing to choose.
   await expect(page.getByRole("button", { name: "Columns" })).toHaveCount(0);
   // The flow nav's steps fade to their new state, and axe reads a colour mid-fade.
-  await page.waitForFunction(() => document.getAnimations().length === 0);
+  await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   const names = page.getByRole("grid", { name: "Papers with results" }).getByRole("link");

@@ -182,7 +182,8 @@ describe.each(fields)("the dashboard of $name, read by read", (field) => {
     const html = draw(field, ["papers", "props", "votes", "runs", "questions", "members"]);
     expect(html.match(/Could not load/g)).toHaveLength(1);
     expect(html).toContain("Could not load this topic");
-    expect(html.match(/Try again/g)).toHaveLength(1);
+    // A Button holds its words twice, the shown ones and a hidden copy that sizes it.
+    expect(html.match(/mc-swap-fade"><span>Try again</g)).toHaveLength(1);
     for (const { opens } of PANELS) expect(html).not.toContain(opens);
   });
 
