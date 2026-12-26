@@ -7,7 +7,7 @@ import {
   type PublicationFile,
   type PublicationVersion,
 } from "@metacensus/library-api";
-import type { BrowserContext, Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { axe, expect, holdDevice, registerPasskey, signUp, tagged, test } from "./app";
 import { pdfSaying } from "./pdf";
