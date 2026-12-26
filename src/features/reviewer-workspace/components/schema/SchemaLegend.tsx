@@ -44,7 +44,7 @@ export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[];
       {frames.length > 1 ? (
         <Menu
           align="start"
-          items={frames.map((entry) => ({ id: entry.sha256, label: `${frameName(entry)} · ${entry.paperIds.length}` }))}
+          items={frames.map((entry) => ({ id: entry.sha256, label: `${frameName(entry)} · ${entry.paperIds.length} ${entry.paperIds.length === 1 ? "paper" : "papers"}` }))}
           onSelectionChange={(ids) => {
             const next = ids.find((id) => id !== frame.sha256);
             if (next) onSelect(next);
