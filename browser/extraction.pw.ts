@@ -260,20 +260,25 @@ async function stubRun(page: Page) {
   await page.route(`**${api}/topic/t1/run/r1/result*`, (route) =>
     route.fulfill(json({ items: [{ id: "res1", paperId: "p1", schemaVersion: "s1", rows: 0 }] })),
   );
-  // The Schema page, where the Extraction link lands, reads each result in full to tally the forms it reports.
+  // The Schema page reads each result in full to tally the forms it reports.
   await page.route(`**${api}/topic/t1/run/r1/result/res1`, (route) =>
     route.fulfill(json({ id: "res1", paperId: "p1", evidence: [], rows: [] })),
+  );
+  await page.route(`**${api}/topic/t1/run/r1/approved-run`, (route) =>
+    route.fulfill(json({ topicId: "t1", runId: "r1", revision: 1, userId: "u1", removed: [] })),
   );
   await page.route(new RegExp(`${api}/topic/t1/(prop|vote|member)(\\?.*)?$`), (route) => route.fulfill(json({ items: [] })));
   await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
 }
 
-test("the flow nav's Extraction link lands on Schema, not Results", async ({ page }) => {
+test("the flow nav's Extraction link opens Review, with Results second among the tabs", async ({ page }) => {
   await stubRun(page);
   await page.goto("/topics/t1/topic-dashboard");
   await page.getByRole("navigation", { name: "Topic stages" }).getByRole("link", { name: "Extraction" }).click();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Schema"]);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
+  const tabs = page.getByRole("navigation", { name: "Review sections" }).getByRole("link");
+  await expect(tabs).toHaveText(["Review", "Results", "Data", "Schema"]);
+  await expect(tabs.first()).toHaveAttribute("aria-current", "page");
 });
 
 test("Extraction's old addresses redirect, keeping the query", async ({ page }) => {

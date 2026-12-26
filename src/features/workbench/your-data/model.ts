@@ -407,22 +407,22 @@ export function refusedStudies(
 }
 
 /** What the spec's studies and the run's rows say of a selection's derived counts: the rows the reading keeps, the
- *  count fields the analysis refuses, whether no study it would read is left, and each study refused with its reason. A
- *  spec that names studies is read by them, as the worker reads it; one that names none, by the run's rows. */
+ *  count fields the analysis refuses, whether no study it would read is left, whether it is read by the run's rows,
+ *  and each study refused with its reason. A spec with a study standing is read by its studies, as the worker reads
+ *  it; one with none standing, whether it names none or the member left out each it names, by the run's rows. */
 export function checkCounts(data: RunData, selection: AnalysisSelection | undefined, comparability: AnalysisComparability | undefined) {
   const includeDerived = selection?.includeDerived ?? false;
-  const reading = readingOf(selection);
   const counted = selectionKeeps(data, selection);
   const held = comparability?.studies ?? [];
   const spec = refusedStudies(data, held, includeDerived, selection?.counts);
-  const derived = held.length > 0 ? spec.derived : leftOutByCounts(data, reading, includeDerived, selection?.counts);
   const standing = held.filter((study) => !(comparability?.exclusions ?? []).some((e) => e.paperId === study.paperId));
+  const byRows = standing.length === 0;
+  const derived = byRows ? leftOutByCounts(data, readingOf(selection), includeDerived, selection?.counts) : spec.derived;
   const every =
-    derived.length > 0 &&
-    (held.length > 0 ? standing.length > 0 && standing.every((study) => spec.papers.includes(study.paperId)) : counted.rows === 0 && counted.ofRows > 0);
-  const reason = derivedReason(derived);
-  const refused = new Map(derived.length > 0 ? spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]) : []);
-  return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, refused };
+    derived.length > 0 && (byRows ? counted.rows === 0 && counted.ofRows > 0 : standing.every((study) => spec.papers.includes(study.paperId)));
+  const reason = derivedReason(spec.derived);
+  const refused = new Map(spec.papers.map((paperId): [string, string] => [paperId, reason[0]!.toUpperCase() + reason.slice(1)]));
+  return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, byRows, refused };
 }
 
 /** A field's name as a reader says it: "n_events" as "n events". */
@@ -630,7 +630,7 @@ const sameFilter = (a: AnalysisFilter | undefined, b: AnalysisFilter | undefined
 /** Whether `working` differs from the filter its panel opened on. */
 export const changedBy = (opened: AnalysisFilter | undefined, working: AnalysisFilter | undefined) => !sameFilter(opened, working);
 
-/** The filter a panel writes when it closes, or undefined for no write. A field the member chose gives the working filter
+/** The filter a panel's Done writes, or undefined for no write. A field the member chose gives the working filter
  *  whole, unless another clause or filter now uses it (`usedElsewhere`) or the slot, empty when the panel opened, has been
  *  filled since. The field the panel opened on gives the saved filter with the values the member ticked added, those they
  *  unticked removed, and the operator replaced only if they flipped it, unless the saved slot holds another field now, as

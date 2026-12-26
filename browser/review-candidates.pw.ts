@@ -73,12 +73,17 @@ async function serveRunWithCandidates(page: Page) {
 test("Review lists mandatory, then selected items, and shows candidates on request", async ({ page }) => {
   await serveRunWithCandidates(page);
   await page.goto("/topics/t1/topic-review");
-  const toggle = page.getByLabel("Show unselected candidates");
+  const toggle = page.getByLabel("Show unselected candidates (+1)");
+  const list = page.getByTestId("review-task-list").locator("li");
   await expect(toggle).not.toBeChecked();
-  await expect(page.getByText("Showing 2 of 2")).toBeVisible();
+  await expect(list).toHaveCount(2);
+  // The required task heads the list, tagged in text, and is the one Start next opens.
+  await expect(list.first()).toContainText("Required");
+  await expect(list.first()).toContainText("Mandatory judgment");
+  await expect(page.getByText("Tasks are grouped by kind; within each kind, required tasks come first, then those the run selected for a check.")).toBeVisible();
   await toggle.check();
-  await expect(page.getByText("Showing 3 of 3")).toBeVisible();
+  await expect(list).toHaveCount(3);
   await toggle.uncheck();
-  await expect(page.getByText("Showing 2 of 2")).toBeVisible();
+  await expect(list).toHaveCount(2);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

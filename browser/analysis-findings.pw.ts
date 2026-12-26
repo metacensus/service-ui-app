@@ -13,8 +13,16 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 // The page's other sections read these; each is empty here.
 test.beforeEach(async ({ page }) => {
-  for (const path of ["paper", "prop*", "question", "member", "vote"])
+  for (const path of ["paper", "prop*", "member", "vote"])
     await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
+  await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json({ id: "m1", recorded: "2026-01-01T00:00:00Z", content: { name: "Method", criteria: [] } })));
+  // Analysis shows the findings once the topic has an evidence question.
+  await page.route(`**${api}/topic/t1/question`, (route) =>
+    route.fulfill(json({ items: [{ id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "Alpha", paperIds: [], holders: [] }] }))
+  );
 });
 
 const paper = (id: string, family: string): Paper => ({
