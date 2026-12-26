@@ -514,7 +514,7 @@ describe("the filter panel's model", () => {
     expect(selectionKeeps(data, at(base, outcomeSlot, base.outcome, both))).toEqual(selectionKeeps(data, { ...base, outcome: both }));
     // Under counts an arm counts with the other arm and the whole selection, not alone.
     const under = selection(counts);
-    expect(selectionKeeps(data, at(under, exposureSlot, under.exposure, filter("exposure", ["variant", "other"])))).toEqual(keeps(data, readingOf(under), false, counts));
+    expect(selectionKeeps(data, at(under, exposureSlot, under.exposure, filter("exposure", ["variant", "other"])))).toEqual(keeps(data, readingOf(data, under), false, counts));
   });
 
   it("reads a selection through the one count the Studies line and the panel share", async () => {
@@ -523,7 +523,7 @@ describe("the filter panel's model", () => {
       for (const includeDerived of [false, true]) {
         const s = { ...selection(counts), includeDerived };
         const kept = selectionKeeps(data, s);
-        expect(kept).toEqual(keeps(data, readingOf(s), includeDerived, counts));
+        expect(kept).toEqual(keeps(data, readingOf(data, s), includeDerived, counts));
         expect(checkCounts(data, s, undefined)).toMatchObject({ rowsKept: kept.rows, papersKept: kept.papers });
       }
     expect(selectionKeeps(data, undefined)).toEqual(keeps(data, [], false));
