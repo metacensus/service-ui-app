@@ -14,6 +14,7 @@ import { pagesOf } from "../model/pages";
 import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineRead, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
 import { retryFailed, type Read } from "../data/read";
+import { useExtractionTab } from "../data/reads";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";
@@ -159,6 +160,7 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
   const votes = useQuery(topicVotesQuery(topicId));
   const runs = useQuery(runsQuery(topicId));
   const runId = useRunParam();
+  const extraction = useExtractionTab(topicId);
   const topic = useTopic(topicId).data;
   const [form, setForm] = useState<Form | null>(null);
   const close = () => setForm(null);
@@ -175,7 +177,8 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
           pipeline: pipeline(
             topicId,
             { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, runId, members: members.data },
-            votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null
+            votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null,
+            extraction
           ),
           reads: { failed: (read) => others[read].isError, retry: (reads) => retryFailed(reads.map((read) => others[read])) },
         };

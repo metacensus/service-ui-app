@@ -1,4 +1,5 @@
 import { runTerms } from "@metacensus/library-ui";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -6,9 +7,8 @@ vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
 
 import { schemaFramesOf } from "../../data/api-schema";
 import { columnsOf } from "../../model/schemaColumns";
-import { recordTreeOf } from "../../model/schemaRecords";
-import { MappingTab } from "./MappingTab";
-import { RowPanel } from "./RowPanel";
+import { mappingGraphOf, mappingOf } from "../../model/schemaMapping";
+import { shownOf } from "../../model/schemaMarks";
 import { SchemaTree } from "./SchemaTree";
 
 const field = (name: string, over: object = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", missingReasons: [], ...over });
@@ -60,26 +60,35 @@ const frame = frames[0]!;
 const papers = new Set(["p1"]);
 const rawWords = ["crimson", "scarlet", "not_reported", "colour_batch", "tint_printed"];
 const readable = (html: string) => [html.replace(/<[^>]*>/g, " "), ...(html.match(/(?:aria-label|title)="[^"]*"/g) ?? [])].join(" ");
+const client = new QueryClient();
 
 describe("a run's terms on the Schema page", () => {
   it("the tree names an entity in a member's words", () => {
-    const html = readable(renderToString(<SchemaTree frame={frame} paperIds={papers} />));
+    const html = readable(
+      renderToString(
+        <QueryClientProvider client={client}>
+          <SchemaTree frame={frame} paperIds={papers} runId="r1" topicId="t1" />
+        </QueryClientProvider>
+      )
+    );
     expect(html).toContain("colour batch");
     for (const word of rawWords) expect(html).not.toContain(word);
   });
 
-  it("the mapping reads fields and values, a retired id included, without a raw id", () => {
-    const table = recordTreeOf(frame, papers).tables.get("colour_batch")!;
-    const html = readable(renderToString(<MappingTab frame={frame} paperIds={papers} table={table} />));
-    expect(html).toContain("Red");
-    for (const word of rawWords) expect(html).not.toContain(word);
+  it("the mapping names fields and reads values, a retired id included, without a raw id", () => {
+    const names = [...mappingOf(frame, "colour_batch").printed.flatMap((entry) => [entry, ...entry.readers]), ...mappingOf(frame, "colour_batch").unprinted].map((entry) => entry.name);
+    const graph = mappingGraphOf(frame, "colour_batch", papers, { vocabularies: [vocabulary] as never, engineVersion: "9.9.9" });
+    const shown = [...names, ...graph.fields.map((node) => node.name), ...graph.values.map((node) => node.name)].join(" | ");
+    expect(shown).toContain("Red");
+    for (const word of rawWords) expect(shown).not.toContain(word);
   });
 
-  it("the row panel reads a retired id by its replacement and a retired id with none without its id", () => {
+  it("a cell reads a retired id by its replacement, a retired id with none and a gap without a raw word", () => {
     const columns = columnsOf(frame.entities, frame.results, papers).get("colour_batch")!;
-    const shown = rows.map((row, i) => readable(renderToString(<RowPanel columns={columns} number={i + 1} row={row as never} terms={frame.terms} />)));
+    const column = columns.find((entry) => entry.kind === "term")!;
+    const shown = rows.map((row) => JSON.stringify(shownOf(row as never, column, frame.terms) ?? {}));
     expect(shown[0]).toContain("Red");
     expect(shown[3]).toContain("Not reported");
-    for (const html of shown) for (const word of rawWords) expect(html).not.toContain(word);
+    for (const text of shown) for (const word of rawWords) expect(text).not.toContain(word);
   });
 });

@@ -1,4 +1,3 @@
-import { evidenceQuestionsQuery } from "@/features/analysis";
 import { runsQuery } from "@/features/extraction";
 import { useTopicMembers } from "@/features/members";
 import { papersQuery } from "@/features/papers";
@@ -10,22 +9,21 @@ import type { Loaded, RecordKind } from "../model/counts";
 import { retryFailed, type Read } from "./read";
 
 /**
- * The topic's records the band, the count row and the activity read, each as its own read, with the reader's `since`
+ * The topic's records the band and the activity read, each as its own read, with the reader's `since`
  * once the votes and members it comes from have arrived; each read is shared with the page that owns it.
  */
 export const useTopicRecords = (topicId: string) => {
   const self = useSelf();
-  const [papers, props, votes, runs, questions] = useQueries({
-    queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId), runsQuery(topicId), evidenceQuestionsQuery(topicId)],
+  const [papers, props, votes, runs] = useQueries({
+    queries: [papersQuery(topicId), propsQuery(topicId), topicVotesQuery(topicId), runsQuery(topicId)],
   });
   const members = useTopicMembers(topicId);
-  const reads: Record<RecordKind, Read> = { papers, props, votes, runs, questions, members };
+  const reads: Record<RecordKind, Read> = { papers, props, votes, runs, members };
   const records: Loaded = {
     papers: papers.data,
     props: props.data,
     votes: votes.data,
     runs: runs.data,
-    questions: questions.data,
     members: members.data,
   };
   const userId = self.data?.id;

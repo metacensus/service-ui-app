@@ -23,6 +23,7 @@ vi.mock("./runQueries", async (importOriginal) => {
   return { ...original, useRunResults: (...args: Parameters<typeof original.useRunResults>) => held.read?.() ?? original.useRunResults(...args) };
 });
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf }));
+vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
 import { hold, question } from "@/test/questions";
 import { RunResults, RunResultsView } from "./RunResults";
@@ -34,7 +35,7 @@ import {
   resultsPapers,
   runEvidence as evidenceIn,
   runResultsData,
-  selectRun,
+  runSelection,
   cellText,
   termsOf,
   type RunResultsData,
@@ -85,35 +86,46 @@ describe("pickerRuns", () => {
   });
 });
 
-describe("selectRun", () => {
+describe("runSelection", () => {
   const older = { ...run, id: "run-0", recorded: "2026-11-01T00:00:00Z" };
+  const unsealed = (r: Run): Run => ({ ...r, seal: undefined });
+  const idOf = (runs: Run[], runId?: string) => runSelection(runs, runId).run?.id;
 
   it("is the newest sealed run without an id, and the run an id names with one", () => {
-    expect(selectRun([older, run])?.id).toBe(run.id);
-    expect(selectRun([older, run], older.id)?.id).toBe(older.id);
+    expect(idOf([older, run])).toBe(run.id);
+    expect(idOf([older, run], older.id)).toBe(older.id);
   });
 
   it("reads the newest sealed run, not a newer one still being written", () => {
     const writing = { ...run, id: "run-writing", recorded: "2026-12-20T00:00:00Z", seal: undefined };
-    expect(selectRun([older, run, writing])?.id).toBe(run.id);
-    expect(selectRun([older, run, writing], writing.id)?.id).toBe(writing.id);
-  });
-
-  it("reads no run when none is sealed, and names the unsealed run an id picks", () => {
-    const writing = { ...run, seal: undefined };
-    expect(selectRun([writing, { ...older, seal: undefined }])).toBeNull();
-    expect(selectRun([writing], writing.id)?.id).toBe(writing.id);
+    expect(idOf([older, run, writing])).toBe(run.id);
+    expect(idOf([older, run, writing], writing.id)).toBe(writing.id);
   });
 
   it("ranks a run with no recorded time last, however early it is listed", () => {
     const unrecorded = { ...run, id: "run-unrecorded", recorded: undefined };
-    expect(selectRun([unrecorded, older])?.id).toBe(older.id);
-    expect(selectRun([older, unrecorded])?.id).toBe(older.id);
+    expect(idOf([unrecorded, older])).toBe(older.id);
+    expect(idOf([older, unrecorded])).toBe(older.id);
   });
 
-  it("is null for a topic with no run, or an id the topic has no run by", () => {
-    expect(selectRun([])).toBeNull();
-    expect(selectRun([run], "elsewhere")).toBeNull();
+  it("gives no reason when a run is selected", () => {
+    expect(runSelection([older, run])).toEqual({ run });
+  });
+
+  it("says none for a topic with no run", () => {
+    expect(runSelection([])).toEqual({ run: null, why: "none" });
+  });
+
+  it("says unsealed when the topic has runs and none is sealed, and still names the unsealed run an id picks", () => {
+    const writing = unsealed(run);
+    expect(runSelection([writing, unsealed(older)])).toEqual({ run: null, why: "unsealed" });
+    expect(idOf([writing], writing.id)).toBe(writing.id);
+  });
+
+  it("says unknown for an id the topic has no run by, whether or not a run is sealed", () => {
+    expect(runSelection([run], "elsewhere")).toEqual({ run: null, why: "unknown" });
+    expect(runSelection([unsealed(run)], "elsewhere")).toEqual({ run: null, why: "unknown" });
+    expect(runSelection([], "elsewhere")).toEqual({ run: null, why: "unknown" });
   });
 });
 
@@ -259,9 +271,21 @@ describe("RunResults", () => {
     expect(view()).toContain("could not be loaded");
   });
 
-  it("says the topic has no run", () => {
-    useQuery.mockReturnValue({ data: undefined, error: null, isPending: false, refetch: vi.fn() });
-    expect(view()).toContain("This topic has no run to show.");
+  it.each([
+    ["none", "No run yet."],
+    ["unsealed", "No sealed run yet."],
+    ["unknown", "Unknown run."],
+  ] as const)("says why no run is shown: %s", (why, words) => {
+    held.read = () => ({ data: null, error: null, isPending: false, refetch: vi.fn() });
+    useQuery.mockImplementation((options: { queryKey?: unknown[] }) => ({
+      data: options.queryKey?.[0] === "runs" ? { run: null, why } : [],
+      error: null,
+      isPending: false,
+      refetch: vi.fn(),
+    }));
+    const html = view();
+    expect(html).toContain(words);
+    expect(html.includes("Show the newest sealed run")).toBe(why === "unknown");
   });
 
   describe("before every holder of a question has submitted", () => {

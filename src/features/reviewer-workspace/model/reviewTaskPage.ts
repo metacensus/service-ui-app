@@ -4,14 +4,12 @@ import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
 import { isUnserved } from "@/lib/apiClient";
 import type {
-  ReviewSource,
   ReviewTaskDetail,
   ReviewTaskHeader,
   ReviewTaskQuestion,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
 import type { UnitMember } from "../types";
-import type { ValueRuleSet } from "./valueRules";
 import { reviewState, type RowReviewState } from "./rowStatus";
 
 export type TaskRowHeader = ReviewTaskHeader & {
@@ -75,26 +73,6 @@ export const taskQuestionMembers = (task: ReviewTaskDetail): UnitMember[][] =>
       .sort((a, b) => a - b)
       .map((row_index) => ({ row_index, field: question.field }))
   );
-
-export type QuestionDetail = {
-  value: unknown;
-  sources: ReviewSource[];
-  rules: ValueRuleSet | undefined;
-};
-
-export function questionDetail(
-  doc: ReviewTasksDocument,
-  task: ReviewTaskDetail,
-  questionIndex: number
-): QuestionDetail | null {
-  const first = task.questions[questionIndex]?.values[0];
-  if (!first) return null;
-  return {
-    value: first.value,
-    sources: first.sources.map((i) => doc.evidence.sources[i]),
-    rules: first.rules,
-  };
-}
 
 export type TaskHistoryEntry = {
   id: string;
