@@ -195,8 +195,8 @@ importers:
         specifier: ^7.0.22
         version: 7.0.29(@standard-schema/spec@1.1.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@metacensus/library-api':
-        specifier: 0.73.0
-        version: 0.73.0
+        specifier: 0.75.0
+        version: 0.75.0
       '@metacensus/library-ui':
         specifier: 0.49.0
         version: 0.49.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
@@ -424,8 +424,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@metacensus/library-api@0.73.0':
-    resolution: {integrity: sha512-LOJu9uyzWslHKMfuc5kSU48yQCNd9KiMWLyih+kZGGoSPiNDicVTL16+MO/XCRpM6l5WZVv1ewe6xd8bnObdWQ==}
+  '@metacensus/library-api@0.75.0':
+    resolution: {integrity: sha512-O5sLTjIxnmhmd2/rUE9X3DVkCkUfwfUfWTc0CpBuaRvRx9QbrHWs/Nyzw638yA6NoGpMpvdeqC+YrZ0h9WMR6Q==}
     engines: {node: '>=26'}
 
   '@metacensus/library-ui@0.49.0':
@@ -2054,7 +2054,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@metacensus/library-api@0.73.0': {}
+  '@metacensus/library-api@0.75.0': {}
 
   '@metacensus/library-ui@0.49.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
