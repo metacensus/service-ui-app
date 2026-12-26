@@ -24,7 +24,7 @@ const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
             <span className="text-sm text-muted-foreground">{bands[state].length}</span>
           </h3>
           {bands[state].length === 0 ? (
-            <EmptyState>{`No ${stateLabel[state].toLowerCase()} questions.`}</EmptyState>
+            <EmptyState title={`No ${stateLabel[state].toLowerCase()} questions.`} />
           ) : (
             <ul className="flex flex-col gap-2">
               {bands[state].map((q) => (
