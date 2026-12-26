@@ -1,4 +1,4 @@
-import { Prop_Type, Vote_Position, type PropSigned, type VoteSigned } from "@metacensus/library-api";
+import { Prop_Type, Vote_Position, type Member, type PropSigned, type VoteSigned } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { failed, loaded, pending } from "../queryFixtures";
@@ -10,9 +10,18 @@ const question: PropSigned = {
   recorded: "",
   content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does it work?" },
 };
-const render = (props = loaded([question]), votes = loaded<VoteSigned[]>([]), member = false) =>
+const members = loaded<Member[]>([{ id: "u1" }, { id: "u2" }] as Member[]);
+const render = (props = loaded([question]), votes = loaded<VoteSigned[]>([]), member = false, membersQuery = members) =>
   renderToStaticMarkup(
-    <Question topicId="t1" userId="u1" member={member} propsQuery={props} votesQuery={votes} onPropose={() => {}} />
+    <Question
+      topicId="t1"
+      userId="u1"
+      member={member}
+      propsQuery={props}
+      votesQuery={votes}
+      membersQuery={membersQuery}
+      onPropose={() => {}}
+    />
   );
 
 describe("Question", () => {
@@ -38,11 +47,16 @@ describe("Question", () => {
   });
 
   it("shows the question and its tally, and no outcome", () => {
-    const html = render(loaded([question]), loaded([{ content: { position: Vote_Position.For } } as VoteSigned]));
+    const html = render(loaded([question]), loaded([{ content: { propId: "q", userId: "u1", position: Vote_Position.For } } as VoteSigned]));
     expect(html).toContain("Does it work?");
     expect(html).toContain('role="meter"');
-    expect(html).toContain("1 of 1 vote");
+    expect(html).toContain("1 of 2 members");
     expect(html).not.toMatch(/passed|failed|locked/i);
+  });
+
+  it("waits for the members the split is counted out of, and offers a retry when they fail", () => {
+    expect(render(undefined, undefined, false, pending())).toContain("Loading the members");
+    expect(render(undefined, undefined, false, failed())).toContain("Could not load the members the votes are counted out of.");
   });
 
   it("offers a member a vote, and a change once cast", () => {
