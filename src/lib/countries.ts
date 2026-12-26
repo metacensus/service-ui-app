@@ -10,7 +10,7 @@
 //
 // The wire value matches what the backend's own API docs describe
 // (`"country": "US"`), which the full-name form did not.
-import alpha2ToAlpha3 from "countries-list/minimal/countries.2to3.min.json";
+import alpha2ToAlpha3 from "countries-list/minimal/countries.2to3.min.json" with { type: "json" };
 
 // `countries-list` ships AC (Ascension Island) and TA (Tristan da Cunha), which
 // ISO 3166-1 exceptionally reserves rather than assigns; neither is somewhere

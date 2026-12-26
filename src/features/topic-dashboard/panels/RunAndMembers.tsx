@@ -143,15 +143,7 @@ const Members = ({ topicId }: { topicId: string }) => {
     };
     if (rows.length === 0 && asking.length === 0 && askReads.every((read) => read.data))
       return (
-        <EmptyState
-          action={
-            <Button variant="secondary" {...to}>
-              Contributors
-            </Button>
-          }
-        >
-          No one has joined this topic yet. People ask to join from the Contributors page.
-        </EmptyState>
+        <EmptyState>No one has joined yet. People ask to join from Topics or from this page.</EmptyState>
       );
     return (
       <div className="flex flex-col gap-4">
