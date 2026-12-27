@@ -2,7 +2,7 @@
 // step holding the passages it used. Where a passage shows is the caller's.
 
 import type { ReactNode } from "react";
-import { runFieldName } from "@metacensus/library-ui";
+import { runFieldNames } from "@metacensus/library-ui";
 import {
   sameSource,
   type Passage,
@@ -144,7 +144,7 @@ function Steps({
                 {rule.fields
                   .map((field) => {
                     const value = column(field);
-                    const name = runFieldName(entity, field);
+                    const name = runFieldNames(entity, [field])[0];
                     return value === undefined ? name : `${name} ${value}`;
                   })
                   .join(" · ")}

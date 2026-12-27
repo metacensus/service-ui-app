@@ -1,3 +1,4 @@
+import { useExtractionTab } from "@/features/extraction";
 import { memberName, useUsers } from "@/features/members";
 import { PaperLink } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
@@ -20,7 +21,6 @@ import {
 } from "@metacensus/library-ui";
 import { useId, useState, type ReactNode } from "react";
 import { useTopicRecords } from "../data/frame";
-import { useExtractionTab } from "../data/reads";
 import {
   activityEvents,
   ago,
