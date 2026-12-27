@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { slotFilter, type Field, type RunData, type Row, type Slot } from "./model";
 
 const VOCABULARIES: Record<string, string[]> = {
@@ -31,7 +32,7 @@ export const partsData = (): RunData => ({
   countFields: [],
   rows,
   vocabularies: Object.fromEntries(Object.entries(VOCABULARIES).map(([name, ids]) => [name, ids.map((id): [string, string] => [id, id])])),
-  retired: {},
+  terms: runTerms({ vocabularies: Object.entries(VOCABULARIES).map(([name, ids]) => ({ name, entries: ids.map((id) => ({ id, label: id })), retired: [] })) }),
 });
 
 const keeps = (field: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field, operator, values, acts: [] });
