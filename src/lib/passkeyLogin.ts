@@ -65,15 +65,38 @@ function signalUnknown(rawId: ArrayBuffer): void {
 }
 
 /**
+ * Tells the password manager, where the browser has WebAuthn's Signal API,
+ * every passkey the account holds, so it drops the ones filed under the
+ * account's handle that the account no longer holds; best-effort. It reads
+ * `ListCredentials` fresh, never through the query cache, and signals only a
+ * read that succeeded with a handle and at least one credential: an empty one
+ * is an account the store holds no credentials for, and signalling it would
+ * drop valid passkeys.
+ */
+export async function signalAcceptedCredentials(): Promise<void> {
+  if (typeof PublicKeyCredential === "undefined" || !("signalAllAcceptedCredentials" in PublicKeyCredential)) return;
+  try {
+    const { items, userHandle } = await apiClient.unsigned.listCredentials({});
+    if (!userHandle || !items?.length) return;
+    await PublicKeyCredential.signalAllAcceptedCredentials({
+      rpId: location.hostname,
+      userId: userHandle,
+      allAcceptedCredentialIds: items.map((credential) => credential.credentialId),
+    });
+  } catch {}
+}
+
+/**
  * Logs in over `challenge` with whichever passkey the browser offers, this
  * device's or a phone's over its QR code, or only `linking`'s, the credential id
  * of a device link's new passkey. A refusal as `unknown_key` asks the browser to
  * forget the passkey or, when linking, says the passkey joined no account. It
  * stores the key that signed the login as the session's: of the keys the
  * assertion's signature recovers, the one `/self` says the account signed up
- * with, or one `ListKeys` lists. The prompt opens before anything awaits. A
- * login that stores no key, by a key the account does not hold or because a
- * read after it failed, is logged out at once.
+ * with, or one `ListKeys` lists, then signals the account's passkeys. The
+ * prompt opens before anything awaits. A login that stores no key, by a key the
+ * account does not hold or because a read after it failed, is logged out at
+ * once.
  */
 export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { linking }: { linking?: ArrayBuffer } = {}): Promise<void> {
   const credential = await passkeyCeremony(() =>
@@ -113,4 +136,5 @@ export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { lin
     await apiClient.logout().catch(() => {});
     throw error;
   }
+  void signalAcceptedCredentials();
 }

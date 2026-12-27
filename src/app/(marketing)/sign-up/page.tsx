@@ -1,5 +1,6 @@
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, type RegisteredPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { badgesOf } from "@/components/shared/SignedWrite";
 import { routes } from "@/lib/routes";
@@ -41,9 +42,11 @@ type SignUpFormInputs = z.infer<typeof SignUpFormSchema>;
 const countryList = countryOptions();
 
 /**
- * The first submit registers a passkey and every resubmit signs with it. It
- * replaces the device's stored passkey only once the account is created, so a
- * rejected sign-up leaves the device signing for whichever account it did.
+ * The first submit registers a passkey, under the handle it mints for the
+ * account, and every resubmit signs with it. It replaces the device's stored
+ * passkey only once the account is created, so a rejected sign-up leaves the
+ * device signing for whichever account it did. Once the passkey is stored, it
+ * signals the account's passkeys.
  */
 export async function submitSignUp(
   pending: { current?: RegisteredPasskey },
@@ -56,6 +59,7 @@ export async function submitSignUp(
     pending.current
   );
   await storePasskey(pending.current);
+  void signalAcceptedCredentials();
 }
 
 export function signUpNotice(error: unknown): { text: string; isError: boolean; logIn?: boolean } {

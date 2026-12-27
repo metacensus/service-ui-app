@@ -105,9 +105,16 @@ async function createAccount(page, origin, cdp, internal) {
   }
   await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
-  // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it holds a copy.
+  // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it gains a
+  // copy, under a handle of its own, once it creates: a key already holding it is refused as the account's.
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
-  await cdp.send("WebAuthn.addCredential", { authenticatorId: second, credential: signUpKey });
+  cdp.on("WebAuthn.credentialAdded", ({ authenticatorId, credential }) => {
+    if (authenticatorId === second && credential.credentialId !== signUpKey.credentialId)
+      void cdp.send("WebAuthn.addCredential", {
+        authenticatorId: second,
+        credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
+      });
+  });
   await page.getByRole("button", { name: "Add a key on another device", exact: true }).click();
   await page.waitForURL("**/dashboard");
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
