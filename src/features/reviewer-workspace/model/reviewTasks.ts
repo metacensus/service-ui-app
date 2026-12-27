@@ -2,7 +2,7 @@ import type { Judgment } from "@metacensus/library-api";
 import type { UnitMember } from "../types";
 import { type ReviewIndex, type ReviewTaskKind } from "../data/reviewIndex";
 import { reviewState, type RowReviewState } from "./rowStatus";
-import { compareKinds, kindHeading, kindsOf } from "./unitMeta";
+import { compareKinds, kindsOf } from "./unitMeta";
 import { computeUnitProgress, type DecisionUnit, type UnitProgress } from "./unitProgress";
 
 export type ReviewTask = {
@@ -27,7 +27,7 @@ const listRank = (task: ReviewTask) => (task.mandatory ? 0 : task.selected ? 1 :
 export const isListed = (task: ReviewTask, showCandidates: boolean): boolean =>
   showCandidates || task.mandatory || task.selected;
 
-/** Kinds in section order, then mandatory, selected and candidates within a kind, as the page shows them, then the most questions. */
+/** Kinds in kind order, then within a kind mandatory, selected and candidate tasks, then the most questions. */
 function compareReviewTasks(a: ReviewTask, b: ReviewTask): number {
   return (
     compareKinds(a.kind, b.kind) ||
@@ -96,9 +96,25 @@ export function resolveReviewScope(
 
 // ---- progress, filters, sections, queue ------------------------------------
 
+/** A decided task's latest judgment: its state, the member who judged and when. */
+type TaskDecision = {
+  state: RowReviewState;
+  userId: string;
+  at: string;
+};
+
 export type ReviewTaskRow = {
   task: ReviewTask;
   progress: UnitProgress;
+  /** Set once the task is decided. */
+  decision: TaskDecision | null;
+};
+
+const decisionOf = (task: ReviewTask, judgments: readonly Judgment[]): TaskDecision | null => {
+  const latest = judgments.filter((j) => j.itemKey === task.itemKey).at(-1);
+  return latest
+    ? { state: reviewState([latest], latest.itemKey), userId: latest.userId, at: latest.recorded || latest.acts[0]?.time || "" }
+    : null;
 };
 
 /** A task's state is the latest judgment on its item by any member. */
@@ -110,10 +126,10 @@ export function reviewTaskRows(
   const inScope = new Set(scope.paperIds);
   return tasks
     .filter((task) => inScope.has(task.paperId))
-    .map((task) => ({
-      task,
-      progress: computeUnitProgress(task.unit, reviewState(judgments, task.itemKey)),
-    }));
+    .map((task) => {
+      const progress = computeUnitProgress(task.unit, reviewState(judgments, task.itemKey));
+      return { task, progress, decision: progress.cleared ? decisionOf(task, judgments) : null };
+    });
 }
 
 export type ReviewLandingStatusFilter = "all" | "open" | "decided";
@@ -123,12 +139,15 @@ export const REVIEW_LANDING_ALL = "all";
 export type ReviewTaskFilters = {
   /** A paper id, or "all". */
   paperId: string;
+  /** A task kind, or "all". */
+  kind: string;
   status: ReviewLandingStatusFilter;
 };
 
 export const REVIEW_TASK_DEFAULT_FILTERS: ReviewTaskFilters = {
   paperId: REVIEW_LANDING_ALL,
-  status: REVIEW_LANDING_ALL,
+  kind: REVIEW_LANDING_ALL,
+  status: "open",
 };
 
 export function filterReviewTaskRows(
@@ -138,34 +157,16 @@ export function filterReviewTaskRows(
   return rows.filter(
     (row) =>
       (filters.paperId === REVIEW_LANDING_ALL || row.task.paperId === filters.paperId) &&
+      (filters.kind === REVIEW_LANDING_ALL || row.task.kind === filters.kind) &&
       !(filters.status === "open" && row.progress.cleared) &&
       !(filters.status === "decided" && !row.progress.cleared)
   );
 }
 
-export type ReviewKindSection = {
-  kind: ReviewTaskKind;
-  heading: string;
-  decided: number;
-  total: number;
-  rows: ReviewTaskRow[];
-};
-
-/** A section per kind of `kinds`, the run's, so a filter empties a section rather than removing it. */
-export function reviewKindSections(
-  rows: readonly ReviewTaskRow[],
-  kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
-): ReviewKindSection[] {
-  return kinds.map((kind) => {
-    const ofKind = rows.filter((row) => row.task.kind === kind);
-    return {
-      kind,
-      heading: kindHeading(kind),
-      decided: ofKind.filter((row) => row.progress.cleared).length,
-      total: ofKind.length,
-      rows: ofKind,
-    };
-  });
+/** Decided rows, the latest decision first. */
+export function sortDecidedNewest(rows: readonly ReviewTaskRow[]): ReviewTaskRow[] {
+  const at = (row: ReviewTaskRow) => row.decision?.at ?? "";
+  return [...rows].sort((a, b) => (at(a) < at(b) ? 1 : at(a) > at(b) ? -1 : 0));
 }
 
 /** The first undecided row, after `afterTaskId` when given; no wrap-around. */
@@ -180,66 +181,27 @@ export function nextUndecidedTask(
   return rows.slice(start).find((row) => !row.progress.cleared) ?? null;
 }
 
-// ---- the progress panel ----------------------------------------------------
+// ---- the progress line ----------------------------------------------------
 
 export type ReviewPanelStats = {
   made: number;
   total: number;
   remaining: number;
   allDecided: boolean;
-  byKind: Record<ReviewTaskKind, { made: number; total: number }>;
 };
 
 export function computeReviewPanelStats(
   rows: readonly ReviewTaskRow[],
-  scope: ReviewScope,
-  kinds: readonly ReviewTaskKind[] = kindsOf(rows.map((row) => row.task))
+  scope: ReviewScope
 ): ReviewPanelStats {
-  const byKind: Record<ReviewTaskKind, { made: number; total: number }> = Object.fromEntries(
-    kinds.map((kind) => [kind, { made: 0, total: 0 }])
-  );
-  let made = 0;
-  let total = 0;
-  for (const row of rows) {
-    const { task } = row;
-    total += 1;
-    byKind[task.kind].total += 1;
-    if (row.progress.cleared) {
-      made += 1;
-      byKind[task.kind].made += 1;
-    }
-  }
+  const made = rows.filter((row) => row.progress.cleared).length;
+  const total = rows.length;
   return {
     made,
     total,
     remaining: total - made,
     allDecided: scope.paperIds.length > 0 && made === total,
-    byKind,
   };
-}
-
-// ---- decided history -------------------------------------------------------
-
-export type DecidedTaskEntry = {
-  row: ReviewTaskRow;
-  state: RowReviewState;
-  /** The member whose judgment decides it, and when they judged. */
-  userId: string;
-  at: string;
-};
-
-export function decidedTaskHistory(
-  rows: readonly ReviewTaskRow[],
-  judgments: readonly Judgment[]
-): DecidedTaskEntry[] {
-  return rows
-    .filter((row) => row.progress.cleared)
-    .flatMap((row): DecidedTaskEntry[] => {
-      const latest = judgments.filter((j) => j.itemKey === row.task.itemKey).at(-1);
-      return latest
-        ? [{ row, state: reviewState([latest], latest.itemKey), userId: latest.userId, at: latest.recorded || latest.acts[0]?.time || "" }]
-        : [];
-    });
 }
 
 // ---- the landing, assembled ------------------------------------------------
@@ -247,11 +209,12 @@ export function decidedTaskHistory(
 export type ReviewLanding = {
   scope: ReviewScope;
   rows: ReviewTaskRow[];
-  /** Every review item of the run, whatever the scope and whether or not candidates are shown: what the tasks to check are counted against. */
-  whole: number;
-  /** The mandatory and selected tasks not yet decided, whether or not candidates are shown. */
-  toCheck: number;
-  sections: ReviewKindSection[];
+  /** The kinds the run holds, for the kind filter. */
+  kinds: ReviewTaskKind[];
+  /** The unselected candidates in scope, which the toggle adds to the list. */
+  candidates: number;
+  /** The listed rows the filters leave, in the order Start next follows; decided ones newest first when Status is Decided. */
+  list: ReviewTaskRow[];
   panel: ReviewPanelStats;
   next: ReviewTaskRow | null;
 };
@@ -266,22 +229,15 @@ export function buildReviewLanding(input: {
 }): ReviewLanding {
   const listed = input.tasks.filter((task) => isListed(task, input.showCandidates ?? false));
   const rows = reviewTaskRows(listed, input.scope, input.judgments);
-  const kinds = kindsOf(input.tasks);
+  const inScope = new Set(input.scope.paperIds);
+  const filtered = filterReviewTaskRows(rows, input.filters);
   return {
     scope: input.scope,
     rows,
-    whole: input.tasks.length,
-    toCheck: computeReviewPanelStats(
-      reviewTaskRows(
-        input.tasks.filter((task) => isListed(task, false)),
-        input.scope,
-        input.judgments
-      ),
-      input.scope,
-      kinds
-    ).remaining,
-    sections: reviewKindSections(filterReviewTaskRows(rows, input.filters), kinds),
-    panel: computeReviewPanelStats(rows, input.scope, kinds),
+    kinds: kindsOf(input.tasks),
+    candidates: input.tasks.filter((task) => inScope.has(task.paperId) && !isListed(task, false)).length,
+    list: input.filters.status === "decided" ? sortDecidedNewest(filtered) : filtered,
+    panel: computeReviewPanelStats(rows, input.scope),
     next: nextUndecidedTask(rows),
   };
 }

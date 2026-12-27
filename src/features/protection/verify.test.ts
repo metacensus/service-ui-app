@@ -59,6 +59,14 @@ describe("protectionsOf", () => {
     expect(flatTopic(removed)).toEqual({ id: "t1", authorId: "u1", name: "", description: "", removal: removed.removal });
   });
 
+  it("shows a protocol registration's signature, and nothing once its fingerprint changes", async () => {
+    const content = { topicId: "t1", protocolId: "prtc:1", protocolSha256: `sha256:${"a".repeat(64)}` };
+    const registration = { id: "preg:1", authorId: "u1", ...(await signed(ada, content, "metacensus.v1.ProtocolRegistration", { origin })) };
+    expect(await protectionsOf(registration, "metacensus.v1.ProtocolRegistration", keys, origin)).toEqual(["user-signature"]);
+    const changed = { ...registration, content: { ...content, protocolSha256: `sha256:${"b".repeat(64)}` } };
+    expect(await protectionsOf(changed, "metacensus.v1.ProtocolRegistration", keys, origin)).toEqual([]);
+  });
+
   it("shows a vote's signature, over the vote as served", async () => {
     const vote: VoteSigned = await signed(
       ada,

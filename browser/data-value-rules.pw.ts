@@ -162,7 +162,7 @@ test.describe("a value several findings share", () => {
     await page.goto("/topics/t1/topic-review/data?mode=table");
     await page.getByRole("button", { name: /A synthetic paper/ }).click();
     await page.getByRole("treeitem", { level: 1 }).click();
-    await page.getByRole("button", { name: "Total N 78", exact: true }).click();
+    await page.getByRole("button", { name: "total n 78", exact: true }).click();
     return page.locator("section", { has: page.getByRole("button", { name: "Close evidence" }) }).last();
   };
   const n78 = { values: [number("78")] };
@@ -226,7 +226,7 @@ for (const [width, height] of [[1440, 900], [1920, 1080], [390, 844]] as const)
     await expect(page.getByText("Not found")).toHaveCount(0);
     // The value and the rule stay with the paper, and Back returns to the pressed line.
     const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
-    await expect(strip).toContainText("Intervention Magnesium · vocabulary_match");
+    await expect(strip).toContainText("intervention Magnesium · vocabulary_match");
     await shown(strip);
     if (process.env.SHOTS) {
       await drawn(page);
@@ -244,7 +244,7 @@ test("pressing a source shows the value without a rule, and Back returns to the 
   const source = card(panel, mg).first();
   await source.click();
   const strip = page.getByRole("group", { name: "Value and rule shown in the paper" });
-  await expect(strip).toContainText("Intervention Magnesium");
+  await expect(strip).toContainText("intervention Magnesium");
   await expect(strip).not.toContainText("·");
   await shown(strip);
   await strip.getByRole("button", { name: "Back to the sources" }).click();
@@ -373,8 +373,7 @@ test("choosing another value leaves the last value's press behind", async ({ pag
   await expect(card(panel, arm1)).toBeFocused();
 });
 
-test("the paper scrolls without motion when the reader asks for reduced motion", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("the paper scrolls in one step, so the pane and the page both end where the paper shows whole", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const panel = await openCase(page, "two-rules");
   await page.evaluate(() => {
@@ -392,7 +391,7 @@ test("the paper scrolls without motion when the reader asks for reduced motion",
 
 test("a rule naming columns shows each with the row's value, and a column the row lacks by its name alone", async ({ page }) => {
   const panel = await openCase(page, "also-used");
-  await expect(steps(panel).first().getByText("Also used: n 40 · age_range")).toBeVisible();
+  await expect(steps(panel).first().getByText("Also used: n 40 · age range")).toBeVisible();
 });
 
 test("a value set when the columns changed says so in place of the missing quote", async ({ page }) => {

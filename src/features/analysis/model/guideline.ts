@@ -10,7 +10,7 @@ export const blankGuideline: GuidelineDraft = {
   text: "",
   level: "",
   strength: "",
-  questionIds: [],
+  evidence: [],
   reason: "",
   publishedLevel: "",
 };
@@ -42,7 +42,7 @@ const offers = (options: readonly MethodologyOption[], value: string) => options
 export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Scales) {
   const errors: Partial<Record<keyof GuidelineDraft, string>> = {};
   if (!draft.text.trim()) errors.text = "Write the statement.";
-  if (draft.questionIds.length === 0) errors.questionIds = "Choose the questions it rests on.";
+  if (draft.evidence.length === 0) errors.evidence = "Choose the questions it rests on.";
   if (!offers(levels, draft.level)) errors.level = "Choose its level of evidence.";
   if (strengths.length > 0 && !offers(strengths, draft.strength)) errors.strength = "Choose its strength.";
   if (draft.publishedLevel && !offers(levels, draft.publishedLevel)) errors.publishedLevel = "Choose a level the scale holds.";

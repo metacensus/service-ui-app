@@ -5,7 +5,6 @@ import { AnalysisNotPoolable_Reason, type AnalysisStudyEstimate } from "@metacen
 import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { countedTo } from "./Headline";
 import { forestScale, ForestPlot } from "./ForestPlot";
-import { planLines } from "./PlanFold";
 import { usersQuery } from "@/features/members/queries";
 import type { SectionProps } from "../shell/section";
 import { shelfOf } from "../shelf/fixtures";
@@ -208,15 +207,6 @@ describe("the forest plot", () => {
     expect(html.indexOf("B: 0.8")).toBeLessThan(html.indexOf("A: 2"));
     expect(html).toContain("C (left out)");
     expect(html.match(/class="mc-chart-mark"/g)).toHaveLength(2);
-  });
-});
-
-describe("the folded plan", () => {
-  it("reads each half as one line", () => {
-    expect(planLines(revision)).toEqual({
-      data: "outcome toxicity · exposure variant · comparator wild type · Odds ratio",
-      model: "pool(method=random_effects, tau_squared=reml)",
-    });
   });
 });
 

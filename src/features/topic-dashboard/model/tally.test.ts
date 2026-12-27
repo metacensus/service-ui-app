@@ -11,13 +11,13 @@ describe("tally", () => {
   const members = [early("a"), early("b"), early("c"), { id: "late", joined: "2026-04-01T00:00:00Z" }];
 
   it("counts standing votes by position and names a majority of those counted", () => {
-    expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.For), vote("c", Vote_Position.Against)], members)).toEqual({ for: 2, against: 1, abstain: 0, majority: "for" });
+    expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.For), vote("c", Vote_Position.Against)], members)).toEqual({ for: 2, against: 1, abstain: 0, majority: "for", eligible: 3 });
     expect(tally(prop, [vote("a", Vote_Position.Against), vote("b", Vote_Position.Against), vote("c", Vote_Position.Abstain)], members).majority).toBe("against");
   });
 
   it("is open without more than half on one side", () => {
     expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.Against)], members).majority).toBe("open");
-    expect(tally(prop, [], members)).toEqual({ for: 0, against: 0, abstain: 0, majority: "open" });
+    expect(tally(prop, [], members)).toEqual({ for: 0, against: 0, abstain: 0, majority: "open", eligible: 3 });
   });
 
   it("leaves out withdrawn votes, votes on other props, and people who joined after the prop or are not members", () => {
@@ -27,12 +27,12 @@ describe("tally", () => {
       vote("late", Vote_Position.For),
       vote("stranger", Vote_Position.For),
     ];
-    expect(tally(prop, votes, members)).toEqual({ for: 0, against: 0, abstain: 0, majority: "open" });
+    expect(tally(prop, votes, members)).toEqual({ for: 0, against: 0, abstain: 0, majority: "open", eligible: 3 });
   });
 
   it("counts abstentions in the denominator, so a majority needs more than half of everyone counted", () => {
     const four = [...members, early("d")];
-    expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.For), vote("c", Vote_Position.Abstain), vote("d", Vote_Position.Abstain)], four)).toEqual({ for: 2, against: 0, abstain: 2, majority: "open" });
+    expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.For), vote("c", Vote_Position.Abstain), vote("d", Vote_Position.Abstain)], four)).toEqual({ for: 2, against: 0, abstain: 2, majority: "open", eligible: 4 });
     expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.Abstain), vote("c", Vote_Position.Abstain)], members)).toMatchObject({ for: 1, abstain: 2, majority: "open" });
     expect(tally(prop, [vote("a", Vote_Position.For), vote("b", Vote_Position.For), vote("c", Vote_Position.Abstain)], members).majority).toBe("for");
   });

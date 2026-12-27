@@ -132,6 +132,7 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
     comparator: filter("comparator", ["wild type"]),
     measure: AnalysisMeasure_Kind.OddsRatio,
     includeDerived: false,
+    tally: "",
     filters: [],
   },
   comparability: { variants: [], studies: [], overlaps: [], exclusions: [] },

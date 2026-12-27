@@ -6,13 +6,12 @@ import {
   type ResultSummary,
   type Run,
   type Value,
-  type Vocabulary,
 } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { resultsQuery, runsQuery } from "@/features/extraction";
 import { rowMatcher, termOf, type Catalog } from "../model/schemaSelect";
-import { categoryCountsOf, fetchSchemaIndex, withCategoryCounts, labelsOf, manifestOf, rowsOf, type ReviewReader } from "./api";
+import { categoryCountsOf, fetchSchemaIndex, withCategoryCounts, manifestOf, rowsOf, type ReviewReader } from "./api";
 
 const value = (v: Partial<Value> & Pick<Value, "kind">): Value => ({
   text: "",
@@ -98,7 +97,8 @@ describe("rowsOf", () => {
       rules: [],
     });
     expect(first.provenance.size.sources).toMatchObject([{ quote: "12", location: "Table 2, row 3, column 1", ref: "2", at: "row 3, column 1" }]);
-    expect(first.provenance.ratio).toMatchObject({ type: "derived", sources: [], rules: [], missing_reason: "not reported" });
+    expect(first.provenance.ratio).toMatchObject({ type: "derived", sources: [], rules: [] });
+    expect(first.values.ratio).toEqual([value({ kind: Value_Kind.Missing, missing: "not_reported" })]);
   });
 });
 
@@ -184,13 +184,6 @@ describe("categoryCountsOf against rowMatcher", () => {
     );
     expect(categoryCountsOf(shared, multi, run)).toEqual(expected);
     expect(expected).toEqual({ one: { "v1%2Fx": 2, "v1%2Fy": 1 }, two: { "v2%2Fx": 2 } });
-  });
-});
-
-describe("labelsOf", () => {
-  it("labels a field's ids from the vocabulary its frame names", () => {
-    const colours = { name: "colours", entries: [{ id: "red", label: "Red" }] } as unknown as Vocabulary;
-    expect(labelsOf(run, [colours]).id_labels).toEqual({ colour_id: { red: "Red" } });
   });
 });
 
@@ -282,23 +275,15 @@ describe("rowsOf over a frame whose entities share a field name", () => {
     ]);
   });
 
-  it("keeps a quantity's scale and bounds", () => {
+  it("stores a quantity as printed and keeps its values with their scale and bounds", () => {
     const [row] = rowsOf(nested, shared);
-    expect(row.fields.reading).toEqual({
+    expect(row.fields.reading).toBe("1.2-3.4");
+    expect(row.values.reading[0].quantity).toEqual({
       asPrinted: "1.2-3.4",
       scale: "ratio",
       value: "",
       lower: { asPrinted: "1.2", value: "1.2" },
       upper: { asPrinted: "3.4", value: "3.4" },
     });
-  });
-
-  it("labels a vocabulary's ids under the qualified name", () => {
-    const withVocabulary = {
-      ...shared,
-      frames: [{ ...frame, entities: [{ ...frame.entities[0], fields: [{ name: "label" }, { name: "n", vocabulary: "sizes" }] }, frame.entities[1]] }],
-    } as unknown as Run;
-    const sizes = { name: "sizes", entries: [{ id: "40", label: "Forty" }] } as unknown as Vocabulary;
-    expect(labelsOf(withVocabulary, [sizes]).id_labels).toEqual({ "batch.n": { "40": "Forty" } });
   });
 });

@@ -5,10 +5,11 @@ import { useEffect, useMemo, useState } from "react";
 import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
+import { questionField } from "./reviewTaskPage";
 import { pdfFileQuery, pdfFileState, type PaperPdf, type PdfFileState } from "../hooks/usePdfFile";
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
-import { displayValue } from "./display";
+import { wordsOrEmpty } from "./display";
 import type { Located } from "./pdfEvidence";
 import { citedPage, declaredResolution, isQuote, locatedSentence, locateCited } from "./pdfEvidence";
 
@@ -107,8 +108,8 @@ export function reviewEvidence(
     subjects: [
       ...detail.questions.map((question, i) => ({
         id: questionSubject(i),
-        text: displayValue(question.values[0]?.value),
-        label: question.field,
+        text: wordsOrEmpty(question.values[0]?.value),
+        label: questionField(question),
       })),
       ...cited.map((i) => ({ id: passageSubject(i), text: doc.evidence.sources[i].quote, label: "passage" })),
     ],

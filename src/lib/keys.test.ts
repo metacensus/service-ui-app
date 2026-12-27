@@ -43,7 +43,7 @@ describe("gateKeys", () => {
   it("reads the keys once across navigations", async () => {
     const list = listing(1);
     await gateKeys("/topics");
-    await gateKeys("/contributors");
+    await gateKeys("/dashboard");
     expect(list).toHaveBeenCalledOnce();
   });
 

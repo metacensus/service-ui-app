@@ -10,7 +10,7 @@ import {
   type Result,
   type Run,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, Chip, Notice, StatusChip, counted, runFieldNames, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
@@ -20,7 +20,7 @@ import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
 import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
-import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { CONFIRM_STALE_NOTICE, confirmFailure, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
@@ -29,9 +29,9 @@ import {
   agentChoices,
   armsOf,
   cellOf,
+  modeIn,
   countText,
   leaveOut,
-  obtained,
   printedCell,
   putBack,
   studyRows,
@@ -41,13 +41,13 @@ import {
 } from "./model";
 import { useStudyData } from "./useStudyData";
 
-/** The count of an uncounted revision: the rows its filters keep. */
-const keptText = (rows: number | undefined, unread: string | undefined, every: boolean) =>
+/** The count of an uncounted revision: the rows its filters keep. `leftOut` names what a derived count leaves out, when it leaves out every one. */
+const keptText = (rows: number | undefined, unread: string | undefined, leftOut?: "rows" | "studies") =>
   rows === undefined
     ? (unread ?? "Counting the rows these filters keep.")
     : rows === 0
-      ? every
-        ? "Every study is left out by its count."
+      ? leftOut
+        ? `Every ${leftOut === "rows" ? "row these filters match" : "study"} is left out by its count.`
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
@@ -94,6 +94,8 @@ export type StudiesViewProps = {
   derived?: DerivedCount[];
   /** No study the analysis would read is left. */
   every?: boolean;
+  /** No study the spec names stands, so the analysis would read the run's rows these filters match. */
+  byRows?: boolean;
   /** The fields the selection pools its counts from; the list shows each arm's events of total from them, and shows no number without them. */
   counts?: AnalysisCounts;
   /** Why the selection's counts could not be checked against the studies, where they are at stake. */
@@ -106,6 +108,7 @@ export type StudiesViewProps = {
   topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
+  terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
   /** At rest, the studies the live proposal touches and those an Apply just wrote. */
@@ -147,13 +150,13 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
-                const how = obtained(view.run, cell.field, result?.schemaVersion);
+                const how = modeIn(view.run, view.terms, cell.field, result?.schemaVersion, candidate.row!.entity);
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
-                    <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>
+                    <dt className="text-(--mc-ink-secondary)">{runFieldNames(candidate.row!.entity, [cell.field])[0]}</dt>
                     <dd>
-                      {printedCell(cell)}
+                      {printedCell(cell, view.terms)}
                       {how && <span className="text-(--mc-ink-secondary)"> · {how}</span>}
                       {quotes.map((quote) => {
                         const text = (
@@ -188,9 +191,9 @@ const ARMS: Arm[] = ["exposure", "comparator"];
 /** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
 const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
   const armRow = armsOf(row)[arm];
-  const text = countText(armRow, counts);
+  const text = countText(armRow, counts, view.terms);
   if (!view.source || !armRow || text === "—") return <>{text}</>;
-  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
+  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field]), view.terms) });
   return (
     <>
       {number(counts.events)} of {number(counts.total)}
@@ -227,7 +230,7 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
 
 /** The count a previewed proposal makes, beside the saved content's and the papers it adds or drops. */
 const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & { name: (paperId: string) => string; unread?: string }) => {
-  if (!now) return <span>{keptText(undefined, unread, false)}</span>;
+  if (!now) return <span>{keptText(undefined, unread)}</span>;
   const unchanged = was && was.rows === now.rows && was.papers === now.papers && added.length + dropped.length === 0;
   if (unchanged) return <span>{tallyText(now)}, unchanged</span>;
   const names = (ids: string[]) => ids.map(name).join(", ");
@@ -283,7 +286,7 @@ export function StudiesView(view: StudiesViewProps) {
       ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
           key: arm,
           header: CLAUSES.find(([clause]) => clause === arm)![1],
-          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          value: (row) => countText(armsOf(row)[arm], view.counts!, view.terms),
           render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
         }))
       : []),
@@ -347,7 +350,7 @@ export function StudiesView(view: StudiesViewProps) {
             </StatusChip>
           </>
         ) : (
-          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
+          <span>{keptText(view.rowsKept, view.unread, view.every ? (view.byRows ? "rows" : "studies") : undefined)}</span>
         )}
         {confirmation ? (
           <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
@@ -357,20 +360,28 @@ export function StudiesView(view: StudiesViewProps) {
           <Chip family="grey">Not confirmed</Chip>
         )}
       </p>
-      {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
+      {view.message && <Notice tone={view.message.tone === "alert" ? "problem" : "info"}>{view.message.text}</Notice>}
       {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
-      {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
-        <Notice tone="alert">
-          {view.every
-            ? left.length === 1
-              ? "The study is left out"
-              : "Every study is left out"
-            : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
-          : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+      {view.derived && view.derived.length > 0 && (view.every || (left.length > 0 && !view.byRows)) && (
+        <Notice tone="problem">
+          {view.every && view.byRows ? (
+            <>
+              Every row these filters match is left out: {derivedReason(view.derived)} The analysis would refuse any study picked from these rows. {derivedChange}
+            </>
+          ) : (
+            <>
+              {view.every
+                ? left.length === 1
+                  ? "The study is left out"
+                  : "Every study is left out"
+                : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+              : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+            </>
+          )}
         </Notice>
       )}
       {unfit.length > 0 && (
-        <Notice tone="alert">
+        <Notice tone="problem">
           <span className="flex flex-col items-start gap-2">
             <span>
               {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
@@ -462,12 +473,6 @@ type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
 };
 
-const Unsaved = () => (
-  <Section title="Studies">
-    <p className="text-sm">The studies show once the selection is saved.</p>
-  </Section>
-);
-
 const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
@@ -545,8 +550,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         queryClient.setQueryData(key, outcome.latest);
         setMessage({ tone: "info", text: CONFIRM_STALE_NOTICE });
       }
-    } catch {
-      setMessage({ tone: "alert", text: "The studies could not be confirmed. Try again." });
+    } catch (cause) {
+      setMessage({ tone: "alert", text: confirmFailure(cause, latest) });
     } finally {
       setConfirming(false);
     }
@@ -561,6 +566,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       preview={preview}
       derived={counting?.derived}
       every={counting?.every}
+      byRows={counting?.byRows}
       counts={selection?.counts}
       unchecked={unchecked}
       unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
@@ -571,6 +577,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       topicId={latest.topicId}
       name={name}
       run={data.run}
+      terms={data.terms}
       results={data.results}
       source={source}
       marks={marks}
@@ -594,7 +601,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
  *  what the live proposal touches and flashes what an Apply wrote. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
-  return latest ? <Saved {...props} latest={latest} /> : <Unsaved />;
+  return latest ? <Saved {...props} latest={latest} /> : null;
 };
 
 export default Studies;

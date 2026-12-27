@@ -1,6 +1,5 @@
 import {
   Provenance_Act,
-  ResultEvidence_Kind,
   Value_Kind,
   type Judgment,
   type Result,
@@ -10,8 +9,10 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { runEntities } from "@metacensus/library-ui";
-import { agreement, effects, numberOf, numericFields, settled } from "./findings";
+import { runEntities, runTerms } from "@metacensus/library-ui";
+import { agreement, effects as effectsIn, numberOf, numericFields, settled } from "./findings";
+
+const effects = (...args: Parameters<typeof effectsIn> extends [...infer R, unknown] ? R : never) => effectsIn(...args, runTerms({}));
 
 const set = (paperId: string, reviewItems: ReviewItem[] = []) => ({ paperId, reviewItems }) as ReviewSet;
 const number = (n: string): Value => ({ kind: Value_Kind.Number, number: n }) as Value;

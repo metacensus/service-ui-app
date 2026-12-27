@@ -1,3 +1,4 @@
+import { runTerms } from "@metacensus/library-ui";
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, type AnalysisFilter } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { draftFor, type SpecContent } from "../spec/model";
@@ -21,7 +22,13 @@ const data: RunData = {
     row("p3", "a3", "arm", { dose: ["gone"], calc: ["yes"] }, "g3"),
   ],
   vocabularies: { "v.size": [["big", "Big"], ["small", "Small"]], "v.dose": [["high", "High"], ["low", "Low"]], "v.calc": [["yes", "Yes"]] },
-  retired: {},
+  terms: runTerms({
+    vocabularies: [
+      { name: "v.size", entries: [{ id: "big", label: "Big" }, { id: "small", label: "Small" }], retired: [] },
+      { name: "v.dose", entries: [{ id: "high", label: "High" }, { id: "low", label: "Low" }], retired: [] },
+      { name: "v.calc", entries: [{ id: "yes", label: "Yes" }], retired: [] },
+    ],
+  }),
 };
 
 const clause = (name: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field: name, operator, values, acts: [] });
@@ -50,10 +57,33 @@ describe("a selection change", () => {
     expect(patch.comparability).toBeUndefined();
   });
 
-  it("drops a study the clause's value contradicts under NotIn, and counts a value of no vocabulary entry as none", () => {
+  it("drops a study the clause's value contradicts under NotIn, and reads a term outside the vocabulary as the value it names", () => {
     const c = content();
     expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["high"], AnalysisFilter_Operator.NotIn)] }).patch)).toEqual(["p2", "p3"]);
-    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["gone"])] }).patch)).toEqual([]);
+    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["gone"])] }).patch)).toEqual(["p3"]);
+  });
+
+  it("reads an unset operator as NotIn", () => {
+    const c = content();
+    expect(papers(c, selectionChange(c, data, { filters: [clause("dose", ["high"], AnalysisFilter_Operator.Unspecified)] }).patch)).toEqual(["p2", "p3"]);
+  });
+
+  it("drops a study whose key a paper holds twice", () => {
+    const twice: RunData = { ...data, rows: [...data.rows, row("p2", "a2", "arm", {}, "g2")] };
+    const c = content();
+    const filters = [clause("size", ["big"], AnalysisFilter_Operator.NotIn)];
+    expect(papers(c, selectionChange(c, data, { filters }).patch)).toEqual(["p2", "p3"]);
+    expect(papers(c, selectionChange(c, twice, { filters }).patch)).toEqual(["p3"]);
+  });
+
+  it("drops a study whose parent a paper holds twice", () => {
+    const rows = data.rows.map((r) => (r.key === "g3" ? row("p3", "g3", "group", { size: ["small"] }) : r));
+    const once: RunData = { ...data, rows };
+    const twice: RunData = { ...data, rows: [...rows, row("p3", "g3", "group", { size: ["small"] })] };
+    const c = content();
+    const filters = [clause("size", ["big"], AnalysisFilter_Operator.NotIn)];
+    expect(papers(c, selectionChange(c, once, { filters }).patch)).toEqual(["p2", "p3"]);
+    expect(papers(c, selectionChange(c, twice, { filters }).patch)).toEqual(["p2"]);
   });
 
   it("reads the outcome and an arm's clause the same way, and writes nothing but the selection where all stay", () => {

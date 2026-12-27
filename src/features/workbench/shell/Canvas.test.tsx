@@ -1,4 +1,5 @@
 import { AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -17,7 +18,7 @@ describe("the canvas", () => {
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake()) });
     const store = new SpecStore(api, TOPIC);
     const latest = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
-    store.read({ spec: latest });
+    store.read(latest);
     store.preview({ question: "Risk by dose, adults", selection: { measure: AnalysisMeasure_Kind.RiskRatio } });
     const spec: SpecHandle = {
       view: store.view(),
@@ -33,7 +34,9 @@ describe("the canvas", () => {
     };
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
+        <ToastProvider>
+          <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
+        </ToastProvider>
       </QueryClientProvider>,
     );
     expect(markup).toMatch(/<h1[^>]*>Risk by dose, adults<\/h1>/);
@@ -48,11 +51,13 @@ describe("the canvas", () => {
     const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake()) });
     const latest = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });
     const store = new SpecStore(api, TOPIC);
-    store.read({ spec: latest });
+    store.read(latest);
     const spec = { view: store.view(), latest, isPending: false, error: null } as unknown as SpecHandle;
     const markup = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
+        <ToastProvider>
+          <Canvas topicId={TOPIC} spec={spec} chat={{ fill: () => {}, explain: () => {} }} shelf={shelfOf()} />
+        </ToastProvider>
       </QueryClientProvider>,
     );
     expect(markup).not.toContain("data-proposed");

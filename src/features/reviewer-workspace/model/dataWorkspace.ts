@@ -1,9 +1,5 @@
-import { displayValue } from "./display";
-import type {
-  ProvenanceEntry,
-  Row,
-  SchemaField,
-} from "../types";
+import type { Row, SchemaField } from "../types";
+import { summaryFieldName } from "./fieldNames";
 
 export type DataWorkspaceStatusFilter =
   | "all"
@@ -56,18 +52,6 @@ const DATA_WORKSPACE_FIELD_OPTION_GROUPS: Array<{
   { id: "other", label: "Other fields" },
 ];
 
-const DATA_WORKSPACE_RESEARCH_ACRONYMS = new Set([
-  "id",
-  "pmid",
-  "doi",
-  "ci",
-  "n",
-  "sd",
-  "ppv",
-  "npv",
-  "hwe",
-]);
-
 export function dataWorkspaceHasPopulatedValue(value: unknown): boolean {
   return !(
     value === null ||
@@ -79,13 +63,6 @@ export function dataWorkspaceHasPopulatedValue(value: unknown): boolean {
       !Array.isArray(value) &&
       Object.keys(value).length === 0)
   );
-}
-
-export function dataWorkspaceValueText(
-  value: unknown,
-  provenance?: ProvenanceEntry | null
-): string {
-  return displayValue(value, provenance);
 }
 
 export function dataWorkspaceFieldValue(row: Row, field: string): unknown {
@@ -102,8 +79,10 @@ export function dataWorkspaceFieldIsVisible(row: Row, field: string): boolean {
   );
 }
 
+/** The field filter's options; `entities` are the run's entity names, which split a qualified field name. */
 export function buildDataWorkspaceFieldOptionGroups(
-  fields: SchemaField[]
+  fields: SchemaField[],
+  entities: readonly string[] = []
 ): DataWorkspaceFieldOptionGroup[] {
   const optionsByGroup = new Map<
     DataWorkspaceFieldOptionGroupId,
@@ -122,7 +101,7 @@ export function buildDataWorkspaceFieldOptionGroups(
 
     const option = {
       value: field.name,
-      label: humanizeDataWorkspaceField(field.name),
+      label: summaryFieldName(field.name, entities),
       field,
     };
     optionsByGroup
@@ -155,18 +134,4 @@ export function dataWorkspaceFieldStatusTargets(
   return Object.keys(row.fields).filter((field) =>
     dataWorkspaceFieldIsVisible(row, field)
   );
-}
-
-export function humanizeDataWorkspaceField(field: string): string {
-  return field
-    .split("_")
-    .filter(Boolean)
-    .map((word) => {
-      const normalized = word.toLowerCase();
-      if (DATA_WORKSPACE_RESEARCH_ACRONYMS.has(normalized)) {
-        return normalized.toUpperCase();
-      }
-      return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-    })
-    .join(" ");
 }

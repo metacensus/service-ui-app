@@ -18,7 +18,7 @@ export type FocusModeProps = {
   sought: readonly string[];
 };
 
-const opening = <LoadingState label="Opening the paper" lines={6} />;
+const opening = <LoadingState label="Opening the paper" count={6} />;
 
 const Reader = ({ file, sought, where }: { file: PaperFile; sought: readonly string[]; where: string }) => {
   const paper = usePaperSource(file);

@@ -29,7 +29,7 @@ export default defineConfig({
   webServer: process.env.BASE_URL
     ? undefined
     : {
-        command: `npm run -s preview -- --port ${port} --strictPort`,
+        command: `pnpm -s preview --port ${port} --strictPort`,
         url: baseURL,
       },
 });

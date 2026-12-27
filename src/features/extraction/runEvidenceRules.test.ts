@@ -1,6 +1,9 @@
 import { ResultEvidence_Kind, Value_Kind, type Result } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { cellSubject, runEvidence } from "./runModel";
+import { runTerms } from "@metacensus/library-ui";
+import { cellSubject, runEvidence as evidenceIn } from "./runModel";
+
+const runEvidence = (args: Omit<Parameters<typeof evidenceIn>[0], "terms">) => evidenceIn({ ...args, terms: runTerms({}) });
 
 const cell = (field: string, evidenceKeys: string[], derivations: unknown[] = []) =>
   ({ field, values: [{ kind: Value_Kind.Number, text: "", number: "24", flag: false, missing: "" }], evidenceKeys, derivations }) as unknown as Result["rows"][number]["cells"][number];

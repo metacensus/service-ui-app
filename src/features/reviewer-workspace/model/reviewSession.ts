@@ -39,38 +39,3 @@ export function writeReviewSessionFlag(
     // Private mode or quota: the toggle still applies until the page closes.
   }
 }
-
-// Which kind sections are open, so coming back from a task shows the landing as it was left.
-
-export const REVIEW_EXPANSION_KEY = "metacensus:review-landing-expansion";
-
-export type ReviewExpansion = Record<string, boolean>;
-
-const booleans = (value: unknown): Record<string, boolean> =>
-  value && typeof value === "object" && !Array.isArray(value)
-    ? Object.fromEntries(
-        Object.entries(value).filter(([, v]) => typeof v === "boolean")
-      )
-    : {};
-
-export function readReviewExpansion(
-  storage: Pick<Storage, "getItem"> | null | undefined
-): ReviewExpansion {
-  try {
-    const parsed = JSON.parse(storage?.getItem(REVIEW_EXPANSION_KEY) ?? "null");
-    return booleans(parsed);
-  } catch {
-    return {};
-  }
-}
-
-export function writeReviewExpansion(
-  storage: Pick<Storage, "setItem"> | null | undefined,
-  expansion: ReviewExpansion
-): void {
-  try {
-    storage?.setItem(REVIEW_EXPANSION_KEY, JSON.stringify(expansion));
-  } catch {
-    // Private mode or quota: the sections still open until the page closes.
-  }
-}

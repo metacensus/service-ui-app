@@ -1,10 +1,10 @@
-import { AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, ApiError, UnsignedClient } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { createFake } from "../fake/fake";
 import { TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { SpecStore } from "../spec/store";
-import { confirmRevision } from "./confirm";
+import { confirmFailure, confirmRevision } from "./confirm";
 import { SPEC, studiesFixture } from "./fixtures";
 import { leaveOut, putBack } from "./model";
 
@@ -17,7 +17,7 @@ describe("leaving out through the spec's write", () => {
   it("saves an exclusion as a new revision, and Put back removes it", async () => {
     const { api, read } = setup();
     const store = new SpecStore(api, TOPIC);
-    store.read({ spec: await read() });
+    store.read(await read());
 
     await store.write({ comparability: { exclusions: leaveOut((await read()).comparability!.exclusions, "p5", "u1") } });
     const left = await read();
@@ -46,5 +46,27 @@ describe("confirming the studies", () => {
     expect(outcome.kind).toBe("stale");
     if (outcome.kind === "stale") expect(outcome.latest.revision).toBe(2);
     expect((await read()).confirmation).toBeUndefined();
+  });
+});
+
+describe("what a refused confirmation says", () => {
+  const incomplete = new ApiError("POST", "/x", 422, JSON.stringify({ error: "The revision's question is not complete.", code: "incomplete" }));
+
+  it("names the parts the revision leaves unset, in the canvas's words", async () => {
+    const base = await setup().read();
+    const some = { ...base, selection: { ...base.selection!, comparator: undefined, measure: AnalysisMeasure_Kind.Unspecified } };
+    expect(confirmFailure(incomplete, some)).toBe("The studies can't be confirmed until the question is complete: set its Comparator and Measure under Your data.");
+    const all = { ...base, selection: { ...base.selection!, outcome: undefined, exposure: undefined, comparator: undefined, measure: AnalysisMeasure_Kind.Unspecified } };
+    expect(confirmFailure(incomplete, all)).toContain("set its Outcome, Exposure, Comparator and Measure under Your data.");
+  });
+
+  it("reads the short form when the revision held has nothing missing", async () => {
+    expect(confirmFailure(incomplete, await setup().read())).toBe("The studies can't be confirmed until the question is complete.");
+  });
+
+  it("reads as before for any other failure", async () => {
+    const other = new ApiError("POST", "/x", 500, "");
+    expect(confirmFailure(other, await setup().read())).toBe("The studies could not be confirmed. Try again.");
+    expect(confirmFailure(new Error("down"), await setup().read())).toBe("The studies could not be confirmed. Try again.");
   });
 });

@@ -1,4 +1,4 @@
-import type { ForestRow } from "@metacensus/library-ui";
+import type { ForestRow, RunTerms } from "@metacensus/library-ui";
 import { cellSubject, cellText } from "@/features/extraction";
 import {
   Provenance_Act,
@@ -94,13 +94,14 @@ export function effects(
   fields: EffectFields,
   agreed: Agreement,
   keyFields: readonly string[],
+  terms: RunTerms,
 ): Effects {
   const out: Effects = { rows: [], leftOut: [] };
   for (const { paperId, name, result, unread } of papers) {
     const rows = (result?.rows ?? []).filter((r) => r.entity === fields.entity);
     if (rows.length === 0) out.leftOut.push({ key: paperId, label: name, reason: unread ?? "no-row" });
     rows.forEach((row, i) => {
-      const keyed = keyFields.flatMap((k) => row.cells.filter((c) => c.field === k).map(cellText)).filter(Boolean);
+      const keyed = keyFields.flatMap((k) => row.cells.filter((c) => c.field === k).map((c) => cellText(c, terms))).filter(Boolean);
       const label = rows.length > 1 ? `${name}, ${keyed.length > 0 ? keyed.join(", ") : `row ${i + 1}`}` : name;
       const read = (field: string, bound?: "lower" | "upper") => {
         const values = settled(agreed, row.key, field, row.cells.find((c) => c.field === field)?.values ?? []);

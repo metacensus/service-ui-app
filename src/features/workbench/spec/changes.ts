@@ -32,6 +32,7 @@ export const changesOf = (before: SpecContent, after: SpecContent): AnalysisSpec
     ...one(Part.Measure, b?.measure, a?.measure),
     ...one(Part.Derived, b?.includeDerived, a?.includeDerived),
     ...one(Part.Counts, b?.counts, a?.counts),
+    ...one(Part.Tally, b?.tally, a?.tally),
     ...keyed(Part.Filter, (f) => f.field, b?.filters, a?.filters),
     ...keyed(Part.Variant, (v) => v.name, bc?.variants, ac?.variants),
     ...keyed(Part.Study, (s) => s.paperId, bc?.studies, ac?.studies),

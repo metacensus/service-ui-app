@@ -8,7 +8,8 @@ import {
   forWhose,
   sandboxLabel,
   sandboxOf,
-  startTarget,
+  specTarget,
+  startContent,
 } from "./model";
 
 const { specs, analyses, runs, results } = sampleFixture();
@@ -52,8 +53,8 @@ describe("a data set from a run", () => {
   const summaries = (id: string) => results.filter((r) => r.runId === id).map((r) => ({ ...r, rows: r.rows.length }));
 
   it("counts the papers the run extracted, the fields of every schema it adopted and the rows of its results", () => {
-    expect(dataSetOf(runs[0]!, summaries("run-1"))).toEqual({ runId: "run-1", name: "PLUGS2 run 1", papers: 4, fields: 3, rows: 9 });
-    expect(dataSetOf(runs[1]!, summaries("run-2"))).toEqual({ runId: "run-2", name: "PLUGS2 run 2", papers: 1, fields: 1, rows: 1 });
+    expect(dataSetOf(runs[0]!, summaries("run-1"))).toEqual({ runId: "run-1", name: "PLUGS2 run 1", papers: 4, fields: 3, rows: 9, schemaVersion: "s001" });
+    expect(dataSetOf(runs[1]!, summaries("run-2"))).toEqual({ runId: "run-2", name: "PLUGS2 run 2", papers: 1, fields: 1, rows: 1, schemaVersion: expect.any(String) });
   });
 
   it("counts a field set in an earlier schema version", () => {
@@ -68,12 +69,27 @@ describe("a data set from a run", () => {
   });
 });
 
-describe("where Start goes", () => {
-  it("opens a new exploration with the run and sandbox in the address", () => {
-    expect(startTarget("t1", "run-2", "r")).toEqual({
-      to: "/topics/$topicId/topic-workbench/new",
-      params: { topicId: "t1" },
-      search: { run: "run-2", sandbox: "r" },
+describe("what Start creates and where it goes", () => {
+  it("creates the run at its latest schema version, in the sandbox chosen, and an empty question", () => {
+    const dataSet = { runId: "run-2", name: "R", schemaVersion: "s002" };
+    expect(startContent(dataSet, "r")).toMatchObject({
+      question: "",
+      sandbox: AnalysisSandbox_Kind.StatsR,
+      selection: { runId: "run-2", schemaVersion: "s002" },
     });
+    expect(startContent(dataSet, "r").selection?.outcome).toBeUndefined();
+  });
+
+  it("opens the exploration at its spec's id", () => {
+    expect(specTarget("t1", "as-new-1", undefined)).toEqual({
+      to: "/topics/$topicId/topic-workbench/$analysisSpecId",
+      params: { topicId: "t1", analysisSpecId: "as-new-1" },
+      search: { sandbox: undefined },
+    });
+  });
+
+  it("names a spec with no question yet New exploration", () => {
+    const [spec] = specs;
+    expect(explorations([{ ...spec!, question: "" }], []).map((e) => e.name)).toEqual(["New exploration"]);
   });
 });

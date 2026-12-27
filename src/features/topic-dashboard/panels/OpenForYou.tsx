@@ -1,5 +1,5 @@
-import { AskToJoin, isMember, useTopicMembers } from "@/features/members";
-import { papersQuery, PaperLink, screeningQuery } from "@/features/papers";
+import { isMember, useTopicMembers } from "@/features/members";
+import { papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { topicVotesQuery, useProps } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
@@ -10,58 +10,15 @@ import {
   LoadingState,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
+import { OpenLine } from "../components/OpenLine";
 import { retryFailed, type Read } from "../data/read";
 import { useExtraction } from "../data/reads";
-import { LINE_NAMES, LINE_NEEDS, openLines, type LineKey, type OpenLine, type OpenRecords } from "../model/open";
+import { unreadLines } from "../data/unread";
+import { LINE_NAMES, LINE_NEEDS, openLines, type LineKey, type OpenRecords } from "../model/open";
 
-/** A line's count and unit open the entries it counts; its page's name leads to where they are done. */
-const Line = ({ topicId, line }: { topicId: string; line: OpenLine }) => {
-  const routerLink = useRouterLink();
-  const page = routerLink(line.to);
-  return (
-    <li className="flex min-w-0 flex-col gap-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <details className="min-w-0 flex-1">
-          <summary className="cursor-pointer">
-            <span className="text-lg font-semibold tabular-nums">
-              {line.count}
-            </span>{" "}
-            {line.unit}
-          </summary>
-          <ul className="mt-1 flex flex-col gap-1 pl-4 text-sm [overflow-wrap:anywhere]">
-            {line.entries.map((entry) => {
-              const link = routerLink(entry.to);
-              return (
-                <li key={entry.key}>
-                  {entry.paperId ? (
-                    <>
-                      {entry.label}{" "}
-                      <PaperLink
-                        topicId={topicId}
-                        paperId={entry.paperId}
-                        href={entry.to}
-                      />
-                    </>
-                  ) : (
-                    <a href={link.href} {...link.linkProps}>
-                      {entry.label}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </details>
-        <a href={page.href} {...page.linkProps} className="text-sm">
-          Open {line.page}
-        </a>
-      </div>
-    </li>
-  );
-};
-
-/** What waits on the reader in this topic, each count leading to the page where it is done. Each line waits on, and fails with, only the reads it is built from. */
+/** What waits on the reader in this topic, a member's only; each count leading to the page where it is done. Each line waits on, and fails with, only the reads it is built from. */
 const OpenForYou = ({ topicId }: { topicId: string }) => {
+  const link = useRouterLink();
   const self = useSelf();
   const userId = self.data?.id;
   const members = useTopicMembers(topicId);
@@ -99,23 +56,9 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
       </Card>
     );
 
-  if (userId === undefined || !isMember(members.data ?? [], userId))
-    return (
-      <Card title={title} level={2}>
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">
-            Only the topic&apos;s members vote on its statements and papers.
-          </p>
-          <AskToJoin topicId={topicId} />
-        </div>
-      </Card>
-    );
+  if (userId === undefined || !isMember(members.data ?? [], userId)) return null;
 
-  const lacking = (Object.keys(LINE_NEEDS) as LineKey[])
-    .map((key) => ({ key, reads: LINE_NEEDS[key].filter((read) => records[read] === undefined) }))
-    .filter(({ reads }) => reads.length > 0);
-  const lost = lacking.filter(({ reads: lacked }) => lacked.some((read) => reads[read].isError));
-  const arriving = lacking.length > lost.length;
+  const { lost, arriving, retry } = unreadLines(Object.keys(LINE_NEEDS) as LineKey[], records, reads);
   const lines = openLines(topicId, records);
   return (
     <Card title={title} level={2}>
@@ -123,17 +66,17 @@ const OpenForYou = ({ topicId }: { topicId: string }) => {
         {lines.length > 0 && (
           <ul className="flex flex-col gap-3">
             {lines.map((line) => (
-              <Line key={line.key} topicId={topicId} line={line} />
+              <OpenLine key={line.key} topicId={topicId} line={line} link={link} />
             ))}
           </ul>
         )}
-        {lost.map(({ key, reads: lacked }) => (
-          <ErrorState key={key} onRetry={retryFailed(lacked.map((read) => reads[read]))}>
+        {lost.map((key) => (
+          <ErrorState key={key} onRetry={retry([key])}>
             Could not load {LINE_NAMES[key]}.
           </ErrorState>
         ))}
         {arriving && <LoadingState label="Loading what is open for you" />}
-        {lines.length === 0 && lacking.length === 0 && (
+        {lines.length === 0 && lost.length === 0 && !arriving && (
           <EmptyState title="Nothing waits on you.">
             New proposals and review items appear here as they are made.
           </EmptyState>

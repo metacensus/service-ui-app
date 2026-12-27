@@ -18,6 +18,14 @@ vi.mock("../hooks/usePlace", async () => {
   const { INITIAL_PLACE } = await import("../model/place");
   return { usePlace: () => [INITIAL_PLACE, vi.fn()] };
 });
+vi.mock("@/features/extraction", async (original) => {
+  const { runTerms } = await import("@metacensus/library-ui");
+  return { ...(await original<typeof import("@/features/extraction")>()), useRunTerms: () => ({ terms: runTerms({}), isPending: false }) };
+});
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+  useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1/analysis", searchStr: "?run=gone&place=q2" }),
+}));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
 import { codedFailure } from "@/test/codedFailure";
@@ -68,11 +76,16 @@ describe("Findings", () => {
     expect(renderToStaticMarkup(<Findings topicId="t1" />)).toContain("Try again");
   });
 
-  it("shows its empty state for a topic with no finished run", () => {
-    useFindings.mockReturnValue({ data: null, error: undefined, isPending: false, refetch: vi.fn() });
-    expect(renderToStaticMarkup(<Findings topicId="t1" />)).toContain(
-      "Results across the papers appear here once a run over them finishes.",
-    );
+  it.each([
+    ["none", "No run yet."],
+    ["unsealed", "No sealed run yet."],
+    ["unknown", "Unknown run."],
+  ] as const)("says why no run is shown: %s", (why, words) => {
+    useFindings.mockReturnValue({ data: null, why, error: undefined, isPending: false, refetch: vi.fn() });
+    const html = renderToStaticMarkup(<Findings topicId="t1" />);
+    expect(html).toContain(words);
+    expect(html.includes("Show the newest sealed run")).toBe(why === "unknown");
+    if (why === "unknown") expect(html).toContain('href="/topics/t1/analysis?place=q2"');
   });
 
   it("labels a run with no recorded time by its name alone", () => {
@@ -99,26 +112,31 @@ describe("Findings", () => {
       return renderToStaticMarkup(<Findings topicId="t1" />);
     };
 
-    /** A paper's Rows and Values cells. */
+    /** A paper's Records and Answers cells. */
     const columnsOf = (markup: string, paperId: string) => {
       const row = markup.split("<tr").find((tr) => tr.includes(`data-key="row·${paperId}"`)) ?? "";
       const cells = [...row.matchAll(/data-column-index="(\d)"[^>]*><span class="mc-data-table-cell">(.*?)<\/span><\/td>/g)];
-      return [cells.find((m) => m[1] === "2")?.[2], cells.find((m) => m[1] === "3")?.[2]];
+      const text = (column: string) => cells.find((m) => m[1] === column)?.[2]?.replace(/<[^>]*>/g, "");
+      return [text("2"), text("3")];
     };
 
     it("counts a read paper's rows and values, a list cell once and Missing not at all, with a toggle", () => {
       const markup = view();
       expect(markup).toContain("Show findings for read");
-      expect(columnsOf(markup, "read")).toEqual(["2", "3"]);
+      expect(columnsOf(markup, "read")).toEqual(["2 records", "3 answers"]);
     });
 
-    it("gives an unread paper its reason and no toggle, and a paper with no rows a zero and none", () => {
+    it("names the column for what it counts", () => {
+      expect(view()).toContain("Answers found");
+    });
+
+    it("gives an unread paper its reason and no toggle, and a paper with no rows a zero and no button", () => {
       const markup = view();
       expect(markup).toContain("The run could not read it.");
       expect(markup).not.toContain("Show findings for failed");
       expect(markup).not.toContain("Show findings for empty");
-      expect(columnsOf(markup, "failed")).toEqual(["·", "·"]);
-      expect(columnsOf(markup, "empty")).toEqual(["0", "0"]);
+      expect(columnsOf(markup, "failed")).toEqual(["Not read", "Not read"]);
+      expect(columnsOf(markup, "empty")).toEqual(["0 records", "0 answers"]);
     });
 
     it("links each paper to its place in Data over the run", () => {

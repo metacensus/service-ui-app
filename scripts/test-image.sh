@@ -6,6 +6,12 @@ image=${1:?usage: test-image.sh IMAGE}
 port=${PORT:-8080}
 base="http://127.0.0.1:$port"
 
+user=$(docker image inspect --format '{{.Config.User}}' "$image")
+case "$user" in
+'' | root | root:* | 0*) echo "FAIL: the image runs as '$user', not an unprivileged user"; exit 1 ;;
+esac
+echo "ok   the image runs as $user"
+
 container=$(docker run -d -p "127.0.0.1:$port:8080" "$image")
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 
@@ -46,7 +52,7 @@ missing=$(get /assets/does-not-exist.js)
 [ "$(code "$missing")" = 404 ] || fail "a missing asset did not 404"
 echo "ok   a missing asset is a 404"
 
-pdfjs=$(jq -r '.packages["node_modules/pdfjs-dist"].version' package-lock.json)
+pdfjs=$(awk '/^  pdfjs-dist@/ { sub(/^  pdfjs-dist@/, ""); sub(/:$/, ""); print; exit }' pnpm-lock.yaml)
 worker=$(get "/assets/pdfjs-$pdfjs/pdf.worker.min.mjs")
 [ "$(code "$worker")" = 200 ] && printf '%s' "$worker" | grep -qi '^Content-Type:.*javascript' || fail "pdf.js's worker is not served as JavaScript"
 echo "ok   pdf.js's worker is JavaScript"

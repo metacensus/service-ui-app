@@ -7,13 +7,14 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { topicVotesQuery } from "@/hooks/useProps";
 import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
-import { Button, Card, Drawer, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { Button, Card, Dialog, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { pagesOf } from "../model/pages";
 import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineRead, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
 import { retryFailed, type Read } from "../data/read";
+import { useExtractionTab } from "../data/reads";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";
@@ -34,7 +35,7 @@ const Unread = ({ row, reads }: { row: Row; reads: Reads }) => {
   return lost.length > 0 ? (
     <ErrorState onRetry={reads.retry(lost)}>Could not load the {lost.map((read) => PIPELINE_READS[read]).join(" or ")}.</ErrorState>
   ) : (
-    <LoadingState label={`Loading ${row.name}`} lines={1} />
+    <LoadingState label={`Loading ${row.name}`} count={1} />
   );
 };
 
@@ -115,15 +116,13 @@ export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }:
   );
   const proposing = routerLink(pagesOf(topicId).papers);
   return (
-    <Card title="Papers" level={2} actions={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
+    <Card title="Papers" level={2} action={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
       {state.kind === "loading" ? (
         <LoadingState label="Loading the papers" />
       ) : state.kind === "failed" ? (
         <ErrorState onRetry={state.retry}>Could not load where the papers stand.</ErrorState>
       ) : state.pipeline.total === 0 ? (
-        <EmptyState action={member ? adding : undefined}>
-          {member ? "No papers have been added to this topic yet. Import them from PubMed or add one." : "The topic's members add its papers."}
-        </EmptyState>
+        <EmptyState action={member ? adding : undefined} title={member ? "No papers have been added to this topic yet. Import them from PubMed or add one." : "The topic's members add its papers."} />
       ) : (
         <div className="flex flex-col gap-4">
           <ul aria-label="Where the papers stand" className="flex flex-col gap-3">
@@ -161,6 +160,7 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
   const votes = useQuery(topicVotesQuery(topicId));
   const runs = useQuery(runsQuery(topicId));
   const runId = useRunParam();
+  const extraction = useExtractionTab(topicId);
   const topic = useTopic(topicId).data;
   const [form, setForm] = useState<Form | null>(null);
   const close = () => setForm(null);
@@ -177,7 +177,8 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
           pipeline: pipeline(
             topicId,
             { papers: papers.data, props: screening.data, votes: votes.data, runs: runs.data, runId, members: members.data },
-            votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null
+            votes.data && members.data ? sinceOf(self.data?.id, votes.data, members.data) : null,
+            extraction
           ),
           reads: { failed: (read) => others[read].isError, retry: (reads) => retryFailed(reads.map((read) => others[read])) },
         };
@@ -191,10 +192,10 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
         onBulkImport={() => setForm("bulkImport")}
         onSubmit={() => setForm("submitPaper")}
       />
-      <Drawer open={form !== null} onClose={close} title={form === "bulkImport" ? `Import from PubMed${forTopic}` : `Add a paper${forTopic}`}>
+      <Dialog side="end" open={form !== null} onClose={close} title={form === "bulkImport" ? `Import from PubMed${forTopic}` : `Add a paper${forTopic}`}>
         {form === "bulkImport" && <BulkImportPapers topicId={topicId} onSuccess={close} />}
         {form === "submitPaper" && <CreatePaper topicId={topicId} setDrawerOpen={close} />}
-      </Drawer>
+      </Dialog>
     </>
   );
 };
