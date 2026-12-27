@@ -40,26 +40,21 @@ export const identifierOf = ({ identifiers }: Publication): Identifier | undefin
   identifiers.find(({ scheme }) => scheme === Identifier_Scheme.Doi);
 
 /**
- * The request a "DOI or PMID" entry makes: digits, or `PMID` and digits, are a
- * PMID; anything else is a DOI, as typed, which the server normalizes. Null
- * when empty.
+ * The request a "DOI or PMID" entry makes: the trimmed entry as an identifier
+ * of no scheme, which the server reads. Null when empty.
  */
 export function requestOf(entry: string): PublicationCreateRequest | null {
   const text = entry.trim();
   if (!text) return null;
-  const pmid = /^(?:pmid:?\s*)?(\d+)$/i.exec(text);
-  const identifier = pmid
-    ? { scheme: Identifier_Scheme.Pmid, value: pmid[1] }
-    : { scheme: Identifier_Scheme.Doi, value: text };
-  return { identifier };
+  return { identifier: { scheme: Identifier_Scheme.Unspecified, value: text } };
 }
 
-/** Why `CreatePublication` resolved nothing, as its status says. */
+/** Why `CreatePublication` resolved nothing: the server's words for a refused identifier, else its status's. */
 export function resolveError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
   switch (error.status) {
     case 400:
-      return "That is not a DOI or PMID.";
+      return error.failure?.error;
     case 404:
       return "No paper with that identifier.";
     case 503:

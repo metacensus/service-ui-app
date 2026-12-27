@@ -74,7 +74,6 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
   </span>
 );
 
-
 export const HoldButton = ({
   topicId,
   question,

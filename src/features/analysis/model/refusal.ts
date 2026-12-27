@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, type FailureCode } from "@metacensus/library-api";
 
 /** What a refusal says beyond its code: the route's `unavailable`, the
  *  words for anything else, and what a submission lacks where the walk can
@@ -14,7 +14,7 @@ export type RefusalWords = {
 
 const detail = (error: string) => error.replace(/\.$/, "");
 
-const FINAL = new Set([
+const FINAL: ReadonlySet<FailureCode | undefined> = new Set<FailureCode>([
   "not_member",
   "not_holder",
   "submitted",
@@ -29,7 +29,7 @@ const FINAL = new Set([
 /** A failure whose code answers the same however often it is asked; the
  *  server codes its transient failures too (`internal`). */
 export const isRefusal = (error: unknown) =>
-  error instanceof ApiError && FINAL.has(error.failure?.code ?? "");
+  error instanceof ApiError && FINAL.has(error.failure?.code);
 
 /** A refusal, in words, from its `Failure.code`. */
 export function refusal(error: unknown, { unavailable, fallback, missing = [], notMember, invalidContent, notFound }: RefusalWords): string {

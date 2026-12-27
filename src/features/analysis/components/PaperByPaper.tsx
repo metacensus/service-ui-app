@@ -3,13 +3,14 @@ import { DataTable, SourceRef, counted, runEntityName, runFieldNames, type DataT
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, useRunTerms, usePaperPdf } from "@/features/extraction";
+import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { dataTableHref } from "@/features/reviewer-workspace/model/returnContext";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
-import { UNREAD } from "../model/findings";
+import { UNREAD_PAPER } from "../model/findings";
+import { findingsId } from "../model/findingsId";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
@@ -51,9 +52,6 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   );
 }
 
-/** The id of the findings a paper's count opens. */
-const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
-
 /** Mounted only while its row is open, so the paper's file list is read then. */
 function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {
   const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper), terms });
@@ -74,10 +72,9 @@ function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper;
   );
 }
 
-type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
+type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]>; terms: RunTerms };
 
-export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
-  const { terms } = useRunTerms(topicId, run);
+export default function PaperByPaper({ topicId, run, papers, withheld, terms }: Props) {
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
@@ -116,7 +113,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
           <span className="flex flex-col gap-1">
             <PaperLink topicId={topicId} paperId={p.paperId} />
             {(hold || p.unread) && (
-              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD[p.unread!]}</span>
+              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD_PAPER[p.unread!]}</span>
             )}
           </span>
         );
