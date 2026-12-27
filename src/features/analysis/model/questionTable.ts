@@ -1,6 +1,6 @@
 import type { Question } from "@metacensus/library-api";
 import type { DataTableSort } from "@metacensus/library-ui";
-import { holdOf, type QuestionState } from "./evidenceQuestion";
+import { holdOf, stateOf, type QuestionState } from "./evidenceQuestion";
 
 /** The question table's state, which the page holds and DataTable filters, sorts and pages the rows by. */
 export type QuestionTableState = {
@@ -16,6 +16,22 @@ export type QuestionTableState = {
 };
 
 export const INITIAL_TABLE: QuestionTableState = { q: "", category: [], state: [], page: 0, pageSize: 25, open: [] };
+
+type Named = { id: string; name: string };
+
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+
+/** The questions the address's search, categories and states pass, for a view that draws no table to pass them. */
+export function addressed(questions: readonly Question[], people: readonly Named[], s: QuestionTableState): Question[] {
+  return questions.filter((q) => {
+    const holders = q.holders.filter((h) => h.held).map((h) => people.find((p) => p.id === h.userId)?.name ?? h.userId);
+    return (
+      (s.q === "" || [q.text, q.category, ...holders].some((field) => fold(field).includes(fold(s.q)))) &&
+      (s.category.length === 0 || s.category.includes(q.category)) &&
+      (s.state.length === 0 || s.state.includes(stateOf(q)))
+    );
+  });
+}
 
 export const claimable = (shown: readonly Question[], userId: string | undefined): Question[] =>
   shown.filter((q) => !holdOf(q, userId));

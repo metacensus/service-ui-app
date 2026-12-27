@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useClaimAll } from "../hooks/useEvidenceQuestions";
 import type { SetPlace } from "../hooks/usePlace";
 import { VIEWS, type AnalysisPlace, type AnalysisView } from "../model/place";
-import type { QuestionTableState } from "../model/questionTable";
+import { addressed, type QuestionTableState } from "../model/questionTable";
 import ClaimAllShown from "./ClaimAllShown";
 import QuestionsByCategory from "./QuestionsByCategory";
 import QuestionsByPerson from "./QuestionsByPerson";
@@ -49,7 +49,7 @@ Once the topic&rsquo;s review sets them, they appear here, and you claim one to 
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Choice look="segments" label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        {view !== "category" && <ClaimAllShown shown={questions} pageSize={questions.length} userId={userId} claim={claim} />}
+        {view !== "category" && <ClaimAllShown shown={addressed(questions, people, table)} pageSize={Infinity} userId={userId} claim={claim} />}
       </div>
       {view === "category" && (
         <QuestionsByCategory
