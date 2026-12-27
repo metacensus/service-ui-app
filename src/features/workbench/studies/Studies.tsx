@@ -10,7 +10,7 @@ import {
   type Result,
   type Run,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, counted, runFieldName, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
+import { Button, Chip, Notice, StatusChip, counted, runFieldNames, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
@@ -154,7 +154,7 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
-                    <dt className="text-(--mc-ink-secondary)">{runFieldName(candidate.row!.entity, cell.field)}</dt>
+                    <dt className="text-(--mc-ink-secondary)">{runFieldNames(candidate.row!.entity, [cell.field])[0]}</dt>
                     <dd>
                       {printedCell(cell, view.terms)}
                       {how && <span className="text-(--mc-ink-secondary)"> · {how}</span>}

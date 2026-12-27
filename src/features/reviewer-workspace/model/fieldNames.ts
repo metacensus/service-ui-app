@@ -1,5 +1,5 @@
 import type { Run } from "@metacensus/library-api";
-import { runFieldName } from "@metacensus/library-ui";
+import { runFieldNames } from "@metacensus/library-ui";
 
 export const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
 
@@ -35,6 +35,6 @@ export function fieldNamer(run: Run, schemaVersion: string) {
 export function summaryFieldName(name: string, entities: readonly string[] = []): string {
   const known = entities.filter((entity) => name.startsWith(`${entity}.`) && name.length > entity.length + 1);
   const entity = known.sort((a, b) => b.length - a.length)[0] ?? name.slice(0, Math.max(name.lastIndexOf("."), 0));
-  if (entity === "") return runFieldName("", name);
-  return `${runFieldName("", entity)}: ${runFieldName(entity, name.slice(entity.length + 1))}`;
+  if (entity === "") return runFieldNames("", [name])[0];
+  return `${runFieldNames("", [entity])[0]}: ${runFieldNames(entity, [name.slice(entity.length + 1)])[0]}`;
 }
