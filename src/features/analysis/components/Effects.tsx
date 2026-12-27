@@ -1,8 +1,8 @@
-import { Field, ForestPlot, Label, Select } from "@metacensus/library-ui";
+import { Field, ForestPlot, Label, runEntities, Select } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { analysisSearch } from "../model/place";
-import { runEntities, useRunTerms } from "@/features/extraction";
+import { useRunTerms } from "@/features/extraction";
 import {
   effects,
   numericFields,

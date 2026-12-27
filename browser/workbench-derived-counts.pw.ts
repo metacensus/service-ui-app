@@ -14,7 +14,7 @@ async function open(page: Page, options: Parameters<typeof derivedCountsFixture>
   );
   await serveFake(page, createFake({ fixture: derivedCountsFixture(options) }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
-  await expect(page.getByRole("heading", { name: "Studies", level: 2 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Studies and data", level: 2 })).toBeVisible();
   return page.getByRole("region", { name: "Studies" });
 }
 
@@ -55,4 +55,12 @@ test("a count the run read from the paper is kept with derived values included",
   const studies = await open(page, { mode: "read", evidence: ["q1"], includeDerived: true });
   await expect(studies.getByText("derived from the paper")).toHaveCount(0);
   await expect(leaveOut(studies, "p1")).toBeVisible();
+});
+
+test("a derived count's header is marked as derived, and a reported one's is not", async ({ page }) => {
+  const calculated = await open(page, {});
+  await expect(calculated.getByRole("columnheader", { name: "Exposure: n events · derived of n total" })).toBeVisible();
+  const reported = await open(page, { mode: "stated", includeDerived: true });
+  await expect(reported.getByRole("columnheader", { name: "Exposure: n events of n total" })).toBeVisible();
+  await expect(reported.getByText("· derived")).toHaveCount(0);
 });

@@ -5,7 +5,7 @@ import { questionGradesQuery } from "../data/review";
 import { labelOf } from "../model/guideline";
 import { isRefusal, refusal } from "../model/refusal";
 import { gradeOptions } from "../model/review";
-import { personName, type Person } from "./shared";
+import { personName, type Person } from "../model/evidenceQuestion";
 
 type RestingGradesProps = {
   topicId: string;

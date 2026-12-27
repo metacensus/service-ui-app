@@ -1,8 +1,8 @@
 import type { Question } from "@metacensus/library-api";
 import { Fragment } from "react";
 import { PaperLink } from "@/features/papers";
-import { holdsOf, stateLabel } from "../model/evidenceQuestion";
-import { CategoryMark, personName, referenceCount, type Person } from "./shared";
+import { holdsOf, personName, stateLabel } from "../model/evidenceQuestion";
+import { CategoryMark, referenceCount, type Person } from "./shared";
 
 type Props = { topicId: string; question: Question; people: readonly Person[]; narrow: boolean; hue: string };
 

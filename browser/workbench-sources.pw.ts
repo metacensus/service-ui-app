@@ -20,7 +20,7 @@ async function open(page: Page, replies: AgentMessage[][] = []) {
   const canvas = page.getByRole("region", { name: "Canvas" });
   const result = canvas.getByRole("region", { name: "Result", exact: true });
   await expect(result.getByRole("group", { name: "Forest plot" })).toBeVisible();
-  return { canvas, result, chat: page.getByRole("complementary", { name: "Stats agent" }) };
+  return { canvas, result, chat: page.getByRole("region", { name: "Stats agent" }) };
 }
 
 const explained = (quote: string): AgentMessage[] => [

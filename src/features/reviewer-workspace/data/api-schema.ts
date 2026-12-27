@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { resultFrame, runEntities } from "@metacensus/library-ui";
 import {
   useQueries,
   useQuery,
@@ -198,19 +199,17 @@ export function openReads(settled: boolean[]): boolean[] {
 }
 
 /**
- * The groups of the run's latest frame: each entity, titled, after its parent
- * and at its depth, siblings in the frame's order, an entity in a parent cycle
+ * The groups of the run's entities across every frame it adopted: each entity, titled, after its parent
+ * and at its depth, siblings in the merged entities' order (an entity a later frame re-names moves last), an entity in a parent cycle
  * a root, with its fields by their summary names and the entries of each
  * vocabulary they hold, once per vocabulary, each with the fields of the
  * entity that hold it.
  */
 export function schemaGroupsOf(run: Run, vocabularies: Vocabulary[]): SchemaGroup[] {
-  const frame = run.frames.at(-1);
-  return frame ? frameGroupsOf(frame, vocabularies) : [];
+  return groupsOf(runEntities(run), vocabularies);
 }
 
-function frameGroupsOf(frame: RunFrame, vocabularies: Vocabulary[]): SchemaGroup[] {
-  const entities = frame.entities;
+function groupsOf(entities: RunFrame["entities"], vocabularies: Vocabulary[]): SchemaGroup[] {
   const names = fieldNames(entities);
   const present = new Set(entities.map((entity) => entity.name));
   const served = new Map(vocabularies.map((vocabulary) => [vocabulary.name, vocabulary]));
@@ -307,7 +306,7 @@ export function schemaFramesOf(
 ): { frames: FrameRead[]; stray: Stray } {
   const versions = new Set(run.frames.map((frame) => frame.version));
   const strayRows = results.reduce((sum, result) => {
-    const frame = run.frames.find((entry) => entry.version === result.schemaVersion);
+    const frame = resultFrame(run, result);
     const declared = new Set(frame?.entities.map((entity) => entity.name));
     return frame ? sum + result.rows.filter((row) => !declared.has(row.entity)).length : sum;
   }, 0);
@@ -318,7 +317,7 @@ export function schemaFramesOf(
         sha256: frame.sha256,
         version: frame.version,
         summary: frameSummaryOf(frame, named, terms),
-        groups: frameGroupsOf(frame, vocabularies),
+        groups: groupsOf(frame.entities, vocabularies),
         forms: reportedFormsOf(named, terms),
         terms,
         entities: frame.entities,

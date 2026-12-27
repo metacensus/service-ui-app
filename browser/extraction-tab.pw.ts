@@ -71,6 +71,25 @@ test("a stored Results tab opens Review while the topic has no results", async (
   await expect(stages(page).getByRole("link", { name: "Extraction" })).toHaveAttribute("href", /\/topic-review(\?|$)/);
 });
 
+test("where touching localStorage throws, Extraction opens Review and a chosen tab renders", async ({ page }) => {
+  await serve(page, ["r1"]);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/topics/t1/topic-dashboard");
+  const run = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Run", level: 2 }) });
+  await expect(run.getByRole("link", { name: "run-r1" })).toHaveAttribute("href", "/topics/t1/topic-review");
+  await stages(page).getByRole("link", { name: "Extraction" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
+  await tabs(page).getByRole("link", { name: "Schema" }).click();
+  await expect(page).toHaveURL(/\/topic-review\/schema/);
+  await expect(tabs(page).getByRole("link", { name: "Schema" })).toHaveAttribute("aria-current", "page");
+});
+
 const pages = ["/topics/t1/topic-review", "/topics/t1/topic-review/data?mode=table", "/topics/t1/topic-review/schema", "/topics/t1/topic-review/results"];
 
 test("every Extraction page has the one run control beside the tabs", async ({ page }) => {
