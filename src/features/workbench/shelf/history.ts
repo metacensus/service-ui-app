@@ -28,6 +28,7 @@ const PARTS: Record<Part, string> = {
   [Part.Measure]: "the measure",
   [Part.Derived]: "derived values",
   [Part.Counts]: "the counts",
+  [Part.Tally]: "the tally",
   [Part.Filter]: "the filter on",
   [Part.Variant]: "the variant",
   [Part.Study]: "the row standing for",
@@ -35,7 +36,6 @@ const PARTS: Record<Part, string> = {
   [Part.Exclusion]: "the exclusion of",
   [Part.Step]: "step",
   [Part.Sandbox]: "the sandbox",
-  [Part.Tally]: "the tally",
 };
 
 const KINDS: Record<Kind, string> = {

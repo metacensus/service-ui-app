@@ -122,7 +122,7 @@ function DataChatThread({ topicId, runId, active = true }: DataChatProps) {
         )}
       </ChatPane>
       <div role="status" aria-live="polite">
-        {note && <Notice tone={note.tone === "alert" ? "alert" : "info"}>{note.text}</Notice>}
+        {note && <Notice tone={note.tone === "alert" ? "problem" : "info"}>{note.text}</Notice>}
       </div>
       <CiteLens topicId={topicId} cell={cited} onClose={() => setCited(null)} />
     </div>

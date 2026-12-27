@@ -79,12 +79,12 @@ test("a tree of fewer than 25 tables lands with every table shown, each opened p
 
 test("a tree of 29 tables lands with its root open and the level that would pass 25 folded", async ({ page }) => {
   await serve(page, wide);
-  await expect(tables(page)).toHaveText(["Farm", "North", "South", "East", "West"]);
+  await expect(tables(page)).toHaveText(["farm", "north", "south", "east", "west"]);
   await expect(page.locator('button[data-tab="farm"]')).toHaveAttribute("aria-expanded", "true");
   for (const side of ["north", "south", "east", "west"]) await expect(page.locator(`button[data-tab="${side}"]`)).toHaveAttribute("aria-expanded", "false");
 });
 
-test("folding a table moves only what must, through the places between, every line ending on its child's left edge", async ({ page }) => {
+test("a toggle holds every card of the root subtrees before the one holding it, and moves that subtree as one where its contour changes, every line ending on its child's left edge", async ({ page }) => {
   await serve(page, small);
   const frames = await sampleToggle(page, "crate");
   const [first, last] = [frames[0]!, frames.at(-1)!];
@@ -161,7 +161,7 @@ test("card and tab share one outline, stroked alike by the pointer over either a
   const overTab = await stroke();
   expect(overCard).not.toBe(opened);
   expect(overTab).toBe(overCard);
-  await expect(page.locator(".mc-tooltip")).toHaveText("Fold the 3 child tables of Site");
+  await expect(page.locator(".mc-tooltip")).toHaveText("Hide the 3 child tables of site");
 
   await page.locator('button[data-table="site"]').click();
   const selected = await stroke();

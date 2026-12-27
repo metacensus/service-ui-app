@@ -1,5 +1,9 @@
 import { Value_Kind, type Result, type ResultCell, type ResultRow, type Run, type RunFrame_Entity } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
+
+/** What a child row's "Within" says when its parent row is not in the result. */
+const PARENT_MISSING = "parent not found";
 
 export const cellOf = (row: ResultRow, field: string): ResultCell | undefined => row.cells.find((c) => c.field === field);
 
@@ -7,7 +11,7 @@ export type BandRow = {
   row: ResultRow;
   /** 1-based, in the entity's rows. */
   position: number;
-  /** The parent row's key-field values, else its position in its table, else the row's `parentKey`; unset for a root. */
+  /** The parent row's key-field values, else its position in its table, else `PARENT_MISSING`; unset for a root. */
   within?: string;
 };
 
@@ -23,7 +27,7 @@ export type BandTable = {
 };
 
 /** The tables of the result's rows, drawn from the frame its `schemaVersion` names alone. */
-export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: number } {
+export function bandOf(run: Run, result: Result, terms: RunTerms): { tables: BandTable[]; stray: number } {
   const entities = run.frames.find((f) => f.version === result.schemaVersion)?.entities ?? [];
   const byName = new Map(entities.map((e) => [e.name, e]));
   const known = result.rows.filter((r) => byName.has(r.entity));
@@ -44,13 +48,13 @@ export function bandOf(run: Run, result: Result): { tables: BandTable[]; stray: 
   const within = (row: ResultRow): string | undefined => {
     if (!row.parentKey) return undefined;
     const parent = byKey.get(row.parentKey);
-    if (!parent) return row.parentKey;
+    if (!parent) return PARENT_MISSING;
     const keys = byName.get(parent.entity)?.key ?? [];
     if (keys.length === 0) return String(position.get(parent));
     return keys
       .map((k) => {
         const cell = cellOf(parent, k);
-        return cell ? cellText(cell) : "";
+        return cell ? cellText(cell, terms) : "";
       })
       .join(", ");
   };

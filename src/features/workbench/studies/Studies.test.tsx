@@ -1,4 +1,5 @@
-import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ import { EFFECT, SPEC, TITLES, studiesFixture, uncountedFixture } from "./fixtur
 import { SPEC as COUNTS, derivedCountsFixture, armKey } from "../your-data/derivedFixtures";
 import type { Fit } from "../your-data/model";
 import { NO_STUDY, studyRows } from "./model";
+import { termsOf } from "@/features/extraction";
 import { StudiesView, type StudiesViewProps } from "./Studies";
 
 vi.mock("@/features/papers", async (importOriginal) =>
@@ -26,6 +28,7 @@ const props = (over: Partial<StudiesViewProps> = {}): StudiesViewProps => ({
   topicId: "t1",
   name: titled(TITLES),
   run: fixture.runs[0],
+  terms: termsOf(fixture.runs[0], fixture.vocabularies),
   results,
   folded: false,
   onReopen: vi.fn(),
@@ -85,6 +88,37 @@ describe("the studies list", () => {
     expect(html).toContain("Printed in the paper");
     expect(html).toContain("The odds ratio was 1.8 (95% CI 1.1 to 2.9) among 120 patients.");
     expect(html).toContain("upper");
+  });
+
+  it("reads a row's terms in the run's words: a retired id as the entry that replaces it, a field's mode as its phrase, no raw id", () => {
+    const colour = {
+      name: "colour",
+      entries: [{ id: "red", label: "Red" }, { id: "crimson", label: "Crimson" }],
+      retired: [{ oldId: "scarlet", reason: "duplicate", replacedBy: "crimson" }],
+    };
+    const [entity] = [fixture.results[0]!.rows[0]!.entity];
+    const field = `${entity}.shade`;
+    const run = fixture.runs[0]!;
+    const shaded = {
+      ...run,
+      frames: run.frames.map((frame) => ({
+        ...frame,
+        entities: frame.entities.map((e) => ({ ...e, fields: [...e.fields, { ...e.fields[0]!, name: field, vocabulary: "colour", mode: "read" }] })),
+      })),
+    };
+    const term = { kind: Value_Kind.Term, text: "", number: "", flag: false, term: { vocabulary: "colour", id: "scarlet", printed: "" }, missing: "" };
+    const withShade = new Map(
+      [...results].map(([id, result]) => [
+        id,
+        { ...result, rows: result.rows.map((row) => ({ ...row, cells: [...row.cells, { field, values: [term], evidenceKeys: [], derivations: [] }] })) },
+      ]),
+    );
+    const html = markup({ defaultExpanded: ["p1"], run: shaded, results: withShade, rows: studyRows(spec.comparability, known, withShade), terms: runTerms({ vocabularies: [colour] }) });
+    expect(html).toContain("Crimson");
+    expect(html).toContain("Read from the paper&#x27;s words");
+    expect(html).toContain("shade");
+    expect(html).not.toContain("scarlet");
+    expect(html).not.toContain(`${entity}.`);
   });
 
   it("draws a source through the slot where one is given, and plain where it is not", () => {

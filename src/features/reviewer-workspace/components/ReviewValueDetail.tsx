@@ -14,6 +14,7 @@ type ReviewValueDetailProps = {
   rules: ValueRuleSet | undefined;
   /** The document's sources, which a rule's passages are objects of. */
   sources: readonly ReviewSource[];
+  meta: string;
 };
 
 const ReviewValueDetail = ({
@@ -22,6 +23,7 @@ const ReviewValueDetail = ({
   value,
   rules,
   sources,
+  meta,
 }: ReviewValueDetailProps) => {
   const cited = evidence.links.some((link) => link.subject === subject);
   const items = [
@@ -48,6 +50,7 @@ const ReviewValueDetail = ({
       as="section"
       level={2}
       title="Where the value comes from"
+      meta={meta || undefined}
       className="[overflow-wrap:anywhere]"
     >
       <div data-testid="value-detail">
@@ -72,6 +75,7 @@ const ReviewValueDetail = ({
               noun={rules.several ? "values" : "value"}
               shown={[]}
               column={(name) => rules.columns[name]}
+              entity=""
               passage={(passage, where) => {
                 const index = sources.indexOf(passage as ReviewSource);
                 if (where.kind === "again")

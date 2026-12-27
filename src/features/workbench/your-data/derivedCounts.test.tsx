@@ -1,4 +1,5 @@
-import { AnalysisFilter_Operator, type AnalysisFilter } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
+import { AnalysisFilter_Operator, type AnalysisComparability, type AnalysisFilter } from "@metacensus/library-api";
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -11,11 +12,20 @@ const tally = ({ rows, ofRows, papers, ofPapers }: Counts) => ({ rows, ofRows, p
 
 type Setup = Parameters<typeof derivedCountsFixture>[0];
 
+/** The spec's studies, each left out by the member. */
+const leftOutEach = (comparability: AnalysisComparability): AnalysisComparability => ({
+  ...comparability,
+  exclusions: comparability.studies.map((study) => ({ paperId: study.paperId, why: "Left out.", acts: [] })),
+});
+
+/** The spec naming no study. */
+const namingNone = (comparability: AnalysisComparability): AnalysisComparability => ({ ...comparability, studies: [], exclusions: [] });
+
 const setup = (options?: Setup) => {
   const fixture = derivedCountsFixture(options);
   const spec = fixture.specs.filter((s) => s.id === SPEC).at(-1)!;
   const data = dataOf(fixture.runs[0]!, "s001", [], fixture.results);
-  return { fixture, spec, data, selection: spec.selection!, reading: readingOf(spec.selection), studies: spec.comparability!.studies };
+  return { fixture, spec, data, selection: spec.selection!, reading: readingOf(data, spec.selection), studies: spec.comparability!.studies };
 };
 
 vi.mock("@/features/papers", async (importOriginal) =>
@@ -33,7 +43,7 @@ describe("the rows a selection with counts reads", () => {
 
   it("keeps the rows of one arm when only that arm is read", () => {
     const { data, reading, selection } = setup({ mode: "stated" });
-    const only = { filters: reading.filters, arms: [reading.arms[0]!] };
+    const only = { ...reading, arms: [reading.arms[0]!] };
     expect(keeps(data, only, false, selection.counts)).toMatchObject({ rows: 3, ofRows: 8 });
   });
 });
@@ -108,7 +118,7 @@ describe("where the counts sit", () => {
       row("site", "s1", "", "p2", {}),
     ],
     vocabularies: {},
-    retired: {},
+    terms: runTerms({ vocabularies: [] }),
   });
   const counts = { events: "n_events", total: "n_total" };
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
@@ -116,7 +126,7 @@ describe("where the counts sit", () => {
   it("leaves out the rows of a parent entity whose children hold the derived count", () => {
     expect(tally(keeps(data("arm"), filters, false, counts))).toEqual({ rows: 0, ofRows: 2, papers: 0, ofPapers: 2 });
     expect(tally(keeps(data("arm"), filters, true, counts))).toEqual({ rows: 2, ofRows: 2, papers: 2, ofPapers: 2 });
-    expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [] }, false, counts))).toContain("n_events");
+    expect(derivedReason(leftOutByCounts(data("arm"), { filters, arms: [], unread: new Set<string>() }, false, counts))).toContain("n_events");
   });
 
   it("leaves out the rows of the entity that holds it, and applies none where the rows and the count are unrelated", () => {
@@ -155,15 +165,29 @@ describe("the spec's studies under a derived count", () => {
 
   it("reads the run's rows when the spec names no study", () => {
     const { data, selection, spec } = setup();
-    const none = { ...spec.comparability!, studies: [], exclusions: [] };
-    expect(checkCounts(data, selection, none)).toMatchObject({ every: true, rowsKept: 0 });
-    expect(checkCounts(data, { ...selection, includeDerived: true }, none)).toMatchObject({ every: false, rowsKept: 6 });
+    const none = namingNone(spec.comparability!);
+    expect(checkCounts(data, selection, none)).toMatchObject({ every: true, byRows: true, rowsKept: 0 });
+    expect(checkCounts(data, { ...selection, includeDerived: true }, none)).toMatchObject({ every: false, byRows: true, rowsKept: 6 });
+    expect(checkCounts(data, selection, spec.comparability)).toMatchObject({ byRows: false });
+  });
+
+  it("reads the run's rows, and names the derived count, when the member left out every study the spec names", () => {
+    const { data, selection, spec } = setup();
+    const checked = checkCounts(data, selection, leftOutEach(spec.comparability!));
+    expect(checked).toMatchObject({ every: true, byRows: true, rowsKept: 0, derived: [{ field: "n_events" }] });
+    expect(checkCounts(data, { ...selection, includeDerived: true }, leftOutEach(spec.comparability!))).toMatchObject({ every: false, derived: [] });
   });
 });
 
 describe("the studies list under a derived count", () => {
-  const view = (options: Setup, over: Partial<StudiesViewProps> = {}, mutate?: (checked: ReturnType<typeof checkCounts>) => void) => {
-    const { fixture, spec, data, selection } = setup(options);
+  const view = (
+    options: Setup,
+    over: Partial<StudiesViewProps> = {},
+    mutate?: (checked: ReturnType<typeof checkCounts>) => void,
+    reshape: (comparability: AnalysisComparability) => AnalysisComparability = (comparability) => comparability,
+  ) => {
+    const { fixture, spec: held, data, selection } = setup(options);
+    const spec = { ...held, comparability: reshape(held.comparability!) };
     const checked = checkCounts(data, selection, spec.comparability);
     mutate?.(checked);
     const results = new Map(fixture.results.map((r) => [r.paperId, r]));
@@ -178,6 +202,7 @@ describe("the studies list under a derived count", () => {
         topicId="t1"
         name={titled(COUNT_TITLES)}
         run={fixture.runs[0]}
+        terms={data.terms}
         results={results}
         folded={false}
         onReopen={vi.fn()}
@@ -188,6 +213,7 @@ describe("the studies list under a derived count", () => {
         busy={false}
         derived={checked.derived}
         every={checked.every}
+        byRows={checked.byRows}
         {...over}
       />,
     );
@@ -227,6 +253,23 @@ describe("the studies list under a derived count", () => {
     expect(html).toContain("Every study is left out by its count.");
     expect(html).not.toContain("No row matches these filters");
     expect(view({}, { inclusion: undefined, rowsKept: 0, every: false })).toContain("No row matches these filters");
+  });
+
+  it("names the derived count, and says the analysis would refuse any study picked from the rows, when no study the spec names stands", () => {
+    for (const reshape of [leftOutEach, namingNone]) {
+      const html = view({}, { inclusion: undefined, rowsKept: 0 }, undefined, reshape);
+      expect(html).toContain("Every row these filters match is left out by its count.");
+      expect(html).toContain("Every row these filters match is left out: the events count (n_events) is derived from the paper");
+      expect(html).toContain("The analysis would refuse any study picked from these rows.");
+      expect(html).not.toContain("No row matches these filters");
+      expect(html).not.toContain("The analysis refuses them");
+    }
+  });
+
+  it("says nothing of a refused study when the studies are read by the run's rows and some rows stay", () => {
+    const html = view({}, { inclusion: undefined, rowsKept: 5, every: false }, undefined, leftOutEach);
+    expect(html).not.toContain("so it would fail");
+    expect(html).not.toContain("The analysis refuses");
   });
 
   it("says the counts could not be checked, with a server preview and without", () => {

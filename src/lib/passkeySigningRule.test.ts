@@ -163,11 +163,11 @@ const reads = {
   listUserKeysSigned: () => apiClient.listUserKeysSigned({ userId: "u" }),
   listKeys: () => apiClient.listKeys({}),
   listKeysSigned: () => apiClient.listKeysSigned({}),
-  listAnalysisCalls: () => apiClient.listAnalysisCalls({}),
   listKeyRevocations: () => apiClient.listKeyRevocations({}),
   listKeyRevocationsSigned: () => apiClient.listKeyRevocationsSigned({}),
   listUserKeyRevocations: () => apiClient.listUserKeyRevocations({ userId: "u" }),
   listUserKeyRevocationsSigned: () => apiClient.listUserKeyRevocationsSigned({ userId: "u" }),
+  listAnalysisCalls: () => apiClient.listAnalysisCalls({}),
   getSelf: () => apiClient.getSelf({}),
   getSelfSigned: () => apiClient.getSelfSigned({}),
 };

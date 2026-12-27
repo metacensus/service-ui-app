@@ -94,7 +94,7 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
   const topic = topics[field]!();
   const { records } = topic;
   // The reader last voted on day 10.
-  const result = pipeline("t1", records, sinceOf(topic.reader, records.votes!, records.members!));
+  const result = pipeline("t1", records, sinceOf(topic.reader, records.votes!, records.members!), "data");
   const row = (key: string) => result.rows.find((r) => r.key === key)!;
 
   it("shares one scale, the topic's paper count, across four rows", () => {
@@ -128,7 +128,7 @@ describe.each(Object.keys(topics))("pipeline in %s", (field) => {
         expect(segment.text).toBe(`${segment.count} ${unit} ${segment.state}`);
         expect(segment.title).toBe(`${name}: ${segment.count} ${unit}, ${segment.state}`);
         expect(segment.count).toBeLessThanOrEqual(result.total);
-        expect(segment.to).toBe(row("run").segments.includes(segment) ? "/topics/t1/topic-review/schema" : "/topics/t1/topic-papers");
+        expect(segment.to).toBe(row("run").segments.includes(segment) ? "/topics/t1/topic-review/data" : "/topics/t1/topic-papers");
       }
   });
 

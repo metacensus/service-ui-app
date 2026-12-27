@@ -64,7 +64,7 @@ const topics: Record<string, Topic> = {
       { key: "unscreened", count: 1, unit: "paper has no screening proposed", to: page("topic-papers") },
       { key: "screening", count: 2, unit: "screening proposals without your vote", to: page("topic-papers") },
       { key: "statements", count: 2, unit: "statements without your vote", to: page("topic-consensus-statements") },
-      { key: "members", count: 2, unit: "admissions and expulsions without your vote", to: page("topic-contributors") },
+      { key: "members", count: 2, unit: "admissions and expulsions without your vote", to: page("topic-members") },
       { key: "review", count: 6, unit: "review items no member has judged", to: page("topic-review") },
     ],
     statements: ["Napping aids recall", "A guideline"],
@@ -89,7 +89,7 @@ const topics: Record<string, Topic> = {
     lines: [
       { key: "unscreened", count: 1, unit: "paper has no screening proposed", to: page("topic-papers") },
       { key: "statements", count: 1, unit: "statement without your vote", to: page("topic-consensus-statements") },
-      { key: "members", count: 1, unit: "admission or expulsion without your vote", to: page("topic-contributors") },
+      { key: "members", count: 1, unit: "admission or expulsion without your vote", to: page("topic-members") },
       { key: "review", count: 1, unit: "review item no member has judged", to: page("topic-review") },
     ],
     statements: ["Cover crops hold nitrogen"],
@@ -116,6 +116,9 @@ describe.each(Object.keys(topics))("openLines over a %s topic", (field) => {
   it("lists the members of each line, the record's own text beside it", () => {
     expect(entries("statements").map((entry) => entry.label)).toEqual(topic.statements);
     expect(entries("members").map((entry) => entry.label)).toEqual(topic.members);
+    for (const entry of entries("statements")) expect(entry.to).toBe(page("topic-consensus-statements"));
+    for (const entry of entries("members")) expect(entry.to).toBe(page("topic-members"));
+    for (const line of lines.filter((line) => line.key !== "review")) expect(line.entries).toHaveLength(line.count);
     expect(entries("screening").map((entry) => entry.key)).toEqual(topic.screening);
     expect(entries("unscreened").map((entry) => [entry.key, entry.paperId, entry.to])).toEqual(topic.unscreened.map((id) => [id, id, page(`topic-papers/${id}`)]));
     expect(entries("review").map((entry) => entry.label)).toEqual(topic.review);

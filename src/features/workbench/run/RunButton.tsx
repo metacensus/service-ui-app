@@ -68,7 +68,7 @@ export function RunButtonView({ sandbox, held, starting, error, onRun, onGoToCou
           )}
         </p>
       ))}
-      {error && <Notice tone="alert">{error}</Notice>}
+      {error && <Notice tone="problem">{error}</Notice>}
     </div>
   );
 }

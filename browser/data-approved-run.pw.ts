@@ -168,7 +168,8 @@ test("an unsealed run takes no change, and says only a sealed run can have an ap
 
 for (const [code, said] of [
   ["incomplete", "this run isn’t sealed. Choose another run."],
-  ["invalid_content", "records have changed since it was sealed"],
+  ["seal_unverified", "records have changed since it was sealed"],
+  ["invalid_content", "isn’t one this run extracted"],
 ] as const) {
   test(`a 422 ${code} on save says why the run cannot have an approved version, and keeps the reason and selection`, async ({ page }) => {
     const served = await serveApprovedRun(page, { revision: 1 });

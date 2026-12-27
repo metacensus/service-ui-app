@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { format } from "date-fns";
-import { EmptyState, ErrorState, LoadingState, SegmentedControl } from "@metacensus/library-ui";
+import { EmptyState, ErrorState, LoadingState, Choice } from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import { forWhose, sandboxLabel, type Exploration, type Whose } from "./model";
@@ -57,10 +57,10 @@ const PastExplorations = ({ topicId }: { topicId: string }) => {
         <h2 id="past-explorations" className="text-lg font-bold">
           Past explorations
         </h2>
-        <SegmentedControl label="Show" name="whose" value={whose} onChange={setWhose} options={VIEWS} />
+        <Choice look="segments" label="Show" name="whose" value={whose} onChange={setWhose} options={VIEWS} />
       </div>
       {isPending || self.isPending ? (
-        <LoadingState label="Loading the explorations" lines={2} />
+        <LoadingState label="Loading the explorations" count={2} />
       ) : error ? (
         <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
           {refusal(error, {
@@ -82,11 +82,9 @@ const PastExplorations = ({ topicId }: { topicId: string }) => {
           ))}
         </ul>
       ) : (
-        <EmptyState>
-          {whose === "yours"
+        <EmptyState title={whose === "yours"
             ? "You have not explored this topic yet. Start an exploration above."
-            : "No one has explored this topic yet. Start an exploration above."}
-        </EmptyState>
+            : "No one has explored this topic yet. Start an exploration above."} />
       )}
     </section>
   );

@@ -13,7 +13,7 @@ describe("a protocol route's answer", () => {
   });
 
   it.each([
-    [409, "This topic has a protocol already."],
+    [409, "Someone else created this topic's protocol first."],
     [400, "Reopen it and try again."],
     [403, "Only the topic's members"],
     [500, "We couldn't save the protocol."],

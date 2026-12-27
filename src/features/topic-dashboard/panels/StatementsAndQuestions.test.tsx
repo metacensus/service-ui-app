@@ -93,7 +93,7 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     expect(html).toContain("0 papers · Unclaimed");
     expect(html).toContain("All 2 evidence questions");
     expect(html).toContain('href="/topics/t1/topic-analysis?state=unclaimed"');
-    expect(html).toContain("1 unclaimed");
+    expect(html).toContain("1 unclaimed question");
     expect(html.indexOf("A guideline")).toBeLessThan(html.indexOf(field.statement));
   });
 
@@ -101,7 +101,7 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     const html = render(field, {});
     expect(html).toContain("No statements yet.");
     expect(html).toContain("Propose a statement");
-    expect(html).toContain("No evidence questions yet. The topic can hold papers without one.");
+    expect(html).toContain("No evidence questions yet.</p><div class=\"mc-view-state-body\">The topic can hold papers without one.");
     expect(html).toContain("Open Analysis");
     expect(html).not.toContain("All 0");
   });

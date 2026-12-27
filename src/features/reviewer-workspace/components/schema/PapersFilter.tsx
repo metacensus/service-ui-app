@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Button, CheckboxGroup, Popover, SearchInput } from "@metacensus/library-ui";
+import { Button, Choice, Popover, SearchInput } from "@metacensus/library-ui";
 import { byPaperName, useTopicPapers } from "@/features/papers";
 
 type Left = { frameKey: string | undefined; ids: ReadonlySet<string> };
@@ -32,9 +32,11 @@ function Choices({
   onChange: (next: Set<string>) => void;
 }) {
   return (
-    <CheckboxGroup
+    <Choice
+      multiple
       label={label}
       options={papers.map((paper) => ({ value: paper.id, label: paper.name }))}
+      visible={papers.length}
       value={papers.filter((paper) => shown.has(paper.id)).map((paper) => paper.id)}
       onChange={(ticked) => {
         const listed = new Set(papers.map((paper) => paper.id));

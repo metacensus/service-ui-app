@@ -13,8 +13,16 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 // The page's other sections read these; each is empty here.
 test.beforeEach(async ({ page }) => {
-  for (const path of ["paper", "prop*", "question", "member", "vote"])
+  for (const path of ["paper", "prop*", "member", "vote"])
     await page.route(`**${api}/topic/t1/${path}`, (route) => route.fulfill(json({ items: [] })));
+  await page.route(`**${api}/user/u1`, (route) =>
+    route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } }))
+  );
+  await page.route(`**${api}/methodology/*`, (route) => route.fulfill(json({ id: "m1", recorded: "2026-01-01T00:00:00Z", content: { name: "Method", criteria: [] } })));
+  // Analysis shows the findings once the topic has an evidence question.
+  await page.route(`**${api}/topic/t1/question`, (route) =>
+    route.fulfill(json({ items: [{ id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "Alpha", paperIds: [], holders: [] }] }))
+  );
 });
 
 const paper = (id: string, family: string): Paper => ({
@@ -72,7 +80,7 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
         { field: "tag", values: [{ kind: "Text", text: `T-${id}` }], evidenceKeys: [] },
         { field: "count", values: [{ kind: "Number", number: count }], evidenceKeys: [`${id}-e`] },
         { field: "span", values: [range(lower, upper)], evidenceKeys: [] },
-        ...["f1", "f2", "f3", "f4", "f5"].map((field) => ({ field, values: [{ kind: "Text", text: `${field} of a wide row` }], evidenceKeys: [] })),
+        ...["f1", "f2", "f3", "f4", "f5"].map((field) => ({ field, values: [{ kind: "Text", text: `${field}_of_a_row_too_wide_to_wrap` }], evidenceKeys: [] })),
       ],
     },
     ...[["pale", "12"], ["dark", "15"]].map(([shade, weight], i) => ({
@@ -211,6 +219,8 @@ test("at 375px an open band scrolls inside itself", async ({ page }) => {
   await expect(crate).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await crate.evaluate((el) => { const box = el.closest(".mc-data-table-scroll")!; return box.scrollWidth > box.clientWidth; })).toBe(true);
+  const controls = await page.locator('button[aria-controls^="findings-"]').first().getAttribute("aria-controls");
+  expect(await crate.evaluate((el, id) => document.getElementById(id!)?.contains(el), controls)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -260,5 +270,5 @@ test("the stage bar carries the named run to Extraction and back, and no other r
 
 test("a topic with no finished run shows its empty state", async ({ page }) => {
   await page.goto("/topics/t1/topic-analysis");
-  await expect(page.getByText("Results across the papers appear here once a run over them finishes.")).toBeVisible();
+  await expect(page.getByText("No run yet.")).toBeVisible();
 });

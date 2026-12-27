@@ -5,7 +5,7 @@ import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { contentOf, draftFor } from "./model";
 import { SpecStore, STALE_NOTICE } from "./store";
-import { createSpec, type WriteOutcome } from "./write";
+import type { WriteOutcome } from "./write";
 
 const filter = (field: string, value: string) => ({ field, operator: AnalysisFilter_Operator.In, values: [value], acts: [] });
 
@@ -23,7 +23,7 @@ const created = (fake: ReturnType<typeof createFake>) => fake.state().specs.filt
 describe("the spec's writes", () => {
   it("keeps both clauses of two writes sent together over a revision with nothing set, as revisions 2 and 3", async () => {
     const { store, api, fake, outcomes } = setup();
-    store.read(await createSpec(api, TOPIC, draftFor(RUN, "s001")));
+    store.read(await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") }));
     const specsBefore = fake.state().specs.length;
     await Promise.all([
       store.write({ selection: { outcome: filter("outcome", "toxicity") } }),

@@ -66,7 +66,7 @@ export const startContent = ({ runId, schemaVersion }: DataSet, sandbox: Sandbox
   draftFor(runId, schemaVersion ?? "", SANDBOXES.find((s) => s.value === sandbox)!.kind);
 
 /** An exploration's address: its spec's id, and its sandbox until its first run. */
-export const specTarget = (topicId: string, analysisSpecId: string, sandbox: Sandbox | undefined) =>
+export const specTarget = (topicId: string, analysisSpecId: string, sandbox?: Sandbox) =>
   ({
     to: "/topics/$topicId/topic-workbench/$analysisSpecId",
     params: { topicId, analysisSpecId },
