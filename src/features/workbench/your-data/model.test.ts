@@ -205,6 +205,11 @@ describe("the run's data", () => {
     };
     expect(keeps(data, [filter("outcome", ["tox"])])).toEqual({ rows: 2, ofRows: 3, ofPapers: 2, papers: ["p1", "p2"] });
     expect(keeps(data, [filter("outcome", ["tox"], AnalysisFilter_Operator.Unspecified)]).rows).toBe(1);
+    const unread = new Set(["outcome"]);
+    const reading = (operator: AnalysisFilter_Operator) => ({ filters: [filter("outcome", ["tox"], operator)], arms: [], unread });
+    expect(keeps(data, reading(AnalysisFilter_Operator.In)).rows).toBe(0);
+    expect(keeps(data, reading(AnalysisFilter_Operator.NotIn)).rows).toBe(5);
+    expect(keeps(data, reading(AnalysisFilter_Operator.Unspecified)).rows).toBe(5);
     expect(keeps(data, [filter("outcome", ["tox"]), filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 3, papers: ["p1"], ofPapers: 2 });
     expect(keeps(data, [filter("region", ["EU"])])).toMatchObject({ rows: 1, ofRows: 2, papers: ["p1"], ofPapers: 2 });
   });

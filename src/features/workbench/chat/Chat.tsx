@@ -76,7 +76,7 @@ export function Chat({
     <ChatPane
       title={AGENT_NAME}
       meta={meta}
-      className={folded ? "order-last w-full border-t md:order-none md:w-12 md:border-t-0" : "order-last h-[70dvh] w-full border-t border-e-0 md:order-none md:h-full md:w-(--mc-chat-pane-width,400px) md:border-e md:border-t-0"}
+      className={folded ? "order-last w-full border-t border-e-0 md:order-none md:w-12 md:border-e md:border-t-0" : "order-last h-[70dvh] w-full border-t border-e-0 md:order-none md:h-full md:w-(--mc-chat-pane-width,400px) md:border-e md:border-t-0"}
       folded={folded}
       onFoldedChange={onFoldedChange}
       suggestions={thread.length === 0 ? SUGGESTIONS : []}
