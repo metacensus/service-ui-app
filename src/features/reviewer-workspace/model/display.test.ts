@@ -18,6 +18,11 @@ describe("reviewer value display", () => {
     expect(emptyText(terms, abstained)).toBe("not recoverable from the available source (Abstained)");
   });
 
+  it("reads the abstention word from the run's certainty family", () => {
+    const marked = { ...terms, certainty: (word: string) => `<${word}>` };
+    expect(emptyText(marked, abstained)).toBe("not recoverable from the available source (<Missing>)");
+  });
+
   it.each([null, undefined, ""])("labels an empty value %s without inferring source absence", (value) => {
     expect(wordsOrEmpty(value)).toBe("No value in extraction");
   });
