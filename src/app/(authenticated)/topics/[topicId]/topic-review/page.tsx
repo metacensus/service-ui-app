@@ -55,7 +55,7 @@ const TopicReview = ({ params }: Props) => {
   const runId = selection.data?.run?.id ?? null;
   // As on the results pages, a topic whose runs cannot be read has no run to show.
   const why = selection.isPending || runId ? undefined : (selection.data?.why ?? "none");
-  const { terms } = useRunTerms(topicId, selection.data?.run);
+  const { terms, isPending: termsPending } = useRunTerms(topicId, selection.data?.run);
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
@@ -75,7 +75,7 @@ const TopicReview = ({ params }: Props) => {
   );
   const landing = useMemo(
     () =>
-      tasks && scope && !judgmentsStatus.isPending && !judgmentsStatus.isError
+      tasks && scope && !termsPending && !judgmentsStatus.isPending && !judgmentsStatus.isError
         ? buildReviewLanding({
             tasks,
             scope,
@@ -84,11 +84,11 @@ const TopicReview = ({ params }: Props) => {
             showCandidates,
           })
         : null,
-    [tasks, scope, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, showCandidates]
+    [tasks, scope, termsPending, judgmentsStatus.isPending, judgmentsStatus.isError, judgments, shownFilters, showCandidates]
   );
 
   const loading =
-    runId !== null && (indexQuery.isPending || judgmentsStatus.isPending || approved.loading);
+    runId !== null && (termsPending || indexQuery.isPending || judgmentsStatus.isPending || approved.loading);
   const approvedFailed = !indexQuery.isError && approved.failed;
   const emptyApproved = landing?.scope.emptyApproved ?? false;
   const listedCount = landing?.list.length ?? 0;

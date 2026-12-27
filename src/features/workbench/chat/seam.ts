@@ -21,7 +21,9 @@ export type AgentReply =
   | { kind: "text"; text: string }
   /** A change to the spec, and the effect the agent states it has. The member applies it or not. */
   | { kind: "proposal"; patch: SpecPatch; effect: string }
-  | { kind: "explanation"; quote: Quote; text: string };
+  | { kind: "explanation"; quote: Quote; text: string }
+  /** A line the page says in the agent's place, why a message did not go or the thread could not be read: plain text, never from the API. */
+  | { kind: "status"; text: string };
 
 /** The one seam between the chat and the agent: a spec's conversation, in
  *  which the agent answers a member's message later and never speaks first. */

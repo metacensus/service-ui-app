@@ -18,7 +18,7 @@ import {
   MEASURES,
   NOT_POOLABLE,
   PLAN_AFTER_EARLIER_RESULT,
-  cellText,
+  analysisCellText,
   estimateName,
   findingsOf,
   formatNumber,
@@ -128,7 +128,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
       );
     case "table": {
       const { table } = tab;
-      const rows = table.rows.map((row, i) => ({ key: i, cells: table.columns.map((_, c) => cellText(table, row, c, values)) }));
+      const rows = table.rows.map((row, i) => ({ key: i, cells: table.columns.map((_, c) => analysisCellText(table, row, c, values)) }));
       const columns: DataTableColumn<(typeof rows)[number]>[] = table.columns.map((column, c) => ({
         key: column.key,
         header: column.label,
