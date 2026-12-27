@@ -285,5 +285,6 @@ test.describe("on a phone", () => {
     const box = (await page.getByRole("region", { name: "Stats agent" }).boundingBox())!;
     expect(box.width).toBe(await width(page, "Canvas"));
     expect(box.height).toBeLessThan(100);
+    expect(await page.getByRole("region", { name: "Stats agent" }).evaluate((el) => getComputedStyle(el).borderInlineEndWidth)).toBe("0px");
   });
 });
