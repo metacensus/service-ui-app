@@ -547,8 +547,8 @@ export function StudiesView(view: StudiesViewProps) {
                   )}
                 </div>
               )}
-        </>
-      )}
+            </>
+          )}
         </>
       )}
       {view.footer}

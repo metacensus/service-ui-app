@@ -226,21 +226,19 @@ export const cellOf = (row: ResultRow | undefined, names: readonly string[]): Re
 export const printedCell = (cell: ResultCell | undefined, terms: RunTerms) =>
   cell ? cell.values.map((value) => terms.value(value, { term: "printed" })).filter(Boolean).join(", ") : "";
 
-/** How a field's values come to be, in the run's words, from the frame of `schemaVersion`; empty where the frame or the field is not there. The field is found by `entity` where it is known. */
-export const modeIn = (run: Run | undefined, terms: RunTerms, name: string, schemaVersion: string | undefined, entity?: string): string => {
-  const found = run?.frames
-    .find((f) => f.version === schemaVersion)
-    ?.entities.filter((e) => entity === undefined || e.name === entity)
-    .flatMap((e) => e.fields)
-    .find((f) => f.name === name);
-  return found ? terms.mode(found) : "";
-};
-
 /** The frame's entity and field of `name`: the first entity that holds it. */
 const holderOf = (frame: RunFrame | undefined, name: string) => {
   const entity = frame?.entities.find((candidate) => candidate.fields.some((f) => f.name === name));
   const field = entity?.fields.find((f) => f.name === name);
   return entity && field ? { entity: entity.name, field } : undefined;
+};
+
+/** How a field's values come to be, in the run's words, from the frame of `schemaVersion`; empty where the frame or the field is not there. The field is found by `entity` where it is known, else in the first entity that holds it. A field the frame derives reads as one the run computed. */
+export const modeIn = (run: Run | undefined, terms: RunTerms, name: string, schemaVersion: string | undefined, entity?: string): string => {
+  const frame = run?.frames.find((f) => f.version === schemaVersion);
+  const found = entity === undefined ? holderOf(frame, name) : { entity, field: frame?.entities.find((e) => e.name === entity)?.fields.find((f) => f.name === name) };
+  if (!frame || !found?.field) return "";
+  return terms.mode(derived(frame, found.entity, name) ? { ...found.field, computed: found.field.computed ?? {} } : found.field);
 };
 
 /** A study's arm rows under counts, each the row read, or undefined where it is not read or the study names none. */
@@ -271,7 +269,7 @@ export function armFields(rows: readonly StudyRow[], arm: Arm, counts: AnalysisC
   const entity = rows.map((row) => armsOf(row)[arm]?.entity).find(Boolean);
   const named = (field: string) => {
     const holder = entity ?? holderOf(frame, field)?.entity;
-    return { words: runFieldNames(holder ?? "", [field])[0] ?? field, derived: Boolean(frame && holder) && derived(frame!, holder!, field) };
+    return { words: runFieldNames(holder ?? "", [field])[0], derived: Boolean(frame && holder) && derived(frame!, holder!, field) };
   };
   const events = named(counts.events);
   const total = named(counts.total);

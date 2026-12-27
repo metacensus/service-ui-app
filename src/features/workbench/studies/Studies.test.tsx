@@ -94,7 +94,7 @@ describe("the studies list", () => {
     expect(html).toContain("upper");
   });
 
-  it("reads a row's terms in the run's words: a retired id as the entry that replaces it, a field's mode as its phrase, no raw id", () => {
+  it("reads a row's terms in the run's words: a retired id as the entry that replaces it, a field the frame derives as the run computing it, no raw id", () => {
     const colour = {
       name: "colour",
       entries: [{ id: "red", label: "Red" }, { id: "crimson", label: "Crimson" }],
@@ -119,7 +119,8 @@ describe("the studies list", () => {
     );
     const html = markup({ defaultExpanded: ["p1"], run: shaded, results: withShade, rows: studyRows(spec.comparability, known, withShade), terms: runTerms({ vocabularies: [colour] }) });
     expect(html).toContain("Crimson");
-    expect(html).toContain("Read from the paper&#x27;s words");
+    expect(html).toContain("Derived by a rule");
+    expect(html).not.toContain("Read from the paper&#x27;s words");
     expect(html).toContain("shade");
     expect(html).not.toContain("scarlet");
     expect(html).not.toContain(`${entity}.`);

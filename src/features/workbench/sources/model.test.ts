@@ -29,6 +29,13 @@ describe("a sourced value", () => {
     });
   });
 
+  it("of a cell, says a field the frame derives was derived by a rule, whatever its mode names", () => {
+    const [run] = fixture.runs;
+    const asRead = { ...run, frames: run.frames.map((frame) => ({ ...frame, entities: frame.entities.map((e) => ({ ...e, fields: e.fields.map((f) => (f.name === EFFECT ? { ...f, mode: "read" } : f)) })) })) };
+    const derived = { ...context, run: asRead, terms: termsOf(asRead, fixture.vocabularies) };
+    expect(sourceOf(`p1-0/${EFFECT}`, derived)).toMatchObject({ how: "Derived by a rule" });
+  });
+
   it("of a study, is rebuilt from the cells it names, and printed where they rest", () => {
     const source = sourceOf("s0/ci95_upper/p1", context)!;
     expect(source).toMatchObject({ label: "Odds ratio", paperId: "p1", value: "1.80 (95% CI 1.10 to 2.90)", how: "Rebuilt by step s0 from the row's estimate" });

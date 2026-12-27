@@ -1,4 +1,4 @@
-import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind, type AnalysisSpec_Change } from "@metacensus/library-api";
+import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind, type AnalysisSpec_Change, type RunFrame_Computed } from "@metacensus/library-api";
 import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import { termsOf } from "@/features/extraction";
@@ -79,6 +79,24 @@ describe("the study rows", () => {
     expect(modeIn(run, terms, EFFECT, "s001", "other_entity")).toBe("");
     expect(modeIn(run, terms, EFFECT, "other")).toBe("");
     expect(modeIn(run, terms, "no_such_field", "s001")).toBe("");
+  });
+
+  it("words a field the frame derives as the run computing it, and any other by its mode", () => {
+    const wording = (mode: string, computed?: RunFrame_Computed) => {
+      const counts = derivedCountsFixture({ mode });
+      const [base] = counts.runs;
+      const frames = base.frames.map((frame) => ({
+        ...frame,
+        entities: frame.entities.map((entity) => ({ ...entity, fields: entity.fields.map((f) => (f.name === "n_events" && computed ? { ...f, computed } : f)) })),
+      }));
+      const withComputed = { ...base, frames };
+      return modeIn(withComputed, termsOf(withComputed, counts.vocabularies), "n_events", "s001");
+    };
+    expect(wording("computed")).toBe("Derived by a rule");
+    expect(wording("read")).toBe("Derived by a rule");
+    expect(wording("stated", { fromField: "n_total", via: "sum" })).toBe("Derived by a rule");
+    expect(wording("stated")).toBe("Printed in the paper, checked by a rule");
+    expect(wording("free")).toBe("Reported, not yet checked by a rule");
   });
 
   it("lists the row standing for a study and each candidate not used with its reason", () => {
