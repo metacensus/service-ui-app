@@ -35,8 +35,8 @@ describe("topic flow", () => {
     }
   });
 
-  it("opens the Extraction stage on Schema, not Results, and keeps it active on Results", () => {
-    expect(stages[1].href).toBe("/topics/t1/topic-review/schema");
+  it("opens the Extraction stage on Review, not Results, and keeps it active on Results", () => {
+    expect(stages[1].href).toBe("/topics/t1/topic-review");
     expect(activeStageIndex(stages, "/topics/t1/topic-review/results")).toBe(1);
     expect(activeStageIndex(stages, "/topics/t1/topic-review/results/p1")).toBe(1);
   });
