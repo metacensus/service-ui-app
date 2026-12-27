@@ -110,6 +110,7 @@ export function useSchemaGroups(topicId: string, runId: string | null) {
     run,
     vocabularies: served,
     terms,
+    termsPending: !!run && vocabularies.isPending,
     groups,
     vocabulariesFailed: vocabularies.isError && !vocabularies.data,
     isLoading: runs.isLoading || vocabularies.isLoading,
@@ -125,7 +126,7 @@ export function useSchemaGroups(topicId: string, runId: string | null) {
 export function useApiSchemaSummary(topicId: string, runId: string | null): ApiSchemaSummary {
   const queryClient = useQueryClient();
   const id = runId ?? "";
-  const { run, vocabularies, terms, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
+  const { run, vocabularies, terms, termsPending, vocabulariesFailed, ...read } = useSchemaGroups(topicId, runId);
   const summaries = useQuery({ ...resultsQuery(topicId, id), enabled: runId !== null });
 
   const reads = (summaries.data ?? []).map((summary) => resultQuery(topicId, id, summary.id));
@@ -141,8 +142,8 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
   });
 
   const adopted = useMemo(
-    () => run && vocabularies && schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, terms),
-    [run, summaries.data, loaded, vocabularies, terms]
+    () => run && vocabularies && !termsPending ? schemaFramesOf(run, summaries.data ?? [], loaded, vocabularies, terms) : undefined,
+    [run, summaries.data, loaded, vocabularies, terms, termsPending]
   );
   const latest = adopted?.frames.at(-1);
   return {
@@ -153,7 +154,7 @@ export function useApiSchemaSummary(topicId: string, runId: string | null): ApiS
     read: loaded.length,
     failed,
     total: summaries.data?.length,
-    isLoading: read.isLoading,
+    isLoading: read.isLoading || termsPending,
     isError: read.isError || (summaries.isError && !summaries.data),
   };
 }

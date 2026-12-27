@@ -3,7 +3,7 @@ import { DataTable, SourceRef, counted, runEntityName, runFieldNames, type DataT
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, useRunTerms, usePaperPdf } from "@/features/extraction";
+import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { dataTableHref } from "@/features/reviewer-workspace/model/returnContext";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
@@ -74,10 +74,9 @@ function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper;
   );
 }
 
-type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
+type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]>; terms: RunTerms };
 
-export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
-  const { terms } = useRunTerms(topicId, run);
+export default function PaperByPaper({ topicId, run, papers, withheld, terms }: Props) {
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
