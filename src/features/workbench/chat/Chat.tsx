@@ -74,6 +74,7 @@ export function Chat({
     <ChatPane
       title={AGENT_NAME}
       meta={meta}
+      className="order-last md:order-none"
       folded={folded}
       onFoldedChange={onFoldedChange}
       suggestions={thread.length === 0 ? SUGGESTIONS : []}

@@ -247,7 +247,7 @@ test.describe("on a phone", () => {
     await open(page, "/topics/t1/topic-workbench/as2");
     await expect(page.getByRole("heading", { name: "Risk by dose", level: 1 })).toBeVisible();
     const canvas = (await page.getByRole("region", { name: "Canvas" }).boundingBox())!;
-    const chat = (await page.getByRole("complementary", { name: "Stats agent" }).boundingBox())!;
+    const chat = (await page.getByRole("region", { name: "Stats agent" }).boundingBox())!;
     expect(canvas.width).toBeGreaterThan(300);
     expect(chat.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
