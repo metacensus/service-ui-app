@@ -35,8 +35,8 @@ const failure = (error: unknown) =>
  *  folder, the Results section first, holding the open result or, while results
  *  are compared, the comparison in its place, then Your data and the Agent's model in one Data and model section. While a proposal is previewed, each section is told what it changes
  *  from the latest revision, and the rest of the canvas dims. At rest, `marks` tells Your data, the
- *  Agent's model and the studies what the live proposal touches and what an
- *  Apply just wrote. */
+ *  Agent's model and the studies what the live proposal touches, and Your data
+ *  which chips the agent set. */
 const Canvas = ({
   topicId,
   spec,

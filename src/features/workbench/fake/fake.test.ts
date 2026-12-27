@@ -173,6 +173,25 @@ describe("the Analysis fake", () => {
     }
   });
 
+  it("fills an update's changes against the revision before it, records the proposal it names, and refuses one naming none 422 invalid_content", async () => {
+    const fixture = new FixtureBuilder().spec("as1", { sandbox: AnalysisSandbox_Kind.StatsPython }).build();
+    const spec = fixture.specs[0]!;
+    const proposal = fixtures.proposalOver(spec, { question: "Another question" });
+    const api = client({ fixture, replies: [[{ text: "Rename it.", proposal }]] });
+    const at = { topicId: TOPIC, analysisSpecId: "as1" };
+    await api.sendAnalysisChatMessage({ ...at, text: "Rename it?" });
+    await api.listAnalysisChatMessages(at);
+    const update = { ...at, ...contentOf(spec), expectedRevision: 1, question: "Another question" };
+
+    expect(await failure(api.updateAnalysisSpec({ ...update, fromProposal: 1 }))).toMatchObject({ status: 422, failure: { code: "invalid_content" } });
+    expect(await failure(api.updateAnalysisSpec({ ...update, fromProposal: 9 }))).toMatchObject({ status: 422, failure: { code: "invalid_content" } });
+    const saved = await api.updateAnalysisSpec({ ...update, fromProposal: 2 });
+    expect([saved.revision, saved.fromProposal]).toEqual([2, 2]);
+    expect(saved.changes.map((c) => c.part)).toEqual(["Question"]);
+    const own = await api.updateAnalysisSpec({ ...at, ...contentOf(saved), expectedRevision: 2, question: "Mine", fromProposal: 0 });
+    expect([own.fromProposal, own.changes.map((c) => c.part)]).toEqual([0, ["Question"]]);
+  });
+
   it("refuses a send to a spec naming no sandbox", async () => {
     const error = await failure(client().sendAnalysisChatMessage({ topicId: TOPIC, analysisSpecId: "as1", text: "Hello" }));
     expect([error.status, error.failure?.code]).toEqual([409, "sandbox_required"]);

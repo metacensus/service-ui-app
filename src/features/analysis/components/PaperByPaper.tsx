@@ -10,6 +10,7 @@ import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
 import { UNREAD_PAPER } from "../model/findings";
+import { findingsId } from "../model/findingsId";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
@@ -50,9 +51,6 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
     </div>
   );
 }
-
-/** The id of the findings a paper's count opens. */
-const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
 
 /** Mounted only while its row is open, so the paper's file list is read then. */
 function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {

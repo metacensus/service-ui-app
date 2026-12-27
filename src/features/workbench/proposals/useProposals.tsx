@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, type Analysis, type AnalysisSpec, type AnalysisSpec_Change } from "@metacensus/library-api";
 import type { AgentReply } from "../chat/seam";
@@ -6,9 +6,8 @@ import type { ChatThread } from "../chat/thread";
 import type { Sandbox } from "../entry/model";
 import { heldOf } from "../run/model";
 import { runFailure, startRun } from "../run/RunButton";
-import type { Proposed } from "../shell/section";
-import { changesOf } from "../spec/changes";
-import { applyPatch, contentOf, type SpecContent, type SpecPatch } from "../spec/model";
+import { useAuthorship } from "../spec/useAuthorship";
+import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import { specQuery, type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
@@ -17,9 +16,6 @@ import { changesModel, idOf, intoOf, leftOutText, lineOf, linesOf, picked, rowsO
 import { ProposalBlock, type Applied } from "./ProposalBlock";
 import { useTopicPapers } from "@/features/papers";
 import { useRunData } from "../your-data/useRunData";
-
-/** How long the controls an Apply wrote flash in the member's colour, in ms. */
-const FLASH_MS = 1000;
 
 /** What an applied change to the model leaves the member to do. */
 export const CONFIRM_THEN_RUN = "The model changed, so this revision is not confirmed yet. Confirm the studies below, then run it.";
@@ -55,19 +51,12 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
   const [acted, setActed] = useState<ReadonlyMap<number, Acted>>(new Map());
   const [busy, setBusy] = useState<number>();
   const [failure, setFailure] = useState<{ index: number; text: string }>();
-  const [applied, setApplied] = useState<Proposed>();
   const base = spec.content;
   const { sandbox } = run;
   const { data } = useRunData(topicId, base?.selection);
   const { name: paper } = useTopicPapers(topicId);
   const { data: runs } = useQuery(runsQuery(topicId));
   const dataSetName = (runId: string) => runs?.find((r) => r.id === runId)?.name ?? runId;
-
-  useEffect(() => {
-    if (!applied) return;
-    const timer = setTimeout(() => setApplied(undefined), FLASH_MS);
-    return () => clearTimeout(timer);
-  }, [applied]);
 
   const act = (index: number, next: Acted | undefined) =>
     setActed((was) => {
@@ -103,22 +92,23 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
 
   /** Writes a patch over the spec and marks the block with what `next` makes
    *  of the revision written, unless a newer revision was met first, which the
-   *  spec hook says. With `andRun`, a saved revision is then confirmed and run. */
+   *  spec hook says. With `andRun`, a saved revision is then confirmed and run.
+   *  `fromProposal` is the `seq` of the proposal the patch applies, which the
+   *  revision records; an Undo applies none. */
   const write = async (
     index: number,
     patch: SpecPatch,
     next: (previous: SpecContent, revision: number | undefined, note?: string) => Acted | undefined,
     andRun = false,
+    fromProposal?: number,
   ) => {
     if (!base) return;
     setBusy(index);
     setFailure(undefined);
     spec.preview(undefined);
     try {
-      const outcome = await spec.write(patch);
+      const outcome = await spec.write(patch, fromProposal);
       if (outcome.kind === "stale") return;
-      const written = contentOf(outcome.spec);
-      setApplied(changesOf(base, written));
       const ran = andRun && sandbox ? await confirmAndRun(outcome.spec, sandbox) : undefined;
       if (ran?.failure) setFailure({ index, text: ran.failure });
       act(index, next(base, outcome.spec.revision, ran?.note));
@@ -169,6 +159,7 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
               note: note ?? (changesModel(ticked) && heldAfter(ticked).length === 0 ? CONFIRM_THEN_RUN : undefined),
             }),
             runs(ticked),
+            reply.seq,
           );
         }}
         onUndo={canUndo ? () => void write(index, whole(done.previous), () => undefined) : undefined}
@@ -178,13 +169,19 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     );
   };
 
+  // A proposal posted over revision b is applied over b or a later revision, so every revision that records one lies above the lowest b.
+  const since = thread.reduce<number | undefined>(
+    (lowest, entry) => (entry.from === "agent" && entry.reply.kind === "proposal" ? Math.min(lowest ?? Infinity, entry.reply.baseRevision) : lowest),
+    undefined,
+  );
+  const set = useAuthorship(topicId, spec.latest, since);
   const live = newest >= 0 && !acted.has(newest) ? thread[newest] : undefined;
   const patch = live?.from === "agent" && live.reply.kind === "proposal" ? live.reply.patch : undefined;
   return {
     block,
     marks: {
       pending: patch && base && !spec.view?.proposed ? linesOf(base, patch) : undefined,
-      applied,
+      set,
     },
   };
 }

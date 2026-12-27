@@ -150,6 +150,35 @@ describe("Your data", () => {
   });
 });
 
+describe("the agent's mark", () => {
+  const set = (part: AnalysisSpec_Part) => (part === AnalysisSpec_Part.Outcome || part === AnalysisSpec_Part.Measure ? { revision: 4, by: "you", before: { ...latest, selection: undefined } } : undefined);
+  const render = (props: Partial<Parameters<typeof YourData>[0]>) => {
+    useRunData.mockReturnValue({ data, error: null });
+    const spec = handleOf(latest);
+    return markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} {...props} />);
+  };
+
+  it("follows each chip the agent set with an agent trigger naming the revision, and no other", () => {
+    const markup = render({ marks: { set } });
+    expect(markup.match(/aria-label="agent, set in rev 4"/g)).toHaveLength(2);
+    expect(markup).toMatch(/>Outcome<\/span>.*aria-label="agent, set in rev 4".*>Exposure</);
+    expect(markup).toMatch(/>Measure<\/span>.*aria-label="agent, set in rev 4".*>Counts</);
+  });
+
+  it("draws no mark, and no flash, with no marks", () => {
+    const markup = render({});
+    expect(markup).not.toContain("agent, set in rev");
+    expect(markup).not.toContain("data-applied");
+  });
+
+  it("shows the proposal and its was, and no mark, on a chip a proposal previews", () => {
+    const proposed = [{ part: AnalysisSpec_Part.Outcome, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
+    const markup = render({ marks: { set }, proposed });
+    expect(markup.match(/aria-label="agent, set in rev 4"/g)).toHaveLength(1);
+    expect(markup).toContain("was ");
+  });
+});
+
 describe("a part line", () => {
   it("marks a pending proposal with a dot at rest, and not once it shows the proposed state", () => {
     const at = (props: Partial<Parameters<typeof PartLine>[0]>) =>
