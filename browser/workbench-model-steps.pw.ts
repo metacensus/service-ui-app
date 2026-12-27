@@ -64,7 +64,7 @@ test("Explain this sends the step to the agent, whose answer arrives quoting it"
   ]);
   await steps(page).getByRole("button", { name: POOL }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Explain this" }).click();
-  const thread = page.getByRole("complementary", { name: "Stats agent" }).getByRole("list", { name: "Thread" });
+  const thread = page.getByRole("region", { name: "Stats agent" }).getByRole("log", { name: "Stats agent" });
   await expect(thread).toContainText("pool(effect_sizes=s1, method=random_effects, tau_squared=reml)");
   await expect(thread).toContainText("Random effects lets each study have its own true effect.");
 });

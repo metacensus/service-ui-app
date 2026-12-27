@@ -76,7 +76,7 @@ describe("mappingOf", () => {
     ]);
   });
 
-  it("names a field for a member, through runFieldName", () => {
+  it("names a field for a member, through runFieldNames", () => {
     expect(mapping.unprinted.map((e) => e.name)).toEqual(["id", "note", "count", "unit"]);
     expect(mapping.printed[0]!.name).toBe("label printed");
   });

@@ -123,7 +123,7 @@ test("the graph holds three columns with one-word heads and counts, no diamond, 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a field name of 40 or more characters truncates in its box and its list line, named in full, and the columns stay side by side", async ({ page }) => {
+test("a field name of 40 or more characters is cut in its box and its list line, each named in full, and the columns stay side by side", async ({ page }) => {
   const long = "a_field_name_that_runs_on_well_past_forty_characters_and_more";
   const wide = { ...sample, fields: [...sample.fields, field("label_printed_long"), reader(long, "label_printed_long", "labels")] };
   const held = { ...run, frames: [{ ...run.frames[0], entities: [wide, site] }] };
@@ -158,8 +158,7 @@ test("a field name of 40 or more characters truncates in its box and its list li
       await line.blur();
       await expect(page.locator(".mc-preview")).toHaveCount(0);
     }
-    const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
-    expect(cut).toBe(true);
+    for (const line of lines) expect(await line.locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     await page.reload();
   }
 });
@@ -467,15 +466,17 @@ test("each column orders by rows, fewest first, and Printed and Value follow the
   expect(await order("field")).toEqual(["f:label", "f:label_alt", "f:size"]);
 
   await menu("field").click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Field order" })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio", { name: "Field order" })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/Most rows/);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.getByRole("menuitemcheckbox", { name: "Fewest rows" }).click();
+  await page.getByRole("menuitemradio", { name: "Fewest rows" }).click();
   await page.keyboard.press("Escape");
   await expect(menu("field")).toHaveText(/Fewest rows/);
   expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
 
   await menu("wording").click();
-  await page.getByRole("menuitemcheckbox", { name: "Field order" }).click();
+  await page.getByRole("menuitemradio", { name: "Field order" }).click();
   await page.keyboard.press("Escape");
   await expect(menu("wording")).toHaveText(/Field order/);
   expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);

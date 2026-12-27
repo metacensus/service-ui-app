@@ -1,4 +1,4 @@
-import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -176,7 +176,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
   (data?.terms ?? UNREAD).entry(field?.vocabulary ?? "", id).text;
 
 /** A field's name for a member, as the run's terms word it; its entity is unknown while the data is unread. */
-export const fieldName = (data: RunData | undefined, name: string): string => runFieldName((data && fieldOf(data, name)?.entity) || "", name);
+export const fieldName = (data: RunData | undefined, name: string): string => runFieldNames((data && fieldOf(data, name)?.entity) || "", [name])[0];
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
@@ -639,7 +639,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
         if (ids.length === 0) {
           const printedField = field.printedField;
           const others = printedField
-            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => runFieldName(g.entity, g.name))
+            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => runFieldNames(g.entity, [g.name])[0])
             : [];
           const words = [...new Set(own.concat(printedField ? (at.printed?.[printedField] ?? []) : []))].join(", ");
           const pending = own.length > 0;
@@ -849,7 +849,7 @@ export const topText = ({ top, more }: { top: FieldValue[]; more: number }): str
 /** Whether a field answers the panel's search: by its name, reader name or description, or by any of its values' labels. */
 export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
   needle === "" ||
-  [runFieldName(field.entity, field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
+  [runFieldNames(field.entity, [field.name])[0], field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
 /** The values that keep rows, then those that keep none, each in the order given. */
 export const keepersFirst = <T extends FieldValue>(values: T[]): T[] => [...values.filter((value) => value.rows > 0), ...values.filter((value) => value.rows === 0)];

@@ -1,5 +1,5 @@
 import { Value_Kind, type Value, type Vocabulary } from "@metacensus/library-api";
-import { runFieldName, runTerms } from "@metacensus/library-ui";
+import { runFieldNames, runTerms } from "@metacensus/library-ui";
 
 import type { FrameRead } from "../data/api-schema";
 
@@ -7,7 +7,7 @@ import type { FrameRead } from "../data/api-schema";
 export type MappingEntry = {
   /** Identifies the line among its entity's: the field's own name. */
   key: string;
-  /** The name `runFieldName` gives. */
+  /** The name `runFieldNames` gives. */
   name: string;
   kind: "field" | "wording";
 };
@@ -34,7 +34,7 @@ export function mappingOf(frame: FrameRead, entityName: string): Mapping {
   const entity = frame.entities.find((entry) => entry.name === entityName);
   const empty: Mapping = { printed: [], unprinted: [], unread: [] };
   if (!entity) return empty;
-  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: runFieldName(entityName, name), kind });
+  const entry = (name: string, kind: MappingEntry["kind"]): MappingEntry => ({ key: name, name: runFieldNames(entityName, [name])[0], kind });
 
   const readers = new Map<string, MappingEntry[]>();
   for (const field of entity.fields)
@@ -124,10 +124,10 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   const valueOf = (value: Value, term: { vocabulary: string; id: string; printed: string }) => {
     const name = words.value(value);
     const settled = words.entry(term.vocabulary, term.id);
-    if (settled.status === "pending") return { key: `v:${term.vocabulary}:?${term.printed}`, name, waiting: true, scope: "", excludes: "" };
-    if (settled.status !== "listed") return { key: `v:${term.vocabulary}:${term.id}`, name, waiting: false, scope: "", excludes: "" };
+    if (settled.status === "pending") return { key: `v:${term.vocabulary}:?${term.printed}`, name, about: { waiting: true, scope: "", excludes: "" } };
+    if (settled.status !== "listed") return { key: `v:${term.vocabulary}:${term.id}`, name, about: { waiting: false, scope: "", excludes: "" } };
     const entry = entries.get(`${term.vocabulary}:${settled.id}`);
-    return { key: `v:${term.vocabulary}:${settled.id}`, name, waiting: false, scope: entry?.scope ?? "", excludes: entry?.excludes ?? "" };
+    return { key: `v:${term.vocabulary}:${settled.id}`, name, about: { waiting: false, scope: entry?.scope ?? "", excludes: entry?.excludes ?? "" } };
   };
 
   const nodes = new Map<string, GraphNode>();
@@ -138,7 +138,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
     if (!found) nodes.set(key, (found = { key, kind, name, rows: 0, shared: 0, printed: [], ...about }));
     return found;
   };
-  for (const field of readers) node(`f:${field.name}`, "field", runFieldName(entityName, field.name));
+  for (const field of readers) node(`f:${field.name}`, "field", runFieldNames(entityName, [field.name])[0]);
 
   for (const result of frame.results ?? []) {
     if (!paperIds.has(result.paperId)) continue;
@@ -158,7 +158,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
         };
         for (const { value, term } of held) {
           const box = valueOf(value, term);
-          node(box.key, "value", box.name, box);
+          node(box.key, "value", box.name, box.about);
           const own = term.printed.trim();
           for (const text of own ? [own] : stated.length > 0 ? stated : [undefined]) add(text, box.key);
         }
