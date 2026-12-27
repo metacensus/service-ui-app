@@ -141,6 +141,11 @@ describe("the parts list", () => {
   it("stays open on a click outside the editor", () => {
     const { line, click, region } = mount();
     click(line("clause:exposure"));
+    act(() => {
+      host!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      host!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
     click(host!);
     expect(region("Edit Exposure")).toBeDefined();
   });
