@@ -15,6 +15,7 @@ import {
   panelSelection,
   fieldName,
   readableBy,
+  refusedLabels,
   refusedOf,
   refusedText,
   selectionKeeps,
@@ -102,7 +103,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
   // Counted once per picked field: a choice changes the working filter, which the counts leave out.
   const keeps = useMemo(() => (picked ? valueKeeps(data, selection, slot, picked) : []), [data, selection, slot, picked]);
   const refused = picked ? refusedOf(data, { field: picked.name, operator: AnalysisFilter_Operator.In, values: [...stances.keys()], acts: [] }) : [];
-  const refusedIds = new Set(refused.map(({ id }) => id));
+  const refusedNames = new Map(refusedLabels(data, picked, refused).map((name, at) => [refused[at]!.id, name]));
   const { shown, hidden } = picked ? valuesShown(keeps, [...stances.keys()], needle) : { shown: [], hidden: 0 };
   const listing = listed && hidden > 0;
   const tally = selection?.tally ?? "";
@@ -122,7 +123,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
   const set = (id: string, stance: Stance | undefined) => {
     if (picked) hold(picked.name, setStance(data, picked.name, stances, id, stance));
   };
-  const labelAt = (id: string) => (refusedIds.has(id) ? id : picked ? labelOf(data, picked, id) : id);
+  const labelAt = (id: string) => (refusedNames.get(id) ?? (picked ? labelOf(data, picked, id) : id));
   const rule = ruleText(idsAt(stances, "is").map(labelAt), idsAt(stances, "isNot").map(labelAt));
   const note =
     picked && stances.size === 0 ? `No value chosen: Done ${slot.kind === "add" ? "adds no filter" : `leaves ${title} as it was`}` : undefined;
@@ -239,7 +240,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
                 <tbody>
                   {refused.map(({ id }) => (
                     <tr key={id}>
-                      <td className="py-1 wrap-anywhere">{id} · not in the list</td>
+                      <td className="py-1 wrap-anywhere">{refusedNames.get(id)} · not in the list</td>
                       {!stacked && <td />}
                       <td />
                       <td />

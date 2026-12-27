@@ -17,7 +17,7 @@ import {
   fitOf,
   groupsOf,
   keepsText,
-  plainOf,
+  fieldName,
   readableBy,
   selectionKeeps,
   takenBy,
@@ -121,7 +121,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       ),
     };
     const fits = fitOf(data, counted.selection, strayed);
-    expect(fits.get("p1")!.unread.join(" ")).toContain(`This study has no ${plainOf(names.outcome)} field`);
+    expect(fits.get("p1")!.unread.join(" ")).toContain(`This study has no ${fieldName(undefined, names.outcome)} field`);
     expect(fits.get("p2")!.unread).toEqual([]);
   });
 
@@ -131,8 +131,8 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
     expect(add).toContain(escaped(UNREAD_TITLE));
     expect(add).toContain(escaped(UNREAD_REASON));
     const buttons = [...add.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => m[0]);
-    expect(buttons.some((b) => b.includes(`>${plainOf(names.region)}<`))).toBe(false);
-    expect(add).toContain(`>${plainOf(names.region)}</li>`);
+    expect(buttons.some((b) => b.includes(`>${fieldName(undefined, names.region)}<`))).toBe(false);
+    expect(add).toContain(`>${fieldName(undefined, names.region)}</li>`);
 
     const saved = panel({ kind: "filter", field: names.region });
     expect(saved).toContain(escaped(unreadText(region, false)));
@@ -160,7 +160,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       </ToastProvider>,
     );
     expect(markup.match(/Can&#x27;t be read with this question/g)).toHaveLength(1);
-    expect(markup.indexOf("Can&#x27;t be read with this question")).toBeGreaterThan(markup.indexOf(`>${plainOf(names.region)}<`));
+    expect(markup.indexOf("Can&#x27;t be read with this question")).toBeGreaterThan(markup.indexOf(`>${fieldName(undefined, names.region)}<`));
   });
 
   it("reads no study as Can't tell for it in the Studies list", () => {
@@ -177,6 +177,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
           topicId={TOPIC}
           name={titled({})}
           run={fixture.runs[0]}
+          terms={data.terms}
           results={results}
           folded={false}
           onReopen={vi.fn()}
