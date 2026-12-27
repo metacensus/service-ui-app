@@ -7,7 +7,7 @@ import {
   rowMatcher,
   selectionOfTermKeys,
   termCount,
-  termsOf,
+  selectedTerms,
   type PaperIndex,
 } from "./schemaSelect";
 
@@ -64,9 +64,9 @@ describe("catalogOf", () => {
   });
 });
 
-describe("termsOf", () => {
+describe("selectedTerms", () => {
   it("a chosen category becomes a term labelled by its entry, in the catalog's order", () => {
-    const terms = termsOf({ sample: [low.key, clay.key] }, catalog);
+    const terms = selectedTerms({ sample: [low.key, clay.key] }, catalog);
     expect(terms.map((term) => [term.key, term.label])).toEqual([
       [`sample|${clay.key}`, "Clay"],
       [`sample|${low.key}`, "Low"],
@@ -74,7 +74,7 @@ describe("termsOf", () => {
   });
 
   it("a Paper pick becomes its own term", () => {
-    const terms = termsOf({ Paper: ["p9"] }, catalog, () => "P 9");
+    const terms = selectedTerms({ Paper: ["p9"] }, catalog, () => "P 9");
     expect(terms).toHaveLength(1);
     expect(terms[0]).toMatchObject({ group: "Paper", key: "Paper|p9", label: "P 9" });
   });
@@ -82,15 +82,15 @@ describe("termsOf", () => {
 
 describe("termCount", () => {
   it("reads the paper's count for the term's category", () => {
-    const [term] = termsOf({ sample: [clay.key] }, catalog);
+    const [term] = selectedTerms({ sample: [clay.key] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(4);
     expect(termCount(paperIndex({ categories: {} }), term)).toBe(0);
     expect(termCount(paperIndex({ categories: undefined }), term)).toBe(0);
   });
 
   it("a Paper term matches every finding of its paper and none of another", () => {
-    const [term] = termsOf({ Paper: ["p1"] }, catalog);
-    const [other] = termsOf({ Paper: ["p2"] }, catalog);
+    const [term] = selectedTerms({ Paper: ["p1"] }, catalog);
+    const [other] = selectedTerms({ Paper: ["p2"] }, catalog);
     expect(termCount(paperIndex(), term)).toBe(10);
     expect(termCount(paperIndex(), other)).toBe(0);
   });
@@ -115,7 +115,7 @@ describe("categoryCountOf", () => {
 
 describe("rowMatcher", () => {
   it("matches a row whose field holds the entry's id, as one value or among several", () => {
-    const match = rowMatcher(termsOf({ sample: [clay.key] }, catalog), "any", "p1");
+    const match = rowMatcher(selectedTerms({ sample: [clay.key] }, catalog), "any", "p1");
     expect(match(row({ material: "clay" }))).toBe(true);
     expect(match(row({ material: ["glass", "clay"] }))).toBe(true);
     expect(match(row({ material: "glass" }))).toBe(false);
@@ -123,18 +123,18 @@ describe("rowMatcher", () => {
   });
 
   it("matches on any of the fields holding the entry's vocabulary", () => {
-    const match = rowMatcher(termsOf({ sample: [clay.key] }, catalog), "any", "p1");
+    const match = rowMatcher(selectedTerms({ sample: [clay.key] }, catalog), "any", "p1");
     expect(match(row({ material: "glass", alt_material: "clay" }))).toBe(true);
   });
 
   it("ORs categories within a group", () => {
-    const match = rowMatcher(termsOf({ sample: [clay.key, glass.key] }, catalog), "any", "p1");
+    const match = rowMatcher(selectedTerms({ sample: [clay.key, glass.key] }, catalog), "any", "p1");
     expect(match(row({ material: "glass" }))).toBe(true);
     expect(match(row({ material: "wood" }))).toBe(false);
   });
 
   it("any across groups ORs; all across groups ANDs", () => {
-    const terms = termsOf({ sample: [clay.key, low.key], Paper: ["p1"] }, catalog);
+    const terms = selectedTerms({ sample: [clay.key, low.key], Paper: ["p1"] }, catalog);
     const grade = row({ grade: "low" });
     expect(rowMatcher(terms, "any", "p1")(grade)).toBe(true);
     expect(rowMatcher(terms, "all", "p1")(grade)).toBe(true);
@@ -143,7 +143,7 @@ describe("rowMatcher", () => {
   });
 
   it("a Paper term matches every row of its paper", () => {
-    const terms = termsOf({ Paper: ["p1"] }, catalog);
+    const terms = selectedTerms({ Paper: ["p1"] }, catalog);
     expect(rowMatcher(terms, "any", "p1")(row({}))).toBe(true);
     expect(rowMatcher(terms, "any", "p2")(row({}))).toBe(false);
   });
@@ -154,7 +154,7 @@ describe("term keys ↔ selection", () => {
     const keys = [`sample|${low.key}`, `sample|${clay.key}`, "Paper|p9"];
     const selection = selectionOfTermKeys(keys, catalog, ["p9"]);
     expect(selection).toEqual({ sample: [low.key, clay.key], Paper: ["p9"] });
-    expect(termsOf(selection, catalog, (id) => id).map((term) => term.key)).toEqual([
+    expect(selectedTerms(selection, catalog, (id) => id).map((term) => term.key)).toEqual([
       `sample|${clay.key}`,
       `sample|${low.key}`,
       "Paper|p9",

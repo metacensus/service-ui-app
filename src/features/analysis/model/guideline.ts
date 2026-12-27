@@ -6,14 +6,16 @@ import { gradeOptions } from "./review";
 /** A guideline statement as its proposer drafts it. */
 export type GuidelineDraft = PropGuideline & { text: string };
 
-export const blankGuideline: GuidelineDraft = {
-  text: "",
+/** What a statement without a guideline reads as: no level, no questions. */
+export const noGuideline: PropGuideline = {
   level: "",
   strength: "",
   evidence: [],
   reason: "",
   publishedLevel: "",
 };
+
+export const blankGuideline: GuidelineDraft = { ...noGuideline, text: "" };
 
 /** The questions a statement may rest on: those whose every holder has submitted. */
 export const answeredQuestions = (questions: readonly Question[]) => questions.filter((q) => stateOf(q) === "answered");
