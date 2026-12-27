@@ -241,12 +241,12 @@ const pointAt = async (page: Page, target: Locator) => {
 
 /**
  * The words of the overlay that belongs to the audited element `at`, one space between each, or null while it shows
- * none. A preview describes its trigger: it is the element's when what the pointer hits at the element's centre sits
- * in a trigger that names it in `aria-describedby`, past any overlay drawn over it. A tooltip is hidden from assistive technology and describes
- * nothing, so it belongs to the element it sits against: on the side its `data-placement` names, clear of the element
- * by no more than a tooltip's offset, and where React Aria places a tooltip centred on it, pinned inside the
- * viewport's margin. An overlay the element names wins over one it merely sits against, and the nearer over the
- * farther.
+ * none. A preview describes its trigger: it is the element's when the first element the pointer hits at the element's
+ * centre, past any overlay drawn over it, sits in a trigger that names it in `aria-describedby`. A tooltip is hidden
+ * from assistive technology and describes nothing, so it belongs to the element it sits against: on the side its
+ * `data-placement` names, clear of the element by no more than a tooltip's offset, and where React Aria places a
+ * tooltip centred on it, pinned inside the viewport's margin. An overlay the element names wins over one it merely
+ * sits against, and the nearer over the farther.
  */
 const ownOverlay = (page: Page, at: string) =>
   page.evaluate(
@@ -255,9 +255,10 @@ const ownOverlay = (page: Page, at: string) =>
       if (!target) return null;
       const aim = target.getBoundingClientRect();
       const [cx, cy] = [aim.x + aim.width / 2, aim.y + aim.height / 2];
-      // What the pointer hits at the element's centre, past any overlay drawn over it.
-      const hits = document.elementsFromPoint(cx, cy).filter((el) => el.closest(overlay) === null);
-      const described = (el: Element) => el.id !== "" && hits.some((hit) => hit.closest(`[aria-describedby~="${CSS.escape(el.id)}"]`) !== null);
+      // The first element the pointer hits at the centre, past any overlay drawn over it.
+      const hit = document.elementsFromPoint(cx, cy).find((el) => el.closest(overlay) === null);
+      const described = (el: Element) =>
+        el.id !== "" && hit !== undefined && hit.closest(`[aria-describedby~="${CSS.escape(el.id)}"]`) !== null;
       const SLACK = 16;
       // React Aria keeps an overlay this far inside the viewport.
       const MARGIN = 12;
