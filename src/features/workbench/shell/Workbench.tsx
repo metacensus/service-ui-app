@@ -93,7 +93,7 @@ const WorkbenchSurface = ({ topicId, analysisSpecId: specId, sandbox: address }:
     <div style={ROLES} className="flex flex-col border-y border-(--mc-hairline) md:h-[calc(100dvh-4rem)] md:min-h-[600px] md:flex-row">
       <Chat
         chat={chat}
-        header={
+        meta={
           <>
             {specId !== undefined && <SessionDot chat={chat} topicId={topicId} analysisSpecId={specId} />}
             <SandboxChip sandbox={sandbox} onChoose={choose} />

@@ -1,5 +1,5 @@
 import "@/features/pdf-reader";
-import { DataTable, SourceRef, counted, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
+import { DataTable, SourceRef, counted, runEntityName, runFieldNames, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
@@ -13,12 +13,14 @@ import { UNREAD } from "../model/findings";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
+  const names = runFieldNames(table.entity, table.fields);
+  const entity = runEntityName(table.entity);
   const columns: DataTableColumn<BandRow>[] = [
     ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandRow) => r.position }] : []),
     ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandRow) => r.within ?? "" }] : []),
-    ...table.fields.map((field) => ({
+    ...table.fields.map((field, i) => ({
       key: `field:${field}`,
-      header: field,
+      header: names[i],
       sortable: true,
       hidden: table.empty.includes(field),
       value: ({ row }: BandRow) => {
@@ -38,9 +40,9 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   return (
     <div style={{ "--depth": table.depth } as React.CSSProperties} className="ml-[calc(var(--depth)*1rem)] sm:ml-[calc(var(--depth)*1.5rem)]">
       <DataTable
-        label={`${table.entity} in ${paper.name}`}
+        label={`${entity} in ${paper.name}`}
         className="[&_.mc-source-ref]:min-w-6"
-        filterLabel={`Filter ${table.entity}`}
+        filterLabel={`Filter ${entity}`}
         rows={table.rows}
         columns={columns}
         rowKey={(r) => r.row.key}

@@ -3,6 +3,7 @@
 // says what a rule does; the app holds only the rule's own name.
 
 import type { ResultCell, ResultEvidence, Run } from "@metacensus/library-api";
+import { resultFrame } from "@metacensus/library-ui";
 import { placeOf } from "@/lib/evidencePlace";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
@@ -59,8 +60,7 @@ export function isStated(
   entity: string,
   field: string,
 ): boolean | undefined {
-  const found = run?.frames
-    .find((frame) => frame.version === schemaVersion)
+  const found = (run && resultFrame(run, { schemaVersion }))
     ?.entities.find((e) => e.name === entity)
     ?.fields.find((f) => f.name === field);
   return found ? found.mode === "stated" : undefined;
