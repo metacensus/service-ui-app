@@ -22,8 +22,10 @@ function useWholeView(header: RefObject<HTMLElement | null> | undefined, expande
     const line = header?.current ?? null;
     const root = document.documentElement;
     const scrolled = window.scrollY;
-    const overflow = root.style.overflow;
+    const { overflow, scrollbarGutter } = root.style;
     root.style.overflow = "hidden";
+    // The page's scrollbar goes with its scroll; its gutter stays, so nothing shifts.
+    root.style.scrollbarGutter = "stable";
     const measure = () => {
       if (!line) return setTop(0);
       if (Math.abs(line.getBoundingClientRect().top) > 0.5) line.scrollIntoView({ block: "start", behavior: "instant" });
@@ -39,6 +41,7 @@ function useWholeView(header: RefObject<HTMLElement | null> | undefined, expande
       window.removeEventListener("resize", measure);
       resizing?.disconnect();
       root.style.overflow = overflow;
+      root.style.scrollbarGutter = scrollbarGutter;
       window.scrollTo({ top: scrolled, behavior: "instant" });
     };
   }, [header, expanded]);
@@ -91,11 +94,6 @@ export function TableDrawer({
       data-testid="table-drawer"
       style={expanded ? { top } : undefined}
     >
-      {/* The bar takes its own height and the chosen panel the rest, its content scrolling inside it, in one column no
-          wider than the drawer, so a wide panel scrolls sideways within it. Three things here
-          assume Tabs' layout: the grid's rows its root's children, the bar then the panels; the chrome's `h-11` the bar's
-          height; and its `max-w-[calc(100%-14rem)]` the tabs' width. library-ui#912's `start`, `end` and `fill` replace
-          them in the bump that takes it. */}
       <Tabs
         className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-3"
         label={`${table.title} views`}
@@ -114,7 +112,7 @@ export function TableDrawer({
           },
         ]}
       />
-      {/* The chrome lies over the tab bar's line, on the hairline the bar runs to its end, clear of the tabs; after them, so Tab reaches the tabs first. */}
+      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
       <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
         <h2 className="min-w-0 truncate pe-1 text-base font-medium">
           {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
