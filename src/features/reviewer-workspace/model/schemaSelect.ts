@@ -92,7 +92,7 @@ export const termOf = (group: string, category: CategoryDef): Term => ({
   label: category.label,
 });
 
-export function termsOf(
+export function selectedTerms(
   selection: SelectionState,
   catalog: Catalog,
   paperName: (paperId: string) => string = (id) => id

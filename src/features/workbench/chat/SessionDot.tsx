@@ -5,7 +5,6 @@ import { AnalysisSession_State, type AnalysisSession } from "@metacensus/library
 import { Tooltip } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { POLL_MS } from "../run/query";
-import { PENDING } from "./thread";
 import type { ChatThread } from "./thread";
 
 /** What the dot says about the agent. */
@@ -40,9 +39,7 @@ const sessionQuery = (topicId: string, analysisSpecId: string, due: boolean) => 
  *  connected, gold while it works, a grey ring when it is not. The session is
  *  read once on open, and again at the chat's pace while a reply is due. */
 export function SessionDot({ chat, topicId, analysisSpecId }: { chat: ThreadView; topicId: string; analysisSpecId: string }) {
-  const { thread } = useSyncExternalStore(chat.subscribe, chat.getState);
-  const last = thread.at(-1);
-  const waiting = last?.from === "agent" && last.reply.kind === "text" && last.reply.text === PENDING;
+  const { working: waiting } = useSyncExternalStore(chat.subscribe, chat.getState);
   const { data, isError } = useQuery({ ...sessionQuery(topicId, analysisSpecId, waiting), refetchOnWindowFocus: false });
   const presence = presenceOf(isError ? undefined : data);
   const label = presenceLabel(presence, presence === "Not connected" ? undefined : data?.since);

@@ -42,9 +42,9 @@ vi.mock("@/features/protocol", async (importOriginal) => {
   const { loaded } = await import("./queryFixtures");
   return { ...(await importOriginal<object>()), useProtocol: () => loaded({ id: "prtc:1", topicId: "t1", sections: [{ sectionId: "psec:1", title: "PICO", elements: [] }] }) };
 });
+vi.mock("@/features/extraction/useExtractionTab", () => ({ useExtractionTab: () => "review" }));
 vi.mock("./data/reads", () => {
   return {
-    useExtractionTab: () => "review",
     // A run with one extracted paper, three of its four selected items unjudged.
     useExtraction: () => {
       const part = (data: unknown) => ({ data, isPending: false, isError: false, refetch: async () => {} });

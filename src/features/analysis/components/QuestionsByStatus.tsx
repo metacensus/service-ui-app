@@ -1,8 +1,8 @@
 import type { Question } from "@metacensus/library-api";
 import { EmptyState } from "@metacensus/library-ui";
-import { QUESTION_STATES, groupBy, stateLabel, stateOf } from "../model/evidenceQuestion";
+import { QUESTION_STATES, groupBy, holderNames, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
-import { CategoryMark, holderNames, HoldButton, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
+import { CategoryMark, HoldButton, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
 
 type Props = {
   topicId: string;

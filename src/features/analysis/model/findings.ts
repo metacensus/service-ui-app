@@ -77,7 +77,7 @@ export function numberOf(value: Value | undefined, bound?: "lower" | "upper"): n
 export type Unread = "failed" | "unreadable";
 
 /** Why a paper has no result to read, in the plot's list and under the paper's heading alike. */
-export const UNREAD: Record<Unread, string> = {
+export const UNREAD_PAPER: Record<Unread, string> = {
   failed: "The run could not read it.",
   unreadable: "Its results could not be loaded.",
 };
