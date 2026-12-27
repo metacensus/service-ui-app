@@ -2,15 +2,8 @@ import type { Value } from "@metacensus/library-api";
 import type { Identity } from "../types";
 import type { Passage, ValueRuleSet } from "../model/valueRules";
 
-/** The engine's word for what a task judges, which names its section. */
+/** What a task judges, as `ReviewItem.kind`: the engine's word, which names its section and reads through `terms.reviewKind`. */
 export type ReviewTaskKind = string;
-
-/** The engine's kinds, in the order their sections come first. */
-export const REVIEW_TASK_KINDS: readonly ReviewTaskKind[] = [
-  "inferred",
-  "derived",
-  "verbatim",
-];
 
 export type ReviewIndexTask = {
   id: string;
