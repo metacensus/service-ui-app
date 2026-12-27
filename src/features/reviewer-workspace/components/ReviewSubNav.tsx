@@ -48,7 +48,7 @@ const ReviewSubNav = ({ topicId, dataMode }: ReviewSubNavProps) => {
   const activeTab = tabOfPath(pathname, topicId);
   // The topic's Extraction entry reopens the tab used last.
   useEffect(() => {
-    if (activeTab) writeExtractionTab(localStorage, topicId, activeTab);
+    if (activeTab) writeExtractionTab(topicId, activeTab);
   }, [topicId, activeTab]);
 
   // A unit belongs to its run, so choosing another run returns to the Review landing.
