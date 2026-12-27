@@ -31,17 +31,17 @@ export function tabOfPath(pathname: string, topicId: string): ExtractionTab | nu
 }
 
 /** The tab the member used last on the topic; Review when none is kept or storage fails. */
-export function readExtractionTab(storage: Pick<Storage, "getItem">, topicId: string): ExtractionTab {
+export function readExtractionTab(topicId: string): ExtractionTab {
   try {
-    return parseExtractionTab(storage.getItem(tabKey(topicId))) ?? "review";
+    return parseExtractionTab(window.localStorage.getItem(tabKey(topicId))) ?? "review";
   } catch {
     return "review";
   }
 }
 
-export function writeExtractionTab(storage: Pick<Storage, "setItem">, topicId: string, tab: ExtractionTab): void {
+export function writeExtractionTab(topicId: string, tab: ExtractionTab): void {
   try {
-    storage.setItem(tabKey(topicId), tab);
+    window.localStorage.setItem(tabKey(topicId), tab);
   } catch {
     // Without storage the entry opens Review.
   }
