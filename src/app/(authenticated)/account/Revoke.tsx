@@ -1,4 +1,4 @@
-import { ApiError } from "@metacensus/library-api";
+import { ApiError, isFailure } from "@metacensus/library-api";
 import { Button, Dialog, StatusLine } from "@metacensus/library-ui";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -21,7 +21,7 @@ export function revokeFailure(error: unknown): string {
   const limited = rateLimitMessage(error, "revoke a passkey");
   if (limited) return limited;
   if (error instanceof ApiError && error.status === 409) {
-    return error.failure?.code === "too_few_keys"
+    return isFailure(error, "too_few_keys")
       ? `Your account keeps at least ${KEEP_LIVE} live keys, so this passkey was not revoked.`
       : "That passkey is already revoked.";
   }

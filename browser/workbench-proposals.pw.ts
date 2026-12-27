@@ -1,5 +1,6 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { papersOf } from "../src/features/workbench/fake/papers";
@@ -37,11 +38,11 @@ async function open(page: Page, script: AgentMessage[] = [MEASURE], fixture = yo
   const fake = createFake({ fixture, replies: script.map((reply) => [reply]) });
   await serveFake(page, fake);
   await page.goto("/topics/t1/topic-workbench/as2");
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  const chat = page.getByRole("region", { name: "Stats agent" });
   const yourData = page.getByRole("region", { name: "Your data" });
   await expect(yourData.getByRole("button", { name: /Measure Odds ratio/ })).toBeVisible();
-  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-  const block = chat.getByRole("listitem", { name: "Proposal" });
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
   await expect(block.last()).toBeVisible();
   return { fake, chat, block, yourData, latest: () => fake.state().specs.filter((s) => s.id === "as2").at(-1)! };
 }
@@ -51,6 +52,18 @@ const away = async (page: Page) => {
   await page.getByRole("heading", { name: "Risk by dose", level: 1 }).click();
   await page.mouse.move(1400, 880);
 };
+
+test("an agent reply holding a list renders as a list in the thread", async ({ page }) => {
+  const fake = createFake({ replies: [[{ text: "Pool these:\n\n- Arm A\n- Arm B\n\n**Group 1** is the reference." }]] });
+  await serveFake(page, fake);
+  await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.goto("/topics/t1/topic-workbench/as2");
+  const chat = page.getByRole("region", { name: "Stats agent" });
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const thread = chat.getByRole("log", { name: "Stats agent" });
+  await expect(thread.getByRole("listitem")).toHaveText(["Arm A", "Arm B"]);
+  await expect(thread.locator("strong")).toHaveText("Group 1");
+});
 
 test("a proposal titles its changes, ticks each, states its effect and offers Use in my data, Preview and Dismiss", async ({ page }) => {
   const { block, yourData } = await open(page);
@@ -117,11 +130,9 @@ test("Apply writes the ticked changes as a new revision and folds to Undo, which
   await expect(block).toContainText("Used 1 of 2 in your data");
   await expect(block).toContainText("rev 4 · Values Reported and derived left out");
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
-  await expect(yourData.locator("[data-applied]")).toHaveCount(1);
   expect(latest().revision).toBe(4);
   expect(latest().selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
   expect(latest().selection?.includeDerived).toBe(false);
-  await expect(yourData.locator("[data-applied]")).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await block.getByRole("button", { name: "Undo" }).click();
@@ -130,6 +141,24 @@ test("Apply writes the ticked changes as a new revision and folds to Undo, which
   expect(latest().revision).toBe(5);
   expect(latest().selection?.measure).toBe(AnalysisMeasure_Kind.OddsRatio);
   await expect(block.getByRole("group", { name: "Proposal · 2 changes" })).toBeVisible();
+});
+
+test("Undo after a proposal that set Counts and Tally on an unset spec leaves both unset", async ({ page }) => {
+  const counted: AgentMessage = {
+    text: EFFECT,
+    proposal: proposalOver(AS2, { selection: { counts: { events: "cases", total: "n" }, tally: "cases" } }),
+  };
+  const { block, latest } = await open(page, [counted], yourDataFixture(undefined, ["cases", "n"]));
+  expect(latest().selection?.counts).toBeUndefined();
+  await block.getByRole("button", { name: "Use 2" }).click();
+  await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "cases", total: "n" });
+  expect(latest().selection?.tally).toBe("cases");
+
+  await block.getByRole("button", { name: "Undo" }).click();
+  await expect(block.getByRole("group", { name: /^Proposal/ })).toBeVisible();
+  expect(latest().selection?.counts).toBeUndefined();
+  expect(latest().selection?.tally).toBe("");
 });
 
 test("Dismiss folds the proposal and clears its dots; Restore brings it back", async ({ page }) => {
@@ -203,19 +232,20 @@ test("a previewed step takes the agent fill with one pulse of its ring, and the 
 test.describe("under reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("a previewed step keeps its fill without the pulse, and a use does not flash", async ({ page }) => {
+  test("a previewed step keeps its fill without the pulse, and a use does not animate", async ({ page }) => {
     const { block, yourData } = await open(page, [STEP, MEASURE]);
     await block.hover();
     const step = page.getByRole("region", { name: "Model", exact: true }).locator("li[data-proposed]");
     await expect(step).toHaveCSS("outline-style", "solid");
     await expect(step).toHaveCSS("animation-name", "none");
 
-    const chat = page.getByRole("complementary", { name: "Stats agent" });
+    const chat = page.getByRole("region", { name: "Stats agent" });
     await chat.getByRole("textbox", { name: "Message the agent" }).fill("And the measure?");
     await chat.getByRole("button", { name: "Send" }).click();
     await expect(block).toHaveCount(2);
     await block.last().getByRole("button", { name: "Use 2 in my data" }).click();
-    await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
+    await expect(yourData.locator("[data-applied]")).toHaveCount(0);
+    await expect(yourData.getByRole("button", { name: "agent, set in rev 4" })).toHaveCount(2);
   });
 });
 

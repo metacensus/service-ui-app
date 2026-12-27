@@ -70,12 +70,12 @@ export class SpecStore {
 
   preview = (proposed: SpecPatch | undefined) => this.#set({ proposed });
 
-  write = (patch: SpecChange): Promise<WriteOutcome> => {
+  write = (patch: SpecChange, fromProposal?: number): Promise<WriteOutcome> => {
     this.#pending++;
     this.#set({ saving: true });
     const base = this.base();
     const madeOn = base?.revision;
-    const run = this.#queue.then(() => this.#write(patch, madeOn));
+    const run = this.#queue.then(() => this.#write(patch, madeOn, fromProposal));
     this.#queue = run.catch(() => undefined);
     return run.finally(() => {
       if (--this.#pending === 0) this.#set({ saving: false });
@@ -84,7 +84,7 @@ export class SpecStore {
 
   /** Applies `change` over the revision `madeOn` it was made on, or a revision this tab wrote since; a
    *  change that leaves the content as it is sends nothing, and resolves with the base. */
-  async #write(change: SpecChange, madeOn: number | undefined): Promise<WriteOutcome> {
+  async #write(change: SpecChange, madeOn: number | undefined, fromProposal?: number): Promise<WriteOutcome> {
     const base = this.base();
     if (!base) throw new Error("the spec is not read yet");
     if (base.revision !== madeOn && !this.#ours.has(base.revision)) {
@@ -97,7 +97,7 @@ export class SpecStore {
     const content = contentOf(base);
     const patch = typeof change === "function" ? change(content) : change;
     if (JSON.stringify(applyPatch(content, patch)) === JSON.stringify(content)) return { kind: "saved", spec: base };
-    const outcome = await writeSpec(this.#api, this.#topicId, base, patch);
+    const outcome = await writeSpec(this.#api, this.#topicId, base, patch, fromProposal);
     if (outcome.kind === "saved") this.#ours.add(outcome.spec.revision);
     this.#set({
       written: outcome.kind === "stale" ? outcome.latest : outcome.spec,

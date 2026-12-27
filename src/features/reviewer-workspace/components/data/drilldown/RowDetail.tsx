@@ -3,7 +3,7 @@ import { runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import {
   allFieldNames,
-  cellText,
+  tableCellText,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { levelLabel, levelName, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
@@ -88,7 +88,7 @@ export default function RowDetail({
                     <ValueButton
                       row={row}
                       field={field}
-                      text={cellText(terms, row, field)}
+                      text={tableCellText(terms, row, field)}
                       query={query}
                       wrap
                       selected={selectedKey === selectionKey(selection)}

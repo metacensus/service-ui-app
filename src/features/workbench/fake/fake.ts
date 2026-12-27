@@ -15,6 +15,8 @@ import {
   type AnalysisSpecUpdateRequest,
   type PaperFilterPreviewRequest,
 } from "@metacensus/library-api";
+import { changesOf } from "../spec/changes";
+import { contentOf } from "../spec/model";
 import { latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
 import { previewPaperFilter } from "./paperFilter";
 import { previewOf, studiesOf } from "./preview";
@@ -67,7 +69,9 @@ const RUN_ROUTE = new RegExp(
 /** A fake of the Analysis and Run routes, holding what its fixture says and
  *  keeping the rules the contract states: a write at a stale revision is a 409
  *  `stale_revision`, an analysis from an unconfirmed revision a 409
- *  `unconfirmed`, and an update replaces the spec whole as a new revision.
+ *  `unconfirmed`, and an update replaces the spec whole as a new revision,
+ *  whose `changes` are what it changes from the one before, and whose
+ *  `fromProposal` must name an agent proposal of the spec, else 422 `invalid_content`.
  *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
 export function createFake({ fixture = sampleFixture(), replies = [], session, unavailable = false, uncounted = false, unpreviewed = false }: FakeOptions = {}): Fake {
@@ -84,6 +88,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const latest = (id: string): AnalysisSpec | undefined => revisions(id).at(-1);
 
   const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">, fromProposal = 0) => {
+    const previous = latest(id);
     const spec: AnalysisSpec = {
       id,
       recorded: new Date().toISOString(),
@@ -96,7 +101,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       plan: content.plan,
       sandbox: content.sandbox,
       fromProposal,
-      changes: [],
+      changes: previous ? changesOf(contentOf(previous), content) : [],
       preview: previewOf(content, fixture.results, fixture.effects),
     };
     specs.push(spec);
@@ -221,7 +226,10 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       if (req.expectedRevision !== spec.revision) return stale();
       if (messages.some((m) => m.analysisSpecId === id) && req.sandbox !== spec.sandbox)
         return fail(409, "sandbox_changed", "The session runs in another sandbox.");
-      return ok(served(writeSpec(id, spec.revision + 1, "u1", req, req.fromProposal ?? 0)));
+      const proposed = req.fromProposal ?? 0;
+      if (proposed !== 0 && !messages.some((m) => m.analysisSpecId === id && m.seq === proposed && m.role === AnalysisChatMessage_Role.Agent && m.proposal))
+        return fail(422, "invalid_content", "from_proposal names no proposal of this spec.");
+      return ok(served(writeSpec(id, spec.revision + 1, "u1", req, proposed)));
     }
 
     if (!id) {

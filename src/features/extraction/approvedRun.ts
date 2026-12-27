@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
-import { ApiError, Provenance_Act, type ApprovedRun, type ApprovedRun_Removal, type Provenance, type UnsignedClient } from "@metacensus/library-api";
+import { ApiError, isFailure, Provenance_Act, type ApprovedRun, type ApprovedRun_Removal, type Provenance, type UnsignedClient } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused } from "./runQueries";
 
@@ -16,15 +16,15 @@ export const isNotServed = (error: unknown): boolean => error instanceof ApiErro
 
 /** A save the API refused because the run has no seal: 422 `incomplete`. */
 export const isUnfinished = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 422 && error.failure?.code === "incomplete";
+  isFailure(error, "incomplete");
 
 /** 422 `seal_unverified`: the run's seal no longer verifies. */
 export const isSealBroken = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 422 && error.failure?.code === "seal_unverified";
+  isFailure(error, "seal_unverified");
 
 /** 422 `invalid_content`: the save names a paper the run did not extract. */
 export const isUnknownPaper = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 422 && error.failure?.code === "invalid_content";
+  isFailure(error, "invalid_content");
 
 /** A paper taken out of the run's approved version, as the API holds it. */
 export type Removal = ApprovedRun_Removal;
@@ -99,7 +99,7 @@ export function removalDetail(removal: Removal): RemovalDetail {
 
 /** A save the API refused because the version moved: 409 `stale_revision`. */
 export const isStale = (error: unknown): boolean =>
-  error instanceof ApiError && error.status === 409 && error.failure?.code === "stale_revision";
+  isFailure(error, "stale_revision");
 
 /** What a save came to. A stale one carries the latest version, read again. */
 export type SaveOutcome =

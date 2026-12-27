@@ -147,7 +147,7 @@ const checkedPreviewing = (page: Page) => axe(page).exclude(closing).disableRule
 
 test("the tab opens quiet: horizontal heads read whole without their table's name, and each filled cell is a mark", async ({ page }) => {
   await open(page, "sample");
-  await expect(grid(page).getByRole("columnheader")).toHaveText(["Paper", "sample_id", "label", "amount", "note", "batch", "sample.site", "site"]);
+  await expect(grid(page).getByRole("columnheader")).toHaveText(["Paper", "sample id", "label", "amount", "note", "batch", "sample.site", "site"]);
   for (const button of await grid(page).getByRole("columnheader").getByRole("button").all()) {
     expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const box = (await button.boundingBox())!;
@@ -319,10 +319,10 @@ test("5,000 rows draw under 100 row elements, scroll to the last, and Ctrl+End f
   expect(await page.locator("[data-row]").count()).toBeLessThan(100);
   await expect(gridRow(page, 0).getByRole("rowheader")).toHaveText("2019 Lindqvist");
   // A name longer than a head holds clips, and its preview names it whole.
-  const longHead = head(page, "measured_concentration_at_baseline");
+  const longHead = head(page, "measured concentration at baseline");
   expect(await longHead.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await longHead.hover();
-  await expect(page.locator(".mc-preview [data-details] > span").first()).toHaveText("measured_concentration_at_baseline");
+  await expect(page.locator(".mc-preview [data-details] > span").first()).toHaveText("measured concentration at baseline");
 
   await grid(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(gridRow(page, 4999)).toBeVisible();
@@ -473,11 +473,11 @@ test("the keyboard reaches a slot after its name, opens its panel, and Escape cl
   await page.keyboard.press("Tab");
   await expect(at(page, 0, 1)).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(head(page, "sample_id")).toBeFocused();
+  await expect(head(page, "sample id")).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(slot(page, "sample_id")).toBeFocused();
+  await expect(slot(page, "sample id")).toBeFocused();
   await page.keyboard.press("Enter");
-  const panel = panelOf(page, "sample_id");
+  const panel = panelOf(page, "sample id");
   await expect(panel).toBeVisible();
   // Arrows inside the panel are its own.
   await panel.getByRole("radio", { name: "None" }).focus();
@@ -485,7 +485,7 @@ test("the keyboard reaches a slot after its name, opens its panel, and Escape cl
   await expect(panel.getByRole("radio", { name: "Ascending" })).toBeFocused();
   await closePanel(page);
   await expect(drawer(page)).toBeVisible();
-  await expect(slot(page, "sample_id")).toBeFocused();
+  await expect(slot(page, "sample id")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(at(page, 0, 1)).toBeFocused();
   await page.keyboard.press("Escape");
@@ -520,6 +520,20 @@ test("Mapping keeps its list and graph side by side in the drawer's flex panel, 
   expect(Math.abs(right.y - list.y)).toBeLessThan(40);
 });
 
+test("a field reads the same in its Rows head, the head's sort-and-filter name and its Mapping entry", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-review/schema");
+  await page.locator('button[data-table="sample"]').click();
+  const entry = drawer(page).getByRole("tabpanel").locator('[data-entry="sample_id"]');
+  const mapped = (await entry.textContent())!;
+  expect(mapped).toBe("sample id");
+  await drawer(page).getByRole("tab", { name: "Rows" }).click();
+  await expect(head(page, mapped)).toBeVisible();
+  await expect(slot(page, mapped)).toHaveAccessibleName(`Sort and filter ${mapped}`);
+  await head(page, mapped).hover();
+  await expect(page.locator(".mc-preview [data-details] > span").first()).toHaveText(mapped);
+});
+
 const including = (page: Page) => drawer(page).getByRole("checkbox", { name: "Include parent tables" });
 const band = (page: Page) => grid(page).locator("[data-band] > span");
 const heads = (page: Page) => grid(page).getByRole("columnheader").getByRole("button").evaluateAll((els) => els.filter((el) => el.hasAttribute("data-col")).map((el) => el.textContent));
@@ -527,7 +541,7 @@ const heads = (page: Page) => grid(page).getByRole("columnheader").getByRole("bu
 test("parent tables are off by default, and a root table offers none", async ({ page }) => {
   await open(page, "core");
   await expect(including(page)).not.toBeChecked();
-  expect(await heads(page)).toEqual(["core_id", "depth"]);
+  expect(await heads(page)).toEqual(["core id", "depth"]);
   await expect(band(page)).toHaveCount(0);
   expect((await checked(page)).violations).toEqual([]);
   await page.locator('button[data-table="site"]').click();
@@ -540,8 +554,8 @@ test("including parent tables adds each ancestor's columns under its name, from 
   await open(page, "core");
   await including(page).check();
   await expect(band(page)).toHaveText(["", "core", "plot", "site"]);
-  expect(await heads(page)).toEqual(["core_id", "depth", "plot_id", "cover", "site_id", "name"]);
-  await expect(grid(page).getByRole("columnheader").nth(3)).toHaveAccessibleName(/^plot, plot_id/);
+  expect(await heads(page)).toEqual(["core id", "depth", "plot id", "cover", "site id", "name"]);
+  await expect(grid(page).getByRole("columnheader").nth(3)).toHaveAccessibleName(/^plot, plot id/);
   await expect(page.locator("[data-row]")).toHaveCount(4);
   await dial(page).fill("1");
   expect(await shownText(page, 6)).toEqual(["North", "South", "", "North"]);
@@ -589,7 +603,7 @@ test("turning parent tables off removes the tools on their columns and says what
   await expect(tokens(page).getByRole("button", { name: /^Remove filter/ })).toHaveCount(1);
   await expect(tokens(page)).toContainText("depth: 10");
   await expect(page.locator("[data-row]")).toHaveCount(1);
-  expect(await heads(page)).toEqual(["core_id", "depth"]);
+  expect(await heads(page)).toEqual(["core id", "depth"]);
   expect((await checked(page)).violations).toEqual([]);
   // The next change to the tools clears what was said.
   await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
