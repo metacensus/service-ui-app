@@ -39,3 +39,19 @@ describe("tableCellText", () => {
     expect(tableCellText(unreadTerms, empty(), "size")).toBe("Not recorded");
   });
 });
+
+describe("tableCellText's certainty words", () => {
+  const marked = { ...unreadTerms, certainty: (word: string) => `<${word}>` };
+  const empty = (certainty?: "abstained"): Row => ({
+    row_index: 0,
+    identity: {},
+    fields: {},
+    values: {},
+    provenance: certainty ? { size: { type: "paper", extraction_certainty: certainty, reasoning: "", sources: [] } } : {},
+  });
+
+  it("come from the run's certainty family, keyed Missing and the empty grade", () => {
+    expect(tableCellText(marked, empty("abstained"), "size")).toBe("<Missing> — not recoverable from source");
+    expect(tableCellText(marked, empty(), "size")).toBe("<>");
+  });
+});
