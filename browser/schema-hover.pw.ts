@@ -241,9 +241,11 @@ const pointAt = async (page: Page, target: Locator) => {
 
 /**
  * The words of the overlay that belongs to the audited element `at`, one space between each, or null while it shows
- * none. A preview describes its trigger (`aria-describedby`); a tooltip is hidden from assistive technology and
- * describes nothing, so it belongs to the element it sits against: on the side its `data-placement` names, within a
- * tooltip's offset of the element, and over the point the audit hovers or focuses.
+ * none. A preview describes its trigger (`aria-describedby`), which may hold the element; a tooltip is hidden from assistive technology and
+ * describes nothing, so it belongs to the element it sits against: on the side its `data-placement` names, clear of
+ * the element by no more than a tooltip's offset, and a tooltip centred on it across that side or a preview over
+ * its centre, unless the viewport's edge pushed it aside. An overlay the element names wins over one it merely sits
+ * against, and the nearer over the farther.
  */
 const ownOverlay = (page: Page, at: string) =>
   page.evaluate(
@@ -252,19 +254,37 @@ const ownOverlay = (page: Page, at: string) =>
       if (!target) return null;
       const aim = target.getBoundingClientRect();
       const [cx, cy] = [aim.x + aim.width / 2, aim.y + aim.height / 2];
-      const linked = (el: Element) => {
-        if ((target.getAttribute("aria-describedby") ?? "").split(/\s+/).includes(el.id) && el.id) return true;
-        const box = el.getBoundingClientRect();
-        const side = el.getAttribute("data-placement");
-        const SLACK = 16;
-        const across = (a0: number, a1: number, c: number) => c >= a0 - 2 && c <= a1 + 2;
-        if (side === "top") return across(box.x, box.right, cx) && Math.abs(aim.y - box.bottom) <= SLACK;
-        if (side === "bottom") return across(box.x, box.right, cx) && Math.abs(box.y - aim.bottom) <= SLACK;
-        if (side === "left") return across(box.y, box.bottom, cy) && Math.abs(aim.x - box.right) <= SLACK;
-        if (side === "right") return across(box.y, box.bottom, cy) && Math.abs(box.x - aim.right) <= SLACK;
+      // A mark inside a preview's trigger is described by the trigger.
+      const described = (el: Element) => {
+        for (let up: Element | null = target; up; up = up.parentElement) {
+          if (el.id !== "" && (up.getAttribute("aria-describedby") ?? "").split(/\s+/).includes(el.id)) return true;
+        }
         return false;
       };
-      const own = [...document.querySelectorAll(overlay)].find(linked);
+      const SLACK = 16;
+      // React Aria keeps an overlay this far inside the viewport, so a box this near an edge was pushed there.
+      const EDGE = 14;
+      // How far the overlay sits from the element along its placement axis, or null where it is not against it.
+      const gap = (el: Element) => {
+        const box = el.getBoundingClientRect();
+        const side = el.getAttribute("data-placement");
+        const [wide, high] = [document.documentElement.clientWidth, document.documentElement.clientHeight];
+        const vertical = side === "top" || side === "bottom";
+        // A tooltip is centred on the element across the placement axis, and a preview starts at its edge and runs on
+        // from it, so holds its centre; the viewport's edge may push either aside.
+        const [lo, hi, mid, limit] = vertical ? [box.left, box.right, cx, wide] : [box.top, box.bottom, cy, high];
+        const centred = el.matches(".mc-tooltip") ? Math.abs((lo + hi) / 2 - mid) <= 4 : mid >= lo - 2 && mid <= hi + 2;
+        if (!centred && lo > EDGE && hi < limit - EDGE) return null;
+        const along = side === "top" ? aim.y - box.bottom : side === "bottom" ? box.y - aim.bottom : side === "left" ? aim.x - box.right : side === "right" ? box.x - aim.right : NaN;
+        // One-sided: the overlay clears the element by its offset. A preview anchors to the card around a mark and
+        // may start over the mark's own extent, never past it.
+        const within = el.matches(".mc-tooltip") ? 2 : 2 + (vertical ? aim.height : aim.width);
+        return along >= -within && along <= SLACK ? along : null;
+      };
+      const matches = [...document.querySelectorAll(overlay)].filter((el) => described(el) || gap(el) !== null);
+      // The overlay the element names, then the nearest to it.
+      matches.sort((a, b) => Number(described(b)) - Number(described(a)) || (gap(a) ?? SLACK) - (gap(b) ?? SLACK));
+      const own = matches[0];
       return own ? (own.textContent ?? "").replace(/\s+/g, " ") : null;
     },
     [at, OVERLAY] as const,
