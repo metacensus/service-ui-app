@@ -1,8 +1,8 @@
 import TopicTabHeading from "@/components/partials/TopicTabHeading";
+import { useExtractionTab } from "@/features/extraction";
 import { ErrorState } from "@metacensus/library-ui";
 import SinceBand from "./components/SinceBand";
 import { useTopicRecords } from "./data/frame";
-import { useExtractionTab } from "./data/reads";
 import { DATED_READS, SINCE_READS, bandItems, type RecordKind } from "./model/counts";
 import Activity from "./panels/Activity";
 import OpenForYou from "./panels/OpenForYou";

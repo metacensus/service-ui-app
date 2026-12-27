@@ -24,7 +24,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/topics/t1", searchStr: "?run=gone" }),
 }));
-vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction, useExtractionTab: () => "data" }));
+vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
+vi.mock("@/features/extraction/useExtractionTab", () => ({ useExtractionTab: () => "data" }));
 
 const progress = { overall: { judged: 3, total: 12 }, papers: [], runWide: { judged: 0, total: 0 } };
 const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isError: false, refetch: async () => {}, ...state });
