@@ -1,4 +1,4 @@
-import { ApiError, type Judgment } from "@metacensus/library-api";
+import { ApiError, isFailure, type Judgment } from "@metacensus/library-api";
 import { runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
@@ -106,7 +106,7 @@ const UNSERVED = "Review decisions aren't served here yet, so this review is rea
 /** Why the run's judgments can be read but not decided here, from their failed read; null otherwise. */
 export function readOnlyReason(error: unknown): string | null {
   if (isUnserved(error)) return UNSERVED;
-  return error instanceof ApiError && error.failure?.code === "not_member" ? NOT_MEMBER : null;
+  return isFailure(error, "not_member") ? NOT_MEMBER : null;
 }
 
 /** A refused decision, in the words shown at the controls. */

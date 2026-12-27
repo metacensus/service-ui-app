@@ -41,7 +41,7 @@ const TopicReviewUnit = ({ params }: Props) => {
   const { name } = useTopicPapers(topicId);
   const selection = useRunSelection(topicId);
   const runId = selection.data?.run?.id ?? null;
-  const { terms } = useRunTerms(topicId, selection.data?.run);
+  const { terms, isPending: termsPending } = useRunTerms(topicId, selection.data?.run);
   const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
@@ -112,7 +112,7 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
-  if (selection.isPending) return loading;
+  if (selection.isPending || termsPending) return loading;
   if (!runId) {
     // As on the results pages, a topic whose runs cannot be read has no run to show.
     const why = selection.data?.why ?? "none";
@@ -168,6 +168,7 @@ const TopicReviewUnit = ({ params }: Props) => {
       reviewerName={reviewerName}
       addComment={addComment}
       storageMode={storageMode}
+      terms={terms}
     />,
     { back: false }
   );
