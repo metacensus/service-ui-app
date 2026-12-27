@@ -112,7 +112,7 @@ const ReviewTaskQuestionList = ({
         key={i}
         level={3}
         title={
-          <span data-testid="task-question-text" title={question.field}>
+          <span data-testid="task-question-text">
             {label}
           </span>
         }
@@ -133,7 +133,7 @@ const ReviewTaskQuestionList = ({
             )}
           </>
         }
-        actions={
+        action={
           <Button
             type="button"
             variant="secondary"

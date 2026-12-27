@@ -71,7 +71,7 @@ const QuestionsByCategory = ({ topicId, questions, people, userId, table, onTabl
       sortable: true,
       value: (q) => stateLabel[stateOf(q)],
       sortValue: (q) => QUESTION_STATES.indexOf(stateOf(q)),
-      render: (q, view) => (compact(view) ? <StateGlyph state={stateOf(q)} /> : <StateChip state={stateOf(q)} />),
+      render: (q, view) => (compact(view) ? <StateGlyph state={stateOf(q)} bare /> : <StateChip state={stateOf(q)} />),
       facet: QUESTION_STATES.map((k) => stateLabel[k]),
     },
     { key: "holders", header: "Held by", value: (q) => holderNames(q, people), hideBelow: FULL },

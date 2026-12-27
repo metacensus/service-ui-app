@@ -1,6 +1,8 @@
 // Review-state types for the local reviewer-workspace port.
 // These keep the non-visual data/model layer independent from any one domain's frozen fixture.
 
+import type { Value } from "@metacensus/library-api";
+
 type SourceRect = { x: number; y: number; w: number; h: number };
 type SourceLocation = { page: number; rects: SourceRect[] }[];
 
@@ -35,16 +37,6 @@ interface RectStats {
   page_only?: number;
   pdf_missing?: number;
   not_resolved_for_demo?: number;
-}
-
-/**
- * Display labels for one run, drawn from the run's vocabularies.
- * Stored values stay in tooltips and in "All extracted fields"; anything unlabeled shows as stored.
- */
-export interface RunLabels {
-  field_labels: Record<string, string>;
-  /** Field → stored ID → label. */
-  id_labels: Record<string, Record<string, string>>;
 }
 
 /** One entry of a vocabulary the run serves, with the fields of the entity that hold the vocabulary, by the names a row gives them. */
@@ -130,21 +122,13 @@ export interface RowLevel {
   fields: string[];
 }
 
-/** A quantity as the run read it: its printed form, its scale and its bounds. */
-export interface QuantityValue {
-  asPrinted: string;
-  scale: string;
-  /** A decimal; empty when the quantity is a range. */
-  value: string;
-  lower?: { asPrinted: string; value: string };
-  upper?: { asPrinted: string; value: string };
-}
-
 export interface Row {
   row_index: number;
   identity: Identity;
-  /** By field name: bare, or qualified by its entity (`entity.field`) where two entities of the run share it. */
+  /** By field name: bare, or qualified by its entity (`entity.field`) where two entities of the run share it. What a cell stores, for matching and filtering; a member reads `values`. */
   fields: Record<string, unknown>;
+  /** The cells' values as the run recorded them, by the same names; `RunTerms.value` turns one into words. */
+  values: Record<string, Value[]>;
   provenance: Record<string, ProvenanceEntry>;
   /** The rows the finding is read from, from the run's schema; unset for a finding that comes from elsewhere. */
   lineage?: RowLevel[];

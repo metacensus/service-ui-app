@@ -134,7 +134,7 @@ describe("creating a topic", () => {
     expect(html).toContain("Create a topic");
     expect(html).toMatch(/<label[^>]*>Name<\/label>/);
     expect(html).toMatch(/<label[^>]*>Description<\/label>/);
-    expect(html).toMatch(/<label[^>]*>Question<\/label>/);
+    expect(html).toMatch(/<label[^>]*>Scientific question<\/label>/);
   });
 
   it("says before the first submit that the device asks twice, and what for", () => {
@@ -148,7 +148,7 @@ describe("creating a topic", () => {
     markSigned();
     try {
       expect(render()).toMatch(
-        /<div[^>]*role="alert"[^>]*>Your signature was made, but the topic was not saved\. Your text is kept\. Check your details and try again\./
+        /<div[^>]*role="alert"[^>]*>(?:<[^>]+>)*Your signature was made, but the topic was not saved\. Your text is kept\. Check your details and try again\./
       );
     } finally {
       failure.error = undefined;

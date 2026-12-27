@@ -1,6 +1,9 @@
 import { Value_Kind, type Result, type Run } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { bandOf, countsOf } from "./band";
+import { runTerms } from "@metacensus/library-ui";
+import { bandOf as bandIn, countsOf } from "./band";
+
+const bandOf = (run: Run, result: Result) => bandIn(run, result, runTerms({}));
 
 type Entity = { name: string; parent: string; key: string[]; fields: string[] };
 
@@ -44,10 +47,10 @@ describe("bandOf", () => {
     ]);
   });
 
-  it("names a child row's parent by its key fields, by its position when it has none, else by the parent key", () => {
+  it("names a child row's parent by its key fields, by its position when it has none, else as not found", () => {
     const { tables } = bandOf(runOf(v1), result);
     expect(tables[1]!.rows[0]!.within).toBe("A");
-    expect(tables[3]!.rows.map((r) => r.within)).toEqual(["2", "gone"]);
+    expect(tables[3]!.rows.map((r) => r.within)).toEqual(["2", "parent not found"]);
     expect(tables[0]!.rows[0]!.within).toBeUndefined();
   });
 

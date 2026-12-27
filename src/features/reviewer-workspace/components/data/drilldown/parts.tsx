@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import type { Row } from "@/features/reviewer-workspace/types";
 import { hasProvenance, isPopulated } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 
-/** A SegmentedControl named by its legend for assistive technology alone: the controls around it say what it is. */
+/** A segmented Choice named by its legend for assistive technology alone: the controls around it say what it is. */
 export const QUIET_LEGEND = "[&>legend]:sr-only";
 
 /** Literal, case-insensitive match highlighting (same rule as the search). */

@@ -12,14 +12,14 @@ import {
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
-import { useRunParam, type JudgmentDecision } from "@/features/extraction";
+import { useRunParam, useRunTerms, useSelectedRun, type JudgmentDecision } from "@/features/extraction";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
   ReviewTaskDetail,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
-import { count, displayValue } from "../model/display";
+import { count, wordsOrEmpty } from "../model/display";
 import { unitHrefWithOrigin, type ReviewOrigin } from "../model/returnContext";
 import {
   placeSource,
@@ -28,7 +28,7 @@ import {
   useReviewEvidence,
 } from "../model/reviewEvidence";
 import {
-  questionDetail,
+  questionField,
   taskHistory,
   taskQuestionMembers,
 } from "../model/reviewTaskPage";
@@ -38,9 +38,9 @@ import {
   type ReviewTaskRow,
 } from "../model/reviewTasks";
 import { reviewState, stateTone } from "../model/rowStatus";
-import { kindHeading } from "../model/unitMeta";
 import type { NewReviewComment, ReviewComment } from "../types";
 import ActionControls from "./ActionControls";
+import ReviewStorageNotice from "./ReviewStorageNotice";
 import PublicationFileNotice from "./PublicationFileNotice";
 import ReviewTaskQuestionList, {
   QuestionRowsToggle,
@@ -69,12 +69,15 @@ type ReviewTaskViewProps = {
   /** Why no member decides here, shown in place of the controls. */
   readOnly: string | null;
   decide: (decision: JudgmentDecision) => Promise<unknown>;
-  /** A member's name, by user id. */
   nameOf: (userId: string) => string;
   comments: ReviewComment[];
   reviewerName: string | null;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
+  storageMode: "persistent" | "memory";
 };
+
+const rowEntriesLine = (rows: number) =>
+  rows > 1 ? `Applies to ${rows.toLocaleString("en-US")} rows; the decision covers every one.` : "";
 
 // Mount with `key` = task id, so a new task starts on its first question.
 const ReviewTaskView = ({
@@ -96,11 +99,13 @@ const ReviewTaskView = ({
   comments,
   reviewerName,
   addComment,
+  storageMode,
 }: ReviewTaskViewProps) => {
   const navigate = useNavigate();
   const runParam = useRunParam();
   const paperId = doc.paper_id;
   const { name } = useTopicPapers(topicId);
+  const { terms } = useRunTerms(topicId, useSelectedRun(topicId).data);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;
@@ -125,13 +130,14 @@ const ReviewTaskView = ({
     name(task.paperId),
   );
 
-  const focusDetail = questionDetail(doc, detail, focus);
-  const focusValue = displayValue(detail.questions[focus].values[0].value);
+  // Every question holds a value.
+  const first = detail.questions[focus].values[0];
+  const focusValue = wordsOrEmpty(first.value);
 
   // Any member's latest judgment is the task's state; the member's own is their decision.
   const taskState = reviewState(judgments, itemKey);
   const ownState = userId ? reviewState(judgments, itemKey, userId) : "open";
-  const history = useMemo(() => taskHistory(judgments, itemKey), [judgments, itemKey]);
+  const history = useMemo(() => taskHistory(judgments, itemKey, terms), [judgments, itemKey, terms]);
   // A "value" item covers one cell, whose kind its correction keeps.
   const cell = detail.kind === "value" ? (detail.questions[0]?.values[0]?.cell ?? null) : null;
 
@@ -163,17 +169,18 @@ const ReviewTaskView = ({
     })),
   };
 
+  const meta = [terms.reviewKind(detail.kind), detail.source_line].filter(Boolean).join(" · ");
+  const rowsEntry = single && detail.questions[0].spans;
+  const scope = single
+    ? rowEntriesLine(rowEntries)
+    : `${count(n, "question", "questions")}${
+        detail.citations.length > 1
+          ? `, all citing the same ${detail.citations.length.toLocaleString("en-US")} quotes`
+          : ""
+      } (${count(rowEntries, "row entry", "row entries")}) · one decision covers every question.`;
+
   const work = (
     <div className="flex flex-col gap-4">
-      {!single && (
-        <ReviewTaskQuestionList
-          doc={doc}
-          task={detail}
-          focus={focus}
-          onFocus={(i) => openQuestion(questionSubject(i))}
-        />
-      )}
-
       <Card
         as="section"
         level={2}
@@ -183,30 +190,35 @@ const ReviewTaskView = ({
             : `Question ${(focus + 1).toLocaleString("en-US")} of ${n.toLocaleString("en-US")}`
         }
       >
-        <p
-          data-testid="task-focus-question"
-          className="font-bold [overflow-wrap:anywhere]"
-        >
-          {`Should ${detail.questions[focus].field} = `}
-          <SourceRef evidence={evidence} subject={questionSubject(focus)}>
-            {focusValue}
-          </SourceRef>
-          ?
-        </p>
-      </Card>
-
-      {focusDetail && (
-        <ReviewValueDetail
-          evidence={evidence}
-          subject={questionSubject(focus)}
-          value={focusValue}
-          rules={focusDetail.rules}
-          sources={doc.evidence.sources}
-        />
-      )}
-
-      <Card as="section" level={2} title="Your decision on this task">
-        <div data-testid="task-decision">
+        <div data-testid="task-decide" className="flex flex-col gap-3">
+          <p
+            data-testid="task-focus-question"
+            className="font-bold [overflow-wrap:anywhere]"
+          >
+            {`Should ${questionField(detail.questions[focus])} = `}
+            <SourceRef evidence={evidence} subject={questionSubject(focus)}>
+              {focusValue}
+            </SourceRef>
+            ?
+          </p>
+          {rowsEntry ? (
+            <div data-testid="task-single-rows">
+              <QuestionRowsToggle
+                doc={doc}
+                task={detail}
+                questionIndex={0}
+                open={singleRowsOpen}
+                onToggle={() => setSingleRowsOpen((open) => !open)}
+                bounded
+              />
+            </div>
+          ) : (
+            scope && (
+              <p data-testid="task-scope" className="text-sm [overflow-wrap:anywhere]">
+                {scope}
+              </p>
+            )
+          )}
           {readOnly ? (
             <Notice>{readOnly}</Notice>
           ) : (
@@ -220,6 +232,26 @@ const ReviewTaskView = ({
           )}
         </div>
       </Card>
+
+      {!single && (
+        <ReviewTaskQuestionList
+          doc={doc}
+          task={detail}
+          focus={focus}
+          onFocus={(i) => openQuestion(questionSubject(i))}
+        />
+      )}
+
+      {fromPublication && <PublicationFileNotice />}
+
+      <ReviewValueDetail
+        evidence={evidence}
+        subject={questionSubject(focus)}
+        value={focusValue}
+        rules={first.rules}
+        sources={doc.evidence.sources}
+        meta={meta}
+      />
 
       {history.length > 0 && (
         <Card
@@ -242,6 +274,8 @@ const ReviewTaskView = ({
           </div>
         </Card>
       )}
+
+      <ReviewStorageNotice mode={storageMode} />
 
       {commenter ? (
         <CommentThread
@@ -269,11 +303,11 @@ const ReviewTaskView = ({
   );
 
   return (
-    <div data-testid="review-task" className="my-6 flex min-w-0 flex-col gap-6">
-      <div data-testid="task-header" className="flex flex-col gap-3">
+    <div data-testid="review-task" className="my-3 flex min-w-0 flex-col gap-3 sm:my-6 sm:gap-6">
+      <div data-testid="task-header" className="flex flex-col gap-2 sm:gap-3">
         <PageHeader
           title={
-            <span data-testid="task-header-title">
+            <span data-testid="task-header-title" className="text-lg leading-snug sm:text-[length:inherit] sm:leading-[inherit]">
               <PaperLink topicId={topicId} paperId={task.paperId} /> · {detail.title}
             </span>
           }
@@ -289,53 +323,8 @@ const ReviewTaskView = ({
               <StatusChip tone={stateTone(taskState)}>{taskState}</StatusChip>
             </span>
           }
-          description={
-            <>
-              <span data-testid="task-header-kind" className="block font-bold">
-                {kindHeading(detail.kind)}
-              </span>
-              {detail.source_line && (
-                <span
-                  data-testid="task-header-source"
-                  className="block [overflow-wrap:anywhere]"
-                >
-                  {detail.source_line}
-                </span>
-              )}
-              <span
-                data-testid="task-header-questions"
-                className="block [overflow-wrap:anywhere]"
-              >
-                {single
-                  ? `1 question${
-                      rowEntries > 1
-                        ? ` · it applies to ${rowEntries.toLocaleString("en-US")} rows; the decision covers every one.`
-                        : "."
-                    }`
-                  : `${count(n, "question", "questions")}${
-                      detail.citations.length > 1
-                        ? `, all citing the same ${detail.citations.length.toLocaleString("en-US")} quotes`
-                        : ""
-                    } (${count(rowEntries, "row entry", "row entries")}) · one decision covers every question.`}
-              </span>
-            </>
-          }
         />
-        {single && detail.questions[0].spans && (
-          <div data-testid="task-single-rows">
-            <QuestionRowsToggle
-              doc={doc}
-              task={detail}
-              questionIndex={0}
-              open={singleRowsOpen}
-              onToggle={() => setSingleRowsOpen((open) => !open)}
-              bounded
-            />
-          </div>
-        )}
       </div>
-
-      {fromPublication && <PublicationFileNotice />}
 
       <ReviewLayout
         evidence={evidence}

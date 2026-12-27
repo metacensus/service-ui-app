@@ -97,7 +97,7 @@ describe("reviewEvidence", () => {
     const evidence = reviewEvidence(doc, detail, { files: {}, anchors: {}, ...labels });
     const questions = (id: string) => id.startsWith("q-");
     expect(evidence.subjects.filter((s) => questions(s.id))).toEqual([
-      { id: "q-0", text: "12", label: "n_events" },
+      { id: "q-0", text: "12", label: "n events" },
       { id: "q-1", text: "cohort", label: "design" },
       { id: "q-2", text: "No value in extraction", label: "arm" },
     ]);

@@ -166,8 +166,7 @@ test("a link naming a run and a paper opens Data on that run with the paper open
   const later = { ...run, id: "r2", name: "run-2", recorded: "2026-12-02T00:00:00Z" };
   await page.route(`**${api}/topic/t1/run`, (route) => route.fulfill(json({ items: [run, later] })));
   await page.goto("/topics/t1/topic-review/data?mode=table&open=p1&paper=p1&run=r1");
-  await expect(page.getByText("run-1")).toBeVisible();
-  await expect(page.getByText("run-2")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Run", exact: true })).toHaveValue("r1");
   await expect(page.getByText("outcome-a")).toBeVisible();
   await expect(page).toHaveURL(/run=r1/);
   await expect(page).toHaveURL(/open=p1/);

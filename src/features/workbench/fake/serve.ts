@@ -2,7 +2,7 @@ import { apiPrefix } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 import type { Fake, FakeResponse } from "./fake";
 
-const SERVED = new RegExp(`^${apiPrefix}/topic/[^/]+/(analysis(-spec)?|run)(/|$)`);
+const SERVED = new RegExp(`^${apiPrefix}/topic/[^/]+/(analysis(-spec)?|run|paper-filter-preview)(/|$)`);
 
 const respond = ({ status, body }: FakeResponse) => ({
   status,

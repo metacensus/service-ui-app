@@ -1,17 +1,17 @@
-import { latestSealed, type Evidence, type Place } from "@metacensus/library-ui";
+import { latestSealed, runFieldName, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
   ResultEvidence_Kind,
-  Value_Kind,
   type Result,
   type ResultCell,
+  type ResultRow,
   type ResultSummary,
   type ReviewItem,
   type ReviewSet,
   type Run,
   type RunFrame_Entity,
-  type Value,
+  type Vocabulary,
 } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { formatDateTime } from "@/lib/date";
@@ -44,10 +44,17 @@ export type RunResultsData = {
   runWideItems: ReviewItem[];
 };
 
-/** The run `runId` names, sealed or not, or without one the most recently recorded sealed run; `null` when there is no such run. */
-export function selectRun(runs: Run[], runId?: string): Run | null {
-  if (runId) return runs.find((r) => r.id === runId) ?? null;
-  return latestSealed(runs);
+/** Why no run is selected: the topic has no run, none is sealed, or the address names an id the topic lacks. */
+export type NoRunWhy = "none" | "unsealed" | "unknown";
+
+export type RunSelection = { run: Run | null; why?: NoRunWhy };
+
+/** The run `runId` names, sealed or not, or without one the most recently recorded sealed run; `why` says what is missing when `run` is null. */
+export function runSelection(runs: Run[], runId?: string): RunSelection {
+  const run = runId ? (runs.find((r) => r.id === runId) ?? null) : latestSealed(runs);
+  if (run) return { run };
+  if (runId) return { run, why: "unknown" };
+  return { run, why: runs.length > 0 ? "unsealed" : "none" };
 }
 
 export const runLabel = (run: Pick<Run, "name" | "recorded">): string => (run.recorded ? `${run.name}, ${formatDateTime(run.recorded)}` : run.name);
@@ -88,29 +95,24 @@ export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[
 export const runResultsUnavailable = (error: unknown) =>
   error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
 
-export function valueText(v: Value): string {
-  switch (v.kind) {
-    case Value_Kind.Text:
-      return v.text;
-    case Value_Kind.Number:
-      return v.number;
-    case Value_Kind.Flag:
-      return v.flag ? "Yes" : "No";
-    case Value_Kind.Term:
-      return v.term?.printed || v.term?.id || "";
-    case Value_Kind.Quantity:
-      return [v.quantity?.asPrinted, v.quantity?.scale].filter(Boolean).join(" ");
-    case Value_Kind.Missing:
-      return `Missing: ${v.missing.replaceAll("_", " ")}`;
-    default:
-      return "";
-  }
-}
+/** The terms of a run whose vocabularies are not read, so every entry shows as unread. */
+export const UNREAD = runTerms({});
 
-export const cellText = (c: ResultCell) => c.values.map(valueText).join(", ");
+/** A run's terms: its vocabularies' entries and the engine's fixed words, read for `engineVersion`. */
+export const termsOf = (run: Run | undefined, vocabularies?: readonly Vocabulary[]): RunTerms =>
+  runTerms({ vocabularies, engineVersion: run?.engine?.version });
+
+/** A cell's values as words, in the run's terms. */
+export const cellText = (c: ResultCell, terms: RunTerms) => c.values.map((v) => terms.value(v)).join(", ");
 /** The subject a cell's SourceRef names, and the cell a review item covers. */
 export const cellSubject = (rowKey: string, field: string) => JSON.stringify([rowKey, field]);
 export const itemSubject = (key: string) => `item:${key}`;
+
+export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
+  if (item.summary) return item.summary;
+  const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
+  return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
+}
 
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */
 type EvidenceOf = {
@@ -120,10 +122,11 @@ type EvidenceOf = {
   result: Result | null | undefined;
   items?: readonly ReviewItem[];
   pdf?: PdfSource;
+  terms: RunTerms;
 };
 
 /** The run's text is the engine's rendering of the paper, not its PDF, so each place lands as approximate. The source is keyed by the PDF's digest, or the paper's id without one. */
-export function runEvidence({ paperId, title, name, result, items = [], pdf }: EvidenceOf): Evidence {
+export function runEvidence({ paperId, title, name, result, items = [], pdf, terms }: EvidenceOf): Evidence {
   const sha256 = pdf?.sha256 || paperId;
   const places: Place[] = (result?.evidence ?? []).map((e) => ({
     id: e.key,
@@ -152,7 +155,8 @@ export function runEvidence({ paperId, title, name, result, items = [], pdf }: E
   };
   for (const row of result?.rows ?? [])
     for (const cell of row.cells)
-      add(cellSubject(row.key, cell.field), cellText(cell), cell.field, cellEvidenceKeys(cell));
-  for (const item of items) add(itemSubject(item.key), item.summary, item.kind, item.evidenceKeys);
+      add(cellSubject(row.key, cell.field), cellText(cell, terms), cell.field, cellEvidenceKeys(cell));
+  for (const item of items)
+    add(itemSubject(item.key), reviewItemText(item, result?.rows ?? []), terms.reviewKind(item.kind), item.evidenceKeys);
   return evidence;
 }

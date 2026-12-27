@@ -1,24 +1,55 @@
-import { Prop_Type } from "@metacensus/library-api";
+import type { Read } from "@/features/topic-dashboard/data/read";
+import { unreadLines } from "@/features/topic-dashboard/data/unread";
+import {
+  LINE_NEEDS,
+  openLines,
+  type LineKey,
+  type OpenLine,
+  type OpenRecords,
+} from "@/features/topic-dashboard/model/open";
 
 export type TopicRef = { id: string; name: string };
 
 export type TopicRow = TopicRef & {
-  /** Statements waiting on the member's vote. */
-  awaiting: number | undefined;
-  /** When the member joined the topic. */
   joined: string | undefined;
 };
 
-/** The topic's live statements the member has no vote on. */
-export const awaitingVote = (
-  props: readonly { id: string; content?: { type: Prop_Type }; removal?: unknown }[],
-  myVotes: readonly { content?: { propId: string }; removal?: unknown }[]
-): number => {
-  const voted = new Set(myVotes.filter((vote) => !vote.removal).map((vote) => vote.content?.propId));
-  return props.filter(
-    (prop) => prop.content?.type === Prop_Type.Statement && !prop.removal && !voted.has(prop.id)
-  ).length;
+export type TopicOpen = {
+  topic: TopicRef;
+  lines: OpenLine[];
+  /** The lines whose reads failed. */
+  lost: LineKey[];
+  /** Whether a line is still waiting on a read that has not failed. */
+  arriving: boolean;
+  /** Refetches only the failed reads. */
+  retry: () => void;
 };
+
+/** Review is not read here: its reads are a review set of megabytes per run, and each topic's dashboard counts it. */
+type HomeRead = Exclude<keyof OpenRecords, "review">;
+export type HomeReads = {
+  [K in HomeRead]: Read & { data: OpenRecords[K] | undefined };
+};
+
+export const HOME_LINES = (Object.keys(LINE_NEEDS) as LineKey[]).filter((key): key is Exclude<LineKey, "review"> => key !== "review");
+
+/** The member's open lines in a topic from its reads. `review` is `undefined`, so `openLines` leaves its line out. */
+export function openOf(topic: TopicRef, reads: HomeReads): TopicOpen {
+  const records = {
+    props: reads.props.data,
+    myVotes: reads.myVotes.data,
+    papers: reads.papers.data,
+    screening: reads.screening.data,
+  };
+  const { lost, arriving, retry } = unreadLines(HOME_LINES, records, reads);
+  return {
+    topic,
+    lines: openLines(topic.id, { ...records, review: undefined }),
+    lost,
+    arriving,
+    retry: retry(lost),
+  };
+}
 
 /** The stored ids are oldest first. */
 export const recentTopics = (ids: string[] | undefined, topics: TopicRef[]): TopicRef[] =>

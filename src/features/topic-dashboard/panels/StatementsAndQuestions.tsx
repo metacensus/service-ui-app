@@ -1,4 +1,4 @@
-import { evidenceQuestionsQuery } from "@/features/analysis";
+import { evidenceQuestionsQuery, isUnclaimed } from "@/features/analysis";
 import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useRouterLink } from "@/lib/routerLink";
@@ -108,14 +108,14 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
 
   const statements = props.data && votes.data && members.members ? statementRows(props.data, votes.data, members.members) : null;
   const evidence = questions.data ? questionRows(questions.data) : null;
-  const unclaimed = evidence ? evidence.filter((row) => row.holders.length === 0).length : 0;
+  const unclaimed = questions.data ? questions.data.filter(isUnclaimed).length : 0;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Card
         title="Consensus statements"
         level={2}
-        actions={
+        action={
           statements &&
           statements.length > 0 && (
             <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
@@ -135,9 +135,7 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
                 {member ? "Propose a statement" : "Open Statements"}
               </Button>
             }
-          >
-            No statements yet.
-          </EmptyState>
+           title="No statements yet." />
         ) : (
           <ul className="flex min-w-0 flex-col gap-4">
             {statements.slice(0, LIMIT).map((row) => (
@@ -149,13 +147,13 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
       <Card
         title="Evidence questions"
         level={2}
-        actions={
+        action={
           evidence &&
           evidence.length > 0 && (
             <>
               {unclaimed > 0 && (
                 <Button variant="secondary" href={unclaimedPage.href} {...unclaimedPage.linkProps}>
-                  {unclaimed} unclaimed
+                  {counted(unclaimed, "unclaimed question", "unclaimed questions")}
                 </Button>
               )}
               <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
@@ -176,9 +174,9 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
                 Open Analysis
               </Button>
             }
-          >
-            No evidence questions yet. The topic can hold papers without one.
-          </EmptyState>
+           title="No evidence questions yet.">
+The topic can hold papers without one.
+</EmptyState>
         ) : (
           <ul className="flex min-w-0 flex-col gap-3">
             {evidence.slice(0, LIMIT).map((row) => (

@@ -2,7 +2,6 @@ import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
-  type PublicationFile,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";

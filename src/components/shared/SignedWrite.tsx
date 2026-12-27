@@ -23,8 +23,8 @@ import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
  */
 type SignsOptions = { busy?: boolean; signing?: string; asks?: Asks };
 
-/** The one badge of a press that makes no signature of the member's own, as an upload does: MetaCensus seals the file it stores. */
-export const sealedBadges: ButtonBadge[] = ["org-signature"];
+/** The one badge of a press that makes no signature of the member's own, as an upload does: MetaCensus seals the file it stores, and the seal draws as `org-seal`. */
+export const sealedBadges: ButtonBadge[] = ["org-seal"];
 
 /** What signsProps spreads, held to Button's props so a prop the library renames fails to compile. */
 type SigningButtonProps = Partial<ComponentProps<typeof Button>>;
@@ -88,7 +88,7 @@ export function SigningExplanation() {
       title="Your signature"
       confirmLabel="Continue"
       onConfirm={() => answerExplanation(true)}
-      onCancel={() => answerExplanation(false)}
+      onClose={() => answerExplanation(false)}
     >
       Your device will ask for your fingerprint, face or PIN. That signs {signing}, so anyone can check it came from you and was not changed.
     </ConfirmDialog>

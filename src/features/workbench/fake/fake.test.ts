@@ -2,6 +2,9 @@ import {
   Analysis_Status,
   AnalysisDrop_Reason,
   AnalysisChatMessage_Role,
+  AnalysisFilter_Operator,
+  AnalysisMeasure_Kind,
+  PaperFilter_Paper_Outcome,
   AnalysisSandbox_Kind,
   ApiError,
   Client,
@@ -13,8 +16,10 @@ import { SPEC, studiesFixture } from "../studies/fixtures";
 import { createFake, type FakeOptions } from "./fake";
 import * as fixtures from "./fixtures";
 import { FixtureBuilder, TOPIC } from "./fixtures";
+import { contentOf, draftFor } from "../spec/model";
 import { previewOf } from "./preview";
 import { fakeFetch } from "./serve";
+import { yourDataFixture } from "../your-data/fixtures";
 
 const client = (options?: FakeOptions) =>
   new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake(options)) });
@@ -77,6 +82,31 @@ describe("the Analysis fake", () => {
     const started = await start(1);
     expect([started.status, started.sandbox]).toEqual([Analysis_Status.Running, AnalysisSandbox_Kind.StatsR]);
     expect((await api.listAnalyses({ topicId: TOPIC })).map((a) => a.id)).toContain(started.id);
+  });
+
+  it("creates a spec with nothing set, refuses its confirmation 422 incomplete, and confirms once an update sets all four", async () => {
+    const api = client();
+    const created = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(fixtures.RUN, "s001") });
+    expect(created.revision).toBe(1);
+    expect(created.fromProposal).toBe(0);
+    expect(await failure(api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: 1 }))).toMatchObject({ status: 422, failure: { code: "incomplete" } });
+
+    const filter = (field: string) => ({ field, operator: AnalysisFilter_Operator.In, values: ["a"], acts: [] });
+    const set = await api.updateAnalysisSpec({
+      ...contentOf(created),
+      topicId: TOPIC,
+      analysisSpecId: created.id,
+      expectedRevision: 1,
+      fromProposal: 0,
+      selection: { ...created.selection!, outcome: filter("o"), exposure: filter("e"), comparator: filter("c"), measure: AnalysisMeasure_Kind.OddsRatio },
+    });
+    expect((await api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: set.revision })).revision).toBe(2);
+  });
+
+  it("answers a stale confirm of an incomplete revision 409", async () => {
+    const api = client();
+    const created = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(fixtures.RUN, "s001") });
+    expect(await failure(api.setAnalysisConfirmation({ topicId: TOPIC, analysisSpecId: created.id, revision: 7 }))).toMatchObject({ status: 409, failure: { code: "stale_revision" } });
   });
 
   it("drops no row as having no effect where its fixture names no effect fields", async () => {
@@ -187,6 +217,77 @@ describe("the Run routes", () => {
   it("answers 501 unimplemented when unavailable", async () => {
     const error = await failure(client({ unavailable: true }).listRuns({ topicId: TOPIC }));
     expect([error.status, error.failure?.code]).toEqual([501, "unimplemented"]);
+  });
+});
+
+describe("the paper filter preview", () => {
+  const fixture = yourDataFixture();
+  const filter = (field: string, values: string[], operator = AnalysisFilter_Operator.In) => ({ field, operator, values, acts: [] });
+  const preview = (filters: ReturnType<typeof filter>[], options: FakeOptions = {}, at: { runId?: string; schemaVersion?: string } = {}) => {
+    const fake = createFake({ fixture, ...options });
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(fake) });
+    return { fake, call: api.previewPaperFilter({ topicId: TOPIC, runId: at.runId ?? "run-1", schemaVersion: at.schemaVersion ?? "s001", filters }) };
+  };
+  const outcomes = async (filters: ReturnType<typeof filter>[]) =>
+    Object.fromEntries((await preview(filters).call).papers.map((paper) => [paper.paperId, [paper.outcome, paper.droppedBy]]));
+
+  it("names each paper the run holds, a paper with no row at the schema version NoResult", async () => {
+    expect(await outcomes([])).toEqual({
+      "paper-1": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-2": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-3": [PaperFilter_Paper_Outcome.Kept, []],
+      "paper-0": [PaperFilter_Paper_Outcome.NoResult, []],
+    });
+  });
+
+  it("keeps a paper with the rows every filter keeps, and names a filter that keeps none of a paper's rows", async () => {
+    const kept = await preview([filter("setting", ["inpatient"]), filter("outcome", ["toxicity"])]).call;
+    expect(kept.papers.find((paper) => paper.paperId === "paper-1")).toMatchObject({ outcome: PaperFilter_Paper_Outcome.Kept, rowIds: ["paper-1-0", "paper-1-1"] });
+    expect(await outcomes([filter("setting", ["inpatient"]), filter("region", ["US"]), filter("outcome", ["survival"])])).toMatchObject({
+      "paper-1": [PaperFilter_Paper_Outcome.Filtered, ["region", "outcome"]],
+      "paper-2": [PaperFilter_Paper_Outcome.Filtered, ["setting", "region", "outcome"]],
+    });
+  });
+
+  it("answers NoRow where each filter keeps some row of a paper and no one row passes them all", async () => {
+    expect(await outcomes([filter("region", ["EU"]), filter("outcome", ["response"])])).toMatchObject({ "paper-1": [PaperFilter_Paper_Outcome.NoRow, []] });
+  });
+
+  it("counts a not-in filter by the rows that do not hold the value", async () => {
+    expect(await outcomes([filter("setting", ["inpatient"], AnalysisFilter_Operator.NotIn)])).toMatchObject({
+      "paper-1": [PaperFilter_Paper_Outcome.Filtered, ["setting"]],
+      "paper-2": [PaperFilter_Paper_Outcome.Kept, []],
+    });
+  });
+
+  it("refuses 400 paper_filter_invalid for an unset operator, an empty list of values or a field twice", async () => {
+    for (const filters of [[filter("setting", ["inpatient"], AnalysisFilter_Operator.Unspecified)], [filter("setting", [])], [filter("setting", ["inpatient"]), filter("setting", ["outpatient"])]]) {
+      const error = await failure(preview(filters).call);
+      expect([error.status, error.failure?.code]).toEqual([400, "paper_filter_invalid"]);
+    }
+  });
+
+  it("refuses 422 invalid_content for a run, schema version, field or value the fixture lacks", async () => {
+    for (const [filters, at] of [
+      [[], { runId: "run-9" }],
+      [[], { schemaVersion: "s009" }],
+      [[filter("nowhere", ["a"])], {}],
+      [[filter("setting", ["on the moon"])], {}],
+    ] as const) {
+      const error = await failure(preview([...filters], {}, at).call);
+      expect([error.status, error.failure?.code]).toEqual([422, "invalid_content"]);
+    }
+  });
+
+  it("records each body posted, a refused one too, and answers 501 for this route alone when unpreviewed", async () => {
+    const { fake, call } = preview([filter("setting", ["inpatient"])]);
+    await call;
+    expect(fake.state().previews).toEqual([{ topicId: TOPIC, runId: "run-1", schemaVersion: "s001", filters: [filter("setting", ["inpatient"])] }]);
+    const unpreviewed = preview([filter("setting", ["inpatient"])], { unpreviewed: true });
+    expect((await failure(unpreviewed.call)).failure?.code).toBe("unimplemented");
+    expect(unpreviewed.fake.state().previews).toEqual([]);
+    const api = new UnsignedClient({ baseUrl: "", fetch: fakeFetch(createFake({ fixture, unpreviewed: true })) });
+    expect(await api.listAnalysisSpecs({ topicId: TOPIC })).not.toEqual([]);
   });
 });
 

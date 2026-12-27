@@ -25,7 +25,7 @@ const directory = () => new Map([[org.keyId, org.keys.publicKey]]);
 
 describe("sealProtectionsOf", () => {
   it("shows one organization key for a record its seal covers, under the organization's key", async () => {
-    expect(await sealProtectionsOf(await sealed(org, file, type), type, directory())).toEqual(["org-signature"]);
+    expect(await sealProtectionsOf(await sealed(org, file, type), type, directory())).toEqual(["org-seal"]);
   });
 
   it("shows nothing for a record with no seal", async () => {
@@ -96,7 +96,7 @@ describe("sealProtectionsOf over a seal Go made", () => {
   it("shows one organization key, and nothing once the file changed", async () => {
     const key = await decodePublicKey(goKey);
     const directory = new Map([[await keyId(key), key]]);
-    expect(await sealProtectionsOf(goFile, type, directory)).toEqual(["org-signature"]);
+    expect(await sealProtectionsOf(goFile, type, directory)).toEqual(["org-seal"]);
     expect(await sealProtectionsOf({ ...goFile, sha256: "cd".repeat(32) } as typeof goFile, type, directory)).toEqual([]);
   });
 });

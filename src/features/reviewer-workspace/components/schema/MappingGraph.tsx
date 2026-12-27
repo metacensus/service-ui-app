@@ -1,11 +1,17 @@
-import { useId, useMemo, useState } from "react";
-import { SearchInput } from "@metacensus/library-ui";
+import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { Menu, Preview, SearchInput, Tooltip } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 import {
-  COLUMN_SHOWN,
+  emptyViews,
+  GRAPH_KINDS,
+  isMore,
+  itemsOf,
   layoutOf,
+  lineId,
+  linksOf,
   traceOf,
+  type ColumnOrder,
   type ColumnView,
   type GraphKind,
   type GraphNode,
@@ -19,17 +25,27 @@ import { KINDS, KindTip } from "./kinds";
 /** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
 const GUTTER = 72;
-const COLUMNS: Record<GraphKind, { head: string; unit: [string, string] }> = {
-  wording: { head: "Printed", unit: ["wording", "wordings"] },
-  field: { head: "Field", unit: ["field", "fields"] },
-  value: { head: "Value", unit: ["value", "values"] },
+/** Each column's name, its unit, and what it holds, which its head previews. */
+const COLUMNS: Record<GraphKind, { head: string; unit: [string, string]; about: string }> = {
+  wording: { head: "Printed", unit: ["wording", "wordings"], about: "The words each paper printed, as the run found them." },
+  field: { head: "Field", unit: ["field", "fields"], about: "The fields that read those words." },
+  value: { head: "Value", unit: ["value", "values"], about: "What each field read the words as: an entry of the field's list, or one waiting to join it." },
 };
-const KIND_ORDER: GraphKind[] = ["wording", "field", "value"];
-/** The gaps, each between a column and the next, with what it says its lines are. */
+/** What each order is called. */
+const ORDERS: Record<ColumnOrder, string> = { most: "Most rows", fewest: "Fewest rows", fields: "Field order" };
+/**
+ * The gaps, each between a column and the next: what it says its lines are,
+ * and how a line says what it joins, its field the subject.
+ */
 const GAPS = [
-  { from: "wording", label: "Each field read from the wordings it names" },
-  { from: "field", label: "Each value read by the fields that name it" },
+  { from: "wording", label: "Lines from each wording to the field that read it", says: (wording: string, field: string) => `${field} read ${wording}` },
+  { from: "field", label: "Lines from each field to the value it became", says: (field: string, value: string) => `${field} became ${value}` },
 ] as const;
+const gapOf = (kind: GraphKind) => GAPS.find((gap) => gap.from === kind)!;
+const inRows = (rows: number) => `in ${rows} ${rows === 1 ? "row" : "rows"}`;
+/** The readings the path line names before it counts the rest. */
+const SAID = 5;
+const readings = (n: number, more = false) => `${n} ${more ? "more " : ""}${n === 1 ? "reading" : "readings"}`;
 
 /** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
 const isSelf = (node: GraphNode, key: string | null) =>
@@ -45,11 +61,65 @@ type NodeProps = {
   onPoint: (on: boolean) => void;
 };
 
-/** A box fills its slot; the icon, where it has one, sits beside the button, which names it by `aria-describedby`. */
+/** The hourglass's words, so the mark and the preview say the same. */
+const WAITING = KINDS.waiting.label.charAt(0).toUpperCase() + KINDS.waiting.label.slice(1);
+
+/** What a value's preview shows: its name, then its entry's scope and excludes, or that it waits. */
+function ValueDetails({ node }: { node: GraphNode }) {
+  return (
+    <>
+      <p className="m-0 font-medium">{node.name}</p>
+      {node.waiting ? (
+        <p className="m-0">{WAITING}: no entry of its list holds it yet.</p>
+      ) : (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+          {node.scope && (
+            <>
+              <dt className="text-muted-foreground">Covers</dt>
+              <dd className="m-0">{node.scope}</dd>
+            </>
+          )}
+          {node.excludes && (
+            <>
+              <dt className="text-muted-foreground">Does not cover</dt>
+              <dd className="m-0">{node.excludes}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </>
+  );
+}
+
+/**
+ * A box fills its slot; the icon, where it has one, sits beside the button,
+ * which names it by `aria-describedby`. A value that waits, or whose entry has
+ * a scope or excludes, previews them on hover or focus; any other box names
+ * itself by its title.
+ */
 function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
   const tip = useId();
   const rows = `${node.rows} ${node.rows === 1 ? "row" : "rows"}`;
   const note = node.shared > 1 ? `${rows} · ${node.shared} fields at once` : rows;
+  const previewed = node.waiting || node.scope !== "" || node.excludes !== "";
+  const button = (
+    <button
+      aria-describedby={node.waiting ? tip : undefined}
+      aria-pressed={state === "selected"}
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
+      data-node={node.key}
+      data-pointed={pointed}
+      data-state={state}
+      title={previewed ? undefined : node.name}
+      type="button"
+      onBlur={() => onPoint(false)}
+      onClick={onSelect}
+      onFocus={() => onPoint(true)}
+    >
+      <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
+      <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
+    </button>
+  );
   return (
     <div
       className={cn(
@@ -65,22 +135,13 @@ function Box({ node, state, pointed, onSelect, onPoint }: NodeProps) {
       onPointerLeave={() => onPoint(false)}
     >
       {node.waiting && <KindTip id={tip} of="waiting" />}
-      <button
-        aria-describedby={node.waiting ? tip : undefined}
-        aria-pressed={state === "selected"}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 bg-transparent p-0 text-left focus-visible:outline-hidden"
-        data-node={node.key}
-        data-pointed={pointed}
-        data-state={state}
-        title={node.name}
-        type="button"
-        onBlur={() => onPoint(false)}
-        onClick={onSelect}
-        onFocus={() => onPoint(true)}
-      >
-        <span className="truncate">{node.kind === "wording" ? `“${node.name}”` : node.name}</span>
-        <span className="ml-auto shrink-0 text-xs tabular-nums">{note}</span>
-      </button>
+      {previewed ? (
+        <Preview className="grid max-w-sm gap-1 text-sm" details={<ValueDetails node={node} />}>
+          {button}
+        </Preview>
+      ) : (
+        button
+      )}
     </div>
   );
 }
@@ -112,6 +173,77 @@ function Toggle({ slot, kind, state, pointed, onToggle }: ToggleProps) {
   );
 }
 
+type GapProps = {
+  gap: (typeof GAPS)[number];
+  lines: PlacedLine[];
+  height: number;
+  wordsOf: (line: PlacedLine) => string;
+  stateOf: (line: PlacedLine) => State;
+  traced: (line: PlacedLine) => boolean;
+};
+
+/**
+ * The lines between two columns, one tab stop whose lines the arrow keys walk
+ * in slot order. A line names itself by its words, shown on hover and on
+ * focus, and draws in the pointed colour while hovered or focused.
+ */
+function Gap({ gap, lines, height, wordsOf, stateOf, traced }: GapProps) {
+  const ordered = useMemo(() => [...lines].sort((a, b) => a.from.slot - b.from.slot || a.to.slot - b.to.slot), [lines]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const stop = ordered.some((line) => lineId(line) === current) ? current : ordered[0] && lineId(ordered[0]);
+  const move = (event: KeyboardEvent<SVGPathElement>, at: number) => {
+    const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: ordered.length - 1 } as Record<string, number>)[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    event.currentTarget.ownerSVGElement?.querySelectorAll<SVGPathElement>("[data-line-target]")[Math.max(0, Math.min(ordered.length - 1, to))]?.focus();
+  };
+  return (
+    <svg aria-label={gap.label} className="pointer-events-none block" height={height} role="group" viewBox={`0 0 ${GUTTER} ${height}`} width={GUTTER}>
+      {ordered.map((line) => (
+        <path
+          className={cn("fill-none stroke-mc-line-accent", stateOf(line) === "dim" && "opacity-15")}
+          d={curve(line)}
+          data-link={lineId(line)}
+          data-rows={line.rows}
+          data-state={stateOf(line)}
+          key={lineId(line)}
+          strokeWidth={1.5}
+        />
+      ))}
+      {ordered
+        .filter((line) => traced(line) || lineId(line) === hot)
+        .map((line) => (
+          <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={lineId(line)} key={lineId(line)} strokeWidth={2.5} />
+        ))}
+      {ordered.map((line, at) => {
+        const id = lineId(line);
+        return (
+          <Tooltip key={id} label={wordsOf(line)}>
+            <path
+              className="fill-none stroke-transparent outline-none"
+              d={curve(line)}
+              data-line-target={id}
+              role="img"
+              strokeWidth={16}
+              style={{ pointerEvents: "stroke" }}
+              tabIndex={id === stop ? 0 : -1}
+              onBlur={() => setHot(null)}
+              onFocus={() => {
+                setCurrent(id);
+                setHot(id);
+              }}
+              onKeyDown={(event) => move(event, at)}
+              onPointerEnter={() => setHot(id)}
+              onPointerLeave={() => setHot(null)}
+            />
+          </Tooltip>
+        );
+      })}
+    </svg>
+  );
+}
+
 const centre = (slot: number) => slot * ROW + ROW / 2;
 const curve = (line: PlacedLine) => {
   const a = centre(line.from.slot);
@@ -129,63 +261,101 @@ type Props = {
 
 /**
  * An entity's printed wordings, the fields that read them and the values those
- * read, in three columns joined by curved lines. A column shows its first
- * `COLUMN_SHOWN` items by row count, with a search over it once it holds more;
- * "+n more" opens the rest and the foot the items with no rows. Each gap is
- * `GUTTER` wide and holds an SVG at that size, a line running from the edge of
- * one column to the edge of the next, and a slot is `ROW` tall in its column and
- * in the line: a box and a line meet at every width. A box and a line never move:
- * the selection fades what lies off its path, and pointing traces a path in a
- * second colour on top.
+ * read, in three columns joined by curved lines. Each head holds the kind's icon
+ * and the name, one button previewing what the column holds, then the count, a
+ * search and an ordering; a column shows its first
+ * `COLUMN_SHOWN` items in that order; "+n more" opens the rest and the foot the
+ * items with no rows.
+ *
+ * Each gap is `GUTTER` wide and holds an SVG at that size, a line running from the
+ * edge of one column to the edge of the next, and a slot is `ROW` tall in its
+ * column and in the line: a box and a line meet at every width. A box and a line
+ * never move: the selection fades what lies off its path, and pointing traces a
+ * path in a second colour on top. Under the columns, a status line says the
+ * selection's path in words: its first `SAID` readings, held-back ones
+ * included, then how many more.
  */
 export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Props) {
-  const [views, setViews] = useState<Record<GraphKind, ColumnView>>({
-    wording: { query: "", open: false, empty: false },
-    field: { query: "", open: false, empty: false },
-    value: { query: "", open: false, empty: false },
-  });
+  const [views, setViews] = useState(emptyViews);
   const change = (kind: GraphKind, over: Partial<ColumnView>) => setViews((now) => ({ ...now, [kind]: { ...now[kind], ...over } }));
-  const all: Record<GraphKind, GraphNode[]> = { wording: graph.wordings, field: graph.fields, value: graph.values };
-  const { slots, lines } = useMemo(() => layoutOf(graph, views), [graph, views]);
+  const all = useMemo(() => itemsOf(graph), [graph]);
+  const searching = GRAPH_KINDS.some((kind) => views[kind].query.trim() !== "");
+  const { slots, lines, kept } = useMemo(() => layoutOf(graph, views), [graph, views]);
   const selection = useMemo(() => (selected === null ? undefined : traceOf(graph, selected)), [graph, selected]);
   // Pointing at an item of the selection adds nothing.
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
-  const height = Math.max(ROW, ...KIND_ORDER.map((kind) => slots[kind].length * ROW));
-  const named = useMemo(() => new Map([...graph.wordings, ...graph.fields, ...graph.values].map((node) => [node.key, node.name])), [graph]);
-  const nameOf = (key: string) => named.get(key) ?? key;
-  const titleOf = (line: PlacedLine) => {
+  const height = Math.max(ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
+  const nodes = useMemo(() => new Map(GRAPH_KINDS.flatMap((kind) => all[kind]).map((node) => [node.key, node])), [all]);
+  // A wording reads as printed, in quotes.
+  const nameOf = (key: string) => {
+    const node = nodes.get(key);
+    return !node ? key : node.kind === "wording" ? `“${node.name}”` : node.name;
+  };
+  const wordsOf = (line: PlacedLine) => {
     const [from, to] = line.ends;
     const more = (end: PlacedLine["from"]) => `${line.hidden} more ${COLUMNS[end.kind].unit[line.hidden === 1 ? 0 : 1]}`;
-    const heldFrom = from.startsWith("more:");
-    const heldTo = to.startsWith("more:");
+    const heldFrom = isMore(from);
+    const heldTo = isMore(to);
     if (heldFrom && heldTo) return `${line.links.length} readings between more ${COLUMNS[line.from.kind].unit[1]} and more ${COLUMNS[line.to.kind].unit[1]}`;
-    if (heldFrom) return `${nameOf(to)} read from ${more(line.from)}`;
-    if (heldTo) return `${more(line.to)} read from ${nameOf(from)}`;
-    return `${nameOf(to)} read from ${nameOf(from)} in ${line.rows} ${line.rows === 1 ? "row" : "rows"}`;
+    const says = gapOf(line.from.kind).says(heldFrom ? more(line.from) : nameOf(from), heldTo ? more(line.to) : nameOf(to));
+    return heldFrom || heldTo ? says : `${says} ${inRows(line.rows)}`;
   };
   const stateOf = (node: GraphNode): State => (!selection ? "normal" : isSelf(node, selected) ? "selected" : selection.nodes.has(node.key) ? "path" : "dim");
   const held = (trace: Trace | undefined, keys: string[]) => trace !== undefined && keys.some((key) => trace.nodes.has(key));
   const onPath = (line: PlacedLine) => selection !== undefined && line.links.some((id) => selection.links.has(id));
   const traced = (line: PlacedLine) => tracing !== undefined && line.links.some((id) => tracing.links.has(id));
+  // The selection's path in words; a point leaves it be, so hovering never moves the page.
+  const told = (selection ? linksOf(graph, selection) : []).map((link) => `${gapOf(nodes.get(link.from)!.kind).says(nameOf(link.from), nameOf(link.to))} ${inRows(link.rows)}`);
 
   return (
     <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
-      {KIND_ORDER.flatMap((kind, i) => {
+      {GRAPH_KINDS.flatMap((kind, i) => {
         const spec = COLUMNS[kind];
+        const Icon = KINDS[kind].Icon;
+        const total = all[kind].length;
+        const unit = spec.unit[total === 1 ? 0 : 1];
+        const orders: ColumnOrder[] = kind === "field" ? ["most", "fewest"] : ["most", "fewest", "fields"];
         const head = (
           <div className="flex flex-col" data-head={kind} key={kind}>
-            <h3 className="flex h-8 items-center gap-1 text-sm font-medium">
-              {spec.head}{" "}
-              <span className="font-normal text-muted-foreground">
-                · {all[kind].length} {spec.unit[all[kind].length === 1 ? 0 : 1]}
-              </span>
-            </h3>
-            {all[kind].length > COLUMN_SHOWN && (
-              <div className="flex h-12 items-center">
-                <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
-              </div>
-            )}
+            <div className="flex h-8 items-center">
+              <h3 className="-m-0.5 min-w-0 truncate p-0.5 text-sm font-medium">
+                <Preview details={<p className="m-0 max-w-xs text-sm">{spec.about}</p>}>
+                  <button
+                    className="inline-flex cursor-help items-center gap-1.5 rounded-sm bg-transparent p-0 align-middle font-medium focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-mc-ink-accent"
+                    data-head-name={kind}
+                    type="button"
+                  >
+                    <Icon className={KINDS[kind].className} />
+                    {spec.head}
+                  </button>
+                </Preview>{" "}
+                <span className="font-normal text-muted-foreground">
+                  · {searching ? `${kept[kind]} of ${total}` : total} {unit}
+                </span>
+              </h3>
+            </div>
+            <div className="flex h-12 items-center">
+              <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
+            </div>
+            <div className="flex h-11 items-center justify-end">
+              <Menu
+                align="end"
+                items={orders.map((id) => ({ id, label: ORDERS[id] }))}
+                selected={[views[kind].order]}
+                trigger={
+                  <>
+                    <span className="sr-only">Order {spec.unit[1]}: </span>
+                    {ORDERS[views[kind].order]}
+                  </>
+                }
+                variant="text"
+                onSelectionChange={(ids) => {
+                  const next = ids.find((id) => id !== views[kind].order);
+                  if (next) change(kind, { order: next });
+                }}
+              />
+            </div>
           </div>
         );
         const caption = i < GAPS.length && (
@@ -195,7 +365,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         );
         return [head, caption];
       })}
-      {KIND_ORDER.flatMap((kind, i) => {
+      {GRAPH_KINDS.flatMap((kind, i) => {
         const body = (
           <div className="relative" data-column={kind} key={kind} style={{ height }}>
             {slots[kind].map((slot, at) => (
@@ -223,37 +393,24 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         );
         const gap = GAPS[i];
         if (!gap) return [body];
-        const mine = lines.filter((line) => line.from.kind === gap.from);
         return [
           body,
-          <svg
-            aria-label={gap.label}
-            className="pointer-events-none block"
+          <Gap
+            gap={gap}
             height={height}
             key={`${kind}-lines`}
-            role="img"
-            viewBox={`0 0 ${GUTTER} ${height}`}
-            width={GUTTER}
-          >
-            {mine.map((line) => (
-              <path
-                className={cn("fill-none stroke-mc-line-accent", selection && !onPath(line) && "opacity-15")}
-                d={curve(line)}
-                data-link={line.id}
-                data-rows={line.rows}
-                data-state={!selection ? "normal" : onPath(line) ? "path" : "dim"}
-                key={line.id}
-                strokeWidth={1.5}
-              >
-                <title>{titleOf(line)}</title>
-              </path>
-            ))}
-            {mine.filter(traced).map((line) => (
-              <path className="fill-none stroke-mc-tint-gold-ink" d={curve(line)} data-pointed-link={line.id} key={line.id} strokeWidth={2.5} />
-            ))}
-          </svg>,
+            lines={lines.filter((line) => line.from.kind === gap.from)}
+            stateOf={(line) => (!selection ? "normal" : onPath(line) ? "path" : "dim")}
+            traced={traced}
+            wordsOf={wordsOf}
+          />,
         ];
       })}
+      <p className="col-span-full mt-2 text-sm text-muted-foreground" data-testid="mapping-path" role="status">
+        {told.length === 0
+          ? "Select a box to read its path in words."
+          : `Path · ${readings(told.length)}: ${[...told.slice(0, SAID), ...(told.length > SAID ? [`and ${readings(told.length - SAID, true)}`] : [])].join("; ")}`}
+      </p>
     </div>
   );
 }

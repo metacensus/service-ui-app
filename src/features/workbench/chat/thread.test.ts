@@ -4,7 +4,7 @@ import { codedFailure } from "@/test/codedFailure";
 import { agentMessage as agents, FixtureBuilder, memberMessage as mine, minute } from "../fake/fixtures";
 import { POLL_MS } from "../run/query";
 import { NOT_CONNECTED, type Messages } from "./seam";
-import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SAVED, NOT_SENT, PENDING } from "./thread";
+import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SENT, PENDING } from "./thread";
 
 const URL = "/api/topic/t1/analysis-spec/as1/message";
 const said = (text: string) => ({ from: "agent", reply: { kind: "text", text } });
@@ -90,12 +90,15 @@ describe("the chat thread", () => {
     expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NO_SANDBOX)]);
   });
 
-  it("says from the start, and to each send, that a held exploration has no conversation yet", async () => {
-    const chat = new ChatThread(undefined);
-    expect(chat.getState().thread).toEqual([said(NOT_SAVED)]);
-    chat.fill("Hello");
-    await chat.send(chat.getState().composer);
-    expect(chat.getState()).toEqual({ thread: [said(NOT_SAVED), { from: "member", text: "Hello" }, said(NOT_SAVED)], composer: "" });
+  it("opens a fresh spec's thread empty and takes a message before any part of the question is set", async () => {
+    const { messages, held } = server();
+    const chat = new ChatThread(messages);
+    chat.open();
+    await vi.runOnlyPendingTimersAsync();
+    expect(chat.getState().thread).toEqual([]);
+    await chat.send("What does this data set hold?");
+    expect(held.map((m) => m.text)).toEqual(["What does this data set hold?"]);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "What does this data set hold?" }, said(PENDING)]);
   });
 
   it("places a started run after the messages recorded before it started, and before those recorded later", async () => {

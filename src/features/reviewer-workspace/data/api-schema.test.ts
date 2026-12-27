@@ -9,6 +9,7 @@ import {
   type Value,
   type Vocabulary,
 } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/apiClient", () => ({ apiClient: {}, is4xx: () => false }));
@@ -134,12 +135,14 @@ const results = [
   ]),
 ];
 
+const termsOf = (held: Vocabulary[]) => runTerms({ vocabularies: held });
+
 const byName = (summary: ReturnType<typeof frameSummaryOf>) =>
   Object.fromEntries(summary.fields.map((f) => [f.name, f]));
 
 describe("frameSummaryOf", () => {
   it("reads the latest frame's fields, qualifying a name two entities share", () => {
-    const summary = frameSummaryOf(latest, [], []);
+    const summary = frameSummaryOf(latest, [], termsOf([]));
     expect(summary.top_n).toBe(TOP_N);
     expect(summary.fields.map((f) => f.name)).toEqual(["arm.label", "colour", "size", "dose.label", "amount"]);
     expect(summary.field_count).toBe(5);
@@ -153,32 +156,33 @@ describe("frameSummaryOf", () => {
   });
 
   it("gives every field empty counts before any result is read", () => {
-    for (const f of frameSummaryOf(latest, [], []).fields)
+    for (const f of frameSummaryOf(latest, [], termsOf([])).fields)
       expect(f).toMatchObject({ total_count: 0, non_null_count: 0, fill_rate: 0, distinct_values: 0, top_values: [] });
   });
 
   it("counts fill over each entity's rows, a missing value as unfilled", () => {
-    const size = byName(frameSummaryOf(latest, results, vocabularies)).size;
+    const size = byName(frameSummaryOf(latest, results, termsOf(vocabularies))).size;
     expect(size).toMatchObject({ total_count: 3, non_null_count: 2, papers_populating: 2, distinct_values: 2 });
     expect(size.fill_rate).toBeCloseTo(2 / 3);
     expect(size.numeric).toEqual({ min: 4, max: 10, count_non_null: 2 });
   });
 
-  it("counts a term by its id when the vocabularies could not be read, as printed when pending", () => {
+  it("counts a term as printed, never by its id, when the vocabularies could not be read", () => {
     const rows = [
       { entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c1", "red"), term("c1", "Red"), term("", "Blue"))] },
     ];
-    expect(byName(frameSummaryOf(latest, [result("p1", rows)], [], true)).colour).toMatchObject({
-      distinct_values: 2,
+    expect(byName(frameSummaryOf(latest, [result("p1", rows)], runTerms({}))).colour).toMatchObject({
+      distinct_values: 3,
       top_values: [
-        { value: "c1", count: 2 },
         { value: "Blue", count: 1 },
+        { value: "red", count: 1 },
+        { value: "Red", count: 1 },
       ],
     });
   });
 
   it("shows a term by its entry's label, or as printed when pending", () => {
-    expect(byName(frameSummaryOf(latest, results, vocabularies)).colour.top_values).toEqual([
+    expect(byName(frameSummaryOf(latest, results, termsOf(vocabularies))).colour.top_values).toEqual([
       { value: "Red", count: 2 },
       { value: "Blue", count: 1 },
     ]);
@@ -187,14 +191,14 @@ describe("frameSummaryOf", () => {
   it("counts a retired id under its replacement's label", () => {
     const retired = [{ ...vocabularies[0], retired: [{ oldId: "c0", reason: "duplicate", version: "v001", replacedBy: "c1", consider: [], targetField: "", migrationRule: "" }] }];
     const rows = [{ entity: "arm", key: "a1", parentKey: "", cells: [cell("colour", term("c0", "scarlet"), term("c1", "red"))] }];
-    expect(byName(frameSummaryOf(latest, [result("p1", rows)], retired)).colour).toMatchObject({
+    expect(byName(frameSummaryOf(latest, [result("p1", rows)], termsOf(retired))).colour).toMatchObject({
       distinct_values: 1,
       top_values: [{ value: "Red", count: 2 }],
     });
   });
 
   it("shows a quantity as printed and counts its value", () => {
-    expect(byName(frameSummaryOf(latest, results, vocabularies)).amount).toMatchObject({
+    expect(byName(frameSummaryOf(latest, results, termsOf(vocabularies))).amount).toMatchObject({
       top_values: [{ value: "2.5 mg", count: 1 }],
       numeric: { min: 2.5, max: 2.5, count_non_null: 1 },
     });
@@ -207,7 +211,7 @@ describe("frameSummaryOf", () => {
       parentKey: "",
       cells: [cell("label", text(i < 2 ? "zz" : `v${String(i).padStart(2, "0")}`))],
     }));
-    const top = byName(frameSummaryOf(latest, [result("p1", rows)], []))["arm.label"].top_values!;
+    const top = byName(frameSummaryOf(latest, [result("p1", rows)], termsOf([])))["arm.label"].top_values!;
     expect(top).toHaveLength(TOP_N);
     expect(top[0]).toEqual({ value: "zz", count: 2 });
     expect(top[1]).toEqual({ value: "v02", count: 1 });
@@ -238,7 +242,7 @@ describe("schemaFramesOf", () => {
     under("s002", "p2", [armRow("a1"), doseRow("d1"), doseRow("d2")]),
     under("s002", "p3", [armRow("a1"), doseRow("d1")]),
   ];
-  const read = schemaFramesOf(adopted, summaries, results, []);
+  const read = schemaFramesOf(adopted, summaries, results, [], termsOf([]));
   const sizeOf = (index: number) => byName(read.frames[index]!.summary).size!;
 
   it("keeps a frame for each schema the run adopted, by digest, in the order adopted", () => {
@@ -261,20 +265,20 @@ describe("schemaFramesOf", () => {
 
   it("keeps each frame's results read so far, those naming its version", () => {
     expect(read.frames.map((f) => f.results.map((r) => r.paperId))).toEqual([["p1"], ["p2", "p3"]]);
-    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.results)).toEqual([[], []]);
+    expect(schemaFramesOf(adopted, summaries, [], [], termsOf([])).frames.map((f) => f.results)).toEqual([[], []]);
   });
 
-  it("carries the resolver of retired ids: the end of the replacement chain, an id with none its own", () => {
+  it("carries the run's terms: a retired id settles on the end of the replacement chain, and one with none on no entry", () => {
     const retired = (oldId: string, replacedBy: string) => ({ oldId, reason: "duplicate", version: "v001", replacedBy, consider: [], targetField: "", migrationRule: "" });
-    const vocabulary = { ...vocabularies[0], name: "colour", retired: [retired("c0", "c1"), retired("c1", "c2"), retired("gone", "")] };
-    const { currentId } = schemaFramesOf(adopted, summaries, [], [vocabulary]).frames[0]!;
-    expect(currentId("colour", "c0")).toBe("c2");
-    expect(currentId("colour", "gone")).toBe("gone");
-    expect(currentId("colour", "c2")).toBe("c2");
+    const vocabulary = { ...vocabularies[0], name: "colour", entries: [{ ...vocabularies[0].entries[0], id: "c2" }], retired: [retired("c0", "c1"), retired("c1", "c2"), retired("gone", "")] };
+    const { terms } = schemaFramesOf(adopted, summaries, [], [vocabulary], termsOf([vocabulary])).frames[0]!;
+    expect(terms.entry("colour", "c0").id).toBe("c2");
+    expect(terms.entry("colour", "gone").id).toBe("");
+    expect(terms.entry("colour", "gone").text).not.toBe("gone");
   });
 
   it("lists the papers each frame holds from the result list, before any result is read", () => {
-    expect(schemaFramesOf(adopted, summaries, [], []).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
+    expect(schemaFramesOf(adopted, summaries, [], [], termsOf([])).frames.map((f) => f.paperIds)).toEqual([["p1"], ["p2", "p3"]]);
   });
 
   it("groups each frame by its own entities", () => {
@@ -286,7 +290,8 @@ describe("schemaFramesOf", () => {
       adopted,
       [...summaries, { id: "r4", paperId: "p4", schemaVersion: "s009", recorded: "", rows: 1 }],
       [...results, under("s001", "p5", [doseRow("d9")]), under("s009", "p4", [armRow("a1")])],
-      []
+      [],
+      termsOf([])
     ).stray;
     expect(stray).toEqual({ results: 1, rows: 1 });
     expect(read.stray).toEqual({ results: 0, rows: 0 });
@@ -298,13 +303,13 @@ describe("schemaGroupsOf", () => {
     expect(schemaGroupsOf(run, vocabularies)).toEqual([
       {
         name: "arm",
-        title: "Arm",
+        title: "arm",
         depth: 0,
         fields: ["arm.label", "colour", "size"],
         vocabularies: ["arm.colour"],
         labels: [{ vocabulary: "arm.colour", id: "c1", label: "Red", aliases: [], fields: ["colour"] }],
       },
-      { name: "dose", title: "Dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
+      { name: "dose", title: "dose", depth: 1, fields: ["dose.label", "amount"], vocabularies: [], labels: [] },
     ]);
   });
 
@@ -330,11 +335,11 @@ describe("schemaGroupsOf", () => {
       []
     );
     expect(groups.map((g) => [g.name, g.title, g.depth])).toEqual([
-      ["study_arm", "Study Arm", 0],
-      ["dose", "Dose", 1],
-      ["outcome", "Outcome", 2],
-      ["visit", "Visit", 1],
-      ["site", "Site", 0],
+      ["study_arm", "study arm", 0],
+      ["dose", "dose", 1],
+      ["outcome", "outcome", 2],
+      ["visit", "visit", 1],
+      ["site", "site", 0],
     ]);
   });
 
@@ -385,7 +390,7 @@ describe("reportedFormsOf", () => {
   ];
   const armOf = (paperId: string, ...values: Value[]) =>
     result(paperId, [{ entity: "arm", key: `a-${paperId}`, parentKey: "", cells: [cell("colour", ...values)] }]);
-  const formsOf = (...rs: Result[]) => reportedFormsOf(rs, colours).get("arm.colour:c1");
+  const formsOf = (...rs: Result[]) => reportedFormsOf(rs, termsOf(colours)).get("arm.colour:c1");
 
   it("groups a label's Term values by printed form, most cells first, then by spelling", () => {
     expect(
@@ -414,17 +419,17 @@ describe("reportedFormsOf", () => {
     ]);
   });
 
-  it("folds a retired id onto its replacement, and keeps one with none under its own id", () => {
-    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("c1", "red"), term("c9", "rose"))], colours);
+  it("folds a retired id onto its replacement, and lists one with none under no label", () => {
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("c1", "red"), term("c9", "rose"))], termsOf(colours));
     expect(forms.get("arm.colour:c1")).toEqual([
       { printed: "red", cells: 1, paperIds: ["p1"] },
       { printed: "scarlet", cells: 1, paperIds: ["p1"] },
     ]);
-    expect(forms.get("arm.colour:c9")).toEqual([{ printed: "rose", cells: 1, paperIds: ["p1"] }]);
+    expect(forms.has("arm.colour:c9")).toBe(false);
     expect(forms.has("arm.colour:c0")).toBe(false);
   });
 
-  it("follows a replacedBy chain to its end, and stops at a cycle", () => {
+  it("follows a replacedBy chain to its end, and a cycle settles on no entry", () => {
     const retired = (oldId: string, replacedBy: string) => ({
       oldId,
       reason: "duplicate",
@@ -435,24 +440,22 @@ describe("reportedFormsOf", () => {
       migrationRule: "",
     });
     const chained = [{ ...colours[0], retired: [retired("c0", "cx"), retired("cx", "c1"), retired("d0", "d1"), retired("d1", "d0")] }];
-    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("cx", "rose"), term("d0", "a"))], chained);
+    const forms = reportedFormsOf([armOf("p1", term("c0", "scarlet"), term("cx", "rose"), term("d0", "a"))], termsOf(chained));
     expect(forms.get("arm.colour:c1")).toEqual([
       { printed: "rose", cells: 1, paperIds: ["p1"] },
       { printed: "scarlet", cells: 1, paperIds: ["p1"] },
     ]);
-    expect(forms.get("arm.colour:d1")).toEqual([{ printed: "a", cells: 1, paperIds: ["p1"] }]);
+    expect(forms.has("arm.colour:d1")).toBe(false);
   });
 
   it("leaves out missing values, other kinds and a pending request, which has no id", () => {
-    const forms = reportedFormsOf([armOf("p1", missing, text("red"), term("", "Blue"))], colours);
+    const forms = reportedFormsOf([armOf("p1", missing, text("red"), term("", "Blue"))], termsOf(colours));
     expect(forms.size).toBe(0);
   });
 
-  it("is empty before any result is read, and with no vocabularies still groups by the ids", () => {
-    expect(reportedFormsOf([], colours).size).toBe(0);
-    expect(reportedFormsOf([armOf("p1", term("c0", "scarlet"))], []).get("arm.colour:c0")).toEqual([
-      { printed: "scarlet", cells: 1, paperIds: ["p1"] },
-    ]);
+  it("is empty before any result is read, and with no vocabularies lists nothing", () => {
+    expect(reportedFormsOf([], termsOf(colours)).size).toBe(0);
+    expect(reportedFormsOf([armOf("p1", term("c0", "scarlet"))], termsOf([])).size).toBe(0);
   });
 });
 

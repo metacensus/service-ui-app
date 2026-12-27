@@ -1,8 +1,8 @@
 import {
   Prop_Type,
   RunPaper_Outcome,
-  Vote_Position,
   type Judgment,
+  type Member,
   type PropSigned,
   type ResultSummary,
   type Run,
@@ -12,6 +12,7 @@ import {
 import { counted, type Meter } from "@metacensus/library-ui";
 import type { ComponentProps } from "react";
 import type { Prop } from "../../../../types/Prop";
+import { tally } from "./tally";
 
 /** The topic's scientific question: its newest `TopicQuestion` prop. */
 export function questionOf(props: readonly PropSigned[]): Prop | null {
@@ -24,26 +25,30 @@ export function questionOf(props: readonly PropSigned[]): Prop | null {
 }
 
 const positions = [
-  { position: Vote_Position.For, label: "For", tone: "positive" },
-  { position: Vote_Position.Against, label: "Against", tone: "problem" },
-  { position: Vote_Position.Abstain, label: "Abstain", tone: "neutral" },
+  { key: "for", label: "For", tone: "positive" },
+  { key: "against", label: "Against", tone: "problem" },
+  { key: "abstain", label: "Abstain", tone: "neutral" },
 ] as const;
 
-/** Withdrawn votes do not stand. */
-export function voteMeters(votes: readonly VoteSigned[]) {
-  const standing = votes.filter((vote) => !vote.removal);
-  return standing.length === 0
-    ? []
-    : positions.map(({ position, label, tone }) => {
-        const value = standing.filter((vote) => vote.content?.position === position).length;
-        return {
-          label,
-          value,
-          max: standing.length,
-          valueText: `${value} of ${counted(standing.length, "vote", "votes")}`,
-          tone,
-        } satisfies ComponentProps<typeof Meter>;
-      });
+/**
+ * The meters for `prop`: each position's count out of the members who could vote on it, counted as `tally` counts them; or,
+ * when no member's vote stands, the sentence that says why there is nothing to show.
+ */
+export function voteMeters(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]) {
+  const counts = tally(prop, votes, members);
+  if (counts.for + counts.against + counts.abstain === 0) {
+    const cast = votes.some((vote) => !vote.removal && vote.content?.propId === prop.id);
+    return { empty: cast ? "No member has voted yet." : "No votes cast yet." };
+  }
+  return {
+    meters: positions.map(({ key, label, tone }) => ({
+      label,
+      value: counts[key],
+      max: counts.eligible,
+      valueText: `${counts[key]} of ${counted(counts.eligible, "member", "members")}`,
+      tone,
+    }) satisfies ComponentProps<typeof Meter>),
+  };
 }
 
 /** Items judged of the items a count covers. */
@@ -67,12 +72,6 @@ const count = (progress: Progress, judged: boolean): Progress => ({
 });
 
 const none: Progress = { judged: 0, total: 0 };
-
-/** The papers of `run` that were extracted and that failed. */
-export const runOutcomes = (run: Run) => ({
-  extracted: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Extracted).length,
-  failed: run.papers.filter((paper) => paper.outcome === RunPaper_Outcome.Failed).length,
-});
 
 /** The rows the run's results hold. */
 export const resultRows = (results: readonly ResultSummary[]) => results.reduce((sum, result) => sum + result.rows, 0);
