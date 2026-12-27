@@ -369,7 +369,7 @@ export const UNREAD_REASON = "The analysis reads each study's row and the rows a
 /** What a member reads of a saved field the analysis cannot read with the question. */
 export const unreadText = (filter: AnalysisFilter, clause: boolean): string =>
   `The analysis can't read this field with this question: it sits on rows beside those it reads, so it ${
-    filter.operator === AnalysisFilter_Operator.NotIn ? "drops" : "keeps"
+    filter.operator === AnalysisFilter_Operator.In ? "keeps" : "drops"
   } no row by it. ${clause ? "Choose another field." : "Choose another field or remove the filter."}`;
 
 /** The filters every candidate row keeps, under `counts` the arms of which it keeps one, and the fields of either the

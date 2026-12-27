@@ -25,7 +25,8 @@ const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: strin
   });
 
 /** The fields, values and rows of the run a selection reads: its fields from
- *  the topic's cached runs, its values and rows from the run's results. */
+ *  the topic's cached runs, its values and rows from the run's results. `data`
+ *  stays unset until the run's terms are read. */
 export function useRunData(topicId: string, selection: AnalysisSelection | undefined) {
   const queryClient = useQueryClient();
   const runs = useQuery(runsQuery(topicId));
@@ -35,10 +36,10 @@ export function useRunData(topicId: string, selection: AnalysisSelection | undef
     ...runResultsQuery(queryClient, topicId, run?.id ?? "", schemaVersion),
     enabled: run !== undefined && schemaVersion !== "",
   });
-  const { terms } = useRunTerms(topicId, run);
+  const { terms, isPending } = useRunTerms(topicId, run);
   const data = useMemo(
-    () => (run && reads.data ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results, terms) : undefined),
-    [run, schemaVersion, reads.data, terms],
+    () => (run && reads.data && !isPending ? dataOf(run, schemaVersion, reads.data.vocabularies, reads.data.results, terms) : undefined),
+    [run, schemaVersion, reads.data, terms, isPending],
   );
   /** The selection names a run the topic does not hold, or no schema version. */
   const unreadable = runs.isSuccess && (run === undefined || schemaVersion === "");

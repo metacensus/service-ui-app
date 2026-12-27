@@ -209,6 +209,13 @@ test("a run with several frames chooses among them from the legend, and each fra
   await expect(page.getByRole("menuitemradio")).toHaveCount(2);
   await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/s002/);
   await page.getByRole("menuitemradio", { name: "s001 · 11fa67f9 · 1 paper" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
+  await expect(page.locator("button[data-table]")).toHaveText(["batch"]);
+
+  await legend.getByRole("button", { name: "Schema s001 · 11fa67f9" }).click();
+  await page.getByRole("menuitemradio", { checked: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
   await expect(page.locator("button[data-table]")).toHaveText(["batch"]);
   await expect(page.locator("article")).toContainText("3 rows");

@@ -6,7 +6,7 @@ describe("the chat seam", () => {
   it("draws an agent's proposal as its whole update, an about as an explanation, and the rest as text", () => {
     const spec = sampleFixture().specs[0]!;
     const proposal = proposalOver(spec, { question: "Q" });
-    expect(replyOf(agents(2, "Renames it.", { proposal }))).toMatchObject({ kind: "proposal", effect: "Renames it.", patch: { question: "Q", plan: spec.plan } });
+    expect(replyOf(agents(2, "Renames it.", { proposal }))).toMatchObject({ kind: "proposal", effect: "Renames it.", patch: { question: "Q", plan: spec.plan }, seq: 2, baseRevision: proposal.baseRevision });
     expect(replyOf(agents(2, "Because…", { about: { analysisId: "", step: "", ref: "", quote: "Odds ratio" } }))).toEqual({
       kind: "explanation",
       quote: { element: "Canvas", text: "Odds ratio" },

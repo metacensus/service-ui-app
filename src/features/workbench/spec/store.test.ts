@@ -1,5 +1,5 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, UnsignedClient } from "@metacensus/library-api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createFake } from "../fake/fake";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
@@ -21,6 +21,15 @@ const setup = () => {
 const created = (fake: ReturnType<typeof createFake>) => fake.state().specs.filter((s) => s.id.startsWith("as-new-"));
 
 describe("the spec's writes", () => {
+  it("passes the proposal's seq on to the update, and only for the write that names one", async () => {
+    const { store, api } = setup();
+    store.read(await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") }));
+    const update = vi.spyOn(api, "updateAnalysisSpec");
+    await store.write({ question: "Mine" });
+    await expect(store.write({ question: "Proposed" }, 7)).rejects.toMatchObject({ status: 422 });
+    expect(update.mock.calls.map(([request]) => request.fromProposal)).toEqual([0, 7]);
+  });
+
   it("keeps both clauses of two writes sent together over a revision with nothing set, as revisions 2 and 3", async () => {
     const { store, api, fake, outcomes } = setup();
     store.read(await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") }));

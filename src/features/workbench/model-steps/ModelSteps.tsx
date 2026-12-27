@@ -62,8 +62,7 @@ const was = (call: string) => <span className="col-start-2 block text-xs break-a
  *  view already holds a previewed proposal's steps. One a proposal changes
  *  carries the change's kind in `data-proposed` and, where its call changes,
  *  the call it replaces beneath; one it removes follows the rest, shown only
- *  as what it was. At rest, `marks` dots what the live proposal touches and flashes what an
- *  Apply wrote. */
+ *  as what it was. At rest, `marks` dots what the live proposal touches. */
 const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   const saved = spec.latest?.plan ?? [];
   const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === AnalysisSpec_Change_Kind.Removed);
@@ -106,7 +105,6 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
                     key={step.step}
                     className="grid list-none grid-cols-[20px_1fr] gap-x-1"
                     data-proposed={change?.kind}
-                    data-applied={changeOf(marks?.applied, AnalysisSpec_Part.Step, step.step) ? "" : undefined}
                   >
                     <span className="text-right">{i + 1}.</span>
                     <div className="[&>button]:h-auto [&>button]:max-w-full [&>button]:p-0">
