@@ -3,7 +3,7 @@ import { useQueries } from "@tanstack/react-query";
 import { memberName, useTopicMembers } from "@/features/members";
 import { methodologyQuery } from "../data/review";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
-import { blankGuideline, labelOf, noScales, scalesOf } from "../model/guideline";
+import { labelOf, noGuideline, noScales, scalesOf } from "../model/guideline";
 import { isRefusal, refusal } from "../model/refusal";
 import { RestingGrades } from "./RestingGrades";
 import type { Prop } from "../../../../types/Prop";
@@ -13,7 +13,7 @@ const GuidelineFacts = ({ topicId, statement }: { topicId: string; statement: Pr
   const questions = useEvidenceQuestions(topicId);
   const { members } = useTopicMembers(topicId);
   const people = (members ?? []).map((m) => ({ id: m.id, name: memberName(m) }));
-  const guideline = statement.content.guideline ?? blankGuideline;
+  const guideline = statement.content.guideline ?? noGuideline;
   const rests = guideline.evidence.map(({ questionId: id }) => ({ id, question: questions.data?.find((q) => q.id === id) }));
   const methodologyIds = [...new Set(rests.flatMap(({ question }) => (question ? [question.methodologyId] : [])))];
   const methodologies = useQueries({ queries: methodologyIds.map(methodologyQuery) });

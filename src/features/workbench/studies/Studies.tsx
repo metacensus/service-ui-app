@@ -78,7 +78,7 @@ type PreviewCount = { now: Tally | undefined; was: Tally | undefined; added: str
 
 const tallyText = ({ rows, papers }: Tally) => `${counted(rows, "row", "rows")} from ${counted(papers, "paper", "papers")}`;
 
-const UNREAD = "The run's rows could not be read, so the rows are not counted.";
+const ROWS_UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
 
 const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
@@ -665,7 +665,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCoun
       byRows={counting?.byRows}
       counts={selection?.counts}
       unchecked={unchecked}
-      unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
+      unread={kept.error ? ROWS_UNREAD : kept.unreadable ? NO_RUN : undefined}
       notPoolable={latest.preview?.notPoolable ?? []}
       confirmation={confirmation}
       rows={rows}

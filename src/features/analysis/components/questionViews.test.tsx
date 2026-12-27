@@ -167,27 +167,44 @@ describe("ClaimAllShown", () => {
   const idle = { isPending: false, data: undefined, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
 
   it("counts the shown questions the member does not hold", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} matching userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
   });
 
   it("says when the matching questions run past the page", () => {
-    const markup = markupOf(<ClaimAllShown shown={questions} pageSize={2} userId="u1" claim={idle} />);
+    const markup = markupOf(<ClaimAllShown shown={questions} pageSize={2} page={1} matching userId="u1" claim={idle} />);
     expect(markup).toContain("Claim 1 question that matches, across all pages");
   });
 
+  it("says nothing of a filter when the view shows none", () => {
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={Infinity} matching={false} userId="u1" claim={idle} />)).toContain("Claim 1 question<");
+  });
+
+  it("says across all pages only when claimable questions lie beyond the current page", () => {
+    const more = [question({ id: "q9", text: "Is it?", category: "Alpha", paperIds: [], holders: [] }), ...questions];
+    const second = markupOf(<ClaimAllShown shown={more} pageSize={2} page={1} matching userId="u1" claim={idle} />);
+    expect(second).toContain("across all pages");
+    const held = [questions[0]!, questions[1]!, questions[2]!];
+    expect(markupOf(<ClaimAllShown shown={held} pageSize={2} matching userId="u1" claim={idle} />)).not.toContain("across all pages");
+  });
+
+  it("clamps a page the address holds past the last one, as the table does", () => {
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={2} page={9} matching userId="u1" claim={idle} />)).toContain("Claim 1 question that matches, across all pages");
+    expect(markupOf(<ClaimAllShown shown={[questions[0]!]} pageSize={2} page={9} matching userId="u1" claim={idle} />)).not.toContain("across all pages");
+  });
+
   it("offers nothing without a member or with nothing to claim", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId={undefined} claim={idle} />)).toBe("");
-    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} pageSize={25} userId="u1" claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} matching userId={undefined} claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} pageSize={25} matching userId="u1" claim={idle} />)).toBe("");
   });
 
   it("ignores a failure the member has since cleared", () => {
     const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} matching userId="u1" claim={stale} />)).not.toContain("could not be claimed");
   });
 
   it("says how many could not be claimed", () => {
     const claim = { ...idle, data: new Map([["q1", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} userId="u1" claim={claim} />)).toContain(
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} matching userId="u1" claim={claim} />)).toContain(
       "1 question could not be claimed; each says why on its row.",
     );
   });
@@ -203,7 +220,7 @@ describe("a bulk claim with several failures", () => {
     const claim = { isPending: false, data: failed, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
     const markup = markupOf(
       <>
-        <ClaimAllShown shown={list} pageSize={25} userId="u1" claim={claim} />
+        <ClaimAllShown shown={list} pageSize={25} matching userId="u1" claim={claim} />
         <QuestionsByCategory
           topicId="t1"
           questions={list}
