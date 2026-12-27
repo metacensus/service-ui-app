@@ -1,5 +1,5 @@
-import { runTerms } from "@metacensus/library-ui";
 import { AnalysisFilter_Operator, type AnalysisComparability, type AnalysisFilter } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -194,6 +194,10 @@ describe("the studies list under a derived count", () => {
     const known = { comparability: spec.comparability, inclusion: spec.preview?.inclusion };
     return renderToStaticMarkup(
       <StudiesView
+        view="studies"
+        onViewChange={vi.fn()}
+        studies={spec.comparability!.studies}
+        onGoToCounts={vi.fn()}
         inclusion={spec.preview!.inclusion!}
         notPoolable={[]}
         confirmation={undefined}
