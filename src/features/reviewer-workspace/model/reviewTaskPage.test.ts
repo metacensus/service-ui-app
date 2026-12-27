@@ -27,8 +27,8 @@ const source = (quote: string, page: number, location = "sections/a.md"): ProvSo
  *  headers; `task.headers` lists the paper headers out of order on purpose. */
 function sectionedDoc(): { doc: ReviewTasksDocument; task: ReviewTaskDetail } {
   const task: ReviewTaskDetail = {
-    id: "src:P9:derived:sections/a.md:0000000001",
-    kind: "derived",
+    id: "src:P9:reading:sections/a.md:0000000001",
+    kind: "reading",
     title: "t",
     source_line: "Section · A · page 2",
     headers: [

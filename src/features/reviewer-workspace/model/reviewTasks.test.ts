@@ -55,7 +55,7 @@ describe("tasks from the index", () => {
       { row_index: 2, field: "b" },
     ]);
     expect(t1.unit).toMatchObject({ id: T1.id, paper_id: "P1", member_count: 3 });
-    expect([t1.kind, t1.questionCount, t1.fieldCount]).toEqual(["inferred", 2, 2]);
+    expect([t1.kind, t1.questionCount, t1.fieldCount]).toEqual(["atom", 2, 2]);
   });
 });
 
@@ -181,12 +181,12 @@ describe("the kind filter and the default status", () => {
     const view = landing(all, approve(T2.id, U1.id), REVIEW_TASK_DEFAULT_FILTERS);
     expect(view.list.some((r) => r.progress.cleared)).toBe(false);
     expect(view.list).toHaveLength(5);
-    expect(view.kinds).toEqual(["inferred", "derived", "verbatim"]);
+    expect(view.kinds).toEqual(["atom", "reading", "rule"]);
   });
 
   it("a kind narrows the list and nothing else", () => {
-    const view = landing(all, approve(T2.id, U1.id), { paperId: "all", kind: "derived", status: "all" });
-    expect(view.list.every((r) => r.task.kind === "derived")).toBe(true);
+    const view = landing(all, approve(T2.id, U1.id), { paperId: "all", kind: "reading", status: "all" });
+    expect(view.list.every((r) => r.task.kind === "reading")).toBe(true);
     expect(view.list).toHaveLength(3);
     expect(view.panel.total).toBe(7);
   });
@@ -302,7 +302,7 @@ describe("decided tasks", () => {
 
   it("narrow by kind as well", () => {
     const actions = approve(T1.id, T3.id);
-    expect(ids(landing(all, actions, { ...decided, kind: "derived" }).list)).toEqual([T3.id]);
+    expect(ids(landing(all, actions, { ...decided, kind: "reading" }).list)).toEqual([T3.id]);
   });
 });
 
@@ -339,11 +339,11 @@ describe("the default list", () => {
         paper_id: "P1",
         fields: ["a", "b", "c"],
         task_list: [
-          flagged("d-cand", "derived", false, false),
-          flagged("i-cand", "inferred", false, false),
-          flagged("d-sel", "derived", true, false),
-          flagged("i-must", "inferred", true, true),
-          flagged("i-sel", "inferred", true, false),
+          flagged("r-cand", "reading", false, false),
+          flagged("a-cand", "atom", false, false),
+          flagged("r-sel", "reading", true, false),
+          flagged("a-must", "atom", true, true),
+          flagged("a-sel", "atom", true, false),
         ],
       },
     ],
@@ -360,17 +360,17 @@ describe("the default list", () => {
     });
 
   it("orders each kind mandatory, then selected, then candidates", () => {
-    expect(flaggedTasks.map((t) => t.id)).toEqual(["i-must", "i-sel", "i-cand", "d-sel", "d-cand"]);
+    expect(flaggedTasks.map((t) => t.id)).toEqual(["a-must", "a-sel", "a-cand", "r-sel", "r-cand"]);
   });
 
   it("lists mandatory and selected tasks, and leaves candidates out of the list, counts and queue", () => {
     const landing = build();
-    expect(ids(landing.rows)).toEqual(["i-must", "i-sel", "d-sel"]);
+    expect(ids(landing.rows)).toEqual(["a-must", "a-sel", "r-sel"]);
     expect(landing.panel.total).toBe(3);
   });
 
   it("lists the candidates last when shown", () => {
-    expect(ids(build(true).rows)).toEqual(["i-must", "i-sel", "i-cand", "d-sel", "d-cand"]);
+    expect(ids(build(true).rows)).toEqual(["a-must", "a-sel", "a-cand", "r-sel", "r-cand"]);
   });
 
   it("reads an index without the flags as selected", () => {
