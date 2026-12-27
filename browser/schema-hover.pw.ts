@@ -239,12 +239,44 @@ const pointAt = async (page: Page, target: Locator) => {
   await page.mouse.move(point.x, point.y, { steps: 4 });
 };
 
-/** The words an overlay shows, one space between each. */
-const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " "));
+/**
+ * The words of the overlay that belongs to the audited element `at`, one space between each, or null while it shows
+ * none. A preview describes its trigger (`aria-describedby`); a tooltip is hidden from assistive technology and
+ * describes nothing, so it belongs to the element it sits against: on the side its `data-placement` names, within a
+ * tooltip's offset of the element, and over the point the audit hovers or focuses.
+ */
+const ownOverlay = (page: Page, at: string) =>
+  page.evaluate(
+    ([at, overlay]) => {
+      const target = document.querySelector(`[data-audit="${at}"]`);
+      if (!target) return null;
+      const aim = target.getBoundingClientRect();
+      const [cx, cy] = [aim.x + aim.width / 2, aim.y + aim.height / 2];
+      const linked = (el: Element) => {
+        if ((target.getAttribute("aria-describedby") ?? "").split(/\s+/).includes(el.id) && el.id) return true;
+        const box = el.getBoundingClientRect();
+        const side = el.getAttribute("data-placement");
+        const SLACK = 16;
+        const across = (a0: number, a1: number, c: number) => c >= a0 - 2 && c <= a1 + 2;
+        if (side === "top") return across(box.x, box.right, cx) && Math.abs(aim.y - box.bottom) <= SLACK;
+        if (side === "bottom") return across(box.x, box.right, cx) && Math.abs(box.y - aim.bottom) <= SLACK;
+        if (side === "left") return across(box.y, box.bottom, cy) && Math.abs(aim.x - box.right) <= SLACK;
+        if (side === "right") return across(box.y, box.bottom, cy) && Math.abs(box.x - aim.right) <= SLACK;
+        return false;
+      };
+      const own = [...document.querySelectorAll(overlay)].find(linked);
+      return own ? (own.textContent ?? "").replace(/\s+/g, " ") : null;
+    },
+    [at, OVERLAY] as const,
+  );
+/** Waits for the element's own overlay, and returns whether it showed. */
+const showsOwn = (page: Page, at: string) =>
+  expect.poll(() => ownOverlay(page, at), { timeout: 2000 }).not.toBeNull().then(() => true, () => false);
 
 /**
  * Runs the audit over `scopes`, by default the legend, the tree and the drawer, whichever are open: each element it
- * needs is hovered and, where it takes focus, focused from the keyboard, and must show a tooltip or a preview; a
+ * needs is hovered and, where it takes focus, focused from the keyboard, and must show a tooltip or a preview of its
+ * own, one linked to it as `ownOverlay` says, and not another element's still open along the pointer's path; a
  * clipped button's must hold its words whole. Scopes passed must each match an element, and hold at least one element
  * to check between them. An element is checked once for each pair of selector and accessible name across the walk,
  * kept in `seen`.
@@ -263,14 +295,12 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
     const target = page.locator(`[data-audit="${item.at}"]`);
     const said = `${item.selector} "${item.name}" (${item.why})`;
     await pointAt(page, target);
-    const hovered = await expect(page.locator(OVERLAY).first())
-      .toBeVisible({ timeout: 2000 })
-      .then(() => true, () => false);
+    const hovered = await showsOwn(page, item.at);
     if (!hovered) faults.push(`${said} shows no tooltip or preview on hover`);
     else if (item.clipped.length > 0) {
       // The pointer's path may open another overlay, as a tab's preview, which closes as this one opens.
       const lostWords = async () => {
-        const words = await overlayText(page);
+        const words = (await ownOverlay(page, item.at)) ?? "";
         return item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
       };
       const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000 }).toBe(0).then(() => [], () => lostWords());
@@ -282,9 +312,7 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
     // focus; React Aria leaves modifier keys out, and a letter does nothing on the body.
     await page.keyboard.press("q");
     await target.focus();
-    const focused = await expect(page.locator(OVERLAY).first())
-      .toBeVisible({ timeout: 2000 })
-      .then(() => true, () => false);
+    const focused = await showsOwn(page, item.at);
     if (!focused) faults.push(`${said} shows no tooltip or preview on keyboard focus`);
     await quiet(page);
   }
@@ -356,7 +384,7 @@ test("every control and mark on the Schema page names itself on hover and keyboa
   }
 });
 
-test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and KINDS", async ({ page }) => {
+test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a gap with no reason reads \"Not given\" from the run's terms", async ({ page }) => {
   await load(page);
   const preview = page.locator(".mc-preview");
   await pointAt(page, page.locator('[data-strip]').first());
