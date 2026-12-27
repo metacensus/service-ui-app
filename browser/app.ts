@@ -65,6 +65,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     };
     return route.fulfill({ status: 200, ...json(topic) });
   });
+  // The upload forms read the server's file cap from its healthcheck.
+  await respond("/healthcheck", 200, { status: "ok", ledger: false, maxFileBytes: 32 * 1024 * 1024 });
   // No topic has a run unless a spec serves one, nor a judgment or a member.
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });

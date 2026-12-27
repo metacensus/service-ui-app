@@ -51,6 +51,14 @@ describe("writing the spec", () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ fromProposal: 0 }));
   });
 
+  it("sends the seq of the proposal it applies as fromProposal, and a seq naming no proposal is refused 422 invalid_content", async () => {
+    const { api } = setup();
+    const spec = await api.createAnalysisSpec({ topicId: TOPIC, ...draftFor(RUN, "s001") });
+    const update = vi.spyOn(api, "updateAnalysisSpec");
+    await expect(writeSpec(api, TOPIC, spec, { question: "Q" }, 7)).rejects.toMatchObject({ status: 422, failure: { code: "invalid_content" } });
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ fromProposal: 7 }));
+  });
+
   it("updates by patch at the revision it read, keeping what the patch leaves", async () => {
     const { api } = setup();
     const spec = await api.getAnalysisSpec({ topicId: TOPIC, analysisSpecId: "as2" });

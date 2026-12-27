@@ -3,13 +3,13 @@ import { papersQuery } from "@/features/papers";
 import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
-import { NoRun } from "@/features/extraction";
+import { NoRun, useExtractionTab } from "@/features/extraction";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Meter, counted, longDate, plural } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
-import { useExtraction, useExtractionTab, type Extraction, type Part } from "../data/reads";
+import { useExtraction, type Extraction, type Part } from "../data/reads";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
 

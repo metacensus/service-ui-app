@@ -50,11 +50,13 @@ const frame = {
       fields: ["tag", "count", "span", "f1", "f2", "f3", "f4", "f5"].map((name) => ({ name, type: name === "count" ? "number" : name === "span" ? "quantity" : "string" })),
     },
     {
-      name: "jar",
+      name: "glass_jar",
       parent: "crate",
       key: [],
       fields: [
         { name: "shade", type: "string" },
+        { name: "net_weight", type: "string" },
+        { name: "glass_jar.weight", type: "string" },
         { name: "weight", type: "string" },
       ],
     },
@@ -84,12 +86,14 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
       ],
     },
     ...[["pale", "12"], ["dark", "15"]].map(([shade, weight], i) => ({
-      entity: "jar",
+      entity: "glass_jar",
       key: `${id}-jar${i}`,
       parentKey: `${id}-row`,
       cells: [
         { field: "shade", values: [{ kind: "Text", text: shade }], evidenceKeys: [] },
-        { field: "weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
+        { field: "net_weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
+        { field: "glass_jar.weight", values: [{ kind: "Text", text: `${weight}-dotted` }], evidenceKeys: [] },
+        { field: "weight", values: [{ kind: "Text", text: `${weight}-plain` }], evidenceKeys: [] },
       ],
     })),
   ],
@@ -178,7 +182,9 @@ test("a paper's findings open in a band, its file read once it opens, and a find
   await expect(page).toHaveURL(/found=p1/);
   const crate = page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ });
   await expect(crate).toBeVisible();
-  await expect(page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ })).toBeVisible();
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
+  await expect(jar).toBeVisible();
+  await expect(jar.getByRole("columnheader", { name: "net weight" })).toBeVisible();
   expect(fileLists).toHaveLength(1);
   await crate.getByRole("button", { name: /1\.4/ }).click();
   const note = page.getByRole("dialog");
@@ -186,6 +192,23 @@ test("a paper's findings open in a band, its file read once it opens, and a find
   await note.getByRole("button", { name: "Open the paper here" }).click();
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a field keeping its whole name has its own column, and each header sits over its own cells", async ({ page }) => {
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?found=p1");
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
+  await expect(jar).toBeVisible();
+  const columns = await jar.evaluate((el) => {
+    const headers = [...el.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent?.trim());
+    const cells = [...el.querySelectorAll('[role="row"]')]
+      .find((row) => row.querySelector('[role="gridcell"]'))!
+      .querySelectorAll('[role="gridcell"], [role="rowheader"]');
+    return headers.map((header, i) => [header, cells[i]?.textContent?.trim()]);
+  });
+  expect(columns).toContainEqual(["weight", "12-plain"]);
+  expect(columns).toContainEqual(["glass jar.weight", "12-dotted"]);
+  expect(columns).toContainEqual(["net weight", "12"]);
 });
 
 test("an open band survives a reload, and its Data link carries the paper and the run", async ({ page }) => {
@@ -201,7 +224,7 @@ test("an open band survives a reload, and its Data link carries the paper and th
 test("arrow keys move within an entity table, not the paper table", async ({ page }) => {
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis?found=p1");
-  const jar = page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ });
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
   await jar.getByRole("gridcell").first().click({ position: { x: 2, y: 2 } });
   const inJar = () => jar.evaluate((el) => el.contains(document.activeElement));
   await page.keyboard.press("ArrowDown");
@@ -219,7 +242,7 @@ test("at 375px an open band scrolls inside itself", async ({ page }) => {
   await expect(crate).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await crate.evaluate((el) => { const box = el.closest(".mc-data-table-scroll")!; return box.scrollWidth > box.clientWidth; })).toBe(true);
-  const controls = await page.locator('button[aria-controls^="findings-"]').first().getAttribute("aria-controls");
+  const controls = await page.locator('button[aria-controls="findings-p1"]').first().getAttribute("aria-controls");
   expect(await crate.evaluate((el, id) => document.getElementById(id!)?.contains(el), controls)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

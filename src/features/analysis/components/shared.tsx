@@ -4,9 +4,9 @@ import { Link } from "@tanstack/react-router";
 import { createContext, useContext, type MouseEvent } from "react";
 import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
 import { refusal } from "../model/refusal";
-import { holdOf, holdsOf, stateLabel, stateOf, type QuestionState } from "../model/evidenceQuestion";
+import { holdOf, stateLabel, stateOf, type Person, type QuestionState } from "../model/evidenceQuestion";
 
-export type Person = { id: string; name: string };
+export type { Person };
 
 /** The question last opened, and what opening one does; the page provides both, and a link without them is a plain link. */
 export type OpenQuestionContext = { at: string; open: (event: MouseEvent<HTMLAnchorElement>, questionId: string) => void };
@@ -73,13 +73,6 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
     {category}
   </span>
 );
-
-/** A member by name, or by id while the name is not at hand. */
-export const personName = (people: readonly Person[], userId: string): string =>
-  people.find((p) => p.id === userId)?.name ?? userId;
-
-export const holderNames = (q: Question, people: readonly Person[]): string =>
-  holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
 
 export const HoldButton = ({
   topicId,

@@ -46,9 +46,6 @@ export const fileSource = (publicationId: string, publicationFileId: string, sha
     headers: sessionHeaders,
   }) satisfies PdfSource;
 
-/** The contract's cap on a file's bytes. */
-export const maxBytes = 32 * 1024 * 1024;
-
 /** Either a version the publication holds, or one to find or create by stage and date. */
 export type VersionChoice = { id: string } | { stage: Stage; published: string };
 
@@ -80,7 +77,7 @@ export function uploadReason(error: unknown): string | undefined {
           ? "This publication is no longer there."
           : "That version is no longer there. Pick another.";
       case 413:
-        return "The file is larger than 32 MiB.";
+        return "The file is larger than the server accepts.";
     }
     if (isUnserved(error)) return "Uploading files is not available yet.";
   }

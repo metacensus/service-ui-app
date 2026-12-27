@@ -29,8 +29,10 @@ export type SpecHandle = {
    *  in flight, over what that one left. Resolves once saved, or reread after a stale
    *  revision, or skipped when the revision it would apply to is neither the
    *  one in view when it was made nor one this tab wrote; throws any other
-   *  failure. A patch that leaves the spec as it is sends nothing. */
-  write: (patch: SpecChange) => Promise<WriteOutcome>;
+   *  failure. A patch that leaves the spec as it is sends nothing. `fromProposal`
+   *  is the `seq` of the agent's proposal the patch applies; only a proposal's
+   *  Apply passes one. */
+  write: (patch: SpecChange, fromProposal?: number) => Promise<WriteOutcome>;
   /** Shows a proposal applied over the spec, or, with undefined, the spec alone. */
   preview: (patch: SpecPatch | undefined) => void;
   saving: boolean;

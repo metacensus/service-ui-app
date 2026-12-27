@@ -13,4 +13,8 @@ describe("summaryFieldName", () => {
   it("splits at the known entity, so an entity name holding a dot still splits", () => {
     expect(summaryFieldName("colour.batch.shade", ["colour.batch", "colour"])).toBe("colour.batch: shade");
   });
+
+  it("trims an entity name's edge underscores, as the library names an entity", () => {
+    expect(summaryFieldName("_colour_batch_.shade", ["_colour_batch_"])).toBe("colour batch: shade");
+  });
 });
