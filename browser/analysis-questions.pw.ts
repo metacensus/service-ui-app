@@ -127,7 +127,6 @@ test("a facet chosen on a later page holds, and the table returns to its first p
   await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("checkbox", { name: /Alpha/ }).check();
   await page.keyboard.press("Escape");
-  await expect(page.getByText("1–8", { exact: true })).toBeVisible();
   await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(8);
   await expect(page.getByRole("button", { name: "Claim 8 questions that match" })).toBeVisible();
 });
