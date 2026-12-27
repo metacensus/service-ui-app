@@ -58,7 +58,8 @@ test("a reload restores the table, and its changes add no history entry", async 
   await expect(table(page)).toBeVisible();
   expect(page.url()).toBe(address);
   await expect(page.getByRole("searchbox", { name: "Filter questions" })).toHaveValue("measure");
-  await expect(page.getByText("10 rows")).toBeVisible();
+  await expect(table(page).getByRole("row").filter({ hasText: "stated?" })).toHaveCount(10);
+  await expect(page.locator("body")).toMatchAriaSnapshot("- status: 10 of 30 rows");
 
   // Every change replaced its entry, so Back leaves the page.
   await page.goBack();

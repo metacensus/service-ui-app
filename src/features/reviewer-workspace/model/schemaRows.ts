@@ -1,4 +1,4 @@
-import { fieldDisplayName } from "@metacensus/library-ui";
+import { fieldDisplayNames } from "@metacensus/library-ui";
 
 import type { Column } from "./schemaColumns";
 
@@ -11,7 +11,7 @@ const HEAD_CHARS = 24;
 
 /** Each column's head: `fieldDisplayName`, or its whole field name where that would read as another column's of the same table. Columns of different tables may share a head. */
 export function headsOf(columns: readonly Column[]): string[] {
-  const stripped = columns.map((column) => fieldDisplayName(column.table, column.field));
+  const stripped = columns.map((column) => fieldDisplayNames(column.table, [column.field])[0]);
   return columns.map((column, i) => {
     const taken = columns.some((other, j) => j !== i && other.table === column.table && (stripped[j] === stripped[i] || other.field === stripped[i]));
     return taken ? column.field : stripped[i];

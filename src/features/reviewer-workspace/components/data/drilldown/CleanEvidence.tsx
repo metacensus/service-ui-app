@@ -12,7 +12,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { Prose, runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { Prose, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import EvidencePanel from "@/features/reviewer-workspace/components/EvidencePanel";
 import { usePaperPdf } from "@/features/reviewer-workspace/hooks/usePaperPdf";
 import type { PaperMeta, ProvSource, Row } from "@/features/reviewer-workspace/types";
@@ -150,7 +150,7 @@ export default function CleanEvidence({
   };
 
   const value = anchor ? displayText(terms, anchor, field) : "No value extracted";
-  const fieldName = anchor ? fieldNameOf(anchor, field) : runFieldName("", field);
+  const fieldName = anchor ? fieldNameOf(anchor, field) : runFieldNames("", [field])[0];
   const missingReason = anchor ? missingText(terms, anchor, field) : "";
 
   // Which finding this is, in the tree's own words.
