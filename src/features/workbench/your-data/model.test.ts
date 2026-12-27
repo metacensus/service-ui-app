@@ -6,7 +6,10 @@ import { SpecStore } from "../spec/store";
 import { RUN, TOPIC } from "../fake/fixtures";
 import { fakeFetch } from "../fake/serve";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "./fixtures";
+import { WEIGHT, partsData, partsSelection } from "./partsFixtures";
 import {
+  armKeeps,
+  armText,
   changedBy,
   fieldMatches,
   fieldOf,
@@ -599,6 +602,60 @@ describe("the filter panel's model", () => {
     });
   });
 });
+describe("the total a selection's tally keeps", () => {
+  const data = partsData(true);
+  const weigh = (over: Partial<AnalysisSelection> = {}) => ({ ...partsSelection(), tally: WEIGHT, ...over });
+  const sumOf = (keys: string[]) => keys.reduce((sum, key) => sum + (data.rows.find((row) => row.key === key)?.numbers?.[WEIGHT]?.[0] ?? 0), 0);
+
+  it("sums the field over the kept rows alone", () => {
+    const loose = selectionKeeps(data, weigh());
+    const red = selectionKeeps(data, weigh({ filters: [filter("colour", ["red"])] }));
+    expect([loose.rows, loose.total]).toEqual([2, sumOf(["row-1", "row-7"])]);
+    expect([red.rows, red.total]).toEqual([1, sumOf(["row-1"])]);
+  });
+
+  it("adds nothing for a row with no value", () => {
+    const all = keeps(data, [], true, undefined, WEIGHT);
+    expect(all.rows).toBe(12);
+    expect(all.total).toBe(1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11);
+  });
+
+  it("adds a row's own number only, so a parent's is not counted once for each child", () => {
+    const rows = [
+      { paperId: "p", entity: "study", key: "a", parentKey: "", cells: {}, numbers: { [WEIGHT]: [5] } },
+      { paperId: "p", entity: "arm", key: "b", parentKey: "a", cells: {} },
+      { paperId: "p", entity: "arm", key: "c", parentKey: "a", cells: {} },
+    ];
+    const nested = { ...data, parents: { study: "", arm: "study" }, rows };
+    expect(keeps(nested, [], true, undefined, WEIGHT)).toMatchObject({ rows: 3, total: 5 });
+    expect(keeps({ ...nested, rows: rows.slice(1) }, [], true, undefined, WEIGHT).total).toBe(0);
+  });
+
+  it("leaves the total absent when no field is chosen", () => {
+    expect("total" in keeps(data, [], true)).toBe(false);
+    expect("total" in selectionKeeps(data, partsSelection())).toBe(false);
+  });
+
+  it("carries the total through each arm and each value, without moving a row", () => {
+    const withTotal = weigh();
+    const exposure = armKeeps(data, withTotal, "exposure");
+    expect(exposure.total).toBeGreaterThan(0);
+    expect(exposure.rows).toBe(armKeeps(data, partsSelection(), "exposure").rows);
+    const slot = { kind: "filter", field: "colour" } as const;
+    const values = valueKeeps(data, withTotal, slot, data.fields.find((f) => f.name === "colour")!);
+    const plain = valueKeeps(data, partsSelection(), slot, data.fields.find((f) => f.name === "colour")!);
+    expect(values.map(({ id, rows, papers }) => [id, rows, papers])).toEqual(plain.map(({ id, rows, papers }) => [id, rows, papers]));
+    expect(values.some((value) => value.total !== undefined && value.total > 0)).toBe(true);
+    expect(plain.every((value) => value.total === undefined)).toBe(true);
+  });
+
+  it("says the total in a line only when it is there", () => {
+    expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2, total: 7 }, "weight kg")).toBe("1 row · 1 paper · 7 weight kg");
+    expect(armText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2 }, "weight kg")).toBe("1 row · 1 paper");
+    expect(keepsText({ rows: 1, ofRows: 4, papers: ["a"], ofPapers: 2, total: 7 }, "weight kg")).toBe("Keeps 1 of 4 rows · 1 of 2 papers · 7 weight kg");
+  });
+});
+
 describe("the counts a value keeps under the rest of the selection", () => {
   const base = (over: Partial<AnalysisSelection> = {}): AnalysisSelection => ({
     runId: RUN,
