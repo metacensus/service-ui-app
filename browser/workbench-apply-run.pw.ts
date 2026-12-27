@@ -1,5 +1,6 @@
 import { AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
+import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
@@ -33,9 +34,9 @@ async function open(page: Page, reply: AgentMessage, confirmed: boolean, fixture
     await studies.getByRole("button", { name: "Confirm 3 studies as inputs" }).click();
     await expect(studies).toContainText("confirmed · rev 1");
   }
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
-  await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-  const block = chat.getByRole("listitem", { name: "Proposal" });
+  const chat = page.getByRole("region", { name: "Stats agent" });
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
   await expect(block).toBeVisible();
   return { fake, canvas, studies, block, latest: () => fake.state().specs.filter((s) => s.id === id).at(-1)! };
 }
@@ -64,8 +65,8 @@ test("a proposal to the model over a confirmed revision applies, confirms and ru
   // As a manual Run's: the new tab runs with its progress, and the result in view stays until it ends.
   await expect(shelf.getByRole("tab", { name: /Result 2/ })).toContainText("Running");
   // Its run block follows the proposal in the chat, running at rev 2.
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
-  await expect(chat.getByRole("listitem", { name: "Run" }).last()).toContainText("Running · rev 2 · Python");
+  const chat = page.getByRole("region", { name: "Stats agent" });
+  await expect(chat.getByRole("group", { name: "Run", exact: true }).last()).toContainText("Running · rev 2 · Python");
   // One click starts one analysis, so the shelf holds two results and one progress line.
   await expect(shelf.getByRole("tab")).toHaveCount(2);
   await expect(shelf.getByRole("progressbar")).toHaveCount(1);
@@ -156,9 +157,9 @@ test.describe("a measure changed at once after a proposal with a new step", () =
       return route.fallback();
     });
     await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
-    const chat = page.getByRole("complementary", { name: "Stats agent" });
-    await chat.getByRole("list", { name: "Suggestions" }).getByRole("button").first().click();
-    const block = chat.getByRole("listitem", { name: "Proposal" });
+    const chat = page.getByRole("region", { name: "Stats agent" });
+    await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+    const block = chat.getByRole("group", { name: "Proposal", exact: true });
     await block.getByRole("button", { name: "Use 1", exact: true }).click();
     const yourData = page.getByRole("region", { name: "Your data" });
     await yourData.getByRole("button", { name: /Measure/ }).click();

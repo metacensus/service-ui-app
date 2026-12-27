@@ -1,5 +1,6 @@
 import {
   ApiError,
+  isFailure,
   apiPrefix,
   Client,
   type LoginRequest,
@@ -32,7 +33,7 @@ const endsSession = (error: unknown): boolean => is4xx(error) && !isRateLimited(
 /** A route the API does not serve: 501, or 503 coded `unavailable` while it has no store behind it. */
 export const isUnserved = (error: unknown): boolean =>
   error instanceof ApiError &&
-  (error.status === 501 || (error.status === 503 && error.failure?.code === "unavailable"));
+  (error.status === 501 || (error.status === 503 && isFailure(error, "unavailable")));
 
 const afterWords = (seconds: number): string =>
   seconds < 90

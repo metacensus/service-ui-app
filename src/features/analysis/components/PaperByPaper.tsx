@@ -1,25 +1,27 @@
 import "@/features/pdf-reader";
-import { DataTable, SourceRef, counted, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
+import { DataTable, SourceRef, counted, runEntityName, runFieldNames, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
-import { cellSubject, cellText, runEvidence, useRunTerms, usePaperPdf } from "@/features/extraction";
+import { cellSubject, cellText, runEvidence, usePaperPdf } from "@/features/extraction";
 import { dataTableHref } from "@/features/reviewer-workspace/model/returnContext";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
-import { UNREAD } from "../model/findings";
+import { UNREAD_PAPER } from "../model/findings";
 import { findingsId } from "../model/findingsId";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
+  const names = runFieldNames(table.entity, table.fields);
+  const entity = runEntityName(table.entity);
   const columns: DataTableColumn<BandRow>[] = [
     ...(table.numbered ? [{ key: "#", header: "#", sortable: true, value: (r: BandRow) => r.position }] : []),
     ...(table.depth > 0 ? [{ key: "within", header: "Within", sortable: true, value: (r: BandRow) => r.within ?? "" }] : []),
-    ...table.fields.map((field) => ({
+    ...table.fields.map((field, i) => ({
       key: `field:${field}`,
-      header: field,
+      header: names[i],
       sortable: true,
       hidden: table.empty.includes(field),
       value: ({ row }: BandRow) => {
@@ -39,9 +41,9 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   return (
     <div style={{ "--depth": table.depth } as React.CSSProperties} className="ml-[calc(var(--depth)*1rem)] sm:ml-[calc(var(--depth)*1.5rem)]">
       <DataTable
-        label={`${table.entity} in ${paper.name}`}
+        label={`${entity} in ${paper.name}`}
         className="[&_.mc-source-ref]:min-w-6"
-        filterLabel={`Filter ${table.entity}`}
+        filterLabel={`Filter ${entity}`}
         rows={table.rows}
         columns={columns}
         rowKey={(r) => r.row.key}
@@ -70,10 +72,9 @@ function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper;
   );
 }
 
-type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]> };
+type Props = { topicId: string; run: Run; papers: FoundPaper[]; withheld: ReadonlyMap<string, Question[]>; terms: RunTerms };
 
-export default function PaperByPaper({ topicId, run, papers, withheld }: Props) {
-  const { terms } = useRunTerms(topicId, run);
+export default function PaperByPaper({ topicId, run, papers, withheld, terms }: Props) {
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
@@ -112,7 +113,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
           <span className="flex flex-col gap-1">
             <PaperLink topicId={topicId} paperId={p.paperId} />
             {(hold || p.unread) && (
-              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD[p.unread!]}</span>
+              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD_PAPER[p.unread!]}</span>
             )}
           </span>
         );
