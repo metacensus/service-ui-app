@@ -250,6 +250,7 @@ test.describe("on a phone", () => {
     const chat = (await page.getByRole("region", { name: "Stats agent" }).boundingBox())!;
     expect(canvas.width).toBeGreaterThan(300);
     expect(chat.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
+    expect(await page.getByRole("region", { name: "Stats agent" }).evaluate((el) => getComputedStyle(el).borderInlineEndWidth)).toBe("0px");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     expect((await axe(page).analyze()).violations).toEqual([]);
   });
@@ -260,7 +261,7 @@ test.describe("on a phone", () => {
     const chat = page.getByRole("region", { name: "Stats agent" });
     const box = (await chat.boundingBox())!;
     expect(box.width).toBe(await width(page, "Canvas"));
-    expect(Math.round(box.height)).toBe(Math.round(812 * 0.7));
+    expect(Math.round(box.height)).toBe(Math.round(page.viewportSize()!.height * 0.7));
     const composer = chat.getByRole("textbox", { name: "Message the agent" });
     for (let n = 0; n < 10; n++) {
       await composer.fill(`Message ${n}`);
@@ -269,13 +270,13 @@ test.describe("on a phone", () => {
     }
     const thread = chat.getByRole("log", { name: "Stats agent" });
     expect(await thread.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-    expect(Math.round((await chat.boundingBox())!.height)).toBe(Math.round(812 * 0.7));
+    expect(Math.round((await chat.boundingBox())!.height)).toBe(Math.round(page.viewportSize()!.height * 0.7));
     await composer.scrollIntoViewIfNeeded();
     const foot = (await composer.boundingBox())!;
     const pane = (await chat.boundingBox())!;
     expect(foot.y + foot.height).toBeLessThanOrEqual(pane.y + pane.height);
     expect(foot.y).toBeGreaterThanOrEqual(0);
-    expect(foot.y + foot.height).toBeLessThanOrEqual(812);
+    expect(foot.y + foot.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   });
 
   test("folded, the chat is a full-width bar under the canvas", async ({ page }) => {
@@ -284,5 +285,6 @@ test.describe("on a phone", () => {
     const box = (await page.getByRole("region", { name: "Stats agent" }).boundingBox())!;
     expect(box.width).toBe(await width(page, "Canvas"));
     expect(box.height).toBeLessThan(100);
+    expect(await page.getByRole("region", { name: "Stats agent" }).evaluate((el) => getComputedStyle(el).borderInlineEndWidth)).toBe("0px");
   });
 });

@@ -21,7 +21,7 @@ import {
   catalogOf,
   rowMatcher,
   selectionOfTermKeys,
-  termsOf,
+  selectedTerms,
   TERM_COLORS,
   type Term,
   type TermColor,
@@ -129,7 +129,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   const { name } = useTopicPapers(topicId);
   const terms: Term[] = useMemo(() => {
     if (!index) return [];
-    return termsOf(state.selection, catalog, name);
+    return selectedTerms(state.selection, catalog, name);
   }, [catalog, index, name, state.selection]);
 
   const colorOf = useMemo(() => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Row } from "@/features/reviewer-workspace/types";
-import { rowMatchesQuery } from "./groupedFindings";
+import { rowMatchesQuery, tableCellText } from "./groupedFindings";
 import { colourRow, colourTerms, termValue, textValue, unreadTerms } from "./fixtures";
 
 const row = (fields: Row["fields"], values: Row["values"] = {}): Row => ({ row_index: 0, identity: {}, fields, values, provenance: {} });
@@ -22,5 +22,36 @@ describe("rowMatchesQuery", () => {
     expect(rowMatchesQuery(colourTerms, red, "red")).toBe(true);
     expect(rowMatchesQuery(colourTerms, red, "scarlet")).toBe(false);
     expect(rowMatchesQuery(colourTerms, colourRow, "scarlet")).toBe(true);
+  });
+});
+
+describe("tableCellText", () => {
+  const empty = (certainty?: "abstained"): Row => ({
+    row_index: 0,
+    identity: {},
+    fields: {},
+    values: {},
+    provenance: certainty ? { size: { type: "paper", extraction_certainty: certainty, reasoning: "", sources: [] } } : {},
+  });
+
+  it("reads an abstention and an empty grade through the run's certainty words", () => {
+    expect(tableCellText(unreadTerms, empty("abstained"), "size")).toBe("Abstained — not recoverable from source");
+    expect(tableCellText(unreadTerms, empty(), "size")).toBe("Not recorded");
+  });
+});
+
+describe("tableCellText's certainty words", () => {
+  const marked = { ...unreadTerms, certainty: (word: string) => `<${word}>` };
+  const empty = (certainty?: "abstained"): Row => ({
+    row_index: 0,
+    identity: {},
+    fields: {},
+    values: {},
+    provenance: certainty ? { size: { type: "paper", extraction_certainty: certainty, reasoning: "", sources: [] } } : {},
+  });
+
+  it("come from the run's certainty family, keyed Missing and the empty grade", () => {
+    expect(tableCellText(marked, empty("abstained"), "size")).toBe("<Missing> — not recoverable from source");
+    expect(tableCellText(marked, empty(), "size")).toBe("<>");
   });
 });

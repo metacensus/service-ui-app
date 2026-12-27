@@ -43,11 +43,18 @@ const KIND: Record<string, { label: string; gloss: string; tone: string }> = {
   },
 };
 
-const CERTAINTY: Record<string, { label: string; tone: string }> = {
-  clean: { label: "Clean", tone: "bg-mc-tint-grey-fill text-mc-tint-grey-ink" },
-  ambiguous: { label: "Ambiguous", tone: "bg-amber-50 text-amber-800" },
-  abstained: { label: "Abstained", tone: "bg-mc-alert-fill text-mc-alert-ink" },
+/** Tones for the certainty tags; the words come from the run's terms where it has them. */
+const CERTAINTY_TONE: Record<string, string> = {
+  clean: "bg-mc-tint-grey-fill text-mc-tint-grey-ink",
+  ambiguous: "bg-amber-50 text-amber-800",
+  abstained: "bg-mc-alert-fill text-mc-alert-ink",
 };
+
+/** The words of an extraction certainty: the run's, where it has them; the app's own for clean and ambiguous. */
+function certaintyLabel(terms: RunTerms, certainty: string): string {
+  if (certainty === "abstained") return terms.certainty("Missing");
+  return certainty === "ambiguous" ? "Ambiguous" : "Clean";
+}
 
 function Section({ label, strong, children }: { label: string; strong?: boolean; children: ReactNode }) {
   return (
@@ -71,9 +78,12 @@ function Tag({ tone, children }: { tone: string; children: ReactNode }) {
 }
 
 /** "4 verbatim, 2 derived" when a shared value's findings disagree. */
-function spread(values: (string | undefined)[]): string | null {
+function spread(values: (string | undefined)[], label: (value: string) => string = (value) => value, unrecorded = "not recorded"): string | null {
   const counts = new Map<string, number>();
-  for (const value of values) counts.set(value ?? "not recorded", (counts.get(value ?? "not recorded") ?? 0) + 1);
+  for (const value of values) {
+    const key = value === undefined ? unrecorded : label(value);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   if (counts.size < 2) return null;
   return [...counts.entries()].map(([value, count]) => `${count} ${value}`).join(", ");
 }
@@ -165,12 +175,19 @@ export default function CleanEvidence({
   const shared = selection.kind === "shared" ? sharedSourcesFor(scopeRows, field) : null;
   const sources = provenance?.sources ?? [];
   const kind = KIND[provenance?.derivation_kind ?? ""];
-  const certainty = CERTAINTY[provenance?.extraction_certainty ?? ""];
+  const certaintyWord = provenance?.extraction_certainty;
+  const certainty = certaintyWord
+    ? { label: certaintyLabel(terms, certaintyWord), tone: CERTAINTY_TONE[certaintyWord] }
+    : undefined;
   // A shared value covers several findings, each with its own provenance record.
   const scopeProv = scopeRows.map((row) => row.provenance[field] as Provenance | undefined);
   const kindSpread = selection.kind === "shared" ? spread(scopeProv.map((entry) => entry?.derivation_kind)) : null;
   const certaintySpread =
-    selection.kind === "shared" ? spread(scopeProv.map((entry) => entry?.extraction_certainty)) : null;
+    selection.kind === "shared" ? spread(
+            scopeProv.map((entry) => entry?.extraction_certainty),
+            (value) => certaintyLabel(terms, value),
+            terms.certainty("")
+          ) : null;
   const differing = (pick: (entry?: Provenance) => string | undefined) =>
     new Set(scopeProv.map((entry) => pick(entry) ?? "")).size > 1;
   // Identical sources can be listed twice; highlight only the first match.

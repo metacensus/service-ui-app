@@ -259,7 +259,11 @@ describe("logInWithPasskey under the Signal API", () => {
   const offline = new TypeError("Failed to fetch");
 
   it.each([
-    ["a plain unauthenticated refusal", refusal(401, "unauthenticated"), { status: 401, failure: { code: "unauthenticated" } }],
+    [
+      "a plain unauthenticated refusal, as for a passkey an open device link holds",
+      refusal(401, "unauthenticated"),
+      { status: 401, failure: { code: "unauthenticated" } },
+    ],
     ["a 401 with no code", () => new Response("unauthenticated", { status: 401 }), { status: 401, failure: undefined }],
     ["the rate limit", refusal(429, "rate_limited"), { status: 429 }],
     ["an unavailable server", refusal(503, "unavailable"), { status: 503 }],

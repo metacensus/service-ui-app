@@ -239,12 +239,60 @@ const pointAt = async (page: Page, target: Locator) => {
   await page.mouse.move(point.x, point.y, { steps: 4 });
 };
 
-/** The words an overlay shows, one space between each. */
-const overlayText = (page: Page) => page.locator(OVERLAY).first().evaluate((el) => (el.textContent ?? "").replace(/\s+/g, " "));
+/**
+ * The words of the overlay that belongs to the audited element `at`, one space between each, or null while it shows
+ * none. A preview describes its trigger: it is the element's when the first element the pointer hits at the element's
+ * centre, past any overlay drawn over it, sits in a trigger that names it in `aria-describedby`. A tooltip is hidden
+ * from assistive technology and describes nothing, so it belongs to the element it sits against: on the side its
+ * `data-placement` names, clear of the element by no more than a tooltip's offset, and where React Aria places a
+ * tooltip centred on it, pinned inside the viewport's margin. An overlay the element names wins over one it merely
+ * sits against, and the nearer over the farther.
+ */
+const ownOverlay = (page: Page, at: string) =>
+  page.evaluate(
+    ([at, overlay]) => {
+      const target = document.querySelector(`[data-audit="${at}"]`);
+      if (!target) return null;
+      const aim = target.getBoundingClientRect();
+      const [cx, cy] = [aim.x + aim.width / 2, aim.y + aim.height / 2];
+      // The first element the pointer hits at the centre, past any overlay drawn over it.
+      const hit = document.elementsFromPoint(cx, cy).find((el) => el.closest(overlay) === null);
+      const described = (el: Element) =>
+        el.id !== "" && hit !== undefined && hit.closest(`[aria-describedby~="${CSS.escape(el.id)}"]`) !== null;
+      const SLACK = 16;
+      // React Aria keeps an overlay this far inside the viewport.
+      const MARGIN = 12;
+      // How far the tooltip sits from the element along its placement axis, or null where it is not against it.
+      const gap = (el: Element) => {
+        if (!el.matches(".mc-tooltip")) return null;
+        const box = el.getBoundingClientRect();
+        const side = el.getAttribute("data-placement");
+        const [wide, high] = [document.documentElement.clientWidth, document.documentElement.clientHeight];
+        const vertical = side === "top" || side === "bottom";
+        const [lo, hi, mid, limit] = vertical ? [box.left, box.right, cx, wide] : [box.top, box.bottom, cy, high];
+        const width = hi - lo;
+        const placed = Math.min(Math.max(mid - width / 2, MARGIN), limit - MARGIN - width);
+        if (Math.abs(lo - placed) > 4) return null;
+        const along = side === "top" ? aim.y - box.bottom : side === "bottom" ? box.y - aim.bottom : side === "left" ? aim.x - box.right : side === "right" ? box.x - aim.right : NaN;
+        // One-sided: the tooltip clears the element by its offset and does not cover it.
+        return along >= -2 && along <= SLACK ? along : null;
+      };
+      const matches = [...document.querySelectorAll(overlay)].filter((el) => described(el) || gap(el) !== null);
+      // The overlay the element names, then the nearest to it.
+      matches.sort((a, b) => Number(described(b)) - Number(described(a)) || (gap(a) ?? SLACK) - (gap(b) ?? SLACK));
+      const own = matches[0];
+      return own ? (own.textContent ?? "").replace(/\s+/g, " ") : null;
+    },
+    [at, OVERLAY] as const,
+  );
+/** Waits for the element's own overlay, and returns whether it showed. */
+const showsOwn = (page: Page, at: string) =>
+  expect.poll(() => ownOverlay(page, at), { timeout: 2000 }).not.toBeNull().then(() => true, () => false);
 
 /**
  * Runs the audit over `scopes`, by default the legend, the tree and the drawer, whichever are open: each element it
- * needs is hovered and, where it takes focus, focused from the keyboard, and must show a tooltip or a preview; a
+ * needs is hovered and, where it takes focus, focused from the keyboard, and must show a tooltip or a preview of its
+ * own, one linked to it as `ownOverlay` says, and not another element's still open along the pointer's path; a
  * clipped button's must hold its words whole. Scopes passed must each match an element, and hold at least one element
  * to check between them. An element is checked once for each pair of selector and accessible name across the walk,
  * kept in `seen`.
@@ -263,14 +311,12 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
     const target = page.locator(`[data-audit="${item.at}"]`);
     const said = `${item.selector} "${item.name}" (${item.why})`;
     await pointAt(page, target);
-    const hovered = await expect(page.locator(OVERLAY).first())
-      .toBeVisible({ timeout: 2000 })
-      .then(() => true, () => false);
+    const hovered = await showsOwn(page, item.at);
     if (!hovered) faults.push(`${said} shows no tooltip or preview on hover`);
     else if (item.clipped.length > 0) {
       // The pointer's path may open another overlay, as a tab's preview, which closes as this one opens.
       const lostWords = async () => {
-        const words = await overlayText(page);
+        const words = (await ownOverlay(page, item.at)) ?? "";
         return item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
       };
       const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000 }).toBe(0).then(() => [], () => lostWords());
@@ -282,9 +328,7 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
     // focus; React Aria leaves modifier keys out, and a letter does nothing on the body.
     await page.keyboard.press("q");
     await target.focus();
-    const focused = await expect(page.locator(OVERLAY).first())
-      .toBeVisible({ timeout: 2000 })
-      .then(() => true, () => false);
+    const focused = await showsOwn(page, item.at);
     if (!focused) faults.push(`${said} shows no tooltip or preview on keyboard focus`);
     await quiet(page);
   }
@@ -356,7 +400,7 @@ test("every control and mark on the Schema page names itself on hover and keyboa
   }
 });
 
-test("a card's strip and a gap with no reason are worded from COLUMN_KINDS and KINDS", async ({ page }) => {
+test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a gap with no reason reads \"Not given\" from the run's terms", async ({ page }) => {
   await load(page);
   const preview = page.locator(".mc-preview");
   await pointAt(page, page.locator('[data-strip]').first());

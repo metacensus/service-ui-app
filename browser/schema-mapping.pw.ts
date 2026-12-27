@@ -471,13 +471,19 @@ test("each column orders by rows, fewest first, and Printed and Value follow the
   await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/Most rows/);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await page.getByRole("menuitemradio", { name: "Fewest rows" }).click();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(menu("field")).toHaveText(/Fewest rows/);
   expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
 
   await menu("wording").click();
   await page.getByRole("menuitemradio", { name: "Field order" }).click();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(menu("wording")).toHaveText(/Field order/);
+  expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
+
+  await menu("wording").click();
+  await page.getByRole("menuitemradio", { name: "Field order", checked: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(menu("wording")).toHaveText(/Field order/);
   expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
 });

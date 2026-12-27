@@ -1,13 +1,9 @@
 // The order task kinds are listed in.
 
-import { REVIEW_TASK_KINDS, type ReviewTaskKind } from "../data/reviewIndex";
+import type { ReviewTaskKind } from "../data/reviewIndex";
 
-const KIND_RANK = new Map(REVIEW_TASK_KINDS.map((kind, i) => [kind, i]));
-
-export function compareKinds(a: ReviewTaskKind, b: ReviewTaskKind): number {
-  const rank = (k: ReviewTaskKind) => KIND_RANK.get(k) ?? REVIEW_TASK_KINDS.length;
-  return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
-}
+/** `ReviewItem.kind` is the engine's word, not an enum, so kinds order by their spelling: the same order in every run. */
+export const compareKinds = (a: ReviewTaskKind, b: ReviewTaskKind): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /** The kinds `tasks` hold, in section order. */
 export const kindsOf = (tasks: Iterable<{ kind: ReviewTaskKind }>): ReviewTaskKind[] =>
