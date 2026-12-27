@@ -73,6 +73,9 @@ describe("values a field's list does not offer", () => {
     const bare = { ...data, rows: [] };
     const two = [{ id: "a", reason: "retired" as const }, { id: "b", reason: "retired" as const }, { id: "c", reason: "never" as const }];
     expect(refusedLabels(bare, outcome, two)).toEqual(["Retired value 1", "Retired value 2", "Unlisted value"]);
+    const row = (id: string) => ({ ...data.rows[0]!, entity: outcome!.entity, cells: { [outcome!.name]: [id] }, printed: { [outcome!.name]: ["tox"] } });
+    const same = { ...data, rows: [row("a"), row("b")] };
+    expect(refusedLabels(same, outcome, two.slice(0, 2))).toEqual(["tox 1", "tox 2"]);
   });
 
   it("refuses nothing of a field with no vocabulary, or before the data loads", () => {
