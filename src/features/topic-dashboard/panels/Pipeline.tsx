@@ -1,6 +1,6 @@
 import CreatePaper from "@/components/forms/CreatePaper/CreatePaper";
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
-import { runsQuery, useRunParam } from "@/features/extraction";
+import { runsQuery, useExtractionTab, useRunParam } from "@/features/extraction";
 import { useTopicMembers } from "@/features/members";
 import { PaperLink, papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
@@ -14,7 +14,6 @@ import { pagesOf } from "../model/pages";
 import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineRead, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
 import { retryFailed, type Read } from "../data/read";
-import { useExtractionTab } from "../data/reads";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";
