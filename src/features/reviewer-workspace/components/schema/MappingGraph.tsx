@@ -344,7 +344,8 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
               <Menu
                 align="end"
                 items={orders.map((id) => ({ id, label: ORDERS[id] }))}
-                selected={[views[kind].order]}
+                selected={views[kind].order}
+                selectionMode="single"
                 trigger={
                   <>
                     <span className="sr-only">Order {spec.unit[1]}: </span>
@@ -352,10 +353,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
                   </>
                 }
                 variant="text"
-                onSelectionChange={(ids) => {
-                  const next = ids.find((id) => id !== views[kind].order);
-                  if (next) change(kind, { order: next });
-                }}
+                onSelectionChange={(order) => change(kind, { order })}
               />
             </div>
           </div>
