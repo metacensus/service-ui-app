@@ -187,6 +187,11 @@ describe("ClaimAllShown", () => {
     expect(markupOf(<ClaimAllShown shown={held} pageSize={2} matching userId="u1" claim={idle} />)).not.toContain("across all pages");
   });
 
+  it("clamps a page the address holds past the last one, as the table does", () => {
+    expect(markupOf(<ClaimAllShown shown={questions} pageSize={2} page={9} matching userId="u1" claim={idle} />)).toContain("Claim 1 question that matches, across all pages");
+    expect(markupOf(<ClaimAllShown shown={[questions[0]!]} pageSize={2} page={9} matching userId="u1" claim={idle} />)).not.toContain("across all pages");
+  });
+
   it("offers nothing without a member or with nothing to claim", () => {
     expect(markupOf(<ClaimAllShown shown={questions} pageSize={25} matching userId={undefined} claim={idle} />)).toBe("");
     expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} pageSize={25} matching userId="u1" claim={idle} />)).toBe("");

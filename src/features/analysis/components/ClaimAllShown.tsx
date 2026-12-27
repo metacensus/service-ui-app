@@ -18,7 +18,8 @@ type Props = {
 const ClaimAllShown = ({ shown, pageSize, page = 0, matching, userId, claim }: Props) => {
   const ids = claimable(shown, userId).map((q) => q.id);
   if (!userId || ids.length === 0) return null;
-  const onPage = claimable(shown.slice(page * pageSize, (page + 1) * pageSize), userId).length;
+  const current = Math.min(page, Math.max(0, Math.ceil(shown.length / pageSize) - 1));
+  const onPage = claimable(shown.slice(current * pageSize, (current + 1) * pageSize), userId).length;
   const failed = ids.filter((id) => claim.data?.has(id)).length;
   return (
     <span className="inline-flex max-w-full flex-wrap items-center gap-2">
