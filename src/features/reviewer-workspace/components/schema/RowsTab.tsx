@@ -415,8 +415,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
           // The browser's own scroll to a focused cell, as by Tab or a click, clears the sticky head and paper column.
           style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}
-          // Taken on the way down: a head's slot, named through library-ui's Tooltip, keeps its keys from bubbling (library-ui#941).
-          onKeyDownCapture={move}
+          onKeyDown={move}
           onScroll={measure}
         >
           {joined && (
