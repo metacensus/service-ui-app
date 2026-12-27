@@ -11,10 +11,12 @@ test.beforeEach(async ({ context, page }) => {
 
 /**
  * A security key: it answers a cross-platform prompt, which this device's internal authenticator does not.
- * It holds a copy of this device's credential, since a key that lacks the credential a prompt asks for refuses the whole prompt.
- * The copy sits under a handle of its own: a passkey the key creates under the account's handle replaces the key's credential under it.
+ * `holdsSignUp` gives it this device's credential from the start, as a keychain the two devices share would.
+ * Otherwise it gains a copy once it creates a passkey: the prompt that confirms the new key asks for the sign-up
+ * credential, and a key that lacks the credential a prompt asks for refuses the whole prompt. The copy sits under a
+ * handle of its own, so it and the passkey created under the account's handle stand side by side.
  */
-async function addSecurityKey(isUserVerified: boolean) {
+async function addSecurityKey(isUserVerified: boolean, { holdsSignUp = false } = {}) {
   const key = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
@@ -26,10 +28,13 @@ async function addSecurityKey(isUserVerified: boolean) {
     },
   });
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
-  await cdp.send("WebAuthn.addCredential", {
-    authenticatorId: key.authenticatorId,
-    credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
-  });
+  const add = (credential: typeof signUpKey) => cdp.send("WebAuthn.addCredential", { authenticatorId: key.authenticatorId, credential });
+  if (holdsSignUp) await add(signUpKey);
+  else
+    cdp.on("WebAuthn.credentialAdded", ({ authenticatorId, credential }) => {
+      if (authenticatorId === key.authenticatorId && credential.credentialId !== signUpKey.credentialId)
+        void add({ ...signUpKey, userHandle: Buffer.from("copy").toString("base64") });
+    });
   return { ...key, signUpKey };
 }
 
@@ -135,6 +140,25 @@ test.describe("with one key", () => {
     const added = held.filter((credential) => credential.credentialId !== verifying.signUpKey.credentialId);
     expect(added).toHaveLength(1);
     expect(added[0].userHandle).toBe(verifying.signUpKey.userHandle);
+  });
+
+  test("a security key already holding the account's passkey is refused, says so, and the account takes no key", async ({ page }) => {
+    await fill(page);
+    await page.getByRole("button", { name: "Register" }).click();
+    await expect(page).toHaveURL(/\/account#keys$/);
+
+    const { authenticatorId, signUpKey } = await addSecurityKey(true, { holdsSignUp: true });
+    const posted: string[] = [];
+    page.on("request", (request) => request.method() === "POST" && request.url().endsWith(`${api}/self/key`) && posted.push(request.url()));
+    await page.getByRole("button", { name: "Add a key on another device" }).click();
+
+    await expect(
+      page.getByRole("alert").getByText("That device already holds a key for your account. Use another one. Asked: your phone or security key.")
+    ).toBeVisible();
+    const held = (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
+    expect(held.map((credential) => credential.credentialId)).toEqual([signUpKey.credentialId]);
+    expect(posted).toEqual([]);
+    expect((await axe(page).analyze()).violations).toEqual([]);
   });
 });
 

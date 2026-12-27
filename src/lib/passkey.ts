@@ -1,4 +1,4 @@
-import { decodeBase64, encodeBase64 } from "@metacensus/library-api";
+import { type CredentialList, decodeBase64, encodeBase64 } from "@metacensus/library-api";
 import { decodePublicKey, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { get, set } from "@/lib/indexdb";
 
@@ -30,6 +30,7 @@ export const passkeyReasons = {
   notAccount: "That passkey isn't one your account holds.",
   unknownKey: "No account here holds that passkey. Choose another, or get started if you're new to MetaCensus.",
   unlinked: "This device's passkey joined no account. Start again.",
+  alreadyHeld: "That device already holds a key for your account. Use another one.",
 } as const;
 
 export class PasskeyError extends Error {
@@ -71,14 +72,20 @@ const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 /**
  * A new passkey, on this device, a phone or a security key, held unstored:
  * storing it replaces the session's key, so that waits for an account to
- * accept it. It is created under `user.userHandle`, base64url, the account's
- * handle, or a random one for a passkey no account holds yet.
+ * accept it. It is created under `account`'s handle, or a random one for a
+ * passkey no account holds yet. An authenticator holding one of `account`'s
+ * passkeys refuses, as `alreadyHeld`: a passkey under the same handle would
+ * replace it.
  */
 export async function registerPasskey(
-  user: { name: string; email: string; userHandle?: string },
-  authenticatorAttachment?: AuthenticatorAttachment
+  user: { name: string; email: string },
+  authenticatorAttachment?: AuthenticatorAttachment,
+  account?: CredentialList
 ): Promise<RegisteredPasskey> {
-  const userHandle = user.userHandle ? decodeBase64(user.userHandle, true) : randomBytes();
+  const userHandle = account ? decodeBase64(account.userHandle, true) : randomBytes();
+  const excludeCredentials = (account?.items ?? []).map(
+    ({ credentialId }): PublicKeyCredentialDescriptor => ({ type: "public-key", id: decodeBase64(credentialId, true) })
+  );
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
@@ -98,9 +105,13 @@ export async function registerPasskey(
           userVerification: "required",
           ...(authenticatorAttachment && { authenticatorAttachment }),
         },
+        ...(excludeCredentials.length && { excludeCredentials }),
       },
     })
-  );
+  ).catch((error: unknown) => {
+    const held = error instanceof PasskeyError && error.cause instanceof DOMException && error.cause.name === "InvalidStateError";
+    throw account && held ? new PasskeyError("alreadyHeld", { cause: error.cause }) : error;
+  });
 
   const response = credential.response as AuthenticatorAttestationResponse;
   const spki = response.getPublicKey();

@@ -91,7 +91,10 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
   // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent.
-  const credentials: CredentialList = { items: [{ credentialId: "s", keyId: "s" }, ...keys.map(() => ({ credentialId: "c", keyId: "c" }))], userHandle: "dXNlcg" };
+  const credentials: CredentialList = {
+    items: [{ credentialId: "c2lnbi11cA", keyId: "s" }, ...keys.map(() => ({ credentialId: "YWRkZWQ", keyId: "c" }))],
+    userHandle: "dXNlcg",
+  };
   await page.route(`${origin}${api}/self/credential`, (route) => route.fulfill({ status: 200, ...json(credentials) }));
   await page.route(`${origin}${api}/self/key`, (route) => {
     if (route.request().method() === "POST") {

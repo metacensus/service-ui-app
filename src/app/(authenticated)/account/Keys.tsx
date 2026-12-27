@@ -200,7 +200,8 @@ export function Keys() {
     else if (keys.data && sentHere.current) router.history.push(returnTo);
   }, [keys.data, keys.isError, router, returnTo, carriesReturn]);
 
-  const unread = keys.isError;
+  // A read with no handle is an account whose passkeys the store does not hold: a new key never takes a fresh handle.
+  const unread = keys.isError || credentials.isError || (credentials.isSuccess && !credentials.data.userHandle);
   const alone = keys.data?.length === 0;
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
@@ -212,7 +213,7 @@ export function Keys() {
         <KeyList
           signedUp={self?.recorded}
           listed={keys.data}
-          failed={unread}
+          failed={keys.isError}
           device={device}
           signed={signed}
           revocations={revocations}
@@ -222,9 +223,8 @@ export function Keys() {
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
           <AddKey
-            userHandle={credentials.data?.userHandle}
-            // A read with no handle is an account whose passkeys the store does not hold: a new key never takes a fresh handle.
-            unread={unread || credentials.isError || (credentials.isSuccess && !credentials.data.userHandle)}
+            account={credentials.data?.userHandle ? credentials.data : undefined}
+            unread={unread}
             onRetry={() => {
               void keys.refetch();
               void credentials.refetch();

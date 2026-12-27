@@ -45,8 +45,8 @@ const countryList = countryOptions();
  * The first submit registers a passkey, under the handle it mints for the
  * account, and every resubmit signs with it. It replaces the device's stored
  * passkey only once the account is created, so a rejected sign-up leaves the
- * device signing for whichever account it did, and then signals the account's
- * passkeys.
+ * device signing for whichever account it did. Once the passkey is stored, it
+ * signals the account's passkeys.
  */
 export async function submitSignUp(
   pending: { current?: RegisteredPasskey },

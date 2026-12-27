@@ -80,7 +80,7 @@ test.describe("an account handle that cannot be read", () => {
         : route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ items: [{ credentialId: "s", keyId: "s" }], userHandle: "dXNlcg" }),
+            body: JSON.stringify({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }], userHandle: "dXNlcg" }),
           })
     );
     await page.goto("/account");
@@ -90,9 +90,12 @@ test.describe("an account handle that cannot be read", () => {
     // The read is retried twice before it fails.
     await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
     await expect(main.getByRole("button", { name: "Add a key on another device" })).toHaveCount(0);
+    await expect(main.getByRole("heading", { name: "Add a key", exact: true })).toBeVisible();
+    await expect(main.getByText("We couldn't check which keys your account holds.")).toHaveCount(0);
 
     failing = false;
     await main.getByRole("button", { name: "Check again" }).click();
     await expect(main.getByRole("button", { name: "Add a key on another device" })).toBeEnabled();
+    await expect(main.getByRole("heading", { name: "Add another key" })).toBeVisible();
   });
 });

@@ -19,7 +19,8 @@ vi.mock("@/lib/passkeyLogin", async (importOriginal) => ({
   signalAcceptedCredentials: vi.fn(),
 }));
 
-const self = { id: "user:1", name: "Ada", email: "ada@example.com", country: "GB", userHandle: "YWNjb3VudA" };
+const self = { id: "user:1", name: "Ada", email: "ada@example.com", country: "GB" };
+const account = { items: [{ credentialId: "AQID", keyId: "k" }], userHandle: "YWNjb3VudA" };
 const created: RegisteredPasskey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", otherDevice: true, userHandle: "dXNlcg" };
 const possession = { keyId: "new-key", time: "2026-01-01T00:00:00Z" };
 const sign = vi.fn();
@@ -50,9 +51,9 @@ describe("enrolKey", () => {
       return {} as never;
     });
 
-    await enrolKey({}, self, (stage: string) => stages.push(stage));
+    await enrolKey({}, self, account, (stage: string) => stages.push(stage));
 
-    expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com", userHandle: "YWNjb3VudA" }, "cross-platform");
+    expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" }, "cross-platform", account);
     const content = { publicKey: "new-public-key", credentialId: "AQID", userId: "user:1" };
     expect(signWith).toHaveBeenCalledWith(created);
     expect(sign).toHaveBeenCalledWith(content, "metacensus.v1.Key");
@@ -77,7 +78,7 @@ describe("enrolKey", () => {
       throw new ApiError("POST", "/self/key", 500, "lost");
     });
 
-    await expect(enrolKey({}, self, () => {})).resolves.toBeUndefined();
+    await expect(enrolKey({}, self, account, () => {})).resolves.toBeUndefined();
     await expect(gateKeys("/topics")).resolves.toBeUndefined();
     expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
   });
@@ -87,7 +88,7 @@ describe("enrolKey", () => {
     const refused = new ApiError("POST", "/self/key", 409, "no");
     vi.mocked(apiClient.createKey).mockRejectedValue(refused);
 
-    await expect(enrolKey({}, self, () => {})).rejects.toBe(refused);
+    await expect(enrolKey({}, self, account, () => {})).rejects.toBe(refused);
     expect(signalAcceptedCredentials).not.toHaveBeenCalled();
   });
 
@@ -96,9 +97,9 @@ describe("enrolKey", () => {
     sign.mockRejectedValueOnce(cancelled);
     const pending = {};
 
-    await expect(enrolKey(pending, self, () => {})).rejects.toBe(cancelled);
+    await expect(enrolKey(pending, self, account, () => {})).rejects.toBe(cancelled);
     expect(signalAcceptedCredentials).not.toHaveBeenCalled();
-    await enrolKey(pending, self, () => {});
+    await enrolKey(pending, self, account, () => {});
 
     expect(registerPasskey).toHaveBeenCalledOnce();
     expect(apiClient.createKey).toHaveBeenCalledOnce();
