@@ -138,6 +138,22 @@ describe("the parts list", () => {
     expect(line("clause:outcome").getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("stays open on a click outside the editor", () => {
+    const { line, click, region } = mount();
+    click(line("clause:exposure"));
+    // The editor closes only at Done, Escape or a choice elsewhere: not on pointerdown, mousedown or focus leaving it.
+    const outside = document.body.appendChild(document.createElement("button"));
+    act(() => region("Edit Exposure")!.focus());
+    act(() => {
+      host!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      host!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      outside.focus();
+    });
+    outside.remove();
+    click(host!);
+    expect(region("Edit Exposure")).toBeDefined();
+  });
+
   it("moves the arm lines with a choice before Done, writes nothing until Done, and writes once then", () => {
     const { line, click, box, keeping, region } = mount();
     click(line("clause:exposure"));

@@ -19,8 +19,9 @@ export type Names = Partial<Omit<AnalysisChatMessage_About, "quote">>;
 /** One thing the agent sends back. */
 export type AgentReply =
   | { kind: "text"; text: string }
-  /** A change to the spec, and the effect the agent states it has. The member applies it or not. */
-  | { kind: "proposal"; patch: SpecPatch; effect: string }
+  /** A change to the spec, and the effect the agent states it has. The member applies it or not. `seq` is the message's, which a
+   *  revision that applies it records as `fromProposal`; `baseRevision` is the revision it was proposed over. */
+  | { kind: "proposal"; patch: SpecPatch; effect: string; seq: number; baseRevision: number }
   | { kind: "explanation"; quote: Quote; text: string }
   /** A line the page says in the agent's place, why a message did not go or the thread could not be read: plain text, never from the API. */
   | { kind: "status"; text: string };
@@ -44,8 +45,8 @@ const elementOf = ({ cell, ref, step }: AnalysisChatMessage_About) => (cell ? `$
 
 /** An agent's message as the chat draws it. A proposal is the whole spec
  *  update, so its patch names every part; its text is the effect it states. */
-export const replyOf = ({ text, about, proposal }: AnalysisChatMessage): AgentReply => {
-  if (proposal) return { kind: "proposal", patch: whole(proposal), effect: text };
+export const replyOf = ({ text, about, proposal, seq }: AnalysisChatMessage): AgentReply => {
+  if (proposal) return { kind: "proposal", patch: whole(proposal), effect: text, seq, baseRevision: proposal.baseRevision };
   if (about) return { kind: "explanation", quote: { element: elementOf(about), text: about.quote }, text };
   return { kind: "text", text };
 };

@@ -238,6 +238,7 @@ export const modeIn = (run: Run | undefined, terms: RunTerms, name: string, sche
   const frame = run?.frames.find((f) => f.version === schemaVersion);
   const found = entity === undefined ? holderOf(frame, name) : { entity, field: frame?.entities.find((e) => e.name === entity)?.fields.find((f) => f.name === name) };
   if (!frame || !found?.field) return "";
+  // `terms.mode` reads only whether `computed` is set, so an empty one marks a derived field.
   return terms.mode(derived(frame, found.entity, name) ? { ...found.field, computed: found.field.computed ?? {} } : found.field);
 };
 

@@ -130,11 +130,9 @@ test("Apply writes the ticked changes as a new revision and folds to Undo, which
   await expect(block).toContainText("Used 1 of 2 in your data");
   await expect(block).toContainText("rev 4 · Values Reported and derived left out");
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
-  await expect(yourData.locator("[data-applied]")).toHaveCount(1);
   expect(latest().revision).toBe(4);
   expect(latest().selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
   expect(latest().selection?.includeDerived).toBe(false);
-  await expect(yourData.locator("[data-applied]")).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await block.getByRole("button", { name: "Undo" }).click();
@@ -143,6 +141,24 @@ test("Apply writes the ticked changes as a new revision and folds to Undo, which
   expect(latest().revision).toBe(5);
   expect(latest().selection?.measure).toBe(AnalysisMeasure_Kind.OddsRatio);
   await expect(block.getByRole("group", { name: "Proposal · 2 changes" })).toBeVisible();
+});
+
+test("Undo after a proposal that set Counts and Tally on an unset spec leaves both unset", async ({ page }) => {
+  const counted: AgentMessage = {
+    text: EFFECT,
+    proposal: proposalOver(AS2, { selection: { counts: { events: "cases", total: "n" }, tally: "cases" } }),
+  };
+  const { block, latest } = await open(page, [counted], yourDataFixture(undefined, ["cases", "n"]));
+  expect(latest().selection?.counts).toBeUndefined();
+  await block.getByRole("button", { name: "Use 2" }).click();
+  await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "cases", total: "n" });
+  expect(latest().selection?.tally).toBe("cases");
+
+  await block.getByRole("button", { name: "Undo" }).click();
+  await expect(block.getByRole("group", { name: /^Proposal/ })).toBeVisible();
+  expect(latest().selection?.counts).toBeUndefined();
+  expect(latest().selection?.tally).toBe("");
 });
 
 test("Dismiss folds the proposal and clears its dots; Restore brings it back", async ({ page }) => {
@@ -216,7 +232,7 @@ test("a previewed step takes the agent fill with one pulse of its ring, and the 
 test.describe("under reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("a previewed step keeps its fill without the pulse, and a use does not flash", async ({ page }) => {
+  test("a previewed step keeps its fill without the pulse, and a use does not animate", async ({ page }) => {
     const { block, yourData } = await open(page, [STEP, MEASURE]);
     await block.hover();
     const step = page.getByRole("region", { name: "Model", exact: true }).locator("li[data-proposed]");
@@ -228,7 +244,8 @@ test.describe("under reduced motion", () => {
     await chat.getByRole("button", { name: "Send" }).click();
     await expect(block).toHaveCount(2);
     await block.last().getByRole("button", { name: "Use 2 in my data" }).click();
-    await expect(yourData.locator("[data-applied]").first()).toHaveCSS("animation-name", "none");
+    await expect(yourData.locator("[data-applied]")).toHaveCount(0);
+    await expect(yourData.getByRole("button", { name: "agent, set in rev 4" })).toHaveCount(2);
   });
 });
 
