@@ -30,20 +30,18 @@ export function tabOfPath(pathname: string, topicId: string): ExtractionTab | nu
   return found?.key ?? "review";
 }
 
-const browserStorage = () => window.localStorage;
-
-/** The tab the member used last on the topic; Review when none is kept or storage fails. The getter is called inside the `try`, since a browser can throw on touching `localStorage`. */
-export function readExtractionTab(topicId: string, storage: () => Pick<Storage, "getItem"> = browserStorage): ExtractionTab {
+/** The tab the member used last on the topic; Review when none is kept or storage fails. */
+export function readExtractionTab(topicId: string): ExtractionTab {
   try {
-    return parseExtractionTab(storage().getItem(tabKey(topicId))) ?? "review";
+    return parseExtractionTab(window.localStorage.getItem(tabKey(topicId))) ?? "review";
   } catch {
     return "review";
   }
 }
 
-export function writeExtractionTab(topicId: string, tab: ExtractionTab, storage: () => Pick<Storage, "setItem"> = browserStorage): void {
+export function writeExtractionTab(topicId: string, tab: ExtractionTab): void {
   try {
-    storage().setItem(tabKey(topicId), tab);
+    window.localStorage.setItem(tabKey(topicId), tab);
   } catch {
     // Without storage the entry opens Review.
   }

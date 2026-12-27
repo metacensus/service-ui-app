@@ -11,16 +11,9 @@ vi.mock("./runQueries", () => ({
   },
 }));
 
-/** A `window` whose `localStorage` is read as `kept`, or throws on every touch when `kept` is `"blocked"`. */
-const withStorage = (kept: string | "blocked" | null) =>
-  vi.stubGlobal("window", {
-    get localStorage() {
-      if (kept === "blocked") throw new DOMException("denied", "SecurityError");
-      return { getItem: () => kept };
-    },
-  });
+const withStorage = (kept: string | null) => vi.stubGlobal("window", { localStorage: { getItem: () => kept } });
 
-const read = (kept: string | "blocked" | null, papers: string[] = [], pathname?: string) => {
+const read = (kept: string | null, papers: string[] = [], pathname?: string) => {
   results.papers = papers;
   results.enabled = [];
   withStorage(kept);
@@ -52,9 +45,8 @@ describe("the tab a link into Extraction opens", () => {
     expect(read("schema", [], "/topics/t1/topic-papers")).toBe("<p>schema</p>");
   });
 
-  it("is Review when none is kept or storage cannot be touched", () => {
+  it("is Review when none is kept", () => {
     expect(read(null)).toBe("<p>review</p>");
-    expect(read("blocked")).toBe("<p>review</p>");
   });
 
   it("reads results only when the tab is Results", () => {

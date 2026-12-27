@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { extractionTabPath, parseExtractionTab, readExtractionTab, tabOfPath, writeExtractionTab } from "./extractionTab";
 
 const store = (initial?: string) => {
   const items = new Map<string, string>(initial ? [["metacensus:extraction-tab:t1", initial]] : []);
   return { items, getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => void items.set(k, v) };
 };
+
+const withStorage = (storage: object) => vi.stubGlobal("window", { localStorage: storage });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("extraction tab", () => {
   it("parses only the four tabs", () => {
@@ -34,26 +38,28 @@ describe("extraction tab", () => {
   });
 
   it("reads Review when nothing usable is kept", () => {
-    expect(readExtractionTab("t1", () => store())).toBe("review");
-    expect(readExtractionTab("t1", () => store("garbage"))).toBe("review");
-    expect(readExtractionTab("t1", () => store("data"))).toBe("data");
-    expect(readExtractionTab("t2", () => store("data"))).toBe("review");
-  });
-
-  it("reads Review where touching storage throws", () => {
-    expect(readExtractionTab("t1", () => { throw new Error("denied"); })).toBe("review");
-    expect(readExtractionTab("t1", () => ({ getItem: () => { throw new Error("denied"); } }))).toBe("review");
+    expect(readExtractionTab("t1")).toBe("review");
+    withStorage(store("garbage"));
+    expect(readExtractionTab("t1")).toBe("review");
+    withStorage(store("data"));
+    expect(readExtractionTab("t1")).toBe("data");
+    expect(readExtractionTab("t2")).toBe("review");
   });
 
   it("writes under the topic's key", () => {
     const s = store();
-    writeExtractionTab("t1", "data", () => s);
+    withStorage(s);
+    writeExtractionTab("t1", "data");
     expect(s.items.get("metacensus:extraction-tab:t1")).toBe("data");
   });
 
-  it("writes nothing where touching storage throws", () => {
-    expect(() => writeExtractionTab("t1", "data", () => { throw new Error("denied"); })).not.toThrow();
-    const failing = { setItem: vi.fn(() => { throw new Error("quota"); }) };
-    expect(() => writeExtractionTab("t1", "data", () => failing)).not.toThrow();
+  it("survives failing storage", () => {
+    const failing = { getItem: vi.fn(() => { throw new Error("denied"); }), setItem: vi.fn(() => { throw new Error("quota"); }) };
+    withStorage(failing);
+    expect(readExtractionTab("t1")).toBe("review");
+    expect(() => writeExtractionTab("t1", "data")).not.toThrow();
+    vi.stubGlobal("window", { get localStorage() { throw new DOMException("denied", "SecurityError"); } });
+    expect(readExtractionTab("t1")).toBe("review");
+    expect(() => writeExtractionTab("t1", "data")).not.toThrow();
   });
 });

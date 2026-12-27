@@ -125,7 +125,7 @@ export function useRunTerms(topicId: string, run: Run | null | undefined) {
 export function useResultsPapers(topicId: string, enabled = true) {
   const run = useSelectedRun(topicId, enabled);
   const runId = run.data?.id ?? "";
-  const papers = useQuery({ ...resultsQuery(topicId, runId), enabled: runId !== "", select: resultsPapers });
+  const papers = useQuery({ ...resultsQuery(topicId, runId), enabled: enabled && runId !== "", select: resultsPapers });
   return afterRun(run, papers, []);
 }
 
