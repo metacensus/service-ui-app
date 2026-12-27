@@ -138,6 +138,13 @@ describe("the parts list", () => {
     expect(line("clause:outcome").getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("stays open on a click outside the editor", () => {
+    const { line, click, region } = mount();
+    click(line("clause:exposure"));
+    click(host!);
+    expect(region("Edit Exposure")).toBeDefined();
+  });
+
   it("moves the arm lines with a choice before Done, writes nothing until Done, and writes once then", () => {
     const { line, click, box, keeping, region } = mount();
     click(line("clause:exposure"));

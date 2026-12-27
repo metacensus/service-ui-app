@@ -9,6 +9,9 @@ describe("headsOf", () => {
   it("drops the table's own leading name, and keeps another table's", () => {
     expect(headsOf([column("sample.batch"), column("note"), column("site.batch")])).toEqual(["batch", "note", "site.batch"]);
   });
+  it("spaces each head's underscores as Mapping does, a kept whole name included", () => {
+    expect(headsOf([column("sample_id"), column("sample.batch_no"), column("batch_no")])).toEqual(["sample id", "sample.batch no", "batch no"]);
+  });
   it("keeps both of a pair that would read alike", () => {
     expect(headsOf([column("sample.code"), column("code"), column("note")])).toEqual(["sample.code", "code", "note"]);
   });
