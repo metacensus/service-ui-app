@@ -198,6 +198,16 @@ describe("writing a revision back whole", () => {
     const content = { ...base, selection: unset };
     expect(applyPatch(base, whole(content)).selection?.outcome).toBeUndefined();
   });
+
+  it("clears Counts, and writes the Tally, the content leaves unset, as Undo after a proposal that set them", () => {
+    const { counts: _c, ...unset } = base.selection!;
+    const previous = { ...base, selection: { ...unset, tally: "" } };
+    const used = applyPatch(previous, { selection: { counts: { events: "cases", total: "n" }, tally: "weight" } });
+    expect(used.selection).toMatchObject({ counts: { events: "cases", total: "n" }, tally: "weight" });
+    const undone = applyPatch(used, whole(previous));
+    expect(undone.selection?.counts).toBeUndefined();
+    expect(undone.selection?.tally).toBe("");
+  });
 });
 
 describe("whether Apply also confirms and runs", () => {
