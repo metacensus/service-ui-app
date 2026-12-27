@@ -1,8 +1,7 @@
-import { Field, ForestPlot, Label, runEntities, Select } from "@metacensus/library-ui";
+import { Field, ForestPlot, Label, runEntities, Select, type RunTerms } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { analysisSearch } from "../model/place";
-import { useRunTerms } from "@/features/extraction";
 import {
   effects,
   numericFields,
@@ -10,7 +9,7 @@ import {
   type EffectFields,
   type LeftOut,
   type PaperResult,
-  UNREAD,
+  UNREAD_PAPER,
 } from "../model/findings";
 
 const SCALES = { log: "Log", linear: "Linear" } as const;
@@ -43,14 +42,14 @@ function Picker({
 
 const why = ({ reason, field }: LeftOut, entity: string) =>
   ({
-    ...UNREAD,
+    ...UNREAD_PAPER,
     "no-row": `It holds no ${entity} row.`,
     missing: `Its ${field} has no value.`,
     rejected: `A member rejected its ${field}.`,
     unsettled: `The extractors disagree on its ${field}, and no member has settled it.`,
   })[reason];
 
-export default function Effects({ topicId, run, papers, agreed }: { topicId: string; run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
+export default function Effects({ run, papers, agreed, terms }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement; terms: RunTerms }) {
   const navigate = useNavigate();
   const search = analysisSearch(useSearch({ strict: false }) as Record<string, unknown>);
   const { entity = "", estimate = "", lower = "", upper = "", scale = "log" } = search;
@@ -65,7 +64,6 @@ export default function Effects({ topicId, run, papers, agreed }: { topicId: str
         return value === "" || (key === "scale" && value === "log") ? rest : { ...rest, [key]: value };
       },
     } as never);
-  const { terms } = useRunTerms(topicId, run);
   const entities = runEntities(run);
   const fieldsOf = numericFields(entities, entity);
   const held = (field: string) => (fieldsOf.includes(field) ? field : "");

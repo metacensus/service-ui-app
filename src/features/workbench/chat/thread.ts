@@ -1,4 +1,4 @@
-import { ApiError, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
+import { isFailure, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/query";
 import { isUnserved } from "@/lib/apiClient";
 import { placed, type RunEntry } from "./runs";
@@ -24,7 +24,7 @@ export const NOT_READ = "The thread could not be read. Reload the page to try ag
 const notSent = (error: unknown) =>
   isUnserved(error)
     ? NOT_CONNECTED
-    : error instanceof ApiError && error.failure?.code === "sandbox_required"
+    : isFailure(error, "sandbox_required")
       ? NO_SANDBOX
       : NOT_SENT;
 
