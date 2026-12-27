@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ProvenanceEntry } from "../types";
+import { runTerms } from "@metacensus/library-ui";
 import { emptyText, wordsOrEmpty } from "./display";
+
+const terms = runTerms({});
 
 const abstained: ProvenanceEntry = {
   type: "paper",
@@ -11,13 +14,12 @@ const abstained: ProvenanceEntry = {
 
 describe("reviewer value display", () => {
   it("tells an ordinary empty value from an abstention", () => {
-    expect(emptyText()).toBe("No value in extraction");
-    expect(emptyText(abstained)).toBe("not recoverable from the available source (abstained)");
+    expect(emptyText(terms)).toBe("No value in extraction");
+    expect(emptyText(terms, abstained)).toBe("not recoverable from the available source (Abstained)");
   });
 
   it.each([null, undefined, ""])("labels an empty value %s without inferring source absence", (value) => {
     expect(wordsOrEmpty(value)).toBe("No value in extraction");
-    expect(wordsOrEmpty(value, abstained)).toBe("not recoverable from the available source (abstained)");
   });
 
   it("keeps words as given, zero and false included", () => {

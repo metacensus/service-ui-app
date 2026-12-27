@@ -20,7 +20,7 @@ export function displayText(terms: RunTerms, row: Row, field: string): string {
     return values.map((value) => terms.value(value)).join(", ");
   const identity = row.identity[field];
   if (identity !== undefined && identity !== null) return String(identity);
-  return emptyText(row.provenance[field]);
+  return emptyText(terms, row.provenance[field]);
 }
 
 /** Why a field holds no value, in the run's terms; empty where the cell records no reason. */
@@ -33,8 +33,8 @@ export function missingText(terms: RunTerms, row: Row, field: string): string {
 export function tableCellText(terms: RunTerms, row: Row, field: string): string {
   if (dataWorkspaceHasPopulatedValue(dataWorkspaceFieldValue(row, field))) return displayText(terms, row, field);
   return row.provenance[field]?.extraction_certainty === "abstained"
-    ? "abstained — not recoverable from source"
-    : "not recorded";
+    ? `${terms.certainty("Missing")} — not recoverable from source`
+    : terms.certainty("");
 }
 
 export function isPopulated(row: Row, field: string): boolean {
