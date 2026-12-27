@@ -76,9 +76,9 @@ describe("mappingOf", () => {
     ]);
   });
 
-  it("names a field qualified by its entity where two entities share the name", () => {
-    expect(mapping.unprinted.map((e) => e.name)).toEqual(["sample.id", "sample.note", "count", "unit"]);
-    expect(mapping.printed[0]!.name).toBe("label_printed");
+  it("names a field for a member, through runFieldName", () => {
+    expect(mapping.unprinted.map((e) => e.name)).toEqual(["id", "note", "count", "unit"]);
+    expect(mapping.printed[0]!.name).toBe("label printed");
   });
 
   it("is empty for an entity the frame does not hold", () => {
@@ -139,7 +139,7 @@ describe("mappingGraphOf", () => {
 
   it("lists each wording, the fields that read a printed field and the values they read, most rows first, over the shown papers", () => {
     expect(graph.wordings.map((n) => [n.name, n.rows])).toEqual([["grade 3", 2], ["grade 4", 1], ["old alpha", 1], ["tiny", 1]]);
-    expect(graph.fields.map((n) => [n.name, n.rows])).toEqual([["label", 4], ["label_alt", 1], ["size", 1]]);
+    expect(graph.fields.map((n) => [n.name, n.rows])).toEqual([["label", 4], ["label alt", 1], ["size", 1]]);
     expect(graph.values.map((n) => [n.name, n.rows, n.waiting])).toEqual([["Alpha", 3, false], ["Beta", 1, false], ["tiny", 1, true]]);
   });
 
@@ -163,7 +163,7 @@ describe("mappingGraphOf", () => {
   it("is empty for papers it holds no result of, and keeps its readers as fields", () => {
     const none = mappingGraphOf(graphFrame([]), "sample", shown, run);
     expect([none.wordings, none.values, none.links]).toEqual([[], [], []]);
-    expect(none.fields.map((n) => n.name)).toEqual(["label", "label_alt", "size"]);
+    expect(none.fields.map((n) => n.name)).toEqual(["label", "label alt", "size"]);
     expect(mappingGraphOf(graphFrame([]), "nowhere", shown, run).fields).toEqual([]);
   });
 

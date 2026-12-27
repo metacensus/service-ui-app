@@ -1,9 +1,9 @@
 import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 
-import type { SchemaGroup } from "../types";
 import type { Column } from "./schemaColumns";
-import { labelsOf, markOf, rowFor, rowsOfEntity, shownOf } from "./schemaMarks";
+import { markOf, rowFor, rowsOfEntity, shownOf } from "./schemaMarks";
 
 type Row = Result["rows"][number];
 
@@ -15,8 +15,21 @@ const row = (cells: Record<string, Value[]>, entity = "e", key = "k", parentKey 
 
 const column: Column = { table: "e", field: "f", name: "f", printed: "p", filled: true, kind: "text" };
 const plainColumn: Column = { table: "e", field: "f", name: "f", printed: undefined, filled: true, kind: "text" };
-const same = (_vocabulary: string, id: string) => id;
-const labels = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha", aliases: [], fields: [] }] }] as unknown as SchemaGroup[]);
+const terms = runTerms({
+  vocabularies: [
+    {
+      name: "v",
+      entries: [
+        { id: "a", label: "Alpha" },
+        { id: "b", label: "Beta" },
+      ],
+      retired: [
+        { oldId: "old", reason: "merged", replacedBy: "a" },
+        { oldId: "lost", reason: "merged", replacedBy: "" },
+      ],
+    },
+  ],
+});
 
 describe("markOf", () => {
   it("1: a Term with an id is read into a value, ahead of every other rule", () => {
@@ -60,29 +73,29 @@ describe("markOf", () => {
 
 describe("shownOf", () => {
   it("shows a value by its label, with a differing printed wording", () => {
-    expect(shownOf(row({ f: [term("a", "alpha-ish")] }), column, labels, same)).toEqual({ mark: "read", label: "Alpha", wording: "alpha-ish" });
-    expect(shownOf(row({ f: [term("a", "Alpha")] }), column, labels, same)?.wording).toBeUndefined();
+    expect(shownOf(row({ f: [term("a", "alpha-ish")] }), column, terms)).toEqual({ mark: "read", label: "Alpha", wording: "alpha-ish" });
+    expect(shownOf(row({ f: [term("a", "Alpha")] }), column, terms)?.wording).toBeUndefined();
   });
   it("shows every value a cell holds by its label, joined", () => {
-    const two = labelsOf([{ labels: [{ vocabulary: "v", id: "a", label: "Alpha" }, { vocabulary: "v", id: "b", label: "Beta" }] }] as unknown as SchemaGroup[]);
-    expect(shownOf(row({ f: [term("a", "alpha-ish"), term("b", "beta-ish")] }), column, two, same)).toEqual({ mark: "read", label: "Alpha, Beta", wording: "alpha-ish, beta-ish" });
+    expect(shownOf(row({ f: [term("a", "alpha-ish"), term("b", "beta-ish")] }), column, terms)).toEqual({ mark: "read", label: "Alpha, Beta", wording: "alpha-ish, beta-ish" });
   });
-  it("falls back to the printed wording, then the id, for an entry the groups do not hold", () => {
-    expect(shownOf(row({ f: [term("zz", "kept")] }), column, labels, same)?.label).toBe("kept");
-    expect(shownOf(row({ f: [term("zz")] }), column, labels, same)?.label).toBe("zz");
+  it("falls back to the printed wording, then a plain word, never the id, for an entry the run does not hold", () => {
+    expect(shownOf(row({ f: [term("zz", "kept")] }), column, terms)?.label).toBe("kept");
+    expect(shownOf(row({ f: [term("zz")] }), column, terms)?.label).toBe("Unknown term");
   });
   it("reads a retired id by the entry it was replaced by", () => {
-    const replaced = (_vocabulary: string, id: string) => (id === "old" ? "a" : id);
-    expect(shownOf(row({ f: [term("old", "ancient")] }), column, labels, replaced)).toEqual({ mark: "read", label: "Alpha", wording: "ancient" });
+    expect(shownOf(row({ f: [term("old", "ancient")] }), column, terms)).toEqual({ mark: "read", label: "Alpha", wording: "ancient" });
   });
   it("shows a waiting request's wording and a printed field's wording", () => {
-    expect(shownOf(row({ f: [term("", "asked")] }), column, labels, same)).toEqual({ mark: "waiting", wording: "asked" });
-    expect(shownOf(row({ f: [missing("m")], p: [value(Value_Kind.Text, { text: "w" })] }), column, labels, same)).toEqual({ mark: "printed", wording: "w" });
+    expect(shownOf(row({ f: [term("", "asked")] }), column, terms)).toEqual({ mark: "waiting", wording: "asked" });
+    expect(shownOf(row({ f: [missing("m")], p: [value(Value_Kind.Text, { text: "w" })] }), column, terms)).toEqual({ mark: "printed", wording: "w" });
   });
-  it("shows a gap's reason and a number or text as printed", () => {
-    expect(shownOf(row({ f: [missing("not_reported")] }), column, labels, same)).toEqual({ mark: "gap", reason: "not_reported" });
-    expect(shownOf(row({ f: [value(Value_Kind.Quantity, { quantity: { asPrinted: "33.3%", scale: "", value: "33.3" } as never })] }), column, labels, same)?.text).toBe("33.3%");
-    expect(shownOf(row({ f: [value(Value_Kind.Text, { text: "t" })] }), column, labels, same)).toEqual({ mark: "text", text: "t" });
+  it("shows a gap's reason in a member's words", () => {
+    expect(shownOf(row({ f: [missing("not_reported")] }), column, terms)).toEqual({ mark: "gap", reason: "Not reported" });
+  });
+  it("shows a number or text as printed", () => {
+    expect(shownOf(row({ f: [value(Value_Kind.Quantity, { quantity: { asPrinted: "33.3%", scale: "", value: "33.3" } as never })] }), column, terms)?.text).toBe("33.3%");
+    expect(shownOf(row({ f: [value(Value_Kind.Text, { text: "t" })] }), column, terms)).toEqual({ mark: "text", text: "t" });
   });
 });
 

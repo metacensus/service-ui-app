@@ -78,20 +78,20 @@ test("unticking a paper updates the tree's count, the strip's hollow ticks and t
   // A press outside closes the popover, so it closes before the table is pressed and opens again to untick.
   await page.keyboard.press("Escape");
   await page.locator("button[data-table=batch]").click();
-  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 6 rows");
+  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("batch · 6 rows");
   await page.getByRole("button", { name: /^Papers · / }).click();
 
   await filter.getByRole("checkbox", { name: "2023 Cole" }).uncheck();
   await expect(page.getByRole("button", { name: "Papers · 2 of 3 shown" })).toBeVisible();
   await expect(batchCard(page)).toContainText("3 rows");
-  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 3 rows");
+  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("batch · 3 rows");
 
   // Baker alone filled notes, so leaving Baker out leaves its tick hollow.
   await filter.getByRole("checkbox", { name: "2023 Baker" }).uncheck();
   await expect(batchCard(page)).toContainText("2 rows");
   await expect(strip).toHaveAccessibleName("3 fields, 1 never filled; 1 key field, 2 text");
   await expect(strip.locator("[data-filled=false]")).toHaveCount(1);
-  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("Batch · 2 rows");
+  await expect(page.getByTestId("table-drawer").getByRole("heading")).toHaveText("batch · 2 rows");
 
   await filter.getByRole("button", { name: "None" }).click();
   await expect(batchCard(page)).toContainText("0 rows");

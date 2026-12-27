@@ -1,10 +1,9 @@
 "use client";
 
-import { Chip, StatusChip, longDate } from "@metacensus/library-ui";
+import { Chip, StatusChip, longDate, type RunTerms } from "@metacensus/library-ui";
 import { useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import { count } from "../model/display";
-import { kindHeading } from "../model/unitMeta";
 import type { ReviewTaskRow as ReviewTaskRowData } from "../model/reviewTasks";
 
 type ReviewTaskRowProps = {
@@ -13,9 +12,10 @@ type ReviewTaskRowProps = {
   href: string;
   /** A member's name, by user id, for a decided task's line. */
   nameOf: (userId: string) => string;
+  terms: RunTerms;
 };
 
-const ReviewTaskRow = ({ topicId, row, href, nameOf }: ReviewTaskRowProps) => {
+const ReviewTaskRow = ({ topicId, row, href, nameOf, terms }: ReviewTaskRowProps) => {
   const { name } = useTopicPapers(topicId);
   const routerLink = useRouterLink();
   const link = routerLink(href);
@@ -31,7 +31,7 @@ const ReviewTaskRow = ({ topicId, row, href, nameOf }: ReviewTaskRowProps) => {
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Chip family="grey">{kindHeading(task.kind)}</Chip>
+          <Chip family="grey">{terms.reviewKind(task.kind)}</Chip>
           {task.mandatory && <Chip family="purple">Required</Chip>}
           <span>{name(task.paperId)}</span>
           <span aria-hidden="true">·</span>

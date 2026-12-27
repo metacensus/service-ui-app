@@ -86,7 +86,7 @@ test("the page names its run, has one h1, and lands expanded on every table with
   await expect(page.getByText(`Run: ${runLabel(run)}`, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(["Schema"]);
 
-  await expect(page.locator("button[data-table]")).toHaveText(["Batch", "Trial", "Sample", "Reading", "Site"]);
+  await expect(page.locator("button[data-table]")).toHaveText(["batch", "trial", "sample", "reading", "site"]);
   await expect(card(page, "batch").locator("xpath=ancestor::article")).toContainText("2 rows");
   await expect(card(page, "site").locator("xpath=ancestor::article")).toContainText("1 row");
   await expect(page.getByText("Counting values")).toHaveCount(0);
@@ -98,7 +98,7 @@ test("an opened parent shows its child count and lines to its children; folding 
   await page.goto("/topics/t1/topic-review/schema");
   await expect(card(page, "sample")).toBeVisible();
 
-  await expect(tab(page, "batch")).toHaveAccessibleName("Fold the 2 child tables of Batch");
+  await expect(tab(page, "batch")).toHaveAccessibleName("Fold the 2 child tables of batch");
   await expect(tab(page, "batch")).toContainText("2");
   await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "true");
   // The tab is as tall as the card, clipped to a chevron, and stands against its right edge.
@@ -115,14 +115,14 @@ test("an opened parent shows its child count and lines to its children; folding 
   await expect(card(page, "sample")).toHaveCount(0);
   await expect(page.locator("[data-stub]")).toHaveCount(1);
   await tab(page, "batch").click();
-  await expect(page.locator("button[data-table]")).toHaveText(["Batch", "Site"]);
+  await expect(page.locator("button[data-table]")).toHaveText(["batch", "site"]);
   await expect(tab(page, "batch")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator("[data-stub]")).toHaveCount(2);
   await expect(page.locator("[data-line]")).toHaveCount(0);
 
   // Opened again, batch's children come back with trial still folded, and batch settles centred on them.
   await tab(page, "batch").click();
-  await expect(page.locator("button[data-table]")).toHaveText(["Batch", "Trial", "Reading", "Site"]);
+  await expect(page.locator("button[data-table]")).toHaveText(["batch", "trial", "reading", "site"]);
   await expect(page.locator("[data-stub]")).toHaveCount(1);
   const middle = async (name: string) => {
     const { y, height } = await cardBox(page, name);
@@ -167,7 +167,7 @@ test("a line and a card share one selection style, and a line says each child ro
   await pointAt(page, "trial");
   await page.mouse.down();
   await page.mouse.up();
-  await expect(page.getByTestId("schema-tree").getByRole("status")).toHaveText("Each Trial row belongs to one Batch row.");
+  await expect(page.getByTestId("schema-tree").getByRole("status")).toHaveText("Each trial row belongs to one batch row.");
   await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
   const selectedStroke = await stroke("trial");
   expect(selectedStroke).not.toBe(opened);
@@ -181,14 +181,14 @@ test("a line and a card share one selection style, and a line says each child ro
   expect(outline).toBe(`${selectedStroke} 3px`);
   expect(await stroke("trial")).toBe(opened);
   // The card's drawer docks over the lower viewport, so it is closed to point at the tree.
-  await page.getByRole("button", { name: "Close Trial" }).click();
+  await page.getByRole("button", { name: "Close trial" }).click();
   await expect(page.getByTestId("table-drawer")).toHaveCount(0);
   await expect(line(page, "reading")).toBeInViewport();
 
   // The explanation is also the line's name, read on hover and focus.
-  await expect(line(page, "reading")).toHaveAccessibleName("Each Reading row belongs to one Batch row.");
+  await expect(line(page, "reading")).toHaveAccessibleName("Each reading row belongs to one batch row.");
   await pointAt(page, "reading");
-  await expect(page.locator(".mc-tooltip")).toHaveText("Each Reading row belongs to one Batch row.");
+  await expect(page.locator(".mc-tooltip")).toHaveText("Each reading row belongs to one batch row.");
 
   // Folding the parent takes a selected child out of the selection.
   await tab(page, "batch").click();
@@ -208,7 +208,7 @@ test("a run with several frames chooses among them from the legend, and each fra
   await choose.click();
   await page.getByRole("menuitemcheckbox", { name: "s001 · 11fa67f9 · 1 paper" }).click();
   await expect(legend.getByRole("button", { name: "Schema s001 · 11fa67f9" })).toBeVisible();
-  await expect(page.locator("button[data-table]")).toHaveText(["Batch"]);
+  await expect(page.locator("button[data-table]")).toHaveText(["batch"]);
   await expect(page.locator("article")).toContainText("3 rows");
   await expect(page.locator("button[data-tab]")).toHaveCount(0);
 });
@@ -309,14 +309,14 @@ test.describe("a table's drawer", () => {
 
     await card(page, "batch").click();
     await expect(drawer(page)).toBeVisible();
-    await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
+    await expect(drawer(page).getByRole("heading")).toHaveText("batch · 2 rows");
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
-    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed_label", "label", "count", "score", "batch_id", "notes", "tag"]);
+    await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed label", "label", "count", "score", "batch id", "notes", "tag"]);
 
     // The header is one line: the name, the other tab and the close control all sit within the first tab's row.
     const row = (await drawer(page).getByRole("tab", { name: "Mapping" }).boundingBox())!;
-    for (const part of [drawer(page).getByRole("heading"), drawer(page).getByRole("tab", { name: "Rows" }), drawer(page).getByRole("button", { name: "Close Batch" })]) {
+    for (const part of [drawer(page).getByRole("heading"), drawer(page).getByRole("tab", { name: "Rows" }), drawer(page).getByRole("button", { name: "Close batch" })]) {
       const box = (await part.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(row.y - 1);
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
@@ -336,14 +336,14 @@ test.describe("a table's drawer", () => {
 
     // Another card switches the drawer; the same card, or its close button, closes it.
     await card(page, "site").click();
-    await expect(drawer(page).getByRole("heading")).toHaveText("Site · 1 row");
+    await expect(drawer(page).getByRole("heading")).toHaveText("site · 1 row");
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
     await card(page, "site").click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "site")).toHaveAttribute("aria-pressed", "false");
 
     await card(page, "batch").click();
-    await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+    await drawer(page).getByRole("button", { name: "Close batch" }).click();
     await expect(drawer(page)).toHaveCount(0);
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
     // Closing returns focus to the card that opened the drawer.
@@ -389,10 +389,10 @@ test.describe("a table's drawer", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
-    await expect(drawer(page).getByRole("heading")).toHaveText("Batch · 2 rows");
+    await expect(drawer(page).getByRole("heading")).toHaveText("batch · 2 rows");
 
     // Closing the drawer leaves the selected line alone.
-    await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+    await drawer(page).getByRole("button", { name: "Close batch" }).click();
     await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
 
     // The drawer is about 45% of the viewport and the tree above it takes clicks.

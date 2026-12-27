@@ -58,7 +58,7 @@ export default function PaperTree({ topicId, paper, terms, rowFilter, initialSta
   const schemaFields = useApiSchemaSummary(topicId, runId).summary?.fields;
   // A cell is in the state of the latest judgment on the items covering it; open until both are read.
   const judgments = useQuery({ ...judgmentsQuery(topicId, runId ?? ""), enabled: runId !== null }).data;
-  const reviewPaper = useReviewIndex(topicId, runId).index?.papers.find((p) => p.paper_id === paperId);
+  const reviewPaper = useReviewIndex(topicId, runId, terms).index?.papers.find((p) => p.paper_id === paperId);
   const reviewStateOf = useMemo(
     () => cellReviewStates(reviewPaper, judgments ?? []),
     [reviewPaper, judgments]

@@ -1,10 +1,9 @@
 "use client";
 
-import { Checkbox, Field, Label, Select, Choice } from "@metacensus/library-ui";
+import { Checkbox, Field, Label, Select, Choice, type RunTerms } from "@metacensus/library-ui";
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { Of } from "./Of";
 import { fmt } from "../model/display";
-import { kindHeading } from "../model/unitMeta";
 import type { ReviewTaskKind } from "../data/reviewIndex";
 import {
   REVIEW_LANDING_ALL,
@@ -22,6 +21,7 @@ type ReviewLandingFiltersProps = {
   filters: ReviewTaskFilters;
   paperIds: string[];
   kinds: ReviewTaskKind[];
+  terms: RunTerms;
   /** Unselected candidates in scope, which the toggle adds. */
   candidates: number;
   visibleCount: number;
@@ -45,6 +45,7 @@ const ReviewLandingFilters = ({
   filters,
   paperIds,
   kinds,
+  terms,
   candidates,
   visibleCount,
   totalCount,
@@ -91,7 +92,7 @@ const ReviewLandingFilters = ({
             <option value={REVIEW_LANDING_ALL}>All kinds</option>
             {kinds.map((kind) => (
               <option key={kind} value={kind}>
-                {kindHeading(kind)}
+                {terms.reviewKind(kind)}
               </option>
             ))}
           </Select>

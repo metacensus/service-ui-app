@@ -205,6 +205,40 @@ describe("RunResultsView", () => {
     expect(markup).toContain("foil");
   });
 
+  it("names each review item's kind and tier in a member's words, and says what it covers, never its key", () => {
+    const covered = { ...result, rows: [{ entity: "colour_batch", key: "b1", parentKey: "", cells: [] }] };
+    const item = (key: string, kind: string, tier = "") => ({
+      ...(reviewSetJson as ReviewSet).reviewItems[0],
+      key,
+      kind,
+      tier,
+      summary: "",
+      covers: [{ rowKey: "b1", field: "colour_batch.shade" }],
+    });
+    const data = {
+      run,
+      result: covered,
+      paperItems: [item('["colour","crimson"]', "low_confidence"), item("pair", "conflict", "hue_split")],
+      runWideItems: [{ ...item("wide", "rule"), covers: [{ rowKey: "elsewhere", field: "colour_batch.tone" }] }, { ...item("bare", "rule"), covers: [] }],
+    };
+    const markup = renderToStaticMarkup(<RunResultsView data={data} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" terms={unread} />);
+    const review = markup.slice(markup.indexOf("Review set")).replace(/<[^>]*>/g, " ");
+    expect(review).toContain("Low-confidence reading");
+    expect(review).toContain("Hue split");
+    expect(review).toMatch(/\bshade\b/);
+    expect(review).toContain("colour batch.tone");
+    for (const raw of ["crimson", "low_confidence", "hue_split", "colour_batch"]) expect(review.toLowerCase()).not.toContain(raw);
+  });
+
+  it("gives an item with no words of its own and no covers its kind's title and no body", () => {
+    const bare = { ...(runWideJson as ReviewSet).reviewItems[0], key: "bare", kind: "rule", summary: "", covers: [] };
+    const card = (items: typeof bare[]) =>
+      renderToStaticMarkup(<RunResultsView data={{ run, result, paperItems: [], runWideItems: items }} paperId={paperId} paperTitle="A trial" paperName="2021 Trial" terms={unread} />).split("Run-wide review set")[1];
+    expect(card([bare])).toContain("Rule");
+    expect(card([bare])).not.toContain("mc-card-body");
+    expect(card([{ ...bare, summary: "said" }])).toContain("mc-card-body");
+  });
+
   it("names a retired entry, a field and an entity in a member's words", () => {
     const colours = [{ name: "colour", entries: [{ id: "scarlet", label: "Scarlet" }], retired: [{ oldId: "crimson", reason: "merged", replacedBy: "scarlet" }] }];
     const row = {

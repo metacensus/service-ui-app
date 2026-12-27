@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@metacensus/library-ui";
+import { Button, type RunTerms } from "@metacensus/library-ui";
 import type { ReviewTaskRow as ReviewTaskRowData } from "../model/reviewTasks";
 import { fmt } from "../model/display";
 import { Of } from "./Of";
@@ -16,16 +16,17 @@ type ReviewTaskListProps = {
   taskHref: (row: ReviewTaskRowData) => string;
   /** A member's name, by user id. */
   nameOf: (userId: string) => string;
+  terms: RunTerms;
 };
 
-const ReviewTaskList = ({ topicId, rows, taskHref, nameOf }: ReviewTaskListProps) => {
+const ReviewTaskList = ({ topicId, rows, taskHref, nameOf, terms }: ReviewTaskListProps) => {
   const [shown, setShown] = useState(PAGE);
   return (
     <div>
       <ul className="divide-y divide-border rounded border border-border" data-testid="review-task-list">
         {rows.slice(0, shown).map((r) => (
           <li key={r.task.id}>
-            <ReviewTaskRow topicId={topicId} row={r} href={taskHref(r)} nameOf={nameOf} />
+            <ReviewTaskRow topicId={topicId} row={r} href={taskHref(r)} nameOf={nameOf} terms={terms} />
           </li>
         ))}
       </ul>

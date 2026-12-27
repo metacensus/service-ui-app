@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@metacensus/library-api";
+import type { RunTerms } from "@metacensus/library-ui";
 import { resultQuery, resultsQuery, reviewSetsQuery, runsQuery, useRunTerms } from "@/features/extraction";
 import { openReads } from "../data/api-schema";
 import { reviewIndexFromSets, reviewTasksFromSets } from "../data/api-units";
@@ -21,7 +22,7 @@ const combineResults = (reads: UseQueryResult<Result>[]) => ({
  * The run's review index, built once its sets and every paper's result are
  * read, the results through the cache the Schema page fills and as many at once.
  */
-export function useReviewIndex(topicId: string, runId: string | null) {
+export function useReviewIndex(topicId: string, runId: string | null, terms: RunTerms) {
   const queryClient = useQueryClient();
   const enabled = runId !== null;
   const id = runId ?? "";
@@ -41,9 +42,9 @@ export function useReviewIndex(topicId: string, runId: string | null) {
   const index = useMemo(
     () =>
       runId && sets.data && summaries.data && !results.isPending
-        ? reviewIndexFromSets(runId, sets.data, new Map(results.data))
+        ? reviewIndexFromSets(runId, sets.data, new Map(results.data), terms)
         : null,
-    [runId, sets.data, summaries.data, results.isPending, results.data]
+    [runId, sets.data, summaries.data, results.isPending, results.data, terms]
   );
   const tasks = useMemo(() => (index ? reviewTasksFromIndex(index) : null), [index]);
   const query: Status = {

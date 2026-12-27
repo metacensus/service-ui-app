@@ -1,5 +1,5 @@
 import type { Result } from "@metacensus/library-api";
-import { Preview } from "@metacensus/library-ui";
+import { Preview, type RunTerms } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
 
@@ -41,8 +41,7 @@ export function RowCell({
   column,
   head,
   level,
-  labels,
-  currentId,
+  terms,
   col,
   tabIndex,
   ruled = false,
@@ -51,13 +50,12 @@ export function RowCell({
   column: Column;
   head: string;
   level: Level;
-  labels: Map<string, string>;
-  currentId: (vocabulary: string, id: string) => string;
+  terms: RunTerms;
   col: number;
   tabIndex: number;
   ruled?: boolean;
 }) {
-  const shown = row && shownOf(row, column, labels, currentId);
+  const shown = row && shownOf(row, column, terms);
   const rule = ruled && "border-l border-mc-line";
   if (!shown) return <span className={cn(FOCUS, rule)} data-col={col} role="gridcell" tabIndex={tabIndex} />;
   return (

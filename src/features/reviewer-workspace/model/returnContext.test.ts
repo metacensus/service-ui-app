@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dataTableHref,
   EMPTY_TABLE_STATE,
   parseReviewOrigin,
   parseSelectionParam,
@@ -222,5 +223,13 @@ describe("run carried through review links", () => {
   it("leaves hrefs unchanged when no run is selected", () => {
     expect(unitHrefWithOrigin(base, "u1", null)).toBe(`${base}/units/u1`);
     expect(reviewBackHref(base, null)).toBe(base);
+  });
+});
+
+describe("dataTableHref", () => {
+  const base = "/topics/t1/topic-review";
+  it("opens Data's table at the given state, over the run", () => {
+    expect(dataTableHref(base, { open: ["p1"], paper: "p1" }, "r1")).toBe(`${base}/data?mode=table&open=p1&paper=p1&run=r1`);
+    expect(dataTableHref(base, {})).toBe(`${base}/data?mode=table`);
   });
 });

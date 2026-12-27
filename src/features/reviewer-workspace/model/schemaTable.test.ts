@@ -1,4 +1,5 @@
 import { Value_Kind, type Result, type Value } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 
 import { cellKey } from "./fieldNames";
@@ -19,10 +20,18 @@ const row = (cells: Record<string, Value[]>, entity = "e", key = "k", parentKey 
 const column = (field: string, kind: ColumnKind = "text", printed?: string, table = "e"): Column => ({ table, field, name: field, kind, printed, filled: true });
 
 const columns = [column("label", "term", "label_printed"), column("amount", "number"), column("one", "number"), column("two", "number"), column("note")];
-const labels = new Map([
-  [cellKey("v", "a"), "Pale"],
-  [cellKey("v", "b"), "Deep"],
-]);
+const terms = runTerms({
+  vocabularies: [
+    {
+      name: "v",
+      entries: [
+        { id: "a", label: "Pale" },
+        { id: "b", label: "Deep" },
+      ],
+      retired: [],
+    },
+  ],
+});
 const papers = [
   { id: "p2", name: "2019 Lindqvist" },
   { id: "p1", name: "2021 Okafor" },
@@ -39,7 +48,7 @@ const rows = (
   { paperId: "p2", row: row({ label: [text("loose")] }) },
   ] as const
 ).map((entry) => ({ ...entry, up: new Map<string, Row>() }));
-const table = readTable(rows, columns, { labels, currentId: (_vocabulary, id) => id, papers });
+const table = readTable(rows, columns, { terms, papers });
 const id = (field: string) => cellKey("e", field);
 const tools = (rest: Partial<Tools> = {}): Tools => ({ filters: new Map(), ...rest });
 const sorted = (field: string, direction: "ascending" | "descending" = "ascending") => linesOf(table, tools({ sort: { column: field === PAPER ? PAPER : id(field), direction } })).lines.map((line) => (line as { row: number }).row);
@@ -61,7 +70,7 @@ describe("readTable", () => {
     expect(table.columns.get(PAPER)!.cells.map((cell) => nameOf(table, PAPER, cell.values[0]))).toEqual(["2021 Okafor", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist", "2021 Okafor", "2019 Lindqvist", "2019 Lindqvist"]);
   });
   it("keys the paper column by paper id, so papers named alike stay apart", () => {
-    const alike = readTable(rows.slice(0, 3), columns, { labels, currentId: (_vocabulary, id) => id, papers: papers.map((paper) => ({ ...paper, name: "Same" })) });
+    const alike = readTable(rows.slice(0, 3), columns, { terms, papers: papers.map((paper) => ({ ...paper, name: "Same" })) });
     expect(choicesOf(alike, PAPER, new Map()).values).toEqual([
       { value: "p2", count: 1 },
       { value: "p1", count: 2 },
@@ -189,7 +198,7 @@ describe("parent tables' columns", () => {
   const amount = column("amount", "number", undefined, "sample");
   const cover = column("cover", "term", undefined, "plot");
   const site = column("name", "text", undefined, "site");
-  const joined = readTable(joinedRows, [amount, cover, site], { labels, currentId: (_vocabulary, id) => id, papers });
+  const joined = readTable(joinedRows, [amount, cover, site], { terms, papers });
   const keys = (lines: Line[]) => lines.map((line) => ("row" in line ? joinedRows[line.row].row.key : `[${line.group ?? "No value"}]`));
 
   it("reads a sample row's ancestor cells from its own chain, and a missing parent's as empty", () => {

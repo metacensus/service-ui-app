@@ -141,8 +141,8 @@ test("a field name of 40 or more characters truncates in its box and its list li
     const first = (await page.getByTestId("table-drawer").locator("[data-entry]").first().boundingBox())!;
     expect(Math.abs(right.y - first.y)).toBeLessThan(40);
     // Each box and line names the field in full while its text is cut.
-    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long);
-    await expect(list).toHaveAttribute("title", long);
+    await expect(node(page, `f:${long}`)).toHaveAttribute("title", long.replaceAll("_", " "));
+    await expect(list).toHaveAttribute("title", long.replaceAll("_", " "));
     const cut = await node(page, `f:${long}`).locator("span.truncate").evaluate((el) => el.scrollWidth > el.clientWidth);
     expect(cut).toBe(true);
     await page.reload();
@@ -545,7 +545,7 @@ test("the page reads the run's vocabularies once, shared by every drawer", async
   await open(page);
   await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
   await page.locator('button[data-table="site"]').click();
-  await expect(page.getByTestId("table-drawer")).toHaveAccessibleName("Site fields");
+  await expect(page.getByTestId("table-drawer")).toHaveAccessibleName("site fields");
   await page.locator('button[data-table="sample"]').click();
   await expect(node(page, "v:labels:a")).toHaveText(/^Alpha/);
   expect(reads).toBe(1);
@@ -559,7 +559,7 @@ test("a selected box says its path in words, and each line says what it joins on
   // Selecting a field box says every reading of its path, from the accessible tree.
   await node(page, "f:label_alt").click();
   await away(page);
-  await expect(status).toHaveText("Path · 2 readings: label_alt read “grade 3” in 1 row; label_alt became Beta in 1 row");
+  await expect(status).toHaveText("Path · 2 readings: label alt read “grade 3” in 1 row; label alt became Beta in 1 row");
 
   // Enter selects a focused box, and the status says its path; a point leaves it be.
   await node(page, "w:grade 4").focus();

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FocusEvent, type KeyboardEvent, type SetStateAction } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Select, Tooltip } from "@metacensus/library-ui";
+import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Select, Tooltip, type RunTerms } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
@@ -9,7 +9,7 @@ import type { FrameRead } from "../../data/api-schema";
 import { cellKey } from "../../model/fieldNames";
 import { columnId, type Column } from "../../model/schemaColumns";
 import { compareLines } from "../../model/schemaCompare";
-import { labelsOf, rowFor, rowsOfEntity, shownOf, type TableRow } from "../../model/schemaMarks";
+import { rowFor, rowsOfEntity, shownOf, type TableRow } from "../../model/schemaMarks";
 import { ancestorsOf, rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
 import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
 import { dropColumns, linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
@@ -73,7 +73,6 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
   const tables = useMemo(() => (joined ? [table, ...ancestors] : [table]), [joined, table, ancestors]);
   const columns = useMemo(() => tables.flatMap((each) => each.columns), [tables]);
   const titles = useMemo(() => new Map(tables.map((each) => [each.name, each.title])), [tables]);
-  const labels = useMemo(() => labelsOf(frame.groups), [frame.groups]);
   const heads = useMemo(() => headsOf(columns), [columns]);
   const { topicId } = useParams({ strict: false }) as { topicId: string };
   const { name } = useTopicPapers(topicId);
@@ -101,7 +100,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
   );
   const names = useMemo(() => ids.map((key) => headOf.get(key)!), [ids, headOf]);
   const papers = useMemo(() => [...new Set(rows.map((entry) => entry.paperId))].map((id) => ({ id, name: name(id) })).sort(byPaperName), [rows, name]);
-  const read = useMemo(() => readTable(rows, columns, { labels, currentId: frame.currentId, papers }), [rows, columns, labels, frame.currentId, papers]);
+  const read = useMemo(() => readTable(rows, columns, { terms: frame.terms, papers }), [rows, columns, frame.terms, papers]);
   const { lines, shown } = useMemo(() => linesOf(read, { sort, groupBy, filters }), [read, sort, groupBy, filters]);
   const groupings = [{ id: PAPER, head: "Paper" }, ...columns.flatMap((column, i) => (column.kind === "term" ? [{ id: ids[i], head: headOf.get(ids[i])! }] : []))];
   const join = (on: boolean) => {
@@ -209,8 +208,8 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
   };
   const shownAt = useCallback((entry: TableRow, column: Column) => {
     const row = rowFor(entry, column);
-    return row && shownOf(row, column, labels, frame.currentId);
-  }, [labels, frame.currentId]);
+    return row && shownOf(row, column, frame.terms);
+  }, [frame.terms]);
   const rowName = (entry: TableRow) => `${name(entry.paperId)} · ${entry.row.key}`;
   const inGrid = useMemo(() => new Set(lines.flatMap((line) => (isGroup(line) ? [] : [rows[line.row].row]))), [lines, rows]);
   const byId = useMemo(() => new Map(columns.map((column, i) => [ids[i], column])), [columns, ids]);
@@ -465,14 +464,13 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
               return (
                 <GridRow
                   columns={columns}
-                  currentId={frame.currentId}
                   cursorCol={cursor.row === index ? cursor.col : undefined}
                   entry={rows[line.row]}
                   names={names}
                   ids={ids}
                   index={index}
                   key={index}
-                  labels={labels}
+                  terms={frame.terms}
                   levels={levels}
                   paper={name(rows[line.row].paperId)}
                   pinned={pinnedRows.has(rows[line.row].row)}
@@ -592,8 +590,7 @@ const GridRow = memo(function GridRow({
   levels,
   ruled,
   template,
-  labels,
-  currentId,
+  terms,
   pinned,
   cursorCol,
   onPin,
@@ -607,8 +604,7 @@ const GridRow = memo(function GridRow({
   levels: Level[];
   ruled: boolean[];
   template: string;
-  labels: Map<string, string>;
-  currentId: (vocabulary: string, id: string) => string;
+  terms: RunTerms;
   pinned: boolean;
   cursorCol: number | undefined;
   onPin: (entry: TableRow) => void;
@@ -640,10 +636,9 @@ const GridRow = memo(function GridRow({
         <RowCell
           col={i + 1}
           column={column}
-          currentId={currentId}
           head={names[i]}
           key={ids[i]}
-          labels={labels}
+          terms={terms}
           level={levels[i]}
           row={rowFor(entry, column)}
           ruled={ruled[i]}

@@ -17,7 +17,7 @@ import {
   fitOf,
   groupsOf,
   keepsText,
-  plainOf,
+  fieldName,
   readableBy,
   selectionKeeps,
   takenBy,
@@ -29,10 +29,12 @@ import {
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
+vi.mock("./PapersLine", () => ({ PapersLine: () => null }));
 vi.mock("@/features/papers", async (importOriginal) =>
   (await import("../fake/paperLink")).withPaperLink(await importOriginal<typeof import("@/features/papers")>(), (id) => id),
 );
 
+import { atRest } from "./partsFixtures";
 import YourData from "./YourData";
 
 const filter = (field: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field, operator, values, acts: [] });
@@ -119,18 +121,18 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       ),
     };
     const fits = fitOf(data, counted.selection, strayed);
-    expect(fits.get("p1")!.unread.join(" ")).toContain(`This study has no ${plainOf(undefined, names.outcome)} field`);
+    expect(fits.get("p1")!.unread.join(" ")).toContain(`This study has no ${fieldName(undefined, names.outcome)} field`);
     expect(fits.get("p2")!.unread).toEqual([]);
   });
 
   it("says why in the panel, listing the field as text and not as a button", () => {
-    const panel = (slot: Slot, selection = counted.selection) => renderToStaticMarkup(<FilterPanel data={data} selection={selection} slot={slot} title="Add filter" includeDerived={false} onCommit={() => {}} close={() => {}} />);
+    const panel = (slot: Slot, selection = counted.selection) => renderToStaticMarkup(<FilterPanel data={data} selection={selection} slot={slot} title="Add filter" includeDerived={false} {...atRest(selection, slot)} />);
     const add = panel({ kind: "add" }, withFilters(counted.selection!, []));
     expect(add).toContain(escaped(UNREAD_TITLE));
     expect(add).toContain(escaped(UNREAD_REASON));
     const buttons = [...add.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => m[0]);
-    expect(buttons.some((b) => b.includes(`>${plainOf(undefined, names.region)}<`))).toBe(false);
-    expect(add).toContain(`>${plainOf(undefined, names.region)}</li>`);
+    expect(buttons.some((b) => b.includes(`>${fieldName(undefined, names.region)}<`))).toBe(false);
+    expect(add).toContain(`>${fieldName(undefined, names.region)}</li>`);
 
     const saved = panel({ kind: "filter", field: names.region });
     expect(saved).toContain(escaped(unreadText(region, false)));
@@ -158,7 +160,7 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       </ToastProvider>,
     );
     expect(markup.match(/Can&#x27;t be read with this question/g)).toHaveLength(1);
-    expect(markup.indexOf("Can&#x27;t be read with this question")).toBeGreaterThan(markup.indexOf(`>${plainOf(undefined, names.region)}<`));
+    expect(markup.indexOf("Can&#x27;t be read with this question")).toBeGreaterThan(markup.indexOf(`>${fieldName(undefined, names.region)}<`));
   });
 
   it("reads no study as Can't tell for it in the Studies list", () => {

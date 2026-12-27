@@ -1,15 +1,6 @@
-// Reviewer-facing labels for task kinds.
+// The order task kinds are listed in.
 
 import { REVIEW_TASK_KINDS, type ReviewTaskKind } from "../data/reviewIndex";
-
-const HEADINGS: Readonly<Record<string, string>> = {
-  inferred: "Inferred",
-  derived: "Derived",
-  verbatim: "Verbatim",
-};
-
-/** An engine kind the snapshot does not name is headed by its own word. */
-export const kindHeading = (kind: ReviewTaskKind): string => HEADINGS[kind] ?? kind;
 
 const KIND_RANK = new Map(REVIEW_TASK_KINDS.map((kind, i) => [kind, i]));
 

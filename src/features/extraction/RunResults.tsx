@@ -20,6 +20,7 @@ import { papersQuery, useTopicPapers } from "@/features/papers";
 import {
   cellSubject,
   itemSubject,
+  reviewItemText,
   runEvidence,
   runResultsUnavailable,
   cellText,
@@ -59,23 +60,28 @@ function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; ter
   );
 }
 
-function ReviewItemCard({ item, evidence }: { item: ReviewItem; evidence: Evidence }) {
+type ReviewOf = { evidence: Evidence; rows: readonly ResultRow[]; terms: RunTerms };
+
+function ReviewItemCard({ item, evidence, rows, terms }: { item: ReviewItem } & ReviewOf) {
+  const text = reviewItemText(item, rows);
   return (
     <Card
       level={3}
-      title={item.kind}
+      title={terms.reviewKind(item.kind)}
       status={item.mandatory ? <Chip family="red">Mandatory</Chip> : undefined}
-      tags={item.tier ? <Chip family="grey">{item.tier}</Chip> : undefined}
+      tags={item.tier ? <Chip family="grey">{terms.tier(item.tier)}</Chip> : undefined}
       meta={item.seconds > 0 ? `About ${item.seconds} s` : undefined}
     >
-      <SourceRef evidence={evidence} subject={itemSubject(item.key)}>
-        {item.summary}
-      </SourceRef>
+      {text && (
+        <SourceRef evidence={evidence} subject={itemSubject(item.key)}>
+          {text}
+        </SourceRef>
+      )}
     </Card>
   );
 }
 
-function ReviewList({ id, title, items, evidence, children }: { id: string; title: string; items: ReviewItem[]; evidence: Evidence; children: string }) {
+function ReviewList({ id, title, items, children, ...of }: { id: string; title: string; items: ReviewItem[]; children: string } & ReviewOf) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
       <h2 id={id} className="text-lg font-semibold">
@@ -84,7 +90,7 @@ function ReviewList({ id, title, items, evidence, children }: { id: string; titl
       {items.length === 0 ? (
         <EmptyState title="Nothing to review">{children}</EmptyState>
       ) : (
-        items.map((item) => <ReviewItemCard key={item.key} item={item} evidence={evidence} />)
+        items.map((item) => <ReviewItemCard key={item.key} item={item} {...of} />)
       )}
     </section>
   );
@@ -124,10 +130,10 @@ export function RunResultsView({
           rows.map((row) => <Row key={row.key} row={row} evidence={evidence} terms={terms} />)
         )}
       </section>
-      <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence}>
+      <ReviewList id="run-review-set" title="Review set" items={data.paperItems} evidence={evidence} rows={rows} terms={terms}>
         The run's review set holds nothing for this paper.
       </ReviewList>
-      <ReviewList id="run-wide-review-set" title="Run-wide review set" items={data.runWideItems} evidence={evidence}>
+      <ReviewList id="run-wide-review-set" title="Run-wide review set" items={data.runWideItems} evidence={evidence} rows={rows} terms={terms}>
         The run's rules and vocabularies need no review.
       </ReviewList>
     </div>

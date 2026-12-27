@@ -4,7 +4,7 @@ import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { BRANCH_COUNTS_SPEC, BRANCH_FIELDS, BRANCH_OTHER_FIELDS, BRANCH_SPEC, branchFixture } from "../src/features/workbench/your-data/branchFixtures";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
-import { UNREAD_REASON, UNREAD_TITLE, plainOf } from "../src/features/workbench/your-data/model";
+import { UNREAD_REASON, UNREAD_TITLE, fieldName } from "../src/features/workbench/your-data/model";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -30,7 +30,7 @@ async function open(page: Page, names: typeof CLAUSE_FIELDS, counts: string[] = 
   const yourData = page.getByRole("region", { name: "Your data" });
   await expect(yourData.getByRole("button", { name: /Outcome toxicity/ })).toBeVisible();
   const studies = page.getByRole("region", { name: "Studies" });
-  return { yourData, studies, papers, panel: page.getByRole("dialog") };
+  return { yourData, studies, papers, panel: page.getByRole("region", { name: /^Edit / }) };
 }
 
 const keptPapers = (text: string | null) => Number(/rows · (\d+) of/.exec(text ?? "")?.[1]);
@@ -50,7 +50,7 @@ for (const [name, names] of FIXTURES) {
       expect(atRest).toBe(matching(await line.textContent()));
       expect(keptPapers(await total.textContent())).toBe(papers);
 
-      await panel.getByRole("checkbox", { name: "response" }).check();
+      await panel.getByRole("group", { name: "response", exact: true }).getByRole("button", { name: "is", exact: true }).click();
       await expect.poll(async () => kept(await total.textContent())).not.toBe(atRest);
       expect(matching(await line.textContent())).toBe(atRest);
 
@@ -77,7 +77,7 @@ for (const [name, names] of FIXTURES) {
     const { yourData, panel } = await open(page, names);
     await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
     const values = panel.getByRole("table", { name: /values$/ });
-    const options = values.getByRole("checkbox");
+    const options = values.getByRole("group");
     await expect(options).toHaveCount(2);
     await expect(panel.getByText("Values with no rows are hidden")).toBeVisible();
     const show = panel.getByRole("button", { name: "Show 1 value with no rows" });
@@ -87,21 +87,32 @@ for (const [name, names] of FIXTURES) {
     await expect(options).toHaveCount(3);
     await expect(options.nth(2)).toHaveAccessibleName("survival");
 
-    await options.nth(2).check();
+    await options.nth(2).getByRole("button", { name: "is", exact: true }).click();
     await expect(panel.getByRole("button", { name: /value with no rows$/ })).toHaveCount(0);
     await expect(options).toHaveCount(3);
 
     await panel.getByRole("button", { name: /^region/ }).click();
-    await panel.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.outcome)}`) }).click();
+    await panel.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.outcome)}`) }).click();
     await expect(panel.getByRole("button", { name: "Show 1 value with no rows" })).toHaveAttribute("aria-expanded", "false");
   });
 }
+
+test("a value that keeps no rows under the rest of the selection is greyed and last, and can still be set", async ({ page }) => {
+  const { yourData, panel } = await open(page, CLAUSE_FIELDS);
+  await yourData.getByRole("button", { name: /Exposure variant/ }).click();
+  const rows = panel.getByRole("table", { name: "exposure values" }).getByRole("row").filter({ has: page.getByRole("group") });
+  await expect(rows).toHaveText([/^variant.*43$/, /^other.*keeps no rows.*00$/]);
+  await expect(rows.nth(1)).toHaveAttribute("data-empty", "");
+  await rows.nth(1).getByRole("button", { name: "is", exact: true }).click();
+  await expect(rows.nth(1).getByRole("button", { name: "is", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel.getByRole("list", { name: "Chosen values" })).toContainText("is other");
+});
 
 test("a search lists the value with no rows that it matches, with nothing to show", async ({ page }) => {
   const { yourData, panel } = await open(page, CLAUSE_FIELDS);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await panel.getByRole("searchbox", { name: "Field or value" }).fill("surv");
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await expect(panel.getByRole("button", { name: /value with no rows$/ })).toHaveCount(0);
 });
 
@@ -109,12 +120,13 @@ test("the panel has no accessibility violation with the hidden values shown, at 
   const { yourData, panel } = await open(page, CLAUSE_FIELDS);
   await yourData.getByRole("button", { name: /Outcome toxicity/ }).click();
   await panel.getByRole("button", { name: "Show 1 value with no rows" }).click();
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(panel.getByRole("checkbox", { name: "survival" })).toBeVisible();
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  await expect(panel.getByRole("group", { name: "survival", exact: true })).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
@@ -130,9 +142,9 @@ async function openBranch(page: Page, names: typeof BRANCH_FIELDS, spec: string)
   await serveFake(page, createFake({ fixture: branchFixture(names), uncounted: true }));
   await page.goto(`/topics/t1/topic-workbench/${spec}`);
   const yourData = page.getByRole("region", { name: "Your data" });
-  const region = yourData.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.region)} EU`) });
+  const region = yourData.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.region)} EU`) });
   await expect(region).toBeVisible();
-  return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("dialog") };
+  return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("region", { name: /^Edit / }) };
 }
 
 for (const [name, names] of BRANCHES) {
@@ -145,10 +157,10 @@ for (const [name, names] of BRANCHES) {
         await expect(panel.getByRole("heading", { name: UNREAD_TITLE })).toBeVisible();
         await expect(panel.getByText(UNREAD_REASON)).toBeVisible();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
-        await expect(panel.getByRole("button", { name: new RegExp(`^${plainOf(undefined, names.region)}`) })).toHaveCount(0);
+        await expect(panel.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.region)}`) })).toHaveCount(0);
         await expect(panel.getByRole("table")).toHaveCount(0);
 
-        await panel.getByRole("listitem").filter({ hasText: plainOf(undefined, names.region) }).click();
+        await panel.getByRole("listitem").filter({ hasText: fieldName(undefined, names.region) }).click();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
         await expect(panel.getByRole("table")).toHaveCount(0);
 
