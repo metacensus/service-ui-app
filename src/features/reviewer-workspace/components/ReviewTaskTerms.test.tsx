@@ -102,6 +102,7 @@ describe("Review reads a run's terms", () => {
           reviewerName={null}
           addComment={async () => undefined}
           storageMode="persistent"
+          terms={terms}
         />
       </QueryClientProvider>,
     );
