@@ -194,11 +194,11 @@ export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.som
 export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean, held: readonly Held[]) =>
   confirmed && sandbox && held.length === 0 && lines.length > 0 && lines.every((line) => line.part === Part.Step);
 
-/** A patch that writes `content` back whole: every clause of the selection is
+/** A patch that writes `content` back whole: every optional field of the selection is
  *  named, so one the content leaves unset is cleared. */
 export const whole = (content: Omit<SpecContent, "sandbox">): SpecPatch => ({
   question: content.question,
-  selection: content.selection && { outcome: undefined, exposure: undefined, comparator: undefined, ...content.selection },
+  selection: content.selection && { outcome: undefined, exposure: undefined, comparator: undefined, counts: undefined, ...content.selection },
   comparability: content.comparability,
   plan: content.plan,
 });

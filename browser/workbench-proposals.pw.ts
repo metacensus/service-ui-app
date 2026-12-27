@@ -143,6 +143,24 @@ test("Apply writes the ticked changes as a new revision and folds to Undo, which
   await expect(block.getByRole("group", { name: "Proposal · 2 changes" })).toBeVisible();
 });
 
+test("Undo after a proposal that set Counts and Tally on an unset spec leaves both unset", async ({ page }) => {
+  const counted: AgentMessage = {
+    text: EFFECT,
+    proposal: proposalOver(AS2, { selection: { counts: { events: "cases", total: "n" }, tally: "cases" } }),
+  };
+  const { block, latest } = await open(page, [counted], yourDataFixture(undefined, ["cases", "n"]));
+  expect(latest().selection?.counts).toBeUndefined();
+  await block.getByRole("button", { name: "Use 2" }).click();
+  await expect(block.getByRole("button", { name: "Undo" })).toBeVisible();
+  expect(latest().selection?.counts).toEqual({ events: "cases", total: "n" });
+  expect(latest().selection?.tally).toBe("cases");
+
+  await block.getByRole("button", { name: "Undo" }).click();
+  await expect(block.getByRole("group", { name: /^Proposal/ })).toBeVisible();
+  expect(latest().selection?.counts).toBeUndefined();
+  expect(latest().selection?.tally).toBe("");
+});
+
 test("Dismiss folds the proposal and clears its dots; Restore brings it back", async ({ page }) => {
   const { block, yourData } = await open(page);
   await block.getByRole("button", { name: "Dismiss" }).click();
