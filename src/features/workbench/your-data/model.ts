@@ -430,7 +430,7 @@ function read(data: RunData, { filters, arms, unread }: Reading, includeDerived:
   const byKey = new Map(data.rows.map((row) => [row.key, row]));
   const ancestorIn = (row: Row, entity: string): Row | undefined => chainOf(byKey, row).find((at) => at.entity === entity);
   const keeps = (row: Row, filter: AnalysisFilter) => {
-    if (unread.has(filter.field)) return filter.operator === AnalysisFilter_Operator.NotIn;
+    if (unread.has(filter.field)) return filter.operator !== AnalysisFilter_Operator.In;
     const at = ancestorIn(row, fieldOf(data, filter.field)?.entity ?? "");
     if (!at) return true;
     const hit = idsOf(at, fieldOf(data, filter.field), includeDerived).some((id) => filter.values.includes(id));
