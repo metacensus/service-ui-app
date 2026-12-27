@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import {
   apiPrefix as api,
+  type CredentialList,
   type LogoutResponse,
   type Session,
   type TopicList,
@@ -89,8 +90,15 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   );
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
+  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent.
+  const credentials: CredentialList = { items: [{ credentialId: "s", keyId: "s" }, ...keys.map(() => ({ credentialId: "c", keyId: "c" }))], userHandle: "dXNlcg" };
+  await page.route(`${origin}${api}/self/credential`, (route) => route.fulfill({ status: 200, ...json(credentials) }));
   await page.route(`${origin}${api}/self/key`, (route) => {
-    if (route.request().method() === "POST") keys = [key];
+    if (route.request().method() === "POST") {
+      keys = [key];
+      const { credentialId } = route.request().postDataJSON().content;
+      credentials.items.push({ credentialId, keyId: credentialId });
+    }
     return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
   });
   // No key is revoked unless a spec serves a revocation.
@@ -100,7 +108,9 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   // The log-in page holds a challenge from its first render.
   await respond("/login-challenge", 200, { challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
   await page.route(`${origin}${api}/signup`, (route) => {
-    signedUp = { userSignature: route.request().postDataJSON().userSignature };
+    const { userSignature, credentialId, userHandle } = route.request().postDataJSON();
+    signedUp = { userSignature };
+    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }], userHandle });
     return route.fulfill({ status: 200, ...json(session) });
   });
 }

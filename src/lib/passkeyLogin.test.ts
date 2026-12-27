@@ -22,7 +22,7 @@ vi.mock("@/lib/indexdb", () => ({
 import { QueryClient } from "@tanstack/react-query";
 
 import { getPasskey, PasskeyError, passkeyKeyId } from "./passkey";
-import { fresh, logInWithPasskey, loginChallengeQuery } from "./passkeyLogin";
+import { fresh, logInWithPasskey, loginChallengeQuery, signalAcceptedCredentials } from "./passkeyLogin";
 
 const ORIGIN = "http://localhost:5173";
 const CHALLENGE = Buffer.alloc(32, 9).toString("base64url");
@@ -380,5 +380,127 @@ describe("loginChallengeQuery", () => {
       expect(ms).toBeGreaterThan(25_000);
       expect(ms).toBeLessThanOrEqual(30_000);
     }
+  });
+});
+
+describe("signalAcceptedCredentials", () => {
+  const signalAll = vi.fn<(options: { rpId: string; userId: string; allAcceptedCredentialIds: string[] }) => Promise<void>>();
+  const userHandle = "aGFuZGxl";
+  const items = [
+    { credentialId: "Y3JlZA", keyId: "k1" },
+    { credentialId: "c2Vjb25k", keyId: "k2" },
+  ];
+  const answer = (body: unknown) => () => new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
+  const listing = answer({ items, userHandle });
+  const isCredentials = (input: unknown) => new URL(String(input), ORIGIN).pathname.endsWith("/self/credential");
+  const reads = () => fetchMock.mock.calls.filter(([input]) => isCredentials(input));
+
+  /** `ListCredentials` answered by `credentials`, every other route as `fetchMock` already answers it. */
+  const listingAs = (credentials: () => Response) => {
+    const rest = fetchMock.getMockImplementation() ?? (async () => new Response("{}"));
+    fetchMock.mockImplementation(async (input, init) => (isCredentials(input) ? credentials() : rest(input, init)));
+  };
+
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    signalAll.mockReset().mockResolvedValue(undefined);
+    vi.stubGlobal("PublicKeyCredential", { signalAllAcceptedCredentials: signalAll });
+    vi.stubGlobal("location", { hostname: "localhost" });
+  });
+
+  it("signals once, with the page's host, the account's handle and every credential it lists, on a successful read", async () => {
+    listingAs(listing);
+
+    await signalAcceptedCredentials();
+
+    expect(signalAll).toHaveBeenCalledOnce();
+    expect(signalAll).toHaveBeenCalledWith({ rpId: "localhost", userId: userHandle, allAcceptedCredentialIds: ["Y3JlZA", "c2Vjb25k"] });
+  });
+
+  it("reads the list afresh on each call", async () => {
+    listingAs(listing);
+
+    await signalAcceptedCredentials();
+    await signalAcceptedCredentials();
+
+    expect(reads()).toHaveLength(2);
+    expect(signalAll).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["a 501", () => new Response("unimplemented", { status: 501 })],
+    ["a 500", () => new Response("boom", { status: 500 })],
+    ["a read that never reaches the API", () => {
+      throw new TypeError("Failed to fetch");
+    }],
+    ["an empty list", answer({ items: [], userHandle })],
+    ["a list left out", answer({ userHandle })],
+    ["an empty handle", answer({ items, userHandle: "" })],
+    ["a handle left out", answer({ items })],
+  ])("sends no signal on %s, and resolves", async (_, credentials) => {
+    listingAs(credentials);
+
+    await expect(signalAcceptedCredentials()).resolves.toBeUndefined();
+    expect(reads()).toHaveLength(1);
+    expect(signalAll).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["refuses the signal", () => signalAll.mockRejectedValue(new DOMException("no", "SecurityError"))],
+    [
+      "throws as the signal is called",
+      () =>
+        signalAll.mockImplementation(() => {
+          throw new TypeError("no");
+        }),
+    ],
+  ])("resolves when the browser %s", async (_, browser) => {
+    browser();
+    listingAs(listing);
+
+    await expect(signalAcceptedCredentials()).resolves.toBeUndefined();
+    expect(signalAll).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["a browser without the method", {}],
+    ["a browser without WebAuthn's PublicKeyCredential", undefined],
+  ])("on %s, reads nothing and resolves", async (_, global) => {
+    vi.stubGlobal("PublicKeyCredential", global);
+    listingAs(listing);
+
+    await expect(signalAcceptedCredentials()).resolves.toBeUndefined();
+    expect(reads()).toHaveLength(0);
+  });
+
+  it.each([
+    ["a login", {}],
+    ["a device link's sign-in", { linking: rawId }],
+  ])("runs after %s stores its key", async (_, options) => {
+    get.mockImplementation(holding(keys));
+    serving(await keyId(keys.publicKey));
+    listingAs(listing);
+
+    await logInWithPasskey(challenge, options);
+
+    await vi.waitFor(() => expect(signalAll).toHaveBeenCalledOnce());
+    expect(await getPasskey()).toBeDefined();
+    expect(signalAll).toHaveBeenCalledWith({ rpId: "localhost", userId: userHandle, allAcceptedCredentialIds: ["Y3JlZA", "c2Vjb25k"] });
+  });
+
+  it.each([
+    ["by a key the account does not hold", async () => serving(await keyId(other.publicKey))],
+    ["the API refuses", async () => serving(await keyId(keys.publicKey), () => new Response("unauthenticated", { status: 401 }))],
+  ])("reads nothing after a login %s", async (_, serve) => {
+    get.mockImplementation(holding(keys));
+    await serve();
+    listingAs(listing);
+
+    await expect(rejection()).resolves.toBeDefined();
+    await settled();
+
+    expect(reads()).toHaveLength(0);
+    expect(signalAll).not.toHaveBeenCalled();
   });
 });

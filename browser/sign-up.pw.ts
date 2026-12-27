@@ -12,6 +12,7 @@ test.beforeEach(async ({ context, page }) => {
 /**
  * A security key: it answers a cross-platform prompt, which this device's internal authenticator does not.
  * It holds a copy of this device's credential, since a key that lacks the credential a prompt asks for refuses the whole prompt.
+ * The copy sits under a handle of its own: a passkey the key creates under the account's handle replaces the key's credential under it.
  */
 async function addSecurityKey(isUserVerified: boolean) {
   const key = await cdp.send("WebAuthn.addVirtualAuthenticator", {
@@ -25,8 +26,11 @@ async function addSecurityKey(isUserVerified: boolean) {
     },
   });
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
-  await cdp.send("WebAuthn.addCredential", { authenticatorId: key.authenticatorId, credential: signUpKey });
-  return key;
+  await cdp.send("WebAuthn.addCredential", {
+    authenticatorId: key.authenticatorId,
+    credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
+  });
+  return { ...key, signUpKey };
 }
 
 async function fill(page: import("@playwright/test").Page) {
@@ -107,7 +111,7 @@ test.describe("with one key", () => {
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test("a security key that cannot verify the person leaves the person on the page with the reason and a retry, then a security key enrols", async ({
+  test("a security key that cannot verify the person leaves the person on the page with the reason and a retry, then a security key enrols under the account's handle", async ({
     page,
   }) => {
     await fill(page);
@@ -122,9 +126,15 @@ test.describe("with one key", () => {
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
-    await addSecurityKey(true);
+    const verifying = await addSecurityKey(true);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
+
+    // The passkey the security key created sits under the sign-up passkey's handle, the account's.
+    const held = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: verifying.authenticatorId })).credentials;
+    const added = held.filter((credential) => credential.credentialId !== verifying.signUpKey.credentialId);
+    expect(added).toHaveLength(1);
+    expect(added[0].userHandle).toBe(verifying.signUpKey.userHandle);
   });
 });
 

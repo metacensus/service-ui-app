@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import { type RegisteredPasskey, PasskeyError, registerPasskey } from "@/lib/passkey";
+import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { gateKeys, keysQuery } from "@/lib/keys";
@@ -13,8 +14,12 @@ vi.mock("@/lib/passkey", async (importOriginal) => ({
   registerPasskey: vi.fn(),
 }));
 vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(), signWith: vi.fn() }));
+vi.mock("@/lib/passkeyLogin", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/passkeyLogin")>()),
+  signalAcceptedCredentials: vi.fn(),
+}));
 
-const self = { id: "user:1", name: "Ada", email: "ada@example.com", country: "GB" };
+const self = { id: "user:1", name: "Ada", email: "ada@example.com", country: "GB", userHandle: "YWNjb3VudA" };
 const created: RegisteredPasskey = { credentialId: new Uint8Array([1, 2, 3]).buffer, publicKey: "new-public-key", otherDevice: true, userHandle: "dXNlcg" };
 const possession = { keyId: "new-key", time: "2026-01-01T00:00:00Z" };
 const sign = vi.fn();
@@ -47,7 +52,7 @@ describe("enrolKey", () => {
 
     await enrolKey({}, self, (stage: string) => stages.push(stage));
 
-    expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com" }, "cross-platform");
+    expect(registerPasskey).toHaveBeenCalledWith({ name: "Ada", email: "ada@example.com", userHandle: "YWNjb3VudA" }, "cross-platform");
     const content = { publicKey: "new-public-key", credentialId: "AQID", userId: "user:1" };
     expect(signWith).toHaveBeenCalledWith(created);
     expect(sign).toHaveBeenCalledWith(content, "metacensus.v1.Key");
@@ -58,6 +63,10 @@ describe("enrolKey", () => {
     expect(apiClient.createKey).toHaveBeenCalledTimes(1);
     expect(sign.mock.calls.length + vi.mocked(apiClient.createKey).mock.calls.length).toBe(ENROL_SIGNATURES);
     await expect(gateKeys("/topics")).resolves.toBeUndefined();
+    expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
+    expect(vi.mocked(apiClient.createKey).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(signalAcceptedCredentials).mock.invocationCallOrder[0]
+    );
   });
 
   it("continues when CreateKey is refused or its answer lost but ListKeys then lists a key", async () => {
@@ -70,6 +79,7 @@ describe("enrolKey", () => {
 
     await expect(enrolKey({}, self, () => {})).resolves.toBeUndefined();
     await expect(gateKeys("/topics")).resolves.toBeUndefined();
+    expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
   });
 
   it("throws the refusal when ListKeys still lists no key", async () => {
@@ -78,6 +88,7 @@ describe("enrolKey", () => {
     vi.mocked(apiClient.createKey).mockRejectedValue(refused);
 
     await expect(enrolKey({}, self, () => {})).rejects.toBe(refused);
+    expect(signalAcceptedCredentials).not.toHaveBeenCalled();
   });
 
   it("keeps the new passkey for a retry after a prompt fails, and never stores it", async () => {
@@ -86,6 +97,7 @@ describe("enrolKey", () => {
     const pending = {};
 
     await expect(enrolKey(pending, self, () => {})).rejects.toBe(cancelled);
+    expect(signalAcceptedCredentials).not.toHaveBeenCalled();
     await enrolKey(pending, self, () => {});
 
     expect(registerPasskey).toHaveBeenCalledOnce();

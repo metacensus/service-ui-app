@@ -83,6 +83,17 @@ describe("registerPasskey", () => {
     expect(options?.challenge).toHaveLength(32);
   });
 
+  it("creates the passkey under the account's handle when given one", async () => {
+    create.mockResolvedValue(credential(generated.spki));
+    const handle = encodeBase64(new Uint8Array(32).fill(5), true);
+
+    const { userHandle } = await registerPasskey({ ...user, userHandle: handle });
+
+    const id = create.mock.calls[0][0]?.publicKey?.user.id as Uint8Array;
+    expect(encodeBase64(new Uint8Array(id), true)).toBe(handle);
+    expect(userHandle).toBe(handle);
+  });
+
   it("calls create() before anything awaits, so the page's gesture holds", async () => {
     create.mockResolvedValue(credential(generated.spki));
 

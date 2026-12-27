@@ -1,4 +1,4 @@
-import { encodeBase64 } from "@metacensus/library-api";
+import { decodeBase64, encodeBase64 } from "@metacensus/library-api";
 import { decodePublicKey, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { get, set } from "@/lib/indexdb";
 
@@ -68,19 +68,24 @@ export async function passkeyCeremony(
 
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
-/** A new passkey, on this device, a phone or a security key, held unstored: storing it replaces the session's key, so that waits for an account to accept it. */
+/**
+ * A new passkey, on this device, a phone or a security key, held unstored:
+ * storing it replaces the session's key, so that waits for an account to
+ * accept it. It is created under `user.userHandle`, base64url, the account's
+ * handle, or a random one for a passkey no account holds yet.
+ */
 export async function registerPasskey(
-  user: { name: string; email: string },
+  user: { name: string; email: string; userHandle?: string },
   authenticatorAttachment?: AuthenticatorAttachment
 ): Promise<RegisteredPasskey> {
-  const userHandle = randomBytes();
+  const userHandle = user.userHandle ? decodeBase64(user.userHandle, true) : randomBytes();
   const credential = await passkeyCeremony(() =>
     navigator.credentials.create({
       publicKey: {
         rp: { name: "MetaCensus" },
         // Nothing verifies this response: signUp proves possession with an
-        // assertion, so the challenge is random and unstored. The handle is
-        // random too, and sign-up sends it as `userHandle`.
+        // assertion, so the challenge is random and unstored. Sign-up sends
+        // the handle as `userHandle`.
         user: {
           id: userHandle,
           name: user.email,
