@@ -1,7 +1,7 @@
 import { latestSealed, runFieldNames, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
-  ApiError,
+  isFailure,
   ResultEvidence_Kind,
   type Result,
   type ResultCell,
@@ -74,7 +74,7 @@ export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[
 }
 
 export const runResultsUnavailable = (error: unknown) =>
-  error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
+  isFailure(error, "unimplemented") || isFailure(error, "unavailable");
 
 /** The terms of a run whose vocabularies are not read, so every entry shows as unread. */
 export const UNREAD = runTerms({});

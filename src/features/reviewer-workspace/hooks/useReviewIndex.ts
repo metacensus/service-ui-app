@@ -64,14 +64,14 @@ export function useReviewTasksDocument(topicId: string, runId: string | null, pa
   const result = useQuery({ ...resultQuery(topicId, id, summary?.id ?? ""), enabled: summary !== undefined });
   // The run says which fields the paper prints; a run that fails to read leaves that unsaid.
   const run = useQuery({ ...runsQuery(topicId), enabled, select: (runs) => runs.find((r) => r.id === runId) }).data;
-  const { terms } = useRunTerms(topicId, run);
+  const { terms, isPending: termsPending } = useRunTerms(topicId, run);
   const data = useMemo(
-    () => (paperId && sets.data && result.data ? reviewTasksFromSets(paperId, sets.data, result.data, run, terms) : undefined),
-    [paperId, sets.data, result.data, run, terms]
+    () => (paperId && sets.data && result.data && !termsPending ? reviewTasksFromSets(paperId, sets.data, result.data, run, terms) : undefined),
+    [paperId, sets.data, result.data, run, terms, termsPending]
   );
   return {
     data,
-    isPending: sets.isPending || summaries.isPending || (summary !== undefined && result.isPending),
+    isPending: sets.isPending || summaries.isPending || (summary !== undefined && result.isPending) || termsPending,
     isError: (sets.isError && !sets.data) || (summaries.isError && !summaries.data) || (result.isError && !result.data),
   };
 }

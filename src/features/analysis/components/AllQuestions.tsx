@@ -49,7 +49,7 @@ Once the topic&rsquo;s review sets them, they appear here, and you claim one to 
     <div className="mt-2 flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Choice look="segments" label="Group questions" options={OPTIONS} value={view} onChange={(next: AnalysisView) => onPlace({ view: next })} />
-        {view !== "category" && <ClaimAllShown shown={addressed(questions, people, table)} pageSize={Infinity} userId={userId} claim={claim} />}
+        {view !== "category" && <ClaimAllShown shown={addressed(questions, people, table)} pageSize={Infinity} matching={false} userId={userId} claim={claim} />}
       </div>
       {view === "category" && (
         <QuestionsByCategory
@@ -61,7 +61,7 @@ Once the topic&rsquo;s review sets them, they appear here, and you claim one to 
           onTableChange={onTableChange}
           failed={claim.data}
           onHeld={claim.reset}
-          actions={(shown) => <ClaimAllShown shown={shown} pageSize={pageSize} userId={userId} claim={claim} />}
+          actions={(shown) => <ClaimAllShown shown={shown} pageSize={pageSize} page={table.page} matching userId={userId} claim={claim} />}
         />
       )}
       {view === "status" && <QuestionsByStatus topicId={topicId} questions={questions} people={people} userId={userId} />}

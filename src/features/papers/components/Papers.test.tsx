@@ -234,7 +234,7 @@ describe("add paper", () => {
     expect(markup).toContain("Looked-up work");
     expect(markup).toContain("DOI 10.1/b2 · PMID 12345678");
     expect(markup).toContain("What the trial found.");
-    expect(markup).toContain("Optional. One PDF, at most 32 MiB");
+    expect(markup).toContain("Optional. One PDF.");
     expect(markup).toContain("Add to topic");
   });
 

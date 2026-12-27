@@ -46,12 +46,11 @@ describe("pmidOf", () => {
 
 describe("requestOf", () => {
   it.each([
-    ["12345678", pmid],
-    ["PMID: 12345678", pmid],
-    ["10.1000/xyz123", doi],
-    [" https://doi.org/10.1000/xyz123 ", { scheme: Identifier_Scheme.Doi, value: "https://doi.org/10.1000/xyz123" }],
-  ])("reads %j", (entry, identifier) => {
-    expect(requestOf(entry)).toEqual({ identifier });
+    ["12345678", "12345678"],
+    ["PMID: 12345678", "PMID: 12345678"],
+    [" https://doi.org/10.1000/xyz123 ", "https://doi.org/10.1000/xyz123"],
+  ])("posts %j trimmed, of no scheme", (entry, value) => {
+    expect(requestOf(entry)).toEqual({ identifier: { scheme: Identifier_Scheme.Unspecified, value } });
   });
 
   it("asks for nothing when empty", () => {
@@ -63,10 +62,15 @@ describe("resolveError", () => {
   const status = (code: number) => resolveError(new ApiError("POST", "/publication", code, ""));
 
   it("says each status as itself", () => {
-    expect(status(400)).toBe("That is not a DOI or PMID.");
+    expect(status(400)).toBeUndefined();
     expect(status(404)).toBe("No paper with that identifier.");
     expect(status(503)).toBe("The resolver can't be reached. Try again.");
     expect(status(500)).toBeUndefined();
     expect(resolveError(new Error("offline"))).toBeUndefined();
+  });
+
+  it("shows the server's own words for a refused identifier", () => {
+    const refused = new ApiError("POST", "/publication", 400, JSON.stringify({ error: "That names no scheme.", code: "identifier_invalid" }));
+    expect(resolveError(refused)).toBe("That names no scheme.");
   });
 });

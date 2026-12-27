@@ -7,6 +7,7 @@ import {
   uploadFile,
   versionsQuery,
 } from "@/features/paper/files";
+import { maxFileBytesQuery, pdfError, pdfHint } from "@/features/paper/pdf";
 import {
   ApiError,
   type Publication,
@@ -23,11 +24,10 @@ import {
   StatusLine,
   publicationDateText,
 } from "@metacensus/library-ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
 import { paperPath } from "./PaperLink";
-import { pdfError } from "../model/pdf";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 
 type AddPaperDialogProps = {
@@ -70,7 +70,8 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [stage, setStage] = useState<Exclude<Stage, Stage.Unspecified>>(Stage.VersionOfRecord);
-  const fileError = pdfError(files);
+  const { data: maxFileBytes } = useQuery(maxFileBytesQuery);
+  const fileError = pdfError(files, maxFileBytes);
   const pdf = fileError ? undefined : files[0];
 
   const lookUp = useMutation({ mutationFn: lookUpPublication });
@@ -207,7 +208,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       {publication && (
         <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
           <DescriptionList items={items} />
-          <Field error={fileError} description="Optional. One PDF, at most 32 MiB, dropped here or chosen.">
+          <Field error={fileError} description={`Optional. ${pdfHint(maxFileBytes)} Dropped here or chosen.`}>
             <Label>PDF</Label>
             <Input
               ref={input}

@@ -249,7 +249,7 @@ export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
 };
 
 /** Each refused value as a member tells it apart, without its id: the paper's own printed spelling where a row holding only that value carries one,
- *  else its kind, numbered among the refused values of that kind when there are several. */
+ *  else its kind; a name that several refused values share is numbered among them. */
 export function refusedLabels(data: RunData, field: Field | undefined, refused: Refused[]): string[] {
   const kind = ({ reason }: Refused) => (reason === "retired" ? "Retired value" : "Unlisted value");
   const spelled = (id: string) =>
@@ -257,13 +257,12 @@ export function refusedLabels(data: RunData, field: Field | undefined, refused: 
       .filter((row) => field !== undefined && row.entity === field.entity && row.cells[field.name]?.length === 1 && row.cells[field.name]![0] === id)
       .flatMap((row) => row.printed?.[field!.name] ?? [])
       .find(Boolean);
+  const names = refused.map((r) => spelled(r.id) || kind(r));
   const seen = new Map<string, number>();
-  return refused.map((r) => {
-    const own = spelled(r.id);
-    if (own) return own;
-    const n = (seen.get(kind(r)) ?? 0) + 1;
-    seen.set(kind(r), n);
-    return refused.filter((o) => kind(o) === kind(r)).length > 1 ? `${kind(r)} ${n}` : kind(r);
+  return names.map((name) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return names.filter((o) => o === name).length > 1 ? `${name} ${n}` : name;
   });
 }
 
