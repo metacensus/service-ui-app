@@ -169,6 +169,10 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       const rows = studyRows(spec.comparability, { comparability: spec.comparability, inclusion: spec.preview?.inclusion }, results, undefined, undefined, fitOf(data, spec.selection, spec.comparability));
       const markup = renderToStaticMarkup(
         <StudiesView
+          view="studies"
+          onViewChange={vi.fn()}
+          studies={spec.comparability!.studies}
+          onGoToCounts={vi.fn()}
           inclusion={spec.preview!.inclusion!}
           notPoolable={[]}
           confirmation={undefined}
@@ -202,5 +206,8 @@ describe("unreadText", () => {
     expect(unreadText({ ...f, operator: AnalysisFilter_Operator.NotIn }, false)).toBe(
       "The analysis can't read this field with this question: it sits on rows beside those it reads, so it drops no row by it. Choose another field or remove the filter.",
     );
+  });
+  it("words an unset operator as it words not-in", () => {
+    expect(unreadText({ ...f, operator: AnalysisFilter_Operator.Unspecified }, false)).toBe(unreadText({ ...f, operator: AnalysisFilter_Operator.NotIn }, false));
   });
 });

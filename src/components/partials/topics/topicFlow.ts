@@ -52,7 +52,7 @@ export function topicFlowStages(
     { name: "Papers", href: `${base}/topic-papers` },
     {
       name: "Extraction",
-      href: extraction ? extractionTabPath(topicId, extraction) : `${base}/topic-review/schema`,
+      href: extractionTabPath(topicId, extraction),
       activePrefixes: [`${base}/topic-review`],
       search: run ? { run } : undefined,
     },

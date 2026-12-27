@@ -1,7 +1,7 @@
-import { latestSealed, runFieldName, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
+import { latestSealed, runFieldNames, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
-  ApiError,
+  isFailure,
   ResultEvidence_Kind,
   type Result,
   type ResultCell,
@@ -10,29 +10,10 @@ import {
   type ReviewItem,
   type ReviewSet,
   type Run,
-  type RunFrame_Entity,
   type Vocabulary,
 } from "@metacensus/library-api";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { formatDateTime } from "@/lib/date";
-
-/** A field a later frame drops still resolves: an entity's fields join by name across frames. */
-export function runEntities(run: Run): RunFrame_Entity[] {
-  const entities = new Map<string, RunFrame_Entity>();
-  const seen = new Set<string>();
-  for (const frame of run.frames) {
-    if (seen.has(frame.sha256)) continue;
-    seen.add(frame.sha256);
-    for (const entity of frame.entities) {
-      const held = entities.get(entity.name);
-      const fields = new Map((held?.fields ?? []).map((field) => [field.name, field]));
-      for (const field of entity.fields) fields.set(field.name, field);
-      entities.delete(entity.name);
-      entities.set(entity.name, { ...held, ...entity, fields: [...fields.values()] });
-    }
-  }
-  return [...entities.values()];
-}
 
 /** The `paperId` of the review set that holds the items spanning papers. */
 const RUN_WIDE = "";
@@ -93,7 +74,7 @@ export function runResultsData(run: Run, result: Result | null, sets: ReviewSet[
 }
 
 export const runResultsUnavailable = (error: unknown) =>
-  error instanceof ApiError && ["unimplemented", "unavailable"].includes(error.failure?.code ?? "");
+  isFailure(error, "unimplemented") || isFailure(error, "unavailable");
 
 /** The terms of a run whose vocabularies are not read, so every entry shows as unread. */
 export const UNREAD = runTerms({});
@@ -111,7 +92,7 @@ export const itemSubject = (key: string) => `item:${key}`;
 export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
   if (item.summary) return item.summary;
   const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
-  return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
+  return [...new Set(item.covers.map((c) => runFieldNames(entityOf.get(c.rowKey) ?? "", [c.field])[0]))].join(", ");
 }
 
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */

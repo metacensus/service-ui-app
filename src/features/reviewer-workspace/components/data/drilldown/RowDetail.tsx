@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import type { PaperMeta, Row } from "@/features/reviewer-workspace/types";
 import {
   allFieldNames,
-  cellText,
+  tableCellText,
   isPopulated,
 } from "@/features/reviewer-workspace/model/drilldown/groupedFindings";
 import { levelLabel, levelName, levelsOf } from "@/features/reviewer-workspace/model/drilldown/shape";
@@ -83,12 +83,12 @@ export default function RowDetail({
                     <span
                       className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
                     >
-                      {runFieldName(group.entity, field)}
+                      {runFieldNames(group.entity, [field])[0]}
                     </span>
                     <ValueButton
                       row={row}
                       field={field}
-                      text={cellText(terms, row, field)}
+                      text={tableCellText(terms, row, field)}
                       query={query}
                       wrap
                       selected={selectedKey === selectionKey(selection)}

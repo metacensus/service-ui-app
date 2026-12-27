@@ -30,7 +30,7 @@ export function missingText(terms: RunTerms, row: Row, field: string): string {
 }
 
 /** Table text: missing values say so in the table's own voice. */
-export function cellText(terms: RunTerms, row: Row, field: string): string {
+export function tableCellText(terms: RunTerms, row: Row, field: string): string {
   if (dataWorkspaceHasPopulatedValue(dataWorkspaceFieldValue(row, field))) return displayText(terms, row, field);
   return row.provenance[field]?.extraction_certainty === "abstained"
     ? "abstained — not recoverable from source"

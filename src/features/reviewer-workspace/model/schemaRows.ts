@@ -1,4 +1,4 @@
-import { fieldDisplayName } from "@metacensus/library-ui";
+import { runFieldNames } from "@metacensus/library-ui";
 
 import type { Column } from "./schemaColumns";
 
@@ -9,13 +9,16 @@ export type Level = 0 | 1 | 2;
 /** The most characters a head's width grows to; a longer head clips. */
 const HEAD_CHARS = 24;
 
-/** Each column's head: `fieldDisplayName`, or its whole field name where that would read as another column's of the same table. Columns of different tables may share a head. */
+/** Each column's head: its field's name as `runFieldNames` gives it its table's fields, the name Mapping shows. Columns of different tables may share a head. */
 export function headsOf(columns: readonly Column[]): string[] {
-  const stripped = columns.map((column) => fieldDisplayName(column.table, column.field));
-  return columns.map((column, i) => {
-    const taken = columns.some((other, j) => j !== i && other.table === column.table && (stripped[j] === stripped[i] || other.field === stripped[i]));
-    return taken ? column.field : stripped[i];
-  });
+  const heads = new Array<string>(columns.length);
+  const byTable = new Map<string, number[]>();
+  columns.forEach((column, i) => byTable.set(column.table, [...(byTable.get(column.table) ?? []), i]));
+  for (const [table, at] of byTable) {
+    const names = runFieldNames(table, at.map((i) => columns[i].field));
+    at.forEach((i, k) => (heads[i] = names[k]));
+  }
+  return heads;
 }
 
 /** The width of a head's sort-and-filter button, beside its name. */

@@ -6,7 +6,8 @@ import {
   ErrorState,
   LoadingState,
   SourceRef,
-  runFieldName,
+  runEntityName,
+  runFieldNames,
   type Evidence,
   type RunTerms,
 } from "@metacensus/library-ui";
@@ -42,12 +43,12 @@ function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; ter
     <div className={row.parentKey ? "ml-6" : undefined}>
       <Card
         level={3}
-        title={runFieldName("", row.entity)}
+        title={runEntityName(row.entity)}
         meta={row.parentKey ? `${row.key}, within ${row.parentKey}` : row.key}
       >
         <DescriptionList
           items={row.cells.map((cell) => ({
-            label: runFieldName(row.entity, cell.field),
+            label: runFieldNames(row.entity, [cell.field])[0],
             value: (
               <SourceRef evidence={evidence} subject={cellSubject(row.key, cell.field)}>
                 {cellText(cell, terms)}

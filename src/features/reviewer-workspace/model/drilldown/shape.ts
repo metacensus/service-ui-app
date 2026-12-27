@@ -1,7 +1,7 @@
 // A run's findings read through its own schema: a level per entity, a finding's identity from its entity's key,
 // and its fields in the schema's order. The output names no field's role, so nothing here guesses one.
 
-import { runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { runEntityName, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import type { Row, RowLevel } from "@/features/reviewer-workspace/types";
 import { allFieldNames, displayText, isPopulated, type TreeNode } from "./groupedFindings";
 
@@ -15,18 +15,18 @@ export const levelsOf = (row: Row): RowLevel[] =>
 /** A field as a member reads it, in the finding that holds it: the entity of the level that lists it, else the one its qualified name starts with. */
 export function fieldNameOf(row: Row, field: string) {
   const level = [...levelsOf(row)].reverse().find((entry) => entry.fields.includes(field));
-  return runFieldName(level?.entity ?? field.slice(0, Math.max(field.lastIndexOf("."), 0)), field);
+  return runFieldNames(level?.entity ?? field.slice(0, Math.max(field.lastIndexOf("."), 0)), [field])[0];
 }
 
 /** A level's entity as a member reads it. */
-export const levelName = (level: RowLevel) => (level.entity ? runFieldName("", level.entity) : "Extracted fields");
+export const levelName = (level: RowLevel) => (level.entity ? runEntityName(level.entity) : "Extracted fields");
 
 /** A field a line shows: its name in the summary, as a member reads it under its level, and its value in words. */
 export type ShownField = { field: string; name: string; text: string };
 
 const shown = (terms: RunTerms, row: Row, level: RowLevel, field: string): ShownField => ({
   field,
-  name: runFieldName(level.entity, field),
+  name: runFieldNames(level.entity, [field])[0],
   text: displayText(terms, row, field),
 });
 
@@ -82,7 +82,7 @@ export function sharedFieldsOf(terms: RunTerms, node: TreeNode): ShownField[] {
 
 export function levelLabel(terms: RunTerms, row: Row, level: RowLevel) {
   const text = identityOf(terms, row, level).map((entry) => entry.text).join(" · ");
-  return text || runFieldName("", level.entity);
+  return text || runEntityName(level.entity);
 }
 
 /** A level per ancestor row, in the result's order, its findings beneath. */

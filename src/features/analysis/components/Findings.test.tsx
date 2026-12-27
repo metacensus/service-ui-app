@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { useFindings, useEvidenceQuestions, useSelf } = vi.hoisted(() => ({
+const { useFindings, useEvidenceQuestions, useSelf, termsPending } = vi.hoisted(() => ({
+  termsPending: { value: false },
   useFindings: vi.fn(),
   useEvidenceQuestions: vi.fn(),
   useSelf: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("../hooks/usePlace", async () => {
 });
 vi.mock("@/features/extraction", async (original) => {
   const { runTerms } = await import("@metacensus/library-ui");
-  return { ...(await original<typeof import("@/features/extraction")>()), useRunTerms: () => ({ terms: runTerms({}), isPending: false }) };
+  return { ...(await original<typeof import("@/features/extraction")>()), useRunTerms: () => ({ terms: runTerms({}), isPending: termsPending.value }) };
 });
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
@@ -53,6 +54,7 @@ const found = {
 };
 
 beforeEach(() => {
+  termsPending.value = false;
   useEvidenceQuestions.mockReturnValue(loaded([]));
   useSelf.mockReturnValue(loaded({ id: "u1" }));
 });
@@ -60,6 +62,15 @@ beforeEach(() => {
 const failed = (error: unknown) => ({ data: undefined, error, isPending: false, refetch: vi.fn() });
 
 describe("Findings", () => {
+  it("shows its loading state, and no unread words, while the run's vocabularies are pending", () => {
+    useFindings.mockReturnValue(found);
+    termsPending.value = true;
+    const markup = renderToStaticMarkup(<Findings topicId="t1" />);
+    expect(markup).toContain("Loading the run&#x27;s results");
+    expect(markup).not.toContain("Effects over");
+    expect(markup).not.toContain("Paper by paper");
+  });
+
   it.each([
     [503, "unavailable", "Run results are not available yet."],
     [501, "unimplemented", "Run results are not available yet."],

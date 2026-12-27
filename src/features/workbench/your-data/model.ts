@@ -1,4 +1,4 @@
-import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -176,7 +176,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
   (data?.terms ?? UNREAD).entry(field?.vocabulary ?? "", id).text;
 
 /** A field's name for a member, as the run's terms word it; its entity is unknown while the data is unread. */
-export const fieldName = (data: RunData | undefined, name: string): string => runFieldName((data && fieldOf(data, name)?.entity) || "", name);
+export const fieldName = (data: RunData | undefined, name: string): string => runFieldNames((data && fieldOf(data, name)?.entity) || "", [name])[0];
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
@@ -249,7 +249,7 @@ export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
 };
 
 /** Each refused value as a member tells it apart, without its id: the paper's own printed spelling where a row holding only that value carries one,
- *  else its kind, numbered among the refused values of that kind when there are several. */
+ *  else its kind; a name that several refused values share is numbered among them. */
 export function refusedLabels(data: RunData, field: Field | undefined, refused: Refused[]): string[] {
   const kind = ({ reason }: Refused) => (reason === "retired" ? "Retired value" : "Unlisted value");
   const spelled = (id: string) =>
@@ -257,13 +257,12 @@ export function refusedLabels(data: RunData, field: Field | undefined, refused: 
       .filter((row) => field !== undefined && row.entity === field.entity && row.cells[field.name]?.length === 1 && row.cells[field.name]![0] === id)
       .flatMap((row) => row.printed?.[field!.name] ?? [])
       .find(Boolean);
+  const names = refused.map((r) => spelled(r.id) || kind(r));
   const seen = new Map<string, number>();
-  return refused.map((r) => {
-    const own = spelled(r.id);
-    if (own) return own;
-    const n = (seen.get(kind(r)) ?? 0) + 1;
-    seen.set(kind(r), n);
-    return refused.filter((o) => kind(o) === kind(r)).length > 1 ? `${kind(r)} ${n}` : kind(r);
+  return names.map((name) => {
+    const n = (seen.get(name) ?? 0) + 1;
+    seen.set(name, n);
+    return names.filter((o) => o === name).length > 1 ? `${name} ${n}` : name;
   });
 }
 
@@ -370,7 +369,7 @@ export const UNREAD_REASON = "The analysis reads each study's row and the rows a
 /** What a member reads of a saved field the analysis cannot read with the question. */
 export const unreadText = (filter: AnalysisFilter, clause: boolean): string =>
   `The analysis can't read this field with this question: it sits on rows beside those it reads, so it ${
-    filter.operator === AnalysisFilter_Operator.NotIn ? "drops" : "keeps"
+    filter.operator === AnalysisFilter_Operator.In ? "keeps" : "drops"
   } no row by it. ${clause ? "Choose another field." : "Choose another field or remove the filter."}`;
 
 /** The filters every candidate row keeps, under `counts` the arms of which it keeps one, and the fields of either the
@@ -639,7 +638,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
         if (ids.length === 0) {
           const printedField = field.printedField;
           const others = printedField
-            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => runFieldName(g.entity, g.name))
+            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => runFieldNames(g.entity, [g.name])[0])
             : [];
           const words = [...new Set(own.concat(printedField ? (at.printed?.[printedField] ?? []) : []))].join(", ");
           const pending = own.length > 0;
@@ -849,7 +848,7 @@ export const topText = ({ top, more }: { top: FieldValue[]; more: number }): str
 /** Whether a field answers the panel's search: by its name, reader name or description, or by any of its values' labels. */
 export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
   needle === "" ||
-  [runFieldName(field.entity, field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
+  [runFieldNames(field.entity, [field.name])[0], field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
 /** The values that keep rows, then those that keep none, each in the order given. */
 export const keepersFirst = <T extends FieldValue>(values: T[]): T[] => [...values.filter((value) => value.rows > 0), ...values.filter((value) => value.rows === 0)];
