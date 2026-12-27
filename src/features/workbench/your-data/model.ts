@@ -1,4 +1,4 @@
-import { counted, runFieldName, runTerms, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -14,7 +14,7 @@ import {
   type Vocabulary,
 } from "@metacensus/library-api";
 import { derived as frameDerives } from "@metacensus/library-api/analysis";
-import { printed } from "../studies/model";
+import { UNREAD, termsOf } from "@/features/extraction";
 import { countFieldsOf } from "../spec/counts";
 
 /** A field of the run's schema, as its frame names it. */
@@ -43,6 +43,8 @@ export type Row = {
   cells: Record<string, string[]>;
   /** Each field's values as the paper printed them. */
   printed?: Record<string, string[]>;
+  /** Each field's number values, those the paper gave as numbers. */
+  numbers?: Record<string, number[]>;
 };
 
 /** What the run routes hold of a run at one schema version. */
@@ -55,8 +57,7 @@ export type RunData = {
   rows: Row[];
   /** Each vocabulary's entries, in order: `Vocabulary.name` to `[id, label]`. */
   vocabularies: Record<string, [string, string][]>;
-  /** Each vocabulary's retired ids: `Vocabulary.name` to each id taken out and the entry that replaces it, empty for none. */
-  retired: Record<string, Record<string, string>>;
+  terms: RunTerms;
 };
 
 export type FieldValue = { id: string; label: string; rows: number; papers: number };
@@ -72,7 +73,8 @@ export type FieldStats = {
   unlisted: Unlisted;
 };
 
-export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number };
+/** What a reading keeps; `total` is the kept rows' sum of the field a selection totals, absent when it totals none. */
+export type Counts = { rows: number; ofRows: number; papers: string[]; ofPapers: number; total?: number };
 
 /** What the reads give a run's data: its vocabularies and results. */
 export type RunReads = {
@@ -89,7 +91,13 @@ const READS_AT_ONCE = 6;
  *  values are entry ids. */
 const idOf = (value: Value): string | undefined => (value.kind === Value_Kind.Term ? value.term?.id || undefined : undefined);
 
-export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[]): RunData => {
+/** A value's number: the number a paper gave, none for any other kind or an unreadable one. */
+const numberOf = (value: Value): number[] => {
+  const n = value.kind === Value_Kind.Number ? Number(value.number) : NaN;
+  return Number.isFinite(n) ? [n] : [];
+};
+
+export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary[], results: Result[], terms: RunTerms = termsOf(run, vocabularies)): RunData => {
   const frame = run.frames.find((f) => f.version === schemaVersion);
   const entities = frame?.entities ?? [];
   return {
@@ -119,14 +127,15 @@ export const dataOf = (run: Run, schemaVersion: string, vocabularies: Vocabulary
             row.cells.map((cell) => [cell.field, cell.values.map(idOf).filter((id): id is string => id !== undefined)]),
           ),
           printed: Object.fromEntries(
-            row.cells.map((cell) => [cell.field, cell.values.filter((value) => value.kind !== Value_Kind.Missing).map(printed).filter(Boolean)]),
+            row.cells.map((cell) => [cell.field, cell.values.filter((value) => value.kind !== Value_Kind.Missing).map((value) => terms.value(value, { term: "printed" })).filter(Boolean)]),
           ),
+          numbers: Object.fromEntries(row.cells.map((cell) => [cell.field, cell.values.flatMap(numberOf)])),
         })),
       ),
     vocabularies: Object.fromEntries(
       vocabularies.map((v) => [v.name, v.entries.map((entry): [string, string] => [entry.id, entry.label])]),
     ),
-    retired: Object.fromEntries(vocabularies.map((v) => [v.name, Object.fromEntries(v.retired.map((r) => [r.oldId, r.replacedBy]))])),
+    terms,
   };
 };
 
@@ -162,30 +171,12 @@ export async function readRunResults(
 
 export const fieldOf = (data: RunData, name: string): Field | undefined => data.fields.find((field) => field.name === name);
 
-/** Each run's terms, read once from its vocabularies. */
-const termsOfRun = new WeakMap<RunData, RunTerms>();
-const termsOf = (data: RunData): RunTerms => {
-  const held = termsOfRun.get(data);
-  if (held) return held;
-  const terms = runTerms({
-    vocabularies: Object.entries(data.vocabularies).map(([name, entries]) => ({
-      name,
-      entries: entries.map(([id, label]) => ({ id, label })),
-      retired: Object.entries(data.retired?.[name] ?? {}).map(([oldId, replacedBy]) => ({ oldId, reason: "", replacedBy })),
-    })),
-  });
-  termsOfRun.set(data, terms);
-  return terms;
-};
-
-/** A value's label as the run's terms read it; an id its vocabulary does not list stays the id. */
-export const labelOf = (data: RunData | undefined, field: Field | undefined, id: string): string => {
-  const reading = data && field?.vocabulary ? termsOf(data).entry(field.vocabulary, id) : undefined;
-  return reading?.status === "listed" ? reading.text : id;
-};
+/** An entry's words: its label, a retired id as the entry that replaces it. */
+export const labelOf = (data: RunData | undefined, field: Field | undefined, id: string): string =>
+  (data?.terms ?? UNREAD).entry(field?.vocabulary ?? "", id).text;
 
 /** A field's name for a member, as the run's terms word it; its entity is unknown while the data is unread. */
-export const fieldName = (data: RunData | undefined, name: string): string => runFieldName((data && fieldOf(data, name)?.entity) || "", name);
+export const fieldName = (data: RunData | undefined, name: string): string => runFieldNames((data && fieldOf(data, name)?.entity) || "", [name])[0];
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
@@ -198,7 +189,6 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
   const rows = data.rows.filter((row) => row.entity === field.entity);
   const listed = data.vocabularies[field.vocabulary] ?? [];
   const known = new Set(listed.map(([id]) => id));
-  const retired = data.retired[field.vocabulary] ?? {};
   const held = new Map<string, { rows: number; papers: Set<string> }>();
   const unlisted = { rows: 0, retired: new Set<string>(), never: new Set<string>() };
   let filled = 0;
@@ -207,7 +197,7 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
     if (ids.size > 0) filled++;
     const others = [...ids].filter((id) => !known.has(id));
     if (others.length > 0) unlisted.rows++;
-    for (const id of others) unlisted[Object.hasOwn(retired, id) ? "retired" : "never"].add(id);
+    for (const id of others) unlisted[data.terms.entry(field.vocabulary, id).retired ? "retired" : "never"].add(id);
     for (const id of ids) {
       const entry = held.get(id) ?? { rows: 0, papers: new Set<string>() };
       entry.rows++;
@@ -228,25 +218,23 @@ export function statsOf(data: RunData, field: Field, includeDerived = true): Fie
   };
 }
 
-/** A value of a filter the API refuses, and the current entry that replaces it, if any. */
-export type Refused = { id: string; reason: "retired" | "never"; replacement?: { id: string; label: string } };
+/** A value of a filter the API refuses: `why` is the reason it was retired, and `replacement` the current entry that replaces it, if any. */
+export type Refused = { id: string; reason: "retired" | "never"; why?: string; replacement?: { id: string; label: string } };
 
 /** The values of a filter the API refuses: those no current entry holds of the vocabulary of any field of its name.
  *  A field with no vocabulary has its values unchecked. */
 export function refusedOf(data: RunData | undefined, filter: AnalysisFilter): Refused[] {
   if (!data) return [];
   const names = [...new Set(data.fields.filter((f) => f.name === filter.field && f.vocabulary !== "").map((f) => f.vocabulary))];
-  const labelIn = (id: string) => names.map((name) => data.vocabularies[name]?.find(([entry]) => entry === id)?.[1]).find((label) => label !== undefined);
   return filter.values.flatMap((id): Refused[] => {
-    if (names.length === 0 || labelIn(id) !== undefined) return [];
-    const to = names.map((name) => data.retired[name] ?? {}).find((retired) => Object.hasOwn(retired, id))?.[id];
-    if (to === undefined) return [{ id, reason: "never" }];
-    const label = labelIn(to);
-    return [{ id, reason: "retired", ...(label !== undefined && { replacement: { id: to, label } }) }];
+    const read = names.map((name) => data.terms.entry(name, id));
+    if (read.length === 0 || read.some((r) => r.status === "listed" && !r.retired)) return [];
+    const folded = read.find((r) => r.retired);
+    if (!folded?.retired) return [{ id, reason: "never" }];
+    return [{ id, reason: "retired", why: folded.retired.text, ...(folded.status === "listed" && { replacement: { id: folded.id, label: folded.text } }) }];
   });
 }
 
-const quoted = (text: string) => `“${text}”`;
 
 const listedText = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
@@ -260,16 +248,33 @@ export const unlistedText = ({ rows, retired, never }: Unlisted): string => {
   return `${counted(rows, "row holds", "rows hold")} ${one ? "a value" : "values"} that can't be picked: ${why}.`;
 };
 
-const REASONS: Record<Refused["reason"], string> = { retired: "was retired from the list", never: "was never in the list" };
+/** Each refused value as a member tells it apart, without its id: the paper's own printed spelling where a row holding only that value carries one,
+ *  else its kind, numbered among the refused values of that kind when there are several. */
+export function refusedLabels(data: RunData, field: Field | undefined, refused: Refused[]): string[] {
+  const kind = ({ reason }: Refused) => (reason === "retired" ? "Retired value" : "Unlisted value");
+  const spelled = (id: string) =>
+    data.rows
+      .filter((row) => field !== undefined && row.entity === field.entity && row.cells[field.name]?.length === 1 && row.cells[field.name]![0] === id)
+      .flatMap((row) => row.printed?.[field!.name] ?? [])
+      .find(Boolean);
+  const seen = new Map<string, number>();
+  return refused.map((r) => {
+    const own = spelled(r.id);
+    if (own) return own;
+    const n = (seen.get(kind(r)) ?? 0) + 1;
+    seen.set(kind(r), n);
+    return refused.filter((o) => kind(o) === kind(r)).length > 1 ? `${kind(r)} ${n}` : kind(r);
+  });
+}
 
 /** What a member reads of a value a saved filter holds that the API refuses. */
-export const refusedText = ({ id, reason, replacement }: Refused): string =>
-  `${quoted(id)} ${REASONS[reason]}${replacement ? `, and ${quoted(replacement.label)} replaces it` : ""}. Choose a value to replace it: no change to this analysis saves while it holds ${quoted(id)}.`;
+export const refusedText = ({ reason, why, replacement }: Refused): string =>
+  `A value ${reason === "retired" ? `was retired from the list${why ? ` (${why})` : ""}` : "was never in the list"}${replacement ? `, and “${replacement.label}” replaces it` : ""}. Choose a value to replace it: no change to this analysis saves while it holds it.`;
 
 /** What a member reads of the clauses and filters, each by its label, that hold values the API refuses. */
 export const refusedAlert = (held: { label: string; refused: Refused[] }[]): string =>
   cap(
-    `${listedText(held.map(({ label, refused }) => `${label} holds ${listedText(refused.map((r) => quoted(r.id)))}`))}, which ${
+    `${listedText(held.map(({ label, refused }) => `${label} holds ${refused.length === 1 ? "a value" : `${refused.length} values`}`))}, which ${
       held.length === 1 ? "its list doesn't" : "their lists don't"
     } offer. No change to this analysis saves until ${held.flatMap((h) => h.refused).length === 1 ? "it is" : "each is"} replaced: open it and choose another value.`,
   );
@@ -448,13 +453,18 @@ function read(data: RunData, { filters, arms, unread }: Reading, includeDerived:
 
 /** The rows and papers a reading keeps. Under `counts`, a paper counts when its kept rows between them keep every arm
  *  the reading sets; with no arm, when it holds a kept row. */
-export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts): Counts {
+export function keeps(data: RunData, filters: AnalysisFilter[] | Reading, includeDerived = true, counts?: AnalysisCounts, tally?: string): Counts {
   const { rows, kept, papers } = read(data, Array.isArray(filters) ? { filters, arms: [], unread: new Set() } : filters, includeDerived, counts);
-  return { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
+  const kind = { rows: kept.length, ofRows: rows.length, papers, ofPapers: new Set(rows.map((row) => row.paperId)).size };
+  return tally ? { ...kind, total: totalOf(kept, tally) } : kind;
 }
 
+/** The sum of a field's numbers over the rows, each row's own alone: a number a parent holds is not added once for each child. A
+ *  row with none adds nothing. */
+const totalOf = (rows: Row[], field: string): number => rows.reduce((sum, row) => sum + (row.numbers?.[field] ?? []).reduce((a, b) => a + b, 0), 0);
+
 export const selectionKeeps = (data: RunData, selection: AnalysisSelection | undefined): Counts =>
-  keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts);
+  keeps(data, readingOf(data, selection), selection?.includeDerived ?? false, selection?.counts, selection?.tally || undefined);
 
 /** What each group's info button says. */
 export const QUESTION_INFO =
@@ -466,8 +476,19 @@ export const FILTERS_INFO =
 export const armKeeps = (data: RunData, selection: AnalysisSelection | undefined, clause: "exposure" | "comparator"): Counts =>
   selectionKeeps(data, selection && { ...selection, [clause === "exposure" ? "comparator" : "exposure"]: undefined });
 
-/** An arm's keeps as a line says it: "812 rows · 31 papers". */
-export const armText = ({ rows, papers }: Counts): string => `${counted(rows, "row", "rows")} · ${counted(papers.length, "paper", "papers")}`;
+/** `AnalysisSelection.tally` for no total. */
+export const NONE_TALLY = "";
+
+/** The words a selection's tally field goes by in a line, undefined for none. */
+export const tallyWords = (data: RunData | undefined, selection: AnalysisSelection | undefined): string | undefined =>
+  selection?.tally ? fieldName(data, selection.tally) : undefined;
+
+/** The total a reading keeps of the field a selection totals, as words, the field named as the caller names it: " · 40 events"; none when it totals none. */
+const totalText = (total: number | undefined, field: string | undefined) => (total === undefined || !field ? "" : ` · ${total} ${field}`);
+
+/** An arm's keeps as a line says it: "812 rows · 31 papers", and under a tally `field`, " · 40 n events". */
+export const armText = ({ rows, papers, total }: Counts, field?: string): string =>
+  `${counted(rows, "row", "rows")} · ${counted(papers.length, "paper", "papers")}${totalText(total, field)}`;
 
 /** The derived counts that leave out a row the reading keeps. */
 export function leftOutByCounts(data: RunData, reading: Reading, includeDerived: boolean, counts: AnalysisCounts | undefined): DerivedCount[] {
@@ -526,9 +547,6 @@ export function checkCounts(data: RunData, selection: AnalysisSelection | undefi
   const refused = new Map(spec.papers.map((paperId): [string, string] => [paperId, reason]));
   return { rowsKept: counted.rows, papersKept: counted.papers, derived, every, byRows, refused };
 }
-
-/** A field's name as a reader says it: "n_events" as "n events". */
-export const plainOf = (name: string) => name.replaceAll("_", " ");
 
 export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -599,7 +617,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
       }
       const chain = chainOf(byKey, row);
       for (const { label: clause, filter } of checks) {
-        const plain = plainOf(filter.field);
+        const plain = fieldName(data, filter.field);
         const label = clause === "Filter" ? plain : plain.toLowerCase() === clause.toLowerCase() ? clause : `${clause} (${plain})`;
         // The rows, from this one up, whose entity has the field. The nearest that holds a value is read, as the worker reads it;
         // none that does leaves the nearest, which holds no value.
@@ -621,7 +639,7 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
         if (ids.length === 0) {
           const printedField = field.printedField;
           const others = printedField
-            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => plainOf(g.name))
+            ? data.fields.filter((g) => g.entity === field.entity && g.name !== field.name && g.printedField === printedField && idsOf(at, g, includeDerived).length > 0).map((g) => runFieldNames(g.entity, [g.name])[0])
             : [];
           const words = [...new Set(own.concat(printedField ? (at.printed?.[printedField] ?? []) : []))].join(", ");
           const pending = own.length > 0;
@@ -659,8 +677,8 @@ export function fitOf(data: RunData, selection: AnalysisSelection | undefined, c
   return out;
 }
 
-export const keepsText = ({ rows, ofRows, papers, ofPapers }: Counts) =>
-  `Keeps ${rows} of ${ofRows} rows · ${papers.length} of ${ofPapers} papers`;
+export const keepsText = ({ rows, ofRows, papers, ofPapers, total }: Counts, field?: string) =>
+  `Keeps ${rows} of ${ofRows} rows · ${papers.length} of ${ofPapers} papers${totalText(total, field)}`;
 
 /** The share as "98% of rows". */
 export const filledText = (fill: number) => `${Math.round(fill * 100)}% of rows`;
@@ -713,8 +731,8 @@ const pairOf = (selection: AnalysisSelection, clause: Clause) =>
 /** What a filter panel edits: a clause, a filter by its field, or a filter yet to be added. */
 export type Slot = { kind: "clause"; clause: Clause } | { kind: "filter"; field: string } | { kind: "add" };
 
-/** The part an editor is open on: a filter's slot, or the measure, the counts or the values. */
-export type Chosen = Slot | { kind: "measure" | "counts" | "values" };
+/** The part an editor is open on: a filter's slot, or the measure, the counts, the values or the tally. */
+export type Chosen = Slot | { kind: "measure" | "counts" | "values" | "tally" };
 
 export const sameChosen = (a: Chosen | undefined, b: Chosen | undefined): boolean =>
   a === b || (a !== undefined && b !== undefined && chosenKey(a) === chosenKey(b));
@@ -801,8 +819,8 @@ export const restOf = (selection: AnalysisSelection | undefined, slot: Slot): An
   return slot.kind === "filter" ? { ...selection, filters: selection.filters.filter((filter) => filter.field !== slot.field) } : selection;
 };
 
-/** A listed value with the rows and papers it would keep, and whether the run holds it at all. */
-export type ValueKeeps = FieldValue & { held: boolean };
+/** A listed value with the rows and papers it would keep, the total of the selection's tally field there, and whether the run holds it at all. */
+export type ValueKeeps = FieldValue & { held: boolean; total?: number };
 
 /** Each of a field's listed values with the rows and papers it would keep standing in the slot under `restOf`, which
  *  `selectionKeeps` counts as it counts the panel's total. With no selection, the run's own counts. */
@@ -812,7 +830,7 @@ export const valueKeeps = (data: RunData, selection: AnalysisSelection | undefin
     const held = value.rows > 0;
     if (!rest) return { ...value, held };
     const kept = selectionKeeps(data, place(rest, slot, { field: field.name, operator: AnalysisFilter_Operator.In, values: [value.id], acts: [] }));
-    return { ...value, rows: kept.rows, papers: kept.papers.length, held };
+    return { ...value, rows: kept.rows, papers: kept.papers.length, held, total: kept.total };
   });
 };
 
@@ -831,7 +849,7 @@ export const topText = ({ top, more }: { top: FieldValue[]; more: number }): str
 /** Whether a field answers the panel's search: by its name, reader name or description, or by any of its values' labels. */
 export const fieldMatches = (field: Field, stats: FieldStats, needle: string): boolean =>
   needle === "" ||
-  [field.name, plainOf(field.name), field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
+  [runFieldNames(field.entity, [field.name])[0], field.description, ...stats.values.map((value) => value.label)].some((text) => text.toLowerCase().includes(needle));
 
 /** The values that keep rows, then those that keep none, each in the order given. */
 export const keepersFirst = <T extends FieldValue>(values: T[]): T[] => [...values.filter((value) => value.rows > 0), ...values.filter((value) => value.rows === 0)];

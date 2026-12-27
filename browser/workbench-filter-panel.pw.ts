@@ -4,7 +4,7 @@ import { createFake } from "../src/features/workbench/fake/fake";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { BRANCH_COUNTS_SPEC, BRANCH_FIELDS, BRANCH_OTHER_FIELDS, BRANCH_SPEC, branchFixture } from "../src/features/workbench/your-data/branchFixtures";
 import { CLAUSE_FIELDS, OTHER_FIELDS, yourDataFixture } from "../src/features/workbench/your-data/fixtures";
-import { UNREAD_REASON, UNREAD_TITLE, plainOf } from "../src/features/workbench/your-data/model";
+import { UNREAD_REASON, UNREAD_TITLE, fieldName } from "../src/features/workbench/your-data/model";
 import { axe, expect, settled, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -92,7 +92,7 @@ for (const [name, names] of FIXTURES) {
     await expect(options).toHaveCount(3);
 
     await panel.getByRole("button", { name: /^region/ }).click();
-    await panel.getByRole("button", { name: new RegExp(`^${plainOf(names.outcome)}`) }).click();
+    await panel.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.outcome)}`) }).click();
     await expect(panel.getByRole("button", { name: "Show 1 value with no rows" })).toHaveAttribute("aria-expanded", "false");
   });
 }
@@ -142,7 +142,7 @@ async function openBranch(page: Page, names: typeof BRANCH_FIELDS, spec: string)
   await serveFake(page, createFake({ fixture: branchFixture(names), uncounted: true }));
   await page.goto(`/topics/t1/topic-workbench/${spec}`);
   const yourData = page.getByRole("region", { name: "Your data" });
-  const region = yourData.getByRole("button", { name: new RegExp(`^${plainOf(names.region)} EU`) });
+  const region = yourData.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.region)} EU`) });
   await expect(region).toBeVisible();
   return { yourData, region, studies: page.getByRole("region", { name: "Studies" }), panel: page.getByRole("region", { name: /^Edit / }) };
 }
@@ -157,10 +157,10 @@ for (const [name, names] of BRANCHES) {
         await expect(panel.getByRole("heading", { name: UNREAD_TITLE })).toBeVisible();
         await expect(panel.getByText(UNREAD_REASON)).toBeVisible();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
-        await expect(panel.getByRole("button", { name: new RegExp(`^${plainOf(names.region)}`) })).toHaveCount(0);
+        await expect(panel.getByRole("button", { name: new RegExp(`^${fieldName(undefined, names.region)}`) })).toHaveCount(0);
         await expect(panel.getByRole("table")).toHaveCount(0);
 
-        await panel.getByRole("listitem").filter({ hasText: plainOf(names.region) }).click();
+        await panel.getByRole("listitem").filter({ hasText: fieldName(undefined, names.region) }).click();
         await expect(panel.getByText(/The analysis can't read this field with this question/)).toBeVisible();
         await expect(panel.getByRole("table")).toHaveCount(0);
 

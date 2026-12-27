@@ -1,4 +1,4 @@
-import { fieldDisplayName } from "@metacensus/library-ui";
+import { fieldDisplayNames } from "@metacensus/library-ui";
 
 import type { Column } from "./schemaColumns";
 
@@ -7,7 +7,7 @@ export const LEVELS = ["Marks", "Short values", "Full text"] as const;
 export type Level = 0 | 1 | 2;
 
 /** The most characters a head's width grows to; a longer head clips. */
-export const HEAD_CHARS = 24;
+const HEAD_CHARS = 24;
 
 /**
  * Each column's head: its field without its own table's leading name, or its
@@ -15,7 +15,7 @@ export const HEAD_CHARS = 24;
  * table. Columns of different tables may share a head.
  */
 export function headsOf(columns: readonly Column[]): string[] {
-  const stripped = columns.map((column) => fieldDisplayName(column.table, column.field));
+  const stripped = columns.map((column) => fieldDisplayNames(column.table, [column.field])[0]);
   return columns.map((column, i) => {
     const taken = columns.some((other, j) => j !== i && other.table === column.table && (stripped[j] === stripped[i] || other.field === stripped[i]));
     return taken ? column.field : stripped[i];
