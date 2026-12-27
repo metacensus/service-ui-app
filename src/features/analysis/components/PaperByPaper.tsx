@@ -9,7 +9,7 @@ import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
-import { UNREAD } from "../model/findings";
+import { UNREAD_PAPER } from "../model/findings";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
@@ -116,7 +116,7 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
           <span className="flex flex-col gap-1">
             <PaperLink topicId={topicId} paperId={p.paperId} />
             {(hold || p.unread) && (
-              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD[p.unread!]}</span>
+              <span className="text-sm text-muted-foreground">{hold ? withheldReason(hold) : UNREAD_PAPER[p.unread!]}</span>
             )}
           </span>
         );
