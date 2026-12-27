@@ -1,4 +1,4 @@
-import { latestSealed, runFieldName, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
+import { latestSealed, runFieldNames, runTerms, type Evidence, type Place, type RunTerms } from "@metacensus/library-ui";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
 import {
   ApiError,
@@ -111,7 +111,7 @@ export const itemSubject = (key: string) => `item:${key}`;
 export function reviewItemText(item: ReviewItem, rows: readonly ResultRow[]): string {
   if (item.summary) return item.summary;
   const entityOf = new Map(rows.map((row) => [row.key, row.entity]));
-  return [...new Set(item.covers.map((c) => runFieldName(entityOf.get(c.rowKey) ?? "", c.field)))].join(", ");
+  return [...new Set(item.covers.map((c) => runFieldNames(entityOf.get(c.rowKey) ?? "", [c.field])[0]))].join(", ");
 }
 
 /** What a paper's evidence is drawn from: its result, the review items over it, and the PDF that opens it, where it has one. */

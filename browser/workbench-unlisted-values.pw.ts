@@ -45,14 +45,14 @@ test("a clause's panel and + Add filter's list the current entries only, and say
 test("a saved analysis holding a retired id names it and its replacement, and ticking the replacement saves only current values", async ({ page }) => {
   const { yourData, saved } = await open(page, UNLISTED_SPECS.tox, /^Outcome tox/);
   const alert = yourData.getByRole("note");
-  await expect(alert).toHaveText("Outcome holds “tox”, which its list doesn't offer. No change to this analysis saves until it is replaced: open it and choose another value.");
+  await expect(alert).toHaveText("Outcome holds a value, which its list doesn't offer. No change to this analysis saves until it is replaced: open it and choose another value.");
   const before = saved().revision;
   await yourData.getByRole("button", { name: /^Outcome tox/ }).click();
   const values = page.getByRole("table", { name: "outcome values" });
   await expect(values.getByRole("row", { name: /tox · not in the list/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Chosen values" }).getByRole("button", { name: "Remove is tox" })).toBeVisible();
   await expect(values.getByRole("group", { name: "tox", exact: true })).toHaveCount(0);
-  await expect(page.getByText("“tox” was retired from the list, and “toxicity” replaces it.")).toBeVisible();
+  await expect(page.getByText("A value was retired from the list (Duplicate of another entry), and “toxicity” replaces it.")).toBeVisible();
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
@@ -64,13 +64,13 @@ test("a saved analysis holding a retired id names it and its replacement, and ti
 });
 
 test("a filter whose only value was never listed is replaced by ticking a current one", async ({ page }) => {
-  const { yourData, saved } = await open(page, UNLISTED_SPECS.home, /^setting home/);
-  await expect(yourData.getByRole("note")).toContainText("Setting holds “home”");
-  await yourData.getByRole("button", { name: /^setting home/ }).click();
+  const { yourData, saved } = await open(page, UNLISTED_SPECS.home, /^setting Unknown term/);
+  await expect(yourData.getByRole("note")).toContainText("Setting holds a value");
+  await yourData.getByRole("button", { name: /^setting Unknown term/ }).click();
   const values = page.getByRole("table", { name: "setting values" });
   await expect(values.getByRole("group", { name: "home", exact: true })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Chosen values" }).getByRole("button", { name: "Remove is home" })).toBeVisible();
-  await expect(page.getByText("“home” was never in the list.")).toBeVisible();
+  await expect(page.getByText("A value was never in the list.")).toBeVisible();
   await values.getByRole("group", { name: "inpatient", exact: true }).getByRole("button", { name: "is", exact: true }).click();
   await editor(page).getByRole("button", { name: "Done" }).click();
   await expect(yourData.getByRole("note")).toHaveCount(0);

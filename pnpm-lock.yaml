@@ -198,8 +198,8 @@ importers:
         specifier: 0.75.0
         version: 0.75.0
       '@metacensus/library-ui':
-        specifier: 0.50.0
-        version: 0.50.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+        specifier: 0.51.0
+        version: 0.51.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@radix-ui/react-toast':
         specifier: ^1.3.6
         version: 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -428,8 +428,8 @@ packages:
     resolution: {integrity: sha512-O5sLTjIxnmhmd2/rUE9X3DVkCkUfwfUfWTc0CpBuaRvRx9QbrHWs/Nyzw638yA6NoGpMpvdeqC+YrZ0h9WMR6Q==}
     engines: {node: '>=26'}
 
-  '@metacensus/library-ui@0.50.0':
-    resolution: {integrity: sha512-RhKWifXU2g9P7ySInbAUtvXJuCbf0MKxit+jeGycdCWqMP/om98XTVdN6WttM9hBSj2tUQf5cjxz25gYqr1rWw==}
+  '@metacensus/library-ui@0.51.0':
+    resolution: {integrity: sha512-foJ4ZKPq5Xp/uEcmVWZkX32u749v108Nt51+CpDyYuJkJlG+wGErbnmGwOLBIqYe8t0/vFVgQh867CFN07ktXg==}
     engines: {node: '>=26'}
     peerDependencies:
       '@tanstack/react-router': ^1.171.0
@@ -2045,7 +2045,7 @@ snapshots:
 
   '@metacensus/library-api@0.75.0': {}
 
-  '@metacensus/library-ui@0.50.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
+  '@metacensus/library-ui@0.51.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@fontsource/inter': 5.3.2
       '@pdf-lib/fontkit': 1.1.1

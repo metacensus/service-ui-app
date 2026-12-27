@@ -4,5 +4,5 @@
 [[PackageOverrides]]
 name = "@metacensus/library-ui"
 ecosystem = "npm"
-version = "0.50.0"
+version = "0.51.0"
 license.override = ["AGPL-3.0-only"]

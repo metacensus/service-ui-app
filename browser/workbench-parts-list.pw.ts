@@ -25,14 +25,14 @@ test("each part is one line in its group, the arms say what they keep, and the o
   for (const [group, names] of [
     ["The question", ["Outcome toxicity", "Exposure variant", "Comparator wild type", "Measure Odds ratio"]],
     ["Filters", []],
-    ["Reading", ["Counts Not set", "Values Reported"]],
+    ["Reading", ["Counts Not set", "Values Reported", "Tally Not set"]],
   ] as const) {
     const lines = yourData.getByRole("group", { name: group }).locator("button[data-part]");
     await expect(lines).toHaveCount(names.length);
     for (const [i, name] of names.entries()) await expect(lines.nth(i)).toHaveAccessibleName(new RegExp(`^${name}( \\d+ rows? · \\d+ papers?)?$`));
   }
   for (const arm of [/^Exposure variant/, /^Comparator wild type/]) await expect(yourData.getByRole("button", { name: arm })).toContainText(/\d+ rows? · \d+ papers?/);
-  for (const other of [/^Outcome toxicity/, /^Measure/, /^Counts/, /^Values/]) await expect(yourData.getByRole("button", { name: other })).not.toContainText(/papers?/);
+  for (const other of [/^Outcome toxicity/, /^Measure/, /^Counts/, /^Values/, /^Tally/]) await expect(yourData.getByRole("button", { name: other })).not.toContainText(/papers?/);
 });
 
 for (const [group, text] of [
