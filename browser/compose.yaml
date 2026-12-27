@@ -9,7 +9,7 @@ services:
       retries: 30
 
   api:
-    image: metacensus/service-api-standard:v0.10.0@sha256:48b89d93acdfb7d24b5a5068112a78f10c340678762f67ee70a891f9703ebacd
+    image: metacensus/service-api-standard:v0.11.0@sha256:4aecc52e101b3bd5a26e06c3c9bd5b96e980c13395ec589c05bf399804273ef5
     depends_on:
       db:
         condition: service_healthy
