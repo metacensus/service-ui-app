@@ -2,8 +2,7 @@ import type { CSSProperties } from "react";
 
 // stand-in: https://github.com/metacensus/library-ui/issues/608
 /** The Workbench's colour roles, each light and dark, set on its root and read
- *  as `var(--wb-…)`: the agent's mark, the member's
- *  confirmed state, and code. */
+ *  as `var(--wb-…)`: the agent's mark, the member's confirmed state, and code. */
 export const ROLES = {
   "--wb-agent": "light-dark(var(--mc-purple-bold), var(--mc-purple-mid))",
   "--wb-confirmed": "light-dark(var(--mc-blue-bold), var(--mc-blue-mid))",

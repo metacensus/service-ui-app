@@ -10,7 +10,7 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 /** The chat's suggestion buttons, by their text. */
-const suggestions = (chat: Locator) => chat.getByRole("button", { name: new RegExp(`^(${SUGGESTIONS.map((text) => text.replace("?", "\\?")).join("|")})$`) });
+const suggestions = (chat: Locator) => chat.getByRole("button", { name: new RegExp(`^(${SUGGESTIONS.map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`) });
 
 const width = async (page: Page, name: string) =>
   (await page.getByRole("region", { name }).boundingBox())!.width;
@@ -252,5 +252,37 @@ test.describe("on a phone", () => {
     expect(chat.y).toBeGreaterThanOrEqual(canvas.y + canvas.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
     expect((await axe(page).analyze()).violations).toEqual([]);
+  });
+
+  test("the chat is 70% of the screen tall, its thread scrolls and its composer stays in view", async ({ page }) => {
+    const line = "Arm A and Arm B can be pooled, and Group 1 is the reference for both of them.";
+    await open(page, "/topics/t1/topic-workbench/as2", { replies: Array.from({ length: 10 }, () => [{ text: line }]) });
+    const chat = page.getByRole("region", { name: "Stats agent" });
+    const box = (await chat.boundingBox())!;
+    expect(box.width).toBe(await width(page, "Canvas"));
+    expect(Math.round(box.height)).toBe(Math.round(812 * 0.7));
+    const composer = chat.getByRole("textbox", { name: "Message the agent" });
+    for (let n = 0; n < 10; n++) {
+      await composer.fill(`Message ${n}`);
+      await chat.getByRole("button", { name: "Send" }).click();
+      await expect(chat.getByRole("log", { name: "Stats agent" })).toContainText(line);
+    }
+    const thread = chat.getByRole("log", { name: "Stats agent" });
+    expect(await thread.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    expect(Math.round((await chat.boundingBox())!.height)).toBe(Math.round(812 * 0.7));
+    await composer.scrollIntoViewIfNeeded();
+    const foot = (await composer.boundingBox())!;
+    const pane = (await chat.boundingBox())!;
+    expect(foot.y + foot.height).toBeLessThanOrEqual(pane.y + pane.height);
+    expect(foot.y).toBeGreaterThanOrEqual(0);
+    expect(foot.y + foot.height).toBeLessThanOrEqual(812);
+  });
+
+  test("folded, the chat is a full-width bar under the canvas", async ({ page }) => {
+    await open(page, "/topics/t1/topic-workbench/as2");
+    await page.getByRole("button", { name: "Fold Stats agent" }).click();
+    const box = (await page.getByRole("region", { name: "Stats agent" }).boundingBox())!;
+    expect(box.width).toBe(await width(page, "Canvas"));
+    expect(box.height).toBeLessThan(100);
   });
 });

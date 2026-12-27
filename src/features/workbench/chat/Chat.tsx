@@ -23,6 +23,8 @@ const EntryView = ({ entry, index, proposal, open }: { entry: Entry; index: numb
           <Markdown>{reply.text}</Markdown>
         </ChatMessage>
       );
+    case "status":
+      return <ChatMessage from="agent">{reply.text}</ChatMessage>;
     case "proposal":
       return proposal(reply, index);
     case "explanation":
@@ -74,7 +76,7 @@ export function Chat({
     <ChatPane
       title={AGENT_NAME}
       meta={meta}
-      className="order-last md:order-none"
+      className={folded ? "order-last w-full border-t md:order-none md:w-12 md:border-t-0" : "order-last h-[70dvh] w-full border-t md:order-none md:h-full md:w-(--mc-chat-pane-width,400px) md:border-t-0"}
       folded={folded}
       onFoldedChange={onFoldedChange}
       suggestions={thread.length === 0 ? SUGGESTIONS : []}

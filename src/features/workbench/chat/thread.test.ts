@@ -8,6 +8,7 @@ import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SENT } from "./thread";
 
 const URL = "/api/topic/t1/analysis-spec/as1/message";
 const said = (text: string) => ({ from: "agent", reply: { kind: "text", text } });
+const failed = (text: string) => ({ from: "agent", reply: { kind: "status", text } });
 
 /** Messages over a server that holds `held`, answering each list from its `after`. */
 const server = (held: AnalysisChatMessage[] = []) => {
@@ -70,7 +71,7 @@ describe("the chat thread", () => {
       await vi.runOnlyPendingTimersAsync();
       expect(chat.getState().thread).toEqual([]);
       await chat.send("Hello");
-      expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_CONNECTED)]);
+      expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, failed(NOT_CONNECTED)]);
     }
   });
 
@@ -78,20 +79,20 @@ describe("the chat thread", () => {
     const failure = codedFailure("POST", URL, 422, "invalid_content");
     const sending = new ChatThread({ list: async () => [], send: () => Promise.reject(failure) });
     await sending.send("Hello");
-    expect(sending.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT)]);
+    expect(sending.getState().thread).toEqual([{ from: "member", text: "Hello" }, failed(NOT_SENT)]);
     expect(sending.getState().working).toBe(false);
 
     const reading = new ChatThread({ list: () => Promise.reject(codedFailure("GET", URL, 500)), send: vi.fn() });
     reading.open();
     await vi.runOnlyPendingTimersAsync();
-    expect(reading.getState().thread).toEqual([said(NOT_READ)]);
+    expect(reading.getState().thread).toEqual([failed(NOT_READ)]);
     expect(reading.getState().working).toBe(false);
   });
 
   it("asks for a sandbox when the spec names none", async () => {
     const chat = new ChatThread({ list: async () => [], send: () => Promise.reject(codedFailure("POST", URL, 409, "sandbox_required")) });
     await chat.send("Hello");
-    expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NO_SANDBOX)]);
+    expect(chat.getState().thread).toEqual([{ from: "member", text: "Hello" }, failed(NO_SANDBOX)]);
   });
 
   it("opens a fresh spec's thread empty and takes a message before any part of the question is set", async () => {
@@ -134,7 +135,7 @@ describe("the chat thread", () => {
     await failing.send("Hello");
     failing.started(analysis);
     failing.known([analysis]);
-    expect(failing.getState().thread).toEqual([{ from: "member", text: "Hello" }, said(NOT_SENT), run]);
+    expect(failing.getState().thread).toEqual([{ from: "member", text: "Hello" }, failed(NOT_SENT), run]);
 
     let settle: (message: AnalysisChatMessage) => void = () => undefined;
     const slow = new ChatThread({ list: async () => [], send: () => new Promise((resolve) => (settle = resolve)) });
@@ -178,7 +179,7 @@ describe("the chat thread", () => {
     failing.started(analysis);
     failing.open();
     await vi.runOnlyPendingTimersAsync();
-    expect(failing.getState().thread).toEqual([run, said(NOT_READ)]);
+    expect(failing.getState().thread).toEqual([run, failed(NOT_READ)]);
     failing.close();
   });
 

@@ -28,7 +28,7 @@ const notSent = (error: unknown) =>
       ? NO_SANDBOX
       : NOT_SENT;
 
-const said = (text: string): Entry => ({ from: "agent", reply: { kind: "text", text } });
+const said = (text: string): Entry => ({ from: "agent", reply: { kind: "status", text } });
 const entryOf = (message: AnalysisChatMessage): Entry =>
   isAgent(message) ? { from: "agent", reply: replyOf(message) } : { from: "member", text: message.text };
 

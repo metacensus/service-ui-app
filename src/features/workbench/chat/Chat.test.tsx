@@ -36,8 +36,9 @@ describe("the chat's thread", () => {
   });
 
   it("draws a failure line as plain text, and no entry says the agent will answer", () => {
-    const html = draw({ thread: [{ from: "member", text: "Hi" }, said({ kind: "text", text: "Your message was not sent. Send it again." })] });
-    expect(html).toContain("Your message was not sent. Send it again.");
+    const html = draw({ thread: [{ from: "member", text: "Hi" }, said({ kind: "status", text: "Not sent: **x** and <b>y</b>" })] });
+    expect(html).toContain("Not sent: **x** and &lt;b&gt;y&lt;/b&gt;");
+    expect(html).not.toContain("<strong>");
     expect(html).not.toContain("will answer");
   });
 
