@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { readExtractionTab, tabOfPath, useResultsPapers, useRunParam, type ExtractionTab } from "@/features/extraction";
+import { useExtractionTab, useRunParam, type ExtractionTab } from "@/features/extraction";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
@@ -99,20 +99,10 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run, extraction 
   );
 };
 
-type FlowProps = Omit<TopicFlowNavViewProps, "extraction">;
-
-/** Results opens Review while the run has no results, which the read below says. */
-const ResultsOrReview = (props: FlowProps) => {
-  const hasResults = (useResultsPapers(props.topicId).data?.length ?? 0) > 0;
-  return <TopicFlowNavView {...props} extraction={hasResults ? "results" : "review"} />;
-};
-
 const TopicFlowNav = ({ topicId }: { topicId: string }) => {
   const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
-  // Inside Extraction the path names the tab just chosen, before its storage is written; elsewhere the tab used last opens.
-  const used = tabOfPath(pathname, topicId) ?? readExtractionTab(localStorage, topicId);
-  const flow = { topicId, pathname, analysis: readAnalysisList(topicId), run: useRunParam() };
-  return used === "results" ? <ResultsOrReview {...flow} /> : <TopicFlowNavView {...flow} extraction={used} />;
+  const extraction = useExtractionTab(topicId, pathname);
+  return <TopicFlowNavView topicId={topicId} pathname={pathname} analysis={readAnalysisList(topicId)} run={useRunParam()} extraction={extraction} />;
 };
 
 export default TopicFlowNav;

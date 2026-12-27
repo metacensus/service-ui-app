@@ -117,3 +117,18 @@ test("Claim all shown claims every page of the unclaimed questions and names the
   await expect(table.getByRole("alert")).toHaveCount(0);
   await expect(failed.getByRole("button", { name: /^Claim:/ })).toHaveAccessibleDescription("We couldn't save that. Try again.");
 });
+
+test("a facet chosen on a later page holds, and the table returns to its first page", async ({ page }) => {
+  await serve(page);
+  await page.goto("/topics/t1/topic-analysis");
+  const table = page.getByRole("grid", { name: "Questions" });
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("26–30", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]page=/);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByRole("checkbox", { name: /Alpha/ }).check();
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/[?&]page=/);
+  await expect(table.getByRole("row").filter({ hasText: "stated?" })).toHaveCount(8);
+  await expect(page.getByRole("button", { name: "Claim 8 questions that match" })).toBeVisible();
+});

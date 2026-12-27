@@ -9,8 +9,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
-import { runEntities } from "@/features/extraction";
-import { runTerms } from "@metacensus/library-ui";
+import { runEntities, runTerms } from "@metacensus/library-ui";
 import { agreement, effects as effectsIn, numberOf, numericFields, settled } from "./findings";
 
 const effects = (...args: Parameters<typeof effectsIn> extends [...infer R, unknown] ? R : never) => effectsIn(...args, runTerms({}));
