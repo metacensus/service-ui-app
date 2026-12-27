@@ -6,6 +6,7 @@ import {
   ErrorState,
   LoadingState,
   SourceRef,
+  runEntityName,
   runFieldNames,
   type Evidence,
   type RunTerms,
@@ -42,7 +43,7 @@ function Row({ row, evidence, terms }: { row: ResultRow; evidence: Evidence; ter
     <div className={row.parentKey ? "ml-6" : undefined}>
       <Card
         level={3}
-        title={runFieldNames("", [row.entity])[0]}
+        title={runEntityName(row.entity)}
         meta={row.parentKey ? `${row.key}, within ${row.parentKey}` : row.key}
       >
         <DescriptionList

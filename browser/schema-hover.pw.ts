@@ -92,7 +92,7 @@ const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', 
 /** The table drawer, where the Rows tab's filter bar sits. */
 const DRAWER = '[data-testid="table-drawer"]';
 const OVERLAY = ".mc-tooltip, .mc-preview";
-/** What library-ui 0.50.0 does not yet name on hover: a head's sort-and-filter opener, a `Popover` opener it gives no tooltip. */
+/** What library-ui does not yet name on hover: a head's sort-and-filter opener, a `Popover` opener it gives no tooltip. */
 const AWAITING = ["[data-slot]"];
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
