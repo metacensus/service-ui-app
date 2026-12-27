@@ -50,12 +50,12 @@ const frame = {
       fields: ["tag", "count", "span", "f1", "f2", "f3", "f4", "f5"].map((name) => ({ name, type: name === "count" ? "number" : name === "span" ? "quantity" : "string" })),
     },
     {
-      name: "jar",
+      name: "glass_jar",
       parent: "crate",
       key: [],
       fields: [
         { name: "shade", type: "string" },
-        { name: "weight", type: "string" },
+        { name: "net_weight", type: "string" },
       ],
     },
   ],
@@ -84,12 +84,12 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
       ],
     },
     ...[["pale", "12"], ["dark", "15"]].map(([shade, weight], i) => ({
-      entity: "jar",
+      entity: "glass_jar",
       key: `${id}-jar${i}`,
       parentKey: `${id}-row`,
       cells: [
         { field: "shade", values: [{ kind: "Text", text: shade }], evidenceKeys: [] },
-        { field: "weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
+        { field: "net_weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
       ],
     })),
   ],
@@ -178,7 +178,9 @@ test("a paper's findings open in a band, its file read once it opens, and a find
   await expect(page).toHaveURL(/found=p1/);
   const crate = page.getByRole("grid", { name: /^crate in 2021\sAlpha$/ });
   await expect(crate).toBeVisible();
-  await expect(page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ })).toBeVisible();
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
+  await expect(jar).toBeVisible();
+  await expect(jar.getByRole("columnheader", { name: "net weight" })).toBeVisible();
   expect(fileLists).toHaveLength(1);
   await crate.getByRole("button", { name: /1\.4/ }).click();
   const note = page.getByRole("dialog");
@@ -201,7 +203,7 @@ test("an open band survives a reload, and its Data link carries the paper and th
 test("arrow keys move within an entity table, not the paper table", async ({ page }) => {
   await serveRuns(page);
   await page.goto("/topics/t1/topic-analysis?found=p1");
-  const jar = page.getByRole("grid", { name: /^jar in 2021\sAlpha$/ });
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
   await jar.getByRole("gridcell").first().click({ position: { x: 2, y: 2 } });
   const inJar = () => jar.evaluate((el) => el.contains(document.activeElement));
   await page.keyboard.press("ArrowDown");
