@@ -6,7 +6,7 @@ import {
   type AnalysisFilter,
   type AnalysisSpec_Change,
 } from "@metacensus/library-api";
-import { runFieldName } from "@metacensus/library-ui";
+import { runFieldNames } from "@metacensus/library-ui";
 import type { Held } from "../run/model";
 import { callOf } from "../model-steps/steps";
 import { sandboxLabel } from "../entry/model";
@@ -58,7 +58,7 @@ const isClause = (part: Part): part is Clause => part in CLAUSES;
 /** A tally field as a member names it; the field's own name where the run is not read yet. */
 const tallyText = (data: RunData | undefined, name: string) => {
   const field = data && fieldOf(data, name);
-  return field ? runFieldName(field.entity, field.name) : name;
+  return field ? runFieldNames(field.entity, [field.name])[0] : name;
 };
 
 /** A part's text in `content`, as the canvas prints it; undefined where the content holds none. */

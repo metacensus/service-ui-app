@@ -1,4 +1,4 @@
-import { counted, runFieldName, runTerms, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldNames, runTerms, type RunTerms } from "@metacensus/library-ui";
 import {
   AnalysisFilter_Operator,
   AnalysisSpec_Part,
@@ -185,7 +185,7 @@ export const labelOf = (data: RunData | undefined, field: Field | undefined, id:
 };
 
 /** A field's name for a member, as the run's terms word it; its entity is unknown while the data is unread. */
-export const fieldName = (data: RunData | undefined, name: string): string => runFieldName((data && fieldOf(data, name)?.entity) || "", name);
+export const fieldName = (data: RunData | undefined, name: string): string => runFieldNames((data && fieldOf(data, name)?.entity) || "", [name])[0];
 
 /** The entry ids a row holds for a field. A derived field holds none while the
  *  selection keeps only what the papers report. */
