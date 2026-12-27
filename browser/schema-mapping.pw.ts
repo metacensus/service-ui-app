@@ -466,15 +466,17 @@ test("each column orders by rows, fewest first, and Printed and Value follow the
   expect(await order("field")).toEqual(["f:label", "f:label_alt", "f:size"]);
 
   await menu("field").click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Field order" })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio", { name: "Field order" })).toHaveCount(0);
+  await expect(page.getByRole("menuitemradio")).toHaveCount(2);
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText(/Most rows/);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await page.getByRole("menuitemcheckbox", { name: "Fewest rows" }).click();
+  await page.getByRole("menuitemradio", { name: "Fewest rows" }).click();
   await page.keyboard.press("Escape");
   await expect(menu("field")).toHaveText(/Fewest rows/);
   expect(await order("field")).toEqual(["f:label_alt", "f:size", "f:label"]);
 
   await menu("wording").click();
-  await page.getByRole("menuitemcheckbox", { name: "Field order" }).click();
+  await page.getByRole("menuitemradio", { name: "Field order" }).click();
   await page.keyboard.press("Escape");
   await expect(menu("wording")).toHaveText(/Field order/);
   expect(await order("wording")).toEqual(["w:grade 3", "w:tiny", "w:grade 4", "w:old alpha"]);
