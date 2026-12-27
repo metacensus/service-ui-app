@@ -3,14 +3,13 @@ import { DataTable, type DataTableColumn, type DataTableFacets, type DataTableVi
 import type { ReactNode } from "react";
 import { HOLD_WORDS } from "../hooks/useEvidenceQuestions";
 import { categoryHues } from "../model/colour";
-import { categoriesOf, holdOf, QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
+import { categoriesOf, holderNames, holdOf, QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
 import type { QuestionTableState } from "../model/questionTable";
 import { refusal } from "../model/refusal";
 import QuestionBand from "./QuestionBand";
 import {
   CategoryHue,
   CategoryMark,
-  holderNames,
   HoldButton,
   QuestionLink,
   StateChip,

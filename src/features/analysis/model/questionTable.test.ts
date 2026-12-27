@@ -32,10 +32,15 @@ describe("addressed", () => {
     expect(by({})).toEqual(["q1", "q2", "q3", "q4"]);
   });
 
-  it("searches text, category and holder name, ignoring case and accents", () => {
+  it("searches text, category and holder names, ignoring case and accents", () => {
     expect(by({ q: "CAFE" })).toEqual(["q4"]);
     expect(by({ q: "gamma" })).toEqual(["q3"]);
     expect(by({ q: "ádA" })).toEqual(["q2"]);
+  });
+
+  it("searches the status label and the reference count, as the table's search does", () => {
+    expect(by({ q: "held" })).toEqual(["q2"]);
+    expect(by({ q: "2" })).toEqual(["q1", "q2"]);
   });
 
   it("takes either of a facet's values, and both facets together", () => {
