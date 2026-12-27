@@ -12,7 +12,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
+import { accountOf, credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
 import { AddKey } from "./AddKey";
 import { KEEP_LIVE, RevokeKey } from "./Revoke";
 
@@ -200,8 +200,10 @@ export function Keys() {
     else if (keys.data && sentHere.current) router.history.push(returnTo);
   }, [keys.data, keys.isError, router, returnTo, carriesReturn]);
 
-  // A read with no handle is an account whose passkeys the store does not hold: a new key never takes a fresh handle.
-  const unread = keys.isError || credentials.isError || (credentials.isSuccess && !credentials.data.userHandle);
+  // A read with no handle is an account whose passkeys the store does not hold, and one with a malformed handle a read
+  // gone wrong: either way a new key never takes a fresh handle.
+  const account = accountOf(credentials.data);
+  const unread = keys.isError || credentials.isError || (credentials.isSuccess && !account);
   const alone = keys.data?.length === 0;
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
@@ -223,7 +225,7 @@ export function Keys() {
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
           <AddKey
-            account={credentials.data?.userHandle ? credentials.data : undefined}
+            account={account}
             unread={unread}
             onRetry={() => {
               void keys.refetch();
