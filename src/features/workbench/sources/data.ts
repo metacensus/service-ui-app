@@ -19,8 +19,8 @@ export type SourceData = SourceContext & {
   settled: boolean;
 };
 
-// The reads below, by their query keys' heads: the run, its results, and the papers.
-const READS = new Set(["runs", "run-results", "run-result", "papers"]);
+// The reads below, by their query keys' heads: the run, its vocabularies, its results, and the papers.
+const READS = new Set(["runs", "run-vocabularies", "run-results", "run-result", "papers"]);
 // Between one read ending and the next it starts, no read is in flight for a moment.
 const QUIET_MS = 100;
 
