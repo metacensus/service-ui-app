@@ -242,7 +242,7 @@ test("at 375px an open band scrolls inside itself", async ({ page }) => {
   await expect(crate).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await crate.evaluate((el) => { const box = el.closest(".mc-data-table-scroll")!; return box.scrollWidth > box.clientWidth; })).toBe(true);
-  const controls = await page.locator('button[aria-controls^="findings-"]').first().getAttribute("aria-controls");
+  const controls = await page.locator('button[aria-controls="findings-p1"]').first().getAttribute("aria-controls");
   expect(await crate.evaluate((el, id) => document.getElementById(id!)?.contains(el), controls)).toBe(true);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
