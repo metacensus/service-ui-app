@@ -1,4 +1,5 @@
 import type { Run } from "@metacensus/library-api";
+import { runFieldName } from "@metacensus/library-ui";
 
 export const cellKey = (entity: string, field: string) => JSON.stringify([entity, field]);
 
@@ -24,4 +25,16 @@ export function fieldNames(entities: { name: string; fields: { name: string }[] 
 export function fieldNamer(run: Run, schemaVersion: string) {
   const names = fieldNames(run.frames.find((frame) => frame.version === schemaVersion)?.entities ?? []);
   return (entity: string, field: string) => names.get(cellKey(entity, field)) ?? field;
+}
+
+/**
+ * A field as a member reads it, from its name in the summary: a name qualified by its entity says so, as "Entity: field".
+ * The qualifier is the longest of `entities` the name starts with, so an entity name holding a dot splits correctly;
+ * without a known one, it is what precedes the last dot.
+ */
+export function summaryFieldName(name: string, entities: readonly string[] = []): string {
+  const known = entities.filter((entity) => name.startsWith(`${entity}.`) && name.length > entity.length + 1);
+  const entity = known.sort((a, b) => b.length - a.length)[0] ?? name.slice(0, Math.max(name.lastIndexOf("."), 0));
+  if (entity === "") return runFieldName("", name);
+  return `${runFieldName("", entity)}: ${runFieldName(entity, name.slice(entity.length + 1))}`;
 }

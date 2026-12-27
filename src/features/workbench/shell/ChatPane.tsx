@@ -37,17 +37,17 @@ export function ChatPane({ title, header, folded, onFoldedChange, children, sugg
     composer.onSend();
   };
 
-  const surface = "flex h-full shrink-0 flex-col border-r border-(--mc-hairline) bg-(--wb-chat-surface)";
+  const surface = "order-last flex shrink-0 flex-col border-t border-(--mc-hairline) bg-(--wb-chat-surface) md:order-none md:h-full md:border-t-0 md:border-r";
 
   if (folded)
     return (
-      <aside ref={reopen} aria-label={title} className={cn(surface, "w-12 items-center py-3")}>
+      <aside ref={reopen} aria-label={title} className={cn(surface, "w-full items-center py-3 md:w-12")}>
         <IconButton variant="text" icon={<ChevronRightIcon />} label={`Open ${title}`} onClick={() => onFoldedChange(false)} />
       </aside>
     );
 
   return (
-    <aside aria-label={title} className={cn(surface, "w-[400px]")}>
+    <aside aria-label={title} className={cn(surface, "h-[70dvh] w-full md:w-[400px]")}>
       <header className="flex items-center gap-2 border-b border-(--mc-hairline) px-4 py-3">
         <h2 className="text-base font-semibold">{title}</h2>
         <div className="flex flex-1 items-center gap-2">{header}</div>

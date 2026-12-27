@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
+  useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate: vi.fn() }),
   Link: ({
     to,
     params,
@@ -124,8 +125,7 @@ describe("QuestionsByCategory", () => {
     expect(markup).not.toContain("Alpha questions");
     expect(markup).not.toContain("Claim all Alpha");
     expect(markup).toContain("Is the second measure stated?");
-    expect(markup).toMatch(/Category[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Category/);
-    expect(markup.match(/aria-haspopup="dialog"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(markup).toMatch(/Filters[\s\S]*aria-haspopup="dialog"|aria-haspopup="dialog"[\s\S]*Filters/);
   });
 
   it("opens a band with the papers and the holders", () => {
@@ -138,6 +138,9 @@ describe("QuestionsByCategory", () => {
     const failed = new Map<string, unknown>([["q1", new Error("no")], ["q2", new Error("no")]]);
     const markup = markupOf(category("u1", INITIAL_TABLE, failed));
     expect(markup.match(/We couldn&#x27;t save that\. Try again\./g)).toHaveLength(1);
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).toContain('aria-describedby="claim-reason-q1"');
+    expect(markup).toContain('id="claim-reason-q1"');
   });
 });
 
@@ -145,33 +148,71 @@ describe("ClaimAllShown", () => {
   const idle = { isPending: false, data: undefined, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
 
   it("counts the shown questions the member does not hold", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={idle} />)).toContain("Claim all shown · 1");
+    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={idle} />)).toContain("Claim 1 question that matches");
+  });
+
+  it("says when the matching questions run past the page", () => {
+    const markup = markupOf(<ClaimAllShown shown={questions} onPage={[questions[1]!]} userId="u1" claim={idle} />);
+    expect(markup).toContain("Claim 1 question that matches, across all pages");
   });
 
   it("offers nothing without a member or with nothing to claim", () => {
-    expect(markupOf(<ClaimAllShown shown={questions} userId={undefined} claim={idle} />)).toBe("");
-    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} userId="u1" claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId={undefined} claim={idle} />)).toBe("");
+    expect(markupOf(<ClaimAllShown shown={[questions[1]!, questions[2]!]} onPage={[]} userId="u1" claim={idle} />)).toBe("");
   });
 
   it("ignores a failure the member has since cleared", () => {
     const stale = { ...idle, data: new Map([["q2", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
+    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={stale} />)).not.toContain("could not be claimed");
   });
 
   it("says how many could not be claimed", () => {
     const claim = { ...idle, data: new Map([["q1", new Error("no")]]) } as unknown as ReturnType<typeof useClaimAll>;
-    expect(markupOf(<ClaimAllShown shown={questions} userId="u1" claim={claim} />)).toContain(
+    expect(markupOf(<ClaimAllShown shown={questions} onPage={questions} userId="u1" claim={claim} />)).toContain(
       "1 question could not be claimed; each says why on its row.",
     );
   });
 });
 
+describe("a bulk claim with several failures", () => {
+  it("announces once, with each reason described from its row", () => {
+    const list = [
+      ...questions,
+      question({ id: "q4", text: "Is the fourth measure stated?", category: "Alpha", paperIds: [], holders: [] }),
+    ];
+    const failed = new Map<string, unknown>([["q1", new Error("no")], ["q4", new Error("no")]]);
+    const claim = { isPending: false, data: failed, mutate: () => {} } as unknown as ReturnType<typeof useClaimAll>;
+    const markup = markupOf(
+      <>
+        <ClaimAllShown shown={list} onPage={list} userId="u1" claim={claim} />
+        <QuestionsByCategory
+          topicId="t1"
+          questions={list}
+          shown={shownQuestions(list, people, INITIAL_TABLE)}
+          people={people}
+          userId="u1"
+          table={INITIAL_TABLE}
+          onTableChange={() => {}}
+          failed={failed}
+          onHeld={() => {}}
+        />
+      </>,
+    );
+    // The table's own row count and filter note are statuses of the library's; the bulk claim adds exactly one.
+    expect(markup.match(/role="status"[^>]*>[^<]*could not be claimed/g)).toHaveLength(1);
+    expect(markup.match(/role="status"/g)).toHaveLength(3);
+    expect(markup).not.toContain('role="alert"');
+    expect(markup).toContain("2 questions could not be claimed");
+    expect(markup.match(/aria-describedby="claim-reason-q[14]"/g)).toHaveLength(2);
+  });
+});
+
 describe("CategoryHue", () => {
-  it("draws the swatch alone, with the category's name read aloud", () => {
+  it("draws the swatch with the category's name beside it", () => {
     const markup = markupOf(<CategoryHue category="Beta" hue={CATEGORY_HUES[1]} />);
     expect(markup).toContain(`background:${CATEGORY_HUES[1]}`);
-    expect(markup).toContain('<span class="sr-only">Beta</span>');
-    expect(markup.replace('<span class="sr-only">Beta</span>', "")).not.toContain("Beta");
+    expect(markup).toContain("<span>Beta</span>");
+    expect(markup).not.toContain("sr-only");
   });
 });
 
@@ -181,14 +222,15 @@ describe("claiming", () => {
     expect(table).toContain('aria-label="Claim: Is the first measure stated?"');
     expect(table).toContain('aria-label="Leave: Is the second measure stated?"');
     expect(table).not.toContain("Leave: Is the third measure stated?");
-    expect(markupOf(all(placeOf()))).toContain("Claim all shown · 1");
+    expect(markupOf(all(placeOf()))).toContain("Claim 1 question that matches");
     const other = markupOf(<QuestionsByStatus topicId="t1" questions={questions} people={people} userId="u2" />);
     expect(other).toContain('aria-label="Join: Is the second measure stated?"');
   });
 
-  it("offers Leave in the queue to a member whose review is open", () => {
+  it("offers Leave in the queue to a member whose review is open, behind the row's menu", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
-    expect(markup).toContain('aria-label="Leave: Is the second measure stated?"');
+    expect(markup).toContain('aria-label="More for Is the second measure stated?"');
+    expect(markup).not.toContain("Leave");
   });
 });
 
@@ -227,12 +269,12 @@ describe("AllQuestions", () => {
 });
 
 describe("MyQueue", () => {
-  it("is one line per held question, with its glyph, hue, link, references and hold control", () => {
+  it("is one line per held question, with its glyph, hue, link, Continue and row menu", () => {
     const markup = markupOf(<MyQueue topicId="t1" questions={questions} userId="u1" />);
     expect(markup.match(/<li /g)).toHaveLength(2);
-    expect(markup).toContain('<span class="sr-only">Held</span>');
-    expect(markup).toContain("1 reference<");
-    expect(markup).toContain("3 references");
+    expect(markup).toContain("<span>Held</span>");
+    expect(markup).toContain('aria-label="Continue: Is the second measure stated?"');
+    expect(markup).toContain('aria-label="View: Is the third measure stated?"');
     expect(markup).not.toContain("mc-card");
   });
 
@@ -274,7 +316,7 @@ describe("the address's place", () => {
     expect(markup).toContain("Is the fourth measure stated?");
     expect(markup).not.toContain("Is the second measure stated?");
     expect(markup).not.toContain("Is the third measure stated?");
-    expect(markup).toContain("Claim all shown · 2");
+    expect(markup).toContain("Claim 2 questions that match");
   });
 
   it("shows the last page for a page past the end", () => {

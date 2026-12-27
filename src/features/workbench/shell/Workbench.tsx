@@ -90,7 +90,7 @@ const WorkbenchSurface = ({ topicId, analysisSpecId: specId, sandbox: address }:
   };
 
   return (
-    <div style={ROLES} className="flex h-[calc(100dvh-4rem)] min-h-[600px] border-y border-(--mc-hairline)">
+    <div style={ROLES} className="flex flex-col border-y border-(--mc-hairline) md:h-[calc(100dvh-4rem)] md:min-h-[600px] md:flex-row">
       <Chat
         chat={chat}
         header={

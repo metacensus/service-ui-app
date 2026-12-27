@@ -1,5 +1,5 @@
 import type { Value } from "@metacensus/library-api";
-import type { Identity, ProvSource } from "../types";
+import type { Identity } from "../types";
 import type { Passage, ValueRuleSet } from "../model/valueRules";
 
 /** The engine's word for what a task judges, which names its section. */
@@ -54,6 +54,8 @@ export type ReviewTaskHeader = {
 
 export type ReviewTaskQuestion = {
   field: string;
+  /** The entity of the row the field is read from, where known. */
+  entity?: string;
   value_text: string;
   basis?: string;
   /** Index into the task's `headers`. */

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { Analysis, AnalysisSpec } from "@metacensus/library-api";
 import { Button, Checkbox } from "@metacensus/library-ui";
 import { formatDateTime } from "@/lib/date";
@@ -56,6 +56,8 @@ export type ShelfViewProps = {
   most: number;
   onCompare: () => void;
   onAllResults: () => void;
+  /** What the Results section holds beneath the tabs: the open result, or the comparison. */
+  children?: ReactNode;
 };
 
 // The tabs and their checkboxes are drawn in two layers of cells of one fixed
@@ -67,7 +69,7 @@ const TAB = "ml-9 h-24 w-[188px] shrink-0";
 // stand-in: https://github.com/metacensus/library-ui/issues/612
 /** Tabs that each hold a title over a value line, a running one with a progress
  *  line beneath; each shows a checkbox on hover or focus, ticked to compare. */
-export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, most, onCompare, onAllResults }: ShelfViewProps) {
+export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, most, onCompare, onAllResults, children }: ShelfViewProps) {
   const [near, setNear] = useState<string>();
   const tab = (id: string, title: string, value: string, extra?: { model?: string; more?: string; running?: boolean; notPoolable?: boolean }) => (
     <button
@@ -101,11 +103,25 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
     </button>
   );
   return (
-    <Section title="Results">
-      <div className="min-h-25">
-        {tabs.length === 0 ? (
-          <p className="text-sm">Each result you run sits here.</p>
-        ) : (
+    <Section
+      title="Results"
+      actions={
+        tabs.length > 0 && (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" size="compact" disabled={ticked.length < 2} onClick={onCompare}>
+              Compare
+            </Button>
+            <Button variant="text" size="compact" onClick={onAllResults}>
+              All results ({tabs.length})
+            </Button>
+          </div>
+        )
+      }
+    >
+      {tabs.length === 0 ? (
+        // Holds the tabs' height, so the sections beneath keep their place when the first result arrives.
+        <div aria-hidden="true" className="box-content h-24 border-b border-(--mc-hairline)" />
+      ) : (
           <div className="flex flex-wrap items-end gap-4 border-b border-(--mc-hairline)">
             <div className="relative min-w-56 flex-1" onMouseLeave={() => setNear(undefined)}>
               <div role="tablist" aria-label="Results" className="flex flex-wrap gap-1">
@@ -132,17 +148,9 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
                 })}
               </div>
             </div>
-            <div className="flex shrink-0 items-center gap-2 pb-2">
-              <Button variant="secondary" size="compact" disabled={ticked.length < 2} onClick={onCompare}>
-                Compare
-              </Button>
-              <Button variant="text" size="compact" onClick={onAllResults}>
-                All results ({tabs.length})
-              </Button>
-            </div>
           </div>
-        )}
-      </div>
+      )}
+      {children}
     </Section>
   );
 }
@@ -151,9 +159,10 @@ export function ShelfView({ tabs, selected, onSelect, draft, ticked, onTicked, m
 export const draftRevision = (latest: number | undefined, analyses: readonly Analysis[]) =>
   latest !== undefined && analyses.length > 0 && !analyses.some((a) => a.specRevision === latest) ? latest : undefined;
 
-/** The results this exploration keeps, one tab per run, a Draft tab while the
- *  latest revision has not been run, and every result in a drawer. */
-const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) => {
+/** The Results section: one tab per run of this exploration, a Draft tab while the
+ *  latest revision has not been run, every result in a drawer, and beneath the
+ *  tabs `children`, the open result or the comparison. */
+const Shelf = ({ topicId, spec, shelf, children }: SectionProps & { shelf: ShelfState; children?: ReactNode }) => {
   const revision = useRevisions(topicId, shelf.analyses);
   const [open, setOpen] = useState(false);
   const { name } = useTopicPapers(topicId);
@@ -177,7 +186,9 @@ const Shelf = ({ topicId, spec, shelf }: SectionProps & { shelf: ShelfState }) =
         most={shelf.most}
         onCompare={compare}
         onAllResults={() => setOpen(true)}
-      />
+      >
+        {children}
+      </ShelfView>
       <AllResults
         open={open}
         onClose={() => setOpen(false)}

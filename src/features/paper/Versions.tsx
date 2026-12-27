@@ -76,7 +76,7 @@ export function Versions({ topicId, publicationId }: { topicId: string; publicat
           The versions could not be loaded.
         </ErrorState>
       ) : versions.data.length === 0 ? (
-        <EmptyState>No version of this publication has been named yet.</EmptyState>
+        <EmptyState title="No version of this publication has been named yet." />
       ) : (
         <ul className="flex flex-col gap-3">
           {versions.data.map((version) => (

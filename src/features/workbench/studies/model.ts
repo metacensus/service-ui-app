@@ -7,7 +7,6 @@ import {
   type AnalysisComparability,
   type AnalysisComparability_Exclusion,
   type AnalysisCounts,
-  type AnalysisDrop,
   type AnalysisInclusion,
   type Provenance,
   type Result,
@@ -18,7 +17,7 @@ import {
   type Value,
 } from "@metacensus/library-api";
 import { derived } from "@metacensus/library-api/analysis";
-import { modelTable, runFieldName, type ModelTableStudyRow, type RunTerms } from "@metacensus/library-ui";
+import { modelTable, runFieldNames, type ModelTableStudyRow, type RunTerms } from "@metacensus/library-ui";
 import { changeOf, type Proposed } from "../shell/section";
 import type { Fit } from "../your-data/model";
 
@@ -248,21 +247,27 @@ export function printed(value: Value): string {
 export const printedCell = (cell: ResultCell | undefined) =>
   cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
 
+const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
+  run?.frames
+    .find((f) => f.version === schemaVersion)
+    ?.entities.flatMap((entity) => entity.fields)
+    .find((f) => f.name === name);
+
 /** The frame's entity and field of `name`: the first entity that holds it. */
-const fieldIn = (frame: RunFrame | undefined, name: string) => {
+const holderOf = (frame: RunFrame | undefined, name: string) => {
   const entity = frame?.entities.find((candidate) => candidate.fields.some((f) => f.name === name));
   const field = entity?.fields.find((f) => f.name === name);
   return entity && field ? { entity: entity.name, field } : undefined;
 };
 
 /** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
-export function obtained(run: Run | undefined, name: string, schemaVersion: string | undefined): string {
-  const frame = run?.frames.find((f) => f.version === schemaVersion);
-  const found = fieldIn(frame, name);
-  if (!frame || !found) return "";
-  if (derived(frame, found.entity, name)) return "Derived by a rule";
-  if (found.field.mode === "stated") return "Printed in the paper";
-  if (found.field.mode === "free") return "Chosen by the extractor";
+export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
+  const found = fieldIn(run, field, schemaVersion);
+  if (!found) return "";
+  if (found.computed || found.mode === "computed") return "Derived by a rule";
+  if (found.mode === "read") return "Read from the paper's words";
+  if (found.mode === "stated") return "Printed in the paper";
+  if (found.mode === "free") return "Chosen by the extractor";
   return "";
 }
 
@@ -293,8 +298,8 @@ export type ArmFields = { events: string; total: string; eventsDerived: boolean;
 export function armFields(rows: readonly StudyRow[], arm: Arm, counts: AnalysisCounts, frame: RunFrame | undefined): ArmFields {
   const entity = rows.map((row) => armsOf(row)[arm]?.entity).find(Boolean);
   const named = (field: string) => {
-    const holder = entity ?? fieldIn(frame, field)?.entity;
-    return { words: runFieldName(holder ?? "", field), derived: Boolean(frame && holder) && derived(frame!, holder!, field) };
+    const holder = entity ?? holderOf(frame, field)?.entity;
+    return { words: runFieldNames(holder ?? "", [field])[0] ?? field, derived: Boolean(frame && holder) && derived(frame!, holder!, field) };
   };
   const events = named(counts.events);
   const total = named(counts.total);

@@ -10,7 +10,7 @@ export type SealedRecord = { id: string; seal?: Seal };
 const SEAL_SET = "metacensus.v1.SealSet";
 
 /**
- * What protects `record`, read as `contentType`: the organization's seal, when its set is exactly one entry, the record's own digest
+ * What protects `record`, read as `contentType`: `org-seal`, the organization's seal, when its set is exactly one entry, the record's own digest
  * under that type and id, and its signature verifies under the organization key it names and the seal policy.
  * A seal that fails, a key the directory lacks among them, leaves nothing, as does a record with no seal.
  */
@@ -24,7 +24,7 @@ export async function sealProtectionsOf(record: SealedRecord, contentType: strin
     const [only, ...rest] = content.entries;
     if (rest.length > 0 || only?.contentType !== contentType || only.id !== record.id || only.sha256 !== digest) return [];
     const key = institution.get(institutionalSignature.keyId);
-    return key && (await verifyUser(key, content, interpretation, institutionalSignature, sealPolicy())) ? ["org-signature"] : [];
+    return key && (await verifyUser(key, content, interpretation, institutionalSignature, sealPolicy())) ? ["org-seal"] : [];
   } catch {
     // A malformed signature or time throws where a wrong one answers false.
     return [];

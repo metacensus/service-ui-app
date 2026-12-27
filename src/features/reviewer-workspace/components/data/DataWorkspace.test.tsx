@@ -22,7 +22,6 @@ vi.mock("@/features/reviewer-workspace/data/api-schema", () => ({
   useRunResults: () => ({ results: [{ rows: [] }, { rows: [] }], failed: false }),
 }));
 vi.mock("@/features/reviewer-workspace/data/api", () => ({
-  NO_LABELS: {},
   fetchSchemaIndex: vi.fn(),
   withCategoryCounts: (index: SchemaIndex, _c: unknown, results: unknown[]) => ({
     ...index,
@@ -34,7 +33,8 @@ vi.mock("@/features/reviewer-workspace/hooks/useRunSnapshot", () => ({
   useRunSnapshot: () => ({
     runId: "r1",
     manifestQuery: { data: { papers: [{ paper_id: "a" }, { paper_id: "b" }] }, isError: false, isLoading: false },
-    runLabelsQuery: { data: {}, isPending: false },
+    terms: {},
+    termsPending: false,
   }),
 }));
 vi.mock("@/features/reviewer-workspace/hooks/useApprovedRun", () => ({ useApprovedRun: () => ({}) }));

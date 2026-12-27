@@ -15,6 +15,12 @@ export const keysQuery = queryOptions({
   queryFn: () => apiClient.listKeys({}),
 });
 
+/** The account's revocations, oldest first; under `["keys"]` so the invalidations of `keysQuery` reach it. */
+export const revocationsQuery = queryOptions({
+  queryKey: [...keysQuery.queryKey, "revocations"],
+  queryFn: () => apiClient.listKeyRevocations({}),
+});
+
 const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
 
 /** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */

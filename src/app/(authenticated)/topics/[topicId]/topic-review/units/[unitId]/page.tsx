@@ -11,10 +11,9 @@ import {
 } from "@/features/reviewer-workspace/model/returnContext";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import NoExtraction from "@/features/reviewer-workspace/components/NoExtraction";
-import ReviewStorageNotice from "@/features/reviewer-workspace/components/ReviewStorageNotice";
 import ReviewTaskView from "@/features/reviewer-workspace/components/ReviewTaskView";
 import { useTopicPapers } from "@/features/papers";
-import { useRunParam, useSelectedRun } from "@/features/extraction";
+import { NoRun, useRunParam, useRunSelection, useRunTerms } from "@/features/extraction";
 import { isListed, reviewTaskRows } from "@/features/reviewer-workspace/model/reviewTasks";
 import {
   useReviewIndex,
@@ -40,9 +39,10 @@ const TopicReviewUnit = ({ params }: Props) => {
   const backLink = useRouterLink()(backHref);
 
   const { name } = useTopicPapers(topicId);
-  const run = useSelectedRun(topicId);
-  const runId = run.data?.id ?? null;
-  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId);
+  const selection = useRunSelection(topicId);
+  const runId = selection.data?.run?.id ?? null;
+  const { terms } = useRunTerms(topicId, selection.data?.run);
+  const { query: indexQuery, index, tasks } = useReviewIndex(topicId, runId, terms);
   const approved = useReviewScope(topicId, runId, index);
   const { scope } = approved;
   const [showCandidates] = useReviewSessionFlag("showCandidates");
@@ -81,7 +81,6 @@ const TopicReviewUnit = ({ params }: Props) => {
   const frame = (children: ReactNode, { back = true }: { back?: boolean } = {}) => (
     <div>
       <ReviewSubNav topicId={topicId} dataMode={origin?.mode ?? null} />
-      <ReviewStorageNotice mode={storageMode} />
       {back && (
         <div className="mt-6">
           <Button variant="secondary" href={backLink.href} {...backLink.linkProps}>
@@ -113,8 +112,12 @@ const TopicReviewUnit = ({ params }: Props) => {
     </div>
   );
 
-  if (run.isPending) return loading;
-  if (!runId) return frame(<NoExtraction topicId={topicId} />, { back: false });
+  if (selection.isPending) return loading;
+  if (!runId) {
+    // As on the results pages, a topic whose runs cannot be read has no run to show.
+    const why = selection.data?.why ?? "none";
+    return frame(why === "none" ? <NoExtraction topicId={topicId} /> : <NoRun why={why} />, { back: false });
+  }
   if (indexQuery.isPending) return loading;
   if (indexQuery.isError) {
     return message("The review index could not be loaded, so this task can't be shown.", "error");
@@ -164,6 +167,7 @@ const TopicReviewUnit = ({ params }: Props) => {
       comments={comments}
       reviewerName={reviewerName}
       addComment={addComment}
+      storageMode={storageMode}
     />,
     { back: false }
   );

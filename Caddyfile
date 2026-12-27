@@ -2,6 +2,12 @@
 # /metacensus/* to the API belongs to whatever fronts this container (a load
 # balancer, ingress or local proxy). The only non-trivial job here is the SPA history
 # fallback required by TanStack Router's client-side routing.
+
+# The admin endpoint is unused: the site is configured once, by this file.
+{
+	admin off
+}
+
 :8080 {
 	root * /srv
 	encode gzip

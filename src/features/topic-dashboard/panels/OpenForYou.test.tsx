@@ -66,11 +66,10 @@ describe("OpenForYou", () => {
     expect(failed).toContain("statement without your vote");
   });
 
-  it("offers a non-member the way to ask to join, in place of a list", () => {
+  it("shows a non-member no card, the join band above it holding the one Ask to join", () => {
     state.memberIds = ["8"];
     const html = render([prop("s1", Prop_Type.Statement, "a")]);
     state.memberIds = ["7"];
-    expect(html).toContain("Ask to join");
-    expect(html).not.toContain("<summary");
+    expect(html).toBe("");
   });
 });

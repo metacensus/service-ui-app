@@ -1,16 +1,15 @@
 import { ApiError, type Judgment } from "@metacensus/library-api";
+import { runFieldName, type RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
 import { isUnserved } from "@/lib/apiClient";
 import type {
-  ReviewSource,
   ReviewTaskDetail,
   ReviewTaskHeader,
   ReviewTaskQuestion,
   ReviewTasksDocument,
 } from "../data/reviewIndex";
 import type { UnitMember } from "../types";
-import type { ValueRuleSet } from "./valueRules";
 import { reviewState, type RowReviewState } from "./rowStatus";
 
 export type TaskRowHeader = ReviewTaskHeader & {
@@ -60,9 +59,10 @@ export function questionRowHeaders(
     : null;
 }
 
+export const questionField = (question: ReviewTaskQuestion) => runFieldName(question.entity ?? "", question.field);
+
 /** "n events = 2" */
-export const questionLabel = (question: ReviewTaskQuestion) =>
-  `${question.field.replace(/_/g, " ")} = ${question.value_text}`;
+export const questionLabel = (question: ReviewTaskQuestion) => `${questionField(question)} = ${question.value_text}`;
 
 export const questionRowCount = (task: ReviewTaskDetail, questionIndex: number) =>
   new Set(task.questions[questionIndex].values.flatMap((v) => v.rows)).size;
@@ -75,26 +75,6 @@ export const taskQuestionMembers = (task: ReviewTaskDetail): UnitMember[][] =>
       .map((row_index) => ({ row_index, field: question.field }))
   );
 
-export type QuestionDetail = {
-  value: unknown;
-  sources: ReviewSource[];
-  rules: ValueRuleSet | undefined;
-};
-
-export function questionDetail(
-  doc: ReviewTasksDocument,
-  task: ReviewTaskDetail,
-  questionIndex: number
-): QuestionDetail | null {
-  const first = task.questions[questionIndex]?.values[0];
-  if (!first) return null;
-  return {
-    value: first.value,
-    sources: first.sources.map((i) => doc.evidence.sources[i]),
-    rules: first.rules,
-  };
-}
-
 export type TaskHistoryEntry = {
   id: string;
   state: RowReviewState;
@@ -106,7 +86,7 @@ export type TaskHistoryEntry = {
 };
 
 /** Every member's judgments on the item, newest first. */
-export function taskHistory(judgments: readonly Judgment[], itemKey: string): TaskHistoryEntry[] {
+export function taskHistory(judgments: readonly Judgment[], itemKey: string, terms: RunTerms): TaskHistoryEntry[] {
   return judgments
     .filter((judgment) => judgment.itemKey === itemKey)
     .map((judgment) => ({
@@ -114,7 +94,7 @@ export function taskHistory(judgments: readonly Judgment[], itemKey: string): Ta
       state: reviewState([judgment], itemKey),
       userId: judgment.userId,
       at: judgment.recorded || judgment.acts[0]?.time || "",
-      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }),
+      corrected: cellText({ field: "", values: judgment.corrected, evidenceKeys: [], derivations: [] }, terms),
       note: judgment.acts[0]?.note ?? "",
     }))
     .reverse();

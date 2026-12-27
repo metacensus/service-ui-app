@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorState, LoadingState } from "@metacensus/library-ui";
-import { NO_LABELS, fetchSchemaIndex, withCategoryCounts } from "@/features/reviewer-workspace/data/api";
+import { fetchSchemaIndex, withCategoryCounts } from "@/features/reviewer-workspace/data/api";
 import { useRunResults, useSchemaGroups } from "@/features/reviewer-workspace/data/api-schema";
 import {
   reviewerWorkspaceQueryKeys,
@@ -44,9 +44,9 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
   const {
     runId,
     manifestQuery,
-    runLabelsQuery,
+    terms: runTerms,
+    termsPending,
   } = useRunSnapshot(topicId);
-  const runLabels = runLabelsQuery.data ?? NO_LABELS;
   const queryClient = useQueryClient();
   const groupsRead = useSchemaGroups(topicId, runId);
   // Groups without their labels would list no category, so a failed vocabulary read is an error here.
@@ -194,7 +194,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
     (manifestQuery.isError && !manifestQuery.data) ||
     groupsRead.vocabulariesFailed ||
     (groupsRead.isError && groupsRead.groups === undefined);
-  const indexPending = indexQuery.isPending || runLabelsQuery.isPending || schema.isLoading || gate.isPending;
+  const indexPending = indexQuery.isPending || termsPending || schema.isLoading || gate.isPending;
 
   return (
     <div>
@@ -242,7 +242,7 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
               <PaperTree
                 topicId={topicId}
                 paper={paper}
-                labels={runLabels}
+                terms={runTerms}
                 rowFilter={state.onlySelection ? matcherFor(paperId) : undefined}
                 initialState={focus?.paper === paperId ? focus : undefined}
                 onStateChange={setFocus}

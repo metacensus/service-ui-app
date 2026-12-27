@@ -12,7 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { apiClient } from "@/lib/apiClient";
 import { del } from "@/lib/indexdb";
 import queryClient from "@/lib/queryClient";
-import { logOut } from "./Navbar";
+import { APP_LINKS, logOut } from "./Navbar";
 
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/indexdb", () => ({ del: vi.fn() }));
@@ -114,5 +114,11 @@ describe("logOut", () => {
     expect(del).toHaveBeenCalledWith("recentlyViewedTopics");
     expect(toLogIn).toHaveBeenCalledTimes(1);
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("APP_LINKS", () => {
+  it("has no global Contributors entry", () => {
+    expect(APP_LINKS.map((link) => link.label)).toEqual(["Dashboard", "Topics"]);
   });
 });
