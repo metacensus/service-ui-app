@@ -56,6 +56,8 @@ const frame = {
       fields: [
         { name: "shade", type: "string" },
         { name: "net_weight", type: "string" },
+        { name: "glass_jar.weight", type: "string" },
+        { name: "weight", type: "string" },
       ],
     },
   ],
@@ -90,6 +92,8 @@ const result = (id: string, paperId: string, count: string, lower: string, upper
       cells: [
         { field: "shade", values: [{ kind: "Text", text: shade }], evidenceKeys: [] },
         { field: "net_weight", values: [{ kind: "Text", text: weight }], evidenceKeys: [] },
+        { field: "glass_jar.weight", values: [{ kind: "Text", text: `${weight}-dotted` }], evidenceKeys: [] },
+        { field: "weight", values: [{ kind: "Text", text: `${weight}-plain` }], evidenceKeys: [] },
       ],
     })),
   ],
@@ -188,6 +192,23 @@ test("a paper's findings open in a band, its file read once it opens, and a find
   await note.getByRole("button", { name: "Open the paper here" }).click();
   await expect(page.getByRole("region", { name: "Page 1" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a field keeping its whole name has its own column, and each header sits over its own cells", async ({ page }) => {
+  await serveRuns(page);
+  await page.goto("/topics/t1/topic-analysis?found=p1");
+  const jar = page.getByRole("grid", { name: /^glass jar in 2021\sAlpha$/ });
+  await expect(jar).toBeVisible();
+  const columns = await jar.evaluate((el) => {
+    const headers = [...el.querySelectorAll('[role="columnheader"]')].map((h) => h.textContent?.trim());
+    const cells = [...el.querySelectorAll('[role="row"]')]
+      .find((row) => row.querySelector('[role="gridcell"]'))!
+      .querySelectorAll('[role="gridcell"], [role="rowheader"]');
+    return headers.map((header, i) => [header, cells[i]?.textContent?.trim()]);
+  });
+  expect(columns).toContainEqual(["weight", "12-plain"]);
+  expect(columns).toContainEqual(["glass jar.weight", "12-dotted"]);
+  expect(columns).toContainEqual(["net weight", "12"]);
 });
 
 test("an open band survives a reload, and its Data link carries the paper and the run", async ({ page }) => {
