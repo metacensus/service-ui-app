@@ -1,11 +1,11 @@
 import { AnalysisMeasure_Kind, type AnalysisStep } from "@metacensus/library-api";
 import { MEASURES, measureOfParam } from "../spec/measure";
 
-/** A piece of a step's sentence: words, a value in code, or a chip naming an earlier step by its position. */
-export type Part = { text: string } | { code: string } | { ref: number };
+/** A piece of a step's sentence: words, a value in code, or a chip naming an earlier step by its position. `of` names the parameter the piece says, so a changed parameter's words can be marked. */
+export type Part = ({ text: string } | { code: string } | { ref: number }) & { of?: string };
 
-const text = (t: string): Part => ({ text: t });
-const code = (c: string): Part => ({ code: c });
+const text = (t: string, of?: string): Part => (of ? { text: t, of } : { text: t });
+const code = (c: string, of?: string): Part => (of ? { code: c, of } : { code: c });
 
 const valueOf = (step: AnalysisStep, name: string) => step.params.find((p) => p.name === name)?.value;
 
@@ -20,7 +20,7 @@ const referent = (plan: readonly AnalysisStep[], at: number, name: string): { st
 /** A reference parameter as a part: the chip where it refers to an earlier step of its call, else its raw value in code. */
 const refPart = (plan: readonly AnalysisStep[], at: number, name: string): Part => {
   const to = referent(plan, at, name);
-  return to ? { ref: to.position } : code(valueOf(plan[at]!, name)!);
+  return to ? { ref: to.position, of: name } : code(valueOf(plan[at]!, name)!, name);
 };
 
 /** The word for the measure an `effect_sizes` step computes, lower-cased; undefined for none or one the app does not know. */
@@ -67,7 +67,7 @@ const TEMPLATES: Record<string, Template> = {
     const input = valueOf(step, "input");
     const measure = measureWord(step);
     if (input === undefined || measure === undefined) return undefined;
-    return [text(`Works out the ${measure} of each study in `), code(input), text(".")];
+    return [text("Works out the "), text(measure, "measure"), text(" of each study in "), code(input, "input"), text(".")];
   },
   not_poolable: (plan, at) => {
     const step = plan[at]!;
@@ -76,10 +76,12 @@ const TEMPLATES: Record<string, Template> = {
     const row = valueOf(step, "row");
     return [
       text("Sets aside "),
-      ...(row ? [text("row "), code(row)] : [text("every study")]),
+      ...(row ? [text("row "), code(row, "row")] : [text("every study", "row")]),
       text(" of "),
       refPart(plan, at, "effect_sizes"),
-      text(`, because its ${effectMeasure(plan, at)} can't be computed without ${LACKS[reason]}.`),
+      text(`, because its ${effectMeasure(plan, at)} can't be computed without `),
+      text(LACKS[reason], "reason"),
+      text("."),
     ];
   },
   pool: (plan, at) => {
@@ -90,9 +92,9 @@ const TEMPLATES: Record<string, Template> = {
     if (!(tau in ESTIMATORS) || (method !== "fixed_effect" && method !== "random_effects")) return undefined;
     const assumption =
       method === "fixed_effect"
-        ? "treating them as sharing one true effect"
-        : `letting each study have its own true effect, with the variation between studies estimated by ${ESTIMATORS[tau]}`;
-    return [text("Pools the studies of "), refPart(plan, at, "effect_sizes"), text(` into one estimate, ${assumption}.`)];
+        ? [text("treating them as sharing one true effect", "method")]
+        : [text("letting each study have its own true effect", "method"), text(", with the variation between studies estimated by "), text(ESTIMATORS[tau]!, "tau_squared")];
+    return [text("Pools the studies of "), refPart(plan, at, "effect_sizes"), text(" into one estimate, "), ...assumption, text(".")];
   },
   heterogeneity: (plan, at) =>
     valueOf(plan[at]!, "pool") === undefined
@@ -105,7 +107,7 @@ const TEMPLATES: Record<string, Template> = {
       text(`Draws each study's ${poolMeasure(plan, at)} and the pooled estimate of `),
       refPart(plan, at, "pool"),
       text(", and saves the plot as "),
-      code(file),
+      code(file, "file"),
       text("."),
     ];
   },

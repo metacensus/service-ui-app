@@ -16,14 +16,15 @@ const steps = (page: Page) => page.getByRole("region", { name: "Model", exact: t
 
 const POOL = /^Pools the studies of step 1 into one estimate/;
 
-test("each step reads as a sentence with its why beneath, and Calls shows the plan as written", async ({ page }) => {
+test("each step reads as a sentence and Calls shows the plan as written", async ({ page }) => {
   await open(page);
   const list = steps(page);
-  await expect(list).toContainText("One sentence per step, with the agent's why beneath. Click a step to ask to change it or have it explained.");
+  await expect(list).toContainText("One sentence per step. Hover a step for the agent's reason, and a highlight for what the agent changed. Click a step to ask to change it or have it explained.");
   const items = list.getByRole("listitem");
   await expect(items).toHaveCount(6);
   await expect(items.nth(0)).toContainText("Works out the odds ratio of each study in input.csv.");
-  await expect(items.nth(0)).toContainText("The studies report counts, so a ratio puts them on one scale.");
+  await expect(items.nth(0)).not.toContainText("The studies report counts");
+  await expect(page.locator(".mc-tooltip")).toHaveCount(0);
   await expect(items.nth(1)).toContainText("Sets aside row 2 of step 1, because its odds ratio can't be computed without the agent's agreement to include it.");
   await expect(items.nth(2)).toContainText("restricted maximum likelihood");
   await expect(items.nth(4)).toContainText("Draws each study's odds ratio and the pooled estimate of step 3, and saves the plot as plot.svg.");
@@ -36,6 +37,18 @@ test("each step reads as a sentence with its why beneath, and Calls shows the pl
   await expect(calls).toContainText("s1 = effect_sizes(input=input.csv, measure=odds_ratio)");
   await expect(calls).toContainText("s6 = leave_one_out()");
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("hovering or focusing a step says the agent's reason, and nothing explanatory shows before", async ({ page }) => {
+  await open(page);
+  const first = steps(page).getByRole("button", { name: /^Works out the odds ratio/ });
+  await expect(page.locator(".mc-tooltip")).toHaveCount(0);
+  await page.mouse.move(1400, 880);
+  await first.hover();
+  await expect(page.locator(".mc-tooltip")).toHaveText("The agent's reason: The studies report counts, so a ratio puts them on one scale.");
+  await page.mouse.move(1400, 880);
+  await first.focus();
+  await expect(page.locator(".mc-tooltip")).toHaveText("The agent's reason: The studies report counts, so a ratio puts them on one scale.");
 });
 
 test("a step opens a popover with two actions and no View code", async ({ page }) => {
