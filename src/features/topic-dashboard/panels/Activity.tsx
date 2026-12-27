@@ -18,9 +18,9 @@ import {
   scaleTime,
   shortDate,
 } from "@metacensus/library-ui";
+import { useExtractionTab } from "@/features/extraction";
 import { useId, useState, type ReactNode } from "react";
 import { useTopicRecords } from "../data/frame";
-import { useExtractionTab } from "../data/reads";
 import {
   activityEvents,
   ago,

@@ -14,7 +14,7 @@ import { pagesOf } from "../model/pages";
 import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineRead, type Row, type Segment } from "../model/pipeline";
 import { sinceOf } from "../model/since";
 import { retryFailed, type Read } from "../data/read";
-import { useExtractionTab } from "../data/reads";
+import { useExtractionTab } from "@/features/extraction";
 import { useMember } from "./useMember";
 
 type Form = "bulkImport" | "submitPaper";

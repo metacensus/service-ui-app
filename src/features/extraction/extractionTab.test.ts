@@ -34,18 +34,26 @@ describe("extraction tab", () => {
   });
 
   it("reads Review when nothing usable is kept", () => {
-    expect(readExtractionTab(store(), "t1")).toBe("review");
-    expect(readExtractionTab(store("garbage"), "t1")).toBe("review");
-    expect(readExtractionTab({ getItem: () => { throw new Error("denied"); } }, "t1")).toBe("review");
-    expect(readExtractionTab(store("data"), "t1")).toBe("data");
-    expect(readExtractionTab(store("data"), "t2")).toBe("review");
+    expect(readExtractionTab("t1", () => store())).toBe("review");
+    expect(readExtractionTab("t1", () => store("garbage"))).toBe("review");
+    expect(readExtractionTab("t1", () => store("data"))).toBe("data");
+    expect(readExtractionTab("t2", () => store("data"))).toBe("review");
   });
 
-  it("writes under the topic's key and survives failing storage", () => {
+  it("reads Review where touching storage throws", () => {
+    expect(readExtractionTab("t1", () => { throw new Error("denied"); })).toBe("review");
+    expect(readExtractionTab("t1", () => ({ getItem: () => { throw new Error("denied"); } }))).toBe("review");
+  });
+
+  it("writes under the topic's key", () => {
     const s = store();
-    writeExtractionTab(s, "t1", "data");
+    writeExtractionTab("t1", "data", () => s);
     expect(s.items.get("metacensus:extraction-tab:t1")).toBe("data");
+  });
+
+  it("writes nothing where touching storage throws", () => {
+    expect(() => writeExtractionTab("t1", "data", () => { throw new Error("denied"); })).not.toThrow();
     const failing = { setItem: vi.fn(() => { throw new Error("quota"); }) };
-    expect(() => writeExtractionTab(failing, "t1", "data")).not.toThrow();
+    expect(() => writeExtractionTab("t1", "data", () => failing)).not.toThrow();
   });
 });
