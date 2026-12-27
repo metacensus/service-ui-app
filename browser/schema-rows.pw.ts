@@ -139,9 +139,11 @@ const preview = (page: Page) => page.locator(".mc-preview");
 const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
 const widths = (page: Page) => grid(page).getByRole("columnheader").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
 const heights = (page: Page) => page.locator("[data-row]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-const checked = (page: Page) => axe(page).analyze();
+// A closing overlay fades out, and axe reads its text mid-fade as low contrast; library-ui#951 keeps a closed tooltip mounted besides. Each check leaves closing overlays out.
+const closing = "[data-exiting]";
+const checked = (page: Page) => axe(page).exclude(closing).analyze();
 // An open preview's panel is a dialog named only by its trigger, which is library-ui's to name.
-const checkedPreviewing = (page: Page) => axe(page).disableRules(["aria-dialog-name"]).analyze();
+const checkedPreviewing = (page: Page) => axe(page).exclude(closing).disableRules(["aria-dialog-name"]).analyze();
 
 test("the tab opens quiet: horizontal heads read whole without their table's name, and each filled cell is a mark", async ({ page }) => {
   await open(page, "sample");
