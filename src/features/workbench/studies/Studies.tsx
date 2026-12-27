@@ -20,7 +20,7 @@ import {
   Notice,
   StatusChip,
   counted,
-  runTerms,
+  runFieldNames,
   type DataTableColumn,
   type RunTerms,
 } from "@metacensus/library-ui";
@@ -46,10 +46,10 @@ import {
   armHeader,
   armsOf,
   cellOf,
+  modeIn,
   countText,
   dataRows,
   leaveOut,
-  obtained,
   printedCell,
   putBack,
   remaining,
@@ -112,8 +112,6 @@ export type StudiesViewProps = {
   /** The view shown; the toggle beside the heading sets it. */
   view: View;
   onViewChange: (view: View) => void;
-  /** Reads each term of the run's values in the member's words. */
-  terms: RunTerms;
   /** The studies the model reads: those of the spec, none left out. */
   studies: AnalysisComparability["studies"];
   /** The frame of the selection's schema version, which says how each field is obtained. */
@@ -146,6 +144,7 @@ export type StudiesViewProps = {
   topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
+  terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
   /** At rest, the studies the live proposal touches and those an Apply just wrote. */
@@ -187,13 +186,13 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
-                const how = obtained(view.run, cell.field, result?.schemaVersion);
+                const how = modeIn(view.run, view.terms, cell.field, result?.schemaVersion, candidate.row!.entity);
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
-                    <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>
+                    <dt className="text-(--mc-ink-secondary)">{runFieldNames(candidate.row!.entity, [cell.field])[0]}</dt>
                     <dd>
-                      {printedCell(cell)}
+                      {printedCell(cell, view.terms)}
                       {how && <span className="text-(--mc-ink-secondary)"> · {how}</span>}
                       {quotes.map((quote) => {
                         const text = (
@@ -229,9 +228,9 @@ const ARMS: Arm[] = ["exposure", "comparator"];
 const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
   if (row.single) return <>{ONE_ROW}</>;
   const armRow = armsOf(row)[arm];
-  const text = countText(armRow, counts);
+  const text = countText(armRow, counts, view.terms);
   if (!view.source || !armRow || text === MISSING) return <>{text}</>;
-  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
+  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field]), view.terms) });
   return (
     <>
       {number(counts.events)} of {number(counts.total)}
@@ -367,7 +366,7 @@ export function StudiesView(view: StudiesViewProps) {
       ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
           key: arm,
           header: `${CLAUSES.find(([clause]) => clause === arm)![1]}: ${armHeader(armFields(rows, arm, view.counts!, view.frame))}`,
-          value: (row) => (row.single ? ONE_ROW : countText(armsOf(row)[arm], view.counts!)),
+          value: (row) => (row.single ? ONE_ROW : countText(armsOf(row)[arm], view.counts!, view.terms)),
           render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
         }))
       : []),
@@ -584,10 +583,6 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCoun
   const comparability = view.content.comparability;
   const counting = useMemo(() => kept.data && checkCounts(kept.data, selection, comparability), [kept.data, selection, comparability]);
   const rowsKept = counting?.rowsKept;
-  const terms = useMemo(
-    () => runTerms({ vocabularies: kept.vocabularies, engineVersion: data.run?.engine?.version }),
-    [kept.vocabularies, data.run?.engine?.version],
-  );
   const saved = spec.content;
   const savedData = useRunData(latest.topicId, proposed && saved ? saved.selection : undefined);
   const was = useMemo(
@@ -659,7 +654,6 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCoun
     <StudiesView
       view={showing}
       onViewChange={setShowing}
-      terms={terms}
       studies={remaining(comparability ?? { variants: [], overlaps: [], studies: [], exclusions: [] })}
       frame={data.run?.frames.find((f) => f.version === latest.selection?.schemaVersion)}
       onGoToCounts={onGoToCounts}
@@ -679,6 +673,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCoun
       topicId={latest.topicId}
       name={name}
       run={data.run}
+      terms={data.terms}
       results={data.results}
       source={source}
       marks={marks}

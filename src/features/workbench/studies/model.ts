@@ -3,7 +3,6 @@ import {
   AnalysisSpec_Change_Kind,
   AnalysisSpec_Part,
   Provenance_Act,
-  Value_Kind,
   type AnalysisComparability,
   type AnalysisComparability_Exclusion,
   type AnalysisCounts,
@@ -14,7 +13,6 @@ import {
   type ResultRow,
   type Run,
   type RunFrame,
-  type Value,
 } from "@metacensus/library-api";
 import { derived } from "@metacensus/library-api/analysis";
 import { modelTable, runFieldNames, type ModelTableStudyRow, type RunTerms } from "@metacensus/library-ui";
@@ -224,34 +222,19 @@ export const putBack = (exclusions: readonly AnalysisComparability_Exclusion[], 
 export const cellOf = (row: ResultRow | undefined, names: readonly string[]): ResultCell | undefined =>
   names.map((name) => row?.cells.find((cell) => cell.field === name)).find(Boolean);
 
-/** A value as the paper printed it. */
-export function printed(value: Value): string {
-  switch (value.kind) {
-    case Value_Kind.Text:
-      return value.text;
-    case Value_Kind.Number:
-      return value.number;
-    case Value_Kind.Flag:
-      return value.flag ? "yes" : "no";
-    case Value_Kind.Term:
-      return value.term?.printed || value.term?.id || "";
-    case Value_Kind.Quantity:
-      return value.quantity?.asPrinted || value.quantity?.value || "";
-    case Value_Kind.Missing:
-      return value.missing ? `not given (${value.missing.replaceAll("_", " ")})` : "not given";
-    default:
-      return "";
-  }
-}
+/** A cell's values as the paper printed them, read through the run's terms. */
+export const printedCell = (cell: ResultCell | undefined, terms: RunTerms) =>
+  cell ? cell.values.map((value) => terms.value(value, { term: "printed" })).filter(Boolean).join(", ") : "";
 
-export const printedCell = (cell: ResultCell | undefined) =>
-  cell ? cell.values.map(printed).filter(Boolean).join(", ") : "";
-
-const fieldIn = (run: Run | undefined, name: string, schemaVersion: string | undefined) =>
-  run?.frames
+/** How a field's values come to be, in the run's words, from the frame of `schemaVersion`; empty where the frame or the field is not there. The field is found by `entity` where it is known. */
+export const modeIn = (run: Run | undefined, terms: RunTerms, name: string, schemaVersion: string | undefined, entity?: string): string => {
+  const found = run?.frames
     .find((f) => f.version === schemaVersion)
-    ?.entities.flatMap((entity) => entity.fields)
+    ?.entities.filter((e) => entity === undefined || e.name === entity)
+    .flatMap((e) => e.fields)
     .find((f) => f.name === name);
+  return found ? terms.mode(found) : "";
+};
 
 /** The frame's entity and field of `name`: the first entity that holds it. */
 const holderOf = (frame: RunFrame | undefined, name: string) => {
@@ -259,17 +242,6 @@ const holderOf = (frame: RunFrame | undefined, name: string) => {
   const field = entity?.fields.find((f) => f.name === name);
   return entity && field ? { entity: entity.name, field } : undefined;
 };
-
-/** How a field's values come to be, in words, from the frame of the result's schema version; empty where the frame or its mode is not known. */
-export function obtained(run: Run | undefined, field: string, schemaVersion: string | undefined): string {
-  const found = fieldIn(run, field, schemaVersion);
-  if (!found) return "";
-  if (found.computed || found.mode === "computed") return "Derived by a rule";
-  if (found.mode === "read") return "Read from the paper's words";
-  if (found.mode === "stated") return "Printed in the paper";
-  if (found.mode === "free") return "Chosen by the extractor";
-  return "";
-}
 
 /** A study's arm rows under counts, each the row read, or undefined where it is not read or the study names none. */
 export const armsOf = (row: StudyRow): Record<Arm, ResultRow | undefined> => ({
@@ -284,10 +256,10 @@ export const ONE_ROW = "One row, no arm counts";
 export const MISSING = "missing";
 
 /** "12 of 80": an arm row's events of total, from the cells `counts` names; `missing` with no arm row, and where either cell is not read. */
-export function countText(row: ResultRow | undefined, counts: AnalysisCounts): string {
+export function countText(row: ResultRow | undefined, counts: AnalysisCounts, terms: RunTerms): string {
   if (!row) return MISSING;
-  const events = printedCell(cellOf(row, [counts.events]));
-  const total = printedCell(cellOf(row, [counts.total]));
+  const events = printedCell(cellOf(row, [counts.events]), terms);
+  const total = printedCell(cellOf(row, [counts.total]), terms);
   return events && total ? `${events} of ${total}` : MISSING;
 }
 

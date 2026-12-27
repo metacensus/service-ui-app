@@ -1,20 +1,21 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type FocusEvent, type KeyboardEvent, type SetStateAction } from "react";
 import { useParams } from "@tanstack/react-router";
-import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Select, Tooltip, type RunTerms } from "@metacensus/library-ui";
+import { Button, Checkbox, Chip, counted, Field, IconButton, Label, PinIcon, Popover, Preview, Select, Tooltip, type RunTerms } from "@metacensus/library-ui";
 import { ArrowDown, ArrowUp, Funnel } from "lucide-react";
 
 import { byPaperName, useTopicPapers } from "@/features/papers";
 import { cn } from "@/lib/utils";
 import type { FrameRead } from "../../data/api-schema";
 import { cellKey } from "../../model/fieldNames";
-import { columnId, type Column } from "../../model/schemaColumns";
+import { columnId, type Column, type ColumnKind } from "../../model/schemaColumns";
 import { compareLines } from "../../model/schemaCompare";
 import { rowFor, rowsOfEntity, shownOf, type TableRow } from "../../model/schemaMarks";
 import { ancestorsOf, rowsLabel, type RecordTable, type RecordTree } from "../../model/schemaRecords";
-import { HEAD_CHARS, headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
+import { headsOf, LEVELS, SLOT, trackOf, type Level } from "../../model/schemaRows";
 import { dropColumns, linesOf, nameOf, PAPER, readTable, type Direction, type Filter, type Line, type ReadTable, type Removed, type Tools } from "../../model/schemaTable";
 import { choiceLabel, ColumnPanel } from "./ColumnPanel";
 import { CompareTray, type TrayView } from "./CompareTray";
+import { Details } from "./kinds";
 import { FOCUS, RowCell } from "./RowCell";
 
 /** A line's height, which every row and group head shares at every level, so the window is found by arithmetic. */
@@ -394,7 +395,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
             ))}
             {filters.size > 1 && (
               <Button size="compact" variant="text" onClick={clear}>
-                Clear all
+                Clear filters
               </Button>
             )}
           </div>
@@ -432,7 +433,15 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
             {columns.map((column, i) => (
               <span aria-sort={ariaSort(ids[i])} className={cn("flex min-w-0", ruled[i] && "border-l border-mc-line")} key={ids[i]} role="columnheader">
                 {joined && <span className="sr-only">{titles.get(column.table)}, </span>}
-                <Head col={i + 1} head={heads[i]} opened={opened.has(ids[i])} tabIndex={stop(i + 1)} onPress={() => toggle(ids[i])} />
+                <Head
+                  col={i + 1}
+                  head={heads[i]}
+                  kind={column.kind}
+                  name={column.table === table.name ? column.field : names[i]}
+                  opened={opened.has(ids[i])}
+                  tabIndex={stop(i + 1)}
+                  onPress={() => toggle(ids[i])}
+                />
                 {slot(ids[i], i + 1)}
                 <IconButton
                   className={PIN_HEAD}
@@ -511,21 +520,27 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
   );
 }
 
-/** A column's head: its name on one line, and a toggle that opens the column to full text; a name too long to show whole names itself on hover and focus. */
-function Head({ head, opened, col, tabIndex, onPress }: { head: string; opened: boolean; col: number; tabIndex: number; onPress: () => void }) {
-  const button = (
-    <button
-      aria-pressed={opened}
-      className={cn(`h-full w-full min-w-0 cursor-pointer truncate whitespace-nowrap bg-transparent px-2 text-left font-medium ${FOCUS}`, opened && "bg-mc-tint-purple-fill text-mc-ink-accent")}
-      data-col={col}
-      tabIndex={tabIndex}
-      type="button"
-      onClick={onPress}
-    >
-      {head}
-    </button>
+/**
+ * A column's head: its name on one line, and a toggle that opens the column to
+ * full text. It previews `Details`: `name`, the field's whole name for its own
+ * table's column and its table's then its head for a parent table's, its kind,
+ * and whether it is open.
+ */
+function Head({ head, name, kind, opened, col, tabIndex, onPress }: { head: string; name: string; kind: ColumnKind; opened: boolean; col: number; tabIndex: number; onPress: () => void }) {
+  return (
+    <Preview details={<Details column={kind} name={name}>{opened && <span className="text-xs">Full text in this column</span>}</Details>}>
+      <button
+        aria-pressed={opened}
+        className={cn(`h-full w-full min-w-0 cursor-pointer truncate whitespace-nowrap bg-transparent px-2 text-left font-medium ${FOCUS}`, opened && "bg-mc-tint-purple-fill text-mc-ink-accent")}
+        data-col={col}
+        tabIndex={tabIndex}
+        type="button"
+        onClick={onPress}
+      >
+        {head}
+      </button>
+    </Preview>
   );
-  return head.length > HEAD_CHARS ? <Tooltip label={head}>{button}</Tooltip> : button;
 }
 
 type SlotProps = {
@@ -543,14 +558,14 @@ type SlotProps = {
 
 /**
  * A head's sort-and-filter button: the sort's arrow while its column is
- * sorted, and a funnel, muted, or filled in the accent while it is filtered.
- * It opens the column's panel.
+ * sorted, and a funnel, muted, or filled in the accent while it is filtered;
+ * its name says both. It opens the column's panel.
  */
 function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort, onFilter }: SlotProps) {
   const Arrow = sort === "descending" ? ArrowDown : ArrowUp;
   const opener = (
     <button
-      aria-label={`Sort and filter ${head}`}
+      aria-label={`Sort and filter ${head}${sort ? ` · sorted ${sort}` : ""}${filter ? " · filtered" : ""}`}
       className={`flex h-full shrink-0 cursor-pointer items-center justify-center gap-0.5 bg-transparent ${FOCUS}`}
       data-slot={col}
       style={{ width: SLOT }}
@@ -568,13 +583,15 @@ function Slot({ read, column, head, col, tabIndex, sort, filter, filters, onSort
   );
 }
 
-/** A group's head: one line across every column, its label kept in view as the grid scrolls sideways, and how many rows are under it. */
+/** A group's head: one line across every column, its label kept in view as the grid scrolls sideways, and how many rows are under it; a label that clips names itself whole on hover and focus. */
 function GroupHead({ index, label, count, colspan, tabIndex }: { index: number; label: string; count: number; colspan: number; tabIndex: number }) {
   return (
     <div aria-rowindex={index + 2} className="absolute inset-x-0 flex border-b border-mc-line bg-muted" data-group="" data-line={index} role="row" style={{ height: ROW, top: index * ROW }}>
-      <span aria-colspan={colspan} className={`sticky left-0 truncate px-2 font-medium leading-5 ${FOCUS}`} role="rowheader" tabIndex={tabIndex}>
-        {label} <span className="font-normal text-muted-foreground">· {rowsLabel(count)}</span>
-      </span>
+      <Tooltip label={`${label} · ${rowsLabel(count)}`}>
+        <span aria-colspan={colspan} className={`sticky left-0 truncate px-2 font-medium leading-5 ${FOCUS}`} role="rowheader" tabIndex={tabIndex}>
+          {label} <span className="font-normal text-muted-foreground">· {rowsLabel(count)}</span>
+        </span>
+      </Tooltip>
     </div>
   );
 }
@@ -630,7 +647,12 @@ const GridRow = memo(function GridRow({
           variant="text"
           onClick={() => onPin(entry)}
         />
-        <span className="truncate leading-5">{paper}</span>
+        {/* A paper's name may clip, so it names itself whole on hover; it takes no Tab stop of its own. */}
+        <Tooltip label={paper}>
+          <span className="truncate leading-5" tabIndex={-1}>
+            {paper}
+          </span>
+        </Tooltip>
       </span>
       {columns.map((column, i) => (
         <RowCell

@@ -1,6 +1,7 @@
 import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind, type AnalysisSpec_Change } from "@metacensus/library-api";
 import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
+import { termsOf } from "@/features/extraction";
 import { SPEC as COUNTS, armKey, derivedCountsFixture } from "../your-data/derivedFixtures";
 import { AGENT, EFFECT, MEMBER, SPEC, studiesFixture } from "./fixtures";
 import {
@@ -10,15 +11,16 @@ import {
   armsOf,
   countText,
   dataRows,
+  modeIn,
   isAgentAct,
   leaveOut,
-  obtained,
   putBack,
   remaining,
   studyRows,
 } from "./model";
 
 const fixture = studiesFixture();
+const terms = termsOf(fixture.runs[0], fixture.vocabularies);
 const spec = fixture.specs.find((s) => s.id === SPEC)!;
 const run = fixture.runs[0];
 const results = new Map(fixture.results.map((r) => [r.paperId, r]));
@@ -65,16 +67,18 @@ describe("the study rows", () => {
     ]);
     const counted = { events: "n_events", total: "n_total" };
     const arms = armsOf(p1);
-    expect(countText(arms.exposure, counted)).toBe("12 of 80");
-    expect(countText(arms.comparator, counted)).toBe("7 of 80");
-    expect(countText(arms.exposure, { events: "n_events", total: "missing" })).toBe("missing");
-    expect(countText(undefined, counted)).toBe("missing");
+    expect(countText(arms.exposure, counted, terms)).toBe("12 of 80");
+    expect(countText(arms.comparator, counted, terms)).toBe("7 of 80");
+    expect(countText(arms.exposure, { events: "n_events", total: "missing" }, terms)).toBe("missing");
+    expect(countText(undefined, counted, terms)).toBe("missing");
   });
 
   it("describes how a field is obtained only from the frame of the result's version", () => {
-    expect(obtained(run, EFFECT, "s001")).toBe("Printed in the paper");
-    expect(obtained(run, EFFECT, "other")).toBe("");
-    expect(obtained(run, "no_such_field", "s001")).toBe("");
+    expect(modeIn(run, terms, EFFECT, "s001")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "finding")).toBe("Printed in the paper, checked by a rule");
+    expect(modeIn(run, terms, EFFECT, "s001", "other_entity")).toBe("");
+    expect(modeIn(run, terms, EFFECT, "other")).toBe("");
+    expect(modeIn(run, terms, "no_such_field", "s001")).toBe("");
   });
 
   it("lists the row standing for a study and each candidate not used with its reason", () => {
@@ -188,17 +192,8 @@ describe("the table the model runs on", () => {
   });
 
   it("reads an arm that was never read as no arm, and a cell it leaves empty as missing", () => {
-    expect(countText(undefined, wanted)).toBe("missing");
+    expect(countText(undefined, wanted, terms)).toBe("missing");
     const arm = byPaper.get("p1")!.rows[0]!;
-    expect(countText({ ...arm, cells: [] }, wanted)).toBe("missing");
-  });
-
-  it("words a field by whether the frame calls it derived, and otherwise by its mode", () => {
-    const words = (mode: string) => obtained(derivedCountsFixture({ mode }).runs[0], "n_events", "s001");
-    expect(words("computed")).toBe("Derived by a rule");
-    expect(words("read")).toBe("Derived by a rule");
-    expect(words("stated")).toBe("Printed in the paper");
-    expect(words("free")).toBe("Chosen by the extractor");
-    expect(words("other")).toBe("");
+    expect(countText({ ...arm, cells: [] }, wanted, terms)).toBe("missing");
   });
 });

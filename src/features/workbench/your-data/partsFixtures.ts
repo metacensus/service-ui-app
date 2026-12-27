@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, AnalysisMeasure_Kind, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { slotFilter, type Field, type RunData, type Row, type Slot } from "./model";
 
 const VOCABULARIES: Record<string, string[]> = {
@@ -24,14 +25,17 @@ const rows: Row[] = Array.from({ length: 12 }, (_, i) => ({
   },
 }));
 
-/** A run of fruit and colours, neutral of any field. */
-export const partsData = (): RunData => ({
+/** The number field of `partsData(true)`: row i holds i, and row 12 holds none. */
+export const WEIGHT = "weight_kg";
+
+/** A run of fruit and colours, neutral of any field; with `weighed`, each row but the last also holds a number. */
+export const partsData = (weighed = false): RunData => ({
   parents: { study: "" },
-  fields: Object.keys(VOCABULARIES).map(field),
-  countFields: [],
-  rows,
+  fields: [...Object.keys(VOCABULARIES).map(field), ...(weighed ? [{ ...field(WEIGHT), type: "integer", vocabulary: "" }] : [])],
+  countFields: weighed ? [WEIGHT] : [],
+  rows: weighed ? rows.map((row, i) => (i === rows.length - 1 ? row : { ...row, numbers: { [WEIGHT]: [i + 1] } })) : rows,
   vocabularies: Object.fromEntries(Object.entries(VOCABULARIES).map(([name, ids]) => [name, ids.map((id): [string, string] => [id, id])])),
-  retired: {},
+  terms: runTerms({ vocabularies: Object.entries(VOCABULARIES).map(([name, ids]) => ({ name, entries: ids.map((id) => ({ id, label: id })), retired: [] })) }),
 });
 
 const keeps = (field: string, values: string[], operator = AnalysisFilter_Operator.In): AnalysisFilter => ({ field, operator, values, acts: [] });

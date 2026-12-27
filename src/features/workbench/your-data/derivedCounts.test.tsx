@@ -118,7 +118,7 @@ describe("where the counts sit", () => {
       row("site", "s1", "", "p2", {}),
     ],
     vocabularies: {},
-    retired: {},
+    terms: runTerms({ vocabularies: [] }),
   });
   const counts = { events: "n_events", total: "n_total" };
   const filters: AnalysisFilter[] = [{ field: "outcome", operator: AnalysisFilter_Operator.In, values: ["tox"], acts: [] }];
@@ -196,7 +196,6 @@ describe("the studies list under a derived count", () => {
       <StudiesView
         view="studies"
         onViewChange={vi.fn()}
-        terms={runTerms({})}
         studies={spec.comparability!.studies}
         onGoToCounts={vi.fn()}
         inclusion={spec.preview!.inclusion!}
@@ -207,6 +206,7 @@ describe("the studies list under a derived count", () => {
         topicId="t1"
         name={titled(COUNT_TITLES)}
         run={fixture.runs[0]}
+        terms={data.terms}
         results={results}
         folded={false}
         onReopen={vi.fn()}
