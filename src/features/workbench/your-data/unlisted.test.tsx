@@ -11,6 +11,7 @@ import { UNLISTED_SPECS, unlistedFixture } from "./unlistedFixtures";
 
 const { useRunData } = vi.hoisted(() => ({ useRunData: vi.fn() }));
 vi.mock("./useRunData", () => ({ useRunData }));
+vi.mock("./PapersLine", () => ({ PapersLine: () => null }));
 
 import { FilterPanel } from "./FilterPanel";
 import { atRest } from "./partsFixtures";

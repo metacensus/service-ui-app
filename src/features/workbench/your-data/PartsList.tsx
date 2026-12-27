@@ -7,11 +7,15 @@ import { PART_NAMES } from "../spec/parts";
 import { countsText } from "./CountsPicker";
 import { InfoTip } from "./InfoTip";
 import { PartLine, type PartLineProps } from "./PartLine";
-import { CLAUSES, FILTERS_INFO, QUESTION_INFO, VALUES, armKeeps, armText, chosenKey, fieldName, filterText, sameChosen, type Chosen, type RunData } from "./model";
+import { CLAUSES, FILTERS_INFO, QUESTION_INFO, VALUES, armKeeps, armText, chosenKey, fieldName, filterText, sameChosen, tallyWords, type Chosen, type RunData } from "./model";
 
 const MEASURE = PART_NAMES[AnalysisSpec_Part.Measure];
 const COUNTS = PART_NAMES[AnalysisSpec_Part.Counts];
 const VALUES_LABEL = PART_NAMES[AnalysisSpec_Part.Derived];
+const TALLY = PART_NAMES[AnalysisSpec_Part.Tally];
+
+/** The tally as a line says it: the field's words, or none. */
+const tallyLine = (data: RunData | undefined, selection: AnalysisSelection | undefined) => tallyWords(data, selection) ?? "Not set";
 
 /** What a line says of a field the analysis cannot read with the question. */
 const UNREAD_LINE = "Can't be read with this question";
@@ -73,7 +77,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             {
               label,
               value: filterText(data, filter),
-              keeps: data && filter && key !== "outcome" ? armText(armKeeps(data, shown, key)) : undefined,
+              keeps: data && filter && key !== "outcome" ? armText(armKeeps(data, shown, key), tallyWords(data, shown)) : undefined,
               caution: filter !== undefined && unread.has(filter.field) ? UNREAD_LINE : undefined,
               proposed: proposed(part, "", filterText(data, was?.[key])),
               ...rest(part),
@@ -130,6 +134,15 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             value: VALUES[selection?.includeDerived ? "derived" : "reported"],
             proposed: proposed(AnalysisSpec_Part.Derived, "", VALUES[was?.includeDerived ? "derived" : "reported"]),
             ...rest(AnalysisSpec_Part.Derived),
+          },
+        )}
+        {line(
+          { kind: "tally" },
+          {
+            label: TALLY,
+            value: tallyLine(data, selection),
+            proposed: proposed(AnalysisSpec_Part.Tally, "", tallyLine(data, was)),
+            ...rest(AnalysisSpec_Part.Tally),
           },
         )}
       </Group>

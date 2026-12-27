@@ -93,7 +93,7 @@ describe.each(fields)("StatementsAndQuestions, $name", (field) => {
     expect(html).toContain("0 papers · Unclaimed");
     expect(html).toContain("All 2 evidence questions");
     expect(html).toContain('href="/topics/t1/topic-analysis?state=unclaimed"');
-    expect(html).toContain("1 unclaimed");
+    expect(html).toContain("1 unclaimed question");
     expect(html.indexOf("A guideline")).toBeLessThan(html.indexOf(field.statement));
   });
 
