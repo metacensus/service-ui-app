@@ -1,5 +1,5 @@
 // Small review-index and review-tasks fixtures for the landing and decision
-// tests. Three papers: P1 has every kind, P2 two derived tasks, P3 one verbatim task.
+// tests. Three papers: P1 has every kind, P2 two reading tasks, P3 one rule task.
 
 import type {
   ReviewIndex,
@@ -34,13 +34,13 @@ function task(
   };
 }
 
-export const T1 = task("P1", "inferred", 1, 2, [[0, 0], [1, 0], [2, 1]]);
-export const T2 = task("P1", "inferred", 2, 1, [[0, 1]]);
-export const T3 = task("P1", "derived", 3, 1, [[3, 2]]);
-export const T4 = task("P1", "verbatim", 4, 1, [[4, 0]]);
-export const U1 = task("P2", "derived", 1, 1, [[0, 0]]);
-export const U2 = task("P2", "derived", 2, 2, [[1, 0], [2, 0]]);
-export const V1 = task("P3", "verbatim", 1, 1, [[0, 0]]);
+export const T1 = task("P1", "atom", 1, 2, [[0, 0], [1, 0], [2, 1]]);
+export const T2 = task("P1", "atom", 2, 1, [[0, 1]]);
+export const T3 = task("P1", "reading", 3, 1, [[3, 2]]);
+export const T4 = task("P1", "rule", 4, 1, [[4, 0]]);
+export const U1 = task("P2", "reading", 1, 1, [[0, 0]]);
+export const U2 = task("P2", "reading", 2, 2, [[1, 0], [2, 0]]);
+export const V1 = task("P3", "rule", 1, 1, [[0, 0]]);
 
 /** Display order across papers. */
 export const DISPLAY_ORDER = [T1, T2, U2, T3, U1, T4, V1].map((t) => t.id);
