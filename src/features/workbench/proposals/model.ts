@@ -15,7 +15,7 @@ import { MEASURES } from "../spec/measure";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import { PART_NAMES, YOUR_DATA_PARTS } from "../spec/parts";
 import { countsText } from "../your-data/CountsPicker";
-import { VALUES, cap, fieldOf, filterText, labelOf, plainOf, type RunData } from "../your-data/model";
+import { VALUES, cap, fieldOf, filterText, labelOf, fieldName, type RunData } from "../your-data/model";
 import type { Proposed } from "../shell/section";
 
 /** What a section marks while no proposal is previewed: the parts the live
@@ -85,7 +85,7 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper, ru
       return selection?.tally ? tallyText(data, selection.tally) : undefined;
     case Part.Filter: {
       const filter = selection?.filters.find((f) => f.field === key);
-      return filter && `${plainOf(filter.field)} is ${filterText(data, filter)}`;
+      return filter && `${fieldName(data, filter.field)} is ${filterText(data, filter)}`;
     }
     case Part.Variant: {
       const variant = comparability?.variants.find((v) => v.name === key);
@@ -136,7 +136,7 @@ export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecCon
   const where = PART_NAMES[part];
   const was = textOf(part, key, before, names);
   const text = textOf(part, key, after, names);
-  const named = part === Part.Filter ? plainOf(key) : key;
+  const named = part === Part.Filter ? fieldName(names.data, key) : key;
   if (kind === Kind.Removed) return { where, what: `Remove ${was ?? named}` };
   if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? named, now: "new" };
   const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];

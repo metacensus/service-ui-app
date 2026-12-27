@@ -1,4 +1,5 @@
 import { AnalysisFilter_Operator, PaperFilter_Paper_Outcome, type AnalysisFilter, type AnalysisSelection, type PaperFilter_Paper } from "@metacensus/library-api";
+import { runTerms } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import { derivedChange, dataOf, panelSelection, selectionKeeps, VALUES, type Field, type RunData, type Row } from "./model";
 import { SPEC, derivedCountsFixture } from "./derivedFixtures";
@@ -129,7 +130,7 @@ describe("the papers a selection keeps", () => {
         row("p6", "cohort", "p6/c", "p6/s"),
       ],
       vocabularies: { v1: [["a", "a"]], v2: [["b", "b"]] },
-      retired: {},
+      terms: runTerms({ vocabularies: [{ name: "v1", entries: [{ id: "a", label: "a" }], retired: [] }, { name: "v2", entries: [{ id: "b", label: "b" }], retired: [] }] }),
     };
     const selection: AnalysisSelection = {
       ...partsSelection(),
