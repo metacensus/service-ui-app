@@ -44,7 +44,7 @@ describe("the run block", () => {
     expect(block(complete, true)).toContain("Open result");
     expect(block(complete, false)).toContain("Open result");
     expect(block(running, true)).toContain("Open result");
-    expect(block(complete, true)).toMatch(/<li[^>]*id="run-a1"[^>]*tabindex="-1"/);
+    expect(block(complete, true)).toMatch(/<div[^>]*id="run-a1"[^>]*tabindex="-1"[^>]*role="group"/);
   });
 
   it("marks where a run ended with its line and a way back to its block", () => {

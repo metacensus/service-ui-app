@@ -169,6 +169,10 @@ describe.each(NAMES)("a field the analysis cannot read, over %s", (_, names: Bra
       const rows = studyRows(spec.comparability, { comparability: spec.comparability, inclusion: spec.preview?.inclusion }, results, undefined, undefined, fitOf(data, spec.selection, spec.comparability));
       const markup = renderToStaticMarkup(
         <StudiesView
+          view="studies"
+          onViewChange={vi.fn()}
+          studies={spec.comparability!.studies}
+          onGoToCounts={vi.fn()}
           inclusion={spec.preview!.inclusion!}
           notPoolable={[]}
           confirmation={undefined}
