@@ -8,11 +8,12 @@ import {
   SourceRef,
   StatusChip,
   Timeline,
+  type RunTerms,
 } from "@metacensus/library-ui";
 import { ReviewLayout } from "@metacensus/library-ui/pdf";
 import type { Judgment } from "@metacensus/library-api";
 import { useMemo, useState } from "react";
-import { useRunParam, useRunTerms, useSelectedRun, type JudgmentDecision } from "@/features/extraction";
+import { useRunParam, type JudgmentDecision } from "@/features/extraction";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useRouterLink } from "@/lib/routerLink";
 import type {
@@ -74,6 +75,8 @@ type ReviewTaskViewProps = {
   reviewerName: string | null;
   addComment: (comment: NewReviewComment) => Promise<unknown>;
   storageMode: "persistent" | "memory";
+  /** The run's vocabularies, read before the task shows. */
+  terms: RunTerms;
 };
 
 const rowEntriesLine = (rows: number) =>
@@ -100,12 +103,12 @@ const ReviewTaskView = ({
   reviewerName,
   addComment,
   storageMode,
+  terms,
 }: ReviewTaskViewProps) => {
   const navigate = useNavigate();
   const runParam = useRunParam();
   const paperId = doc.paper_id;
   const { name } = useTopicPapers(topicId);
-  const { terms } = useRunTerms(topicId, useSelectedRun(topicId).data);
   const n = detail.questions.length;
   const single = n === 1;
   const itemKey = task.itemKey;

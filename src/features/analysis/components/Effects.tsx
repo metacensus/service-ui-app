@@ -1,8 +1,8 @@
-import { Field, ForestPlot, Label, Select } from "@metacensus/library-ui";
+import { Field, ForestPlot, Label, Select, type RunTerms } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { analysisSearch } from "../model/place";
-import { runEntities, useRunTerms } from "@/features/extraction";
+import { runEntities } from "@/features/extraction";
 import {
   effects,
   numericFields,
@@ -50,7 +50,7 @@ const why = ({ reason, field }: LeftOut, entity: string) =>
     unsettled: `The extractors disagree on its ${field}, and no member has settled it.`,
   })[reason];
 
-export default function Effects({ topicId, run, papers, agreed }: { topicId: string; run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
+export default function Effects({ run, papers, agreed, terms }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement; terms: RunTerms }) {
   const navigate = useNavigate();
   const search = analysisSearch(useSearch({ strict: false }) as Record<string, unknown>);
   const { entity = "", estimate = "", lower = "", upper = "", scale = "log" } = search;
@@ -65,7 +65,6 @@ export default function Effects({ topicId, run, papers, agreed }: { topicId: str
         return value === "" || (key === "scale" && value === "log") ? rest : { ...rest, [key]: value };
       },
     } as never);
-  const { terms } = useRunTerms(topicId, run);
   const entities = runEntities(run);
   const fieldsOf = numericFields(entities, entity);
   const held = (field: string) => (fieldsOf.includes(field) ? field : "");
