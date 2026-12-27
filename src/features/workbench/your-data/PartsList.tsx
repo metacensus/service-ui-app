@@ -56,13 +56,15 @@ export type PartsListProps = {
   /** Set while a proposal changes the part: what it was. */
   proposed: (part: AnalysisSpec_Part, key: string, before: string) => { was: string } | undefined;
   /** What marks the part at rest. */
-  rest: (part: AnalysisSpec_Part, key?: string) => { pending: boolean; applied: boolean };
+  rest: (part: AnalysisSpec_Part, key?: string) => { pending: boolean };
+  /** The agent's mark on the part, when the agent set it: `text` says the part as the line does, over a selection. */
+  agent: (part: AnalysisSpec_Part, key: string, text: (selection: AnalysisSelection | undefined) => string) => ReactNode;
   /** The Counts line's id, which Run's Go to Counts points to. */
   countsId: string;
 };
 
 /** The three groups of parts, one line each. */
-export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, onChoose, proposed, rest, countsId }: PartsListProps) => {
+export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, onChoose, proposed, rest, agent, countsId }: PartsListProps) => {
   const filters = selection?.filters ?? [];
   const line = (key: Chosen, props: Omit<PartLineProps, "partKey" | "chosen" | "onChoose">) => (
     <PartLine key={chosenKey(key)} partKey={chosenKey(key)} chosen={sameChosen(chosen, key)} onChoose={() => onChoose(key)} {...props} />
@@ -80,6 +82,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
               keeps: data && filter && key !== "outcome" ? armText(armKeeps(data, shown, key), tallyWords(data, shown)) : undefined,
               caution: filter !== undefined && unread.has(filter.field) ? UNREAD_LINE : undefined,
               proposed: proposed(part, "", filterText(data, was?.[key])),
+              mark: agent(part, "", (selection) => filterText(data, selection?.[key])),
               ...rest(part),
             },
           );
@@ -90,6 +93,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             label: MEASURE,
             value: MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified],
             proposed: proposed(AnalysisSpec_Part.Measure, "", MEASURES[was?.measure ?? AnalysisMeasure_Kind.Unspecified]),
+            mark: agent(AnalysisSpec_Part.Measure, "", (selection) => MEASURES[selection?.measure ?? AnalysisMeasure_Kind.Unspecified]),
             ...rest(AnalysisSpec_Part.Measure),
           },
         )}
@@ -104,6 +108,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
               value: filterText(data, filter),
               caution: unread.has(filter.field) ? UNREAD_LINE : undefined,
               proposed: proposed(AnalysisSpec_Part.Filter, filter.field, filterText(data, was?.filters.find((before) => before.field === filter.field))),
+              mark: agent(AnalysisSpec_Part.Filter, filter.field, (selection) => filterText(data, selection?.filters.find((before) => before.field === filter.field))),
               ...rest(AnalysisSpec_Part.Filter, filter.field),
             },
           ),
@@ -124,6 +129,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             label: COUNTS,
             value: countsText(selection?.counts),
             proposed: proposed(AnalysisSpec_Part.Counts, "", countsText(was?.counts)),
+            mark: agent(AnalysisSpec_Part.Counts, "", (selection) => countsText(selection?.counts)),
             ...rest(AnalysisSpec_Part.Counts),
           },
         )}
@@ -133,6 +139,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             label: VALUES_LABEL,
             value: VALUES[selection?.includeDerived ? "derived" : "reported"],
             proposed: proposed(AnalysisSpec_Part.Derived, "", VALUES[was?.includeDerived ? "derived" : "reported"]),
+            mark: agent(AnalysisSpec_Part.Derived, "", (selection) => VALUES[selection?.includeDerived ? "derived" : "reported"]),
             ...rest(AnalysisSpec_Part.Derived),
           },
         )}
@@ -142,6 +149,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             label: TALLY,
             value: tallyLine(data, selection),
             proposed: proposed(AnalysisSpec_Part.Tally, "", tallyLine(data, was)),
+            mark: agent(AnalysisSpec_Part.Tally, "", (selection) => tallyLine(data, selection)),
             ...rest(AnalysisSpec_Part.Tally),
           },
         )}

@@ -11,15 +11,15 @@ export type WriteOutcome =
 const isStale = (error: unknown) =>
   error instanceof ApiError && error.status === 409 && error.failure?.code === "stale_revision";
 
-/** Writes a patch over a revision, at that revision's `expected_revision`, as a
- *  member's own change (`fromProposal` 0). Any failure but a stale revision is thrown. */
-export async function writeSpec(api: SpecApi, topicId: string, spec: AnalysisSpec, patch: SpecPatch): Promise<WriteOutcome> {
+/** Writes a patch over a revision, at that revision's `expected_revision`. `fromProposal` is the `seq` of the agent's
+ *  proposal the patch applies, and 0, the member's own change, when it applies none. Any failure but a stale revision is thrown. */
+export async function writeSpec(api: SpecApi, topicId: string, spec: AnalysisSpec, patch: SpecPatch, fromProposal = 0): Promise<WriteOutcome> {
   try {
     const saved = await api.updateAnalysisSpec({
       topicId,
       analysisSpecId: spec.id,
       expectedRevision: spec.revision,
-      fromProposal: 0,
+      fromProposal,
       ...applyPatch(contentOf(spec), patch),
     });
     return { kind: "saved", spec: saved };

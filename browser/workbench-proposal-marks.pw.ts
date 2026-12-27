@@ -59,26 +59,3 @@ test("previewed, the changed step and study row show what they were beneath the 
   await expect(studies.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);
   await expect(steps.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);
 });
-
-test("after Apply, the written step and study row flash in the member's colour", async ({ page }) => {
-  const { block, steps, studies, row } = await open(page);
-  await block.getByRole("button", { name: /^Use 2/ }).click();
-  await expect(block).toContainText("Used 2 of 2");
-  await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "wb-applied");
-  await expect(row).toHaveCSS("animation-name", "wb-applied");
-  await expect(row.locator("[data-applied]")).toHaveCSS("animation-name", "none");
-  await expect(studies.locator("[data-applied]")).toHaveCount(1);
-  await expect(steps.locator("[data-applied]")).toHaveCount(0);
-  await expect(studies.locator("[data-applied]")).toHaveCount(0);
-});
-
-test.describe("under reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
-
-  test("the written step and study row hold still after Apply", async ({ page }) => {
-    const { block, steps, row } = await open(page);
-    await block.getByRole("button", { name: /^Use 2/ }).click();
-    await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "none");
-    await expect(row).toHaveCSS("animation-name", "none");
-  });
-});
