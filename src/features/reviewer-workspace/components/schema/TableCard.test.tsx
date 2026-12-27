@@ -2,6 +2,8 @@ import type { ColumnKind } from "../../model/schemaColumns";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { TAB_WIDTH } from "../../model/schemaLayout";
+import { CARD_WIDTH } from "../../model/strip";
 import { COLUMN_KINDS } from "./kinds";
 import { columnsLabel, TableCard, TableDetails } from "./TableCard";
 
@@ -62,8 +64,8 @@ describe("TableCard", () => {
     expect(tab).toContain(">1<");
     for (const glyph of ["+", "−", "▸", "▾", "⌄"]) expect(tab).not.toContain(glyph);
     // The outline runs past the card's right edge to the tab's point.
-    expect(html).toMatch(/<svg[^>]*width="252"/);
-    expect(render()).toMatch(/<svg[^>]*width="200"/);
+    expect(html).toMatch(new RegExp(`<svg[^>]*width="${CARD_WIDTH + TAB_WIDTH}"`));
+    expect(render()).toMatch(new RegExp(`<svg[^>]*width="${CARD_WIDTH}"`));
     expect(render({ children: ["arm_dose"], opened: true })).toContain('aria-label="Hide the 1 child table of Study Arm"');
   });
 
