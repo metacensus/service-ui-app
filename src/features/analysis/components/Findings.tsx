@@ -1,5 +1,5 @@
 import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
-import { NoRun, runLabel } from "@/features/extraction";
+import { NoRun, runLabel, useRunTerms } from "@/features/extraction";
 import { useFindings } from "../hooks/useFindings";
 import { useWithheld } from "../hooks/useWithheld";
 import { isRefusal, refusal } from "../model/refusal";
@@ -9,7 +9,8 @@ import PaperByPaper from "./PaperByPaper";
 export default function Findings({ topicId }: { topicId: string }) {
   const { data, why, error, isPending, refetch } = useFindings(topicId);
   const gate = useWithheld(topicId);
-  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" count={2} />;
+  const { terms, isPending: termsPending } = useRunTerms(topicId, data?.run);
+  if (isPending || gate.isPending || termsPending) return <LoadingState label="Loading the run's results" count={2} />;
   if (isRefusal(error))
     return (
       <Notice tone="info">
@@ -37,12 +38,12 @@ export default function Findings({ topicId }: { topicId: string }) {
           {hidden === 1 ? "1 paper is" : `${hidden} papers are`} hidden from the effects.
         </Notice>
       )}
-      <Effects topicId={topicId} run={data.run} papers={shown} agreed={data.agreed} />
+      <Effects run={data.run} papers={shown} agreed={data.agreed} terms={terms} />
       <section aria-labelledby="found-papers" className="flex flex-col gap-4">
         <h3 id="found-papers" className="font-bold">
           Paper by paper
         </h3>
-        <PaperByPaper topicId={topicId} run={data.run} papers={data.papers} withheld={withheld} />
+        <PaperByPaper topicId={topicId} run={data.run} papers={data.papers} withheld={withheld} terms={terms} />
       </section>
     </div>
   );

@@ -20,7 +20,8 @@ export const INITIAL_TABLE: QuestionTableState = { q: "", category: [], state: [
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
 /** The questions the address's search, categories and states pass, for a view that draws no table to pass them.
- *  The search reads what the table's row search reads: each column's text. */
+ *  The search reads what the table's row search reads: each column's text, all five fields, at every width. A column hidden
+ *  through the table's Columns menu drops out of the table's search, which this cannot see. */
 export function addressed(questions: readonly Question[], people: readonly Person[], s: QuestionTableState): Question[] {
   return questions.filter((q) => {
     const fields = [q.text, q.category, String(q.paperIds.length), stateLabel[stateOf(q)], holderNames(q, people)];

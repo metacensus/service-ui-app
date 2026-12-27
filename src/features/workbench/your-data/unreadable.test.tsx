@@ -207,4 +207,7 @@ describe("unreadText", () => {
       "The analysis can't read this field with this question: it sits on rows beside those it reads, so it drops no row by it. Choose another field or remove the filter.",
     );
   });
+  it("words an unset operator as it words not-in", () => {
+    expect(unreadText({ ...f, operator: AnalysisFilter_Operator.Unspecified }, false)).toBe(unreadText({ ...f, operator: AnalysisFilter_Operator.NotIn }, false));
+  });
 });

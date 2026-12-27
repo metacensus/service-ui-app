@@ -254,5 +254,5 @@ export function valueParts(analysis: Analysis): { value: string; more: string } 
 export const valueLine = (analysis: Analysis) => Object.values(valueParts(analysis)).filter(Boolean).join(" ");
 
 /** A table's cell as it reads: a label's text, or its value resolved. */
-export const cellText = (table: AnalysisTable, row: AnalysisTable["rows"][number], i: number, values: Values) =>
+export const analysisCellText = (table: AnalysisTable, row: AnalysisTable["rows"][number], i: number, values: Values) =>
   table.columns[i]?.role === AnalysisTable_Column_Role.Label ? (row.cells[i]?.text ?? "") : resolve(values, row.cells[i]?.value ?? "");
