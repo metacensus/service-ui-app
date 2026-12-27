@@ -205,7 +205,7 @@ describe("uploadReason", () => {
   it.each([
     [400, "it is not a PDF"],
     [404, "That version is no longer there."],
-    [413, "larger than 32 MiB"],
+    [413, "larger than the server accepts"],
   ])("says what a %i means", (status, text) => {
     expect(uploadReason(failed(status))).toContain(text);
   });
