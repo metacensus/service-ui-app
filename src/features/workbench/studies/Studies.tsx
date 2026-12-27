@@ -147,7 +147,7 @@ export type StudiesViewProps = {
   terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
-  /** At rest, the studies the live proposal touches and those an Apply just wrote. */
+  /** At rest, the studies the live proposal touches. */
   marks?: Marks;
   /** The list is folded to one line of names. */
   folded: boolean;
@@ -341,11 +341,7 @@ export function StudiesView(view: StudiesViewProps) {
       header: "Study",
       value: (row) => name(row.paperId),
       render: (row) => (
-        <span
-          className="flex flex-col gap-0.5"
-          data-proposed={row.proposed ? "" : undefined}
-          data-applied={touches(view.marks?.applied, row.paperId) ? "" : undefined}
-        >
+        <span className="flex flex-col gap-0.5" data-proposed={row.proposed ? "" : undefined}>
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
             <PaperLink topicId={view.topicId} paperId={row.paperId} />
@@ -694,7 +690,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCoun
  *  its arms' counts, expanding to the data drawn from it, and at its foot the member's
  *  confirmation of the revision as the run's inputs. A study a proposal
  *  changes shows the proposed state, and what it was; at rest, `marks` dots
- *  what the live proposal touches and flashes what an Apply wrote. */
+ *  what the live proposal touches. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
   return latest ? <Saved {...props} latest={latest} /> : null;

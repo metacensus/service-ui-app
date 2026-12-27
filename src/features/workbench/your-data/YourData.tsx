@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
 import { Notice, useToast } from "@metacensus/library-ui";
+import { pulse } from "../chat/focused";
 import { changeOf, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
 import { measureChange } from "../spec/measure";
-import { isComplete, type SpecContent, type SpecPatch } from "../spec/model";
+import { contentOf, isComplete, type SpecContent, type SpecPatch } from "../spec/model";
 import { PART_NAMES } from "../spec/parts";
 import { writeFailure } from "../spec/write";
+import { AgentMark } from "./AgentMark";
 import { selectionChange } from "./drops";
 import { PartEditor } from "./PartEditor";
 import { PapersLine } from "./PapersLine";
@@ -18,8 +20,8 @@ import { useRunData } from "./useRunData";
 /** The id of Your data's Counts control, which Run's Go to Counts focuses. */
 export const COUNTS_CONTROL = "wb-counts";
 
-/** The member's half of the plan: a list of its parts in three groups, and beside it the editor of the part chosen. A filter's edits count in the lines as they are ticked and are written once, by Done. A part a proposal changes shows the proposed state, and what it was; at rest, `marks` dots what the live proposal touches and flashes what an Apply wrote. */
-const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
+/** The member's half of the plan: a list of its parts in three groups, and beside it the editor of the part chosen. A filter's edits count in the lines as they are ticked and are written once, by Done. A part a proposal changes shows the proposed state, and what it was; at rest, `marks` dots what the live proposal touches and marks what the agent set. */
+const YourData = ({ topicId, view, spec, chat, proposed, marks }: SectionProps) => {
   const selection = view.content.selection;
   const was = spec.latest && spec.latest.selection;
   const { data, error } = useRunData(topicId, selection);
@@ -125,8 +127,25 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
     changeOf(proposed, part, key) ? { was: before } : undefined;
   const rest = (part: AnalysisSpec_Part, key = "") => ({
     pending: Boolean(changeOf(marks?.pending, part, key)),
-    applied: Boolean(changeOf(marks?.applied, part, key)),
   });
+  /** The agent's mark on a part it set, unless a proposal previews the part, which shows the proposal beside the saved revision's `was`. `text` says the part as its line does. */
+  const agent = (part: AnalysisSpec_Part, key: string, text: (selection: AnalysisSelection | undefined) => string): ReactNode => {
+    const set = marks?.set?.(part, key);
+    if (!set || changeOf(proposed, part, key)) return undefined;
+    const was = text(contentOf(set.before).selection);
+    const label = part === AnalysisSpec_Part.Filter ? fieldName(data, key) : PART_NAMES[part];
+    return (
+      <AgentMark
+        revision={set.revision}
+        by={set.by}
+        was={was === "Not set" ? "not set" : was}
+        onAsk={(line) => {
+          pulse(line);
+          chat.explain({ element: label, text: text(selection) });
+        }}
+      />
+    );
+  };
   const refusals = [...CLAUSES.map(([key, label]) => ({ label, filter: selection?.[key] })), ...filters.map((filter) => ({ label: fieldName(data, filter.field), filter }))].flatMap(
     ({ label, filter }) => {
       const refused = filter ? refusedOf(data, filter) : [];
@@ -154,6 +173,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             onChoose={choose}
             proposed={mark}
             rest={rest}
+            agent={agent}
             countsId={COUNTS_CONTROL}
           />
           <PapersLine topicId={topicId} data={data} shown={shown} />
