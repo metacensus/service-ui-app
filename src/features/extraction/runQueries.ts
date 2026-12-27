@@ -96,9 +96,9 @@ export function useRunSelection(topicId: string): UseQueryResult<RunSelection> {
 }
 
 /** The run the URL's `run` names, or the topic's newest sealed run; `null` when the topic has none, or none by that id. */
-export function useSelectedRun(topicId: string): UseQueryResult<Run | null> {
+export function useSelectedRun(topicId: string, enabled = true): UseQueryResult<Run | null> {
   const runId = useRunParam();
-  return useQuery({ ...runsQuery(topicId), select: (runs) => runSelection(runs, runId).run });
+  return useQuery({ ...runsQuery(topicId), enabled, select: (runs) => runSelection(runs, runId).run });
 }
 
 type Read<T> = Pick<UseQueryResult<T>, "data" | "error" | "isPending"> & { refetch: () => Promise<unknown> };
@@ -121,11 +121,11 @@ export function useRunTerms(topicId: string, run: Run | null | undefined) {
   return { terms, isPending: !!run && vocabularies.isPending };
 }
 
-/** The papers the chosen run holds results for; empty for a topic with no run. */
-export function useResultsPapers(topicId: string) {
-  const run = useSelectedRun(topicId);
+/** The papers the chosen run holds results for; empty for a topic with no run. Nothing is read while `enabled` is false. */
+export function useResultsPapers(topicId: string, enabled = true) {
+  const run = useSelectedRun(topicId, enabled);
   const runId = run.data?.id ?? "";
-  const papers = useQuery({ ...resultsQuery(topicId, runId), enabled: runId !== "", select: resultsPapers });
+  const papers = useQuery({ ...resultsQuery(topicId, runId), enabled: enabled && runId !== "", select: resultsPapers });
   return afterRun(run, papers, []);
 }
 
