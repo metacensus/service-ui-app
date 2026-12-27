@@ -1,5 +1,5 @@
 import { ApiError, type Judgment } from "@metacensus/library-api";
-import { runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
 import { isUnserved } from "@/lib/apiClient";
@@ -59,7 +59,7 @@ export function questionRowHeaders(
     : null;
 }
 
-export const questionField = (question: ReviewTaskQuestion) => runFieldName(question.entity ?? "", question.field);
+export const questionField = (question: ReviewTaskQuestion) => runFieldNames(question.entity ?? "", [question.field])[0];
 
 /** "n events = 2" */
 export const questionLabel = (question: ReviewTaskQuestion) => `${questionField(question)} = ${question.value_text}`;

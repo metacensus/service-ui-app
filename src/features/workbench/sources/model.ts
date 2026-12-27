@@ -2,7 +2,7 @@ import { type Analysis, type AnalysisPooledEstimate, type AnalysisSpec, type Res
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import { placeOf } from "@/lib/evidencePlace";
 import type { Names, Quote } from "../chat/seam";
-import { counted, runFieldName, type RunTerms } from "@metacensus/library-ui";
+import { counted, runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import { MEASURES, findingsOf, resolve, valuesOf } from "../result/model";
 import { modeIn, printedCell } from "../studies/model";
 
@@ -91,7 +91,7 @@ function recorded(analysis: Analysis, reference: string, context: SourceContext)
       // Until the paper's result is read, where its cells are printed is not known.
       if (row.from.length > 0 && !result) return undefined;
       const printed = distinct(row.from.flatMap((cell) => cellEvidence(result, cell.rowId, cell.field)));
-      const fields = [...new Set(row.from.map((cell) => runFieldName(rowOf(result, cell.rowId)?.entity ?? "", cell.field)))];
+      const fields = [...new Set(row.from.map((cell) => runFieldNames(rowOf(result, cell.rowId)?.entity ?? "", [cell.field])[0]))];
       return {
         label: measure,
         paperId: row.paperId,
@@ -147,7 +147,7 @@ function cellSource(reference: string, { run, results, terms }: SourceContext): 
   const value = printedCell(cell, terms);
   const entity = rowOf(result, rowId)?.entity;
   return {
-    label: runFieldName(entity ?? "", field),
+    label: runFieldNames(entity ?? "", [field])[0],
     paperId: result.paperId,
     value,
     how: modeIn(run, terms, field, result.schemaVersion, entity) || "As the run recorded it",

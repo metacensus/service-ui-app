@@ -139,9 +139,11 @@ const preview = (page: Page) => page.locator(".mc-preview");
 const dial = (page: Page) => page.getByRole("slider", { name: "Density" });
 const widths = (page: Page) => grid(page).getByRole("columnheader").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
 const heights = (page: Page) => page.locator("[data-row]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-const checked = (page: Page) => axe(page).analyze();
+// A closing overlay fades out, and axe reads its text mid-fade as low contrast; library-ui#951 keeps a closed tooltip mounted besides. Each check leaves closing overlays out.
+const closing = "[data-exiting]";
+const checked = (page: Page) => axe(page).exclude(closing).analyze();
 // An open preview's panel is a dialog named only by its trigger, which is library-ui's to name.
-const checkedPreviewing = (page: Page) => axe(page).disableRules(["aria-dialog-name"]).analyze();
+const checkedPreviewing = (page: Page) => axe(page).exclude(closing).disableRules(["aria-dialog-name"]).analyze();
 
 test("the tab opens quiet: horizontal heads read whole without their table's name, and each filled cell is a mark", async ({ page }) => {
   await open(page, "sample");
@@ -423,6 +425,22 @@ test("a filter narrows the rows and every other column's counts, shows as a toke
   expect((await checked(page)).violations).toEqual([]);
 });
 
+test("a chosen value past the first 50 stays in its panel when the search misses it, and unchecks from there", async ({ page }) => {
+  await open(page, "reading");
+  const panel = await openPanel(page, "value");
+  const search = panel.getByRole("searchbox", { name: "Find a value" });
+  await search.fill("4999");
+  await panel.getByRole("checkbox", { name: "4999", exact: true }).check();
+  await search.fill("no such value");
+  await expect(panel.getByRole("group", { name: "Values" }).getByRole("checkbox")).toHaveCount(1);
+  // Unchecked, it is only a miss of the search, so it leaves the list.
+  await panel.getByRole("checkbox", { name: "4999", exact: true }).click();
+  await expect(panel.getByText("No value matches.")).toBeVisible();
+  await closePanel(page);
+  await expect(tokens(page)).toHaveCount(0);
+  await expect(page.locator("[data-row]").first()).toBeVisible();
+});
+
 test("the paper column filters by paper with a token of its own", async ({ page }) => {
   await open(page, "visit");
   await expect(page.locator("[data-row]")).toHaveCount(3);
@@ -641,6 +659,22 @@ test("a field the pinned rows read differently says so, and Only fields that dif
   await expect(tray(page).getByTestId("differing")).toHaveText("0 of 3 fields");
 });
 
+test("a pinned row that fills no field says the row has no field to show, whatever the only-differing choice", async ({ page }) => {
+  await open(page, "sample");
+  const empty = "2021 Okafor · empty-row";
+  await pin(page, empty).click();
+  await expect(tray(page).locator("[data-field]")).toHaveCount(0);
+  await expect(tray(page)).toContainText("This row has no field to show.");
+  await expect(tray(page)).not.toContainText("No field differs");
+  // The choice, made while two rows are pinned, holds when one is left.
+  await pin(page, "2021 Okafor · read-row").click();
+  await only(page).check();
+  await unpin(page, "2021 Okafor · read-row").click();
+  await expect(only(page)).toHaveCount(0);
+  await expect(tray(page)).toContainText("This row has no field to show.");
+  await expect(tray(page)).not.toContainText("No field differs");
+});
+
 test("a pinned column reads the grid's rows in view at full text, and follows the grid's scroll", async ({ page }) => {
   await open(page, "reading");
   await pin(page, "value").click();
@@ -690,7 +724,9 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await closePanel(page);
   await expect(page.locator("[data-row]")).toHaveCount(2);
   await expect(tray(page).getByRole("columnheader", { name: V1 })).toContainText("Hidden by a filter");
-  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  // Escape returns focus to the slot, whose Tooltip then lies over the chips and takes a click (library-ui#941), so the chip's
+  // remove is pressed from the keyboard.
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).press("Enter");
   await expect(tray(page).getByRole("columnheader", { name: V1 })).not.toContainText("Hidden by a filter");
 
   await page.getByRole("button", { name: "Papers · 2 of 2 shown" }).click();
@@ -708,6 +744,16 @@ test("a filter never unpins: a hidden pinned row stays, marked, Mapping keeps th
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
   await expect(grid(page)).toBeVisible();
   await expect(tray(page)).toHaveCount(0);
+});
+
+// library-ui#941: the slot's Tooltip, shown as Escape returns focus to the slot, lies over the chips and takes the click.
+test.fixme("a click on a chip's remove control lands after Escape returns focus to the slot", async ({ page }) => {
+  await open(page, "visit");
+  await (await openPanel(page, "Paper")).getByRole("checkbox", { name: "2019 Lindqvist" }).check();
+  await closePanel(page);
+  await expect(slot(page, "Paper")).toBeFocused();
+  await tokens(page).getByRole("button", { name: /^Remove filter/ }).click();
+  await expect(tokens(page)).toHaveCount(0);
 });
 
 test("turning parent tables off drops the pins on their columns, and says so with the filters", async ({ page }) => {
