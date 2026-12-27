@@ -10,7 +10,7 @@ import {
   type EffectFields,
   type LeftOut,
   type PaperResult,
-  UNREAD,
+  UNREAD_PAPER,
 } from "../model/findings";
 
 const SCALES = { log: "Log", linear: "Linear" } as const;
@@ -43,7 +43,7 @@ function Picker({
 
 const why = ({ reason, field }: LeftOut, entity: string) =>
   ({
-    ...UNREAD,
+    ...UNREAD_PAPER,
     "no-row": `It holds no ${entity} row.`,
     missing: `Its ${field} has no value.`,
     rejected: `A member rejected its ${field}.`,
