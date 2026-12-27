@@ -45,12 +45,13 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
-export const StateGlyph = ({ state }: { state: QuestionState }) => {
+/** A state's glyph and its word; `bare` shows the glyph alone, the word heard and on hover. */
+export const StateGlyph = ({ state, bare = false }: { state: QuestionState; bare?: boolean }) => {
   const Glyph = stateGlyph[state];
   return (
-    <span className="inline-flex items-center gap-1 text-sm">
+    <span className="inline-flex items-center gap-1 text-sm" title={bare ? stateLabel[state] : undefined}>
       <Glyph aria-hidden />
-      <span>{stateLabel[state]}</span>
+      <span className={bare ? "sr-only" : undefined}>{stateLabel[state]}</span>
     </span>
   );
 };
@@ -86,12 +87,14 @@ export const HoldButton = ({
   userId,
   onSaved,
   compact,
+  describedBy,
 }: {
   topicId: string;
   question: Question;
   userId: string | undefined;
   onSaved?: () => void;
   compact?: boolean;
+  describedBy?: string;
 }) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
@@ -104,6 +107,7 @@ export const HoldButton = ({
         variant="secondary"
         size={compact ? "compact" : "default"}
         aria-label={`${label}: ${question.text}`}
+        aria-describedby={describedBy}
         disabled={setHold.isPending}
         onClick={() => setHold.mutate({ questionId: question.id, held }, { onSuccess: onSaved })}
       >

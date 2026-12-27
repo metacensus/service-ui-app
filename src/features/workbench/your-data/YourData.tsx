@@ -9,6 +9,7 @@ import { PART_NAMES } from "../spec/parts";
 import { writeFailure } from "../spec/write";
 import { selectionChange } from "./drops";
 import { PartEditor } from "./PartEditor";
+import { PapersLine } from "./PapersLine";
 import { PartsList } from "./PartsList";
 import { CLAUSES, chosenKey, fieldName, filterText, panelChange, panelSelection, refusedAlert, refusedOf, slotFilter, takenBy, unreadOf, VALUES, type Chosen, type Slot } from "./model";
 import { savedBy } from "./save";
@@ -117,7 +118,9 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
             ? PART_NAMES[AnalysisSpec_Part.Measure]
             : part.kind === "counts"
               ? PART_NAMES[AnalysisSpec_Part.Counts]
-              : PART_NAMES[AnalysisSpec_Part.Derived];
+              : part.kind === "tally"
+                ? PART_NAMES[AnalysisSpec_Part.Tally]
+                : PART_NAMES[AnalysisSpec_Part.Derived];
   const mark = (part: AnalysisSpec_Part, key: string | undefined, before: string) =>
     changeOf(proposed, part, key) ? { was: before } : undefined;
   const rest = (part: AnalysisSpec_Part, key = "") => ({
@@ -139,19 +142,22 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
       {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="problem">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
-        <PartsList
-          data={data}
-          selection={selection}
-          shown={shown}
-          was={was}
-          ready={isComplete(view.content)}
-          unread={unread}
-          chosen={chosen}
-          onChoose={choose}
-          proposed={mark}
-          rest={rest}
-          countsId={COUNTS_CONTROL}
-        />
+        <div className="flex min-w-0 flex-col gap-3">
+          <PartsList
+            data={data}
+            selection={selection}
+            shown={shown}
+            was={was}
+            ready={isComplete(view.content)}
+            unread={unread}
+            chosen={chosen}
+            onChoose={choose}
+            proposed={mark}
+            rest={rest}
+            countsId={COUNTS_CONTROL}
+          />
+          <PapersLine topicId={topicId} data={data} shown={shown} />
+        </div>
         <PartEditor
           key={chosen ? chosenKey(chosen) : "none"}
           chosen={chosen}
@@ -173,6 +179,7 @@ const YourData = ({ topicId, view, spec, proposed, marks }: SectionProps) => {
           onDiscard={close}
           measure={{ value: pendingMeasure ?? selection?.measure ?? null, onChange: setMeasure }}
           counts={{ comparability: view.content.comparability, topicId, onSave: (counts, removed) => edit((content) => ({ patch: countsChange(content, counts, removed) })) }}
+          onTally={(tally) => select(() => ({ tally }))}
           values={{ value: includeDerived ? "derived" : "reported", onChange: (chosen) => select(() => ({ includeDerived: chosen === "derived" })) }}
         />
       </div>

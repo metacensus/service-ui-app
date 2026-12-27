@@ -1,17 +1,16 @@
 import "@/features/pdf-reader";
-import { DataTable, SourceRef, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
+import { DataTable, SourceRef, counted, type DataTableColumn, type RunTerms } from "@metacensus/library-ui";
 import { ReadingLayout } from "@metacensus/library-ui/pdf";
 import type { Question, Result, Run } from "@metacensus/library-api";
 import { PaperLink } from "@/features/papers";
 import { cellSubject, cellText, runEvidence, useRunTerms, usePaperPdf } from "@/features/extraction";
+import { dataTableHref } from "@/features/reviewer-workspace/model/returnContext";
 import { useRouterLink } from "@/lib/routerLink";
 import type { FoundPaper } from "../hooks/useFindings";
 import { usePlace } from "../hooks/usePlace";
 import { withheldReason } from "../model/evidenceQuestion";
 import { UNREAD } from "../model/findings";
 import { bandOf, cellOf, countsOf, type BandRow, type BandTable } from "../model/band";
-
-const NONE = "·";
 
 function EntityTable({ table, paper, evidence, terms }: { table: BandTable; paper: FoundPaper; evidence: ReturnType<typeof runEvidence>; terms: RunTerms }) {
   const columns: DataTableColumn<BandRow>[] = [
@@ -50,13 +49,16 @@ function EntityTable({ table, paper, evidence, terms }: { table: BandTable; pape
   );
 }
 
+/** The id of the findings a paper's count opens. */
+const findingsId = (paperId: string) => `findings-${paperId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+
 /** Mounted only while its row is open, so the paper's file list is read then. */
 function PaperBand({ run, paper, result, terms }: { run: Run; paper: FoundPaper; result: Result; terms: RunTerms }) {
   const evidence = runEvidence({ ...paper, pdf: usePaperPdf(paper), terms });
   const { tables, stray } = bandOf(run, result, terms);
   return (
     <ReadingLayout evidence={evidence}>
-      <div className="flex w-full flex-col gap-4 [contain:inline-size]">
+      <div id={findingsId(paper.paperId)} className="flex w-full flex-col gap-4 [contain:inline-size]">
         {tables.map((table) => (
           <EntityTable key={table.entity} table={table} paper={paper} evidence={evidence} terms={terms} />
         ))}
@@ -77,11 +79,28 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
   const [place, setPlace] = usePlace();
   const link = useRouterLink();
   const dataPath = (paperId: string) => {
-    const params = new URLSearchParams({ mode: "table", open: paperId, paper: paperId, run: run.id });
-    return link(`/topics/${topicId}/topic-review/data?${params}`);
+    return link(dataTableHref(`/topics/${topicId}/topic-review`, { open: [paperId], paper: paperId }, run.id));
   };
   const noRead = (p: FoundPaper) => withheld.has(p.paperId) || !!p.unread;
   const counts = (p: FoundPaper) => (noRead(p) || !p.result ? undefined : countsOf(p.result));
+
+  /** A count that opens the paper's findings, which list the records and values it counts; a paper with none to open, or none read, says so. */
+  const countButton = (p: FoundPaper, n: number | undefined, one: string, many: string) => {
+    if (n === undefined) return <span className="text-muted-foreground">Not read</span>;
+    if (n === 0) return counted(n, one, many);
+    const open = place.found.includes(p.paperId);
+    return (
+      <button
+        type="button"
+        className="underline"
+        aria-expanded={open}
+        aria-controls={open ? findingsId(p.paperId) : undefined}
+        onClick={() => void setPlace({ found: open ? place.found.filter((id) => id !== p.paperId) : [...place.found, p.paperId] })}
+      >
+        {counted(n, one, many)}
+      </button>
+    );
+  };
 
   const columns: DataTableColumn<FoundPaper>[] = [
     {
@@ -103,17 +122,18 @@ export default function PaperByPaper({ topicId, run, papers, withheld }: Props) 
     },
     {
       key: "rows",
-      header: "Rows",
+      header: "Records",
       sortable: true,
       value: (p) => counts(p)?.rows ?? 0,
-      render: (p) => counts(p)?.rows ?? NONE,
+      render: (p) => countButton(p, counts(p)?.rows, "record", "records"),
     },
     {
       key: "values",
-      header: "Values",
+      description: "A cell holding a value counts once, however many values it lists.",
+      header: "Answers found",
       sortable: true,
       value: (p) => counts(p)?.values ?? 0,
-      render: (p) => counts(p)?.values ?? NONE,
+      render: (p) => countButton(p, counts(p)?.values, "answer", "answers"),
     },
     {
       key: "data",

@@ -135,6 +135,12 @@ export function withRun(href: string, runId?: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}${run}`;
 }
 
+/** A link into Data's table: `base` is the review page, `table` the state it opens with. */
+export function dataTableHref(base: string, table: Partial<TableState>, runId?: string): string {
+  const params = new URLSearchParams({ mode: "table", ...tableStateParams({ ...EMPTY_TABLE_STATE, ...table }) });
+  return withRun(`${base}/data?${params}`, runId);
+}
+
 /** Unit href that remembers where it was opened from (mode + table snapshot) and the selected run. */
 export function unitHrefWithOrigin(
   base: string,
