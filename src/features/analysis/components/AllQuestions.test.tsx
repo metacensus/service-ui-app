@@ -3,7 +3,7 @@ import type { Question } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate: vi.fn() }),
@@ -21,6 +21,9 @@ import { INITIAL_PLACE, type AnalysisPlace } from "../model/place";
 import AllQuestions from "./AllQuestions";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// jsdom has no ResizeObserver, which DataTable reads to size its columns.
+beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;
@@ -59,6 +62,15 @@ const mount = (place: AnalysisPlace) => {
 describe("Claim all shown outside the table", () => {
   it.each(["status", "person"] as const)("in By %s, counts and claims only what the address passes", (view) => {
     const button = mount({ ...INITIAL_PLACE, view, category: ["Alpha"] });
+    expect(button?.textContent).toBe("Claim 2 questions");
+    act(() => button!.click());
+    expect(mutate).toHaveBeenCalledWith(["q1", "q3"]);
+  });
+});
+
+describe("Claim all shown in the table's toolbar", () => {
+  it("in By category, counts and claims what the table's facets pass", () => {
+    const button = mount({ ...INITIAL_PLACE, view: "category", category: ["Alpha"] });
     expect(button?.textContent).toBe("Claim 2 questions that match");
     act(() => button!.click());
     expect(mutate).toHaveBeenCalledWith(["q1", "q3"]);

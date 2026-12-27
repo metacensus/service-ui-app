@@ -20,7 +20,9 @@ export const INITIAL_TABLE: QuestionTableState = { q: "", category: [], state: [
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
 
 /** The questions the address's search, categories and states pass, for a view that draws no table to pass them.
- *  The search reads what the table's row search reads: each column's text. */
+ *  The search reads each column's text, all five fields at every width. DataTable's own search skips a column its `hideBelow`
+ *  hides at a narrow width, so a search on a held-by name or a reference count can pass a question here that the table, narrow,
+ *  does not. That is acceptable: the views that call this draw no table, and a person who types a search sees every question it counts. */
 export function addressed(questions: readonly Question[], people: readonly Person[], s: QuestionTableState): Question[] {
   return questions.filter((q) => {
     const fields = [q.text, q.category, String(q.paperIds.length), stateLabel[stateOf(q)], holderNames(q, people)];
