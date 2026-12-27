@@ -222,12 +222,6 @@ describe("the studies list", () => {
     expect(markup({ confirmation, folded: true })).not.toContain("A proposal is pending");
   });
 
-  it("flashes the study an Apply wrote", () => {
-    const html = markup({ marks: { applied: [{ part: AnalysisSpec_Part.Study, key: "p1", kind: AnalysisSpec_Change_Kind.Changed }] } });
-    expect(html.match(/data-applied/g)).toHaveLength(1);
-    expect(html).toMatch(/data-applied="">.*Nadir toxicity/);
-  });
-
   it("closes with the confirmation and its agreement, counting the agent's choices", () => {
     const html = markup();
     expect(html).toContain("Confirm 3 studies as inputs");

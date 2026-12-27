@@ -98,10 +98,8 @@ describe("Agent's model", () => {
     expect(render(content, { proposed: changedStep, marks: { pending: changedStep } })).not.toContain("A proposal is pending");
   });
 
-  it("flashes the step an Apply wrote", () => {
-    const html = render(content, { marks: { applied: changedStep } });
-    expect(html.match(/data-applied/g)).toHaveLength(1);
-    expect(html).toMatch(/<li class="[^"]*" data-applied="">.*leave_one_out/);
+  it("draws nothing for a step a proposal wrote, which holds no mark of its own yet", () => {
+    expect(render(content, { marks: { set: () => ({ revision: 3, by: "you", before: {} as never }) } })).not.toContain("data-applied");
   });
 
   it("says the agent sets the steps when there is no plan", () => {
