@@ -5,6 +5,7 @@ import { createFake, type AgentMessage } from "../src/features/workbench/fake/fa
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { stepsFixture } from "../src/features/workbench/model-steps/fixtures";
+import { struck } from "../src/features/workbench/model-steps/steps";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -138,4 +139,76 @@ test("a spec whose conversation holds no proposal makes no read of an earlier re
   await expect(mark(model)).toHaveCount(0);
   await expect(model.locator("[data-agent-step]")).toHaveCount(0);
   expect(reads).toEqual([]);
+});
+
+/** The agent drops step s4 and the tau_squared parameter of step s3. */
+const removal = (): AgentMessage => {
+  const spec = stepsFixture().specs.at(-1)!;
+  return {
+    text: "Drops the heterogeneity step and the variance estimator.",
+    proposal: proposalOver(spec, {
+      plan: spec.plan.filter((step) => step.step !== "s4").map((step) => (step.step === "s3" ? { ...step, params: step.params.filter((p) => p.name !== "tau_squared") } : step)),
+    }),
+  };
+};
+
+async function useRemoval(page: Page) {
+  const { chat, model } = await open(page, [removal()]);
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
+  await expect(block.last()).toBeVisible();
+  await block.getByRole("button", { name: /^Use \d+/ }).click();
+  await expect(block).toContainText("Used");
+  await expect(model.getByRole("listitem")).toHaveCount(6);
+  return { chat, model, block };
+}
+
+test("a removed step leaves a marker where it was, with the step struck through and its reason on hover, after a reload too", async ({ page }) => {
+  const { chat, model } = await useRemoval(page);
+  const tooltip = page.locator(".mc-tooltip");
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await expect(model.locator("[data-agent-removed]")).toHaveCount(1);
+      await expect(chat.getByRole("log")).toContainText("Drops the heterogeneity step");
+    }
+    const marker = model.locator("[data-agent-removed='s4']");
+    await expect(marker).toHaveCount(1);
+    await expect(model.getByRole("listitem")).toHaveCount(6);
+    // Between its neighbours: after the pooling step, before the forest plot.
+    const order = await model.getByRole("listitem").evaluateAll((items) => items.map((li) => (li.querySelector("[data-agent-removed]") ? "marker" : (li.textContent ?? "").slice(0, 8))));
+    expect(order.indexOf("marker")).toBe(3);
+    await page.mouse.move(1400, 880);
+    await marker.hover();
+    await expect(tooltip).toContainText("Removed by the agent:");
+    await expect(tooltip).toContainText("Shows how far the studies disagree.");
+    await expect(tooltip).toContainText(struck("heterogeneity(pool=s3)"));
+    await page.mouse.move(1400, 880);
+  }
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a step the agent removed a parameter of is highlighted, and its hover names the parameter in words, and in Calls as name=value struck through", async ({ page }) => {
+  const { model } = await useRemoval(page);
+  const tooltip = page.locator(".mc-tooltip");
+  await expect(model.locator("li[data-agent-step='s3']")).toHaveCount(1);
+  await expect(model.locator("[data-agent-param]")).toHaveCount(0);
+  await model.getByRole("button", { name: /^Pools the studies/ }).hover();
+  await expect(tooltip).toContainText("Removed by the agent: restricted maximum likelihood");
+  await page.mouse.move(1400, 880);
+  await model.getByRole("radio", { name: "Calls" }).check({ force: true });
+  await model.locator("pre [data-agent-step='s3'] > [role='group']").first().hover();
+  await expect(tooltip).toContainText(`Removed by the agent: ${struck("tau_squared=reml")}`);
+  await expect(model.locator("pre [data-agent-removed='s4']")).toHaveCount(1);
+});
+
+test("Undo, a later write by the member, clears both the marker and the highlight, after a reload too", async ({ page }) => {
+  const { model, block } = await useRemoval(page);
+  await block.getByRole("button", { name: "Undo" }).click();
+  await expect(model.locator("[data-agent-removed]")).toHaveCount(0);
+  await expect(model.locator("[data-agent-step]")).toHaveCount(0);
+  await page.reload();
+  await expect(model.getByRole("listitem")).toHaveCount(6);
+  await expect(model.locator("[data-agent-removed]")).toHaveCount(0);
+  await expect(model.locator("[data-agent-step]")).toHaveCount(0);
 });
