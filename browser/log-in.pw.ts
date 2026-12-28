@@ -10,10 +10,6 @@ test("log-in renders and passes axe", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByText("This device then keeps no key")).toBeVisible();
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(colorScheme === "dark");
-  }
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

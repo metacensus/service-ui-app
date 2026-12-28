@@ -89,6 +89,8 @@ const serve = async (page: Page) => {
 const DRAWER = '[data-testid="table-drawer"]';
 const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', DRAWER];
 const OVERLAY = ".mc-tooltip, .mc-preview";
+/** The retries of a wait on the page: a tooltip shows or hides in tens of milliseconds, and the default retries spread over a second. */
+const QUICK = { intervals: [10, 20, 40, 80] };
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
 type Found = { at: string; selector: string; name: string; why: string; focusable: boolean; clipped: string[] };
@@ -191,12 +193,12 @@ const collect = (page: Page, scopes: string[]) =>
  * only in pointer modality, which a pointer's move sets and a key press clears, so the pointer moves there in steps,
  * as a hand does, and a hover after a keyboard focus is a pointer's hover again.
  */
-const quiet = async (page: Page) => {
+const quiet = async (page: Page, settle = true) => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   const box = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + 2);
   await page.mouse.move(box.x + 8, box.y + box.height / 2, { steps: 3 });
-  await expect(page.locator(OVERLAY)).toHaveCount(0);
+  if (settle) await expect.poll(() => page.locator(OVERLAY).count(), QUICK).toBe(0);
 };
 
 /**
@@ -283,7 +285,7 @@ const ownOverlay = (page: Page, at: string) =>
   );
 /** Waits for the element's own overlay, and returns whether it showed. */
 const showsOwn = (page: Page, at: string) =>
-  expect.poll(() => ownOverlay(page, at), { timeout: 2000 }).not.toBeNull().then(() => true, () => false);
+  expect.poll(() => ownOverlay(page, at), { timeout: 2000, ...QUICK }).not.toBeNull().then(() => true, () => false);
 
 /**
  * Runs the audit over `scopes`, by default the legend, the tree and the drawer, whichever are open: each element it
@@ -315,7 +317,7 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
         const words = (await ownOverlay(page, item.at)) ?? "";
         return item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
       };
-      const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000 }).toBe(0).then(() => [], () => lostWords());
+      const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000, ...QUICK }).toBe(0).then(() => [], () => lostWords());
       if (lost.length > 0) faults.push(`${said} is clipped, and its overlay leaves out ${JSON.stringify(lost)}`);
     }
     await quiet(page);
@@ -326,7 +328,8 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
     await target.focus();
     const focused = await showsOwn(page, item.at);
     if (!focused) faults.push(`${said} shows no tooltip or preview on keyboard focus`);
-    await quiet(page);
+    // The next element's own overlay is told from this one's by `ownOverlay`, so this one need not have closed.
+    await quiet(page, false);
   }
   await page.evaluate(() => document.querySelectorAll("[data-audit]").forEach((el) => el.removeAttribute("data-audit")));
   expect(faults, "every control and mark names itself on hover and focus").toEqual([]);
@@ -358,47 +361,64 @@ const openToggles = async (page: Page) => {
   while ((await closed.count()) > 0) await closed.first().click();
 };
 
-test("every control and mark on the Schema page names itself on hover and keyboard focus, through the legend, tree, Mapping and Rows", async ({ page }) => {
-  test.setTimeout(240_000);
-  const seen = new Set<string>();
-  await load(page);
-  // The tree lands with every tab opened.
-  await expect(page.locator('button[data-tab][aria-expanded="false"]')).toHaveCount(0);
-  await audit(page, seen);
+test.describe("every control and mark on the Schema page names itself on hover and keyboard focus", () => {
+  // The walk is cut into parts that run in parallel: each is a long run of hovers a tooltip's delay paces.
+  test.describe.configure({ timeout: 240_000 });
 
-  await page.locator('button[data-table="arm"]').click();
-  await expect(page.getByTestId("mapping-graph")).toBeVisible();
-  await openToggles(page);
-  await audit(page, seen);
-
-  await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await expect(grid(page)).toBeVisible();
-  for (const level of [0, 1, 2]) {
-    await dial(page).fill(String(level));
+  test("through the legend, tree and Mapping", async ({ page }) => {
+    const seen = new Set<string>();
+    await load(page);
+    // The tree lands with every tab opened.
+    await expect(page.locator('button[data-tab][aria-expanded="false"]')).toHaveCount(0);
     await audit(page, seen);
-  }
 
-  // A sort, a filter, so a chip shows, a grouping, the parent tables joined, and a row and a column pinned to compare.
-  await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
-  await closePanel(page);
-  await (await openPanel(page, "note")).getByRole("checkbox", { name: KINDS.gap.label, exact: true }).check();
-  await closePanel(page);
-  await expect(drawer(page).getByRole("group", { name: "Filters" })).toBeVisible();
-  await drawer(page).getByLabel("Group rows").selectOption({ label: "Paper" });
-  await drawer(page).getByRole("checkbox", { name: "Include parent tables" }).check();
-  // Pinned from the keyboard: the tray a pin opens moves the grid under a resting pointer, whose hover then never ends.
-  await grid(page).getByRole("button", { name: /^Pin 2021 Okafor · a1 to compare$/ }).press("Enter");
-  await grid(page).getByRole("button", { name: /^Pin .*shade to compare$/ }).first().press("Enter");
-  await expect(page.getByTestId("compare-tray")).toBeVisible();
-  for (const level of [0, 2]) {
-    await dial(page).fill(String(level));
+    await page.locator('button[data-table="arm"]').click();
+    await expect(page.getByTestId("mapping-graph")).toBeVisible();
+    await openToggles(page);
     await audit(page, seen);
-  }
+  });
+
+  test("through Rows at each density", async ({ page }) => {
+    const seen = new Set<string>();
+    await load(page);
+    await page.locator('button[data-table="arm"]').click();
+    await drawer(page).getByRole("tab", { name: "Rows" }).click();
+    await expect(grid(page)).toBeVisible();
+    for (const level of [0, 1, 2]) {
+      await dial(page).fill(String(level));
+      await audit(page, seen, [DRAWER]);
+    }
+  });
+
+  test("through Rows sorted, filtered, grouped, joined and pinned", async ({ page }) => {
+    // The pin pressed below is checked unpinned in the densities' test, where it is audited as the walk always did.
+    const seen = new Set<string>(["button[data-col].mc-icon-button Pin 2021\u00a0Okafor · a1 to compare"]);
+    await load(page);
+    await page.locator('button[data-table="arm"]').click();
+    await drawer(page).getByRole("tab", { name: "Rows" }).click();
+    await expect(grid(page)).toBeVisible();
+    // A sort, a filter, so a chip shows, a grouping, the parent tables joined, and a row and a column pinned to compare.
+    await (await openPanel(page, "amount")).getByRole("radio", { name: "Descending" }).check();
+    await closePanel(page);
+    await (await openPanel(page, "note")).getByRole("checkbox", { name: KINDS.gap.label, exact: true }).check();
+    await closePanel(page);
+    await expect(drawer(page).getByRole("group", { name: "Filters" })).toBeVisible();
+    await drawer(page).getByLabel("Group rows").selectOption({ label: "Paper" });
+    await drawer(page).getByRole("checkbox", { name: "Include parent tables" }).check();
+    // Pinned from the keyboard: the tray a pin opens moves the grid under a resting pointer, whose hover then never ends.
+    await grid(page).getByRole("button", { name: /^Pin 2021 Okafor · a1 to compare$/ }).press("Enter");
+    await grid(page).getByRole("button", { name: /^Pin .*shade to compare$/ }).first().press("Enter");
+    await expect(page.getByTestId("compare-tray")).toBeVisible();
+    for (const level of [0, 2]) {
+      await dial(page).fill(String(level));
+      await audit(page, seen, [DRAWER]);
+    }
+  });
 });
 
 test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a gap with no reason reads \"Not given\" from the run's terms", async ({ page }) => {
   await load(page);
-  const preview = page.locator(".mc-preview");
+  const preview = page.locator(".mc-preview:not([data-exiting])");
   await pointAt(page, page.locator('[data-strip]').first());
   await expect(preview).toContainText("study");
   await expect(preview).toContainText("2 rows");
