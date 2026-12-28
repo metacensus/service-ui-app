@@ -1,3 +1,4 @@
+import { displayScript } from "@metacensus/library-ui";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { readdirSync, readFileSync } from "node:fs";
@@ -82,6 +83,15 @@ function pdfjsAssets(): Plugin {
   };
 }
 
+// library-ui's display runtime, inline in the head: the stored theme and motion choices are on <html> before the
+// first paint. The package holds the script, so the page never carries a copy.
+function displayRuntime(): Plugin {
+  return {
+    name: "display-runtime",
+    transformIndexHtml: () => [{ tag: "script", children: displayScript, injectTo: "head-prepend" }],
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Dev-server-only vars (no VITE_ prefix → not exposed to the client bundle).
   // The dev server stands in for the consumer's reverse proxy, putting the API
@@ -91,7 +101,7 @@ export default defineConfig(({ mode }) => {
   const apiProxyTarget = env.API_PROXY_TARGET || "http://localhost:3001";
 
   return {
-    plugins: [react(), tailwindcss(), pdfjsAssets()],
+    plugins: [react(), tailwindcss(), pdfjsAssets(), displayRuntime()],
     define: { __PDFJS_VERSION__: JSON.stringify(assetsVersion) },
     resolve: {
       alias: {
