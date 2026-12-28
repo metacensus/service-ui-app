@@ -6,14 +6,16 @@ import { gradeOptions } from "./review";
 /** A guideline statement as its proposer drafts it. */
 export type GuidelineDraft = PropGuideline & { text: string };
 
-export const blankGuideline: GuidelineDraft = {
-  text: "",
+/** What a statement without a guideline reads as: no level, no questions. */
+export const noGuideline: PropGuideline = {
   level: "",
   strength: "",
-  questionIds: [],
+  evidence: [],
   reason: "",
   publishedLevel: "",
 };
+
+export const blankGuideline: GuidelineDraft = { ...noGuideline, text: "" };
 
 /** The questions a statement may rest on: those whose every holder has submitted. */
 export const answeredQuestions = (questions: readonly Question[]) => questions.filter((q) => stateOf(q) === "answered");
@@ -42,7 +44,7 @@ const offers = (options: readonly MethodologyOption[], value: string) => options
 export function guidelineErrors(draft: GuidelineDraft, { levels, strengths }: Scales) {
   const errors: Partial<Record<keyof GuidelineDraft, string>> = {};
   if (!draft.text.trim()) errors.text = "Write the statement.";
-  if (draft.questionIds.length === 0) errors.questionIds = "Choose the questions it rests on.";
+  if (draft.evidence.length === 0) errors.evidence = "Choose the questions it rests on.";
   if (!offers(levels, draft.level)) errors.level = "Choose its level of evidence.";
   if (strengths.length > 0 && !offers(strengths, draft.strength)) errors.strength = "Choose its strength.";
   if (draft.publishedLevel && !offers(levels, draft.publishedLevel)) errors.publishedLevel = "Choose a level the scale holds.";

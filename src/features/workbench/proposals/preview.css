@@ -1,10 +1,8 @@
-/* The canvas, [data-wb-canvas], under a preview, keyed off the marks the
-   sections set: data-proposed on what a proposal changes and data-applied on
-   what an Apply wrote. While previewing, everything beside the path to a
-   proposed element dims to 45% over 120ms, and a step or study row it changes
-   takes the agent's fill and a ring that pulses once; after an Apply, the
-   written controls, steps and study rows flash in the member's colour. Reduced motion keeps the
-   fill and drops the pulse and the flash. */
+/* The canvas, [data-wb-canvas], under a preview, keyed off the mark the
+   sections set: data-proposed on what a proposal changes. While previewing,
+   everything beside the path to a proposed element dims to 45% over 120ms,
+   and a step or study row it changes takes the agent's fill and a ring that
+   pulses once. Reduced motion keeps the fill and drops the pulse. */
 
 :where([data-wb-canvas] *) {
   transition: opacity 120ms ease-out;
@@ -32,23 +30,10 @@
   [data-wb-canvas][data-previewing] tr:has(> td [data-proposed]) {
     animation: wb-ring 1s ease-out 1;
   }
-
-  [data-wb-canvas] [data-applied]:not(td [data-applied]),
-  [data-wb-canvas] tr:has(> td [data-applied]) {
-    border-radius: 4px;
-    animation: wb-applied 1s ease-out 1;
-  }
 }
 
 @keyframes wb-ring {
   from {
     outline-offset: 6px;
-  }
-}
-
-@keyframes wb-applied {
-  from {
-    background: color-mix(in srgb, var(--wb-confirmed) 30%, transparent);
-    box-shadow: 0 0 0 2px var(--wb-confirmed);
   }
 }

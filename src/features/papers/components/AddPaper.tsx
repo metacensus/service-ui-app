@@ -1,5 +1,5 @@
 import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
+import { useRouterLink } from "@/lib/routerLink";
 import {
   filesQuery,
   stageLabels,
@@ -7,6 +7,7 @@ import {
   uploadFile,
   versionsQuery,
 } from "@/features/paper/files";
+import { maxFileBytesQuery, pdfError, pdfHint } from "@/features/paper/pdf";
 import {
   ApiError,
   type Publication,
@@ -23,10 +24,10 @@ import {
   StatusLine,
   publicationDateText,
 } from "@metacensus/library-ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
-import { pdfError } from "../model/pdf";
+import { paperPath } from "./PaperLink";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 
 type AddPaperDialogProps = {
@@ -62,14 +63,15 @@ const addRefusal = (error: unknown): string | undefined =>
 /** One DOI or PMID, looked up, then added to the topic, with an optional PDF uploaded after. */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const link = useRouterLink();
   const [entry, setEntry] = useState("");
   const [invalid, setInvalid] = useState(false);
 
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [stage, setStage] = useState<Exclude<Stage, Stage.Unspecified>>(Stage.VersionOfRecord);
-  const fileError = pdfError(files);
+  const { data: maxFileBytes } = useQuery(maxFileBytesQuery);
+  const fileError = pdfError(files, maxFileBytes);
   const pdf = fileError ? undefined : files[0];
 
   const lookUp = useMutation({ mutationFn: lookUpPublication });
@@ -81,28 +83,31 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
         queryClient.invalidateQueries({ queryKey: filesQuery(publication.id).queryKey }),
         queryClient.invalidateQueries({ queryKey: versionsQuery(publication.id).queryKey }),
       ]);
-      toast({ title: "Paper added with its PDF" });
-      onDone();
     },
   });
   const add = useMutation({
     mutationFn: (publication: Publication) => addPaper(topicId, publication.id),
     onSuccess: async (_, publication) => {
       await queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey });
-      if (pdf) {
-        upload.mutate({ publication, file: pdf });
-      } else {
-        toast({ title: "Paper added" });
-        onDone();
-      }
+      if (pdf) upload.mutate({ publication, file: pdf });
     },
   });
+  // The step after the add: the paper is in, and nothing is left to upload.
+  const added = add.isSuccess && (!pdf || upload.isSuccess) ? add.data : undefined;
 
   const busy = add.isPending || upload.isPending;
   useEffect(() => {
     onBusy?.(busy);
     return () => onBusy?.(false);
   }, [busy, onBusy]);
+
+  const another = () => {
+    setEntry("");
+    setFiles([]);
+    lookUp.reset();
+    add.reset();
+    upload.reset();
+  };
 
   const choose = (chosen: FileList | null | undefined) => {
     setFiles(Array.from(chosen ?? []));
@@ -147,6 +152,26 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
           : "The paper was added. Choose its PDF to upload it."
         : "Adding it puts it in the topic for screening.";
 
+  if (added) {
+    const paper = link(paperPath(topicId, added.id));
+    return (
+      <div className="grid gap-4">
+        <StatusLine state="done">{pdf ? "Added with its PDF." : "Added."}</StatusLine>
+        <div className="flex flex-wrap gap-2">
+          <Button href={paper.href} {...paper.linkProps}>
+            Open the paper
+          </Button>
+          <Button variant="secondary" onClick={another}>
+            Add another
+          </Button>
+          <Button variant="text" onClick={onDone}>
+            Done
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-4">
       <form className="grid gap-2" onSubmit={onLookUp}>
@@ -183,7 +208,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
       {publication && (
         <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
           <DescriptionList items={items} />
-          <Field error={fileError} description="Optional. One PDF, at most 32 MiB, dropped here or chosen.">
+          <Field error={fileError} description={`Optional. ${pdfHint(maxFileBytes)} Dropped here or chosen.`}>
             <Label>PDF</Label>
             <Input
               ref={input}

@@ -1,12 +1,11 @@
 import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
-import { Button, Field, Input, Label, RadioGroup, Select, StatusLine } from "@metacensus/library-ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Button, Field, Input, Label, Choice, Select, StatusLine } from "@metacensus/library-ui";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
 import {
   filesQuery,
-  maxBytes,
   stageLabels,
   uploadReason,
   uploadFile,
@@ -14,6 +13,7 @@ import {
   versionsQuery,
   type VersionChoice,
 } from "./files";
+import { maxFileBytesQuery, pdfError, pdfHint } from "./pdf";
 
 /** The version select's value before a version is picked. */
 const choose = "";
@@ -28,8 +28,6 @@ const stageOptions = Object.entries(stageLabels).map(([value, label]) => ({
   value: value as Named,
   label,
 }));
-
-const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
 /** One PDF, uploaded as a file of a version the publication holds or of one named here. */
 export function Upload({
@@ -68,13 +66,8 @@ export function Upload({
     },
   });
 
-  const fileError = !file
-    ? "Choose a PDF."
-    : !isPdf(file)
-      ? "The file must be a PDF."
-      : file.size > maxBytes
-        ? "The file is larger than 32 MiB."
-        : undefined;
+  const { data: maxFileBytes } = useQuery(maxFileBytesQuery);
+  const fileError = file ? pdfError([file], maxFileBytes) : "Choose a PDF.";
   const versionError = versionId === choose ? "Choose the version." : undefined;
   const stageError =
     versionId === another && stage === null ? "Choose the version's stage." : undefined;
@@ -111,7 +104,7 @@ export function Upload({
       <h3 id={heading} className="font-semibold">
         Upload a file
       </h3>
-      <Field error={tried ? fileError : undefined} description="One PDF, at most 32 MiB.">
+      <Field error={tried ? fileError : undefined} description={pdfHint(maxFileBytes)}>
         <Label>PDF</Label>
         <Input
           ref={input}
@@ -137,7 +130,7 @@ export function Upload({
       {versionId === another && (
         <>
           <Field error={tried ? stageError : undefined}>
-            <RadioGroup
+            <Choice
               label="Stage"
               options={stageOptions}
               value={stage}

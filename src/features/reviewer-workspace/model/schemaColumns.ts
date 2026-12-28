@@ -8,6 +8,8 @@ export type ColumnKind = "key" | "term" | "computed" | "number" | "text";
 
 /** One column of an entity's table: a field, with the printed field that holds the label as the paper printed it. */
 export type Column = {
+  /** The entity whose field it is. */
+  table: string;
   /** The field's name, which identifies it within its entity. */
   field: string;
   /** The field's name in the summary, as `fieldNames` gives it. */
@@ -19,6 +21,9 @@ export type Column = {
   /** Whether a row among the shown papers' results holds a value in the field or its printed field that is not `Missing`. */
   filled: boolean;
 };
+
+/** A column's id among every table's: its table and field. */
+export const columnId = (column: Column) => cellKey(column.table, column.field);
 
 type Entities = FrameRead["entities"];
 
@@ -53,6 +58,7 @@ export function columnsOf(entities: Entities, results: readonly Result[], paperI
       const columns = entity.fields
         .filter((field) => !folded(field.name))
         .map((field) => ({
+          table: entity.name,
           field: field.name,
           name: names.get(cellKey(entity.name, field.name))!,
           kind: kindOf(entity, field),

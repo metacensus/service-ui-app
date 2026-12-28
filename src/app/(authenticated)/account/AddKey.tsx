@@ -1,4 +1,4 @@
-import { ApiError, encodeBase64 } from "@metacensus/library-api";
+import { ApiError, type CredentialList, encodeBase64 } from "@metacensus/library-api";
 import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -8,6 +8,7 @@ import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
+import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
@@ -30,19 +31,22 @@ const asking = (stage: Stage, held: boolean): string =>
   })[stage];
 
 /**
- * Creates a passkey on another device, has it sign possession of itself, and
- * has this session's key sign CreateKey over the same content. The new passkey
- * is held in `pending` for a retry and never stored. A CreateKey whose answer
- * was lost, or refused for a key already enrolled, passes when `ListKeys` then
- * lists a key.
+ * Creates a passkey on another device, under `account`'s handle and on none
+ * that holds one of `account`'s passkeys, has it sign possession of itself,
+ * and has this session's key sign CreateKey over the same content. The new
+ * passkey is held in `pending` for a retry and never stored. A CreateKey whose
+ * answer was lost, or refused for a key already enrolled, passes when
+ * `ListKeys` then lists a key. Once it passes, it signals the account's
+ * passkeys.
  */
 export async function enrolKey(
   pending: { current?: Passkey },
   self: { id: string; name: string; email: string },
+  account: CredentialList,
   at: (stage: Stage) => void
 ): Promise<void> {
   at("create");
-  pending.current ??= await registerPasskey({ name: self.name, email: self.email }, "cross-platform");
+  pending.current ??= await registerPasskey({ name: self.name, email: self.email }, "cross-platform", account);
   const { publicKey, credentialId } = pending.current;
   const content = { publicKey, credentialId: encodeBase64(new Uint8Array(credentialId), true), userId: self.id };
   at("possession");
@@ -54,9 +58,11 @@ export async function enrolKey(
     if (!(error instanceof ApiError)) throw error;
     await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
     if (!(await queryClient.ensureQueryData(keysQuery)).length) throw error;
+    void signalAcceptedCredentials();
     return;
   }
   await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
+  void signalAcceptedCredentials();
 }
 
 /** What `enrolKey` signs. */
@@ -70,10 +76,12 @@ export function enrolNotice(error: unknown, stage: Stage, held = false): string 
 }
 
 /**
- * The Keys section's way to add a key, in the two ways. `unread` is a key list
- * that could not be read, which `onRetry` reads again.
+ * The Keys section's way to add a key, in the two ways, under `account`, the
+ * account's handle and passkeys, read before the press so the prompt opens
+ * before anything awaits. `unread` is a key list or handle that could not be
+ * read, which `onRetry` reads again.
  */
-export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => void }) {
+export function AddKey({ account, unread, onRetry }: { account?: CredentialList; unread: boolean; onRetry: () => void }) {
   const { data: self } = useSelf();
   const { data: stored } = useQuery(sessionKeyQuery, queryClient);
   const held = stored?.otherDevice === true;
@@ -83,11 +91,11 @@ export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => vo
   const [phone, setPhone] = useState(false);
 
   const add = async () => {
-    if (!self || stage) return;
+    if (!self || !account || stage) return;
     setFailed(undefined);
     let at: Stage = "create";
     try {
-      await enrolKey(pending, self, (next) => setStage((at = next)));
+      await enrolKey(pending, self, account, (next) => setStage((at = next)));
     } catch (error) {
       setFailed(enrolNotice(error, at, held));
       return;
@@ -114,7 +122,7 @@ export function AddKey({ unread, onRetry }: { unread: boolean; onRetry: () => vo
         {unread ? (
           <Button onClick={onRetry}>Check again</Button>
         ) : (
-          <Button onClick={add} disabled={!self || !!stage} aria-busy={!!stage} badges={badgesOf(ENROL_SIGNATURES)}>
+          <Button onClick={add} disabled={!self || !account || !!stage} aria-busy={!!stage} badges={badgesOf(ENROL_SIGNATURES)}>
             {stage ? "Adding…" : failed ? "Try again" : "Add a key on another device"}
           </Button>
         )}

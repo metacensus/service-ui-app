@@ -1,8 +1,7 @@
-import { Field, ForestPlot, Label, Select } from "@metacensus/library-ui";
+import { Field, ForestPlot, Label, runEntities, Select, type RunTerms } from "@metacensus/library-ui";
 import type { Run } from "@metacensus/library-api";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { analysisSearch } from "../model/place";
-import { runEntities } from "@/features/extraction";
 import {
   effects,
   numericFields,
@@ -10,7 +9,7 @@ import {
   type EffectFields,
   type LeftOut,
   type PaperResult,
-  UNREAD,
+  UNREAD_PAPER,
 } from "../model/findings";
 
 const SCALES = { log: "Log", linear: "Linear" } as const;
@@ -43,14 +42,14 @@ function Picker({
 
 const why = ({ reason, field }: LeftOut, entity: string) =>
   ({
-    ...UNREAD,
+    ...UNREAD_PAPER,
     "no-row": `It holds no ${entity} row.`,
     missing: `Its ${field} has no value.`,
     rejected: `A member rejected its ${field}.`,
     unsettled: `The extractors disagree on its ${field}, and no member has settled it.`,
   })[reason];
 
-export default function Effects({ run, papers, agreed }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement }) {
+export default function Effects({ run, papers, agreed, terms }: { run: Run; papers: readonly PaperResult[]; agreed: Agreement; terms: RunTerms }) {
   const navigate = useNavigate();
   const search = analysisSearch(useSearch({ strict: false }) as Record<string, unknown>);
   const { entity = "", estimate = "", lower = "", upper = "", scale = "log" } = search;
@@ -75,7 +74,7 @@ export default function Effects({ run, papers, agreed }: { run: Run; papers: rea
     upper: held(upper),
   };
   const keyFields = entities.find((e) => e.name === fields.entity)?.key ?? [];
-  const plotted = Object.values(fields).every(Boolean) ? effects(papers, fields, agreed, keyFields) : undefined;
+  const plotted = Object.values(fields).every(Boolean) ? effects(papers, fields, agreed, keyFields, terms) : undefined;
   const plotScale = scale === "linear" ? "linear" : "log";
 
   return (

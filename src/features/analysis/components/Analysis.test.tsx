@@ -2,7 +2,8 @@ import { Prop_Type } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { useProps, createProp, useEvidenceQuestions } = vi.hoisted(() => ({
+const { useProps, createProp, useEvidenceQuestions, isMember } = vi.hoisted(() => ({
+  isMember: vi.fn(() => false),
   useProps: vi.fn(),
   createProp: vi.fn(),
   useEvidenceQuestions: vi.fn(),
@@ -15,13 +16,15 @@ vi.mock("../hooks/useEvidenceQuestions", async (importOriginal) => ({
 vi.mock("@/features/members", () => ({
   useTopicMembers: () => ({ members: [] }),
   memberName: (m: { id: string }) => m.id,
-  isMember: () => false,
+  isMember,
 }));
 vi.mock("../hooks/usePlace", async () => {
   const { INITIAL_PLACE } = await import("../model/place");
   return { usePlace: () => [INITIAL_PLACE, vi.fn()] };
 });
 vi.mock("../hooks/useOpenQuestion", () => ({ useOpenQuestion: () => ({ at: "", open: () => {} }), useScrollToAt: () => {} }));
+vi.mock("./MyQueue", () => ({ default: () => "The queue's rows" }));
+vi.mock("./AllQuestions", () => ({ default: () => "Every question" }));
 vi.mock("./GuidelineStatements", () => ({ default: () => null }));
 vi.mock("./Findings", () => ({ default: () => "The run's findings" }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));
@@ -32,7 +35,7 @@ vi.mock("@/hooks/useProps", () => ({
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 
-import { createQuestion } from "@/components/forms/CreateMetaAnalysisQuestion/CreateMetaAnalysisQuestion";
+import { createQuestion } from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { codedFailure } from "@/test/codedFailure";
 import Analysis from "./Analysis";
 
@@ -40,8 +43,15 @@ const loaded = (data: unknown[]) => ({
   data,
   isPending: false,
   isError: false,
+  isSuccess: true,
   refetch: vi.fn(),
 });
+
+const held = { topicId: "t1", questionId: "q1", userId: "u1", held: true };
+const questions = [
+  { id: "q1", topicId: "t1", methodologyId: "m1", text: "Is it stated?", category: "A", paperIds: ["p1"], holders: [held] },
+  { id: "q2", topicId: "t1", methodologyId: "m1", text: "Is it blinded?", category: "A", paperIds: ["p1"], holders: [] },
+];
 
 describe("Analysis", () => {
   beforeEach(() => {
@@ -49,14 +59,25 @@ describe("Analysis", () => {
     useEvidenceQuestions.mockReturnValue(loaded([]));
   });
 
-  it("puts My queue above All questions", () => {
+  it("runs My queue, All questions, What the papers found, Guideline statements, for a holder", () => {
     useProps.mockReturnValue(loaded([]));
+    useEvidenceQuestions.mockReturnValue(loaded(questions));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
-    expect(markup.indexOf("My queue")).toBeGreaterThan(-1);
-    expect(markup.indexOf("My queue")).toBeLessThan(markup.indexOf("All questions"));
+    const at = ["My queue", "All questions", "What the papers found", "Guideline statements"].map((h) => markup.indexOf(`>${h}<`));
+    expect(at[0]).toBeGreaterThan(-1);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
-  it("heads the page, shows the topic's question and what the papers found", () => {
+  it("leaves My queue out for a member who holds nothing", () => {
+    useProps.mockReturnValue(loaded([]));
+    useEvidenceQuestions.mockReturnValue(loaded(questions.map((q) => ({ ...q, holders: [] }))));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).not.toContain("My queue");
+    expect(markup).toContain("All questions");
+  });
+
+  it("heads the page, shows the scientific question and what the papers found", () => {
+    useEvidenceQuestions.mockReturnValue(loaded(questions));
     useProps.mockReturnValue(
       loaded([
         { id: "p1", content: { type: Prop_Type.Unspecified, description: "Other prop" } },
@@ -68,24 +89,37 @@ describe("Analysis", () => {
     );
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toMatch(/<h1[^>]*>Analysis<\/h1>/);
+    expect(markup).toContain("Scientific question");
     expect(markup).toContain("Does X reduce Y?");
     expect(markup).not.toContain("Other prop");
     expect(markup).not.toContain("<form");
     expect(markup).toContain("The run&#x27;s findings");
   });
 
-  it("links to the Workbench", () => {
+  it("links to the Workbench from the findings, as text, and not from the header", () => {
     useProps.mockReturnValue(loaded([]));
+    useEvidenceQuestions.mockReturnValue(loaded(questions));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-workbench"[^>]*>Open the Workbench<\/a>/);
+    expect(markup.indexOf("Open the Workbench")).toBeGreaterThan(markup.indexOf("What the papers found"));
+    expect(markup).not.toMatch(/<a [^>]*mc-button/);
   });
 
-  it("says there are no evidence questions in All questions and My queue", () => {
+  it("shows the question and one empty state, with no sections, while there are no evidence questions", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
-    expect(markup).toContain("All questions");
-    expect(markup).toContain("you claim one to answer it paper by paper.");
-    expect(markup).toContain("My queue");
+    expect(markup).toContain("Scientific question");
+    expect(markup).toContain("No evidence questions yet.</p><div class=\"mc-view-state-body\">The members of the topic set them in its Review");
+    for (const gone of ["My queue", "All questions", "What the papers found", "Guideline statements", "Open the Workbench"])
+      expect(markup).not.toContain(gone);
+    expect(markup).not.toContain("Open Review");
+  });
+
+  it("offers the step itself, Review, to a member", () => {
+    isMember.mockReturnValueOnce(true);
+    useProps.mockReturnValue(loaded([]));
+    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-review"[^>]*>Open Review<\/a>/);
   });
 
   it("says evidence questions are not available yet, with no Try again, when the review routes answer unavailable", () => {
@@ -136,8 +170,8 @@ describe("Analysis", () => {
     useProps.mockReturnValue(loaded([]));
     const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
     expect(markup).toContain("<form");
-    expect(markup).toContain("Meta Analysis Question");
-    expect(markup).toContain("What the papers found");
+    expect(markup).toContain("Scientific question");
+    expect(markup).toContain("This topic has no scientific question yet.");
   });
 });
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ApiError, type Analysis, type AnalysisConfirmation } from "@metacensus/library-api";
+import { isFailure, type Analysis, type AnalysisConfirmation } from "@metacensus/library-api";
 import { Button, Notice } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { SANDBOXES, type Sandbox } from "../entry/model";
@@ -35,9 +35,8 @@ const HELD: Record<Held, string> = {
 
 /** Why a run did not start, for the member. */
 export const runFailure = (error: unknown) => {
-  const failure = error instanceof ApiError ? error.failure : undefined;
-  if (failure?.code === "unconfirmed") return "This revision is no longer confirmed. Confirm the studies again to run them.";
-  if (failure?.code === "analysis_invalid" && failure.error) return `The run could not start: ${failure.error.replace(/\.$/, "")}.`;
+  if (isFailure(error, "unconfirmed")) return "This revision is no longer confirmed. Confirm the studies again to run them.";
+  if (isFailure(error, "analysis_invalid") && error.failure?.error) return `The run could not start: ${error.failure.error.replace(/\.$/, "")}.`;
   return "The run could not start. Try again.";
 };
 
@@ -68,7 +67,7 @@ export function RunButtonView({ sandbox, held, starting, error, onRun, onGoToCou
           )}
         </p>
       ))}
-      {error && <Notice tone="alert">{error}</Notice>}
+      {error && <Notice tone="problem">{error}</Notice>}
     </div>
   );
 }

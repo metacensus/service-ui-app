@@ -2,15 +2,28 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AnalysisNotPoolable_Reason,
-  type AnalysisCounts,
+  type AnalysisComparability,
   type AnalysisComparability_Exclusion,
+  type AnalysisCounts,
   type AnalysisConfirmation,
   type AnalysisInclusion,
   type AnalysisSpec,
   type Result,
   type Run,
+  type RunFrame,
 } from "@metacensus/library-api";
-import { Button, Chip, Notice, StatusChip, counted, type DataTableColumn } from "@metacensus/library-ui";
+import {
+  Button,
+  Choice,
+  Chip,
+  DataTable,
+  Notice,
+  StatusChip,
+  counted,
+  runFieldNames,
+  type DataTableColumn,
+  type RunTerms,
+} from "@metacensus/library-ui";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
@@ -20,20 +33,26 @@ import { specQuery } from "../spec/useSpec";
 import { writeFailure } from "../spec/write";
 import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";
-import { CONFIRM_STALE_NOTICE, confirmRevision } from "./confirm";
+import { CONFIRM_STALE_NOTICE, confirmFailure, confirmRevision } from "./confirm";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { ExpandableTable } from "./ExpandableTable";
 import {
   DROP_REASONS,
+  MISSING,
   NO_STUDY,
+  ONE_ROW,
   agentChoices,
+  armFields,
+  armHeader,
   armsOf,
   cellOf,
+  modeIn,
   countText,
+  dataRows,
   leaveOut,
-  obtained,
   printedCell,
   putBack,
+  remaining,
   studyRows,
   touches,
   type Arm,
@@ -41,13 +60,13 @@ import {
 } from "./model";
 import { useStudyData } from "./useStudyData";
 
-/** The count of an uncounted revision: the rows its filters keep. */
-const keptText = (rows: number | undefined, unread: string | undefined, every: boolean) =>
+/** The count of an uncounted revision: the rows its filters keep. `leftOut` names what a derived count leaves out, when it leaves out every one. */
+const keptText = (rows: number | undefined, unread: string | undefined, leftOut?: "rows" | "studies") =>
   rows === undefined
     ? (unread ?? "Counting the rows these filters keep.")
     : rows === 0
-      ? every
-        ? "Every study is left out by its count."
+      ? leftOut
+        ? `Every ${leftOut === "rows" ? "row these filters match" : "study"} is left out by its count.`
         : "No row matches these filters. Change them under Your data to keep some."
       : `${counted(rows, "row", "rows")} ${rows === 1 ? "matches" : "match"} these filters.`;
 
@@ -59,7 +78,7 @@ type PreviewCount = { now: Tally | undefined; was: Tally | undefined; added: str
 
 const tallyText = ({ rows, papers }: Tally) => `${counted(rows, "row", "rows")} from ${counted(papers, "paper", "papers")}`;
 
-const UNREAD = "The run's rows could not be read, so the rows are not counted.";
+const ROWS_UNREAD = "The run's rows could not be read, so the rows are not counted.";
 const NO_RUN = "The run or schema version this selection names is not there, so its rows cannot be counted.";
 
 const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
@@ -81,7 +100,24 @@ const AgentDot = ({ label = "Agent's choice" }: { label?: string }) => (
   />
 );
 
+/** The two views of the section: the studies, or the table the model runs on. */
+type View = "studies" | "data";
+
+const VIEWS = [
+  { value: "studies", label: "Studies" },
+  { value: "data", label: "Data the model runs on" },
+] as const;
+
 export type StudiesViewProps = {
+  /** The view shown; the toggle beside the heading sets it. */
+  view: View;
+  onViewChange: (view: View) => void;
+  /** The studies the model reads: those of the spec, none left out. */
+  studies: AnalysisComparability["studies"];
+  /** The frame of the selection's schema version, which says how each field is obtained. */
+  frame?: RunFrame;
+  /** Takes the member to the Counts control. */
+  onGoToCounts: () => void;
   /** The server's count of the studies; undefined while it serves no preview. */
   inclusion: AnalysisInclusion | undefined;
   /** Without `inclusion`, what stands for the count: the rows the filters keep, until read undefined. */
@@ -94,6 +130,8 @@ export type StudiesViewProps = {
   derived?: DerivedCount[];
   /** No study the analysis would read is left. */
   every?: boolean;
+  /** No study the spec names stands, so the analysis would read the run's rows these filters match. */
+  byRows?: boolean;
   /** The fields the selection pools its counts from; the list shows each arm's events of total from them, and shows no number without them. */
   counts?: AnalysisCounts;
   /** Why the selection's counts could not be checked against the studies, where they are at stake. */
@@ -106,9 +144,10 @@ export type StudiesViewProps = {
   topicId: string;
   name: (paperId: string) => string;
   run: Run | undefined;
+  terms: RunTerms;
   results: ReadonlyMap<string, Result>;
   source?: SourceSlot;
-  /** At rest, the studies the live proposal touches and those an Apply just wrote. */
+  /** At rest, the studies the live proposal touches. */
   marks?: Marks;
   /** The list is folded to one line of names. */
   folded: boolean;
@@ -147,13 +186,13 @@ const Band = ({ row, view }: { row: StudyRow; view: StudiesViewProps }) => {
           {candidate.row ? (
             <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
               {candidate.row.cells.map((cell) => {
-                const how = obtained(view.run, cell.field, result?.schemaVersion);
+                const how = modeIn(view.run, view.terms, cell.field, result?.schemaVersion, candidate.row!.entity);
                 const quotes = cellEvidenceKeys(cell).flatMap((key) => result?.evidence.find((e) => e.key === key) ?? []);
                 return (
                   <div key={cell.field} className="contents">
-                    <dt className="text-(--mc-ink-secondary)">{cell.field.replaceAll("_", " ")}</dt>
+                    <dt className="text-(--mc-ink-secondary)">{runFieldNames(candidate.row!.entity, [cell.field])[0]}</dt>
                     <dd>
-                      {printedCell(cell)}
+                      {printedCell(cell, view.terms)}
                       {how && <span className="text-(--mc-ink-secondary)"> · {how}</span>}
                       {quotes.map((quote) => {
                         const text = (
@@ -187,10 +226,11 @@ const ARMS: Arm[] = ["exposure", "comparator"];
 
 /** An arm's events of total, each number drawn through the source slot as the cell of the arm row that `counts` names; a dash where the arm row or a cell is not read. */
 const ArmCount = ({ view, row, arm, counts }: { view: StudiesViewProps; row: StudyRow; arm: Arm; counts: AnalysisCounts }) => {
+  if (row.single) return <>{ONE_ROW}</>;
   const armRow = armsOf(row)[arm];
-  const text = countText(armRow, counts);
-  if (!view.source || !armRow || text === "—") return <>{text}</>;
-  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field])) });
+  const text = countText(armRow, counts, view.terms);
+  if (!view.source || !armRow || text === MISSING) return <>{text}</>;
+  const number = (field: string) => view.source!({ reference: `${armRow.key}/${field}`, children: printedCell(cellOf(armRow, [field]), view.terms) });
   return (
     <>
       {number(counts.events)} of {number(counts.total)}
@@ -227,7 +267,7 @@ const FitChips = ({ fit }: { fit: StudyRow["fit"] }) => (
 
 /** The count a previewed proposal makes, beside the saved content's and the papers it adds or drops. */
 const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & { name: (paperId: string) => string; unread?: string }) => {
-  if (!now) return <span>{keptText(undefined, unread, false)}</span>;
+  if (!now) return <span>{keptText(undefined, unread)}</span>;
   const unchanged = was && was.rows === now.rows && was.papers === now.papers && added.length + dropped.length === 0;
   if (unchanged) return <span>{tallyText(now)}, unchanged</span>;
   const names = (ids: string[]) => ids.map(name).join(", ");
@@ -239,6 +279,49 @@ const PreviewLine = ({ now, was, added, dropped, name, unread }: PreviewCount & 
       {dropped.length > 0 && <span className="text-(--mc-ink-secondary)">Drops {names(dropped)}</span>}
     </span>
   );
+};
+
+/** Why the list shows no number, and where to choose the fields that give one. */
+const CountsUnset = ({ onGoToCounts }: { onGoToCounts: () => void }) => (
+  <p className="text-sm">
+    No numbers are shown because{" "}
+    <Button variant="text" size="compact" onClick={onGoToCounts}>
+      Counts
+    </Button>{" "}
+    is not set. Choose the fields under Counts.
+  </p>
+);
+
+const quiet = (text: string) => <span className="text-(--mc-ink-secondary)">{text}</span>;
+
+type DataLine = { paperId: string; single: boolean; table: ReturnType<typeof dataRows>[number] };
+
+/** The table the model runs on: a row per study with each arm's events and total and its two row ids, where a count not read is `missing`. */
+const DataView = ({ view }: { view: StudiesViewProps }) => {
+  const { counts } = view;
+  if (!counts) return <CountsUnset onGoToCounts={view.onGoToCounts} />;
+  const table = dataRows(view.studies, view.results, counts, view.terms);
+  const lines = table.map((row): DataLine => ({ paperId: row.paperId, single: Boolean(view.studies.find((s) => s.paperId === row.paperId)?.rowId), table: row }));
+  const arm = (kind: Arm, side: "exposed" | "comparator", field: "events" | "total"): DataTableColumn<DataLine> => {
+    const fields = armFields(view.rows, kind, counts, view.frame);
+    const mark = field === "events" ? fields.eventsDerived : fields.totalDerived;
+    return {
+      key: `${side}-${field}`,
+      header: `${CLAUSES.find(([clause]) => clause === kind)![1]}, ${fields[field]}${mark ? " · derived" : ""}`,
+      value: (line) => (line.single ? ONE_ROW : (line.table[side][field] ?? MISSING)),
+      render: (line) => (line.single ? quiet(ONE_ROW) : (line.table[side][field] ?? quiet(MISSING))),
+    };
+  };
+  const columns: DataTableColumn<DataLine>[] = [
+    { key: "study", header: "Study", value: (line) => view.name(line.paperId), render: (line) => <PaperLink topicId={view.topicId} paperId={line.paperId} /> },
+    arm("exposure", "exposed", "events"),
+    arm("exposure", "exposed", "total"),
+    arm("comparator", "comparator", "events"),
+    arm("comparator", "comparator", "total"),
+    { key: "exposedRow", header: "Exposure row", value: (line) => line.table.exposed.rowId || "—", render: (line) => quiet(line.table.exposed.rowId || "—") },
+    { key: "comparatorRow", header: "Comparator row", value: (line) => line.table.comparator.rowId || "—", render: (line) => quiet(line.table.comparator.rowId || "—") },
+  ];
+  return <DataTable label="Data the model runs on" rows={lines} columns={columns} rowKey={(line) => line.paperId} empty={NO_STUDY} />;
 };
 
 /** The list and its confirmation, from what has been read. With no `inclusion`
@@ -258,11 +341,7 @@ export function StudiesView(view: StudiesViewProps) {
       header: "Study",
       value: (row) => name(row.paperId),
       render: (row) => (
-        <span
-          className="flex flex-col gap-0.5"
-          data-proposed={row.proposed ? "" : undefined}
-          data-applied={touches(view.marks?.applied, row.paperId) ? "" : undefined}
-        >
+        <span className="flex flex-col gap-0.5" data-proposed={row.proposed ? "" : undefined}>
           <span className="flex items-start gap-2 font-medium">
             {row.agent && <AgentDot />}
             <PaperLink topicId={view.topicId} paperId={row.paperId} />
@@ -282,8 +361,8 @@ export function StudiesView(view: StudiesViewProps) {
     ...(view.counts
       ? ARMS.map((arm): DataTableColumn<StudyRow> => ({
           key: arm,
-          header: CLAUSES.find(([clause]) => clause === arm)![1],
-          value: (row) => countText(armsOf(row)[arm], view.counts!),
+          header: `${CLAUSES.find(([clause]) => clause === arm)![1]}: ${armHeader(armFields(rows, arm, view.counts!, view.frame))}`,
+          value: (row) => (row.single ? ONE_ROW : countText(armsOf(row)[arm], view.counts!, view.terms)),
           render: (row) => <ArmCount view={view} row={row} arm={arm} counts={view.counts!} />,
         }))
       : []),
@@ -332,123 +411,139 @@ export function StudiesView(view: StudiesViewProps) {
   ];
 
   return (
-    <Section title="Studies">
-      <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
-        {view.preview ? (
-          <PreviewLine {...view.preview} name={name} unread={view.unread} />
-        ) : inclusion ? (
-          <>
-            <span>
-              <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
-              {counted(inclusion.candidates, "candidate row", "candidate rows")} in {counted(inclusion.papers, "paper", "papers")}
-            </span>
-            <StatusChip tone={poolable ? "positive" : "caution"}>
-              {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
-            </StatusChip>
-          </>
-        ) : (
-          <span>{keptText(view.rowsKept, view.unread, Boolean(view.every))}</span>
-        )}
-        {confirmation ? (
-          <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
-            confirmed · rev {confirmation.revision}
-          </span>
-        ) : (
-          <Chip family="grey">Not confirmed</Chip>
-        )}
-      </p>
-      {view.message && <Notice tone={view.message.tone}>{view.message.text}</Notice>}
-      {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
-      {view.derived && view.derived.length > 0 && (left.length > 0 || view.every) && (
-        <Notice tone="alert">
-          {view.every
-            ? left.length === 1
-              ? "The study is left out"
-              : "Every study is left out"
-            : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
-          : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
-        </Notice>
-      )}
-      {unfit.length > 0 && (
-        <Notice tone="alert">
-          <span className="flex flex-col items-start gap-2">
-            <span>
-              {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
-            </span>
-            <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
-              {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
-            </Button>
-          </span>
-        </Notice>
-      )}
-      {valueless.length > 0 && (
-        <Notice tone="info">
-          <span className="flex flex-col gap-1">
-            {valueless.map(({ field, studies, under }) => (
-              <span key={field}>
-                {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
-                {under.length > 0 ? `: the same printed words are coded under ${under.map(([other, n]) => `${other} for ${n}`).join(" and under ")}` : ""}.
-              </span>
-            ))}
-            <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
-          </span>
-        </Notice>
-      )}
-      {folded ? (
-        <p className="flex flex-wrap items-center gap-3 text-sm">
-          <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
-          {rows.some((row) => touches(view.marks?.pending, row.paperId)) && <AgentDot label="A proposal is pending" />}
-          <Button variant="text" size="compact" onClick={view.onReopen}>
-            Show studies
-          </Button>
-        </p>
+    <Section title="Studies and data">
+      <Choice look="segments" label="Show" options={VIEWS} value={view.view} onChange={view.onViewChange} />
+      {view.view === "data" ? (
+        <DataView view={view} />
       ) : (
         <>
-          <ExpandableTable
-            label="Studies"
-            rows={rows}
-            columns={columns}
-            rowKey={(row) => row.paperId}
-            rowLabel={(row) => name(row.paperId)}
-            detail={(row) => <Band row={row} view={view} />}
-            defaultExpanded={view.defaultExpanded}
-            empty={inclusion ? "No study is in the selection." : NO_STUDY}
-            action={(row) =>
-              row.state === "used" ? (
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  disabled={view.busy}
-                  aria-label={`Leave out ${name(row.paperId)}`}
-                  onClick={() => view.onLeaveOut(row.paperId)}
-                >
-                  Leave out
-                </Button>
-              ) : row.state === "left out" && !row.refused ? (
-                <Button
-                  variant="secondary"
-                  size="compact"
-                  disabled={view.busy}
-                  aria-label={`Put back ${name(row.paperId)}`}
-                  onClick={() => view.onPutBack(row.paperId)}
-                >
-                  Put back
-                </Button>
-              ) : null
-            }
-          />
-          {!confirmation && (
-            <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
-              <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
-                {inclusion ? `Confirm ${counted(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
-              </Button>
-              <p className="text-sm">{`You agree these rows stand for each study. ${counted(choices, "agent choice", "agent choices")} inside.`}</p>
-              {unclear.length > 0 && (
-                <p className="text-sm">
-                  {`${unclear.length} of these couldn't be checked against the question.`}
-                </p>
+          {!folded && !view.counts && <CountsUnset onGoToCounts={view.onGoToCounts} />}
+          <p className="flex flex-wrap items-center gap-3 text-sm" data-proposed={view.preview ? "" : undefined}>
+            {view.preview ? (
+              <PreviewLine {...view.preview} name={name} unread={view.unread} />
+            ) : inclusion ? (
+              <>
+                <span>
+                  <strong>{counted(inclusion.studies, "study", "studies")}</strong> found, from{" "}
+                  {counted(inclusion.candidates, "candidate row", "candidate rows")} in {counted(inclusion.papers, "paper", "papers")}
+                </span>
+                <StatusChip tone={poolable ? "positive" : "caution"}>
+                  {poolable ? "Can be pooled" : `Cannot be pooled: ${view.notPoolable.map((reason) => NOT_POOLABLE[reason]).join("; ")}`}
+                </StatusChip>
+              </>
+            ) : (
+              <span>{keptText(view.rowsKept, view.unread, view.every ? (view.byRows ? "rows" : "studies") : undefined)}</span>
+            )}
+            {confirmation ? (
+              <span className="font-medium" style={{ color: "var(--wb-confirmed)" }}>
+                confirmed · rev {confirmation.revision}
+              </span>
+            ) : (
+              <Chip family="grey">Not confirmed</Chip>
+            )}
+          </p>
+          {view.message && <Notice tone={view.message.tone === "alert" ? "problem" : "info"}>{view.message.text}</Notice>}
+          {view.unchecked && <Notice tone="info">{view.unchecked}</Notice>}
+          {view.derived && view.derived.length > 0 && (view.every || (left.length > 0 && !view.byRows)) && (
+            <Notice tone="problem">
+              {view.every && view.byRows ? (
+                <>
+                  Every row these filters match is left out: {derivedReason(view.derived)} The analysis would refuse any study picked from these rows. {derivedChange}
+                </>
+              ) : (
+                <>
+                  {view.every
+                    ? left.length === 1
+                      ? "The study is left out"
+                      : "Every study is left out"
+                    : `${counted(left.length, "study", "studies")} the spec holds ${left.length === 1 ? "is" : "are"} left out`}
+                  : {derivedReason(view.derived)} The analysis refuses {left.length === 1 ? "it" : "them"}, so it would fail. {derivedChange}
+                </>
               )}
-            </div>
+            </Notice>
+          )}
+          {unfit.length > 0 && (
+            <Notice tone="problem">
+              <span className="flex flex-col items-start gap-2">
+                <span>
+                  {counted(unfit.length, "study", "studies")} {unfit.length === 1 ? "doesn't" : "don't"} match this question. Nothing is removed for you. You can leave {unfit.length === 1 ? "it" : "them"} out here, or change the question under Your data.
+                </span>
+                <Button variant="secondary" size="compact" disabled={view.busy} onClick={() => view.onLeaveOutAll(unfit.map((row) => row.paperId))}>
+                  {unfit.length === 1 ? "Leave it out" : `Leave out these ${unfit.length}`}
+                </Button>
+              </span>
+            </Notice>
+          )}
+          {valueless.length > 0 && (
+            <Notice tone="info">
+              <span className="flex flex-col gap-1">
+                {valueless.map(({ field, studies, under }) => (
+                  <span key={field}>
+                    {studies} of {used.length} {studies === 1 ? "studies has" : "studies have"} no value in {field}
+                    {under.length > 0 ? `: the same printed words are coded under ${under.map(([other, n]) => `${other} for ${n}`).join(" and under ")}` : ""}.
+                  </span>
+                ))}
+                <span>The app cannot tell whether they fit, so they stay in until you leave them out. Open a study to see its rows, leave it out, or change the question under Your data.</span>
+              </span>
+            </Notice>
+          )}
+          {folded ? (
+            <p className="flex flex-wrap items-center gap-3 text-sm">
+              <span>{used.map((row) => name(row.paperId)).join(", ")}</span>
+              {rows.some((row) => touches(view.marks?.pending, row.paperId)) && <AgentDot label="A proposal is pending" />}
+              <Button variant="text" size="compact" onClick={view.onReopen}>
+                Show studies
+              </Button>
+            </p>
+          ) : (
+            <>
+              <ExpandableTable
+                label="Studies"
+                rows={rows}
+                columns={columns}
+                rowKey={(row) => row.paperId}
+                rowLabel={(row) => name(row.paperId)}
+                detail={(row) => <Band row={row} view={view} />}
+                defaultExpanded={view.defaultExpanded}
+                empty={inclusion ? "No study is in the selection." : NO_STUDY}
+                action={(row) =>
+                  row.state === "used" ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      disabled={view.busy}
+                      aria-label={`Leave out ${name(row.paperId)}`}
+                      onClick={() => view.onLeaveOut(row.paperId)}
+                    >
+                      Leave out
+                    </Button>
+                  ) : row.state === "left out" && !row.refused ? (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      disabled={view.busy}
+                      aria-label={`Put back ${name(row.paperId)}`}
+                      onClick={() => view.onPutBack(row.paperId)}
+                    >
+                      Put back
+                    </Button>
+                  ) : null
+                }
+              />
+              {!confirmation && (
+                <div className="flex flex-col items-start gap-2 border-t border-(--mc-hairline) pt-4">
+                  <Button disabled={view.busy || (inclusion ? inclusion.studies : (view.rowsKept ?? 0)) === 0} onClick={view.onConfirm}>
+                    {inclusion ? `Confirm ${counted(inclusion.studies, "study", "studies")} as inputs` : "Confirm these rows as inputs"}
+                  </Button>
+                  <p className="text-sm">{`You agree these rows stand for each study. ${counted(choices, "agent choice", "agent choices")} inside.`}</p>
+                  {unclear.length > 0 && (
+                    <p className="text-sm">
+                      {`${unclear.length} of these couldn't be checked against the question.`}
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -460,18 +555,15 @@ export function StudiesView(view: StudiesViewProps) {
 /** The section's props, and what its foot hands on once the studies are confirmed. */
 type StudiesProps = SectionProps & {
   footer?: (confirmation: AnalysisConfirmation | undefined) => ReactNode;
+  /** Takes the member to the Counts control. */
+  onGoToCounts: () => void;
 };
 
-const Unsaved = () => (
-  <Section title="Studies">
-    <p className="text-sm">The studies show once the selection is saved.</p>
-  </Section>
-);
-
-const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesProps & { latest: AnalysisSpec }) => {
+const Saved = ({ latest, view, spec, proposed, marks, source, footer, onGoToCounts }: StudiesProps & { latest: AnalysisSpec }) => {
   const queryClient = useQueryClient();
   const self = useSelf();
   const [reopened, setReopened] = useState(false);
+  const [showing, setShowing] = useState<View>("studies");
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<StudiesViewProps["message"]>();
 
@@ -545,8 +637,8 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
         queryClient.setQueryData(key, outcome.latest);
         setMessage({ tone: "info", text: CONFIRM_STALE_NOTICE });
       }
-    } catch {
-      setMessage({ tone: "alert", text: "The studies could not be confirmed. Try again." });
+    } catch (cause) {
+      setMessage({ tone: "alert", text: confirmFailure(cause, latest) });
     } finally {
       setConfirming(false);
     }
@@ -556,14 +648,20 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
 
   return (
     <StudiesView
+      view={showing}
+      onViewChange={setShowing}
+      studies={remaining(comparability ?? { variants: [], overlaps: [], studies: [], exclusions: [] })}
+      frame={data.run?.frames.find((f) => f.version === latest.selection?.schemaVersion)}
+      onGoToCounts={onGoToCounts}
       inclusion={inclusion}
       rowsKept={rowsKept}
       preview={preview}
       derived={counting?.derived}
       every={counting?.every}
+      byRows={counting?.byRows}
       counts={selection?.counts}
       unchecked={unchecked}
-      unread={kept.error ? UNREAD : kept.unreadable ? NO_RUN : undefined}
+      unread={kept.error ? ROWS_UNREAD : kept.unreadable ? NO_RUN : undefined}
       notPoolable={latest.preview?.notPoolable ?? []}
       confirmation={confirmation}
       rows={rows}
@@ -571,6 +669,7 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
       topicId={latest.topicId}
       name={name}
       run={data.run}
+      terms={data.terms}
       results={data.results}
       source={source}
       marks={marks}
@@ -591,10 +690,10 @@ const Saved = ({ latest, view, spec, proposed, marks, source, footer }: StudiesP
  *  its arms' counts, expanding to the data drawn from it, and at its foot the member's
  *  confirmation of the revision as the run's inputs. A study a proposal
  *  changes shows the proposed state, and what it was; at rest, `marks` dots
- *  what the live proposal touches and flashes what an Apply wrote. */
+ *  what the live proposal touches. */
 const Studies = (props: StudiesProps) => {
   const latest = props.spec.latest;
-  return latest ? <Saved {...props} latest={latest} /> : <Unsaved />;
+  return latest ? <Saved {...props} latest={latest} /> : null;
 };
 
 export default Studies;

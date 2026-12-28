@@ -17,6 +17,7 @@ vi.mock("@/lib/routerLink", () => ({
 }));
 vi.mock("./TopicHeader", () => ({ default: () => <header>header</header> }));
 vi.mock("@/components/partials/topics/TopicFlowNav", () => ({ default: () => <nav>steps</nav> }));
+vi.mock("@/features/members", () => ({ JoinBand: () => <aside>join band</aside> }));
 vi.mock("@/app/(authenticated)/topics/[topicId]/PushRecentlyViewedTopic", () => ({
   PushRecentlyViewedTopic: () => <i>pushed</i>,
 }));
@@ -67,6 +68,7 @@ describe("TopicLayout", () => {
     expect(html).toContain("steps");
     expect(html).toContain("pushed");
     expect(html).toContain("page");
+    expect(html).toContain("join band");
   });
 
   it("names the topic's papers for every page below it, in the order the topic added them", () => {
@@ -88,11 +90,12 @@ describe("TopicLayout", () => {
     state.data = undefined;
     state.error = new ApiError("GET", "/topic/topc%3Anope", 404, "");
     const html = render();
-    expect(html).toMatch(/<h1[^>]*>Topic not found<\/h1>/);
+    expect(html).toMatch(/<span role="heading" aria-level="1">Topic not found<\/span>/);
     expect(html).toContain("This topic doesn&#x27;t exist, or was removed.");
     expect(html).toContain('href="/topics"');
     expect(html).not.toContain("header");
     expect(html).not.toContain("steps");
+    expect(html).not.toContain("join band");
     expect(html).not.toContain("pushed");
     expect(html).not.toContain("page");
   });

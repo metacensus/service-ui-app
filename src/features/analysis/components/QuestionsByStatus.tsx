@@ -1,8 +1,8 @@
 import type { Question } from "@metacensus/library-api";
 import { EmptyState } from "@metacensus/library-ui";
-import { QUESTION_STATES, groupBy, stateLabel, stateOf } from "../model/evidenceQuestion";
+import { QUESTION_STATES, groupBy, holderNames, stateLabel, stateOf } from "../model/evidenceQuestion";
 import { categoryHues } from "../model/colour";
-import { CategoryMark, holderNames, HoldButton, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
+import { CategoryMark, HoldButton, QuestionLink, referenceCount, StateChip, type Person } from "./shared";
 
 type Props = {
   topicId: string;
@@ -24,7 +24,7 @@ const QuestionsByStatus = ({ topicId, questions, people, userId }: Props) => {
             <span className="text-sm text-muted-foreground">{bands[state].length}</span>
           </h3>
           {bands[state].length === 0 ? (
-            <EmptyState>{`No ${stateLabel[state].toLowerCase()} questions.`}</EmptyState>
+            <EmptyState title={`No ${stateLabel[state].toLowerCase()} questions.`} />
           ) : (
             <ul className="flex flex-col gap-2">
               {bands[state].map((q) => (

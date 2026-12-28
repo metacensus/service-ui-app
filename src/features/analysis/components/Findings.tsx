@@ -1,5 +1,5 @@
-import { EmptyState, ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
-import { runLabel } from "@/features/extraction";
+import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
+import { NoRun, runLabel, useRunTerms } from "@/features/extraction";
 import { useFindings } from "../hooks/useFindings";
 import { useWithheld } from "../hooks/useWithheld";
 import { isRefusal, refusal } from "../model/refusal";
@@ -7,9 +7,10 @@ import Effects from "./Effects";
 import PaperByPaper from "./PaperByPaper";
 
 export default function Findings({ topicId }: { topicId: string }) {
-  const { data, error, isPending, refetch } = useFindings(topicId);
+  const { data, why, error, isPending, refetch } = useFindings(topicId);
   const gate = useWithheld(topicId);
-  if (isPending || gate.isPending) return <LoadingState label="Loading the run's results" lines={2} />;
+  const { terms, isPending: termsPending } = useRunTerms(topicId, data?.run);
+  if (isPending || gate.isPending || termsPending) return <LoadingState label="Loading the run's results" count={2} />;
   if (isRefusal(error))
     return (
       <Notice tone="info">
@@ -23,7 +24,7 @@ export default function Findings({ topicId }: { topicId: string }) {
   if (error) return <ErrorState onRetry={refetch}>The run&rsquo;s results could not be loaded.</ErrorState>;
   if (gate.error || !gate.withheld)
     return <ErrorState onRetry={gate.retry}>The run&rsquo;s results could not be loaded.</ErrorState>;
-  if (!data) return <EmptyState>Results across the papers appear here once a run over them finishes.</EmptyState>;
+  if (!data) return <NoRun why={why} />;
   const withheld = gate.withheld;
   const shown = data.papers.filter((p) => !withheld.has(p.paperId));
   const hidden = data.papers.length - shown.length;
@@ -37,12 +38,12 @@ export default function Findings({ topicId }: { topicId: string }) {
           {hidden === 1 ? "1 paper is" : `${hidden} papers are`} hidden from the effects.
         </Notice>
       )}
-      <Effects run={data.run} papers={shown} agreed={data.agreed} />
+      <Effects run={data.run} papers={shown} agreed={data.agreed} terms={terms} />
       <section aria-labelledby="found-papers" className="flex flex-col gap-4">
         <h3 id="found-papers" className="font-bold">
           Paper by paper
         </h3>
-        <PaperByPaper topicId={topicId} run={data.run} papers={data.papers} withheld={withheld} />
+        <PaperByPaper topicId={topicId} run={data.run} papers={data.papers} withheld={withheld} terms={terms} />
       </section>
     </div>
   );

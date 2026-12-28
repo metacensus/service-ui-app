@@ -32,14 +32,14 @@ describe("Upload", () => {
 
   it("shows the organization's seal its press makes, and no signature of the member's own", () => {
     const markup = render();
-    expect(markup).toContain('data-badge="org-signature"');
+    expect(markup).toContain('data-badge="org-seal"');
     expect(markup).not.toContain('data-badge="user-signature"');
-    expect(markup).toContain("An organization signs it");
+    expect(markup).toContain("An organization seals it");
   });
 
   it("says what was not saved, with the refusal's own words", () => {
     state.error = new ApiError("POST", "/publication-version/v1/file", 413, "x");
-    expect(render()).toMatch(/role="alert".*The file was not saved\. The file is kept\. The file is larger than 32 MiB\./);
+    expect(render()).toMatch(/role="alert".*The file was not saved\. The file is kept\. The file is larger than the server accepts\./);
   });
 
   it("says so when naming the version failed", () => {

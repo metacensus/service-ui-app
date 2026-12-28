@@ -10,7 +10,7 @@ import {
 const sessionStore = () =>
   typeof window === "undefined" ? null : window.sessionStorage;
 
-export function useSessionValue<T>(
+function useSessionValue<T>(
   read: (storage: Storage | null) => T,
   write: (storage: Storage | null, value: T) => void,
   /** A value kept per key is read again when the key changes. */

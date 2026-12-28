@@ -3,6 +3,7 @@
 // says what a rule does; the app holds only the rule's own name.
 
 import type { ResultCell, ResultEvidence, Run } from "@metacensus/library-api";
+import { resultFrame } from "@metacensus/library-ui";
 import { placeOf } from "@/lib/evidencePlace";
 import type { ProvenanceEntry, ProvSource } from "../types";
 
@@ -29,7 +30,6 @@ export interface ValueRule {
 
 /** A cell's provenance with the rules behind it. `rules` is empty both where the extraction names none and where the result predates the field. */
 export type Provenance = ProvenanceEntry & {
-  missing_reason?: string;
   rules?: ValueRule[];
   migration?: string;
   /** The field's `mode` is "stated": the paper prints the value, so its rules confirm it. Unset where the run's mode is not known. */
@@ -60,8 +60,7 @@ export function isStated(
   entity: string,
   field: string,
 ): boolean | undefined {
-  const found = run?.frames
-    .find((frame) => frame.version === schemaVersion)
+  const found = (run && resultFrame(run, { schemaVersion }))
     ?.entities.find((e) => e.name === entity)
     ?.fields.find((f) => f.name === field);
   return found ? found.mode === "stated" : undefined;

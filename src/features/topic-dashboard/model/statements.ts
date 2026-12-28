@@ -1,7 +1,7 @@
 import { Prop_Type, type Member, type PropSigned, type Question, type VoteSigned } from "@metacensus/library-api";
 import type { Prop } from "../../../../types/Prop";
 import { timeOf } from "./since";
-import { membersAt, standingStatements, tally } from "./tally";
+import { standingStatements, tally } from "./tally";
 
 /** A statement and where its members' votes stand; the four counts add up to `members`. */
 export type StatementRow = {
@@ -29,8 +29,7 @@ export function statementRows(props: readonly PropSigned[], votes: readonly Vote
   return standingStatements(props)
     .sort(newestFirst)
     .map((statement) => {
-      const eligible = membersAt(statement, members).length;
-      const { for: yes, against, abstain } = tally(statement, votes, members);
+      const { for: yes, against, abstain, eligible } = tally(statement, votes, members);
       return {
         statement,
         level: statement.content.type === Prop_Type.GuidelineStatement ? statement.content.guideline?.level : undefined,

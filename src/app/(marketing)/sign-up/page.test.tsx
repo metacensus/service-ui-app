@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import { PasskeyError, type RegisteredPasskey, getPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
+import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
@@ -17,6 +18,10 @@ vi.mock("@/lib/passkey", async (importOriginal) => ({
   getPasskey: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/passkeySigner", () => ({ passkeySigner: vi.fn(), signWith: vi.fn() }));
+vi.mock("@/lib/passkeyLogin", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/passkeyLogin")>()),
+  signalAcceptedCredentials: vi.fn(),
+}));
 
 const fetchMock = vi.fn<typeof fetch>(
   async () => new Response(JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }))
@@ -61,6 +66,20 @@ describe("submitSignUp", () => {
     expect(body).toMatchObject({ credentialId: "-_8", userHandle: "dXNlcg" });
     await expect(apiClient.resume()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("signals the account's passkeys once the session is stored, and not on a rejected sign-up", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("", { status: 409 }));
+    const pending = {};
+
+    await expect(submitSignUp(pending, input)).rejects.toMatchObject({ status: 409 });
+    expect(signalAcceptedCredentials).not.toHaveBeenCalled();
+    await submitSignUp(pending, input);
+
+    expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
+    expect(vi.mocked(storePasskey).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(signalAcceptedCredentials).mock.invocationCallOrder[0]
+    );
   });
 
   it("only signs on a resubmit after the signature is rejected", async () => {

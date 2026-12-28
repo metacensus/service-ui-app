@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import {
   apiPrefix as api,
+  type CredentialList,
   type LogoutResponse,
   type Session,
   type TopicList,
@@ -65,12 +66,18 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     };
     return route.fulfill({ status: 200, ...json(topic) });
   });
+  // The upload forms read the server's file cap from its healthcheck.
+  await respond("/healthcheck", 200, { status: "ok", ledger: false, maxFileBytes: 32 * 1024 * 1024 });
   // No topic has a run unless a spec serves one, nor a judgment or a member.
   await respond("/topic/*/run", 200, { items: [] });
   await respond("/topic/*/run/*/judgment", 200, { items: [] });
+  // A run's page reads its vocabularies for the words of its values; a run has none unless a spec serves them.
+  await respond("/topic/*/run/*/vocabulary", 200, { items: [] });
   await respond("/topic/*/member", 200, { items: [] });
   // Every topic page reads the topic's papers to name them; a topic has none unless a spec serves them.
   await respond("/topic/*/paper", 200, { items: [] });
+  // Every topic page reads the topic's props to know whether the caller has asked to join; a topic has none unless a spec serves them.
+  await page.route(new RegExp(`${origin}${api}/topic/[^/]+/prop(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: [] }) }));
   // The topic dashboard counts a topic's evidence questions and votes; a topic has none unless a spec serves them.
   await respond("/topic/*/question", 200, { items: [] });
   await page.route(new RegExp(`${origin}${api}/topic/[^/]+/vote(\\?.*)?$`), (route) => route.fulfill({ status: 200, ...json({ items: [] }) }));
@@ -85,25 +92,40 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   );
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
+  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent.
+  const credentials: CredentialList = {
+    items: [{ credentialId: "c2lnbi11cA", keyId: "s" }, ...keys.map(() => ({ credentialId: "YWRkZWQ", keyId: "c" }))],
+    userHandle: "dXNlcg",
+  };
+  await page.route(`${origin}${api}/self/credential`, (route) => route.fulfill({ status: 200, ...json(credentials) }));
   await page.route(`${origin}${api}/self/key`, (route) => {
-    if (route.request().method() === "POST") keys = [key];
+    if (route.request().method() === "POST") {
+      keys = [key];
+      const { credentialId } = route.request().postDataJSON().content;
+      credentials.items.push({ credentialId, keyId: credentialId });
+    }
     return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
   });
+  // No key is revoked unless a spec serves a revocation.
+  await respond("/self/key-revocation", 200, { items: [] });
   await respond("/user", 200, users);
   await respond("/logout", 200, loggedOut);
   // The log-in page holds a challenge from its first render.
   await respond("/login-challenge", 200, { challenge: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" });
   await page.route(`${origin}${api}/signup`, (route) => {
-    signedUp = { userSignature: route.request().postDataJSON().userSignature };
+    const { userSignature, credentialId, userHandle } = route.request().postDataJSON();
+    signedUp = { userSignature };
+    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }], userHandle });
     return route.fulfill({ status: 200, ...json(session) });
   });
 }
 
-export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: string[] }>({
+export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolean; tolerated: (string | RegExp)[] }>({
   signedIn: [false, { option: true }],
   // Whether the account holds a second key; a spec turns it off to meet the account page with one key.
   enrolled: [true, { option: true }],
-  // Paths whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
+  // A string is a path whose failed requests a spec provokes on purpose, such as the 409 the browser logs.
+  // A pattern admits the console errors whose text it matches.
   tolerated: [[], { option: true }],
   app: [
     async ({ page, baseURL, signedIn, enrolled, tolerated }, use) => {
@@ -115,7 +137,7 @@ export const test = base.extend<{ app: void; signedIn: boolean; enrolled: boolea
         if (
           message.type() === "error" &&
           !(refresh && !signedIn) &&
-          !tolerated.some((path) => from.endsWith(path))
+          !tolerated.some((entry) => (typeof entry === "string" ? from.endsWith(entry) : message.text().search(entry) !== -1))
         )
           errors.push(message.text());
       });
@@ -140,10 +162,12 @@ export const mark = (page: Page) =>
 export const survived = (page: Page) =>
   page.evaluate(() => (window as unknown as { marker?: boolean }).marker === true);
 
-/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, is not waited on. */
+/** Waits out the fades and slides of overlays, since axe reads a colour mid-fade; an animation that repeats forever, a spinner's, and one driven by a scroll position, which has no end of its own, is not waited on. */
 export const settled = (page: Page) =>
   page.waitForFunction(() =>
-    document.getAnimations().every((a) => a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
+    document
+      .getAnimations()
+      .every((a) => a.timeline !== document.timeline || a.effect?.getComputedTiming().iterations === Infinity || a.playState !== "running"),
   );
 
 /** Waits `count` animation frames of the page. */

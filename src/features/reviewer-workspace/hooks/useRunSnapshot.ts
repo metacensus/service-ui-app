@@ -1,15 +1,13 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSelectedRun } from "@/features/extraction";
-import { fetchManifest, fetchRunLabels } from "../data/api";
+import { useRunTerms, useSelectedRun } from "@/features/extraction";
+import { fetchManifest } from "../data/api";
 
 export const reviewerWorkspaceQueryKeys = {
   run: (runId: string) => ["reviewer-workspace", runId] as const,
   manifest: (runId: string) =>
     ["reviewer-workspace", runId, "manifest"] as const,
-  runLabels: (runId: string) =>
-    ["reviewer-workspace", runId, "labels"] as const,
   comments: (runId: string, topicId: string) =>
     [
       "reviewer-workspace",
@@ -22,7 +20,8 @@ export const reviewerWorkspaceQueryKeys = {
 };
 
 export function useRunSnapshot(topicId: string) {
-  const runId = useSelectedRun(topicId).data?.id ?? null;
+  const run = useSelectedRun(topicId).data;
+  const runId = run?.id ?? null;
   const queryClient = useQueryClient();
   const enabled = runId !== null;
   const queryRunId = runId ?? "unresolved";
@@ -33,17 +32,12 @@ export function useRunSnapshot(topicId: string) {
     enabled,
   });
 
-  const runLabelsQuery = useQuery({
-    queryKey: reviewerWorkspaceQueryKeys.runLabels(queryRunId),
-    queryFn: () => fetchRunLabels(queryClient, topicId, queryRunId),
-    enabled,
-    // A failure settles at once: the page shows values as stored rather than waiting on retries.
-    retry: false,
-  });
+  const { terms, isPending: termsPending } = useRunTerms(topicId, run);
 
   return {
     runId,
     manifestQuery,
-    runLabelsQuery,
+    terms,
+    termsPending,
   };
 }

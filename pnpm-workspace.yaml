@@ -1,0 +1,9 @@
+minimumReleaseAge: 1440
+minimumReleaseAgeExclude:
+  - '@metacensus/*'
+overrides:
+  postcss-selector-parser: ^6.1.5
+# pnpm runs no install script until it is allowed; the router's `skills` script writes
+# agent-skill files into the project, which the app's build does not read.
+allowBuilds:
+  '@tanstack/react-router': false

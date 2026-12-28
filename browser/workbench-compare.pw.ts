@@ -28,7 +28,7 @@ test("a Draft tab stands for the latest revision while the result in view ran fr
 
   await shelf.getByRole("tab", { name: /Draft/ }).click();
   await expect(shelf.getByRole("tab", { selected: true })).toContainText("Draft");
-  await expect(canvas.getByRole("heading", { name: "Your data" })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Data and model" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -84,7 +84,7 @@ test("with the chat folded, three results compare side by side, and unfolding it
   await expect(comparison.getByText(/^Result 3 against Result 1: /)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.getByRole("button", { name: "Open Stats agent" }).click();
+  await page.getByRole("button", { name: "Stats agent", exact: true }).click();
   await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(2);
   await expect(picks.getByRole("checkbox", { checked: true })).toHaveCount(2);
 });

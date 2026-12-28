@@ -2,6 +2,8 @@ import type { Hold, Question } from "@metacensus/library-api";
 
 export type QuestionState = "unclaimed" | "held" | "answered";
 
+export type Person = { id: string; name: string };
+
 export const QUESTION_STATES: readonly QuestionState[] = ["unclaimed", "held", "answered"];
 
 export const stateLabel: Record<QuestionState, string> = {
@@ -21,6 +23,9 @@ export function stateOf(q: Question): QuestionState {
   if (holds.length === 0) return "unclaimed";
   return holds.every((h) => holdState(h) === "answered") ? "answered" : "held";
 }
+
+/** Whether no member holds the question. */
+export const isUnclaimed = (q: Question): boolean => stateOf(q) === "unclaimed";
 
 export const holdOf = (q: Question, userId: string | undefined): Hold | undefined =>
   holdsOf(q).find((h) => h.userId === userId);
@@ -74,3 +79,10 @@ export const withheldReason = (open: readonly Question[]): string =>
 export const openQuestions = (withheld: ReadonlyMap<string, readonly Question[]>): Question[] => [
   ...new Set([...withheld.values()].flat()),
 ];
+
+/** A member by name, or by id while the name is not at hand. */
+export const personName = (people: readonly Person[], userId: string): string =>
+  people.find((p) => p.id === userId)?.name ?? userId;
+
+export const holderNames = (q: Question, people: readonly Person[]): string =>
+  holdsOf(q).map((h) => personName(people, h.userId)).join(", ");

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
-import { gateKeys } from "./keys";
+import { accountOf, gateKeys } from "./keys";
 
 const keys = (items: number) => Array.from({ length: items }, (_, i) => ({ id: `key:${i}` }));
 const listing = (items: number) => vi.spyOn(apiClient, "listKeys").mockResolvedValue(keys(items) as never);
@@ -43,7 +43,7 @@ describe("gateKeys", () => {
   it("reads the keys once across navigations", async () => {
     const list = listing(1);
     await gateKeys("/topics");
-    await gateKeys("/contributors");
+    await gateKeys("/dashboard");
     expect(list).toHaveBeenCalledOnce();
   });
 
@@ -52,5 +52,22 @@ describe("gateKeys", () => {
     await expect(gateKeys("/device/approve", "/device/approve#BCDFGHJK")).rejects.toMatchObject(
       toKeys("/device/approve#BCDFGHJK")
     );
+  });
+});
+
+describe("accountOf", () => {
+  const items = [{ credentialId: "AQID", keyId: "k" }];
+
+  it("takes a list whose handle is base64url of 1 to 64 bytes", () => {
+    for (const userHandle of ["AQ", "dXNlcg", "A".repeat(86)]) {
+      expect(accountOf({ items, userHandle })).toEqual({ items, userHandle });
+    }
+  });
+
+  it("reads a missing, malformed or out-of-bounds handle as no account to add a key under", () => {
+    for (const userHandle of ["", "%%%", "dXN+cg", "A".repeat(88)]) {
+      expect(accountOf({ items, userHandle })).toBeUndefined();
+    }
+    expect(accountOf(undefined)).toBeUndefined();
   });
 });

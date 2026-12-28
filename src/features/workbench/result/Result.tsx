@@ -1,13 +1,13 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
-import { DataTable, Notice, Prose, SegmentedControl, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
 import { apiClient } from "@/lib/apiClient";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { retryUnlessRefused } from "@/features/extraction";
-import { Section, type SectionProps, type SourceSlot } from "../shell/section";
+import type { SectionProps, SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";
 import type { ShelfState } from "../shelf/useShelf";
@@ -18,7 +18,7 @@ import {
   MEASURES,
   NOT_POOLABLE,
   PLAN_AFTER_EARLIER_RESULT,
-  cellText,
+  analysisCellText,
   estimateName,
   findingsOf,
   formatNumber,
@@ -128,7 +128,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
       );
     case "table": {
       const { table } = tab;
-      const rows = table.rows.map((row, i) => ({ key: i, cells: table.columns.map((_, c) => cellText(table, row, c, values)) }));
+      const rows = table.rows.map((row, i) => ({ key: i, cells: table.columns.map((_, c) => analysisCellText(table, row, c, values)) }));
       const columns: DataTableColumn<(typeof rows)[number]>[] = table.columns.map((column, c) => ({
         key: column.key,
         header: column.label,
@@ -260,7 +260,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         <Notice tone="info">The plan could not be read, so the model and the heterogeneity are not shown.</Notice>
       )}
       {warnings.length > 0 && (
-        <Notice tone="alert" title="Cautions">
+        <Notice tone="problem" title="Cautions">
           <ul>
             {warnings.map((warning) => (
               <li key={warning}>{warning}</li>
@@ -269,7 +269,8 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
         </Notice>
       )}
       {several && chosen && (
-        <SegmentedControl
+        <Choice
+          look="segments"
           label="Estimate shown below"
           value={chosen.pooled.step}
           onChange={setPicked}
@@ -287,25 +288,23 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   );
 };
 
-/** The result in view, under a rule: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
+/** The result in view, a region of the Results section: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
 export function ResultView(view: ResultViewProps) {
   const { analysis } = view;
   return (
-    <div className="border-t border-(--mc-hairline) pt-6">
-      <Section title="Result">
-        {!analysis ? (
-          <p className="text-sm">No result yet. Confirm the studies and run them to see one here.</p>
-        ) : analysis.status === Analysis_Status.Running ? (
-          <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
-        ) : analysis.status === Analysis_Status.Failed ? (
-          <Notice tone="alert">
-            Result {view.number} failed: {analysis.error}
-          </Notice>
-        ) : (
-          <Finished key={analysis.id} analysis={analysis} view={view} />
-        )}
-      </Section>
-    </div>
+    <section aria-label="Result" className="flex flex-col gap-3">
+      {!analysis ? (
+        <p className="text-sm">No result yet. Confirm the studies and run them to see one here.</p>
+      ) : analysis.status === Analysis_Status.Running ? (
+        <p className="text-sm">Result {view.number} is running. It shows here once it ends.</p>
+      ) : analysis.status === Analysis_Status.Failed ? (
+        <Notice tone="problem">
+          Result {view.number} failed: {analysis.error}
+        </Notice>
+      ) : (
+        <Finished key={analysis.id} analysis={analysis} view={view} />
+      )}
+    </section>
   );
 }
 

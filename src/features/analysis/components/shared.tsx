@@ -4,9 +4,9 @@ import { Link } from "@tanstack/react-router";
 import { createContext, useContext, type MouseEvent } from "react";
 import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
 import { refusal } from "../model/refusal";
-import { holdOf, holdsOf, stateLabel, stateOf, type QuestionState } from "../model/evidenceQuestion";
+import { holdOf, stateLabel, stateOf, type Person, type QuestionState } from "../model/evidenceQuestion";
 
-export type Person = { id: string; name: string };
+export type { Person };
 
 /** The question last opened, and what opening one does; the page provides both, and a link without them is a plain link. */
 export type OpenQuestionContext = { at: string; open: (event: MouseEvent<HTMLAnchorElement>, questionId: string) => void };
@@ -45,12 +45,13 @@ export const StateChip = ({ state }: { state: QuestionState }) => {
   );
 };
 
-export const StateGlyph = ({ state }: { state: QuestionState }) => {
+/** A state's glyph and its word; `bare` shows the glyph alone, the word heard and on hover. */
+export const StateGlyph = ({ state, bare = false }: { state: QuestionState; bare?: boolean }) => {
   const Glyph = stateGlyph[state];
   return (
-    <span className="inline-flex items-center">
+    <span className="inline-flex items-center gap-1 text-sm" title={bare ? stateLabel[state] : undefined}>
       <Glyph aria-hidden />
-      <span className="sr-only">{stateLabel[state]}</span>
+      <span className={bare ? "sr-only" : undefined}>{stateLabel[state]}</span>
     </span>
   );
 };
@@ -60,9 +61,9 @@ const Swatch = ({ hue }: { hue: string }) => (
 );
 
 export const CategoryHue = ({ category, hue }: { category: string; hue: string }) => (
-  <span className="inline-flex">
+  <span className="inline-flex items-center gap-1.5 text-sm">
     <Swatch hue={hue} />
-    <span className="sr-only">{category}</span>
+    <span>{category}</span>
   </span>
 );
 
@@ -73,25 +74,20 @@ export const CategoryMark = ({ category, hue }: { category: string; hue: string 
   </span>
 );
 
-/** A member by name, or by id while the name is not at hand. */
-export const personName = (people: readonly Person[], userId: string): string =>
-  people.find((p) => p.id === userId)?.name ?? userId;
-
-export const holderNames = (q: Question, people: readonly Person[]): string =>
-  holdsOf(q).map((h) => personName(people, h.userId)).join(", ");
-
 export const HoldButton = ({
   topicId,
   question,
   userId,
   onSaved,
   compact,
+  describedBy,
 }: {
   topicId: string;
   question: Question;
   userId: string | undefined;
   onSaved?: () => void;
   compact?: boolean;
+  describedBy?: string;
 }) => {
   const setHold = useSetHold(topicId);
   const hold = holdOf(question, userId);
@@ -104,6 +100,7 @@ export const HoldButton = ({
         variant="secondary"
         size={compact ? "compact" : "default"}
         aria-label={`${label}: ${question.text}`}
+        aria-describedby={describedBy}
         disabled={setHold.isPending}
         onClick={() => setHold.mutate({ questionId: question.id, held }, { onSuccess: onSaved })}
       >

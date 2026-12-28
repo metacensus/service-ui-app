@@ -25,13 +25,13 @@ async function open(page: Page) {
   );
   await serveFake(page, createFake({ fixture: studiesFixture(), replies: [[PROPOSAL]] }));
   await page.goto(`/topics/t1/topic-workbench/${SPEC}`);
-  const steps = page.getByRole("region", { name: "Agent's model" });
+  const steps = page.getByRole("region", { name: "Model", exact: true });
   const studies = page.getByRole("region", { name: "Studies" });
   await expect(studies.getByRole("grid", { name: "Studies" })).toBeVisible();
-  const chat = page.getByRole("complementary", { name: "Stats agent" });
+  const chat = page.getByRole("region", { name: "Stats agent" });
   await chat.getByRole("textbox", { name: "Message the agent" }).fill("Pool them with a fixed effect?");
   await chat.getByRole("button", { name: "Send" }).click();
-  const block = chat.getByRole("listitem", { name: "Proposal" });
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
   await expect(block).toBeVisible();
   await page.getByRole("heading", { level: 1 }).click();
   await page.mouse.move(1400, 880);
@@ -58,27 +58,4 @@ test("previewed, the changed step and study row show what they were beneath the 
   await expect(row).toContainText("was left out");
   await expect(studies.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);
   await expect(steps.getByRole("img", { name: "A proposal is pending" })).toHaveCount(0);
-});
-
-test("after Apply, the written step and study row flash in the member's colour", async ({ page }) => {
-  const { block, steps, studies, row } = await open(page);
-  await block.getByRole("button", { name: /^Use 2/ }).click();
-  await expect(block).toContainText("Used 2 of 2");
-  await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "wb-applied");
-  await expect(row).toHaveCSS("animation-name", "wb-applied");
-  await expect(row.locator("[data-applied]")).toHaveCSS("animation-name", "none");
-  await expect(studies.locator("[data-applied]")).toHaveCount(1);
-  await expect(steps.locator("[data-applied]")).toHaveCount(0);
-  await expect(studies.locator("[data-applied]")).toHaveCount(0);
-});
-
-test.describe("under reduced motion", () => {
-  test.use({ reducedMotion: "reduce" });
-
-  test("the written step and study row hold still after Apply", async ({ page }) => {
-    const { block, steps, row } = await open(page);
-    await block.getByRole("button", { name: /^Use 2/ }).click();
-    await expect(steps.locator("li[data-applied]")).toHaveCSS("animation-name", "none");
-    await expect(row).toHaveCSS("animation-name", "none");
-  });
 });
