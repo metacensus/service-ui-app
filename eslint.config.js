@@ -52,6 +52,7 @@ export default defineConfig(
       "src/features/consensus-statements/StatementCard.tsx",
       "src/features/consensus-statements/VoteForm.tsx",
       "src/features/reviewer-workspace/components/schema/RowsTab.tsx",
+      "src/features/reviewer-workspace/components/schema/TableDrawer.tsx",
       "src/features/topics/components/TopicList.tsx",
       "src/features/workbench/chat/SessionDot.tsx",
       "src/features/workbench/fake/paperLink.tsx",
