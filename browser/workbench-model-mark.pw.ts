@@ -1,3 +1,4 @@
+import { AnalysisSpec_Part, type AnalysisChatMessage_Proposal_Reason } from "@metacensus/library-api";
 import type { Page, Request } from "@playwright/test";
 import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
@@ -9,13 +10,13 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 /** The agent changes one parameter of step s3 and nothing else. */
-const proposal = (fixture = stepsFixture()): AgentMessage => {
+const proposal = (fixture = stepsFixture(), reasons: AnalysisChatMessage_Proposal_Reason[] = []): AgentMessage => {
   const spec = fixture.specs.at(-1)!;
   return {
     text: "Treats the studies as sharing one true effect.",
     proposal: proposalOver(spec, {
       plan: spec.plan.map((step) => (step.step === "s3" ? { ...step, params: step.params.map((p) => (p.name === "method" ? { ...p, value: "fixed_effect" } : p)) } : step)),
-    }),
+    }, reasons),
   };
 };
 
@@ -52,6 +53,7 @@ test("a proposal that changes one parameter highlights that parameter and its st
     if (reload) {
       await page.reload();
       await expect(model.getByRole("listitem")).toHaveCount(6);
+      await expect(chat.getByRole("log")).toContainText("Treats the studies as sharing one true effect.");
     }
     await expect(mark(model)).toHaveCount(1);
     await expect(model.locator("[data-agent-step]")).toHaveCount(1);
@@ -65,7 +67,7 @@ test("a proposal that changes one parameter highlights that parameter and its st
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a highlight says what the agent changed in the template's words, then the reason, and only on hover or focus; Calls says the same", async ({ page }) => {
+test("a highlight says what the agent changed in the registry's words, then the reason, and only on hover or focus; Calls says the same", async ({ page }) => {
   const { chat, model } = await open(page);
   await use(chat);
   const tooltip = page.locator(".mc-tooltip");
@@ -81,6 +83,26 @@ test("a highlight says what the agent changed in the template's words, then the 
   await page.mouse.move(1400, 880);
   await model.locator("pre [data-agent-step] > [role='group']").first().focus();
   await expect(tooltip).toHaveText(note);
+});
+
+test("a parameter's reason from the proposal shows beside what changed, after a reload too, and the step's own reason still follows", async ({ page }) => {
+  const why = "The studies share one setting, so one true effect is enough.";
+  const { chat, model } = await open(page, [proposal(stepsFixture(), [{ part: AnalysisSpec_Part.Step, key: "s3", param: "method", why }])]);
+  await use(chat);
+  const tooltip = page.locator(".mc-tooltip");
+  const note = `Changed by the agent: treating them as sharing one true effect. The agent's reason for treating them as sharing one true effect: ${why} The agent's reason: Studies differ in dose, so effects are not assumed equal.`;
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await expect(model.getByRole("listitem")).toHaveCount(6);
+      await expect(chat.getByRole("log")).toContainText("Treats the studies as sharing one true effect.");
+    }
+    await expect(mark(model)).toHaveCount(1);
+    await page.mouse.move(700, 300);
+    await model.getByRole("button", { name: /^Pools the studies/ }).hover();
+    await expect(tooltip).toHaveText(note);
+    await page.mouse.move(1400, 880);
+  }
 });
 
 test("hovering the heading mark reads Set by the agent with the revision, and Ask why sends an Explain this about the model", async ({ page }) => {
@@ -116,4 +138,75 @@ test("a spec whose conversation holds no proposal makes no read of an earlier re
   await expect(mark(model)).toHaveCount(0);
   await expect(model.locator("[data-agent-step]")).toHaveCount(0);
   expect(reads).toEqual([]);
+});
+
+/** The agent drops step s4 and the tau_squared parameter of step s3. */
+const removal = (): AgentMessage => {
+  const spec = stepsFixture().specs.at(-1)!;
+  return {
+    text: "Drops the heterogeneity step and the variance estimator.",
+    proposal: proposalOver(spec, {
+      plan: spec.plan.filter((step) => step.step !== "s4").map((step) => (step.step === "s3" ? { ...step, params: step.params.filter((p) => p.name !== "tau_squared") } : step)),
+    }),
+  };
+};
+
+async function useRemoval(page: Page) {
+  const { chat, model } = await open(page, [removal()]);
+  await chat.getByRole("button", { name: SUGGESTIONS[0] }).click();
+  const block = chat.getByRole("group", { name: "Proposal", exact: true });
+  await expect(block.last()).toBeVisible();
+  await block.getByRole("button", { name: /^Use \d+/ }).click();
+  await expect(block).toContainText("Used");
+  await expect(model.getByRole("listitem")).toHaveCount(6);
+  return { chat, model, block };
+}
+
+test("a removed step leaves a marker where it was, with the step and its reason on hover, after a reload too", async ({ page }) => {
+  const { chat, model } = await useRemoval(page);
+  const tooltip = page.locator(".mc-tooltip");
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await expect(model.locator("[data-agent-removed]")).toHaveCount(1);
+      await expect(chat.getByRole("log")).toContainText("Drops the heterogeneity step");
+    }
+    const marker = model.locator("[data-agent-removed='s4']");
+    await expect(marker).toHaveCount(1);
+    await expect(model.getByRole("listitem")).toHaveCount(6);
+    // Between its neighbours: after the pooling step, before the forest plot.
+    const order = await model.getByRole("listitem").evaluateAll((items) => items.map((li) => (li.querySelector("[data-agent-removed]") ? "marker" : (li.textContent ?? "").slice(0, 8))));
+    expect(order.indexOf("marker")).toBe(3);
+    await page.mouse.move(1400, 880);
+    await marker.hover();
+    await expect(tooltip).toContainText("Removed: heterogeneity(pool=s3).");
+    await expect(tooltip).toContainText("Shows how far the studies disagree.");
+    await page.mouse.move(1400, 880);
+  }
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a step the agent removed a parameter of is highlighted, and its hover names the parameter in words, and in Calls as name=value", async ({ page }) => {
+  const { model } = await useRemoval(page);
+  const tooltip = page.locator(".mc-tooltip");
+  await expect(model.locator("li[data-agent-step='s3']")).toHaveCount(1);
+  await expect(model.locator("[data-agent-param]")).toHaveCount(0);
+  await model.getByRole("button", { name: /^Pools the studies/ }).hover();
+  await expect(tooltip).toContainText("Removed: ");
+  await page.mouse.move(1400, 880);
+  await model.getByRole("radio", { name: "Calls" }).check({ force: true });
+  await model.locator("pre [data-agent-step='s3'] > [role='group']").first().hover();
+  await expect(tooltip).toContainText("Removed: tau_squared=reml.");
+  await expect(model.locator("pre [data-agent-removed='s4']")).toHaveCount(1);
+});
+
+test("Undo, a later write by the member, clears both the marker and the highlight, after a reload too", async ({ page }) => {
+  const { model, block } = await useRemoval(page);
+  await block.getByRole("button", { name: "Undo" }).click();
+  await expect(model.locator("[data-agent-removed]")).toHaveCount(0);
+  await expect(model.locator("[data-agent-step]")).toHaveCount(0);
+  await page.reload();
+  await expect(model.getByRole("listitem")).toHaveCount(6);
+  await expect(model.locator("[data-agent-removed]")).toHaveCount(0);
+  await expect(model.locator("[data-agent-step]")).toHaveCount(0);
 });

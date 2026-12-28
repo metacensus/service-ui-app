@@ -25,7 +25,7 @@ test("each step reads as a sentence and Calls shows the plan as written", async 
   await expect(items.nth(0)).toContainText("Works out the odds ratio of each study in input.csv.");
   await expect(items.nth(0)).not.toContainText("The studies report counts");
   await expect(page.locator(".mc-tooltip")).toHaveCount(0);
-  await expect(items.nth(1)).toContainText("Sets aside row 2 of step 1, because its odds ratio can't be computed without the agent's agreement to include it.");
+  await expect(items.nth(1)).toContainText("Sets aside study 2 of step 1, because its odds ratio can't be computed without the agent's agreement to include it.");
   await expect(items.nth(2)).toContainText("restricted maximum likelihood");
   await expect(items.nth(4)).toContainText("Draws each study's odds ratio and the pooled estimate of step 3, and saves the plot as plot.svg.");
   await expect(items.nth(5)).toContainText("leave_one_out()");

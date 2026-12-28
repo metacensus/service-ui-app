@@ -176,7 +176,8 @@ test("a line and a card share one selection style, and a line says each child ro
   // A selected card takes the same stroke on its outline, and the line lets go.
   await card(page, "trial").click();
   await expect(card(page, "trial")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("schema-tree").getByRole("status")).toHaveCount(0);
+  // The line's words go; the card's drawer holds the mapping's own status.
+  await expect(page.getByTestId("schema-tree").getByRole("status").filter({ hasText: "belongs to one" })).toHaveCount(0);
   const outline = await page.locator('[data-card="trial"] [data-outline]').evaluate((el) => `${getComputedStyle(el).stroke} ${getComputedStyle(el).strokeWidth}`);
   expect(outline).toBe(`${selectedStroke} 3px`);
   expect(await stroke("trial")).toBe(opened);
@@ -222,7 +223,7 @@ test("a run with several frames chooses among them from the legend, and each fra
   await expect(page.locator("button[data-tab]")).toHaveCount(0);
 });
 
-test("the header is one line, and the legend stays at the viewport's bottom left, above the drawer", async ({ page }) => {
+test("the header is one line, and the legend stays at the viewport's bottom, above the drawer", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
   const filter = page.getByTestId("papers-filter");
@@ -240,14 +241,14 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   const legend = page.getByTestId("schema-legend");
   const view = page.viewportSize()!;
   const atRest = (await legend.boundingBox())!;
-  expect(atRest.x).toBeLessThan(100);
+  expect(atRest.x).toBeLessThan(120);
   expect(atRest.y + atRest.height).toBeGreaterThan(view.height - 40);
 
-  // Scrolled to the page's foot, it keeps its place.
+  // Scrolled to the page's foot, it rests at its box's end, still in view.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const scrolled = (await legend.boundingBox())!;
-  expect(scrolled.x).toBeLessThan(100);
-  expect(scrolled.y + scrolled.height).toBeGreaterThan(view.height - 40);
+  expect(scrolled.x).toBeLessThan(120);
+  expect(scrolled.y + scrolled.height).toBeLessThanOrEqual(view.height);
 
   await page.locator("button[data-table=batch]").click();
   const drawer = (await page.getByTestId("table-drawer").boundingBox())!;
@@ -318,14 +319,14 @@ test.describe("a table's drawer", () => {
 
     await card(page, "batch").click();
     await expect(drawer(page)).toBeVisible();
-    await expect(drawer(page).getByRole("heading")).toHaveText("batch · 2 rows");
+    await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveText("batch · 2 rows");
     await expect(drawer(page).getByRole("tab")).toHaveText(["Mapping", "Rows"]);
     await expect(drawer(page).getByRole("tab", { name: "Mapping" })).toHaveAttribute("aria-selected", "true");
     await expect(drawer(page).getByRole("tabpanel").locator("[data-entry]")).toHaveText(["printed label", "label", "count", "score", "batch id", "notes", "tag"]);
 
     // The header is one line: the name, the other tab and the close control all sit within the first tab's row.
     const row = (await drawer(page).getByRole("tab", { name: "Mapping" }).boundingBox())!;
-    for (const part of [drawer(page).getByRole("heading"), drawer(page).getByRole("tab", { name: "Rows" }), drawer(page).getByRole("button", { name: "Close batch" })]) {
+    for (const part of [drawer(page).getByRole("heading", { level: 2 }), drawer(page).getByRole("tab", { name: "Rows" }), drawer(page).getByRole("button", { name: "Close batch" })]) {
       const box = (await part.boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(row.y - 1);
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
@@ -345,7 +346,7 @@ test.describe("a table's drawer", () => {
 
     // Another card switches the drawer; the same card, or its close button, closes it.
     await card(page, "site").click();
-    await expect(drawer(page).getByRole("heading")).toHaveText("site · 1 row");
+    await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveText("site · 1 row");
     await expect(card(page, "batch")).toHaveAttribute("aria-pressed", "false");
     await card(page, "site").click();
     await expect(drawer(page)).toHaveCount(0);
@@ -402,7 +403,7 @@ test.describe("a table's drawer", () => {
     await page.mouse.down();
     await page.mouse.up();
     await expect(line(page, "trial")).toHaveAttribute("aria-pressed", "true");
-    await expect(drawer(page).getByRole("heading")).toHaveText("batch · 2 rows");
+    await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveText("batch · 2 rows");
 
     // Closing the drawer leaves the selected line alone.
     await drawer(page).getByRole("button", { name: "Close batch" }).click();

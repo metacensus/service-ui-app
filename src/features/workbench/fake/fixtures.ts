@@ -13,8 +13,11 @@ import {
   Value_Kind,
   type Analysis,
   type AnalysisFinding,
+  type AnalysisCall,
+  type AnalysisCall_Param,
   type AnalysisChatMessage,
   type AnalysisChatMessage_Proposal,
+  type AnalysisChatMessage_Proposal_Reason,
   type AnalysisSpec,
   type AnalysisStep,
   type Result,
@@ -605,12 +608,64 @@ const message = (seq: number, role: AnalysisChatMessage_Role, text: string, more
 export const memberMessage = (seq: number, text: string) => message(seq, AnalysisChatMessage_Role.Member, text);
 export const agentMessage = (seq: number, text: string, more?: Partial<AnalysisChatMessage>) => message(seq, AnalysisChatMessage_Role.Agent, text, more);
 
-/** The agent's proposal of `patch` over `spec`: the whole update it makes, at that revision. */
-export const proposalOver = (spec: AnalysisSpec, patch: SpecPatch): AnalysisChatMessage_Proposal => ({
+/** The agent's proposal of `patch` over `spec`: the whole update it makes, at that revision, with its `reasons`. */
+export const proposalOver = (spec: AnalysisSpec, patch: SpecPatch, reasons: AnalysisChatMessage_Proposal_Reason[] = []): AnalysisChatMessage_Proposal => ({
   baseRevision: spec.revision,
+  reasons,
   ...applyPatch(contentOf(spec), patch),
 });
 
 /** Each spec of the fixture at its latest revision, oldest first, as `ListAnalysisSpecs` returns them. */
 export const latestSpecs = ({ specs }: Pick<Fixture, "specs">): AnalysisSpec[] =>
   [...new Set(specs.map((s) => s.id))].map((id) => specs.filter((s) => s.id === id).at(-1)!);
+
+const param = (name: string, more: Partial<AnalysisCall_Param> = {}): AnalysisCall_Param => ({ name, required: true, defaultValue: "", pattern: "", refers: "", choices: [], unsetReads: "", ...more });
+const choices = (...pairs: [string, string][]): AnalysisCall_Param["choices"] => pairs.map(([value, reads]) => ({ value, reads }));
+
+/** The stats library's call registry as `ListAnalysisCalls` answers it: each call's sentence beside its parameters, with the words of each value. */
+export const CALLS: AnalysisCall[] = [
+  {
+    call: "effect_sizes",
+    reads: "Works out the {measure} of each study in {input}",
+    params: [param("input"), param("measure", { choices: choices(["odds_ratio", "odds ratio"], ["risk_ratio", "risk ratio"]) })],
+  },
+  {
+    call: "not_poolable",
+    reads: "Sets aside {row} of {effect_sizes}, because its {effect_sizes.measure} can't be computed without {reason}",
+    params: [
+      param("effect_sizes", { refers: "effect_sizes" }),
+      param("reason", {
+        choices: choices(
+          ["fewer_than_two_studies", "a second study"],
+          ["mixed_adjustment", "estimates adjusted the same way as the rest"],
+          ["overlap_unresolved", "a choice of which of two overlapping papers to keep"],
+          ["unmapped_variants", "each variant mapped to a known one"],
+          ["declined", "the agent's agreement to include it"],
+        ),
+      }),
+      param("row", { required: false, unsetReads: "every study" }),
+    ],
+  },
+  {
+    call: "pool",
+    reads: "Pools the studies of {effect_sizes} into one estimate, {method}",
+    params: [
+      param("effect_sizes", { refers: "effect_sizes" }),
+      param("method", {
+        required: false,
+        defaultValue: "random_effects",
+        choices: choices(
+          ["fixed_effect", "treating them as sharing one true effect"],
+          ["random_effects", "letting each study have its own true effect, with the variation between studies estimated by {tau_squared}"],
+        ),
+      }),
+      param("tau_squared", { required: false, defaultValue: "reml", choices: choices(["reml", "restricted maximum likelihood"], ["dersimonian_laird", "the DerSimonian-Laird method"]) }),
+    ],
+  },
+  { call: "heterogeneity", reads: "Measures how far the studies spread around the pooled estimate of {pool}", params: [param("pool", { refers: "pool" })] },
+  {
+    call: "forest_plot",
+    reads: "Draws each study's {pool.effect_sizes.measure} and the pooled estimate of {pool}, and saves the plot as {file}",
+    params: [param("pool", { refers: "pool" }), param("file")],
+  },
+];

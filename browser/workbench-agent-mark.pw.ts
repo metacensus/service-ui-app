@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, apiPrefix as api } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSpec_Part, apiPrefix as api, type AnalysisChatMessage_Proposal_Reason } from "@metacensus/library-api";
 import type { Page, Request } from "@playwright/test";
 import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
@@ -13,7 +13,7 @@ test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 const filter = (field: string, value: string) => ({ field, operator: AnalysisFilter_Operator.In, values: [value], acts: [] });
 
 /** The agent proposes the outcome, the measure, the counts and a filter on the setting. */
-const proposal = (fixture = yourDataFixture(), outcome = "outcome", setting = "setting", counts: { events: string; total: string } | null = { events: "3", total: "8" }): AgentMessage => ({
+const proposal = (fixture = yourDataFixture(), outcome = "outcome", setting = "setting", counts: { events: string; total: string } | null = { events: "3", total: "8" }, reasons: AnalysisChatMessage_Proposal_Reason[] = []): AgentMessage => ({
   text: "Reads the responses as the outcome, at a risk ratio.",
   proposal: proposalOver(fixture.specs.filter((s) => s.id === "as2").at(-1)!, {
     selection: {
@@ -22,7 +22,7 @@ const proposal = (fixture = yourDataFixture(), outcome = "outcome", setting = "s
       counts: counts ?? undefined,
       filters: [filter(setting, "inpatient")],
     },
-  }),
+  }, reasons),
 });
 
 /** Opens as2 with the agent scripted to answer with `script`, and asks for the first. */
@@ -95,6 +95,30 @@ test("hovering or tabbing to a mark names the revision and what the chip was, an
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Set by the agent's proposal in rev 4, used by you. Was Odds ratio.");
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a mark whose proposal gave a reason shows it beside what changed, after a reload too, and the others show only what changed", async ({ page }) => {
+  const why = "The responses are the event the question asks about.";
+  const { chat, yourData } = await open(page, [proposal(undefined, "outcome", "setting", undefined, [{ part: AnalysisSpec_Part.Outcome, key: "", param: "", why }])]);
+  const block = await ask(chat);
+  await block.getByRole("button", { name: "Use 4 in my data" }).click();
+  await expect(marks(yourData)).toHaveCount(4);
+  const tooltip = page.locator(".mc-tooltip");
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
+      await expect(chat.getByRole("log")).toContainText("Reads the responses as the outcome, at a risk ratio.");
+    }
+    await expect(marks(yourData)).toHaveCount(4);
+    await page.mouse.move(700, 300);
+    await yourData.locator("li:has([data-part='clause:outcome'])").getByRole("button", { name: /^agent, set in rev 4/ }).hover();
+    await expect(tooltip).toHaveText(`agent, set in rev 4, was toxicity. The agent's reason: ${why}`);
+    await page.mouse.move(1400, 880);
+    await yourData.locator("li:has([data-part='measure'])").getByRole("button", { name: /^agent, set in rev 4/ }).hover();
+    await expect(tooltip).toHaveText("agent, set in rev 4, was Odds ratio");
+    await page.mouse.move(1400, 880);
+  }
 });
 
 test("Ask why closes the popover, sends an Explain this about the chip and pulses it", async ({ page }) => {

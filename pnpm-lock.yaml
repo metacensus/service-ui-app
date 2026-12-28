@@ -195,11 +195,11 @@ importers:
         specifier: ^7.0.22
         version: 7.0.29(@standard-schema/spec@1.1.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@metacensus/library-api':
-        specifier: 0.77.0
-        version: 0.77.0
+        specifier: 0.80.0
+        version: 0.80.0
       '@metacensus/library-ui':
-        specifier: 0.55.0
-        version: 0.55.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+        specifier: 0.56.0
+        version: 0.56.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@radix-ui/react-toast':
         specifier: ^1.3.6
         version: 1.3.6(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -424,12 +424,12 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@metacensus/library-api@0.77.0':
-    resolution: {integrity: sha512-Cm069ETK/9E6WIdbp8KROkBucOLFE3QYc6+KhmdkbTCjRs6/66Ab6lT4M1Ps70JWdnVeXQb2tVOfutzCHJr1rg==}
+  '@metacensus/library-api@0.80.0':
+    resolution: {integrity: sha512-TK1rDpWdxW7AuossF/GIw+7A9i9ZHWkW2S73op2zykTRlR5duVBkO4PbIs59rbGQh4mQG/3gkOCfve4rOMPOiw==}
     engines: {node: '>=26'}
 
-  '@metacensus/library-ui@0.55.0':
-    resolution: {integrity: sha512-MqSP9FdbEcFpQmmsoBDijGxSQw61iJdYUwtCEeaQn5xhk1mfaLH4A8hIQxXPOhycTZINKo2DTJwdPeQdIDYOxQ==}
+  '@metacensus/library-ui@0.56.0':
+    resolution: {integrity: sha512-cEZ6FARlUOm1elG7+Nw+xU/TMlYkGT6irX5+5vOVotIeaYmY4ZNTsCp+HRep78yzYiHHEp2OCyzMEQAWU2qOOA==}
     engines: {node: '>=26'}
     peerDependencies:
       '@tanstack/react-router': ^1.171.0
@@ -2048,9 +2048,9 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@metacensus/library-api@0.77.0': {}
+  '@metacensus/library-api@0.80.0': {}
 
-  '@metacensus/library-ui@0.55.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
+  '@metacensus/library-ui@0.56.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@fontsource/inter': 5.3.2
       '@pdf-lib/fontkit': 1.1.1

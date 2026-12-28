@@ -31,7 +31,21 @@ env:
   AWS_REGION: us-east-2
 
 jobs:
+  # A push to main whose tree a green pull request run already held skips the
+  # checks; every other run, the weekly one and every pull request included, runs
+  # them in full.
+  tree:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: metacensus/skills/.github/workflows/tree-passed.yml@091764f8b2389a5ef5ddd243b317960278cfe7c1 # main
+    with:
+      workflow: build.yml
+
   unit:
+    needs: tree
+    if: needs.tree.outputs.passed != 'true'
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -53,7 +67,9 @@ jobs:
         run: make typecheck test
 
   browser:
-    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    needs: tree
+    if: needs.tree.outputs.passed != 'true'
+    uses: metacensus/skills/.github/workflows/playwright.yml@d408faf0f8ea9ace9b7d0a2873cd928bf10426fe # main
     permissions:
       contents: read
     with:
@@ -66,7 +82,9 @@ jobs:
       timeout-minutes: 15
 
   engines:
-    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    needs: tree
+    if: needs.tree.outputs.passed != 'true'
+    uses: metacensus/skills/.github/workflows/playwright.yml@d408faf0f8ea9ace9b7d0a2873cd928bf10426fe # main
     permissions:
       contents: read
     with:
@@ -78,20 +96,24 @@ jobs:
       report-name: engines
       timeout-minutes: 15
 
-  # `always()`: a skipped need must fail the gate, not skip it.
+  # `always()`: a skipped need must fail the gate, not skip it. A check skipped
+  # counts as passed only when the tree held a green pull request run.
   gate:
     if: always()
-    needs: [unit, browser, engines]
+    needs: [tree, unit, browser, engines, build-and-smoke-test]
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
-      - name: Require every test job to pass
+      - name: Require every check to pass
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          PASSED: ${{ needs.tree.outputs.passed }}
         run: |
-          echo "unit, browser, engines: $RESULTS"
+          echo "tree, unit, browser, engines, build-and-smoke-test: $RESULTS (passed=$PASSED)"
           for result in $RESULTS; do
-            [ "$result" = success ] || exit 1
+            [ "$result" = success ] && continue
+            [ "$result" = skipped ] && [ "$PASSED" = true ] && continue
+            exit 1
           done
 
   e2e:
@@ -122,6 +144,8 @@ jobs:
 
   build-and-smoke-test:
     name: Build and smoke-test the SPA image
+    needs: tree
+    if: needs.tree.outputs.passed != 'true'
     timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
@@ -157,7 +181,7 @@ jobs:
   # re-running the head's run catches them up.
   publish:
     name: Publish main to ECR and restart staging
-    needs: [gate, build-and-smoke-test]
+    needs: gate
     if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 45
