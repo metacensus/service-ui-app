@@ -84,8 +84,20 @@ type GraphLink = { from: string; to: string; rows: number };
 /** One field's reading of one wording into one value in a row; either end is absent where the row holds none. */
 type GraphRead = { wording?: string; field: string; value?: string };
 
-/** An entity's printed wordings, the fields that read them and the values those read, most rows first, with each reading the rows held. */
-export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values: GraphNode[]; links: GraphLink[]; reads: GraphRead[] };
+/**
+ * A field whose value no reading made, as its `mode` says: "stated", copied as
+ * printed, or "computed", made by a rule. `rule` says a computed field's rule
+ * where `computed` names it, as the attribute and the field it is read from;
+ * empty otherwise. Its node is a field's, `rows` counting the rows holding a value.
+ */
+export type GraphBand = { node: GraphNode; mode: "stated" | "computed"; rule: string };
+
+/**
+ * An entity's printed wordings, the fields that read them and the values those
+ * read, most rows first, with each reading the rows held; and its bands, the
+ * fields copied or computed, most rows first.
+ */
+export type MappingGraph = { wordings: GraphNode[]; fields: GraphNode[]; values: GraphNode[]; links: GraphLink[]; reads: GraphRead[]; bands: GraphBand[] };
 
 /** Each column's boxes. */
 export const itemsOf = (graph: MappingGraph): Record<GraphKind, GraphNode[]> => ({ wording: graph.wordings, field: graph.fields, value: graph.values });
@@ -93,6 +105,8 @@ export const itemsOf = (graph: MappingGraph): Record<GraphKind, GraphNode[]> => 
 const linkKey = (from: string, to: string) => `${from}>${to}`;
 const linkId = (link: GraphLink) => linkKey(link.from, link.to);
 const readId = (read: GraphRead) => `${read.wording ?? ""}|${read.field}|${read.value ?? ""}`;
+/** The band whose field is `key`, or, as the list names wording, `p:` and its name. */
+const bandOf = (graph: MappingGraph, key: string) => graph.bands.find((band) => band.node.key === key || `p:${band.node.key.slice(2)}` === key);
 
 /** How many of a column's entries show before "+n more". */
 export const COLUMN_SHOWN = 12;
@@ -111,13 +125,23 @@ export type MappingRun = { vocabularies?: readonly Vocabulary[]; engineVersion?:
  * named by the entry's label; one with no live entry is a box of its own, named
  * by its printed text, and a request with no id is a value that waits. Each
  * term pairs its own wording with its own value, so a path follows what was
- * read and nothing else.
+ * read and nothing else. A field that names no printed field and is named by
+ * none, whose `mode` is "stated" or "computed", or whose `computed` is set, is a band.
  */
 export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: ReadonlySet<string>, run: MappingRun): MappingGraph {
   const entity = frame.entities.find((entry) => entry.name === entityName);
-  const empty: MappingGraph = { wordings: [], fields: [], values: [], links: [], reads: [] };
+  const empty: MappingGraph = { wordings: [], fields: [], values: [], links: [], reads: [], bands: [] };
   if (!entity) return empty;
   const readers = entity.fields.filter((field) => field.printedField);
+  const named = new Set(readers.map((field) => field.printedField));
+  const nameOf = (name: string) => runFieldNames(entityName, [name])[0];
+  const banded = entity.fields.flatMap((field): GraphBand[] => {
+    if (field.printedField || named.has(field.name)) return [];
+    const mode = field.computed !== undefined || field.mode === "computed" ? "computed" : field.mode === "stated" ? "stated" : undefined;
+    if (!mode) return [];
+    const rule = field.computed ? `${field.computed.via} of ${nameOf(field.computed.fromField)}` : "";
+    return [{ node: { key: `f:${field.name}`, kind: "field", name: nameOf(field.name), rows: 0, waiting: false, shared: 0, printed: [], scope: "", excludes: "" }, mode, rule }];
+  });
 
   const words = runTerms(run);
   const entries = new Map((run.vocabularies ?? []).flatMap((vocabulary) => vocabulary.entries.map((entry) => [`${vocabulary.name}:${entry.id}`, entry] as const)));
@@ -145,6 +169,7 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
     for (const row of result.rows) {
       if (row.entity !== entityName) continue;
       const cells = new Map(row.cells.map((cell) => [cell.field, cell.values]));
+      for (const band of banded) if ((cells.get(band.node.key.slice(2)) ?? []).some((value) => value.kind !== Value_Kind.Missing)) band.node.rows += 1;
       const here = new Map<string, GraphRead>();
       for (const field of readers) {
         // A row without the reader's cell is one it did not attempt.
@@ -198,7 +223,8 @@ export function mappingGraphOf(frame: FrameRead, entityName: string, paperIds: R
   const column = (kind: GraphKind) => [...nodes.values()].filter((entry) => entry.kind === kind).sort(byRows);
   const fieldsInOrder = column("field").sort((a, b) => b.rows - a.rows || order.get(a.key.slice(2))! - order.get(b.key.slice(2))!);
   const wordings = column("wording").map((entry) => ({ ...entry, printed: [...entry.printed].sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0)) }));
-  return { wordings, fields: fieldsInOrder, values: column("value"), links: [...links.values()], reads: [...reads.values()] };
+  const bands = [...banded].sort((a, b) => b.node.rows - a.node.rows || order.get(a.node.key.slice(2))! - order.get(b.node.key.slice(2))!);
+  return { wordings, fields: fieldsInOrder, values: column("value"), links: [...links.values()], reads: [...reads.values()], bands };
 }
 
 /** What a highlight lights: the boxes and the lines of one item's path. */
@@ -224,10 +250,12 @@ function pathOf(reads: GraphRead[]): Trace {
 
 /**
  * The path through an item of the list or the graph: exactly the readings that
- * hold it. A printed field holds its wordings. Undefined where the graph holds
- * no such item.
+ * hold it. A printed field holds its wordings, and a band its field alone.
+ * Undefined where the graph holds no such item.
  */
 export function traceOf(graph: MappingGraph, key: string): Trace | undefined {
+  const band = bandOf(graph, key);
+  if (band) return { nodes: new Set([band.node.key]), links: new Set() };
   const printed = key.startsWith("p:") ? new Set(graph.wordings.filter((entry) => entry.printed.includes(key.slice(2))).map((entry) => entry.key)) : undefined;
   const held = graph.reads.filter((read) => (printed ? read.wording !== undefined && printed.has(read.wording) : read.wording === key || read.field === key || read.value === key));
   return held.length === 0 ? undefined : pathOf(held);
@@ -331,12 +359,14 @@ function underFields(kind: GraphKind, nodes: GraphNode[], links: GraphLink[], fi
  * items with rows; "+n more", with the rest below it once open; and the foot of
  * items with no rows, with those below it once open. A link whose end "+n more"
  * holds back is drawn to that toggle, and links sharing both ends merge into one
- * line. `kept` counts each column's items after the searches.
+ * line. Bands run below, in the Field column's order, kept by its search and
+ * by none in another column, which they have no end in. `kept` counts each
+ * column's items after the searches, the Field column's bands among them.
  */
 export function layoutOf(
   graph: MappingGraph,
   views: Record<GraphKind, ColumnView>
-): { slots: Record<GraphKind, Slot[]>; lines: PlacedLine[]; kept: Record<GraphKind, number> } {
+): { slots: Record<GraphKind, Slot[]>; lines: PlacedLine[]; kept: Record<GraphKind, number>; bands: GraphBand[] } {
   const all = itemsOf(graph);
   const keep = keptOf(graph, views);
   const links = keep ? graph.links.filter((link) => keep.links.has(linkId(link))) : graph.links;
@@ -392,5 +422,9 @@ export function layoutOf(
     held.set(id, cut);
   }
   for (const [id, line] of lines) line.hidden = held.get(id)!.size;
-  return { slots, lines: [...lines.values()], kept };
+  const query = (kind: GraphKind) => views[kind].query.trim().toLowerCase();
+  const matched = query("wording") || query("value") ? [] : graph.bands.filter((band) => band.node.name.toLowerCase().includes(query("field")));
+  const bands = views.field.order === "fewest" ? [...matched].sort((a, b) => a.node.rows - b.node.rows) : matched;
+  kept.field += bands.length;
+  return { slots, lines: [...lines.values()], kept, bands };
 }

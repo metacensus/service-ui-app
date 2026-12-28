@@ -13,6 +13,7 @@ import {
   traceOf,
   type ColumnOrder,
   type ColumnView,
+  type GraphBand,
   type GraphKind,
   type GraphNode,
   type MappingGraph as Graph,
@@ -25,12 +26,17 @@ import { Details, KINDS, type Row } from "./kinds";
 /** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
 const GUTTER = 72;
-/** Each column's name, its unit, and what it holds, which its head previews. */
+/** The graph's five tracks: three columns with a `GUTTER` between each. */
+const TEMPLATE = `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)`;
+/** Each column's title, its unit, and what it holds, which its head previews. */
 const COLUMNS: Record<GraphKind, { head: string; unit: [string, string]; about: string }> = {
-  wording: { head: "Printed", unit: ["wording", "wordings"], about: "The words each paper printed, as the run found them." },
-  field: { head: "Field", unit: ["field", "fields"], about: "The fields that read those words." },
-  value: { head: "Value", unit: ["value", "values"], about: "What each field read the words as: an entry of the field's list, or one waiting to join it." },
+  wording: { head: "Printed wording", unit: ["wording", "wordings"], about: "The words each paper printed, as the run found them." },
+  field: { head: "Schema field", unit: ["field", "fields"], about: "The fields that read those words, then, on straight bands, the fields copied as printed or made by a rule." },
+  value: { head: "Value read", unit: ["value", "values"], about: "What each field read the words as: an entry of the field's list, or one waiting to join it." },
 };
+/** What a band's mark says: a copied field's "=", and a computed field's rule. */
+const COPIED = "Copied as printed: the value is the paper's own, with no reading";
+const ruleOf = (band: GraphBand) => `Made by a rule${band.rule ? `: ${band.rule}` : ""}`;
 /** What each order is called. */
 const ORDERS: Record<ColumnOrder, string> = { most: "Most rows", fewest: "Fewest rows", fields: "Field order" };
 /**
@@ -47,9 +53,10 @@ const inRows = (rows: number) => `in ${rows} ${rows === 1 ? "row" : "rows"}`;
 const SAID = 5;
 const readings = (n: number, more = false) => `${n} ${more ? "more " : ""}${n === 1 ? "reading" : "readings"}`;
 
-/** A box is selected by its own key, or, for a wording, by the printed field the list selected. */
+/** A box is selected by its own key, or, as the list selects a printed field, by that field's name: a wording read from it, or a band's field that is it. */
 const isSelf = (node: GraphNode, key: string | null) =>
-  key !== null && (node.key === key || (key.startsWith("p:") && node.kind === "wording" && node.printed.includes(key.slice(2))));
+  key !== null &&
+  (node.key === key || (key.startsWith("p:") && (node.kind === "wording" ? node.printed.includes(key.slice(2)) : node.key === `f:${key.slice(2)}`)));
 
 type State = "normal" | "selected" | "path" | "dim";
 
@@ -223,6 +230,58 @@ const curve = (line: PlacedLine) => {
   return `M0 ${a} C${GUTTER / 2} ${a} ${GUTTER / 2} ${b} ${GUTTER} ${b}`;
 };
 
+type BandProps = { band: GraphBand; state: State; pointed: boolean; onSelect: () => void; onPoint: (on: boolean) => void };
+
+/**
+ * A field no reading made, as one row across the three columns: a straight
+ * line through its field's box, with no Printed or Value box. A copied field's
+ * line runs from Printed's edge and is marked "=" where a read field's value
+ * would be; a computed field's starts from its rule, at Printed's inner edge.
+ */
+function Band({ band, state, pointed, onSelect, onPoint }: BandProps) {
+  return (
+    <div className="grid" data-band={band.node.key} data-band-mode={band.mode} style={{ gridTemplateColumns: TEMPLATE, height: ROW }}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "row-start-1 h-[1.5px] self-center",
+          band.mode === "stated" ? "col-[1/-1]" : "col-[2/-1]",
+          pointed ? "bg-mc-tint-gold-ink" : "bg-mc-line-accent",
+          state === "dim" && !pointed && "opacity-15"
+        )}
+        data-band-line=""
+      />
+      {band.mode === "computed" && (
+        <Tooltip label={ruleOf(band)}>
+          <span
+            className={cn("col-start-1 row-start-1 min-w-0 self-center justify-self-end truncate rounded-sm border border-mc-series-3 px-1.5 text-xs text-muted-foreground", state === "dim" && !pointed && "opacity-40")}
+            data-rule=""
+            role="img"
+            tabIndex={-1}
+          >
+            ƒ {band.rule || "rule"}
+          </span>
+        </Tooltip>
+      )}
+      <div className="col-start-3 row-start-1 min-w-0 py-0.5">
+        <Box node={band.node} pointed={pointed} state={state} onPoint={onPoint} onSelect={onSelect} />
+      </div>
+      {band.mode === "stated" && (
+        <Tooltip label={COPIED}>
+          <span
+            className={cn("col-start-4 row-start-1 self-center justify-self-center rounded-full border border-mc-line-accent bg-background px-2 text-sm leading-5 font-semibold text-mc-ink-accent", state === "dim" && !pointed && "opacity-40")}
+            data-copied=""
+            role="img"
+            tabIndex={-1}
+          >
+            =
+          </span>
+        </Tooltip>
+      )}
+    </div>
+  );
+}
+
 type Props = {
   graph: Graph;
   selected: string | null;
@@ -233,11 +292,12 @@ type Props = {
 
 /**
  * An entity's printed wordings, the fields that read them and the values those
- * read, in three columns joined by curved lines. Each head holds the kind's icon
- * and the name, one button previewing what the column holds, then the count, a
- * search and an ordering; a column shows its first
- * `COLUMN_SHOWN` items in that order; "+n more" opens the rest and the foot the
- * items with no rows.
+ * read, in three columns joined by curved lines, each gap captioned "read from"
+ * as a connector at the foot of the heads; below them, a `Band` for each field
+ * no reading made. Each head holds the kind's icon and the column's title, one
+ * button previewing what the column holds, and its count, then a search and
+ * an ordering on one line; a column shows its first `COLUMN_SHOWN` items in
+ * that order; "+n more" opens the rest and the foot the items with no rows.
  *
  * Each gap is `GUTTER` wide and holds an SVG at that size, a line running from the
  * edge of one column to the edge of the next, and a slot is `ROW` tall in its
@@ -252,13 +312,15 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
   const change = (kind: GraphKind, over: Partial<ColumnView>) => setViews((now) => ({ ...now, [kind]: { ...now[kind], ...over } }));
   const all = useMemo(() => itemsOf(graph), [graph]);
   const searching = GRAPH_KINDS.some((kind) => views[kind].query.trim() !== "");
-  const { slots, lines, kept } = useMemo(() => layoutOf(graph, views), [graph, views]);
+  const { slots, lines, kept, bands } = useMemo(() => layoutOf(graph, views), [graph, views]);
   const selection = useMemo(() => (selected === null ? undefined : traceOf(graph, selected)), [graph, selected]);
   // Pointing at an item of the selection adds nothing.
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
-  const height = Math.max(ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
-  const nodes = useMemo(() => new Map(GRAPH_KINDS.flatMap((kind) => all[kind]).map((node) => [node.key, node])), [all]);
+  // With only bands, the columns hold no slot and take no height.
+  const height = Math.max(graph.bands.length > 0 ? 0 : ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
+  const nodes = useMemo(() => new Map([...GRAPH_KINDS.flatMap((kind) => all[kind]), ...graph.bands.map((band) => band.node)].map((node) => [node.key, node])), [all, graph.bands]);
+  const band = selected === null ? undefined : graph.bands.find((one) => isSelf(one.node, selected));
   // A wording reads as printed, in quotes.
   const nameOf = (key: string) => {
     const node = nodes.get(key);
@@ -282,13 +344,15 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
     const from = nodes.get(link.from);
     return from ? [`${gapOf(from.kind).says(nameOf(link.from), nameOf(link.to))} ${inRows(link.rows)}`] : [];
   });
+  // A band holds no reading: it says how its value came to be.
+  const banded = band && `Path · ${band.node.name} ${band.mode === "stated" ? "copied as printed" : `made by a rule${band.rule ? `, ${band.rule},` : ""}`} ${inRows(band.node.rows)}`;
 
   return (
-    <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: `minmax(0,1fr) ${GUTTER}px minmax(0,1fr) ${GUTTER}px minmax(0,1fr)` }}>
+    <div className="grid min-w-[36rem]" data-testid="mapping-graph" style={{ gridTemplateColumns: TEMPLATE }}>
       {GRAPH_KINDS.flatMap((kind, i) => {
         const spec = COLUMNS[kind];
         const Icon = KINDS[kind].Icon;
-        const total = all[kind].length;
+        const total = all[kind].length + (kind === "field" ? graph.bands.length : 0);
         const unit = spec.unit[total === 1 ? 0 : 1];
         const orders: ColumnOrder[] = kind === "field" ? ["most", "fewest"] : ["most", "fewest", "fields"];
         const head = (
@@ -303,7 +367,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
                   }
                 >
                   <button
-                    className="inline-flex cursor-help items-center gap-1.5 rounded-sm bg-transparent p-0 align-middle font-medium focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-mc-ink-accent"
+                    className="inline-flex items-center gap-1.5 rounded-sm bg-transparent p-0 align-middle font-medium focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-mc-ink-accent"
                     data-head-name={kind}
                     type="button"
                   >
@@ -316,30 +380,34 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
                 </span>
               </h3>
             </div>
-            <div className="flex h-12 items-center">
-              <SearchInput aria-label={`Search ${spec.unit[1]}`} value={views[kind].query} onChange={(query) => change(kind, { query })} />
-            </div>
-            <div className="flex h-11 items-center justify-end">
-              <Menu
-                align="end"
-                items={orders.map((id) => ({ id, label: ORDERS[id] }))}
-                selected={views[kind].order}
-                selectionMode="single"
-                trigger={
-                  <>
-                    <span className="sr-only">Order {spec.unit[1]}: </span>
-                    {ORDERS[views[kind].order]}
-                  </>
-                }
-                variant="text"
-                onSelectionChange={(order) => change(kind, { order })}
-              />
+            <div className="flex h-11 items-center gap-1" data-head-controls="">
+              <SearchInput aria-label={`Search ${spec.unit[1]}`} className="min-w-0 flex-1" value={views[kind].query} onChange={(query) => change(kind, { query })} />
+              <div className="shrink-0">
+                <Menu
+                  align="end"
+                  items={orders.map((id) => ({ id, label: ORDERS[id] }))}
+                  selected={views[kind].order}
+                  selectionMode="single"
+                  trigger={
+                    <>
+                      <span className="sr-only">Order {spec.unit[1]}: </span>
+                      {ORDERS[views[kind].order]}
+                    </>
+                  }
+                  variant="text"
+                  onSelectionChange={(order) => change(kind, { order })}
+                />
+              </div>
             </div>
           </div>
         );
+        // A connector at the foot of the heads, just over the lines it names, apart from the titles.
         const caption = i < GAPS.length && (
-          <span aria-hidden="true" className="flex h-8 items-center justify-center whitespace-nowrap text-[10px] uppercase tracking-wide text-muted-foreground" key={`${kind}-gap`}>
-            read from
+          <span aria-hidden="true" className="flex flex-col items-center justify-end pb-1 text-muted-foreground" data-caption="" key={`${kind}-gap`}>
+            <span className="whitespace-nowrap text-[10px] leading-3 uppercase tracking-wide">read from</span>
+            <svg className="block" fill="none" height="8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.25} viewBox="0 0 56 8" width="56">
+              <path d="M55 4H1M5 1 1 4l4 3" />
+            </svg>
           </span>
         );
         return [head, caption];
@@ -385,8 +453,24 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
           />,
         ];
       })}
+      {bands.length > 0 && (
+        <div className="col-span-full" data-testid="mapping-bands">
+          {bands.map((one) => (
+            <Band
+              band={one}
+              key={one.node.key}
+              pointed={held(tracing, [one.node.key])}
+              state={stateOf(one.node)}
+              onPoint={(on) => onPoint(one.node.key, on)}
+              onSelect={() => onSelect(one.node.key)}
+            />
+          ))}
+        </div>
+      )}
       <p className="col-span-full mt-2 text-sm text-muted-foreground" data-testid="mapping-path" role="status">
-        {told.length === 0
+        {banded
+          ? banded
+          : told.length === 0
           ? "Select a box to read its path in words."
           : `Path · ${readings(told.length)}: ${[...told.slice(0, SAID), ...(told.length > SAID ? [`and ${readings(told.length - SAID, true)}`] : [])].join("; ")}`}
       </p>
