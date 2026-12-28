@@ -144,16 +144,12 @@ export function rowMatcher(terms: Term[], combine: Combine, paperId: string) {
 
 /* ---------------------------------------------------------------- colors */
 
-export const TERM_COLORS = [
-  { dot: "#4f46e5", soft: "#eef2ff", ring: "#c7d2fe", text: "#3730a3" }, // indigo
-  { dot: "#059669", soft: "#ecfdf5", ring: "#a7f3d0", text: "#065f46" }, // emerald
-  { dot: "#d97706", soft: "#fffbeb", ring: "#fde68a", text: "#92400e" }, // amber
-  { dot: "#e11d48", soft: "#fff1f2", ring: "#fecdd3", text: "#9f1239" }, // rose
-  { dot: "#0284c7", soft: "#f0f9ff", ring: "#bae6fd", text: "#075985" }, // sky
-  { dot: "#7c3aed", soft: "#f5f3ff", ring: "#ddd6fe", text: "#5b21b6" }, // violet
-  { dot: "#0d9488", soft: "#f0fdfa", ring: "#99f6e4", text: "#115e59" }, // teal
-  { dot: "#ea580c", soft: "#fff7ed", ring: "#fed7aa", text: "#9a3412" }, // orange
-  { dot: "#db2777", soft: "#fdf2f8", ring: "#fbcfe8", text: "#9d174d" }, // pink
-  { dot: "#65a30d", soft: "#f7fee7", ring: "#d9f99d", text: "#3f6212" }, // lime
-];
+// The library's categorical hue roles, light-dark aware; a term keeps its number, so its hue in every view.
+const hue = (n: number) => ({
+  dot: `var(--mc-hue-${n}-dot)`,
+  soft: `var(--mc-hue-${n}-fill)`,
+  ring: `var(--mc-hue-${n}-line)`,
+  text: `var(--mc-hue-${n}-ink)`,
+});
+export const TERM_COLORS = Array.from({ length: 10 }, (_, i) => hue(i + 1));
 export type TermColor = (typeof TERM_COLORS)[number];
