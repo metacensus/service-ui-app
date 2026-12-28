@@ -67,6 +67,16 @@ function outline(tabbed: boolean) {
   return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
 }
 
+/** The card's outline as one drawing, at `width` (its natural width unless scaled), which the legend draws as the cards do. */
+export function TableOutline({ tabbed, className, pathClassName, width }: { tabbed: boolean; className?: string; pathClassName?: string; width?: number }) {
+  const natural = CARD_WIDTH + (tabbed ? TAB_WIDTH : 0);
+  return (
+    <svg aria-hidden="true" className={className} height={width === undefined ? CARD_HEIGHT : (CARD_HEIGHT * width) / natural} viewBox={`0 0 ${natural} ${CARD_HEIGHT}`} width={width ?? natural}>
+      <path className={cn("fill-none", pathClassName)} d={outline(tabbed)} data-outline />
+    </svg>
+  );
+}
+
 type TableCardProps = {
   table: RecordTable;
   /** Whether the table's child tables are shown. */
@@ -153,19 +163,17 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
         </Tooltip>
       )}
       {/* Drawn over both parts, so the one stroke shows above the tab's fill. */}
-      <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" height={CARD_HEIGHT} width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}>
-        <path
-          className={cn(
-            "fill-none",
-            state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
-            state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
-            state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
-            state === "rest" && "stroke-mc-hairline [stroke-width:1]"
-          )}
-          d={outline(count > 0)}
-          data-outline
-        />
-      </svg>
+      <TableOutline
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        pathClassName={cn(
+          state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
+          state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
+          state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
+          state === "rest" && "stroke-mc-hairline [stroke-width:1]"
+        )}
+        tabbed={count > 0}
+        width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}
+      />
     </div>
   );
 }

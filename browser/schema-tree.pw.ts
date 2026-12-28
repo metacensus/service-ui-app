@@ -222,7 +222,7 @@ test("a run with several frames chooses among them from the legend, and each fra
   await expect(page.locator("button[data-tab]")).toHaveCount(0);
 });
 
-test("the header is one line, and the legend stays at the viewport's bottom left, above the drawer", async ({ page }) => {
+test("the header is one line, and the legend stays at the viewport's bottom, above the drawer", async ({ page }) => {
   await serve(page);
   await page.goto("/topics/t1/topic-review/schema");
   const filter = page.getByTestId("papers-filter");
@@ -240,14 +240,14 @@ test("the header is one line, and the legend stays at the viewport's bottom left
   const legend = page.getByTestId("schema-legend");
   const view = page.viewportSize()!;
   const atRest = (await legend.boundingBox())!;
-  expect(atRest.x).toBeLessThan(40);
+  expect(atRest.x).toBeLessThan(120);
   expect(atRest.y + atRest.height).toBeGreaterThan(view.height - 40);
 
-  // Scrolled to the page's foot, it keeps its place.
+  // Scrolled to the page's foot, it rests at its box's end, still in view.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const scrolled = (await legend.boundingBox())!;
-  expect(scrolled.x).toBeLessThan(40);
-  expect(scrolled.y + scrolled.height).toBeGreaterThan(view.height - 40);
+  expect(scrolled.x).toBeLessThan(120);
+  expect(scrolled.y + scrolled.height).toBeLessThanOrEqual(view.height);
 
   await page.locator("button[data-table=batch]").click();
   const drawer = (await page.getByTestId("table-drawer").boundingBox())!;

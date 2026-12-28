@@ -35,9 +35,10 @@ const TopicReviewSchema = ({ params }: Props) => {
     schema.total !== undefined && schema.read + schema.failed < schema.total;
 
   return (
-    // The legend is fixed over the page's foot, so the last row of the tree scrolls clear of it. `--schema-drawer` is
-    // the table drawer's height, read by the drawer, the room and canvas of the tree, and the legend's lift.
-    <div className="pb-28 [--schema-drawer:45vh]">
+    // The legend ends the page's box and sticks to the viewport's bottom within it, so it never leaves the box nor covers
+    // the footer. `--schema-drawer` is the table drawer's height, read by the drawer, the room and canvas of the tree,
+    // and the legend's lift.
+    <div className="[--schema-drawer:45vh]">
       <ReviewSubNav topicId={topicId} />
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-2" ref={header}>
         {frame && <PapersFilter topicId={topicId} paperIds={framePapers} shown={paperIds} onChange={setPaperIds} />}
@@ -66,8 +67,6 @@ const TopicReviewSchema = ({ params }: Props) => {
         </p>
       )}
 
-      {frame && schema.frames && <SchemaLegend frames={schema.frames} frame={frame} onSelect={setPicked} />}
-
       {frame && framePapers.length > 0 && paperIds.size === 0 && (
         <p className="mt-4 text-sm font-medium text-foreground" role="status">
           No paper is shown, so every count reads 0. Tick a paper above to count over it.
@@ -75,6 +74,8 @@ const TopicReviewSchema = ({ params }: Props) => {
       )}
 
       {runId && frame && <SchemaTree frame={frame} key={`${runId}:${frame.sha256}`} header={header} paperIds={paperIds} runId={runId} topicId={topicId} />}
+
+      {frame && schema.frames && <SchemaLegend frames={schema.frames} frame={frame} onSelect={setPicked} />}
     </div>
   );
 };

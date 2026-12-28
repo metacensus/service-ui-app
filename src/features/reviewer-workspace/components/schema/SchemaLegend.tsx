@@ -4,6 +4,7 @@ import type { FrameRead } from "../../data/api-schema";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { frameName } from "../../model/schemaFrames";
 import { COLUMN_KINDS, tickClass } from "./kinds";
+import { TableOutline } from "./TableCard";
 
 /** Each column kind's tick and word, then the hollow tick of a column no shown paper filled. */
 function StripKey() {
@@ -24,13 +25,29 @@ function StripKey() {
   );
 }
 
-/** Fixed at the viewport's bottom left: the schema's version and digest, chosen from among a run's schemas, and the strip key. */
+/** The card's outline at rest, then with a tab, each in the stroke colour the cards give that state, with what it means. */
+function TableKey() {
+  return (
+    <ul aria-label="Table key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0" data-table-legend>
+      <li className="flex items-center gap-1.5" data-table-key="table">
+        <TableOutline pathClassName="stroke-mc-ink-secondary [stroke-width:1] [vector-effect:non-scaling-stroke]" tabbed width={40} />
+        table: its tab counts its child tables, and shows them
+      </li>
+      <li className="flex items-center gap-1.5" data-table-key="expanded">
+        <TableOutline pathClassName="stroke-mc-blue-mid [stroke-width:2] [vector-effect:non-scaling-stroke]" tabbed width={40} />
+        expanded table: its child tables are shown
+      </li>
+    </ul>
+  );
+}
+
+/** Sticks to the viewport's bottom while the box holding it scrolls, and rests at that box's foot: the schema's version and digest, chosen from among a run's schemas, the strip key and the table key. */
 export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[]; frame: FrameRead; onSelect: (sha256: string) => void }) {
   return (
     <aside
       aria-label="Legend"
       className={cn(
-        "fixed bottom-4 left-4 z-20 flex max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
+        "sticky bottom-4 z-20 mt-4 flex w-fit max-w-full flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
         "[body:has([data-testid=table-drawer])_&]:bottom-[calc(var(--schema-drawer)+1rem)]",
         // An expanded drawer covers the view, so the legend's menu must not take focus behind it.
         "[body:has([data-testid=table-drawer][data-expanded])_&]:hidden"
@@ -51,6 +68,7 @@ export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[];
         <p className="m-0 font-mono">Schema {frameName(frame)}</p>
       )}
       <StripKey />
+      <TableKey />
     </aside>
   );
 }
