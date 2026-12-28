@@ -7,7 +7,7 @@ import { useTopic } from "@/hooks/useTopics";
 import type { Prop } from "../../../types/Prop";
 import { Button, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useEffect, useRef, useState } from "react";
-import { isGuideline, nextWaiting, sectionsOf, statementsOf } from "./positions";
+import { isGuideline, nextWaiting, sectionsOf, statementsOf } from "./statements";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
 import { StatementCard } from "./StatementCard";
 

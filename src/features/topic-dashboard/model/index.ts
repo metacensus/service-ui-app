@@ -1,55 +1,10 @@
 import {
-  Prop_Type,
   RunPaper_Outcome,
   type Judgment,
-  type Member,
-  type PropSigned,
   type ResultSummary,
   type Run,
   type ReviewSet,
-  type VoteSigned,
 } from "@metacensus/library-api";
-import { counted, type Meter } from "@metacensus/library-ui";
-import type { ComponentProps } from "react";
-import type { Prop } from "../../../../types/Prop";
-import { tally } from "./tally";
-
-/** The topic's scientific question: its newest `TopicQuestion` prop. */
-export function questionOf(props: readonly PropSigned[]): Prop | null {
-  return props
-    .filter((prop): prop is Prop => prop.content?.type === Prop_Type.TopicQuestion)
-    .reduce<Prop | null>(
-      (newest, prop) => (!newest || (prop.recorded ?? "") > (newest.recorded ?? "") ? prop : newest),
-      null
-    );
-}
-
-const positions = [
-  { key: "for", label: "For", tone: "positive" },
-  { key: "against", label: "Against", tone: "problem" },
-  { key: "abstain", label: "Abstain", tone: "neutral" },
-] as const;
-
-/**
- * The meters for `prop`: each position's count out of the members who could vote on it, counted as `tally` counts them; or,
- * when no member's vote stands, the sentence that says why there is nothing to show.
- */
-export function voteMeters(prop: PropSigned, votes: readonly VoteSigned[], members: readonly Member[]) {
-  const counts = tally(prop, votes, members);
-  if (counts.for + counts.against + counts.abstain === 0) {
-    const cast = votes.some((vote) => !vote.removal && vote.content?.propId === prop.id);
-    return { empty: cast ? "No member has voted yet." : "No votes cast yet." };
-  }
-  return {
-    meters: positions.map(({ key, label, tone }) => ({
-      label,
-      value: counts[key],
-      max: counts.eligible,
-      valueText: `${counts[key]} of ${counted(counts.eligible, "member", "members")}`,
-      tone,
-    }) satisfies ComponentProps<typeof Meter>),
-  };
-}
 
 /** Items judged of the items a count covers. */
 type Progress = { judged: number; total: number };

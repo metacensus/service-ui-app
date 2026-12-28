@@ -1,4 +1,6 @@
+import { createTypeScriptImportResolver } from "eslint-import-resolver-typescript";
 import { defineConfig, globalIgnores } from "eslint/config";
+import { importX } from "eslint-plugin-import-x";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 
@@ -40,6 +42,19 @@ export default defineConfig(
         },
       ],
     },
+  },
+
+  // A module never reaches itself back through its imports; a feature's barrel is where a cycle between features closes.
+  {
+    name: "no-import-cycle",
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { "import-x": importX },
+    settings: {
+      "import-x/extensions": [".ts", ".tsx"],
+      "import-x/parsers": { "@typescript-eslint/parser": [".ts", ".tsx"] },
+      "import-x/resolver-next": [createTypeScriptImportResolver({ project: "./tsconfig.json" })],
+    },
+    rules: { "import-x/no-cycle": "error" },
   },
 
   // A scrollable region takes a tab stop so the keyboard can scroll it, as `region` with a name.

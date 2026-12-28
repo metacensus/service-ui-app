@@ -3,8 +3,7 @@ import { formatDateTime } from "@/lib/date";
 import { sameEntityId } from "@/lib/entityId";
 import type { VoteSigned } from "@metacensus/library-api";
 import { Chip, SignedRecordMark } from "@metacensus/library-ui";
-import { positionOf } from "./positions";
-import { excerptForCitation, parseStatementCitation } from "./statementCitations";
+import { excerptForCitation, parseStatementCitation, positionOf } from "@/features/vote";
 
 type VoteReasonsProps = {
   statement: string;

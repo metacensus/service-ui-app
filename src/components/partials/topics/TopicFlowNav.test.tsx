@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { ExtractionTab } from "@/features/extraction";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { CURRENT, OTHER, TopicFlowNavView } from "./TopicFlowNav";
 
 const render = async (

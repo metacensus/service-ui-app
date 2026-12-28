@@ -1,4 +1,4 @@
-import { readExtractionTab, tabOfPath, type ExtractionTab } from "./extractionTab";
+import { readExtractionTab, tabOfPath, type ExtractionTab } from "@/lib/extractionTab";
 import { useResultsPapers } from "./runQueries";
 
 /** The tab a link into Extraction opens. Results are read only while that is Results. */
