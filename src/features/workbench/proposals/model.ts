@@ -24,7 +24,7 @@ import type { Proposed } from "../shell/section";
  *  proposal touches, each an 8px agent dot, and `set`, which says of a part
  *  and its key whether the agent set it: the last revision to change it came
  *  from a proposal that a member used. */
-export type Marks = { pending?: Proposed; set?: (part: AnalysisSpec_Part, key?: string) => Authored | undefined };
+export type Marks = { pending?: Proposed; set?: (part: AnalysisSpec_Part, key?: string, param?: string) => Authored | undefined };
 
 /** Where a proposal stands. Only the live one previews and applies. */
 export type Status = "live" | "superseded" | "applied" | "dismissed";

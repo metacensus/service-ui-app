@@ -27,7 +27,7 @@ export const stepsFixture = (): Fixture => {
           params: [
             { name: "effect_sizes", value: "s1" },
             { name: "reason", value: "declined" },
-            { name: "row", value: "2" },
+            { name: "row", value: "study 2" },
           ],
           why: "One study asked to be left out.",
         },

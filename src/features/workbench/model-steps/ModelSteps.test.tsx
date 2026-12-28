@@ -1,23 +1,40 @@
 // @vitest-environment jsdom
-import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
-import { act } from "react";
+import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisCall, type AnalysisSpec } from "@metacensus/library-api";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CALLS } from "../fake/fixtures";
+import type { Marks } from "../proposals/model";
 import type { SpecContent } from "../spec/model";
 import { draftFor } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 import { changedStep, stepsFixture } from "./fixtures";
 import ModelSteps, { CAPTION, NO_PLAN } from "./ModelSteps";
 import { askToChange, callOf, paramNote, planCode, quoteOf, stepNote } from "./steps";
+import { callsQuery } from "./useCalls";
 
 const saved = stepsFixture().specs[0]!;
 const plan = saved.plan;
 type Props = Parameters<typeof ModelSteps>[0];
-const render = (content: SpecContent, over: Partial<Props> = {}) =>
+/** The page's query client holding the registry, which a step reads its sentence from; with `calls` of none, the registry still loading. */
+const withRegistry = (node: ReactNode, calls: readonly AnalysisCall[] = CALLS) => {
+  const client = new QueryClient();
+  if (calls.length > 0) client.setQueryData(callsQuery.queryKey, [...calls]);
+  return <QueryClientProvider client={client}>{node}</QueryClientProvider>;
+};
+const render = (content: SpecContent, over: Partial<Props> = {}, calls: readonly AnalysisCall[] = CALLS) =>
   renderToStaticMarkup(
-    <ModelSteps topicId="t1" view={{ content }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} {...over} />,
+    withRegistry(<ModelSteps topicId="t1" view={{ content }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} {...over} />, calls),
   );
+
+/** What `marks.set` says of one revision's authorship: the revision, who used the proposal, the revision before it, and the agent's reason where it gave one. */
+const by = (revision: number, before: AnalysisSpec, why?: string) => ({ revision, by: "you", before, ...(why ? { why } : {}) });
+/** The marks of an agent that set step `key`, its `params` by name each with what its mark says, or nothing for a parameter a member has since edited. `whole` is the mark of the step itself. */
+const agentSet = (key: string, params: Record<string, ReturnType<typeof by> | undefined>, whole = Object.values(params).find(Boolean)): Marks => ({
+  set: (part, k = "", param) => (part === AnalysisSpec_Part.Step && k === key ? (param === undefined ? whole : params[param]) : undefined),
+});
 
 describe("the steps as written", () => {
   it("reads a step as its call and parameters", () => {
@@ -44,7 +61,7 @@ describe("Agent's model", () => {
     const html = render(content);
     expect(html).toContain(">Model</h3>");
     expect(html).toContain(CAPTION.replace("'", "&#x27;"));
-    expect(html.indexOf("Works out the odds ratio of each study in")).toBeLessThan(html.indexOf("Sets aside row"));
+    expect(html.indexOf("Works out the odds ratio of each study in")).toBeLessThan(html.indexOf("Sets aside study 2"));
     expect(html).toContain("Pools the studies");
     // A reason is in a tooltip's name until hover, and in no text node of the page.
     for (const step of plan) expect(html).not.toContain(`>${step.why}`);
@@ -104,43 +121,52 @@ describe("Agent's model", () => {
   });
 
   it("highlights the one step the agent set and the one parameter it changed, and marks the heading with the revision", () => {
-    const before = { ...saved, plan: plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.map((p) => (p.name === "method" ? { ...p, value: "fixed_effect" } : p)) } : s)) } as AnalysisSpec;
-    const html = render(content, { marks: { set: (part, key) => (part === AnalysisSpec_Part.Step && key === "s3" ? { revision: 4, by: "you", before } : undefined) } });
+    const html = render(content, { marks: agentSet("s3", { method: by(4, saved as AnalysisSpec) }) });
     expect(html.match(/data-agent-step="/g)).toEqual(['data-agent-step="']);
     expect(html).toContain('data-agent-step="s3"');
     expect(html.match(/data-agent-param="/g)).toHaveLength(1);
-    expect(html).toMatch(/data-agent-param="method">letting each study have its own true effect</);
+    expect(html).toMatch(/data-agent-param="method">letting each study have its own true effect, with the variation between studies estimated by <\/span>restricted maximum likelihood\./);
     expect(html).not.toContain("method=random_effects");
     expect(html).not.toContain("The agent changed");
     expect(html).toContain('aria-label="Set by the agent, in rev 4"');
   });
 
-  it("marks the call of a step with no sentence, and marks none for a parameter its template does not say", () => {
-    // s6 has no template, and it gained a parameter
+  it("marks the call of a step with no sentence, and marks none for a parameter the registry's words do not say", () => {
+    // s6 has no registry entry, and it gained a parameter
     const bare = { ...plan[5]!, params: [{ name: "alpha", value: "0.1" }] };
-    const html = render({ ...content, plan: [...plan.slice(0, 5), bare] }, { marks: { set: (part, key) => (part === AnalysisSpec_Part.Step && key === "s6" ? { revision: 4, by: "you", before: { ...saved, plan: plan.slice(0, 5) } as AnalysisSpec } : undefined) } });
+    const html = render({ ...content, plan: [...plan.slice(0, 5), bare] }, { marks: agentSet("s6", { alpha: by(4, saved as AnalysisSpec) }) });
     expect(html).toMatch(/leave_one_out\(<span class="[^"]*" data-agent-param="alpha">alpha=0.1<\/span>\)/);
-    // s3 gained a parameter its template never says: the step is marked and no words are
+    // s3 gained a parameter its call's sentence never says: the step is marked and no words are
     const extra = plan.map((s) => (s.step === "s3" ? { ...s, params: [...s.params, { name: "alpha", value: "0.1" }] } : s));
-    const before = { ...saved, plan } as AnalysisSpec;
-    const marked = render({ ...content, plan: extra }, { marks: { set: (part, key) => (part === AnalysisSpec_Part.Step && key === "s3" ? { revision: 4, by: "you", before } : undefined) } });
+    const marked = render({ ...content, plan: extra }, { marks: agentSet("s3", { alpha: by(4, saved as AnalysisSpec) }) });
     expect(marked).toContain('data-agent-step="s3"');
     expect(marked).not.toContain("data-agent-param");
     expect(marked).not.toContain("The agent changed");
   });
 
-  it("marks the words of a parameter the template says, and no other words of the sentence", () => {
-    const before = { ...saved, plan: plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.map((p) => (p.name === "tau_squared" ? { ...p, value: "dersimonian_laird" } : p)) } : s)) } as AnalysisSpec;
-    const html = render(content, { marks: { set: (part, key) => (part === AnalysisSpec_Part.Step && key === "s3" ? { revision: 4, by: "you", before } : undefined) } });
+  it("marks the words of a parameter the sentence says, and no other words of it", () => {
+    const html = render(content, { marks: agentSet("s3", { tau_squared: by(4, saved as AnalysisSpec) }) });
     expect(html).toMatch(/data-agent-param="tau_squared">restricted maximum likelihood</);
     expect(html).not.toContain("tau_squared=reml");
     expect(html.match(/data-agent-param="/g)).toHaveLength(1);
   });
 
+  it("marks the chip of a reference parameter the agent changed", () => {
+    const html = render(content, { marks: agentSet("s3", { effect_sizes: by(4, saved as AnalysisSpec) }) });
+    expect(html).toMatch(/data-agent-param="effect_sizes"><[^>]*>step 1</);
+  });
+
+  it("marks only the parameters whose own walk the agent still holds, so a member's later edit of one clears only that one", () => {
+    const html = render(content, { marks: agentSet("s3", { method: by(3, saved as AnalysisSpec), tau_squared: undefined }, by(3, saved as AnalysisSpec)) });
+    expect(html.match(/data-agent-param="/g)).toHaveLength(1);
+    expect(html).toContain('data-agent-param="method"');
+  });
+
   it("names every parameter of a step the agent added, and the latest revision of several", () => {
     const only = { ...saved, plan: plan.filter((s) => s.step !== "s6") } as AnalysisSpec;
-    const earlier = { ...saved, plan: plan.map((s) => (s.step === "s4" ? { ...s, params: [] } : s)) } as AnalysisSpec;
-    const set = (part: AnalysisSpec_Part, key = "") => (part === AnalysisSpec_Part.Step && key === "s6" ? { revision: 5, by: "you", before: only } : part === AnalysisSpec_Part.Step && key === "s4" ? { revision: 3, by: "you", before: earlier } : undefined);
+    const s6 = agentSet("s6", {}, by(5, only));
+    const s4 = agentSet("s4", { pool: by(3, saved as AnalysisSpec) });
+    const set: Marks["set"] = (part, key, param) => s6.set?.(part, key, param) ?? s4.set?.(part, key, param);
     const html = render(content, { marks: { set } });
     expect(html.match(/data-agent-step="/g)).toHaveLength(2);
     expect(html.match(/data-agent-param="pool"/g)).toHaveLength(1);
@@ -148,10 +174,31 @@ describe("Agent's model", () => {
   });
 
   it("shows a previewed proposal's step as the proposal and not as the agent's", () => {
-    const set = () => ({ revision: 4, by: "you", before: saved as AnalysisSpec });
-    const html = render(content, { proposed: changedStep, marks: { set } });
+    const html = render(content, { proposed: changedStep, marks: agentSet("s6", {}, by(4, saved as AnalysisSpec)) });
     expect(html).not.toContain('data-agent-step="s6"');
   });
+
+  it("reads a step as its call while the registry loads, and when it cannot be read", () => {
+    const html = render(content, {}, []);
+    expect(html).toContain('<code class="break-all">effect_sizes(input=input.csv, measure=odds_ratio)</code>');
+    expect(html).not.toContain("Pools the studies");
+    expect(html.match(/<li/g)).toHaveLength(6);
+  });
+
+  it("reads a step as its call where its call or a value is not in the registry", () => {
+    const odd = plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.map((p) => (p.name === "method" ? { ...p, value: "bayesian" } : p)) } : s));
+    expect(render({ ...content, plan: odd })).toContain("pool(effect_sizes=s1, method=bayesian, tau_squared=reml)");
+  });
+
+  it("reads each call from the registry's words, with a closing full stop", () => {
+    const html = render(content);
+    expect(html).toContain("Works out the odds ratio of each study in input.csv.");
+    expect(html).toContain("Sets aside study 2 ");
+    expect(html).toContain("because its odds ratio can&#x27;t be computed without the agent&#x27;s agreement to include it.");
+    expect(html).toContain("Draws each study&#x27;s odds ratio and the pooled estimate ");
+    expect(html).toContain("and saves the plot as plot.svg.");
+  });
+
   it("says the agent sets the steps when there is no plan", () => {
     const html = render(draftFor("run-1", "s001"));
     expect(html).toContain(NO_PLAN);
@@ -162,31 +209,40 @@ describe("Agent's model", () => {
 describe("what a highlight says on hover", () => {
   const swap = (name: string, value: string) => plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.map((p) => (p.name === name ? { ...p, value } : p)) } : s));
   const pool = plan[2]!;
-  const changed = pool.params.filter((p) => p.name === "method");
+  const param = (name: string) => pool.params.find((p) => p.name === name)!;
+  const STEP_WHY = "The agent's reason: Studies differ in dose, so effects are not assumed equal.";
 
-  it("carries the template's words for the parameter and, after them, the step's reason", () => {
+  it("carries the registry's words for the parameter and, after them, the step's reason", () => {
     const after = { ...pool, params: pool.params.map((p) => (p.name === "method" ? { ...p, value: "fixed_effect" } : p)) };
     const planAfter = swap("method", "fixed_effect");
-    expect(paramNote(planAfter, after, after.params.find((p) => p.name === "method")!)).toBe(
-      "Changed by the agent: treating them as sharing one true effect. The agent's reason: Studies differ in dose, so effects are not assumed equal.",
-    );
-    expect(stepNote(planAfter, after, [after.params.find((p) => p.name === "method")!])).toContain("Changed by the agent: treating them as sharing one true effect.");
+    expect(paramNote(planAfter, after, CALLS, { param: after.params.find((p) => p.name === "method")! })).toBe(`Changed by the agent: treating them as sharing one true effect. ${STEP_WHY}`);
+    expect(stepNote(planAfter, after, CALLS, [{ param: after.params.find((p) => p.name === "method")! }])).toContain("Changed by the agent: treating them as sharing one true effect.");
   });
 
-  it("never falls back to name=value where the template has words", () => {
-    expect(paramNote(plan, pool, changed[0]!)).not.toContain("method=");
+  it("puts the agent's reason for the parameter beside what changed, in place of the step's in Calls", () => {
+    const why = "The studies differ in setting, so each is allowed its own true effect.";
+    expect(paramNote(plan, pool, CALLS, { param: param("method"), why })).toBe(`Changed by the agent: letting each study have its own true effect, with the variation between studies estimated by restricted maximum likelihood. The agent's reason: ${why}`);
   });
 
-  it("shows only what changed for a step with no reason, and falls back to name=value where the template has none", () => {
+  it("gives the reason of each changed parameter on the step, then the step's", () => {
+    const why = "REML is the usual estimate.";
+    expect(stepNote(plan, pool, CALLS, [{ param: param("tau_squared"), why }])).toBe(`Changed by the agent: restricted maximum likelihood. The agent's reason for restricted maximum likelihood: ${why} ${STEP_WHY}`);
+  });
+
+  it("never falls back to name=value where the registry has words", () => {
+    expect(paramNote(plan, pool, CALLS, { param: param("method") })).not.toContain("method=");
+  });
+
+  it("shows only what changed for a mark with no reason, and falls back to name=value where the registry has none", () => {
     const bare = { step: "s7", call: "mystery", params: [{ name: "alpha", value: "0.1" }], why: "" };
-    expect(paramNote([bare], bare, bare.params[0]!)).toBe("Changed by the agent: alpha=0.1.");
-    expect(stepNote([bare], bare, bare.params)).toBe("Changed by the agent: alpha=0.1.");
+    expect(paramNote([bare], bare, CALLS, { param: bare.params[0]! })).toBe("Changed by the agent: alpha=0.1.");
+    expect(stepNote([bare], bare, CALLS, [{ param: bare.params[0]! }])).toBe("Changed by the agent: alpha=0.1.");
   });
 
   it("says a step set with no parameter changed was set by the agent, and a step the agent left alone says its reason alone", () => {
-    expect(stepNote(plan, pool, [])).toBe("Set by the agent. The agent's reason: Studies differ in dose, so effects are not assumed equal.");
-    expect(stepNote(plan, pool, undefined)).toBe("The agent's reason: Studies differ in dose, so effects are not assumed equal.");
-    expect(stepNote([{ ...pool, why: "" }], { ...pool, why: "" }, undefined)).toBeUndefined();
+    expect(stepNote(plan, pool, CALLS, [])).toBe(`Set by the agent. ${STEP_WHY}`);
+    expect(stepNote(plan, pool, CALLS, undefined)).toBe(STEP_WHY);
+    expect(stepNote([{ ...pool, why: "" }], { ...pool, why: "" }, CALLS, undefined)).toBeUndefined();
   });
 });
 
@@ -235,7 +291,7 @@ describe("Agent's model, by clicks", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    act(() => root!.render(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={chat} />));
+    act(() => root!.render(withRegistry(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={chat} />)));
     return chat;
   };
   const click = (el: Element) => act(() => el.dispatchEvent(new MouseEvent("click", { bubbles: true })));
@@ -254,12 +310,11 @@ describe("Agent's model, by clicks", () => {
   });
 
   it("draws the same highlights in Calls, one parameter inside one step, with the plan's text unchanged", () => {
-    const before = { ...saved, plan: plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.map((p) => (p.name === "method" ? { ...p, value: "fixed_effect" } : p)) } : s)) } as AnalysisSpec;
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const marks = { set: (part: AnalysisSpec_Part, key = "") => (part === AnalysisSpec_Part.Step && key === "s3" ? { revision: 4, by: "you", before } : undefined) };
-    act(() => root!.render(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} marks={marks} />));
+    const marks = agentSet("s3", { method: by(4, saved as AnalysisSpec) });
+    act(() => root!.render(withRegistry(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={{ fill: vi.fn(), explain: vi.fn() }} marks={marks} />)));
     click(host.querySelector<HTMLInputElement>('input[value="calls"]')!);
     const calls = host.querySelector('pre[aria-label="Calls"]')!;
     expect(calls.textContent).toBe(planCode(plan));
@@ -272,8 +327,8 @@ describe("Agent's model, by clicks", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const marks = { set: (part: AnalysisSpec_Part, key = "") => (part === AnalysisSpec_Part.Step && key === "s6" ? { revision: 4, by: "you", before: { ...saved, plan: [] } as AnalysisSpec } : undefined) };
-    act(() => root!.render(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={chat} marks={marks} />));
+    const marks = agentSet("s6", {}, by(4, saved as AnalysisSpec));
+    act(() => root!.render(withRegistry(<ModelSteps topicId="t1" view={{ content: { ...draftFor("run-1", "s001"), plan } }} spec={{} as SpecHandle} chat={chat} marks={marks} />)));
     click(host.querySelector('button[aria-label="Set by the agent, in rev 4"]')!);
     expect(document.body.textContent).toContain("Set by the agent's proposal in rev 4, used by you.");
     click(named("Ask why")!);
