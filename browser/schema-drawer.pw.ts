@@ -73,6 +73,18 @@ test("a contracted drawer is the shared height, with the room and the legend's l
   expect(shown.y - (legendBox.y + legendBox.height)).toBeCloseTo(16, 0);
 });
 
+for (const width of [1100, 375]) {
+  test(`at ${width}px the Display button covers neither the legend nor the drawer's views`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await settled(page);
+    const display = await box(page.getByRole("button", { name: "Display" }));
+    const apart = (a: typeof display, b: typeof display) =>
+      a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+    expect(apart(display, await box(legend(page)))).toBe(true);
+    expect(apart(display, await box(drawer(page).getByRole("tabpanel")))).toBe(true);
+  });
+}
+
 test("expanding takes the view below the header line, hides the legend and keeps focus off the tree", async ({ page }) => {
   const toggle = drawer(page).getByRole("button", { name: "Expand Batch" });
   const heading = await box(drawer(page).getByRole("heading", { level: 2 }));

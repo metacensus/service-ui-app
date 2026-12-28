@@ -125,15 +125,19 @@ describe("manifestOf", () => {
   });
 });
 
+/** A catalog entry whose categories form one list. */
+const entry = (name: string, title: string, categories: Catalog[number]["categories"]): Catalog[number] => ({
+  name,
+  title,
+  categories,
+  lists: [{ vocabulary: name, fields: [...new Set(categories.flatMap((category) => category.fields))], categories }],
+});
+
 const catalog: Catalog = [
-  {
-    name: "group",
-    title: "Group",
-    categories: [
+  entry("group", "Group", [
       { key: "colours%2Fred", label: "Red", aliases: [], fields: ["colour_id"], id: "red" },
       { key: "colours%2Fblue", label: "Blue", aliases: [], fields: ["colour_id"], id: "blue" },
-    ],
-  },
+  ]),
 ];
 
 describe("categoryCountsOf", () => {
@@ -161,15 +165,11 @@ describe("categoryCountsOf against rowMatcher", () => {
     ],
   };
   const shared: Catalog = [
-    {
-      name: "one",
-      title: "One",
-      categories: [
-        { key: "v1%2Fx", label: "X", aliases: [], fields: ["tags", "other"], id: "x" },
-        { key: "v1%2Fy", label: "Y", aliases: [], fields: ["tags"], id: "y" },
-      ],
-    },
-    { name: "two", title: "Two", categories: [{ key: "v2%2Fx", label: "X", aliases: [], fields: ["tags"], id: "x" }] },
+    entry("one", "One", [
+      { key: "v1%2Fx", label: "X", aliases: [], fields: ["tags", "other"], id: "x" },
+      { key: "v1%2Fy", label: "Y", aliases: [], fields: ["tags"], id: "y" },
+    ]),
+    entry("two", "Two", [{ key: "v2%2Fx", label: "X", aliases: [], fields: ["tags"], id: "x" }]),
   ];
 
   it("gives the counts rowMatcher gives over the same rows", () => {

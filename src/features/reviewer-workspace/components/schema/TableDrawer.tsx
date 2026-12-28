@@ -95,7 +95,7 @@ export function TableDrawer({
       style={expanded ? { top } : undefined}
     >
       <Tabs
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-3"
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16"
         label={`${table.title} views`}
         panels={[
           {

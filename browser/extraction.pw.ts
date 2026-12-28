@@ -271,14 +271,14 @@ async function stubRun(page: Page) {
   await page.route(`**${api}/topic/t1/protocol`, (route) => route.fulfill({ status: 404, body: "" }));
 }
 
-test("the flow nav's Extraction link opens Review, with Results second among the tabs", async ({ page }) => {
+test("the flow nav's Extraction link opens Review, with Schema first among the tabs", async ({ page }) => {
   await stubRun(page);
   await page.goto("/topics/t1/topic-dashboard");
   await page.getByRole("navigation", { name: "Topic stages" }).getByRole("link", { name: "Extraction" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
   const tabs = page.getByRole("navigation", { name: "Review sections" }).getByRole("link");
-  await expect(tabs).toHaveText(["Review", "Results", "Data", "Schema"]);
-  await expect(tabs.first()).toHaveAttribute("aria-current", "page");
+  await expect(tabs).toHaveText(["Schema", "Review", "Results", "Data"]);
+  await expect(tabs.nth(1)).toHaveAttribute("aria-current", "page");
 });
 
 test("Extraction's old addresses redirect, keeping the query", async ({ page }) => {
