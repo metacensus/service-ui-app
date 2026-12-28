@@ -1,4 +1,4 @@
-.PHONY: help deps browsers typecheck lint knip test build test-browser test-image e2e check
+.PHONY: help deps browsers typecheck lint knip test build budget test-browser test-image e2e check
 .DEFAULT_GOAL := help
 
 help: ## — list the targets
@@ -27,6 +27,9 @@ test: ## — the Vitest tests
 build: ## — compile to dist
 	pnpm -s build
 
+budget: build ## — fail when the entry or a route's chunks outgrow their gzip kB in budget.json
+	pnpm -s budget
+
 test-browser: build ## — the browser specs against the build; PLAYWRIGHT_ARGS go to playwright test
 	pnpm -s test:browser $(PLAYWRIGHT_ARGS)
 
@@ -36,4 +39,4 @@ test-image: ## — run the image SERVICE_IMAGE and probe what it serves
 e2e: ## — Chromium against the standard API and Postgres (requires Docker)
 	pnpm e2e
 
-check: typecheck lint knip test test-browser ## — the required Node checks
+check: typecheck lint knip test budget test-browser ## — the required Node checks

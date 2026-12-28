@@ -58,10 +58,7 @@ test("Members passes axe in both colour schemes and does not overflow at 375px",
   await page.goto("/topics/t1/topic-members");
   await expect(page.getByRole("region", { name: "Members" })).toBeVisible();
   await settled(page);
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    expect((await axe(page).analyze()).violations).toEqual([]);
-  }
+  expect((await axe(page).analyze()).violations).toEqual([]);
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

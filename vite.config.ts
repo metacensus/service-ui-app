@@ -117,6 +117,8 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // scripts/budget.mjs reads each chunk's imports from the manifest.
+    build: { manifest: true },
     test: {
       pool: "threads",
     },
