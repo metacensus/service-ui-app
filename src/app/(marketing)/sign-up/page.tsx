@@ -147,7 +147,7 @@ export default function SignUp() {
           <Label>Country</Label>
           <Select
             autoComplete="country"
-            className="h-[42px]"
+            className="h-10.5"
             {...form.register("country", { required: true })}
           >
             <option value="">Select a country</option>

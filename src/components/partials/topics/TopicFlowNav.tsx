@@ -75,7 +75,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run, extraction 
         Dashboard
       </Link>
       {/* The final pixel lets the bar scroll past a fractional last edge. */}
-      <ol className="flex min-w-[320px] flex-1 items-stretch gap-px">
+      <ol className="flex min-w-80 flex-1 items-stretch gap-px">
         {stages.map((stage, index) => {
           const current = index === active;
           return (

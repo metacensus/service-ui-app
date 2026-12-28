@@ -64,7 +64,7 @@ jobs:
         run: make deps
 
       - name: Type-check, lint, run the Vitest tests and hold the bundle budget
-        run: make typecheck lint test budget
+        run: make typecheck lint token-lint test budget
 
   browser:
     needs: tree
@@ -75,7 +75,8 @@ jobs:
     with:
       runner: ${{ vars.BROWSER_RUNNER || 'ubuntu-latest' }}
       install: npm install -g corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile
-      command: make test-browser
+      # Playwright cuts the tests, in file order, at a count; the weights give shard 3, which holds the slow Schema-page hover tests, fewer tests. They come from the shards' measured times.
+      command: PWTEST_SHARD_WEIGHTS=25:31:20:24 make test-browser
       append-args: false
       engines: '["chromium"]'
       shards: 4

@@ -40,7 +40,7 @@ const Passage = ({ source, sought, where }: { source: NonNullable<ReturnType<typ
         source={source}
         marks={anchor ? [{ id: PASSAGE_MARK, anchor, label: `${where}: ${sought[0] ?? ""}` }] : []}
         target={anchor ? { mark: PASSAGE_MARK } : { page: 1 }}
-        className="h-[480px] min-h-0"
+        className="h-120 min-h-0"
       />
     </>
   );
@@ -66,7 +66,7 @@ export function FocusMode({ open, onClose, printed, study, file, sought }: Focus
       }
       className="w-240"
     >
-      <div className="flex max-h-[540px] flex-col gap-3">
+      <div className="flex max-h-135 flex-col gap-3">
         {open &&
           (file ? (
             <Reader file={file} sought={sought} where={where} />

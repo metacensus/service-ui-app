@@ -34,7 +34,7 @@ export const PartLine = ({ id, partKey, label, value, keeps, proposed, pending, 
         aria-pressed={chosen}
         aria-describedby={caution ? `${note}-caution` : undefined}
         onClick={onChoose}
-        className={`grid w-full grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)_1.5rem] @sm:grid-cols-[minmax(4.5rem,6rem)_minmax(5rem,1fr)_auto_1.5rem] items-start gap-x-3 rounded border-l-[3px] px-2 py-1.5 text-left ${
+        className={`grid w-full grid-cols-[minmax(4.5rem,6rem)_minmax(0,1fr)_1.5rem] @sm:grid-cols-[minmax(4.5rem,6rem)_minmax(5rem,1fr)_auto_1.5rem] items-start gap-x-3 rounded border-l-3 px-2 py-1.5 text-left ${
           chosen ? "border-(--wb-agent) bg-(--wb-code)" : "border-transparent hover:bg-(--wb-code)"
         }`}
       >

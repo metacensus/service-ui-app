@@ -37,7 +37,7 @@ export default function SharedDetail({
           const selection: Selection = { kind: "shared", paperId: paper.paper_id, field, scopeLabel, rowIndexes };
           return (
             <div key={field} className="flex min-w-0 items-baseline gap-2">
-              <span id={`${id}-label-${index}`} className="w-[7.5rem] shrink-0 break-words text-[11px] text-muted-foreground">
+              <span id={`${id}-label-${index}`} className="w-[7.5rem] shrink-0 break-words text-caption text-muted-foreground">
                 {name}
               </span>
               <ValueButton

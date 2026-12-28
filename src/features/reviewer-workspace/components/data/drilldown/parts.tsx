@@ -115,6 +115,6 @@ export function ValueButton({
 
 export function ColumnHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="text-[11px] font-bold uppercase text-muted-foreground">{children}</div>
+    <div className="text-caption font-bold uppercase text-muted-foreground">{children}</div>
   );
 }

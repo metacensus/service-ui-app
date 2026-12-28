@@ -91,7 +91,7 @@ const INFO = {
 function StepLabel({ n, children }: { n: number; children: ReactNode }) {
   return (
     <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-      <span className="grid h-5 w-5 place-items-center rounded-full bg-secondary text-[11px] text-foreground">{n}</span>
+      <span className="grid h-5 w-5 place-items-center rounded-full bg-secondary text-caption text-foreground">{n}</span>
       {children}
     </div>
   );
@@ -496,7 +496,7 @@ export default function SchemaSelect({
               <span className="grid h-10 w-8 shrink-0" aria-hidden />
             )}
             {approved.status === "ready" && <ApprovedIcon removed={approved.removed.has(paper.paper_id)} />}
-            <span id={`${rowId}-${paper.paper_id}-name`} className="min-w-0 max-w-[60%] shrink-0 break-words py-3 text-[15px] font-semibold">
+            <span id={`${rowId}-${paper.paper_id}-name`} className="min-w-0 max-w-[60%] shrink-0 break-words py-3 text-name font-semibold">
               <PaperLink topicId={topicId} paperId={paper.paper_id} />
             </span>
             <button

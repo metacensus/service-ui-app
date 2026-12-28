@@ -77,8 +77,8 @@ describe("the comparison", () => {
     expect(html).toContain("repeat(2, minmax(0, 1fr))");
     expect(html).toContain("Result 1 · Random effects (REML) · k = 3 · rev 1 · Ada");
     expect(html).toContain("Result 2 · Fixed effect · k = 2 · rev 2 · Ada");
-    expect(html.match(/text-\[32px\]/g)).toHaveLength(2);
-    expect(html).not.toContain("text-[64px]");
+    expect(html.match(/text-mc-2xl/g)).toHaveLength(2);
+    expect(html).not.toContain("text-figure");
     expect(html).toContain(`aria-label="Result 1&#x27;s forest plot"`);
     expect(html).toContain(`aria-label="Result 2&#x27;s forest plot"`);
     expect(html.match(/left out/g)?.length).toBeGreaterThan(0);
@@ -97,7 +97,7 @@ describe("the comparison", () => {
     const html = markup([first, second, notPoolable]);
     expect(html).toContain("repeat(3, minmax(0, 1fr))");
     expect(html).toContain("Result 3 against Result 1: ");
-    expect(html).toMatch(/text-\[32px\][^>]*>Not poolable</);
+    expect(html).toMatch(/text-mc-2xl[^>]*>Not poolable</);
     expect(html).not.toContain("each plot keeps a scale of its own");
   });
 });
