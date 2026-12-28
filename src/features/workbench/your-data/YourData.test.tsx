@@ -1,4 +1,4 @@
-import { AnalysisFilter_Operator, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
 import { ToastProvider } from "@metacensus/library-ui";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -158,7 +158,7 @@ describe("the agent's mark", () => {
     return markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} {...props} />);
   };
 
-  it("follows each chip the agent set with an agent trigger naming the revision, and no other", () => {
+  it("follows each chip the agent set with an agent trigger naming the revision and what the chip was, and no other", () => {
     const markup = render({ marks: { set } });
     expect(markup.match(/aria-label="agent, set in rev 4, was [^"]*"/g)).toHaveLength(2);
     expect(markup).toMatch(/>Outcome<\/span>.*aria-label="agent, set in rev 4, was [^"]*".*>Exposure</);
@@ -169,6 +169,16 @@ describe("the agent's mark", () => {
     const markup = render({ marks: { set } });
     expect(markup).toContain('aria-label="agent, set in rev 4, was not set"');
     expect(markup).not.toContain("The agent&#x27;s reason");
+  });
+
+  it("says a prior value as the line says it, and what a part held beyond a single value", () => {
+    const before = (selection: AnalysisSpec["selection"]) => ({ revision: 4, by: "you", before: { ...latest, selection } as AnalysisSpec });
+    const held = { ...latest.selection!, measure: AnalysisMeasure_Kind.OddsRatio, counts: { events: "n_a", total: "n_b" }, includeDerived: true };
+    const marked = (part: AnalysisSpec_Part) => (part === AnalysisSpec_Part.Measure || part === AnalysisSpec_Part.Counts || part === AnalysisSpec_Part.Derived ? before(held) : undefined);
+    const markup = render({ marks: { set: marked } });
+    expect(markup).toContain('aria-label="agent, set in rev 4, was Odds ratio"');
+    expect(markup).toContain('aria-label="agent, set in rev 4, was n_a of n_b"');
+    expect(markup).toContain('aria-label="agent, set in rev 4, was Reported and derived"');
   });
 
   it("adds the agent's reason beside what changed on the chip it gave one for", () => {
