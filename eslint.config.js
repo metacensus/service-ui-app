@@ -4,6 +4,9 @@ import tseslint from "typescript-eslint";
 
 // A query key is written once, in its feature's queries.ts or keys.ts, as a queryOptions factory keyed [entity, ...params]; every other file reads it through the factory's .queryKey.
 const viaFactory = "Read the key from its queryOptions factory in the feature's queries.ts or keys.ts.";
+// A literal key array, bare or under one or two type wrappers (`as`, `satisfies`, `<T>`), as in `[..] as const satisfies T`.
+const wrapper = "TSAsExpression, TSSatisfiesExpression, TSTypeAssertion";
+const literalKey = `:matches(ArrayExpression, :matches(${wrapper})[expression.type='ArrayExpression'], :matches(${wrapper})[expression.expression.type='ArrayExpression'])`;
 
 export default defineConfig(
   globalIgnores(["dist", "public"]),
@@ -28,9 +31,12 @@ export default defineConfig(
     rules: {
       "no-restricted-syntax": [
         "error",
-        { selector: "Property[key.name='queryKey'] > ArrayExpression.value", message: viaFactory },
         {
-          selector: "CallExpression[callee.property.name=/^(get|set)Quer(y|ies)Data$/] > ArrayExpression.arguments:first-child",
+          selector: `Property:matches([key.name='queryKey'], [key.value='queryKey']) > ${literalKey}.value`,
+          message: viaFactory,
+        },
+        {
+          selector: `CallExpression[callee.property.name=/^(get|set)Quer(y|ies)Data$/] > ${literalKey}.arguments:first-child`,
           message: viaFactory,
         },
       ],
@@ -103,6 +109,7 @@ export default defineConfig(
       "src/features/topics/components/CreateTopicDialog.test.tsx",
       "src/features/workbench/chat/SessionDot.tsx",
       "src/features/workbench/entry/useExplorations.ts",
+      "src/features/workbench/model-steps/useCalls.ts",
       "src/features/workbench/result/Result.tsx",
       "src/features/workbench/run/query.ts",
       "src/features/workbench/shelf/revisions.ts",
