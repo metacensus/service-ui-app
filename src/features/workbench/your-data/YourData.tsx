@@ -139,6 +139,7 @@ const YourData = ({ topicId, view, spec, chat, proposed, marks }: SectionProps) 
         revision={set.revision}
         by={set.by}
         was={was === "Not set" ? "not set" : was}
+        why={set.why}
         onAsk={(line) => {
           pulse(line);
           chat.explain({ element: label, text: text(selection) });
