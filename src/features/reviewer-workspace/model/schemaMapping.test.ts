@@ -19,7 +19,7 @@ import {
   type Slot,
 } from "./schemaMapping";
 
-const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string } = {}) => ({
+const field = (name: string, over: { printedField?: string; mode?: string; type?: string; vocabulary?: string; computed?: { fromField: string; via: string } } = {}) => ({
   name,
   type: "string",
   description: "",
@@ -253,6 +253,65 @@ describe("mappingGraphOf", () => {
   });
 });
 
+describe("the bands", () => {
+  const banded: FrameRead["entities"] = [
+    {
+      name: "cohort",
+      parent: "",
+      key: ["id"],
+      fields: [
+        field("id", { mode: "stated" }),
+        field("label_printed", { mode: "stated" }),
+        field("label", { printedField: "label_printed", mode: "read", vocabulary: "labels" }),
+        field("note"),
+        field("n_total", { mode: "stated", type: "number" }),
+        field("family", { mode: "read", computed: { fromField: "label", via: "family" } }),
+        field("n_events", { mode: "computed", type: "number" }),
+      ],
+    },
+  ];
+  const cohortRow = (key: string, ...cells: unknown[]) => ({ entity: "cohort", key, parentKey: "", cells });
+  const missing = { ...text(""), kind: "Missing", missing: "not_reported" };
+  const g = mappingGraphOf(
+    { entities: banded, results: [
+      result("p1", cohortRow("1", cell("id", text("A")), cell("n_total", text("40"))), cohortRow("2", cell("id", text("B")), cell("n_total", missing))),
+      result("p3", cohortRow("3", cell("id", text("C")), cell("n_total", text("12")))),
+    ] } as unknown as FrameRead,
+    "cohort",
+    new Set(["p1", "p2"]),
+    run
+  );
+  const keyed = (bands: MappingGraph["bands"]) => bands.map((band) => [band.node.key, band.mode, band.rule, band.node.rows]);
+
+  it("bands each stated or computed field that names no printed field and is named by none, most rows first, then in the entity's order", () => {
+    expect(keyed(g.bands)).toEqual([
+      ["f:id", "stated", "", 2],
+      ["f:n_total", "stated", "", 1],
+      ["f:family", "computed", "family of label", 0],
+      ["f:n_events", "computed", "", 0],
+    ]);
+    // A printed field heads its wordings, a reader reads, and a free field is neither.
+    expect(g.fields.map((n) => n.key)).toEqual(["f:label"]);
+    expect(g.bands.every((band) => band.node.kind === "field")).toBe(true);
+  });
+
+  it("traces a band to its field alone, by its key or the list's printed key", () => {
+    expect([...traceOf(g, "f:n_total")!.nodes]).toEqual(["f:n_total"]);
+    expect([...traceOf(g, "p:id")!.links]).toEqual([]);
+    expect([...traceOf(g, "p:id")!.nodes]).toEqual(["f:id"]);
+  });
+
+  it("keeps the bands a Field search matches, none under another column's, and counts them in the Field column", () => {
+    const views = search({ field: "n " });
+    expect(layoutOf(g, emptyViews()).bands.map((band) => band.node.key)).toEqual(["f:id", "f:n_total", "f:family", "f:n_events"]);
+    expect(layoutOf(g, emptyViews()).kept.field).toBe(5);
+    expect(layoutOf(g, views).bands.map((band) => band.node.key)).toEqual(["f:n_total", "f:n_events"]);
+    expect(layoutOf(g, views).kept.field).toBe(2);
+    expect(layoutOf(g, search({ wording: "a" })).bands).toEqual([]);
+    expect(layoutOf(g, ordered("field", "fewest")).bands.map((band) => band.node.key)).toEqual(["f:family", "f:n_events", "f:n_total", "f:id"]);
+  });
+});
+
 const search = (over: Partial<Record<GraphKind, string>>) => {
   const views = emptyViews();
   for (const kind of Object.keys(over) as GraphKind[]) views[kind].query = over[kind]!;
@@ -292,6 +351,7 @@ describe("keptOf and layoutOf", () => {
         { from: "f:label_alt", to: "v:Beta", rows: 3 },
       ],
       reads,
+      bands: [],
     };
     const nodes = (kept: ReturnType<typeof keptOf>) => [...kept!.nodes].sort();
 
@@ -379,6 +439,7 @@ describe("keptOf and layoutOf", () => {
       values: [box("value", "Alpha", 50)],
       links: [...wordings.map((w) => ({ from: w.key, to: "f:label", rows: 2 })), { from: "w:w0", to: "f:other", rows: 1 }, { from: "f:label", to: "v:Alpha", rows: 40 }],
       reads: [...wordings.map((w) => ({ wording: w.key, field: "f:label", value: "v:Alpha" })), { wording: "w:w0", field: "f:other" }],
+      bands: [],
     };
     const closed = emptyViews();
 

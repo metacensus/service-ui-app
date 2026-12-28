@@ -75,7 +75,7 @@ test("a contracted drawer is the shared height, with the room and the legend's l
 
 test("expanding takes the view below the header line, hides the legend and keeps focus off the tree", async ({ page }) => {
   const toggle = drawer(page).getByRole("button", { name: "Expand Batch" });
-  const heading = await box(drawer(page).getByRole("heading"));
+  const heading = await box(drawer(page).getByRole("heading", { level: 2 }));
   const control = await box(toggle);
   expect(Math.abs(control.y + control.height / 2 - (heading.y + heading.height / 2))).toBeLessThan(heading.height);
   await toggle.click();
@@ -100,7 +100,7 @@ test("while expanded the wheel moves nothing beneath the drawer", async ({ page 
   await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
   await settled(page);
   const before = await scrollY(page);
-  const heading = await box(drawer(page).getByRole("heading"));
+  const heading = await box(drawer(page).getByRole("heading", { level: 2 }));
   await page.mouse.move(heading.x + 20, heading.y + heading.height / 2);
   await page.mouse.wheel(0, 400);
   expect(await scrollY(page)).toBe(before);
@@ -110,13 +110,13 @@ test("the papers filter opens over the expanded drawer and drives its rows", asy
   await drawer(page).getByRole("button", { name: "Expand Batch" }).click();
   await settled(page);
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
-  await expect(drawer(page).getByRole("heading")).toHaveText("batch · 6 rows");
+  await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveText("batch · 6 rows");
   await expect(drawer(page).getByRole("grid", { name: "Batch rows" })).toHaveAttribute("aria-rowcount", "7");
 
   await page.getByRole("button", { name: "Papers · 3 of 3 shown" }).click();
   const filter = page.getByRole("dialog");
   await filter.getByRole("checkbox", { name: "2023 Cole" }).uncheck();
-  await expect(drawer(page).getByRole("heading")).toHaveText("batch · 3 rows");
+  await expect(drawer(page).getByRole("heading", { level: 2 })).toHaveText("batch · 3 rows");
   await expect(drawer(page).getByRole("grid", { name: "Batch rows" })).toHaveAttribute("aria-rowcount", "4");
 
   await page.keyboard.press("Escape");
