@@ -215,3 +215,113 @@ test("Escape on an open tab preview closes the preview and leaves the drawer ope
   await expect(page.getByText(text)).toBeHidden();
   await expect(drawer(page)).toBeVisible();
 });
+
+const handle = (page: Page) => drawer(page).getByRole("separator", { name: "Resize Batch fields" });
+const viewport = (page: Page) => page.evaluate(() => innerHeight);
+
+test("dragging the divider's handle sets the drawer's height, and the tree's room and the legend follow", async ({ page }) => {
+  const before = await box(drawer(page));
+  const grip = await box(handle(page));
+  const x = grip.x + grip.width / 2;
+  await page.mouse.move(x, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, grip.y + grip.height / 2 - 100, { steps: 5 });
+  await page.mouse.up();
+  const taller = await box(drawer(page));
+  expect(taller.height).toBeGreaterThan(before.height + 80);
+  await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+  const room = await page.getByTestId("schema-tree").evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+  expect(room).toBeCloseTo(taller.height, 0);
+  const legendBox = await box(legend(page));
+  expect(taller.y - (legendBox.y + legendBox.height)).toBeCloseTo(16, 0);
+
+  const grip2 = await box(handle(page));
+  await page.mouse.move(x, grip2.y + grip2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, grip2.y + grip2.height / 2 + 200, { steps: 5 });
+  await page.mouse.up();
+  expect((await box(drawer(page))).height).toBeLessThan(taller.height - 150);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("the handle moves by keyboard and reports its place", async ({ page }) => {
+  await handle(page).focus();
+  await expect(handle(page)).toHaveAttribute("aria-valuenow", "45");
+  const before = await box(drawer(page));
+  await page.keyboard.press("ArrowUp");
+  await expect(handle(page)).toHaveAttribute("aria-valuenow", "50");
+  expect((await box(drawer(page))).height).toBeGreaterThan(before.height + 20);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(handle(page)).toHaveAttribute("aria-valuenow", "40");
+  await page.keyboard.press("Home");
+  await expect(handle(page)).toHaveAttribute("aria-valuenow", "15");
+  expect((await box(drawer(page))).height).toBeCloseTo((await viewport(page)) * 0.15, 0);
+});
+
+test("dragging the handle all the way up pops the drawer out with the handle at the top, and dragging it down restores the page", async ({ page }) => {
+  const grip = await box(handle(page));
+  const x = grip.x + grip.width / 2;
+  await page.mouse.move(x, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(drawer(page)).toHaveAttribute("data-expanded", "");
+  await expect(handle(page)).toHaveAttribute("aria-valuetext", "Full page");
+  await expect(legend(page)).toBeHidden();
+  const full = await box(drawer(page));
+  expect(full.y + full.height).toBeCloseTo(await viewport(page), 0);
+  const top = await box(handle(page));
+  expect(Math.abs(top.y + top.height - full.y)).toBeLessThanOrEqual(2);
+  expect(top.height).toBeLessThan(24);
+  await page.screenshot({ path: "test-results/schema-drawer-popped-out.png" });
+
+  const at = await box(handle(page));
+  await page.mouse.move(x, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, at.y + at.height / 2 + 250, { steps: 8 });
+  await page.mouse.up();
+  await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+  await expect(legend(page)).toBeVisible();
+  expect((await box(drawer(page))).height).toBeLessThan(full.height - 200);
+});
+
+test("the handle's End key pops out, an arrow down restores, and the X closes the drawer at any height", async ({ page }) => {
+  await handle(page).focus();
+  await page.keyboard.press("End");
+  await expect(drawer(page)).toHaveAttribute("data-expanded", "");
+  await page.keyboard.press("ArrowDown");
+  await expect(drawer(page)).not.toHaveAttribute("data-expanded", "");
+  await page.keyboard.press("End");
+  await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+  await expect(drawer(page)).toHaveCount(0);
+
+  await card(page).click();
+  await handle(page).focus();
+  await page.keyboard.press("Home");
+  await drawer(page).getByRole("button", { name: "Close Batch" }).click();
+  await expect(drawer(page)).toHaveCount(0);
+});
+
+test("the handle lies above the divider: a press on a tab's top edge chooses the tab", async ({ page }) => {
+  const rows = drawer(page).getByRole("tab", { name: "Rows" });
+  const tab = await box(rows);
+  const grip = await box(handle(page));
+  expect(grip.y + grip.height).toBeLessThanOrEqual(tab.y);
+  await page.mouse.click(tab.x + tab.width / 2, tab.y + 1);
+  await expect(rows).toHaveAttribute("aria-selected", "true");
+});
+
+test("the grip is grabbable at a narrow drawer width, clear of the title and buttons", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await settled(page);
+  const grip = await box(handle(page));
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[role=separator]") !== null, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 });
+  expect(hit).toBe(true);
+  const before = await box(drawer(page));
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 - 80, { steps: 4 });
+  await page.mouse.up();
+  expect((await box(drawer(page))).height).toBeGreaterThan(before.height + 60);
+});

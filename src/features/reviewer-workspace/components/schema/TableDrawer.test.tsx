@@ -29,6 +29,15 @@ describe("TableDrawer", () => {
     expect(html).not.toContain("data-expanded");
   });
 
+  it("draws a horizontal separator on the divider, focusable and at its default share of the view", () => {
+    expect(html).toMatch(/aria-label="Resize Sample fields"[^>]*role="separator"/);
+    expect(html).toContain('aria-valuenow="45"');
+    expect(html).toContain('aria-valuemin="15"');
+    expect(html).toContain('aria-valuemax="100"');
+    expect(html).toContain('aria-orientation="horizontal"');
+    expect(html).toContain('tabindex="0"');
+  });
+
   it("holds Mapping and Rows as tabs, Mapping first and selected", () => {
     expect(html).toMatch(/data-key="mapping"[^>]*aria-selected="true"[^>]*role="tab"/);
     expect(html).toMatch(/data-key="rows"[^>]*aria-selected="false"[^>]*role="tab"/);

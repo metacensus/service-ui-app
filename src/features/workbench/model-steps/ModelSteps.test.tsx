@@ -12,7 +12,7 @@ import { draftFor } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 import { changedStep, stepsFixture } from "./fixtures";
 import ModelSteps, { CAPTION, NO_PLAN } from "./ModelSteps";
-import { askToChange, callOf, paramNote, planCode, quoteOf, stepNote } from "./steps";
+import { askToChange, callOf, paramNote, planCode, quoteOf, removedNote, stepNote } from "./steps";
 import { callsQuery } from "./useCalls";
 
 const saved = stepsFixture().specs[0]!;
@@ -171,6 +171,56 @@ describe("Agent's model", () => {
     expect(html.match(/data-agent-step="/g)).toHaveLength(2);
     expect(html.match(/data-agent-param="pool"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Set by the agent, in rev 5"');
+  });
+
+  const gone = (step: (typeof plan)[number], after: string | undefined) => ({ revision: 4, userId: "u1", by: "you", before: saved as AnalysisSpec, step, after });
+  const goneParam = (name: string, value: string, stepKey = "s3") => ({
+    revision: 4,
+    userId: "u1",
+    by: "you",
+    before: saved as AnalysisSpec,
+    step: plan.find((s) => s.step === stepKey)!,
+    param: { name, value },
+  });
+
+  it("leaves a marker between the neighbours where the agent removed a step, with the step and its reason on hover", () => {
+    const kept = plan.filter((s) => s.step !== "s4");
+    const html = render({ ...content, plan: kept }, { marks: { removed: { steps: [gone(plan[3]!, "s3")], params: () => [] } } });
+    expect(html.match(/data-agent-removed="/g)).toEqual(['data-agent-removed="']);
+    expect(html).toContain('data-agent-removed="s4"');
+    expect(html).toContain(`aria-label="${removedNote(gone(plan[3]!, "s3")).replace(/'/g, "&#x27;")}"`);
+    expect(removedNote(gone(plan[3]!, "s3"))).toBe(`Removed: heterogeneity(pool=s3). The agent's reason: Shows how far the studies disagree.`);
+    expect(html.indexOf("Pools the studies")).toBeLessThan(html.indexOf("data-agent-removed"));
+    expect(html.indexOf("data-agent-removed")).toBeLessThan(html.indexOf("Draws each study"));
+    expect(html).toContain('aria-label="Set by the agent, in rev 4"');
+    expect(html.match(/<li/g)).toHaveLength(6);
+  });
+
+  it("puts the marker of a step removed from the front before the first step", () => {
+    const html = render({ ...content, plan: plan.slice(1) }, { marks: { removed: { steps: [gone(plan[0]!, undefined)], params: () => [] } } });
+    expect(html.indexOf("data-agent-removed")).toBeLessThan(html.indexOf(">1.</span>"));
+  });
+
+  it("highlights a step the agent removed a parameter of, and names the parameter in the registry's words on hover", () => {
+    const trimmed = plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.filter((p) => p.name !== "tau_squared") } : s));
+    const html = render({ ...content, plan: trimmed }, { marks: { removed: { steps: [], params: (key) => (key === "s3" ? [goneParam("tau_squared", "reml")] : []) } } });
+    expect(html).toContain('data-agent-step="s3"');
+    expect(html.match(/data-agent-step="/g)).toHaveLength(1);
+    expect(html).not.toContain("data-agent-param");
+    expect(html).toContain("Removed: ");
+    expect(html).toContain("restricted maximum likelihood");
+    expect(html).not.toContain("Set by the agent.");
+  });
+
+  it("shows a removed parameter in Calls as name=value, on its step's name", () => {
+    const trimmed = plan.map((s) => (s.step === "s3" ? { ...s, params: s.params.filter((p) => p.name !== "tau_squared") } : s));
+    const removed = { steps: [], params: (key: string) => (key === "s3" ? [goneParam("tau_squared", "reml")] : []) };
+    expect(stepNote(trimmed, trimmed[2]!, CALLS, undefined, removed.params("s3"), "call")).toContain("Removed: tau_squared=reml.");
+    expect(stepNote(trimmed, trimmed[2]!, CALLS, undefined, removed.params("s3"), "call")).not.toContain("Set by the agent.");
+  });
+
+  it("draws no marker where the agent removed nothing", () => {
+    expect(render(content, { marks: { removed: { steps: [], params: () => [] } } })).not.toContain("data-agent");
   });
 
   it("shows a previewed proposal's step as the proposal and not as the agent's", () => {

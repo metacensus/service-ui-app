@@ -2,7 +2,7 @@
 import { apiClient } from "@/lib/apiClient";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runsQuery } from "./runQueries";
 import { useExtractionTab } from "./useExtractionTab";
@@ -16,6 +16,8 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 const run = { id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-r1", papers: [], frames: [], seal: {} };
 
+const mounted: { root: Root; client: QueryClient }[] = [];
+
 /** Mounts the hook for a topic whose runs are already cached, and returns the results requests made. */
 const render = async (kept: string) => {
   const listResults = vi.spyOn(apiClient.unsigned, "listResults").mockResolvedValue({ items: [] } as never);
@@ -23,8 +25,10 @@ const render = async (kept: string) => {
   const client = new QueryClient();
   client.setQueryData(runsQuery("t1").queryKey, [run as never]);
   const Probe = () => <p>{useExtractionTab("t1")}</p>;
+  const root = createRoot(document.createElement("div"));
+  mounted.push({ root, client });
   await act(async () =>
-    createRoot(document.createElement("div")).render(
+    root.render(
       <QueryClientProvider client={client}>
         <Probe />
       </QueryClientProvider>
@@ -33,7 +37,13 @@ const render = async (kept: string) => {
   return listResults;
 };
 
-afterEach(() => {
+/** Unmounts every root a test rendered and drops its queries, so no render or fetch outlives the test. */
+afterEach(async () => {
+  for (const { root, client } of mounted.splice(0)) {
+    await act(async () => root.unmount());
+    await client.cancelQueries();
+    client.clear();
+  }
   vi.restoreAllMocks();
   localStorage.clear();
 });

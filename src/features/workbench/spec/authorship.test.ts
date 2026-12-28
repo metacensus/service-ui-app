@@ -1,7 +1,7 @@
 import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part, type AnalysisSpec, type AnalysisSpec_Change } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { yourDataFixture } from "../your-data/fixtures";
-import { needed, setBy } from "./authorship";
+import { needed, removedParams, removedSteps, setBy } from "./authorship";
 
 const base = yourDataFixture().specs.filter((s) => s.id === "as2").at(-1)!;
 
@@ -99,3 +99,59 @@ describe("which parameters of a step the agent set", () => {
   });
 });
 
+describe("what a proposal removed from the plan", () => {
+  const call = (key: string, ...params: string[]) => ({ step: key, call: "pool", why: `Why ${key}.`, params: params.map((name) => ({ name, value: "x" })) });
+  const withPlan = (n: number, plan: AnalysisSpec["plan"], changes: AnalysisSpec_Change[], fromProposal = 0): AnalysisSpec => ({ ...revision(n, changes, fromProposal), plan });
+  const r2 = withPlan(2, [call("s1"), call("s2", "method", "tau"), call("s3")], []);
+
+  it("names a step a proposal removed, the revision that removed it, the step as it was and the step it followed", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2", "method", "tau")], [change(Part.Step, "s3")], 7);
+    expect(removedSteps([r2, r3], 2)).toMatchObject([{ revision: 3, userId: "u1", after: "s2", step: { step: "s3", why: "Why s3." } }]);
+    const r3b = withPlan(3, [call("s2", "method", "tau"), call("s3")], [change(Part.Step, "s1")], 7);
+    expect(removedSteps([r2, r3b], 2)).toMatchObject([{ after: undefined, step: { step: "s1" } }]);
+  });
+
+  it("follows the nearest earlier step the plan still holds", () => {
+    const r3 = withPlan(3, [call("s1")], [change(Part.Step, "s2"), change(Part.Step, "s3")], 7);
+    expect(removedSteps([r2, r3], 2).map((r) => [r.step.step, r.after])).toEqual([["s2", "s1"], ["s3", "s1"]]);
+  });
+
+  it("holds no mark once a member's write restores the step, or for a removal the member made", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2", "method", "tau")], [change(Part.Step, "s3")], 7);
+    const restored = withPlan(4, [call("s1"), call("s2", "method", "tau"), call("s3")], [change(Part.Step, "s3")]);
+    expect(removedSteps([r2, r3, restored], 2)).toEqual([]);
+    const own = withPlan(3, [call("s1"), call("s2", "method", "tau")], [change(Part.Step, "s3")]);
+    expect(removedSteps([r2, own], 2)).toEqual([]);
+  });
+
+  it("holds no mark for a removal at or below the floor, or while a revision is unread, or without a floor", () => {
+    const r3 = withPlan(3, [call("s1")], [change(Part.Step, "s2")], 7);
+    expect(removedSteps([r2, r3], 3)).toEqual([]);
+    expect(removedSteps([r3, withPlan(5, [call("s1")], [])], 2)).toEqual([]);
+    expect(removedSteps([r2, r3], undefined)).toEqual([]);
+  });
+
+  it("names a parameter a proposal removed from a step the plan holds, with the step as it was", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2", "method"), call("s3")], [change(Part.Step, "s2")], 7);
+    expect(removedParams([r2, r3], 2, "s2")).toMatchObject([{ revision: 3, param: { name: "tau" }, step: { step: "s2" }, before: r2 }]);
+    expect(removedParams([r2, r3], 2, "s1")).toEqual([]);
+  });
+
+  it("clears the parameter a member's later write sets again, and leaves the other removals", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2"), call("s3")], [change(Part.Step, "s2")], 7);
+    const r4 = withPlan(4, [call("s1"), call("s2", "tau"), call("s3")], [change(Part.Step, "s2")]);
+    expect(removedParams([r2, r3], 2, "s2").map((r) => r.param.name)).toEqual(["method", "tau"]);
+    expect(removedParams([r2, r3, r4], 2, "s2").map((r) => r.param.name)).toEqual(["method"]);
+  });
+
+  it("keeps a removed step's mark when a member's later write edits another step's parameter", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2", "method", "tau")], [change(Part.Step, "s3")], 7);
+    const r4 = withPlan(4, [call("s1"), call("s2", "method")], [change(Part.Step, "s2")]);
+    expect(removedSteps([r2, r3, r4], 2)).toMatchObject([{ revision: 3, step: { step: "s3" } }]);
+  });
+
+  it("names no parameter of a step the plan no longer holds", () => {
+    const r3 = withPlan(3, [call("s1"), call("s3")], [change(Part.Step, "s2")], 7);
+    expect(removedParams([r2, r3], 2, "s2")).toEqual([]);
+  });
+});

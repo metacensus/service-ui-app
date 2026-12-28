@@ -9,9 +9,6 @@
 
 @plugin "@tailwindcss/typography";
 
-/* TextBubble builds these from its `color` prop. */
-@source inline("bg-{sky,blue,red,orange,indigo,emerald,gray}-200 text-{sky,blue,red,orange,indigo,emerald,gray}-700");
-
 @theme inline {
   --color-background: var(--mc-ground);
   --color-foreground: var(--mc-ink);
