@@ -20,7 +20,7 @@ import {
   type Slot,
   type Trace,
 } from "../../model/schemaMapping";
-import { Details, KINDS } from "./kinds";
+import { Details, KINDS, type Row } from "./kinds";
 
 /** The height of a slot, and the width of the gap a pair of columns' lines run through, in pixels. */
 const ROW = 32;
@@ -68,35 +68,14 @@ const noteOf = (node: GraphNode) => (node.shared > 1 ? `${counted(node.rows, "ro
 /** The hourglass's words, so the mark and the preview say the same. */
 const WAITING = KINDS.waiting.label.charAt(0).toUpperCase() + KINDS.waiting.label.slice(1);
 
-/** What a box's preview shows, as `Details`: its rows and how many fields read it at once, then whether it waits, or its entry's scope and excludes. */
+/** What a box's preview shows, as `Details`: its rows, how many fields read it at once, whether it waits, and its entry's scope and excludes. */
 function BoxDetails({ node }: { node: GraphNode }) {
-  return (
-    <Details name={shownName(node)} of={node.kind}>
-      <span className="text-xs">{noteOf(node)}</span>
-      {node.waiting && (
-        <span className="flex items-center gap-1.5 text-xs [--mc-icon-size:14px]">
-          <KINDS.waiting.Icon className={KINDS.waiting.className} />
-          {WAITING}: no entry of its list holds it yet.
-        </span>
-      )}
-      {(node.scope || node.excludes) && (
-        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
-          {node.scope && (
-            <>
-              <dt className="text-muted-foreground">Covers</dt>
-              <dd className="m-0">{node.scope}</dd>
-            </>
-          )}
-          {node.excludes && (
-            <>
-              <dt className="text-muted-foreground">Does not cover</dt>
-              <dd className="m-0">{node.excludes}</dd>
-            </>
-          )}
-        </dl>
-      )}
-    </Details>
-  );
+  const rows: Row[] = [["Rows", counted(node.rows, "row")]];
+  if (node.shared > 1) rows.push(["Read by", `${counted(node.shared, "field")} at once`]);
+  if (node.waiting) rows.push([WAITING, "No entry of its list holds it yet."]);
+  if (node.scope) rows.push(["Covers", node.scope]);
+  if (node.excludes) rows.push(["Does not cover", node.excludes]);
+  return <Details name={shownName(node)} of={node.kind} rows={rows} />;
 }
 
 /**

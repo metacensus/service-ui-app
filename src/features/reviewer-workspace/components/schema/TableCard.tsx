@@ -5,7 +5,7 @@ import type { ColumnKind } from "../../model/schemaColumns";
 import { CARD_HEIGHT, TAB_WIDTH } from "../../model/schemaLayout";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
-import { COLUMN_KINDS, Details, tickClass } from "./kinds";
+import { COLUMN_KINDS, Details, tickClass, type Row } from "./kinds";
 
 /** How many of a strip's columns no shown paper filled, in the one phrase its name and its card's preview share. */
 const neverFilled = (never: number) => (never === 0 ? "all filled" : `${never} never filled`);
@@ -28,23 +28,30 @@ export function TableDetails({ table }: { table: RecordTable }) {
     .filter(([, n]) => n > 0);
   const never = table.columns.filter((column) => !column.filled).length;
   return (
-    <Details name={table.title}>
-      <span className="text-xs">{rowsLabel(table.rows)}</span>
-      {table.columns.length > 0 && (
-        <ul className="m-0 grid list-none gap-0.5 p-0 text-xs" data-strip-words="">
-          {kinds.map(([kind, n]) => (
-            <li className="flex items-end gap-1.5" key={kind}>
-              <span aria-hidden="true" className={cn(swatch, tickClass(kind, true))} />
-              {COLUMN_KINDS[kind].label} · {counted(n, "field")}
-            </li>
-          ))}
-          <li className="flex items-end gap-1.5">
-            <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
-            {neverFilled(never)}
-          </li>
-        </ul>
-      )}
-    </Details>
+    <Details
+      name={table.title}
+      rows={[
+        ["Rows", rowsLabel(table.rows)],
+        ...kinds.map(([kind, n]): Row => [
+          <span className="flex items-end gap-1.5" key={kind}>
+            <span aria-hidden="true" className={cn(swatch, tickClass(kind, true))} />
+            {COLUMN_KINDS[kind].label}
+          </span>,
+          counted(n, "field"),
+        ]),
+        ...(table.columns.length > 0
+          ? [
+              [
+                <span className="flex items-end gap-1.5" key="never">
+                  <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
+                  Never filled
+                </span>,
+                counted(never, "field"),
+              ] as Row,
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
@@ -65,6 +72,16 @@ function outline(tabbed: boolean) {
     ? `H${CARD_WIDTH + TAB_BODY * TAB_WIDTH} L${CARD_WIDTH + TAB_WIDTH - INSET} ${CARD_HEIGHT / 2} L${CARD_WIDTH + TAB_BODY * TAB_WIDTH} ${bottom}`
     : `H${CARD_WIDTH - left - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left} ${top + r} V${bottom - r} A${r} ${r} 0 0 1 ${CARD_WIDTH - left - r} ${bottom}`;
   return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
+}
+
+/** The card's outline as one drawing, at `width` (its natural width unless scaled), which the legend draws as the cards do. */
+export function TableOutline({ tabbed, className, pathClassName, width }: { tabbed: boolean; className?: string; pathClassName?: string; width?: number }) {
+  const natural = CARD_WIDTH + (tabbed ? TAB_WIDTH : 0);
+  return (
+    <svg aria-hidden="true" className={className} height={width === undefined ? CARD_HEIGHT : (CARD_HEIGHT * width) / natural} viewBox={`0 0 ${natural} ${CARD_HEIGHT}`} width={width ?? natural}>
+      <path className={cn("fill-none", pathClassName)} d={outline(tabbed)} data-outline />
+    </svg>
+  );
 }
 
 type TableCardProps = {
@@ -153,19 +170,17 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
         </Tooltip>
       )}
       {/* Drawn over both parts, so the one stroke shows above the tab's fill. */}
-      <svg aria-hidden="true" className="pointer-events-none absolute top-0 left-0 overflow-visible" height={CARD_HEIGHT} width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}>
-        <path
-          className={cn(
-            "fill-none",
-            state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
-            state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
-            state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
-            state === "rest" && "stroke-mc-hairline [stroke-width:1]"
-          )}
-          d={outline(count > 0)}
-          data-outline
-        />
-      </svg>
+      <TableOutline
+        className="pointer-events-none absolute top-0 left-0 overflow-visible"
+        pathClassName={cn(
+          state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
+          state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
+          state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
+          state === "rest" && "stroke-mc-hairline [stroke-width:1]"
+        )}
+        tabbed={count > 0}
+        width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}
+      />
     </div>
   );
 }

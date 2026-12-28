@@ -5,6 +5,7 @@ import { runTerms } from "@metacensus/library-ui";
 import type { FrameRead } from "../../data/api-schema";
 import { SchemaLegend } from "./SchemaLegend";
 import { COLUMN_KINDS } from "./kinds";
+import { TableOutline } from "./TableCard";
 
 const frame = (version: string, sha256: string, paperIds: string[]): FrameRead => ({
   sha256,
@@ -44,5 +45,21 @@ describe("SchemaLegend", () => {
     const html = render([a, b], b);
     expect(html).toContain("<button");
     expect(html).toContain("s002 · 3f9a1c7e");
+  });
+
+  it("keys a table and an expanded table, each drawn by the outline the cards draw, with its words", () => {
+    const html = render([a], a);
+    expect(html).toContain('data-table-key="table"');
+    expect(html).toContain('data-table-key="expanded"');
+    expect(html).toContain("expanded table: its child tables are shown");
+    // The legend's drawings are the shared component's, at the tabbed outline's path.
+    const outline = renderToString(<TableOutline tabbed width={40} />);
+    expect(html).toContain(/ d="[^"]+"/.exec(outline)![0]);
+  });
+
+  it("sticks within its box, never fixed to the viewport", () => {
+    const html = render([a], a);
+    expect(html).toContain("sticky");
+    expect(html).not.toContain("fixed");
   });
 });
