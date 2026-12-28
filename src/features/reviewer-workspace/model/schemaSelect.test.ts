@@ -9,6 +9,7 @@ import {
   selectionOfTermKeys,
   termCount,
   selectedTerms,
+  TERM_COLORS,
   type PaperIndex,
 } from "./schemaSelect";
 
@@ -198,5 +199,18 @@ describe("term keys ↔ selection", () => {
       ["p9"]
     );
     expect(selection).toEqual({ sample: [clay.key], Paper: ["p9"] });
+  });
+});
+
+describe("TERM_COLORS", () => {
+  it("holds the library's ten hue roles, in order", () => {
+    expect(TERM_COLORS).toHaveLength(10);
+    expect(TERM_COLORS[0]).toEqual({
+      dot: "var(--mc-hue-1-dot)",
+      soft: "var(--mc-hue-1-fill)",
+      ring: "var(--mc-hue-1-line)",
+      text: "var(--mc-hue-1-ink)",
+    });
+    expect(TERM_COLORS[9].dot).toBe("var(--mc-hue-10-dot)");
   });
 });

@@ -69,10 +69,11 @@ jobs:
   browser:
     needs: tree
     if: needs.tree.outputs.passed != 'true'
-    uses: metacensus/skills/.github/workflows/playwright.yml@d408faf0f8ea9ace9b7d0a2873cd928bf10426fe # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@90c1098a6e1fc11a9b40f89e452443fedd617521 # main
     permissions:
       contents: read
     with:
+      runner: ${{ vars.BROWSER_RUNNER || 'ubuntu-latest' }}
       install: npm install -g corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile
       command: make test-browser
       append-args: false
@@ -84,10 +85,11 @@ jobs:
   engines:
     needs: tree
     if: needs.tree.outputs.passed != 'true'
-    uses: metacensus/skills/.github/workflows/playwright.yml@d408faf0f8ea9ace9b7d0a2873cd928bf10426fe # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@90c1098a6e1fc11a9b40f89e452443fedd617521 # main
     permissions:
       contents: read
     with:
+      runner: ${{ vars.BROWSER_RUNNER || 'ubuntu-latest' }}
       install: npm install -g corepack@0.36.0 && corepack enable && pnpm install --frozen-lockfile
       command: make test-browser
       append-args: false
