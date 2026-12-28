@@ -151,6 +151,14 @@ describe("Agent's model", () => {
     expect(html.match(/data-agent-param="/g)).toHaveLength(1);
   });
 
+  it("marks a step whose sentence says each study, and gives its hover", () => {
+    const html = render(content, { marks: agentSet("s1", { measure: by(4, saved as AnalysisSpec) }) });
+    expect(html).toContain('data-agent-step="s1"');
+    expect(html).toMatch(/data-agent-step="s1".*data-agent-param="measure">odds ratio<\/span> of each study/);
+    expect(html).toContain('aria-label="Changed by the agent: odds ratio.');
+    expect(html.match(/data-agent-step="/g)).toHaveLength(1);
+  });
+
   it("marks the chip of a reference parameter the agent changed", () => {
     const html = render(content, { marks: agentSet("s3", { effect_sizes: by(4, saved as AnalysisSpec) }) });
     expect(html).toMatch(/data-agent-param="effect_sizes"><[^>]*>step 1</);

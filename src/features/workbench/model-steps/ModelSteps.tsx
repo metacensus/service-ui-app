@@ -11,6 +11,10 @@ import { useCalls } from "./useCalls";
 export const CAPTION = "One sentence per step. Hover a step for the agent's reason, and a highlight for what the agent changed. Click a step to ask to change it or have it explained.";
 export const NO_PLAN = "The agent sets these steps.";
 
+/** What marks the agent's hand: a step it set, and a parameter it changed within one. */
+const AGENT_STEP = "border-l-2 border-(--wb-agent) pl-1";
+const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)";
+
 const VIEWS = [
   { value: "readable", label: "Readable" },
   { value: "calls", label: "Calls" },
@@ -76,32 +80,28 @@ const Opener = ({ note, ...props }: { note?: string } & ComponentProps<"button">
 const Step = ({ step, plan, calls, position, chat, changed, note }: { step: AnalysisStep; plan: readonly AnalysisStep[]; calls: readonly AnalysisCall[]; position: number; chat: SectionChat; changed: ReadonlySet<string>; note: string | undefined }) => {
   const named = useId();
   return (
-  <Popover
-    opener={
-      <Opener note={note} aria-labelledby={named}>
-        <span id={named}>
-          <Sentence pieces={sentenceOf(plan, step, calls)} step={step} changed={changed} />
-        </span>
-      </Opener>
-    }
-    label={`Step ${position}`}
-    className="max-w-sm"
-  >
-    <div className="flex flex-wrap gap-2 p-3">
-      <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
-        Ask to change
-      </Button>
-      <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
-        Explain this
-      </Button>
-    </div>
-  </Popover>
+    <Popover
+      opener={
+        <Opener note={note} aria-labelledby={named}>
+          <span id={named}>
+            <Sentence pieces={sentenceOf(plan, step, calls)} step={step} changed={changed} />
+          </span>
+        </Opener>
+      }
+      label={`Step ${position}`}
+      className="max-w-sm"
+    >
+      <div className="flex flex-wrap gap-2 p-3">
+        <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
+          Ask to change
+        </Button>
+        <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
+          Explain this
+        </Button>
+      </div>
+    </Popover>
   );
 };
-
-/** What marks the agent's hand: a step it set, and a parameter it changed within one. */
-const AGENT_STEP = "border-l-2 border-(--wb-agent) pl-1";
-const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)";
 
 /** A step's call as written, `pool(method=random_effects)`, its `changed` parameters marked, each with its tooltip where `plan` is given. */
 const CallText = ({ step, changed, plan, calls = [] }: { step: AnalysisStep; changed: readonly Changed[]; plan?: readonly AnalysisStep[]; calls?: readonly AnalysisCall[] }) => (
@@ -133,8 +133,9 @@ const CallText = ({ step, changed, plan, calls = [] }: { step: AnalysisStep; cha
 
 /** A step as one line of Calls, `s3 = pool(method=random_effects)`; a step the agent set has a tooltip on its name. */
 const CallLine = ({ step, plan, calls, changed }: { step: AnalysisStep; plan: readonly AnalysisStep[]; calls: readonly AnalysisCall[]; changed: readonly Changed[] | undefined }) => {
-  const name = changed ? (
-    <Tooltip label={stepNote(plan, step, calls, changed)!}>
+  const note = changed && stepNote(plan, step, calls, changed);
+  const name = note ? (
+    <Tooltip label={note}>
       <span role="group" tabIndex={0}>
         {step.step}
       </span>
