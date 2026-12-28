@@ -249,7 +249,7 @@ test.describe("under reduced motion", () => {
   });
 });
 
-test("tabbing to a proposal previews it, Escape unpins it, and Enter on it applies it", async ({ page }) => {
+test("tabbing to a proposal previews it, Escape unpins it, and Enter on a tick applies it", async ({ page }) => {
   const { chat, block, yourData, latest } = await open(page);
   await away(page);
   const composer = chat.getByRole("textbox", { name: "Message the agent" });
@@ -263,9 +263,9 @@ test("tabbing to a proposal previews it, Escape unpins it, and Enter on it appli
   await expect(yourData.getByRole("button", { name: /Measure Odds ratio/ })).toBeVisible();
 
   await composer.focus();
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+Tab");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+Tab");
   const group = block.getByRole("group", { name: "Proposal · 2 changes" });
-  await expect(group).toBeFocused();
+  await expect(group.getByRole("checkbox").first()).toBeFocused();
   await expect(yourData.getByRole("button", { name: /Measure Risk ratio/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(block).toContainText("Used 2 of 2 in your data");

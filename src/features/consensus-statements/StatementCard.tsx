@@ -173,7 +173,7 @@ export function StatementCard({ topicId, statement, author, votes: topicVotes, u
             statement={statement}
             userId={userId}
             mine={mine}
-            autoFocus
+            focusStatement
             onCancel={() => {
               onClose();
               // The Vote button is back once the card closes.

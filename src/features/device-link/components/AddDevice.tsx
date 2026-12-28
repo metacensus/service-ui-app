@@ -126,7 +126,6 @@ export default function AddDevice() {
     if (step !== "signIn" || signing.current) return;
     signing.current = true;
     void signIn(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
   const startAgain = () => {

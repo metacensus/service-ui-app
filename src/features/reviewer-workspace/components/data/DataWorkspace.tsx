@@ -117,7 +117,6 @@ export default function DataWorkspace({ topicId, initialTable: seed, onTableStat
         selection: selectionOfTermKeys(seed.terms, catalog, paperIds),
       };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps — one-shot seed application.
   }, [index, schema.isLoading, schema.isError]);
 
   const [focus, setFocus] = useState<PaperTreeState | null>(() =>

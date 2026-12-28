@@ -43,68 +43,70 @@ export const PartEditor = ({ chosen, title, data, selection, draft, onWorking, o
   };
   const slot: Slot | undefined = chosen.kind === "clause" || chosen.kind === "filter" || chosen.kind === "add" ? chosen : undefined;
   return (
-    <section role="region" aria-label={chosen.kind === "add" ? title : `Edit ${title}`} onKeyDown={escape} tabIndex={-1} className="flex min-w-0 outline-none flex-col gap-3 rounded border border-(--mc-hairline) p-3">
-      {slot ? (
-        data ? (
-          <FilterPanel
-            data={data}
-            selection={selection}
-            slot={slot}
-            title={title}
-            includeDerived={selection?.includeDerived ?? false}
-            opened={draft.opened}
-            working={draft.working}
-            onWorking={onWorking}
-            onDone={onDone}
-            onRemove={onRemove}
-            onTally={onTally}
-          />
+    <div role="presentation" className="contents" onKeyDown={escape}>
+      <section aria-label={chosen.kind === "add" ? title : `Edit ${title}`} tabIndex={-1} className="flex min-w-0 outline-none flex-col gap-3 rounded border border-(--mc-hairline) p-3">
+        {slot ? (
+          data ? (
+            <FilterPanel
+              data={data}
+              selection={selection}
+              slot={slot}
+              title={title}
+              includeDerived={selection?.includeDerived ?? false}
+              opened={draft.opened}
+              working={draft.working}
+              onWorking={onWorking}
+              onDone={onDone}
+              onRemove={onRemove}
+              onTally={onTally}
+            />
+          ) : (
+            NOT_LOADED
+          )
         ) : (
-          NOT_LOADED
-        )
-      ) : (
-        <>
-          <h2 className="text-sm font-semibold">{title}</h2>
-          {chosen.kind === "measure" && (
-            <Choice
-              label={title}
-              name="measure"
-              value={measure.value}
-              onChange={measure.onChange}
-              options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({ value: kind, label: MEASURES[kind] }))}
-            />
-          )}
-          {chosen.kind === "counts" &&
-            (data ? (
-              <CountsPicker data={data} counts={selection?.counts} comparability={counts.comparability} topicId={counts.topicId} onSave={counts.onSave} />
-            ) : (
-              NOT_LOADED
-            ))}
-          {chosen.kind === "tally" &&
-            (data ? (
-              <>
-                {data.countFields.length === 0 && <p className="text-sm">The data set has no number field to total.</p>}
-                <TallyPicker data={data} tally={selection?.tally ?? ""} onChange={onTally} />
-              </>
-            ) : (
-              NOT_LOADED
-            ))}
-          {chosen.kind === "values" && (
-            <Choice
-              label={title}
-              name="values"
-              value={values.value}
-              onChange={values.onChange}
-              options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
-            />
-          )}
-          <div className="flex justify-end">
-            <Button variant="text" onClick={onDiscard}>
-              Close
-            </Button>
-          </div>
-        </>
-      )}
-    </section>
+          <>
+            <h2 className="text-sm font-semibold">{title}</h2>
+            {chosen.kind === "measure" && (
+              <Choice
+                label={title}
+                name="measure"
+                value={measure.value}
+                onChange={measure.onChange}
+                options={[AnalysisMeasure_Kind.OddsRatio, AnalysisMeasure_Kind.RiskRatio].map((kind) => ({ value: kind, label: MEASURES[kind] }))}
+              />
+            )}
+            {chosen.kind === "counts" &&
+              (data ? (
+                <CountsPicker data={data} counts={selection?.counts} comparability={counts.comparability} topicId={counts.topicId} onSave={counts.onSave} />
+              ) : (
+                NOT_LOADED
+              ))}
+            {chosen.kind === "tally" &&
+              (data ? (
+                <>
+                  {data.countFields.length === 0 && <p className="text-sm">The data set has no number field to total.</p>}
+                  <TallyPicker data={data} tally={selection?.tally ?? ""} onChange={onTally} />
+                </>
+              ) : (
+                NOT_LOADED
+              ))}
+            {chosen.kind === "values" && (
+              <Choice
+                label={title}
+                name="values"
+                value={values.value}
+                onChange={values.onChange}
+                options={(Object.keys(VALUES) as (keyof typeof VALUES)[]).map((value) => ({ value, label: VALUES[value] }))}
+              />
+            )}
+            <div className="flex justify-end">
+              <Button variant="text" onClick={onDiscard}>
+                Close
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
   );
 };

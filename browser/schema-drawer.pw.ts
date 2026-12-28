@@ -216,7 +216,7 @@ test("Escape on an open tab preview closes the preview and leaves the drawer ope
   await expect(drawer(page)).toBeVisible();
 });
 
-const handle = (page: Page) => drawer(page).getByRole("separator", { name: "Resize Batch fields" });
+const handle = (page: Page) => drawer(page).getByRole("slider", { name: "Resize Batch fields" });
 const viewport = (page: Page) => page.evaluate(() => innerHeight);
 
 test("dragging the divider's handle sets the drawer's height, and the tree's room and the legend follow", async ({ page }) => {
@@ -316,7 +316,7 @@ test("the grip is grabbable at a narrow drawer width, clear of the title and but
   await page.setViewportSize({ width: 320, height: 640 });
   await settled(page);
   const grip = await box(handle(page));
-  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[role=separator]") !== null, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 });
+  const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[role=slider]") !== null, { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 });
   expect(hit).toBe(true);
   const before = await box(drawer(page));
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
