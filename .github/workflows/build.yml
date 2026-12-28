@@ -69,7 +69,7 @@ jobs:
   browser:
     needs: tree
     if: needs.tree.outputs.passed != 'true'
-    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@091764f8b2389a5ef5ddd243b317960278cfe7c1 # main
     permissions:
       contents: read
     with:
@@ -84,7 +84,7 @@ jobs:
   engines:
     needs: tree
     if: needs.tree.outputs.passed != 'true'
-    uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    uses: metacensus/skills/.github/workflows/playwright.yml@091764f8b2389a5ef5ddd243b317960278cfe7c1 # main
     permissions:
       contents: read
     with:
