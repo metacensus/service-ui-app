@@ -47,33 +47,39 @@ describe("schema kinds", () => {
   describe("Details", () => {
     const words = (html: string) => html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, "|").split("|").filter(Boolean);
 
-    it("shows a thing's whole name, then its kind's decorative icon and word, then its detail", () => {
+    it("shows a thing's whole name, then its facts as key and value rows, the kind first", () => {
       const html = renderToString(
-        <Details name="a_very_long_field_name" of="wording">
-          <span>Read by 2 fields</span>
-        </Details>
+        <Details name="a_very_long_field_name" of="wording" rows={[["Read by", "2 fields"]]} />
       );
-      expect(words(html)).toEqual(["a_very_long_field_name", KINDS.wording.label, "Read by 2 fields"]);
-      const kind = html.match(/data-details-kind="">(.*?)<\/span>/)![1];
+      expect(words(html)).toEqual(["a_very_long_field_name", "Kind", KINDS.wording.label, "Read by", "2 fields"]);
+      expect(html.match(/<dt/g)).toHaveLength(2);
+      expect(html.match(/<dd/g)).toHaveLength(2);
+      const kind = html.match(/data-details-kind="">(.*?)<\/dd>/)![1];
       expect(kind).toMatch(/<svg[^>]*aria-hidden="true"/);
       expect(kind).toContain(KINDS.wording.className);
       expect(kind).not.toContain("role=");
     });
 
+    it("stacks no kind, count or detail as lines of their own", () => {
+      const html = renderToString(<Details name="x" of="field" rows={[["Rows", "3 rows"]]} />);
+      expect(html).not.toMatch(/<span[^>]*data-details-kind/);
+      expect(html.match(/<dl/g)).toHaveLength(1);
+    });
+
     it("words a column kind from COLUMN_KINDS, drawn as its strip's swatch", () => {
       const html = renderToString(<Details column="term" name="grade" />);
-      expect(words(html)).toEqual(["grade", COLUMN_KINDS.term.label]);
+      expect(words(html)).toEqual(["grade", "Kind", COLUMN_KINDS.term.label]);
       expect(html).toContain(`bg-current ${COLUMN_KINDS.term.className}`);
       expect(html).not.toContain("<svg");
     });
 
     it("takes every word of a mark from KINDS", () => {
-      for (const of of all) expect(words(renderToString(<Details name="x" of={of} />))).toEqual(["x", KINDS[of].label]);
+      for (const of of all) expect(words(renderToString(<Details name="x" of={of} />))).toEqual(["x", "Kind", KINDS[of].label]);
     });
 
-    it("goes from the name straight to the detail for a thing with no kind", () => {
-      const html = renderToString(<Details name="Sample"><span>12 rows</span></Details>);
-      expect(words(html)).toEqual(["Sample", "12 rows"]);
+    it("goes from the name straight to its rows for a thing with no kind, and keeps children after them", () => {
+      const html = renderToString(<Details name="Sample" rows={[["Rows", "12 rows"]]}><span>Note</span></Details>);
+      expect(words(html)).toEqual(["Sample", "Rows", "12 rows", "Note"]);
       expect(html).not.toContain("data-details-kind");
     });
   });
