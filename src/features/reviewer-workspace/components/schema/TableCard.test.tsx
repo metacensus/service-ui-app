@@ -96,9 +96,9 @@ describe("TableCard", () => {
         .replace(/<[^>]+>/g, "|")
         .split("|")
         .filter(Boolean);
-    expect(words([column("a", true, "key"), column("b", false, "text"), column("c", false, "text")])).toEqual(["Study Arm", "212 rows", "key field · 1 field", "text · 2 fields", "2 never filled"]);
-    expect(words([column("a", true, "number")])).toEqual(["Study Arm", "212 rows", "number · 1 field", "all filled"]);
-    expect(words([])).toEqual(["Study Arm", "212 rows"]);
+    expect(words([column("a", true, "key"), column("b", false, "text"), column("c", false, "text")])).toEqual(["Study Arm", "Rows", "212 rows", "key field", "1 field", "text", "2 fields", "Never filled", "2 fields"]);
+    expect(words([column("a", true, "number")])).toEqual(["Study Arm", "Rows", "212 rows", "number", "1 field", "Never filled", "0 fields"]);
+    expect(words([])).toEqual(["Study Arm", "Rows", "212 rows"]);
     const html = renderToString(<TableDetails table={{ ...table, columns: [column("a", true, "term")] }} />);
     expect(html).toContain(COLUMN_KINDS.term.className);
   });

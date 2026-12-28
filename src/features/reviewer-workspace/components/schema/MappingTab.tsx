@@ -39,13 +39,11 @@ function Entry({ entry, mark, readers, selected, onSelect, onPoint, nested }: En
     >
       <Preview
         details={
-          <Details name={entry.name} of={of}>
-            {readers && (
-              <span className="text-xs">
-                {readers.length === 0 ? "No field reads it." : `Read by ${counted(readers.length, "field")}: ${readers.map((reader) => reader.name).join(", ")}`}
-              </span>
-            )}
-          </Details>
+          <Details
+            name={entry.name}
+            of={of}
+            rows={readers ? [["Read by", readers.length === 0 ? "No field reads it." : `${counted(readers.length, "field")}: ${readers.map((reader) => reader.name).join(", ")}`]] : []}
+          />
         }
       >
         <button

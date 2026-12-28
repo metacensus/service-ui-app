@@ -5,7 +5,7 @@ import type { ColumnKind } from "../../model/schemaColumns";
 import { CARD_HEIGHT, TAB_WIDTH } from "../../model/schemaLayout";
 import { rowsLabel, type RecordTable } from "../../model/schemaRecords";
 import { CARD_WIDTH, TICK_GAP } from "../../model/strip";
-import { COLUMN_KINDS, Details, tickClass } from "./kinds";
+import { COLUMN_KINDS, Details, tickClass, type Row } from "./kinds";
 
 /** How many of a strip's columns no shown paper filled, in the one phrase its name and its card's preview share. */
 const neverFilled = (never: number) => (never === 0 ? "all filled" : `${never} never filled`);
@@ -28,23 +28,30 @@ export function TableDetails({ table }: { table: RecordTable }) {
     .filter(([, n]) => n > 0);
   const never = table.columns.filter((column) => !column.filled).length;
   return (
-    <Details name={table.title}>
-      <span className="text-xs">{rowsLabel(table.rows)}</span>
-      {table.columns.length > 0 && (
-        <ul className="m-0 grid list-none gap-0.5 p-0 text-xs" data-strip-words="">
-          {kinds.map(([kind, n]) => (
-            <li className="flex items-end gap-1.5" key={kind}>
-              <span aria-hidden="true" className={cn(swatch, tickClass(kind, true))} />
-              {COLUMN_KINDS[kind].label} · {counted(n, "field")}
-            </li>
-          ))}
-          <li className="flex items-end gap-1.5">
-            <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
-            {neverFilled(never)}
-          </li>
-        </ul>
-      )}
-    </Details>
+    <Details
+      name={table.title}
+      rows={[
+        ["Rows", rowsLabel(table.rows)],
+        ...kinds.map(([kind, n]): Row => [
+          <span className="flex items-end gap-1.5" key={kind}>
+            <span aria-hidden="true" className={cn(swatch, tickClass(kind, true))} />
+            {COLUMN_KINDS[kind].label}
+          </span>,
+          counted(n, "field"),
+        ]),
+        ...(table.columns.length > 0
+          ? [
+              [
+                <span className="flex items-end gap-1.5" key="never">
+                  <span aria-hidden="true" className={cn(swatch, tickClass("text", false), "text-mc-ink-secondary")} />
+                  Never filled
+                </span>,
+                counted(never, "field"),
+              ] as Row,
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
