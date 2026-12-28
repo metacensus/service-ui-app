@@ -140,7 +140,7 @@ export function TableDrawer({
           aria-valuemin={Math.round(FLOOR_FRACTION * 100)}
           aria-valuenow={expanded ? 100 : Math.round(fraction * 100)}
           aria-valuetext={expanded ? "Full page" : `${Math.round(fraction * 100)}% of the view`}
-          className="group absolute inset-x-0 top-0 z-20 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
+          className="group absolute inset-x-0 top-0 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
           data-testid="drawer-handle"
           role="separator"
           tabIndex={0}
@@ -152,7 +152,7 @@ export function TableDrawer({
         </div>
       </Tooltip>
       <Tabs
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16 pt-4"
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16"
         label={`${table.title} views`}
         panels={[
           {
@@ -169,8 +169,8 @@ export function TableDrawer({
           },
         ]}
       />
-      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `top-4` is the handle's height and its `h-11` the bar's and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
-      <div className="absolute end-4 top-4 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
+      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
+      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
         <h2 className="min-w-0 truncate pe-1 text-base font-medium">
           {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
         </h2>
