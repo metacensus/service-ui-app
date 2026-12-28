@@ -5,7 +5,7 @@ import { axe, expect, settled, test } from "./app";
 test.use({ signedIn: true });
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const field = (name: string, over: Record<string, string> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
+const field = (name: string, over: Record<string, unknown> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...over });
 const reader = (name: string, printedField: string, vocabulary: string) => field(name, { mode: "read", printedField, vocabulary });
 const entry = (id: string, label: string, scope = "", excludes = "") => ({ id, label, status: "Active", scope, excludes, aliases: [], broader: "", components: [], attributes: [] });
 const vocabulary = (name: string, entries: unknown[], retired: unknown[] = []) => ({
@@ -100,9 +100,10 @@ const places = (page: Page) =>
   });
 const away = (page: Page) => page.getByTestId("table-drawer").getByRole("heading", { level: 2 }).hover();
 
-test("the graph holds three columns with one-word heads and counts, no diamond, a quoted wording and boxes in each kind's tint", async ({ page }) => {
+test("the graph holds three columns titled in words with counts, no diamond, a quoted wording and boxes in each kind's tint", async ({ page }) => {
   await open(page);
-  await expect(graph(page).locator("h3")).toHaveText(["Printed · 4 wordings", "Field · 4 fields", "Value · 3 values"]);
+  // The Field column counts its readers and its one band, the copied sample id.
+  await expect(graph(page).locator("h3")).toHaveText(["Printed wording · 4 wordings", "Schema field · 5 fields", "Value read · 3 values"]);
   await expect(graph(page).getByText("read from", { exact: true })).toHaveCount(2);
 
   await expect(node(page, "f:label")).not.toContainText("◆");
@@ -296,7 +297,7 @@ test("a click selects: the box is marked, its path keeps its look, the rest dims
   await away(page);
   expect(await states(page)).toEqual({
     "w:grade 3": "path", "w:old alpha": "dim", "w:grade 4": "dim", "w:tiny": "dim",
-    "f:label": "dim", "f:label_alt": "selected", "f:size": "dim",
+    "f:label": "dim", "f:label_alt": "selected", "f:size": "dim", "f:sample_id": "dim",
     "v:labels:a": "dim", "v:labels:b": "path", "v:sizes:?tiny": "dim",
   });
   await expect(node(page, "f:label_alt")).toHaveAttribute("aria-pressed", "true");
@@ -405,7 +406,7 @@ test("hundreds of wordings show their top entries with +n more, and a search kee
   await open(page, many);
   const wordings = graph(page).locator('[data-column="wording"]');
   const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
-  await expect(heading("wording")).toHaveText("Printed · 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed wording · 300 wordings");
   await expect(wordings.locator("[data-node]")).toHaveCount(12);
   await expect(wordings.locator("[data-more]")).toHaveText("+288 more wordings");
   // Every column holds a search, whatever it holds.
@@ -416,38 +417,72 @@ test("hundreds of wordings show their top entries with +n more, and a search kee
   // "wording 29" and "wording 290" to "wording 299".
   await expect(wordings.locator("[data-node]")).toHaveCount(11);
   await expect(wordings.locator("[data-more]")).toHaveCount(0);
-  await expect(heading("wording")).toHaveText("Printed · 11 of 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed wording · 11 of 300 wordings");
   await expect(graph(page).locator("[data-link]")).toHaveCount(11 + 1);
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   // What survives past the twelfth waits behind "+n more", and opens whole.
   await graph(page).getByLabel("Search wordings").fill("wording 1");
-  await expect(heading("wording")).toHaveText("Printed · 111 of 300 wordings");
+  await expect(heading("wording")).toHaveText("Printed wording · 111 of 300 wordings");
   await expect(wordings.locator("[data-more]")).toHaveText("+99 more wordings");
   await wordings.locator("[data-more]").click();
   await expect(wordings.locator("[data-box]")).toHaveCount(111);
 });
 
-test("every head's search and order sit level and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
+test("every head holds its search and order on one line, below its title, level with the others', and the bodies start level, with 4 wordings and with 300", async ({ page }) => {
   for (const served of [results, many]) {
     await open(page, served);
-    const tops = await graph(page).evaluate((root) => {
-      const top = (selector: string) => [...root.querySelectorAll(selector)].map((el) => Math.round(el.getBoundingClientRect().top));
-      return { searches: top('[data-head] input'), orders: top("[data-head] button:not([data-head-name])"), bodies: top("[data-column]") };
+    const heads = await graph(page).evaluate((root) => {
+      const middle = (el: Element) => Math.round(el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2);
+      const middles = (selector: string) => [...root.querySelectorAll(selector)].map(middle);
+      const titles = [...root.querySelectorAll("[data-head] h3")].map((el) => Math.round(el.getBoundingClientRect().bottom));
+      const lines = [...root.querySelectorAll("[data-head]")].map((head) => {
+        const search = head.querySelector("input")!.getBoundingClientRect();
+        const order = head.querySelector("button:not([data-head-name])")!.getBoundingClientRect();
+        return { apart: Math.abs(search.top + search.height / 2 - (order.top + order.height / 2)), after: order.left - search.right, top: Math.min(search.top, order.top) };
+      });
+      return { searches: middles("[data-head] input"), orders: middles("[data-head] button:not([data-head-name])"), bodies: [...root.querySelectorAll("[data-column]")].map((el) => Math.round(el.getBoundingClientRect().top)), titles, lines };
     });
-    for (const level of Object.values(tops)) expect(new Set(level).size).toBe(1);
-    expect(tops.searches).toHaveLength(3);
-    expect(tops.orders).toHaveLength(3);
+    for (const level of [heads.searches, heads.orders, heads.bodies]) expect(new Set(level).size).toBe(1);
+    expect(heads.lines).toHaveLength(3);
+    heads.lines.forEach((line, i) => {
+      // One line: the order beside the search, centred on it, under the title.
+      expect(line.apart).toBeLessThan(2);
+      expect(line.after).toBeGreaterThanOrEqual(0);
+      expect(line.top).toBeGreaterThanOrEqual(heads.titles[i]!);
+    });
   }
+});
+
+test("each gap's \"read from\" is a connector below the titles, between the columns, never on a title's line", async ({ page }) => {
+  await open(page);
+  const placed = await graph(page).evaluate((root) => {
+    const rect = (el: Element) => el.getBoundingClientRect();
+    const heads = [...root.querySelectorAll("[data-head]")].map(rect);
+    const titles = [...root.querySelectorAll("[data-head] h3")].map(rect);
+    return [...root.querySelectorAll("[data-caption]")].map((el, i) => {
+      const caption = rect(el);
+      const words = rect(el.firstElementChild!);
+      return { betweenLeft: caption.left - heads[i]!.right, betweenRight: heads[i + 1]!.left - caption.right, belowTitles: words.top - Math.max(...titles.map((t) => t.bottom)), arrow: !!el.querySelector("svg path") };
+    });
+  });
+  expect(placed).toHaveLength(2);
+  for (const caption of placed) {
+    expect(caption.betweenLeft).toBeGreaterThanOrEqual(0);
+    expect(caption.betweenRight).toBeGreaterThanOrEqual(0);
+    expect(caption.belowTitles).toBeGreaterThanOrEqual(0);
+    expect(caption.arrow).toBe(true);
+  }
+  for (const title of await graph(page).locator("h3").allInnerTexts()) expect(title).not.toContain("read from");
 });
 
 test("a search keeps the other columns to what connects to a match, and two searches to what connects to both", async ({ page }) => {
   await open(page);
   const heading = (kind: string) => graph(page).locator(`[data-head="${kind}"] h3`);
   await graph(page).getByLabel("Search wordings").fill("grade 3");
-  await expect(heading("wording")).toHaveText("Printed · 1 of 4 wordings");
-  await expect(heading("field")).toHaveText("Field · 2 of 4 fields");
-  await expect(heading("value")).toHaveText("Value · 2 of 3 values");
+  await expect(heading("wording")).toHaveText("Printed wording · 1 of 4 wordings");
+  await expect(heading("field")).toHaveText("Schema field · 2 of 5 fields");
+  await expect(heading("value")).toHaveText("Value read · 2 of 3 values");
   expect(Object.keys(await states(page)).sort()).toEqual(["f:label", "f:label_alt", "v:labels:a", "v:labels:b", "w:grade 3"]);
   const links = () => graph(page).locator("[data-link]").evaluateAll((els) => els.map((el) => el.getAttribute("data-link")).sort());
   expect(await links()).toEqual(["f:label>v:labels:a", "f:label_alt>v:labels:b", "w:grade 3>f:label", "w:grade 3>f:label_alt"]);
@@ -538,9 +573,9 @@ test("each head's icon and name are one button previewing what its column holds,
   await open(page);
   const nameOf = (kind: string) => graph(page).locator(`[data-head-name="${kind}"]`);
   const heads = [
-    ["wording", "Printed", "The words each paper printed"],
-    ["field", "Field", "The fields that read those words"],
-    ["value", "Value", "What each field read the words as"],
+    ["wording", "Printed wording", "The words each paper printed"],
+    ["field", "Schema field", "The fields that read those words"],
+    ["value", "Value read", "What each field read the words as"],
   ] as const;
   for (const [kind, name, about] of heads) {
     await expect(nameOf(kind)).toHaveAccessibleName(name);
@@ -625,5 +660,98 @@ test("a selected box says its path in words, and each line says what it joins on
   await expect(lines.first()).toBeFocused();
   // No line or gap carries a title.
   expect(await graph(page).locator("title, [title]").evaluateAll((els) => els.filter((el) => el.closest("svg")).length)).toBe(0);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+// A cohort-like table: a reader, a stated number and a stated text copied as printed, and a field a rule fills from the reader's entry.
+const copiedFields = [field("n_total", { type: "number" }), field("design"), field("family", { mode: "read", computed: { fromField: "label", via: "family" } })];
+const mixed = { ...run, frames: [{ ...run.frames[0], entities: [{ ...sample, fields: [...sample.fields, ...copiedFields] }, site] }] };
+const mixedResults = [
+  result("res1", "p1", row("r1", cell("sample_id", text("S1")), cell("label_printed", text("grade 3")), cell("label", term("labels", "a", "grade 3")), cell("n_total", text("40")), cell("design", text("cohort")))),
+  result("res2", "p2", row("r2", cell("sample_id", text("S2")), cell("n_total", text("12")), cell("family", text("A")))),
+];
+// A table every field of which is copied as printed.
+const cohort = { name: "sample", parent: "", key: ["sample_id"], fields: [field("sample_id"), field("n_total", { type: "number" }), field("design")] };
+const onlyStated = { ...run, frames: [{ ...run.frames[0], entities: [cohort, site] }] };
+const stated = [result("res1", "p1", row("r1", cell("sample_id", text("S1")), cell("n_total", text("40")), cell("design", text("cohort"))))];
+
+/** Each band's line, field box, marks and the graph's columns, in the page. */
+const bands = (page: Page) =>
+  graph(page).evaluate((root) => {
+    const rect = (el: Element | null) => (el ? el.getBoundingClientRect().toJSON() as DOMRect : null);
+    const column = (kind: string) => rect(root.querySelector(`[data-column="${kind}"]`))!;
+    const lowest = Math.max(...["wording", "field", "value"].map((kind) => column(kind).bottom));
+    return [...root.querySelectorAll("[data-band]")].map((band) => ({
+      key: band.getAttribute("data-band"),
+      mode: band.getAttribute("data-band-mode"),
+      line: rect(band.querySelector("[data-band-line]"))!,
+      box: rect(band.querySelector("[data-box]"))!,
+      copied: rect(band.querySelector("[data-copied]")),
+      rule: rect(band.querySelector("[data-rule]")),
+      nodes: band.querySelectorAll("[data-node]").length,
+      wording: column("wording"),
+      field: column("field"),
+      value: column("value"),
+      lowest,
+    }));
+  });
+
+test("a copied field is one straight band from Printed through its field's box across Value, marked =, with no Printed or Value box, below the read fields", async ({ page }) => {
+  await open(page, mixedResults, mixed);
+  const drawn = await bands(page);
+  expect(drawn.map((band) => [band.key, band.mode])).toEqual([["f:sample_id", "stated"], ["f:n_total", "stated"], ["f:design", "stated"], ["f:family", "computed"]]);
+  for (const band of drawn.filter((one) => one.mode === "stated")) {
+    expect(band.line.height).toBeLessThanOrEqual(2);
+    expect(Math.abs(band.line.left - band.wording.left)).toBeLessThan(1);
+    expect(Math.abs(band.line.right - band.value.right)).toBeLessThan(1);
+    // Its one box is its field's, in the Field column, on the line.
+    expect(band.nodes).toBe(1);
+    expect(band.box.left).toBeGreaterThanOrEqual(band.field.left - 1);
+    expect(band.box.right).toBeLessThanOrEqual(band.field.right + 1);
+    expect(Math.abs(band.box.top + band.box.height / 2 - (band.line.top + band.line.height / 2))).toBeLessThan(1.5);
+    // "=" sits between Field and Value, on the line.
+    expect(band.copied!.left).toBeGreaterThanOrEqual(band.field.right);
+    expect(band.copied!.right).toBeLessThanOrEqual(band.value.left);
+    expect(band.rule).toBeNull();
+    expect(band.box.top).toBeGreaterThanOrEqual(band.lowest);
+  }
+  await expect(graph(page).locator('[data-band="f:n_total"] [data-copied]')).toHaveAccessibleName(/Copied as printed/);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("edges follow their field's mode: curved for a read field, straight for a copied one, and from its rule for a computed one", async ({ page }) => {
+  await open(page, mixedResults, mixed);
+  const curves = await graph(page).locator("[data-link]").evaluateAll((els) => els.map((el) => el.getAttribute("d")!));
+  expect(curves.length).toBeGreaterThan(0);
+  for (const d of curves) expect(d).toMatch(/ C/);
+  const computed = (await bands(page)).find((band) => band.mode === "computed")!;
+  // The line starts where the rule ends, at Printed's inner edge, and runs straight across Value.
+  expect(computed.rule).not.toBeNull();
+  expect(computed.copied).toBeNull();
+  expect(Math.abs(computed.line.left - computed.wording.right)).toBeLessThan(1);
+  expect(Math.abs(computed.rule!.right - computed.line.left)).toBeLessThan(1);
+  expect(computed.line.height).toBeLessThanOrEqual(2);
+  expect(Math.abs(computed.line.right - computed.value.right)).toBeLessThan(1);
+  await expect(graph(page).locator('[data-band="f:family"] [data-rule]')).toHaveAccessibleName("Made by a rule: family of label");
+});
+
+test("a band selects like a box, from the graph or the list, and says how its value came to be", async ({ page }) => {
+  await open(page, mixedResults, mixed);
+  const status = page.getByTestId("table-drawer").getByRole("status");
+  await node(page, "f:n_total").click();
+  await away(page);
+  await expect(node(page, "f:n_total")).toHaveAttribute("data-state", "selected");
+  await expect(node(page, "f:label")).toHaveAttribute("data-state", "dim");
+  await expect(status).toHaveText("Path · n total copied as printed in 2 rows");
+  await entryOf(page, "design").click();
+  await expect(node(page, "f:design")).toHaveAttribute("data-state", "selected");
+  await expect(status).toHaveText("Path · design copied as printed in 1 row");
+});
+
+test("a table of only copied fields shows its bands, not the empty message", async ({ page }) => {
+  await open(page, stated, onlyStated);
+  await expect(page.getByTestId("mapping-graph-empty")).toHaveCount(0);
+  expect((await bands(page)).map((band) => [band.key, band.mode])).toEqual([["f:sample_id", "stated"], ["f:n_total", "stated"], ["f:design", "stated"]]);
+  await expect(graph(page).locator("[data-link]")).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });

@@ -70,7 +70,7 @@ const keyOf = (entry: MappingEntry) => `${entry.kind === "field" ? "f" : "p"}:${
  * An entity's fields as a list: each printed field with the fields that read
  * it under it, then the fields with no printed field, then the printed fields
  * no field reads; and, beside it, the graph of the wordings, fields and values
- * read. The list and the graph share one selection, which a click sets, and
+ * read, with the fields copied or computed as bands below. The list and the graph share one selection, which a click sets, and
  * one pointed item, which hover or focus sets. The graph's values read through
  * the run's vocabularies, the one read every reader of them shares.
  */
@@ -107,7 +107,7 @@ export function MappingTab({ frame, paperIds, table, topicId, runId }: { frame: 
         {mapping.unread.map((entry) => item(entry, { mark: "printed", readers: [] }))}
       </ul>
       <div className="overflow-x-auto">
-        {graph.links.length === 0 ? (
+        {graph.links.length === 0 && graph.bands.length === 0 ? (
           <p className="text-sm text-muted-foreground" data-testid="mapping-graph-empty">
             No printed wording was read into a field in the shown papers.
           </p>

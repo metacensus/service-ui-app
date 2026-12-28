@@ -1,6 +1,7 @@
 import { sentenceOf, type SentencePiece } from "@metacensus/library-ui";
 import type { AnalysisCall, AnalysisStep } from "@metacensus/library-api";
 import type { Quote } from "../chat/seam";
+import type { RemovedParam, RemovedStep } from "../spec/authorship";
 
 /** A parameter as written, `method=random_effects`. */
 export const paramOf = (p: AnalysisStep["params"][number]): string => `${p.name}=${p.value}`;
@@ -51,12 +52,28 @@ export type Changed = { param: Param; why?: string };
 export const paramNote = (plan: readonly AnalysisStep[], step: AnalysisStep, calls: readonly AnalysisCall[], { param, why }: Changed): string =>
   [`Changed by the agent: ${changeText(plan, step, calls, param)}.`, ...(why ? [`The agent's reason: ${why}`] : reasonOf(step))].join(" ");
 
-/** The tooltip of a step: what the agent changed in it, where it set it, then the reason for each parameter and for the step; none for a step with neither. */
-export const stepNote = (plan: readonly AnalysisStep[], step: AnalysisStep, calls: readonly AnalysisCall[], changed: readonly Changed[] | undefined): string | undefined => {
+/** What the agent removed from a step, in the registry's words as the plan before held it, or with `as` of `"call"` as `name=value`. */
+const removedText = (calls: readonly AnalysisCall[], { param, step, before }: RemovedParam, as: "words" | "call"): string =>
+  as === "call" ? paramOf(param) : (saidOf(sentenceOf(before.plan, step, calls), step, param.name) ?? paramOf(param));
+
+/** The tooltip of a step: what the agent changed in it, where it set it, what it removed from it, then the reason for each parameter and for the step; none for a step with none of these. `removed` reads in words, or as the call's `name=value` where `as` is `"call"`. */
+export const stepNote = (
+  plan: readonly AnalysisStep[],
+  step: AnalysisStep,
+  calls: readonly AnalysisCall[],
+  changed: readonly Changed[] | undefined,
+  removed: readonly RemovedParam[] = [],
+  as: "words" | "call" = "words",
+): string | undefined => {
   const lines = [
     ...(changed ? [changed.length > 0 ? `Changed by the agent: ${changed.map(({ param }) => changeText(plan, step, calls, param)).join("; ")}.` : "Set by the agent."] : []),
+    ...(removed.length > 0 ? [`Removed: ${removed.map((r) => removedText(calls, r, as)).join("; ")}.`] : []),
     ...(changed ?? []).flatMap(({ param, why }) => (why ? [`The agent's reason for ${changeText(plan, step, calls, param)}: ${why}`] : [])),
     ...reasonOf(step),
   ];
   return lines.length > 0 ? lines.join(" ") : undefined;
 };
+
+/** The tooltip of the marker a removed step leaves: the step as it was, then the agent's reason from the plan before the proposal. */
+export const removedNote = (removed: RemovedStep): string =>
+  [`Removed: ${callOf(removed.step)}.`, ...reasonOf(removed.step)].join(" ");
