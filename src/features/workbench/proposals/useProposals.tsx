@@ -175,14 +175,15 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     undefined,
   );
   const messages = thread.flatMap((entry) => (entry.from === "agent" && entry.reply.kind === "proposal" ? [{ seq: entry.reply.seq, proposal: { reasons: entry.reply.reasons } }] : []));
-  const set = useAuthorship(topicId, spec.latest, since, messages);
+  const authorship = useAuthorship(topicId, spec.latest, since, messages);
   const live = newest >= 0 && !acted.has(newest) ? thread[newest] : undefined;
   const patch = live?.from === "agent" && live.reply.kind === "proposal" ? live.reply.patch : undefined;
   return {
     block,
     marks: {
       pending: patch && base && !spec.view?.proposed ? linesOf(base, patch) : undefined,
-      set,
+      set: authorship?.set,
+      removed: authorship?.removed,
     },
   };
 }

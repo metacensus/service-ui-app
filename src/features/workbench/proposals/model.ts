@@ -14,7 +14,7 @@ import { sandboxLabel } from "../entry/model";
 import { changesOf } from "../spec/changes";
 import { MEASURES } from "../spec/measure";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
-import type { Authored } from "../spec/useAuthorship";
+import type { Authored, Removals } from "../spec/useAuthorship";
 import { PART_NAMES, YOUR_DATA_PARTS } from "../spec/parts";
 import { countsText } from "../your-data/CountsPicker";
 import { VALUES, cap, fieldOf, filterText, labelOf, fieldName, type RunData } from "../your-data/model";
@@ -23,8 +23,9 @@ import type { Proposed } from "../shell/section";
 /** What a section marks while no proposal is previewed: the parts the live
  *  proposal touches, each an 8px agent dot, and `set`, which says of a part
  *  and its key whether the agent set it: the last revision to change it came
- *  from a proposal that a member used. */
-export type Marks = { pending?: Proposed; set?: (part: AnalysisSpec_Part, key?: string, param?: string) => Authored | undefined };
+ *  from a proposal that a member used; and `removed`, the steps and the
+ *  parameters of a step that such a proposal took out of the plan. */
+export type Marks = { pending?: Proposed; set?: (part: AnalysisSpec_Part, key?: string, param?: string) => Authored | undefined; removed?: Removals };
 
 /** Where a proposal stands. Only the live one previews and applies. */
 export type Status = "live" | "superseded" | "applied" | "dismissed";
