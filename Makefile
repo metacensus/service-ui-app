@@ -15,7 +15,7 @@ browsers: ## — install the browsers in BROWSERS and, on Linux, their system li
 typecheck: ## — tsc without emit
 	pnpm -s tsc
 
-lint: ## — eslint over src, refusing any warning; inline eslint comments are ignored, so a rule is turned off only in eslint.config.js
+lint: ## — eslint, refusing any warning; inline eslint comments are ignored, so a rule is turned off only in eslint.config.js
 	pnpm exec eslint --no-inline-config --max-warnings 0 .
 
 knip: ## — fail on a file, dependency or export nothing imports

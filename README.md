@@ -58,7 +58,7 @@ The app supports the browsers that have WebAuthn.
 
 ## Testing
 
-There is no linter (`eslint` / `pnpm lint`). Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`:
+Before push or PR, run the gate that CI runs in `.github/workflows/build.yml`; its `make lint` runs eslint:
 
 ```bash
 make check

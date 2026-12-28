@@ -2,9 +2,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 
-// A query key is written once, in its feature's queries.ts or keys.ts, as a queryOptions factory keyed [entity, ...params]; every other file reads it through the factory's .queryKey.
+// A factory's key is [entity, ...params].
 const viaFactory = "Read the key from its queryOptions factory in the feature's queries.ts or keys.ts.";
-// A literal key array, bare or under one or two type wrappers (`as`, `satisfies`, `<T>`), as in `[..] as const satisfies T`.
 const wrapper = "TSAsExpression, TSSatisfiesExpression, TSTypeAssertion";
 const literalKey = `:matches(ArrayExpression, :matches(${wrapper})[expression.type='ArrayExpression'], :matches(${wrapper})[expression.expression.type='ArrayExpression'])`;
 
