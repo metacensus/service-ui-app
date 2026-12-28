@@ -1,16 +1,16 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { expect, json, test } from "./app";
+import { cell, entry, field, text } from "./schemaFixtures";
 
 test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 
-// The Schema page explains itself in two kinds of overlay, a Tooltip and a Preview. Both open after library-ui's one hover delay, 400 ms,
-// so each spec below runs a fake clock, rests the pointer on a surface, and reads the overlay one millisecond before the delay and one after.
-// A component that sets a delay of its own opens early or late and fails.
+// The Schema page explains itself in two kinds of overlay, a Tooltip and a Preview. Both open after library-ui's one hover delay, 400 ms.
+// Each kind is held to it at a representative surface, not at every call site: each spec below runs a fake clock, rests the pointer on a surface,
+// and reads the overlay one millisecond before the delay and one after. A component that sets a delay of its own opens early or late and fails.
 
 const HOVER_DELAY = 400;
 
-const field = (name: string, rest: Record<string, unknown> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...rest });
 const study = { name: "study", parent: "", key: ["study_id"], fields: [field("study_id"), field("place")] };
 const arm = { name: "arm", parent: "study", key: ["arm_id"], fields: [field("arm_id"), field("note")] };
 const run = {
@@ -18,8 +18,6 @@ const run = {
   papers: [{ paperId: "p1", publicationFileId: "f1", inputSha256: "" }],
   frames: [{ version: "s001", sha256: "sha256:11fa67f990", entities: [study, arm] }],
 };
-const text = (t: string) => ({ kind: "Text", text: t, number: "", flag: false, missing: "" });
-const cell = (name: string, value: unknown) => ({ field: name, values: [value], evidenceKeys: [], derivations: [] });
 const result = {
   id: "res1", paperId: "p1", topicId: "t1", runId: "r1", schemaVersion: "s001", evidence: [],
   rows: [
@@ -104,7 +102,6 @@ test.describe("a Schema explanation opens after library-ui's hover delay", () =>
 
 // A term keeps one of the library's ten hue roles in every view, and each role draws in light and in dark.
 
-const entry = (id: string, label: string) => ({ id, label, status: "Active", scope: "", excludes: "", aliases: [], broader: "", components: [], attributes: [] });
 const TERMS = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot", "Golf", "Hotel", "India", "Juliet"];
 const hueRun = {
   id: "r1", recorded: "2026-12-01T00:00:00Z", topicId: "t1", name: "run-1", userId: "u1", roles: [], pins: [], seal: {},
@@ -162,7 +159,7 @@ test("each of a term's ten hue roles draws as the library's role in light and in
     }
     fills.set(colorScheme, drawn);
   }
-  // Each role changes between the schemes, and no two roles draw alike in one.
+  // Each role changes between the schemes, and no two roles draw alike in one: a canary on library-ui's tokens.
   for (const [i, light] of fills.get("light")!.entries()) expect(fills.get("dark")![i], `hue ${i + 1} differs in dark`).not.toBe(light);
   for (const drawn of fills.values()) expect(new Set(drawn).size).toBe(TERMS.length);
 });
