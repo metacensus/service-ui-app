@@ -155,7 +155,7 @@ const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep;
 /** The small marker a step the agent removed leaves where it was, drawn as the highlight of a step the agent set, with the step and its reason on hover. */
 const Gone = ({ removed }: { removed: RemovedStep }) => (
   <Tooltip label={removedNote(removed)}>
-    <span role="group" tabIndex={0} className={`inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)`} data-agent-removed={removed.step.step} />
+    <span role="group" tabIndex={0} className="inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)" data-agent-removed={removed.step.step} />
   </Tooltip>
 );
 
@@ -272,23 +272,23 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
                 const agent = set.get(step.step);
                 return (
                   <Fragment key={step.step}>
-                  <li
-                    className={agent ? `grid list-none grid-cols-[20px_1fr] gap-x-1 ${AGENT_STEP}` : "grid list-none grid-cols-[20px_1fr] gap-x-1"}
-                    data-proposed={change?.kind}
-                    data-agent-step={agent ? step.step : undefined}
-                  >
-                    <span className="text-right">{i + 1}.</span>
-                    <div className="[&>button]:h-auto [&>button]:max-w-full [&>button]:p-0">
-                      <Step step={step} plan={view.content.plan} calls={calls} position={i + 1} chat={chat} changed={new Set(agent?.changed?.map(({ param }) => param.name))} note={stepNote(view.content.plan, step, calls, agent?.changed, agent?.removed)} />
-                      {!change && changeOf(marks?.pending, AnalysisSpec_Part.Step, step.step) && (
-                        <span role="img" aria-label="A proposal is pending" className="ml-2 inline-block size-2 rounded-full bg-(--wb-agent)" />
-                      )}
-                    </div>
-                    {before && callOf(before) !== callOf(step) && was(callOf(before))}
-                  </li>
-                  {goneAfter(step.step).map((g) => (
-                    <GoneRow key={g.step.step} removed={g} />
-                  ))}
+                    <li
+                      className={agent ? `grid list-none grid-cols-[20px_1fr] gap-x-1 ${AGENT_STEP}` : "grid list-none grid-cols-[20px_1fr] gap-x-1"}
+                      data-proposed={change?.kind}
+                      data-agent-step={agent ? step.step : undefined}
+                    >
+                      <span className="text-right">{i + 1}.</span>
+                      <div className="[&>button]:h-auto [&>button]:max-w-full [&>button]:p-0">
+                        <Step step={step} plan={view.content.plan} calls={calls} position={i + 1} chat={chat} changed={new Set(agent?.changed?.map(({ param }) => param.name))} note={stepNote(view.content.plan, step, calls, agent?.changed, agent?.removed)} />
+                        {!change && changeOf(marks?.pending, AnalysisSpec_Part.Step, step.step) && (
+                          <span role="img" aria-label="A proposal is pending" className="ml-2 inline-block size-2 rounded-full bg-(--wb-agent)" />
+                        )}
+                      </div>
+                      {before && callOf(before) !== callOf(step) && was(callOf(before))}
+                    </li>
+                    {goneAfter(step.step).map((g) => (
+                      <GoneRow key={g.step.step} removed={g} />
+                    ))}
                   </Fragment>
                 );
               })}
