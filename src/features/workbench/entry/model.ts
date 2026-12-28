@@ -1,4 +1,3 @@
-import { runEntities } from "@/features/extraction";
 import { draftFor } from "../spec/model";
 import {
   Analysis_Status,
@@ -9,6 +8,7 @@ import {
   type ResultSummary,
   type Run,
 } from "@metacensus/library-api";
+import { runEntities } from "@metacensus/library-ui";
 
 /** The sandbox as it rides in the address and the segmented control. */
 export type Sandbox = "python" | "r";
