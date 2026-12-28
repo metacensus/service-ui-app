@@ -22,7 +22,7 @@ export function columnsLabel(columns: { filled: boolean; kind: ColumnKind }[]) {
 
 /** What a card previews: the table's whole title, its rows, and its strip in words, a line per kind with its swatch and count, then how many no shown paper filled. */
 export function TableDetails({ table }: { table: RecordTable }) {
-  const swatch = "inline-block w-[3px] shrink-0 align-bottom";
+  const swatch = "inline-block w-0.75 shrink-0 align-bottom";
   const kinds = (Object.keys(COLUMN_KINDS) as ColumnKind[])
     .map((kind) => [kind, table.columns.filter((column) => column.kind === kind).length] as const)
     .filter(([, n]) => n > 0);
@@ -158,7 +158,7 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
             {/* The fill is a chevron of its own, so focus shows the button's colour as a ring around it inside the clip. */}
             <span
               className={cn(
-                "absolute inset-0 flex items-center justify-center pr-2.5 text-sm font-semibold tabular-nums group-focus-visible:inset-[2px]",
+                "absolute inset-0 flex items-center justify-center pr-2.5 text-sm font-semibold tabular-nums group-focus-visible:inset-0.5",
                 opened ? "bg-mc-tint-blue-fill" : "bg-mc-tint-grey-fill"
               )}
               data-tab-fill
