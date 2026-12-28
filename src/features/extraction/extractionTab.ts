@@ -1,9 +1,9 @@
 /** The Extraction tabs in the order they read, with the path segment each opens under `/topic-review`. */
 export const EXTRACTION_TABS = [
+  { key: "schema", label: "Schema", segment: "schema" },
   { key: "review", label: "Review", segment: "" },
   { key: "results", label: "Results", segment: "results" },
   { key: "data", label: "Data", segment: "data" },
-  { key: "schema", label: "Schema", segment: "schema" },
 ] as const;
 
 export type ExtractionTab = (typeof EXTRACTION_TABS)[number]["key"];

@@ -118,7 +118,7 @@ const DataModeShell = ({
               className={cn(
                 "flex min-h-12 flex-1 items-center justify-center rounded-sm px-3 py-2 text-center text-xs font-bold transition-colors",
                 isActive
-                  ? "bg-white text-foreground shadow-sm"
+                  ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-mc-ink-accent"
               )}
             >

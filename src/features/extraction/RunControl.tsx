@@ -1,4 +1,4 @@
-import { Field, Label, Select } from "@metacensus/library-ui";
+import { Label, Select } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
 import { pickerRuns, runLabel, runSelection } from "./runModel";
@@ -29,11 +29,11 @@ export function RunControl({ topicId, to }: { topicId: string; to: string }) {
       </option>
     ));
   return (
-    <Field>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Label htmlFor="extraction-run">Run</Label>
       <Select
         id="extraction-run"
-        className="max-w-full"
+        className="w-auto max-w-full"
         value={selected?.id ?? ""}
         onChange={(event) => void navigate({ to: to + runSearch(event.target.value, sort) })}
       >
@@ -45,6 +45,6 @@ export function RunControl({ topicId, to }: { topicId: string; to: string }) {
         {options(named)}
         {earlier.length > 0 && <optgroup label="Earlier loads">{options(earlier)}</optgroup>}
       </Select>
-    </Field>
+    </div>
   );
 }
