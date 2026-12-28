@@ -1,7 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { GraphKind, GraphNode, MappingGraph as Graph } from "../../model/schemaMapping";
+import type { GraphBand, GraphKind, GraphNode, MappingGraph as Graph } from "../../model/schemaMapping";
 import { MappingGraph } from "./MappingGraph";
 
 const node = (kind: GraphKind, name: string, over: Partial<GraphNode> = {}): GraphNode => ({
@@ -32,20 +32,25 @@ const graph: Graph = {
     { wording: "w:grade 3", field: "f:label_alt", value: "v:tiny" },
     { wording: "w:grade 4", field: "f:label", value: "v:Alpha" },
   ],
+  bands: [],
 };
+const copied = (name: string, rows = 2): GraphBand => ({ node: node("field", name, { rows }), mode: "stated", rule: "" });
+const made = (name: string, rule: string): GraphBand => ({ node: node("field", name), mode: "computed", rule });
 const render = (selected: string | null, pointed: string | null, g = graph) =>
   renderToString(<MappingGraph graph={g} pointed={pointed} selected={selected} onPoint={() => {}} onSelect={() => {}} />);
 const stateOf = (html: string, key: string) => html.match(new RegExp(`data-node="${key}"[^>]*data-state="(\\w+)"`))?.[1] ?? html.match(new RegExp(`data-state="(\\w+)"[^>]*data-node="${key}"`))?.[1];
 
 describe("MappingGraph", () => {
-  it("heads each column with one word and a count with its unit", () => {
+  it("titles each column in more than one word, with a count and its unit, and no caption in any title", () => {
     const html = render(null, null);
-    const text = html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(text).toContain("Printed · 2 wordings");
-    expect(text).toContain("Field · 2 fields");
-    expect(text).toContain("Value · 2 values");
-    // A caption in each gap, and each line says what it joins.
-    expect(html.match(/>read from</g)).toHaveLength(2);
+    const titles = [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map((m) => m[1]!.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    expect(titles).toEqual(["Printed wording · 2 wordings", "Schema field · 2 fields", "Value read · 2 values"]);
+    for (const title of titles) expect(title.split(" · ")[0]!.split(" ").length).toBeGreaterThan(1);
+    // The caption is a connector in each gap, apart from the titles, and each line says what it joins.
+    const captions = [...html.matchAll(/<span[^>]*data-caption=""[^>]*>(.*?)<\/span><svg/g)];
+    expect(captions).toHaveLength(2);
+    expect(captions.every((m) => m[1]!.includes("read from"))).toBe(true);
+    expect(titles.join(" ")).not.toContain("read from");
     expect(html).toContain('aria-label="label read “grade 3” in 3 rows"');
     expect(html).toContain('aria-label="label became Alpha in 4 rows"');
   });
@@ -73,14 +78,69 @@ describe("MappingGraph", () => {
     expect(status(render(null, "v:tiny"))).toBe("Select a box to read its path in words.");
   });
 
-  it("heads every column the same: the kind's icon and name as one button in its heading, a search, and an order reading Most rows", () => {
+  it("heads every column the same: the kind's icon and title as one button in its heading, then its search and its order on one line", () => {
     const html = render(null, null);
-    for (const [kind, name, unit] of [["wording", "Printed", "wordings"], ["field", "Field", "fields"], ["value", "Value", "values"]] as const) {
-      const head = html.match(new RegExp(`data-head="${kind}".*?(?=data-head=|data-column=)`))![0];
+    for (const [kind, name, unit] of [["wording", "Printed wording", "wordings"], ["field", "Schema field", "fields"], ["value", "Value read", "values"]] as const) {
+      const head = html.match(new RegExp(`data-head="${kind}".*?(?=data-head=|data-column=|data-caption=)`))![0];
       expect(head).toMatch(new RegExp(`<h3[^>]*><button[^>]*data-head-name="${kind}"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?</svg>${name}</button>`));
-      expect(head).toContain(`aria-label="Search ${unit}"`);
-      expect(head.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(`Order ${unit}: Most rows`);
+      // Every explanation opens on a plain hover: the head asks for no help cursor.
+      expect(head).not.toContain("cursor-help");
+      const controls = head.slice(head.indexOf("data-head-controls"));
+      expect(controls).toContain(`aria-label="Search ${unit}"`);
+      expect(controls.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain(`Order ${unit}: Most rows`);
     }
+  });
+
+  it("draws a copied field as one straight band through its field's box, marked =, with no Printed or Value box, below the read fields", () => {
+    const html = render(null, null, { ...graph, bands: [copied("n_total")] });
+    const band = html.slice(html.indexOf('data-band="f:n_total"'), html.indexOf('data-testid="mapping-path"'));
+    expect(html.indexOf('data-band="f:n_total"')).toBeGreaterThan(html.lastIndexOf("data-column="));
+    expect(band).toContain('data-band-mode="stated"');
+    expect(band).toMatch(/class="[^"]*col-\[1\/-1\][^"]*" data-band-line=""/);
+    expect(band).not.toContain("<path");
+    expect(band.match(/data-node="/g)).toHaveLength(1);
+    expect(band).toContain('data-node="f:n_total"');
+    const mark = band.match(/<span[^>]*data-copied=""[^>]*>(.*?)<\/span>/)!;
+    expect(mark[1]).toBe("=");
+    expect(mark[0]).toMatch(/aria-label="Copied as printed[^"]*"/);
+    expect(band).not.toContain("data-rule");
+    expect(html.replace(/<!-- -->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("Schema field · 3 fields");
+  });
+
+  it("draws a computed field's band from its rule, at Printed's inner edge, with no =", () => {
+    const band = render(null, null, { ...graph, bands: [made("family", "family of label")] });
+    expect(band).toContain('data-band-mode="computed"');
+    expect(band).toMatch(/class="[^"]*col-\[2\/-1\][^"]*" data-band-line=""/);
+    const rule = band.match(/<span[^>]*data-rule=""[^>]*>(.*?)<\/span>/)!;
+    expect(rule[1]!.replace(/<!-- -->/g, "")).toBe("ƒ family of label");
+    expect(rule[0]).toContain('aria-label="Made by a rule: family of label"');
+    expect(band).not.toContain("data-copied");
+  });
+
+  it("curves every read line", () => {
+    const html = render(null, null, { ...graph, bands: [copied("n_total")] });
+    const ds = [...html.matchAll(/<path[^>]*d="([^"]*)"[^>]*data-link=/g)].map((m) => m[1]!);
+    expect(ds).toHaveLength(graph.links.length);
+    expect(ds.every((d) => / C/.test(d))).toBe(true);
+  });
+
+  it("draws a table of bands alone with no line and no empty slot", () => {
+    const html = render(null, null, { wordings: [], fields: [], values: [], links: [], reads: [], bands: [copied("id"), copied("n_total", 1)] });
+    expect(html).not.toContain("data-link=");
+    expect(html.match(/data-band="/g)).toHaveLength(2);
+    expect(html).toMatch(/data-column="wording" style="height:0(px)?"/);
+  });
+
+  it("selects a band from its box or the list's printed key, says it in words and dims the rest", () => {
+    const g = { ...graph, bands: [copied("n_total")] };
+    const status = (html: string) => html.match(/<p[^>]*role="status"[^>]*>(.*?)<\/p>/)![1]!.replace(/<!-- -->/g, "");
+    for (const key of ["f:n_total", "p:n_total"]) {
+      const html = render(key, null, g);
+      expect(stateOf(html, "f:n_total")).toBe("selected");
+      expect(stateOf(html, "f:label")).toBe("dim");
+      expect(status(html)).toBe("Path · n_total copied as printed in 2 rows");
+    }
+    expect(status(render("f:family", null, { ...graph, bands: [made("family", "family of label")] }))).toBe("Path · family made by a rule, family of label, in 1 row");
   });
 
   it("quotes a wording, draws no diamond, and draws a waiting value's hourglass inside its button, hidden, for its preview to name", () => {
