@@ -19,7 +19,7 @@ export const AgentMark = ({ revision, by, was, label, onAsk }: AgentMarkProps) =
     <span ref={root}>
       <Popover
         trigger={
-          <span className="inline-flex min-h-6 items-center rounded bg-(--wb-agent) px-2 text-xs text-(--mc-ink-on-fill)">
+          <span className="inline-flex min-h-6 items-center rounded bg-(--wb-agent) px-2 text-xs text-(--mc-ink-on-agent)">
             agent
           </span>
         }

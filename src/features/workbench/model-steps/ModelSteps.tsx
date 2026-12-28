@@ -96,7 +96,7 @@ const Step = ({ step, plan, position, chat, changed, note }: { step: AnalysisSte
 
 /** What marks the agent's hand: a step it set, and a parameter it changed within one. */
 const AGENT_STEP = "border-l-2 border-(--wb-agent) pl-1";
-const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-fill)";
+const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)";
 
 /** A step's call as written, `pool(method=random_effects)`, its `changed` parameters marked, each with its tooltip where `plan` is given. */
 const CallText = ({ step, changed, plan }: { step: AnalysisStep; changed: AnalysisStep["params"]; plan?: readonly AnalysisStep[] }) => (
