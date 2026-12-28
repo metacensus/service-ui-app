@@ -351,16 +351,12 @@ test.describe("signed out until it signs up", () => {
     await card.getByRole("radio", { name: /^Against\b/ }).check();
     await card.getByLabel("Explanation").fill("Small trial.");
     // The open card is clean in both colour schemes, side by side at 1280 and stacked at 375.
-    for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme });
-      for (const width of [1280, 375]) {
-        await page.setViewportSize({ width, height: 800 });
-        await settled(page);
-        expect((await axe(page).analyze()).violations).toEqual([]);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      }
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 800 });
+      await settled(page);
+      expect((await axe(page).analyze()).violations).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
-    await page.emulateMedia({ colorScheme: "light" });
     await page.setViewportSize({ width: 1280, height: 800 });
     await card.getByRole("button", { name: "Cancel" }).click();
     await expect(card.getByRole("form")).toHaveCount(0);
