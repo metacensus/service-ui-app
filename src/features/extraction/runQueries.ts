@@ -5,9 +5,12 @@ import { apiClient, is4xx } from "@/lib/apiClient";
 import { isRefusal } from "@/features/analysis/model/refusal";
 import { fileSource, filesQuery } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
+import { RUN_PARAM, SORT_PARAM, type TitleSort } from "./runSearch";
 import { resultsIndex, resultsPapers, runResultsData, runSelection, termsOf, type RunResultsData, type RunSelection } from "./runModel";
 import { useMemo } from "react";
 import { useLocation } from "@tanstack/react-router";
+
+export { runSearch, type TitleSort } from "./runSearch";
 
 /** A refusal answers the same however often it is asked, as does any other 4xx. */
 export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(error) && !is4xx(error) && count < 2;
@@ -66,20 +69,6 @@ export function usePaperPdf({ publicationId, publicationFileId }: { publicationI
   const file = live.find((f) => f.id === publicationFileId) ?? live[0];
   return publicationId && file ? fileSource(publicationId, file.id, file.sha256) : undefined;
 }
-
-const RUN_PARAM = "run";
-
-const SORT_PARAM = "sort";
-
-export type TitleSort = "ascending" | "descending";
-
-/** The search a link carries to keep the chosen run, empty for the newest sealed run, and the order of the results index's titles. */
-export const runSearch = (runId?: string, sort?: TitleSort) => {
-  const params = new URLSearchParams();
-  if (runId) params.set(RUN_PARAM, runId);
-  if (sort) params.set(SORT_PARAM, sort);
-  return params.size > 0 ? `?${params}` : "";
-};
 
 export const useRunParam = () => new URLSearchParams(useLocation({ select: (location) => location.searchStr })).get(RUN_PARAM) ?? undefined;
 
