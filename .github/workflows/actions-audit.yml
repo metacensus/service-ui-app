@@ -16,4 +16,4 @@ concurrency:
 
 jobs:
   actions-audit:
-    uses: metacensus/skills/.github/workflows/actions-audit.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    uses: metacensus/skills/.github/workflows/actions-audit.yml@90c1098a6e1fc11a9b40f89e452443fedd617521 # main
