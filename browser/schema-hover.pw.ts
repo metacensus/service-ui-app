@@ -393,7 +393,8 @@ test.describe("every control and mark on the Schema page names itself on hover a
   });
 
   test("through Rows sorted, filtered, grouped, joined and pinned", async ({ page }) => {
-    const seen = new Set<string>();
+    // The pin pressed below is checked unpinned in the densities' test, where it is audited as the walk always did.
+    const seen = new Set<string>(['button[data-col].mc-icon-button Pin 2021 Okafor · a1 to compare']);
     await load(page);
     await page.locator('button[data-table="arm"]').click();
     await drawer(page).getByRole("tab", { name: "Rows" }).click();
