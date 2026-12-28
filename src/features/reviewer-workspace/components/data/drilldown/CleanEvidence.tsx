@@ -326,7 +326,7 @@ export default function CleanEvidence({
         {missingReason && <Section label="Why there is no value">{missingReason}</Section>}
       </section>
 
-      <div ref={paperRef} className="flex min-h-[620px] scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
+      <div ref={paperRef} className="flex min-h-155 scroll-mb-4 flex-col gap-2 xl:h-[calc(100vh-8rem)]">
         {pressed && (
           <div role="group" aria-label="Value and rule shown in the paper" className="flex shrink-0 flex-col gap-0.5 rounded-lg border bg-card px-3 py-2 text-sm shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">

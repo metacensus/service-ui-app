@@ -34,6 +34,19 @@
   --color-mc-blue-mid: var(--mc-blue-mid);
 }
 
+/* Type sizes between the library's scale steps, by role. */
+@theme {
+  --text-micro: 0.625rem;
+  --text-caption: 0.6875rem;
+  --text-name: 0.9375rem;
+  --text-figure: 4rem;
+}
+
+/* The thickness of a connector line between a library hairline and 2px. */
+@theme {
+  --spacing-rule: 1.5px;
+}
+
 /* Tailwind 3's shadow-sm, which these classes were written against. */
 @theme {
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);

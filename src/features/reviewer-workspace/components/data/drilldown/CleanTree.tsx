@@ -175,7 +175,7 @@ function GroupLine({ node, state, count, query, terms }: { node: TreeNode; state
         <Chip className="inline-flex shrink-0 items-center self-center text-xs font-bold">
           {runEntityName(level.entity)}
         </Chip>{" "}
-        <span className={`min-w-0 break-words ${state.level === 1 ? "text-[15px] font-semibold" : "font-medium"}`}>
+        <span className={`min-w-0 break-words ${state.level === 1 ? "text-name font-semibold" : "font-medium"}`}>
           <Highlight text={node.valueText} query={query} />
         </span>
         {own.map((entry) => (

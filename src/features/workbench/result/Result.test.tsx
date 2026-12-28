@@ -41,7 +41,7 @@ describe("the result", () => {
     expect(html).toContain("Result 2 · Random effects (REML) · k = 3 · rev 2 · Ada");
     expect(html).toContain("Gates passed");
     expect(html).toContain('aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
-    expect(html).toContain("text-[64px]");
+    expect(html).toContain("text-figure");
   });
 
   it("reads its narrative with each reference resolved, and each of the server's cautions", () => {
@@ -82,7 +82,7 @@ describe("the result", () => {
     expect(html).toContain("Fixed effect · step s3 · k = 3");
     expect(html).toContain('aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
     expect(html).toContain('aria-label="Odds ratio 1.60, 95% CI 1.20 to 2.10"');
-    expect(html.match(/text-\[64px\]/g)).toHaveLength(1);
+    expect(html.match(/text-figure/g)).toHaveLength(1);
     expect(html).toContain("Result 2 · rev 2 · Ada");
     expect(html).not.toContain("Result 2 · Random");
   });

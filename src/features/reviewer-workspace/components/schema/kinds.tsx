@@ -166,7 +166,7 @@ export function Details({ name, of, column, rows = [], children }: { name: React
             <>
               <dt className="text-muted-foreground">Kind</dt>
               <dd className="m-0 flex items-center gap-1.5 [--mc-icon-size:14px]" data-details-kind="">
-                {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-[3px] bg-current ${kind.className}`} />}
+                {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-0.75 bg-current ${kind.className}`} />}
                 {kind.label}
               </dd>
             </>

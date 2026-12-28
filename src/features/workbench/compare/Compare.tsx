@@ -66,7 +66,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
               {column.headline ? (
                 <Headline size={32} countKey={column.side.analysis.id} measure={MEASURES[column.measure].name} {...column.headline} />
               ) : (
-                <p className="text-[32px] leading-none font-semibold">Not poolable</p>
+                <p className="text-mc-2xl leading-none font-semibold">Not poolable</p>
               )}
               {order.length > 0 && (
                 <ForestPlot

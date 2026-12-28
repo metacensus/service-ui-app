@@ -33,7 +33,7 @@ function Quote({ text }: { text: string }) {
         {cells.map((cell, index) => (
           <span
             key={index}
-            className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[12px] text-foreground"
+            className="rounded bg-secondary px-1.5 py-0.5 font-mono text-mc-xs text-foreground"
           >
             {cell}
           </span>

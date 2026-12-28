@@ -244,7 +244,7 @@ function Band({ band, state, pointed, onSelect, onPoint }: BandProps) {
       <span
         aria-hidden="true"
         className={cn(
-          "row-start-1 h-[1.5px] self-center",
+          "row-start-1 h-rule self-center",
           band.mode === "stated" ? "col-[1/-1]" : "col-[2/-1]",
           pointed ? "bg-mc-tint-gold-ink" : "bg-mc-line-accent",
           state === "dim" && !pointed && "opacity-15"
@@ -404,7 +404,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
         // A connector at the foot of the heads, just over the lines it names, apart from the titles.
         const caption = i < GAPS.length && (
           <span aria-hidden="true" className="flex flex-col items-center justify-end pb-1 text-muted-foreground" data-caption="" key={`${kind}-gap`}>
-            <span className="whitespace-nowrap text-[10px] leading-3 uppercase tracking-wide">read from</span>
+            <span className="whitespace-nowrap text-micro leading-3 uppercase tracking-wide">read from</span>
             <svg className="block" fill="none" height="8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.25} viewBox="0 0 56 8" width="56">
               <path d="M55 4H1M5 1 1 4l4 3" />
             </svg>

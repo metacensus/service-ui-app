@@ -8,7 +8,7 @@ import { TableOutline } from "./TableCard";
 
 /** Each column kind's tick and word, then the hollow tick of a column no shown paper filled. */
 function StripKey() {
-  const swatch = "inline-block w-[3px] align-bottom";
+  const swatch = "inline-block w-0.75 align-bottom";
   return (
     <ul aria-label="Strip key" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0" data-strip-legend>
       {(Object.keys(COLUMN_KINDS) as ColumnKind[]).map((kind) => (
