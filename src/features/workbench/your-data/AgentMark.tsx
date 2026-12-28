@@ -5,12 +5,15 @@ import { Button, Popover } from "@metacensus/library-ui";
 export type AgentMarkProps = {
   revision: number;
   by: string;
-  was: string;
+  /** What the chip was; a mark on a whole part says none. */
+  was?: string;
+  /** What hover and focus read, where the mark is not on a chip. */
+  label?: string;
   onAsk: (line: Element) => void;
 };
 
-/** The mark on a chip the agent set: an "agent" pill that names the revision on hover and focus, and, pressed, says who used the proposal and what the chip was, with Ask why. */
-export const AgentMark = ({ revision, by, was, onAsk }: AgentMarkProps) => {
+/** The mark on a chip the agent set: an "agent" pill that says on hover and focus the revision that set the chip and what it was (no part of the data part holds a reason, so none is shown), and, pressed, says who used the proposal and what the chip was, with Ask why. */
+export const AgentMark = ({ revision, by, was, label, onAsk }: AgentMarkProps) => {
   const root = useRef<HTMLSpanElement>(null);
   return (
     <span ref={root}>
@@ -20,7 +23,7 @@ export const AgentMark = ({ revision, by, was, onAsk }: AgentMarkProps) => {
             agent
           </span>
         }
-        label={`agent, set in rev ${revision}`}
+        label={label ?? `agent, set in rev ${revision}${was === undefined ? "" : `, was ${was}`}`}
         variant="text"
         className="max-w-[min(22rem,100vw-2rem)]"
       >
@@ -28,7 +31,7 @@ export const AgentMark = ({ revision, by, was, onAsk }: AgentMarkProps) => {
           <div className="flex flex-col gap-2 p-3 text-sm">
             <p>
               Set by the agent&apos;s proposal in rev {revision}, used by {by}.
-              Was {was}.
+              {was !== undefined && ` Was ${was}.`}
             </p>
             <Button
               variant="secondary"

@@ -78,18 +78,19 @@ test("using three of four lines sends the proposal's seq once, and marks those t
   }
 });
 
-test("hovering or tabbing to a mark names the revision, and pressing it says who used the proposal and what the chip was", async ({ page }) => {
+test("hovering or tabbing to a mark names the revision and what the chip was, and pressing it says who used the proposal and what the chip was", async ({ page }) => {
   const { chat, yourData } = await open(page);
   const block = await ask(chat);
   await block.getByRole("button", { name: "Use 4 in my data" }).click();
   await expect(marks(yourData)).toHaveCount(4);
 
   const measure = yourData.locator("li:has([data-part='measure'])").getByRole("button", { name: "agent, set in rev 4" });
+  await expect(page.locator(".mc-tooltip")).toHaveCount(0);
   await measure.hover();
-  await expect(page.locator(".mc-tooltip")).toHaveText("agent, set in rev 4");
+  await expect(page.locator(".mc-tooltip")).toHaveText("agent, set in rev 4, was Odds ratio");
   await page.mouse.move(1400, 880);
   await measure.focus();
-  await expect(page.locator(".mc-tooltip")).toHaveText("agent, set in rev 4");
+  await expect(page.locator(".mc-tooltip")).toHaveText("agent, set in rev 4, was Odds ratio");
   await measure.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Set by the agent's proposal in rev 4, used by you. Was Odds ratio.");

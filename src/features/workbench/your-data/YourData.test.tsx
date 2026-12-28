@@ -160,9 +160,14 @@ describe("the agent's mark", () => {
 
   it("follows each chip the agent set with an agent trigger naming the revision, and no other", () => {
     const markup = render({ marks: { set } });
-    expect(markup.match(/aria-label="agent, set in rev 4"/g)).toHaveLength(2);
-    expect(markup).toMatch(/>Outcome<\/span>.*aria-label="agent, set in rev 4".*>Exposure</);
-    expect(markup).toMatch(/>Measure<\/span>.*aria-label="agent, set in rev 4".*>Counts</);
+    expect(markup.match(/aria-label="agent, set in rev 4, was [^"]*"/g)).toHaveLength(2);
+    expect(markup).toMatch(/>Outcome<\/span>.*aria-label="agent, set in rev 4, was [^"]*".*>Exposure</);
+    expect(markup).toMatch(/>Measure<\/span>.*aria-label="agent, set in rev 4, was [^"]*".*>Counts</);
+  });
+
+  it("says in its hover what the chip was, using its line's words, and no reason", () => {
+    const markup = render({ marks: { set } });
+    expect(markup).toContain('aria-label="agent, set in rev 4, was not set"');
   });
 
   it("draws no mark, and no flash, with no marks", () => {
@@ -174,7 +179,7 @@ describe("the agent's mark", () => {
   it("shows the proposal and its was, and no mark, on a chip a proposal previews", () => {
     const proposed = [{ part: AnalysisSpec_Part.Outcome, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
     const markup = render({ marks: { set }, proposed });
-    expect(markup.match(/aria-label="agent, set in rev 4"/g)).toHaveLength(1);
+    expect(markup.match(/aria-label="agent, set in rev 4, was [^"]*"/g)).toHaveLength(1);
     expect(markup).toContain("was ");
   });
 });
