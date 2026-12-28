@@ -123,7 +123,7 @@ describe("references", () => {
     const plan = [effects("odds_ratio"), st("s2", "not_poolable", ["effect_sizes", "s1"], ["reason", "declined"], ["row", "s1"])];
     const parts = sentenceOf(plan, plan[1]!)!;
     expect(parts.filter((p) => "ref" in p)).toHaveLength(1);
-    expect(parts).toContainEqual({ code: "s1" });
+    expect(parts).toContainEqual({ code: "s1", of: "row" });
   });
 });
 
