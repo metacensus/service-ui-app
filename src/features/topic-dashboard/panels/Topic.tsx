@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import Protocol from "../components/Protocol";
 import Question from "../components/Question";
-import { questionOf } from "../model";
+import { questionOf } from "@/lib/topicQuestion";
 import { useMember } from "./useMember";
 
 /** The topic's scientific question and its protocol, and the drawer that proposes a question. */

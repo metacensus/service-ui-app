@@ -1,21 +1,11 @@
 "use client";
 
+import { EXTRACTION_TABS, extractionTabPath, tabOfPath, writeExtractionTab } from "@/lib/extractionTab";
 import { useEffect } from "react";
 import { Tabs, type NavLink } from "@metacensus/library-ui";
 import { useRouterLink } from "@/lib/routerLink";
 import type { DataMode } from "@/features/reviewer-workspace/model/dataMode";
-import {
-  EXTRACTION_TABS,
-  RunControl,
-  extractionTabPath,
-  resultsIndexPath,
-  runSearch,
-  tabOfPath,
-  useResultsPapers,
-  useRunParam,
-  useSortParam,
-  writeExtractionTab,
-} from "@/features/extraction";
+import { RunControl, resultsIndexPath, runSearch, useResultsPapers, useRunParam, useSortParam } from "@/features/extraction";
 import { reviewSearchFromData } from "@/features/reviewer-workspace/model/returnContext";
 import { useLocation } from "@tanstack/react-router";
 

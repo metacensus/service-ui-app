@@ -1,5 +1,5 @@
-import { analysisQuery } from "@/features/analysis";
-import { extractionTabPath, type ExtractionTab } from "@/features/extraction";
+import { extractionTabPath, type ExtractionTab } from "@/lib/extractionTab";
+import { analysisQuery } from "@/features/analysis/model/place";
 
 /** The topic's pages, each written once; every link the dashboard makes to one of them is read from here. `extraction` is the tab Extraction opens on. */
 export const pagesOf = (topicId: string, extraction?: ExtractionTab) => {

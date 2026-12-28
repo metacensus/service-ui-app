@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useExtractionTab, useRunParam, type ExtractionTab } from "@/features/extraction";
+import { useExtractionTab, useRunParam } from "@/features/extraction";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,

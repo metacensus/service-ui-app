@@ -1,5 +1,6 @@
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { plural } from "@metacensus/library-ui";
-import { runSelection, type ExtractionTab } from "@/features/extraction";
+import { runSelection } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, RunPaper_Outcome, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf } from "./pages";
