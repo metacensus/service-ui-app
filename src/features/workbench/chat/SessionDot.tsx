@@ -51,7 +51,7 @@ export function SessionDot({ chat, topicId, analysisSpecId }: { chat: ThreadView
         : "border-2 border-(--mc-grey-mid)";
   return (
     <Tooltip label={label}>
-      <span role="img" tabIndex={0} aria-label={label} data-presence={presence} className={`inline-block size-2 shrink-0 rounded-full ${look}`} />
+      <span role="img" aria-label={label} data-presence={presence} className={`inline-block size-2 shrink-0 rounded-full ${look}`} />
     </Tooltip>
   );
 }

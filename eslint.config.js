@@ -22,6 +22,8 @@ export default defineConfig(
     rules: {
       "no-alert": "error",
       "no-console": "error",
+      // A scrollable region takes a tab stop so the keyboard can scroll it, as `region` with a name.
+      "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"], tags: [] }],
     },
   },
   {
@@ -43,34 +45,6 @@ export default defineConfig(
   },
 
   // The ratchet: each pending-* block lists the files that fail its rules today, and the change that fixes them deletes the block.
-  {
-    name: "pending-a11y",
-    files: [
-      "src/features/analysis/components/AllQuestions.test.tsx",
-      "src/features/analysis/components/Review.test.tsx",
-      "src/features/analysis/components/questionViews.test.tsx",
-      "src/features/consensus-statements/StatementCard.tsx",
-      "src/features/consensus-statements/VoteForm.tsx",
-      "src/features/reviewer-workspace/components/schema/RowsTab.tsx",
-      "src/features/reviewer-workspace/components/schema/TableDrawer.tsx",
-      "src/features/topics/components/TopicList.tsx",
-      "src/features/workbench/chat/SessionDot.tsx",
-      "src/features/workbench/fake/paperLink.tsx",
-      "src/features/workbench/model-steps/ModelSteps.tsx",
-      "src/features/workbench/proposals/ProposalBlock.tsx",
-      "src/features/workbench/your-data/PartEditor.tsx",
-    ],
-    rules: {
-      "jsx-a11y/anchor-has-content": "off",
-      "jsx-a11y/anchor-is-valid": "off",
-      "jsx-a11y/interactive-supports-focus": "off",
-      "jsx-a11y/no-autofocus": "off",
-      "jsx-a11y/no-noninteractive-element-interactions": "off",
-      "jsx-a11y/no-noninteractive-tabindex": "off",
-      "jsx-a11y/no-redundant-roles": "off",
-      "jsx-a11y/no-static-element-interactions": "off",
-    },
-  },
   {
     name: "pending-query-keys",
     files: [

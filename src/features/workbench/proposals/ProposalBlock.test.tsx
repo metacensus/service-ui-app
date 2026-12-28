@@ -49,8 +49,8 @@ describe("a live proposal", () => {
     expect(model).not.toContain(">Step<");
   });
 
-  it("offers Use in my data while a line is not a filter, a Preview toggle and Dismiss, and is reached by tab", () => {
-    expect(html).toContain('tabindex="0"');
+  it("offers Use in my data while a line is not a filter, a Preview toggle and Dismiss, and is reached through its ticks", () => {
+    expect(html.match(/type="checkbox"/g)).toHaveLength(2);
     expect(html).toMatch(/>Use 2 in my data</);
     expect(render({ lines: props().lines.slice(1) })).toMatch(/>Use 1 in my filters</);
     expect(html).toMatch(/aria-pressed="false"[^>]*>Preview</);

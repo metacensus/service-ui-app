@@ -67,7 +67,7 @@ const mount = (write: SpecHandle["write"] = vi.fn(() => new Promise<never>(() =>
   document.body.append(host);
   root = createRoot(host);
   act(() => draw());
-  const panel = () => document.querySelector('section[role="region"][aria-label^="Edit "]');
+  const panel = () => document.querySelector('section[aria-label^="Edit "]');
   const button = (scope: ParentNode, name: RegExp) => [...scope.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""))!;
   const open = () => {
     act(() => button(host!, /^Outcome/).click());

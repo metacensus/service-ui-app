@@ -412,6 +412,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
           data-testid="rows-grid"
           ref={scroller}
           role="grid"
+          tabIndex={-1}
           // The browser's own scroll to a focused cell, as by Tab or a click, clears the sticky head and paper column.
           style={{ scrollPaddingTop: head, scrollPaddingLeft: PAPER_TRACK }}
           onFocus={follow}

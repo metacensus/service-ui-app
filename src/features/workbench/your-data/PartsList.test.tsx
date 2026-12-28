@@ -70,7 +70,7 @@ const mount = () => {
   act(() => root!.render(element()));
   const line = (key: string) => host!.querySelector<HTMLButtonElement>(`button[data-part="${key}"]`)!;
   const click = (target: HTMLElement) => act(() => target.click());
-  const region = (name: string) => [...host!.querySelectorAll('[role="region"]')].find((r) => r.getAttribute("aria-label") === name) as HTMLElement | undefined;
+  const region = (name: string) => [...host!.querySelectorAll("section")].find((r) => r.getAttribute("aria-label") === name) as HTMLElement | undefined;
   const box = (label: string) => host!.querySelector(`[role="group"][aria-label="${label}"] button`) as HTMLButtonElement;
   const chosen = (label: string) => box(label).getAttribute("aria-pressed") === "true";
   const keeping = (button: HTMLElement) => button.querySelector("[data-keeps]")!.textContent;

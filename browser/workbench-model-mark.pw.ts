@@ -81,7 +81,10 @@ test("a highlight says what the agent changed in the registry's words, then the 
   await model.locator("pre [data-agent-param]").hover();
   await expect(tooltip).toHaveText(note);
   await page.mouse.move(1400, 880);
-  await model.locator("pre [data-agent-step] > [role='group']").first().focus();
+  const marked = model.locator("pre [data-agent-step] > [role='group']").first();
+  // The tooltip makes its trigger a tab stop.
+  await expect(marked).toHaveAttribute("tabindex", "0");
+  await marked.focus();
   await expect(tooltip).toHaveText(note);
 });
 

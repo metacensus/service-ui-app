@@ -40,7 +40,7 @@ export type VoteFormProps = {
   /** Called with whether the vote is being signed; a host that closes on request waits for it. */
   onBusy?: (busy: boolean) => void;
   /** Takes focus on the quoted statement when the form mounts. */
-  autoFocus?: boolean;
+  focusStatement?: boolean;
 };
 
 /**
@@ -48,7 +48,7 @@ export type VoteFormProps = {
  * The form owns its draft, the citation of words in the statement, the signed write and the
  * votes' refresh. It never closes or navigates itself; the host unmounts it on `onCast` or `onCancel`.
  */
-export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, onBusy, autoFocus }: VoteFormProps) {
+export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, onBusy, focusStatement }: VoteFormProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const canSign = useCanSign();
@@ -99,8 +99,20 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
   });
 
   useEffect(() => {
-    if (autoFocus) statementRef.current?.focus();
-  }, [autoFocus]);
+    if (focusStatement) statementRef.current?.focus();
+  }, [focusStatement]);
+
+  // Escape from any field of the form cancels it, unless the vote is being signed.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !onCancel || cast.isPending) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onCancel();
+    };
+    form.addEventListener("keydown", escape);
+    return () => form.removeEventListener("keydown", escape);
+  }, [onCancel, cast.isPending]);
 
   // Rendering the mark collapses the native selection; a settled one is put back over the same words.
   const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);
@@ -168,9 +180,7 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
     <form
       aria-label={`Vote on ${voteSubject(statement.content.type).noun}`}
       className="grid gap-4"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && onCancel && !cast.isPending) onCancel();
-      }}
+      ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
         if (position) cast.mutate(position);
@@ -179,7 +189,7 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
       <p
         ref={statementRef}
         className="select-text [overflow-wrap:anywhere] rounded-md border border-dashed border-mc-ink-secondary px-4 py-3"
-        tabIndex={0}
+        tabIndex={-1}
       >
         {citation ? (
           <>

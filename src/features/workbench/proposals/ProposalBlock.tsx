@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent } from "react";
 import type { AnalysisSpec_Change } from "@metacensus/library-api";
 import { Button, ChatBlock, Checkbox, Notice, counted } from "@metacensus/library-ui";
 import { buttonText, rowsOf, type Line, type Status } from "./model";
@@ -108,7 +108,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
 
 /** The live proposal: its changes, each ticked to apply, and its effect.
  *  Hovering it, focusing it or pressing Preview puts it in view on the
- *  canvas; Enter on the block applies it and Escape unpins it. */
+ *  canvas; Enter on a change's tick applies it and Escape unpins it. */
 function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, onDismiss }: ProposalBlockProps) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState(false);
@@ -132,15 +132,23 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
   const title = titleOf(lines);
   const blocked = busy || saving || ticked.length === 0;
   const apply = () => !blocked && onApply(changes);
-  const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      setPinned(false);
-      setFocused(false);
-    } else if (event.key === "Enter" && event.target === event.currentTarget) {
-      event.preventDefault();
-      apply();
-    }
-  };
+  const block = useRef<HTMLDivElement>(null);
+  // Escape from anywhere in the block unpins it; Enter on a change's tick applies the ticked ones.
+  useEffect(() => {
+    const element = block.current;
+    if (!element) return;
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPinned(false);
+        setFocused(false);
+      } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "checkbox") {
+        event.preventDefault();
+        apply();
+      }
+    };
+    element.addEventListener("keydown", keyDown);
+    return () => element.removeEventListener("keydown", keyDown);
+  });
   const blur = (event: FocusEvent<HTMLDivElement>) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
   };
@@ -153,13 +161,12 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
       <div
         role="group"
         aria-label={title}
-        tabIndex={0}
+        ref={block}
         className="flex flex-col gap-2 rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--wb-agent)"
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocus={focus}
         onBlur={blur}
-        onKeyDown={keyDown}
       >
         <p className="font-semibold">{title}</p>
         <ul aria-label="Changes" className="flex flex-col gap-1">

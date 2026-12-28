@@ -142,7 +142,7 @@ export function TableDrawer({
           aria-valuetext={expanded ? "Full page" : `${Math.round(fraction * 100)}% of the view`}
           className="group absolute inset-x-0 -top-2.5 flex h-2.5 cursor-row-resize touch-none items-center justify-center outline-none"
           data-testid="drawer-handle"
-          role="separator"
+          role="slider"
           tabIndex={0}
           onKeyDown={nudge}
           onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
