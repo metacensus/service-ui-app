@@ -126,7 +126,7 @@ export function TableDrawer({
   return (
     <aside
       aria-label={`${table.title} fields`}
-      className={cn("fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t border-mc-line bg-background shadow-lg", !expanded && "h-(--schema-drawer)")}
+      className={cn("fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-mc-line bg-background shadow-lg", !expanded && "h-(--schema-drawer)")}
       ref={drawer}
       data-expanded={expanded ? "" : undefined}
       data-testid="table-drawer"
@@ -140,7 +140,7 @@ export function TableDrawer({
           aria-valuemin={Math.round(FLOOR_FRACTION * 100)}
           aria-valuenow={expanded ? 100 : Math.round(fraction * 100)}
           aria-valuetext={expanded ? "Full page" : `${Math.round(fraction * 100)}% of the view`}
-          className="group absolute inset-x-0 top-0 z-10 flex h-3 cursor-row-resize touch-none items-center justify-center outline-none"
+          className="group absolute inset-x-0 -top-2.5 flex h-2.5 cursor-row-resize touch-none items-center justify-center outline-none"
           data-testid="drawer-handle"
           role="separator"
           tabIndex={0}
@@ -151,36 +151,39 @@ export function TableDrawer({
           <span aria-hidden className="h-1 w-12 rounded-full bg-muted-foreground/60 group-hover:bg-muted-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2" />
         </div>
       </Tooltip>
-      <Tabs
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16"
-        label={`${table.title} views`}
-        panels={[
-          {
-            value: "mapping",
-            label: "Mapping",
-            preview: "Which printed wording each field reads, as a list and a graph",
-            panel: <Scroll><MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} /></Scroll>,
-          },
-          {
-            value: "rows",
-            label: "Rows",
-            preview: "Every row the shown papers read for this table, a column per field",
-            panel: <Scroll><RowsTab frame={frame} paperIds={paperIds} table={table} tree={tree} /></Scroll>,
-          },
-        ]}
-      />
-      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
-      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
-        <h2 className="min-w-0 truncate pe-1 text-base font-medium">
-          {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
-        </h2>
-        <IconButton
-          icon={expanded ? <Minimize2 className="mc-icon" /> : <Maximize2 className="mc-icon" />}
-          label={`${expanded ? "Contract" : "Expand"} ${table.title}`}
-          variant="text"
-          onClick={() => setExpanded(!expanded)}
+      {/* The handle lies above the divider, over the page, so no tab or button sits under it and it takes none of the content's room; the content clips inside this wrapper, which leaves the handle whole. */}
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        <Tabs
+          className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16"
+          label={`${table.title} views`}
+          panels={[
+            {
+              value: "mapping",
+              label: "Mapping",
+              preview: "Which printed wording each field reads, as a list and a graph",
+              panel: <Scroll><MappingTab frame={frame} paperIds={paperIds} runId={runId} table={table} topicId={topicId} /></Scroll>,
+            },
+            {
+              value: "rows",
+              label: "Rows",
+              preview: "Every row the shown papers read for this table, a column per field",
+              panel: <Scroll><RowsTab frame={frame} paperIds={paperIds} table={table} tree={tree} /></Scroll>,
+            },
+          ]}
         />
-        <IconButton icon={<CloseIcon />} label={`Close ${table.title}`} variant="text" onClick={onClose} />
+        {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
+        <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
+          <h2 className="min-w-0 truncate pe-1 text-base font-medium">
+            {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
+          </h2>
+          <IconButton
+            icon={expanded ? <Minimize2 className="mc-icon" /> : <Maximize2 className="mc-icon" />}
+            label={`${expanded ? "Contract" : "Expand"} ${table.title}`}
+            variant="text"
+            onClick={() => setExpanded(!expanded)}
+          />
+          <IconButton icon={<CloseIcon />} label={`Close ${table.title}`} variant="text" onClick={onClose} />
+        </div>
       </div>
     </aside>
   );
