@@ -2,6 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { KINDS } from "../src/features/reviewer-workspace/components/schema/kinds";
 import { expect, test } from "./app";
+import { cell, entry, field, text, value } from "./schemaFixtures";
 
 test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 
@@ -9,7 +10,6 @@ test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 // surface into view, and `audit` fails on anything that does not.
 
 const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-const field = (name: string, rest: Record<string, unknown> = {}) => ({ name, type: "string", description: "", mode: "stated", required: false, vocabulary: "", printedField: "", ...rest });
 
 // Three levels, study → arm → dose. Arm reads a printed field into a vocabulary field, holds gaps with and without a
 // reason, a value still waiting for its entry, a number, and a column whose name runs past what a head shows whole.
@@ -37,11 +37,8 @@ const run = {
 // The second paper's name runs past the paper column and a group's head, so both clip.
 const authors = { p1: ["Okafor", "2021"], p2: ["Lindqvist-Abernathy-Oyelaran-Castellanos", "2019"] };
 
-const value = (kind: string, rest: Record<string, unknown> = {}) => ({ kind, text: "", number: "", flag: false, missing: "", ...rest });
-const text = (t: string) => value("Text", { text: t });
 const term = (id: string, printed: string) => value("Term", { term: { vocabulary: "shades", id, printed } });
 const missing = (reason: string) => value("Missing", { missing: reason });
-const cell = (name: string, ...values: unknown[]) => ({ field: name, values, evidenceKeys: [], derivations: [] });
 const row = (entity: string, key: string, cells: unknown[], parentKey = "") => ({ entity, key, parentKey, cells });
 
 const results = [
@@ -64,7 +61,6 @@ const results = [
     ],
   },
 ].map((result) => ({ ...result, topicId: "t1", runId: "r1", schemaVersion: "s001", evidence: [] }));
-const entry = (id: string, label: string, scope = "") => ({ id, label, status: "Active", scope, excludes: "", aliases: [], broader: "", components: [], attributes: [] });
 const vocabularies = [{ id: "shades", topicId: "t1", runId: "r1", name: "shades", version: "v001", sha256: "", closed: true, authority: "", entries: [entry("a", "Pale shade", "Every pale tone."), entry("b", "Deep shade")], retired: [] }];
 
 const serve = async (page: Page) => {
