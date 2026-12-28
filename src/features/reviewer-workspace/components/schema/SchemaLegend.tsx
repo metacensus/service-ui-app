@@ -24,13 +24,13 @@ function StripKey() {
   );
 }
 
-/** Fixed at the viewport's bottom left: the schema's version and digest, chosen from among a run's schemas, and the strip key. */
+/** Fixed at the viewport's bottom left, beside the Display button: the schema's version and digest, chosen from among a run's schemas, and the strip key. */
 export function SchemaLegend({ frames, frame, onSelect }: { frames: FrameRead[]; frame: FrameRead; onSelect: (sha256: string) => void }) {
   return (
     <aside
       aria-label="Legend"
       className={cn(
-        "fixed bottom-4 left-4 z-20 flex max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
+        "fixed bottom-4 left-20 z-20 flex max-w-[calc(100vw-6rem)] flex-col gap-2 rounded-lg border border-mc-line bg-background px-3 py-2 text-xs text-mc-ink-secondary shadow-md",
         "[body:has([data-testid=table-drawer])_&]:bottom-[calc(var(--schema-drawer)+1rem)]",
         // An expanded drawer covers the view, so the legend's menu must not take focus behind it.
         "[body:has([data-testid=table-drawer][data-expanded])_&]:hidden"
