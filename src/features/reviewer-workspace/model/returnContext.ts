@@ -1,4 +1,4 @@
-import { runSearch } from "@/features/extraction";
+import { runSearch } from "@/features/extraction/runSearch";
 import { DATA_MODE_LABEL, parseDataMode, type DataMode } from "./dataMode";
 import {
   isDataWorkspaceStatusFilter,
