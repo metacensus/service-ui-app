@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
-import { CloseIcon, IconButton, Tabs } from "@metacensus/library-ui";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { CloseIcon, IconButton, Tabs, Tooltip } from "@metacensus/library-ui";
 import { Maximize2, Minimize2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -48,11 +48,20 @@ function useWholeView(header: RefObject<HTMLElement | null> | undefined, expande
   return expanded ? top : 0;
 }
 
+/** The drawer's height as a fraction of the viewport: its default, its floor and the step a key moves it. */
+const DEFAULT_FRACTION = 0.45;
+const FLOOR_FRACTION = 0.15;
+const KEY_STEP = 0.05;
+/** Within this many pixels of the full height, the drawer is dragged all the way up. */
+const POP_OUT_REACH = 16;
+
 /**
  * A table's fields, docked at the bottom of the viewport and not modal, so the tree stays usable above it;
  * `SchemaTree` leaves room under the tree for it. It is the page's `--schema-drawer` tall with its own scroll, and
- * expands to the whole view below the page's `header` line. Escape contracts it, then closes it; its button closes it.
- * `tree` is the record tree `table` sits in.
+ * expands to the whole view below the page's `header` line. A handle on its top edge, the divider, drags it between a
+ * floor and the full view, and the arrow keys move it; dragged all the way up, or expanded by its button, it is the
+ * whole view with the handle at the top, and dragging the handle down brings the page back. Escape contracts it, then
+ * closes it; its button closes it. `tree` is the record tree `table` sits in.
  */
 export function TableDrawer({
   frame,
@@ -74,7 +83,35 @@ export function TableDrawer({
   onClose: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [fraction, setFraction] = useState(DEFAULT_FRACTION);
+  const drawer = useRef<HTMLElement>(null);
   const top = useWholeView(header, expanded);
+  // The height is held once, as the page's `--schema-drawer`, which the tree's room and the legend's lift read; the
+  // drawer sets it where the page declares it.
+  useLayoutEffect(() => {
+    const holder = drawer.current?.closest<HTMLElement>("[class*='[--schema-drawer:']");
+    holder?.style.setProperty("--schema-drawer", `${fraction * 100}vh`);
+    return () => void holder?.style.removeProperty("--schema-drawer");
+  }, [fraction]);
+  /** The tallest the drawer goes: the viewport below the page's header line. */
+  const reach = () => window.innerHeight - (header?.current?.offsetHeight ?? 0);
+  /** Sets the drawer to a height in pixels, or to the whole view when that is within reach of it. */
+  const resize = (height: number) => {
+    if (height >= reach() - POP_OUT_REACH) return setExpanded(true);
+    setExpanded(false);
+    setFraction(Math.min(Math.max(height / window.innerHeight, FLOOR_FRACTION), 1));
+  };
+  const drag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.buttons === 1 && event.currentTarget.hasPointerCapture(event.pointerId)) resize(window.innerHeight - event.clientY);
+  };
+  const nudge = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const steps: Record<string, number> = { ArrowUp: KEY_STEP, ArrowDown: -KEY_STEP };
+    if (event.key === "End") setExpanded(true);
+    else if (event.key === "Home") resize(FLOOR_FRACTION * window.innerHeight);
+    else if (event.key in steps) resize((expanded ? reach() : fraction * window.innerHeight) + steps[event.key] * window.innerHeight);
+    else return;
+    event.preventDefault();
+  };
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       // An Escape a tooltip or dialog already handled is theirs.
@@ -90,12 +127,32 @@ export function TableDrawer({
     <aside
       aria-label={`${table.title} fields`}
       className={cn("fixed inset-x-0 bottom-0 z-30 flex flex-col overflow-hidden border-t border-mc-line bg-background shadow-lg", !expanded && "h-(--schema-drawer)")}
+      ref={drawer}
       data-expanded={expanded ? "" : undefined}
       data-testid="table-drawer"
       style={expanded ? { top } : undefined}
     >
+      <Tooltip label={`Resize ${table.title} fields`}>
+        <div
+          aria-label={`Resize ${table.title} fields`}
+          aria-orientation="horizontal"
+          aria-valuemax={100}
+          aria-valuemin={Math.round(FLOOR_FRACTION * 100)}
+          aria-valuenow={expanded ? 100 : Math.round(fraction * 100)}
+          aria-valuetext={expanded ? "Full page" : `${Math.round(fraction * 100)}% of the view`}
+          className="group absolute inset-x-0 top-0 z-20 flex h-4 cursor-row-resize touch-none items-center justify-center outline-none"
+          data-testid="drawer-handle"
+          role="separator"
+          tabIndex={0}
+          onKeyDown={nudge}
+          onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+          onPointerMove={drag}
+        >
+          <span aria-hidden className="h-1 w-12 rounded-full bg-muted-foreground/60 group-hover:bg-muted-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2" />
+        </div>
+      </Tooltip>
       <Tabs
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-3"
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-3 pt-4"
         label={`${table.title} views`}
         panels={[
           {
@@ -112,8 +169,8 @@ export function TableDrawer({
           },
         ]}
       />
-      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `h-11` is the bar's height and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
-      <div className="absolute end-4 top-0 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
+      {/* The chrome lies over the tab bar's line, clear of the tabs and after them, so Tab reaches the tabs first; its `top-4` is the handle's height and its `h-11` the bar's and its `max-w-[calc(100%-14rem)]` the tabs' width, which library-ui#912's `start`, `end` and `fill` replace, as they do the grid rows that take Tabs' bar then panels. */}
+      <div className="absolute end-4 top-4 z-10 flex h-11 max-w-[calc(100%-14rem)] items-center gap-1">
         <h2 className="min-w-0 truncate pe-1 text-base font-medium">
           {table.title} <span className="font-normal text-muted-foreground">· {rowsLabel(table.rows)}</span>
         </h2>
