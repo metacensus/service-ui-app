@@ -1,3 +1,4 @@
+import { type CredentialList, decodeBase64 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 import { redirect } from "@tanstack/react-router";
 
@@ -20,6 +21,17 @@ export const credentialsQuery = queryOptions({
   queryKey: [...keysQuery.queryKey, "credentials"],
   queryFn: () => apiClient.unsigned.listCredentials({}),
 });
+
+/** `list` when its user handle is base64url of 1 to 64 bytes, as `SignUpRequest.user_handle` is, so a new key can be created under it. */
+export function accountOf(list?: CredentialList): CredentialList | undefined {
+  if (!list) return undefined;
+  try {
+    const { length } = decodeBase64(list.userHandle, true);
+    return length >= 1 && length <= 64 ? list : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The account's revocations, oldest first; under `["keys"]` so the invalidations of `keysQuery` reach it. */
 export const revocationsQuery = queryOptions({

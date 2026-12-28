@@ -98,4 +98,19 @@ test.describe("an account handle that cannot be read", () => {
     await expect(main.getByRole("button", { name: "Add a key on another device" })).toBeEnabled();
     await expect(main.getByRole("heading", { name: "Add another key" })).toBeVisible();
   });
+
+  test("offers Check again for a handle that is not base64url", async ({ page }) => {
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }], userHandle: "%%%" }),
+      })
+    );
+    await page.goto("/account");
+
+    const main = page.getByRole("main");
+    await expect(main.getByRole("button", { name: "Check again" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Add a key on another device" })).toHaveCount(0);
+  });
 });

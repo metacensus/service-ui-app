@@ -32,11 +32,12 @@ const asking = (stage: Stage, held: boolean): string =>
 
 /**
  * Creates a passkey on another device, under `account`'s handle and on none
- * that holds one of `account`'s passkeys, has it sign possession of itself, and has this session's key sign CreateKey over the
- * same content. The new passkey is held in `pending` for a retry and never
- * stored. A CreateKey whose answer was lost, or refused for a key already
- * enrolled, passes when `ListKeys` then lists a key. Once it passes, it signals
- * the account's passkeys.
+ * that holds one of `account`'s passkeys, has it sign possession of itself,
+ * and has this session's key sign CreateKey over the same content. The new
+ * passkey is held in `pending` for a retry and never stored. A CreateKey whose
+ * answer was lost, or refused for a key already enrolled, passes when
+ * `ListKeys` then lists a key. Once it passes, it signals the account's
+ * passkeys.
  */
 export async function enrolKey(
   pending: { current?: Passkey },
