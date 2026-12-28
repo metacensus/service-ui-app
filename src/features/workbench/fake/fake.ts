@@ -17,7 +17,7 @@ import {
 } from "@metacensus/library-api";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
-import { latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
+import { CALLS, latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
 import { previewPaperFilter } from "./paperFilter";
 import { previewOf, studiesOf } from "./preview";
 
@@ -61,6 +61,7 @@ const ROUTE = new RegExp(
 );
 const MESSAGE_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/message$`);
 const SESSION_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/analysis-spec/([^/]+)/session$`);
+const CALLS_ROUTE = new RegExp(`^${apiPrefix}/analysis-call$`);
 const PREVIEW_ROUTE = new RegExp(`^${apiPrefix}/topic/([^/]+)/paper-filter-preview$`);
 const RUN_ROUTE = new RegExp(
   `^${apiPrefix}/topic/([^/]+)/run(?:/([^/]+)(?:/(result|vocabulary)(?:/([^/]+))?)?)?$`,
@@ -182,6 +183,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
 
   const handle: Fake["handle"] = (method, address, body) => {
     const url = new URL(address, "http://fake");
+    if (CALLS_ROUTE.test(url.pathname)) return unavailable ? fail(501, "unimplemented", "Not served yet.") : ok({ items: CALLS });
     const preview = PREVIEW_ROUTE.exec(url.pathname);
     if (preview) return unavailable ? fail(501, "unimplemented", "Not served yet.") : handlePreview(method, preview, body);
     const run = RUN_ROUTE.exec(url.pathname);
