@@ -1,3 +1,4 @@
+import { AnalysisSpec_Part, type AnalysisChatMessage_Proposal_Reason } from "@metacensus/library-api";
 import type { Page, Request } from "@playwright/test";
 import { SUGGESTIONS } from "../src/features/workbench/chat/thread";
 import { createFake, type AgentMessage } from "../src/features/workbench/fake/fake";
@@ -9,13 +10,13 @@ import { axe, expect, test } from "./app";
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
 
 /** The agent changes one parameter of step s3 and nothing else. */
-const proposal = (fixture = stepsFixture()): AgentMessage => {
+const proposal = (fixture = stepsFixture(), reasons: AnalysisChatMessage_Proposal_Reason[] = []): AgentMessage => {
   const spec = fixture.specs.at(-1)!;
   return {
     text: "Treats the studies as sharing one true effect.",
     proposal: proposalOver(spec, {
       plan: spec.plan.map((step) => (step.step === "s3" ? { ...step, params: step.params.map((p) => (p.name === "method" ? { ...p, value: "fixed_effect" } : p)) } : step)),
-    }),
+    }, reasons),
   };
 };
 
@@ -52,6 +53,7 @@ test("a proposal that changes one parameter highlights that parameter and its st
     if (reload) {
       await page.reload();
       await expect(model.getByRole("listitem")).toHaveCount(6);
+      await expect(chat.getByRole("log")).toContainText("Treats the studies as sharing one true effect.");
     }
     await expect(mark(model)).toHaveCount(1);
     await expect(model.locator("[data-agent-step]")).toHaveCount(1);
@@ -65,7 +67,7 @@ test("a proposal that changes one parameter highlights that parameter and its st
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a highlight says what the agent changed in the template's words, then the reason, and only on hover or focus; Calls says the same", async ({ page }) => {
+test("a highlight says what the agent changed in the registry's words, then the reason, and only on hover or focus; Calls says the same", async ({ page }) => {
   const { chat, model } = await open(page);
   await use(chat);
   const tooltip = page.locator(".mc-tooltip");
@@ -81,6 +83,26 @@ test("a highlight says what the agent changed in the template's words, then the 
   await page.mouse.move(1400, 880);
   await model.locator("pre [data-agent-step] > [role='group']").first().focus();
   await expect(tooltip).toHaveText(note);
+});
+
+test("a parameter's reason from the proposal shows beside what changed, after a reload too, and the step's own reason still follows", async ({ page }) => {
+  const why = "The studies share one setting, so one true effect is enough.";
+  const { chat, model } = await open(page, [proposal(stepsFixture(), [{ part: AnalysisSpec_Part.Step, key: "s3", param: "method", why }])]);
+  await use(chat);
+  const tooltip = page.locator(".mc-tooltip");
+  const note = `Changed by the agent: treating them as sharing one true effect. The agent's reason for treating them as sharing one true effect: ${why} The agent's reason: Studies differ in dose, so effects are not assumed equal.`;
+  for (const reload of [false, true]) {
+    if (reload) {
+      await page.reload();
+      await expect(model.getByRole("listitem")).toHaveCount(6);
+      await expect(chat.getByRole("log")).toContainText("Treats the studies as sharing one true effect.");
+    }
+    await expect(mark(model)).toHaveCount(1);
+    await page.mouse.move(700, 300);
+    await model.getByRole("button", { name: /^Pools the studies/ }).hover();
+    await expect(tooltip).toHaveText(note);
+    await page.mouse.move(1400, 880);
+  }
 });
 
 test("hovering the heading mark reads Set by the agent with the revision, and Ask why sends an Explain this about the model", async ({ page }) => {
