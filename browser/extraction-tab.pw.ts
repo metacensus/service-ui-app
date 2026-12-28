@@ -40,7 +40,7 @@ test("Extraction opens on Review, then on the tab the member left last", async (
   await page.goto("/topics/t1/topic-dashboard");
   await stages(page).getByRole("link", { name: "Extraction" }).click();
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
-  await expect(tabs(page).getByRole("link")).toHaveText(["Review", "Results", "Data", "Schema"]);
+  await expect(tabs(page).getByRole("link")).toHaveText(["Schema", "Review", "Results", "Data"]);
   await expect(tabs(page).getByRole("link", { name: "Review" })).toHaveAttribute("aria-current", "page");
 
   await tabs(page).getByRole("link", { name: "Data" }).click();
@@ -106,6 +106,19 @@ test("every Extraction page has the one run control beside the tabs", async ({ p
   await page.goto("/topics/t1/topic-review/units/u1?run=r1");
   await page.getByRole("combobox", { name: "Run", exact: true }).selectOption("r2");
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\?run=r2$/);
+});
+
+test("on a desktop width the Run label and its picker share one line", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await serve(page, ["r1", "r2"]);
+  await page.goto("/topics/t1/topic-review");
+  const select = page.getByRole("combobox", { name: "Run", exact: true });
+  const label = page.locator('label[for="extraction-run"]');
+  const [l, s] = [(await label.boundingBox())!, (await select.boundingBox())!];
+  expect(Math.abs(l.y + l.height / 2 - (s.y + s.height / 2))).toBeLessThan(l.height);
+  expect(s.x).toBeGreaterThan(l.x + l.width - 1);
+  const shot = process.env.SHOT_DIR;
+  if (shot) await page.getByRole("navigation", { name: "Review sections" }).locator("..").screenshot({ path: `${shot}/section-header.png` });
 });
 
 test("a topic with one run names it where the control sits", async ({ page }) => {
