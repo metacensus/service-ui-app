@@ -152,7 +152,7 @@ export function TableDrawer({
         </div>
       </Tooltip>
       <Tabs
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-3 pt-4"
+        className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] px-4 pb-16 pt-4"
         label={`${table.title} views`}
         panels={[
           {
