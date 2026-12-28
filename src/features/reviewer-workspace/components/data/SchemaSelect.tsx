@@ -26,7 +26,7 @@ import { CategoryChips } from "./CategoryChips";
 import { QUIET_LEGEND } from "./drilldown/parts";
 import {
   PAPER,
-  categoriesFor,
+  listsFor,
   termCount,
   type Catalog,
   type Combine,
@@ -146,7 +146,7 @@ export default function SchemaSelect({
     state.group === PAPER || catalog.some((entry) => entry.name === state.group)
       ? state.group
       : (catalog[0]?.name ?? PAPER);
-  const categories = categoriesFor(catalog, group);
+  const lists = listsFor(catalog, group);
   const chosen = state.selection[group] ?? [];
   const termByKey = new Map(terms.map((term) => [term.key, term]));
 
@@ -292,7 +292,7 @@ export default function SchemaSelect({
             </StepLabel>
             <CategoryChips
               key={group}
-              categories={categories}
+              lists={lists}
               allPapers={allPapers}
               scoped={scoped}
               chosen={chosen}

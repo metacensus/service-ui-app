@@ -6,6 +6,7 @@ import {
   categoryCountOf,
   type CategoryCount,
   type CategoryDef,
+  type CategoryList,
   type PaperIndex,
   type TermColor,
 } from "@/features/reviewer-workspace/model/schemaSelect";
@@ -78,19 +79,25 @@ function TermToggle({
 }
 
 /**
- * A category's chips. A long list leads with the categories some paper holds, most papers first, and
- * holds the rest behind a disclosure; its search lists the matches, held or not.
+ * A group's lists, each under a heading naming the fields that hold it where the group holds two or more.
  */
-export function CategoryChips({
-  categories,
-  group,
-  allPapers,
-  scoped,
-  chosen,
-  colorOf,
-  readFailed,
-  onToggle,
-}: {
+export function CategoryChips({ lists, ...rest }: { lists: CategoryList[] } & Omit<ListChipsProps, "categories">) {
+  if (lists.length < 2) return <ListChips categories={lists[0]?.categories ?? []} {...rest} />;
+  return (
+    <div className="flex flex-col gap-4">
+      {lists.map((list) => (
+        <section key={list.vocabulary} aria-labelledby={`list-${rest.group}-${list.vocabulary}`} className="flex flex-col items-start gap-2">
+          <h4 id={`list-${rest.group}-${list.vocabulary}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {list.fields.join(", ")}
+          </h4>
+          <ListChips categories={list.categories} {...rest} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+type ListChipsProps = {
   categories: CategoryDef[];
   group: string;
   allPapers: PaperIndex[];
@@ -100,7 +107,22 @@ export function CategoryChips({
   /** A paper's result could not be read, so its categories stay not counted. */
   readFailed: boolean;
   onToggle: (key: string) => void;
-}) {
+};
+
+/**
+ * One list's chips. A long list leads with the categories some paper holds, most papers first, and
+ * holds the rest behind a disclosure; its search lists the matches, held or not.
+ */
+function ListChips({
+  categories,
+  group,
+  allPapers,
+  scoped,
+  chosen,
+  colorOf,
+  readFailed,
+  onToggle,
+}: ListChipsProps) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const counts = useMemo(
