@@ -102,17 +102,6 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
     if (focusStatement) statementRef.current?.focus();
   }, [focusStatement]);
 
-  // Escape from any field of the form cancels it, unless the vote is being signed.
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    const form = formRef.current;
-    if (!form || !onCancel || cast.isPending) return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onCancel();
-    };
-    form.addEventListener("keydown", escape);
-    return () => form.removeEventListener("keydown", escape);
-  }, [onCancel, cast.isPending]);
 
   // Rendering the mark collapses the native selection; a settled one is put back over the same words.
   const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);
@@ -177,99 +166,106 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
   const excerpt = excerptForCitation({ statement: text, citation });
 
   return (
-    <form
-      aria-label={`Vote on ${voteSubject(statement.content.type).noun}`}
-      className="grid gap-4"
-      ref={formRef}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (position) cast.mutate(position);
+    <div
+      role="presentation"
+      className="contents"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && onCancel && !cast.isPending) onCancel();
       }}
     >
-      <p
-        ref={statementRef}
-        className="select-text [overflow-wrap:anywhere] rounded-md border border-dashed border-mc-ink-secondary px-4 py-3"
-        tabIndex={-1}
+      <form
+        aria-label={`Vote on ${voteSubject(statement.content.type).noun}`}
+        className="grid gap-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (position) cast.mutate(position);
+        }}
       >
-        {citation ? (
-          <>
-            {text.slice(0, citation.start)}
-            <mark className="rounded-sm bg-mc-fill-emphasis text-inherit">
-              {text.slice(citation.start, citation.end)}
-            </mark>
-            {text.slice(citation.end)}
-          </>
-        ) : (
-          text
-        )}
-      </p>
+        <p
+          ref={statementRef}
+          className="select-text [overflow-wrap:anywhere] rounded-md border border-dashed border-mc-ink-secondary px-4 py-3"
+          tabIndex={-1}
+        >
+          {citation ? (
+            <>
+              {text.slice(0, citation.start)}
+              <mark className="rounded-sm bg-mc-fill-emphasis text-inherit">
+                {text.slice(citation.start, citation.end)}
+              </mark>
+              {text.slice(citation.end)}
+            </>
+          ) : (
+            text
+          )}
+        </p>
 
-      <Choice look="cards"
-        label="Your position"
-        options={positionsFor(statement.content.type)}
-        value={position}
-        onChange={setPosition}
-        disabled={cast.isPending}
-      />
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {excerpt ? (
-          <>
-            <span>Citing &ldquo;{excerpt}&rdquo;</span>
-            <Button
-              variant="text"
-              onClick={() => {
-                // A native selection left over the words would be read as a new citation.
-                window.getSelection()?.removeAllRanges();
-                setCitation(undefined);
-              }}
-            >
-              Clear citation
-            </Button>
-          </>
-        ) : (
-          <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
-        )}
-      </div>
-
-      <Field>
-        <Label>Explanation</Label>
-        <Textarea
-          value={explanation}
-          onChange={(event) => setExplanation(event.target.value)}
-          placeholder="Why this position?"
+        <Choice look="cards"
+          label="Your position"
+          options={positionsFor(statement.content.type)}
+          value={position}
+          onChange={setPosition}
+          disabled={cast.isPending}
         />
-      </Field>
 
-      <StatusLine
-        state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}
-      >
-        {cast.isError && !isChoice(cast.error)
-          ? saveFailure(cast.error, "your vote", { kept: "your choice" })
-          : mine?.content
-              ? `You voted ${positionOf(mine.content.position)?.label}. A new vote replaces it.`
-              : "You have not voted."}
-        {kept && !cast.isError && " Draft kept."}
-      </StatusLine>
-
-      <div className={signRow}>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
-            Cast vote
-          </Button>
-          {onCancel && (
-            <Button variant="text" onClick={onCancel} disabled={cast.isPending}>
-              Cancel
-            </Button>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {excerpt ? (
+            <>
+              <span>Citing &ldquo;{excerpt}&rdquo;</span>
+              <Button
+                variant="text"
+                onClick={() => {
+                  // A native selection left over the words would be read as a new citation.
+                  window.getSelection()?.removeAllRanges();
+                  setCitation(undefined);
+                }}
+              >
+                Clear citation
+              </Button>
+            </>
+          ) : (
+            <span>Select the words your explanation refers to in {voteSubject(statement.content.type).noun} above to cite them.</span>
           )}
         </div>
-        <SignPrompt
-          signing="the vote"
-          pending={cast.isPending}
-          error={cast.error}
-          choice="Not signed. Nothing was saved, and your choice is kept."
-        />
-      </div>
-    </form>
+
+        <Field>
+          <Label>Explanation</Label>
+          <Textarea
+            value={explanation}
+            onChange={(event) => setExplanation(event.target.value)}
+            placeholder="Why this position?"
+          />
+        </Field>
+
+        <StatusLine
+          state={cast.isError && !isChoice(cast.error) ? "failed" : "idle"}
+        >
+          {cast.isError && !isChoice(cast.error)
+            ? saveFailure(cast.error, "your vote", { kept: "your choice" })
+            : mine?.content
+                ? `You voted ${positionOf(mine.content.position)?.label}. A new vote replaces it.`
+                : "You have not voted."}
+          {kept && !cast.isError && " Draft kept."}
+        </StatusLine>
+
+        <div className={signRow}>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={!position || !userId} {...signsProps(canSign, undefined, { busy: cast.isPending, signing: "the vote" })}>
+              Cast vote
+            </Button>
+            {onCancel && (
+              <Button variant="text" onClick={onCancel} disabled={cast.isPending}>
+                Cancel
+              </Button>
+            )}
+          </div>
+          <SignPrompt
+            signing="the vote"
+            pending={cast.isPending}
+            error={cast.error}
+            choice="Not signed. Nothing was saved, and your choice is kept."
+          />
+        </div>
+      </form>
+    </div>
   );
 }

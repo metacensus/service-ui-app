@@ -29,7 +29,7 @@ describe("TableDrawer", () => {
     expect(html).not.toContain("data-expanded");
   });
 
-  it("draws a horizontal slider on the divider, focusable and at its default share of the view", () => {
+  it("draws a vertical slider on the divider, focusable and at its default share of the view", () => {
     expect(html).toMatch(/aria-label="Resize Sample fields"[^>]*role="slider"/);
     expect(html).toContain('aria-valuenow="45"');
     expect(html).toContain('aria-valuemin="15"');

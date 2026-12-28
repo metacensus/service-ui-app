@@ -135,7 +135,7 @@ export function TableDrawer({
       <Tooltip label={`Resize ${table.title} fields`}>
         <div
           aria-label={`Resize ${table.title} fields`}
-          aria-orientation="horizontal"
+          aria-orientation="vertical"
           aria-valuemax={100}
           aria-valuemin={Math.round(FLOOR_FRACTION * 100)}
           aria-valuenow={expanded ? 100 : Math.round(fraction * 100)}

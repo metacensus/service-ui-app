@@ -22,8 +22,6 @@ export default defineConfig(
     rules: {
       "no-alert": "error",
       "no-console": "error",
-      // A scrollable region takes a tab stop so the keyboard can scroll it, as `region` with a name.
-      "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"], tags: [] }],
     },
   },
   {
@@ -42,6 +40,13 @@ export default defineConfig(
         },
       ],
     },
+  },
+
+  // A scrollable region takes a tab stop so the keyboard can scroll it, as `region` with a name.
+  {
+    name: "scrollable-region",
+    files: ["src/features/workbench/model-steps/ModelSteps.tsx"],
+    rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"], tags: [] }] },
   },
 
   // The ratchet: each pending-* block lists the files that fail its rules today, and the change that fixes them deletes the block.
