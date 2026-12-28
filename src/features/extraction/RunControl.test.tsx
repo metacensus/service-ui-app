@@ -38,6 +38,11 @@ describe("RunControl", () => {
     expect(html).toMatch(new RegExp(`<option value="${sealed.id}"[^>]*selected`));
   });
 
+  it("lays the Run label and its select side by side", () => {
+    const html = render([sealed, writing]);
+    expect(html).toMatch(/<div class="flex [^"]*items-center[^"]*"><label[^>]*>Run<\/label><select/);
+  });
+
   it("names the run when there is only one, with nothing to choose", () => {
     const html = render([sealed]);
     expect(html).toContain("Run:");

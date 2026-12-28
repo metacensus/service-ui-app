@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { extractionTabPath, parseExtractionTab, readExtractionTab, tabOfPath, writeExtractionTab } from "./extractionTab";
+import { EXTRACTION_TABS, extractionTabPath, parseExtractionTab, readExtractionTab, tabOfPath, writeExtractionTab } from "./extractionTab";
 
 const store = (initial?: string) => {
   const items = new Map<string, string>(initial ? [["metacensus:extraction-tab:t1", initial]] : []);
@@ -16,6 +16,10 @@ describe("extraction tab", () => {
     expect(parseExtractionTab("units")).toBeNull();
     expect(parseExtractionTab(3)).toBeNull();
     expect(parseExtractionTab(null)).toBeNull();
+  });
+
+  it("reads Schema, Review, Results, Data, in that order", () => {
+    expect(EXTRACTION_TABS.map(({ label }) => label)).toEqual(["Schema", "Review", "Results", "Data"]);
   });
 
   it("builds each tab's path, Review by default", () => {
