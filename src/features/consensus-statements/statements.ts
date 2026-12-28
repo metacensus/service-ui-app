@@ -2,7 +2,6 @@ import { Prop_Type, type PropSigned, type VoteSigned } from "@metacensus/library
 import { findVoteForUser } from "@/lib/entityId";
 import type { Prop } from "../../../types/Prop";
 
-/** The topic's statements and guideline statements, newest first. */
 export const statementsOf = (props: readonly PropSigned[]) =>
   props
     .filter(
@@ -14,10 +13,8 @@ export const statementsOf = (props: readonly PropSigned[]) =>
         new Date(b.recorded ?? 0).getTime() - new Date(a.recorded ?? 0).getTime()
     );
 
-/** Whether a card is a guideline statement, which decides its kind and its detail. */
 export const isGuideline = (statement: Prop) => statement.content.type === Prop_Type.GuidelineStatement;
 
-/** The kind a statement card names. */
 export const kindOf = (statement: Prop) => (isGuideline(statement) ? "Guideline statement" : "Statement");
 
 /**
@@ -37,7 +34,6 @@ export const sectionsOf = (
   };
 };
 
-/** One prop's votes out of a topic's. */
 export const votesOfProp = (votes: readonly VoteSigned[], propId: string) =>
   votes.filter((vote) => vote.content?.propId === propId);
 

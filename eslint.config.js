@@ -44,14 +44,13 @@ export default defineConfig(
     },
   },
 
-  // A module never reaches itself back through its imports; a feature's barrel is where a cycle between features closes.
+  // Without `import-x/extensions`, the rule skips TypeScript files.
   {
     name: "no-import-cycle",
     files: ["src/**/*.{ts,tsx}"],
     plugins: { "import-x": importX },
     settings: {
       "import-x/extensions": [".ts", ".tsx"],
-      "import-x/parsers": { "@typescript-eslint/parser": [".ts", ".tsx"] },
       "import-x/resolver-next": [createTypeScriptImportResolver({ project: "./tsconfig.json" })],
     },
     rules: { "import-x/no-cycle": "error" },

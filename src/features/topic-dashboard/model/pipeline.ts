@@ -1,4 +1,4 @@
-import { type ExtractionTab } from "@/lib/extractionTab";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { plural } from "@metacensus/library-ui";
 import { runSelection } from "@/features/extraction";
 import type { PaperRow } from "@/features/papers";
