@@ -85,13 +85,11 @@ test("guideline statements are counted on Analysis and voted on Statements, in t
   await expect(page.getByRole("heading", { name: "You voted (1)" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme });
-    for (const width of [1280, 375]) {
-      await page.setViewportSize({ width, height: 800 });
-      await settled(page);
-      expect((await axe(page).analyze()).violations).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
+  // `axe` checks both colour schemes in each load.
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
