@@ -49,8 +49,8 @@ jobs:
       - name: Install dependencies
         run: make deps
 
-      - name: Type-check and run the Vitest tests
-        run: make typecheck test
+      - name: Type-check, lint and run the Vitest tests
+        run: make typecheck lint test
 
   browser:
     uses: metacensus/skills/.github/workflows/playwright.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
