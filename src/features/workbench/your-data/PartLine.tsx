@@ -41,7 +41,7 @@ export const PartLine = ({ id, partKey, label, value, keeps, proposed, pending, 
         <span className="text-xs font-semibold">
           {label}
         </span>
-        <span className={`text-sm break-words ${proposed ? "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-fill)" : ""}`}>
+        <span className={`text-sm break-words ${proposed ? "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)" : ""}`}>
           {value}
         </span>
         <span data-keeps="" className="col-start-2 row-start-2 text-xs whitespace-nowrap tabular-nums @sm:col-start-3 @sm:row-start-1">

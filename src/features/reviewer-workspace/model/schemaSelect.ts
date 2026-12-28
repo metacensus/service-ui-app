@@ -23,21 +23,30 @@ export type SchemaIndex = {
 /** A category chip: one entry of a vocabulary. A row falls in it when any of `fields` holds `id`. */
 export type CategoryDef = { key: string; label: string; aliases: string[]; fields: string[]; id: string };
 
-/** The run's groups as the Data table offers them, each with a category per entry of its labels. */
-export type Catalog = { name: string; title: string; categories: CategoryDef[] }[];
+/** One list of a table: the entries of one vocabulary and the fields that hold it. */
+export type CategoryList = { vocabulary: string; fields: string[]; categories: CategoryDef[] };
+
+/**
+ * The run's groups as the Data table offers them: `lists` keeps each vocabulary of a table apart,
+ * and `categories` is their entries in one run.
+ */
+export type Catalog = { name: string; title: string; lists: CategoryList[]; categories: CategoryDef[] }[];
 
 export const catalogOf = (groups: SchemaGroup[]): Catalog =>
-  groups.map(({ name, title, labels }) => ({
-    name,
-    title,
-    categories: labels.map(({ vocabulary, id, label, aliases, fields }) => ({
-      key: encodeURIComponent(`${vocabulary}/${id}`),
-      label,
-      aliases,
-      fields,
-      id,
-    })),
-  }));
+  groups.map(({ name, title, labels }) => {
+    const byVocabulary = new Map<string, CategoryList>();
+    for (const { vocabulary, id, label, aliases, fields } of labels) {
+      const list = byVocabulary.get(vocabulary) ?? { vocabulary, fields: [], categories: [] };
+      byVocabulary.set(vocabulary, list);
+      for (const field of fields) if (!list.fields.includes(field)) list.fields.push(field);
+      list.categories.push({ key: encodeURIComponent(`${vocabulary}/${id}`), label, aliases, fields, id });
+    }
+    const lists = [...byVocabulary.values()];
+    return { name, title, lists, categories: lists.flatMap((list) => list.categories) };
+  });
+
+export const listsFor = (catalog: Catalog, group: string): CategoryList[] =>
+  catalog.find((entry) => entry.name === group)?.lists ?? [];
 
 export const categoriesFor = (catalog: Catalog, group: string): CategoryDef[] =>
   catalog.find((entry) => entry.name === group)?.categories ?? [];

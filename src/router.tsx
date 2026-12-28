@@ -5,6 +5,7 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
+import { DisplayControls } from "@metacensus/library-ui";
 
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
@@ -75,6 +76,7 @@ const rootRoute = createRootRoute({
       <DocumentHead />
       <Outlet />
       <Toaster />
+      <DisplayControls />
     </Providers>
   ),
 });

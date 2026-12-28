@@ -4,6 +4,7 @@ import {
   catalogOf,
   categoriesFor,
   categoryCountOf,
+  listsFor,
   rowMatcher,
   selectionOfTermKeys,
   termCount,
@@ -52,6 +53,26 @@ describe("catalogOf", () => {
       fields: ["material", "alt_material"],
       id: "clay",
     });
+  });
+
+  it("keeps each list of a table apart, with its entries and the fields holding it", () => {
+    const two = catalogOf([
+      group("item", [
+        { vocabulary: "item.colour", id: "red", label: "Red", aliases: [], fields: ["colour", "tint"] },
+        { vocabulary: "item.shape", id: "disc", label: "Disc", aliases: [], fields: ["shape"] },
+        { vocabulary: "item.colour", id: "blue", label: "Blue", aliases: [], fields: ["colour", "tint"] },
+      ]),
+    ]);
+    expect(listsFor(two, "item").map((list) => [list.vocabulary, list.fields, list.categories.map((c) => c.label)])).toEqual([
+      ["item.colour", ["colour", "tint"], ["Red", "Blue"]],
+      ["item.shape", ["shape"], ["Disc"]],
+    ]);
+    expect(categoriesFor(two, "item").map((c) => c.key)).toEqual(["item.colour%2Fred", "item.colour%2Fblue", "item.shape%2Fdisc"]);
+  });
+
+  it("holds one list for a table with one vocabulary and none for an unknown group", () => {
+    expect(listsFor(catalog, "batch")).toEqual([]);
+    expect(listsFor(catalog, "Paper")).toEqual([]);
   });
 
   it("keeps the separators of term keys and of the URL list out of a category key", () => {
