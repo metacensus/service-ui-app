@@ -15,6 +15,12 @@ export const keysQuery = queryOptions({
   queryFn: () => apiClient.listKeys({}),
 });
 
+/** The account's passkeys and its user handle, under `["keys"]` so the invalidations of `keysQuery` reach it. */
+export const credentialsQuery = queryOptions({
+  queryKey: [...keysQuery.queryKey, "credentials"],
+  queryFn: () => apiClient.unsigned.listCredentials({}),
+});
+
 /** The account's revocations, oldest first; under `["keys"]` so the invalidations of `keysQuery` reach it. */
 export const revocationsQuery = queryOptions({
   queryKey: [...keysQuery.queryKey, "revocations"],

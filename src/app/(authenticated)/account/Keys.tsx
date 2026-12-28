@@ -12,7 +12,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
 import { AddKey } from "./AddKey";
 import { KEEP_LIVE, RevokeKey } from "./Revoke";
 
@@ -190,6 +190,7 @@ export function Keys() {
   const carriesReturn = typeof redirect === "string";
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
+  const credentials = useQuery(credentialsQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
   const { data: signed } = useQuery(signedKeysQuery, queryClient);
   const { data: revocations } = useQuery(revocationsQuery, queryClient);
@@ -199,7 +200,8 @@ export function Keys() {
     else if (keys.data && sentHere.current) router.history.push(returnTo);
   }, [keys.data, keys.isError, router, returnTo, carriesReturn]);
 
-  const unread = keys.isError;
+  // A read with no handle is an account whose passkeys the store does not hold: a new key never takes a fresh handle.
+  const unread = keys.isError || credentials.isError || (credentials.isSuccess && !credentials.data.userHandle);
   const alone = keys.data?.length === 0;
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
@@ -211,7 +213,7 @@ export function Keys() {
         <KeyList
           signedUp={self?.recorded}
           listed={keys.data}
-          failed={unread}
+          failed={keys.isError}
           device={device}
           signed={signed}
           revocations={revocations}
@@ -220,7 +222,14 @@ export function Keys() {
       {!keys.isPending && (
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
-          <AddKey unread={unread} onRetry={() => void keys.refetch()} />
+          <AddKey
+            account={credentials.data?.userHandle ? credentials.data : undefined}
+            unread={unread}
+            onRetry={() => {
+              void keys.refetch();
+              void credentials.refetch();
+            }}
+          />
         </>
       )}
     </section>

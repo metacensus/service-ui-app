@@ -83,6 +83,59 @@ describe("registerPasskey", () => {
     expect(options?.challenge).toHaveLength(32);
   });
 
+  describe("for an account", () => {
+    const handle = encodeBase64(new Uint8Array(32).fill(5), true);
+    const account = { items: [{ credentialId: "AQID", keyId: "k1" }, { credentialId: "BAUG", keyId: "k2" }], userHandle: handle };
+    const bytesOf = (source: BufferSource) => encodeBase64(new Uint8Array(source as ArrayBuffer), true);
+
+    it("creates the passkey under the account's handle, on no authenticator holding one of its passkeys", async () => {
+      create.mockResolvedValue(credential(generated.spki));
+
+      const { userHandle } = await registerPasskey(user, "cross-platform", account);
+
+      const options = create.mock.calls[0][0]?.publicKey;
+      expect(bytesOf(options!.user.id)).toBe(handle);
+      expect(userHandle).toBe(handle);
+      expect(options?.excludeCredentials?.map(({ type, id }) => [type, bytesOf(id)])).toEqual([
+        ["public-key", "AQID"],
+        ["public-key", "BAUG"],
+      ]);
+    });
+
+    it("calls create() before anything awaits", async () => {
+      create.mockResolvedValue(credential(generated.spki));
+
+      const registered = registerPasskey(user, "cross-platform", account);
+
+      expect(create).toHaveBeenCalledOnce();
+      await registered;
+    });
+
+    it("says the device already holds a key for the account when the authenticator refuses as InvalidStateError", async () => {
+      const cause = new DOMException("excluded", "InvalidStateError");
+      create.mockRejectedValue(cause);
+
+      const error = await registerPasskey(user, "cross-platform", account).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(PasskeyError);
+      expect(error).toMatchObject({ reason: "alreadyHeld", cause });
+    });
+
+    it("still says a cancel is a cancel", async () => {
+      create.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+
+      await expect(registerPasskey(user, "cross-platform", account)).rejects.toMatchObject({ reason: "cancelled" });
+    });
+  });
+
+  it("excludes nothing for a passkey no account holds yet", async () => {
+    create.mockResolvedValue(credential(generated.spki));
+
+    await registerPasskey(user);
+
+    expect(create.mock.calls[0][0]?.publicKey).not.toHaveProperty("excludeCredentials");
+  });
+
   it("calls create() before anything awaits, so the page's gesture holds", async () => {
     create.mockResolvedValue(credential(generated.spki));
 
