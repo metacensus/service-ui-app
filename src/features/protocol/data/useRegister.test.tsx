@@ -3,8 +3,8 @@ import type { Protocol } from "@metacensus/library-api";
 import { leaf } from "@metacensus/library-api/signing";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
-import { createRoot } from "react-dom/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   unsigned: { getProtocol: vi.fn() },
@@ -23,6 +23,8 @@ import { ProtocolChanged, useRegister } from "./registrations";
 const draft = (recorded: string): Protocol => ({ id: "prtc:1", recorded, topicId: "t1", sections: [] });
 const fingerprint = (protocol: Protocol) => leaf(protocol as unknown as Record<string, unknown>);
 
+const mounted: { root: Root; client: QueryClient }[] = [];
+
 /** Mounts `useRegister` and returns its mutation as it settles. */
 async function register(client: QueryClient, shown: string) {
   let mutation!: ReturnType<typeof useRegister>;
@@ -31,13 +33,24 @@ async function register(client: QueryClient, shown: string) {
     return null;
   };
   const wrapper = (children: ReactNode) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  await act(async () => createRoot(document.createElement("div")).render(wrapper(<Probe />)));
+  const root = createRoot(document.createElement("div"));
+  mounted.push({ root, client });
+  await act(async () => root.render(wrapper(<Probe />)));
   let error: unknown;
   await act(async () => {
     error = await mutation.mutateAsync({ shown }).then(() => undefined, (e: unknown) => e);
   });
   return error;
 }
+
+/** Unmounts every root a test rendered and drops its queries, so no render or mutation outlives the test. */
+afterEach(async () => {
+  for (const { root, client } of mounted.splice(0)) {
+    await act(async () => root.unmount());
+    await client.cancelQueries();
+    client.clear();
+  }
+});
 
 describe("Register", () => {
   beforeEach(() => {
