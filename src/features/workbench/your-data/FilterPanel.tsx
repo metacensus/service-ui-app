@@ -155,7 +155,7 @@ export const FilterPanel = ({ data, selection, slot, title, includeDerived, open
                         type="button"
                         aria-pressed={on}
                         data-sparse={sparse ? "" : undefined}
-                        className={`flex w-full flex-col gap-1 rounded border border-(--mc-hairline) p-2 text-left ${on ? "bg-(--wb-code)" : ""} ${sparse ? "border-dashed bg-(--mc-grey-tint)" : ""}`}
+                        className={`flex w-full flex-col gap-1 rounded border border-(--mc-hairline) p-2 text-left ${on ? "bg-(--wb-code)" : ""} ${sparse ? "border-dashed bg-mc-tint-grey-fill" : ""}`}
                         onClick={() => choose(field)}
                       >
                         <span className="flex items-center gap-1 text-sm font-medium wrap-anywhere">

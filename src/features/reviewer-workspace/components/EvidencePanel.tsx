@@ -76,7 +76,7 @@ const EvidencePanel = ({
   const located = measured ? measurement.located : undefined;
 
   return (
-    <div className="flex h-full flex-col rounded-lg border bg-white shadow-sm">
+    <div className="flex h-full flex-col rounded-lg border bg-card shadow-sm">
       <div className="flex items-center gap-1 border-b p-2">
         <TabButton active={tab === "pdf"} onClick={() => setTab("pdf")}>
           PDF

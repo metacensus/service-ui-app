@@ -54,8 +54,8 @@ function TermToggle({
         chosen
           ? color
             ? ""
-            : "border-foreground bg-white text-foreground"
-          : `bg-white hover:border-mc-ink-secondary hover:bg-secondary/50 ${muted ? "text-muted-foreground" : "text-foreground"}`
+            : "border-foreground bg-card text-foreground"
+          : `bg-card hover:border-mc-ink-secondary hover:bg-secondary/50 ${muted ? "text-muted-foreground" : "text-foreground"}`
       }`}
     >
       {chosen && color && <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color.dot }} />}

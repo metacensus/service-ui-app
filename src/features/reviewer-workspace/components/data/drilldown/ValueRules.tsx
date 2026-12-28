@@ -128,7 +128,7 @@ function Steps({
       {rules.map((rule, index) => (
         <li
           key={`${rule.rule}:${index}`}
-          className="flex gap-3 rounded-lg border bg-white p-4"
+          className="flex gap-3 rounded-lg border bg-card p-4"
         >
           <span
             aria-hidden
@@ -227,7 +227,7 @@ export function RulesList({
         </p>
       )}
       {withoutRules > 0 && (
-        <p className="text-xs text-amber-800">
+        <p className="text-xs text-mc-tone-caution-ink">
           {withoutRules} of {total} findings name no rule for this value.
         </p>
       )}

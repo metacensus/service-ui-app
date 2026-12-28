@@ -259,7 +259,7 @@ export default function SchemaSelect({
         )}
       </div>
 
-      <div className="mt-4 rounded-lg border bg-white p-4 shadow-sm md:p-5">
+      <div className="mt-4 rounded-lg border bg-card p-4 shadow-sm md:p-5">
         {/* 1. group */}
         <StepLabel n={1}>Group</StepLabel>
         <Choice
@@ -469,7 +469,7 @@ export default function SchemaSelect({
       </div>
 
       {/* results */}
-      <div className="mt-3 overflow-hidden rounded-lg border bg-white shadow-sm">
+      <div className="mt-3 overflow-hidden rounded-lg border bg-card shadow-sm">
         {results.length === 0 && (
           <p className="px-4 py-6 text-sm text-muted-foreground">
             {effectiveView === "approved" && inCount === 0
@@ -519,7 +519,7 @@ export default function SchemaSelect({
                       <span
                         key={term.key}
                         title={`${term.label} · ${count} ${count === 1 ? "finding" : "findings"}`}
-                        className="h-3.5 w-3.5 rounded-full ring-2 ring-white"
+                        className="h-3.5 w-3.5 rounded-full ring-2 ring-card"
                         style={{ backgroundColor: colorOf(term).dot }}
                       />
                     ))}
@@ -576,7 +576,7 @@ function ApprovedIcon({ removed }: { removed: boolean }) {
       aria-label={label}
       title={label}
       className={`box-border h-3 w-3 shrink-0 rounded-full border-2 ${
-        removed ? "border-mc-alert-border bg-white" : "border-mc-fill-solid bg-mc-fill-solid"
+        removed ? "border-mc-alert-border bg-card" : "border-mc-fill-solid bg-mc-fill-solid"
       }`}
     />
   );
