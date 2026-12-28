@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RunControl } from "./RunControl";
-import { runsQuery } from "./runQueries";
+import { runsQuery } from "./queries";
 import runJson from "./testdata/Run.json";
 
 const search = vi.hoisted(() => ({ value: "" }));

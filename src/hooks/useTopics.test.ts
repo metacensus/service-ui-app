@@ -6,7 +6,7 @@ const { listMembers, getUser } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { listMembers, getUser } }));
 
-import { memberCountQuery, membersQuery } from "./useTopics";
+import { memberCountQuery, membersQuery } from "./queries";
 
 describe("membersQuery", () => {
   it("names each member from its user", async () => {

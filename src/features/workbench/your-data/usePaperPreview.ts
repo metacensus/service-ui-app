@@ -1,7 +1,6 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { AnalysisFilter, AnalysisSelection, PaperFilter_Paper } from "@metacensus/library-api";
-import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused } from "@/features/extraction";
+import { paperPreviewQuery } from "./queries";
+import { useQuery } from "@tanstack/react-query";
+import type { AnalysisSelection, PaperFilter_Paper } from "@metacensus/library-api";
 import { previewFilters } from "./papers";
 import type { RunData } from "./model";
 import { useDebounced } from "./useDebounced";
@@ -24,15 +23,7 @@ export function usePaperPreview(topicId: string, data: RunData | undefined, sele
   const request = filters && selection && JSON.stringify({ runId: selection.runId, schemaVersion: selection.schemaVersion, filters });
   const held = useDebounced(request, PREVIEW_DELAY);
   const send = filters !== undefined && filters.length > 0 && held !== undefined;
-  const query = useQuery({
-    queryKey: ["workbench-paper-preview", topicId, held],
-    queryFn: () => apiClient.unsigned.previewPaperFilter({ topicId, ...(JSON.parse(held!) as { runId: string; schemaVersion: string; filters: AnalysisFilter[] }) }),
-    enabled: send,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-    retry: retryUnlessRefused,
-    refetchOnWindowFocus: false,
-  });
+  const query = useQuery({ ...paperPreviewQuery(topicId, held), enabled: send });
   const none = { papers: undefined, waiting: false, busy: false };
   if (!data) return { ...none, unavailable: "The data set's values could not be read." };
   if (filters === undefined) return { ...none, unavailable: "A filter names a field or value this data set does not offer, so its papers cannot be listed." };

@@ -32,10 +32,9 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 import { memberListQuery } from "@/features/members/queries";
-import { topicVotesQuery } from "@/hooks/useProps";
-import { papersQuery } from "../data/papers";
+import { selfQuery, topicVotesQuery } from "@/hooks/queries";
+import { papersQuery, paperScreeningQuery, screeningQuery } from "../data/queries";
 import { publicationsOf } from "../model/names";
-import { paperScreeningQuery, screeningQuery } from "../data/screening";
 import { AddPaperForm } from "./AddPaper";
 import { Papers } from "./Papers";
 import { Screening } from "./Screening";
@@ -55,7 +54,7 @@ const publication = (id: string, title: string, family = "Smith"): Publication =
 
 /** The caller, u1, signed in, and a member of t1 or not. */
 const signedIn = (queryClient: QueryClient, member: boolean) => {
-  queryClient.setQueryData(["user-self"], { id: "u1" });
+  queryClient.setQueryData(selfQuery.queryKey, { id: "u1" } as never);
   queryClient.setQueryData(memberListQuery("t1").queryKey, [{ id: member ? "u1" : "u2" }]);
 };
 

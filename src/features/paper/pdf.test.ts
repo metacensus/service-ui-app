@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { maxFileBytesQuery, pdfError, pdfHint } from "./pdf";
+import { pdfError, pdfHint } from "./pdf";
+import { maxFileBytesQuery } from "./queries";
 
 const healthcheck = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { healthcheck } }));

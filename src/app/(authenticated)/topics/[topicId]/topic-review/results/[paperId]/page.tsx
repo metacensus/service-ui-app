@@ -1,8 +1,7 @@
 "use client";
 
-import { apiClient } from "@/lib/apiClient";
 import { useRouterLink } from "@/lib/routerLink";
-import { ResultsPager, RunResults, resultsIndexPath, useRunParam, useSortParam } from "@/features/extraction";
+import { ResultsPager, RunResults, resultsIndexPath, resultsPaperQuery, useRunParam, useSortParam } from "@/features/extraction";
 import { PaperLink } from "@/features/papers";
 import ReviewSubNav from "@/features/reviewer-workspace/components/ReviewSubNav";
 import { ApiError } from "@metacensus/library-api";
@@ -17,13 +16,7 @@ const TopicResults = ({
   const link = useRouterLink();
   const runParam = useRunParam();
   const sortParam = useSortParam();
-  const { data, error, isPending, refetch } = useQuery({
-    queryKey: ["extraction-paper", topicId, paperId],
-    queryFn: async () => {
-      const paper = await apiClient.unsigned.getPaper({ topicId, paperId });
-      return apiClient.unsigned.getPublication({ publicationId: paper.publicationId });
-    },
-  });
+  const { data, error, isPending, refetch } = useQuery(resultsPaperQuery(topicId, paperId));
 
   const body = () => {
     if (isPending) return <LoadingState label="Loading the paper" />;

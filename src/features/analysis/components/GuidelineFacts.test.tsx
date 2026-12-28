@@ -1,5 +1,5 @@
 import { Prop_Type, type Grade, type Question } from "@metacensus/library-api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -9,8 +9,7 @@ vi.mock("@/features/members", () => ({
 }));
 
 import { codedFailure } from "@/test/codedFailure";
-import { methodologyQuery, questionGradesQuery } from "../data/review";
-import { evidenceQuestionsQuery } from "../hooks/useEvidenceQuestions";
+import { methodologyQuery, questionGradesQuery, evidenceQuestionsQuery } from "../queries";
 import { methodology } from "../model/fixtures";
 import GuidelineFacts from "./GuidelineFacts";
 import type { Prop } from "../../../../types/Prop";
@@ -44,8 +43,8 @@ const grade = (userId: string, value: string, reason: string) =>
 
 function render(grades: Grade[] | Error = [grade("u1", "strong", "Two trials agree."), grade("u2", "weak", "")], questions?: Error) {
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  const failed = (key: readonly unknown[], error: Error) =>
-    client.getQueryCache().build(client, { queryKey: [...key] }).setState({ status: "error", error });
+  const failed = (queryKey: QueryKey, error: Error) =>
+    client.getQueryCache().build(client, { queryKey }).setState({ status: "error", error });
   if (grades instanceof Error) failed(questionGradesQuery("t1", "evq:1").queryKey, grades);
   else client.setQueryData(questionGradesQuery("t1", "evq:1").queryKey, grades);
   if (questions) failed(evidenceQuestionsQuery("t1").queryKey, questions);

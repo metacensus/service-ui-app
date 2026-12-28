@@ -2,7 +2,8 @@ import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/libra
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "@/lib/date";
 import { apiClient } from "@/lib/apiClient";
-import { type HitRow, hitKey, hitsQuery, hitsSummary, importHit, importRun } from "./hits";
+import { hitKey, hitsSummary, importHit, importRun } from "./hits";
+import { type HitRow, hitsQuery } from "./queries";
 
 const publication = (id: string): Publication => ({
   id,

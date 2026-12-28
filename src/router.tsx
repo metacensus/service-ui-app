@@ -17,7 +17,7 @@ import { SigningExplanation } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
 import { DocumentHead } from "@/components/DocumentHead";
-import { topicsQuery } from "@/hooks/useTopics";
+import { topicsQuery } from "@/hooks/queries";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
 import { gateKeys } from "@/lib/keys";
@@ -26,9 +26,8 @@ import queryClient from "@/lib/queryClient";
 import { returnSearch, toLogIn } from "@/lib/returnPath";
 import { LOGIN_PATH } from "@/lib/session";
 
-// Each page loads with its route: the router fetches a page's chunk before it
-// renders the route, so the page never suspends. The error and not-found pages
-// stay in the entry, so a chunk that fails to load still has a page to show.
+// The error and not-found pages stay in the entry, so a chunk that fails to
+// load still has a page to show.
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 import ErrorPage from "@/app/(marketing)/error/page";
 import { analysisSearch, walkSearch } from "@/features/analysis/model/place";

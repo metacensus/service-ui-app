@@ -1,7 +1,7 @@
 import { ApiError, encodeBase64, type DeviceLink } from "@metacensus/library-api";
 import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
 
-import { canSignQuery } from "@/hooks/useCanSign";
+import { canSignQuery } from "@/hooks/keys";
 import { apiClient } from "@/lib/apiClient";
 import { type Passkey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";

@@ -8,7 +8,8 @@ import { keysQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { canSignQuery, isSignUpKey, keyHeld, recheckSigning, useCanSign, useKeyAttention } from "./useCanSign";
+import { recheckSigning, useCanSign, useKeyAttention } from "./useCanSign";
+import { canSignQuery, isSignUpKey, keyHeld } from "./keys";
 
 const { getPasskey } = vi.hoisted(() => ({
   getPasskey: vi.fn<() => Promise<Passkey | undefined>>(),

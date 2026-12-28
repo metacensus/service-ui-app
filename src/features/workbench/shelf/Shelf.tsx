@@ -7,7 +7,7 @@ import { useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { findingsOf, notPoolableOnly, valueParts } from "../result/model";
-import { isRunning } from "../run/query";
+import { isRunning } from "../run/queries";
 import { Section, type SectionProps } from "../shell/section";
 import { AllResults } from "./AllResults";
 import { comparable, historyRows, modelIn, type Numbered } from "./history";

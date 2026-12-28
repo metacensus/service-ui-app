@@ -18,10 +18,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useState } from "react";
 import { pagesOf } from "@/features/topic-dashboard/model/pages";
 import { useRouterLink } from "@/lib/routerLink";
-import { papersQuery } from "../../data/papers";
+import { papersQuery } from "../../data/queries";
 import { publicationsOf } from "../../model/names";
 import { authorsLine, identifiersLine } from "../../model/publication";
-import { type HitRow, hitKey, hitsQuery, hitsSummary, type ImportProgress, importRun } from "../data/hits";
+import { hitKey, hitsSummary, type ImportProgress, importRun } from "../data/hits";
+import { type HitRow, hitsQuery } from "../data/queries";
 import {
   dateClause,
   type Field as TermField,

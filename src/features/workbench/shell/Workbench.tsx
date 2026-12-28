@@ -9,7 +9,7 @@ import { SessionDot } from "../chat/SessionDot";
 import { specMessages } from "../chat/seam";
 import { ChatThread } from "../chat/thread";
 import { specTarget, type Sandbox } from "../entry/model";
-import { analysesQuery } from "../entry/useExplorations";
+import { analysesQuery } from "../entry/queries";
 import { useProposals } from "../proposals/useProposals";
 import { useShelf } from "../shelf/useShelf";
 import { useSpec } from "../spec/useSpec";

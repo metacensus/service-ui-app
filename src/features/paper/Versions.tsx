@@ -18,12 +18,8 @@ import {
 import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
-import {
-  fileSource,
-  filesQuery,
-  stageLabel,
-  versionsQuery,
-} from "./files";
+import { fileSource, stageLabel } from "./files";
+import { filesQuery, versionsQuery } from "./queries";
 import { Upload } from "./Upload";
 
 function FileLabel({ file, users }: { file: PublicationFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {

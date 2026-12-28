@@ -1,7 +1,7 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
-import { propsQuery } from "@/hooks/useProps";
+import { propsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { Prop_Type } from "@metacensus/library-api";
 import { Button, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
 import { memberName, useTopicMembers } from "@/features/members";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { walkQuestionQuery } from "../data/review";
+import { walkQuestionQuery } from "../queries";
 import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
 import { holdOf } from "../model/evidenceQuestion";
 import { refusal } from "../model/refusal";

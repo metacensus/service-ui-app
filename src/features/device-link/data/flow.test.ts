@@ -1,4 +1,5 @@
 import { ApiError, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
+import { canSignQuery } from "@/hooks/keys";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -136,6 +137,6 @@ describe("signInWithNewKey", () => {
     await signInWithNewKey(new Uint8Array([1, 2, 3]), created);
 
     expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), { linking: created.credentialId });
-    expect(queryClient.getQueryData(["can-sign"])).toBe(true);
+    expect(queryClient.getQueryData(canSignQuery.queryKey)).toBe(true);
   });
 });

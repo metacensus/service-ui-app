@@ -8,7 +8,7 @@ import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion"
 import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
 import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
-import { canSignQuery } from "@/hooks/useCanSign";
+import { canSignQuery, sessionKeyQuery } from "@/hooks/keys";
 import { PasskeyError, passkeyCeremony, passkeyReasons } from "@/lib/passkey";
 import { markSigned, recordSigned, setSigningPhase, signatureMade, startFlight, type SigningPhase } from "@/lib/signingActivity";
 import { HINT_SIGNATURES, noteSignature } from "@/lib/signingMemory";
@@ -69,7 +69,7 @@ describe("SignPrompt", () => {
     setSigningPhase("waiting");
     queryClient.clear();
     queryClient.setQueryData(canSignQuery.queryKey, true);
-    queryClient.setQueryData(["session-key"], { credentialId: new ArrayBuffer(1), publicKey: "k", otherDevice: true });
+    queryClient.setQueryData(sessionKeyQuery.queryKey, { credentialId: new ArrayBuffer(1), publicKey: "k", otherDevice: true });
     const html = renderToStaticMarkup(
       <QueryClientProvider client={queryClient}>
         <SignPrompt signing="the statement" pending />

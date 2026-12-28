@@ -1,4 +1,5 @@
 import { ApiError, type Protocol } from "@metacensus/library-api";
+import { canonicalize, leaf } from "@metacensus/library-api/signing";
 import {
   queryOptions,
   useMutation,
@@ -62,3 +63,21 @@ export function saveError(error: unknown): string {
   }
   return "We couldn't save the protocol. Try again.";
 }
+
+/** A protocol's registrations, oldest first; kept under the protocol's key, so reading it again reads them too. */
+export const registrationsQuery = (topicId: string, protocolId: string) =>
+  queryOptions({
+    queryKey: [...protocolQuery(topicId).queryKey, "registrations", protocolId],
+    queryFn: () => apiClient.listProtocolRegistrationsSigned({ topicId, protocolId }),
+  });
+
+/**
+ * The `Leaf` of a protocol exactly as the API answered it, which is what a registration signs.
+ * Keyed by the protocol's content, so a save answered with the same `recorded` still reads anew.
+ */
+export const fingerprintQuery = (protocol: Protocol) =>
+  queryOptions({
+    queryKey: ["protocol-leaf", canonicalize(protocol)],
+    queryFn: () => leaf(protocol as unknown as Record<string, unknown>),
+    staleTime: Infinity,
+  });

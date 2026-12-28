@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { publicationsOf } from "../model/names";
-import type { PaperRow } from "./papers";
+import { papersQuery, type PaperRow } from "./queries";
 import { useTopicPapers } from "./names";
 
 const row = (id: string, recorded: string, title: string): PaperRow =>
@@ -30,7 +30,7 @@ function Names() {
 describe("useTopicPapers", () => {
   it("reads two papers of one year and author apart, and an unknown id as no year and its id", () => {
     const client = new QueryClient();
-    client.setQueryData(["papers", "topc:1"], rows);
+    client.setQueryData(papersQuery("topc:1").queryKey, rows);
     const html = renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <PaperNames papers={publicationsOf(rows)}>

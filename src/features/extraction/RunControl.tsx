@@ -2,7 +2,8 @@ import { Label, Select } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
 import { pickerRuns, runLabel, runSelection } from "./runModel";
-import { runSearch, runsQuery, useRunParam, useSortParam } from "./runQueries";
+import { runSearch, useRunParam, useSortParam } from "./runQueries";
+import { runsQuery } from "./queries";
 import { useNavigate } from "@tanstack/react-router";
 
 /** The one control of the run an Extraction page reads: a choice between runs, the run's name when

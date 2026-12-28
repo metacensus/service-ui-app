@@ -29,7 +29,7 @@ import { apiClient } from "@/lib/apiClient";
 import { cellEvidenceKeys } from "@/lib/cellEvidence";
 import type { Marks } from "../proposals/model";
 import { Section, type SectionProps, type SourceSlot } from "../shell/section";
-import { specQuery } from "../spec/useSpec";
+import { specQuery } from "../spec/queries";
 import { writeFailure } from "../spec/write";
 import { CLAUSES, checkCounts, fitOf, uncheckedFits, derivedChange, derivedReason, type DerivedCount } from "../your-data/model";
 import { useRunData } from "../your-data/useRunData";

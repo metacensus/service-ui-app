@@ -3,7 +3,7 @@ import { Analysis_Status, type Analysis } from "@metacensus/library-api";
 import { Button, ChatBlock } from "@metacensus/library-ui";
 import { sandboxLabel } from "../entry/model";
 import { AFTER_EARLIER_RESULT } from "../result/model";
-import { isRunning } from "./query";
+import { isRunning } from "./queries";
 
 /** The run's one line: what ran, and how it ended. */
 const runLine = (analysis: Analysis): string => {

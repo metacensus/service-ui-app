@@ -1,5 +1,5 @@
 import { papersQuery, screeningQuery } from "@/features/papers";
-import { topicVotesQuery, propsQuery } from "@/hooks/useProps";
+import { topicVotesQuery, propsQuery } from "@/hooks/queries";
 import { Prop_Type } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";

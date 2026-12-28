@@ -1,4 +1,5 @@
 import type { AnalysisSelection, Run } from "@metacensus/library-api";
+import { runResultsQuery } from "./queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -18,7 +19,7 @@ const selection = { runId: "r1", schemaVersion: "s1" } as unknown as AnalysisSel
 function render(vocabularies: boolean) {
   const client = new QueryClient();
   client.setQueryData(runsQuery("t1").queryKey, [run]);
-  client.setQueryData(["workbench-run-results", "t1", "r1", "s1"], { vocabularies: [], results: [] });
+  client.setQueryData(runResultsQuery(client, "t1", "r1", "s1").queryKey, { vocabularies: [], results: [] });
   if (vocabularies) client.setQueryData(vocabulariesQuery("t1", "r1").queryKey, []);
   let out: ReturnType<typeof useRunData> | undefined;
   const Probe = () => {

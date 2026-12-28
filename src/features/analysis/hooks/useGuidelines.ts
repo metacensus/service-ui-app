@@ -1,17 +1,11 @@
-import { ApiError, Prop_Type } from "@metacensus/library-api";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { guidelinesQuery } from "../queries";
+import { ApiError } from "@metacensus/library-api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { signedWriteError } from "@/components/shared/SignedWrite";
-import { propsQuery } from "@/hooks/useProps";
+import { propsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
-import { guidelineRequest, guidelinesOf, type GuidelineDraft } from "../model/guideline";
+import { guidelineRequest, type GuidelineDraft } from "../model/guideline";
 import { refusal } from "../model/refusal";
-
-/** A topic's guideline statements, newest first; under the topic's props, so proposing any prop rereads them. */
-export const guidelinesQuery = (topicId: string) =>
-  queryOptions({
-    queryKey: [...propsQuery(topicId).queryKey, Prop_Type.GuidelineStatement],
-    queryFn: async () => guidelinesOf(await apiClient.listPropsSigned({ topicId, type: Prop_Type.GuidelineStatement })),
-  });
 
 export const useGuidelines = (topicId: string) => useQuery(guidelinesQuery(topicId));
 

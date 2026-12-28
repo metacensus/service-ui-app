@@ -4,10 +4,11 @@ import { Link, useRouter, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { canSignQuery } from "@/hooks/useCanSign";
+import { canSignQuery } from "@/hooks/keys";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
-import { fresh, logInWithPasskey, loginChallengeQuery } from "@/lib/passkeyLogin";
+import { logInWithPasskey } from "@/lib/passkeyLogin";
+import { fresh, loginChallengeQuery } from "@/lib/queries";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";

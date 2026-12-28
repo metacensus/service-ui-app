@@ -1,5 +1,5 @@
 import { ApiError, type Question, type Result, type ResultSummary, type ReviewSet, type Run } from "@metacensus/library-api";
-import { Excerpt, runEntityName, runFieldNames, runTerms } from "@metacensus/library-ui";
+import { Excerpt, runEntityName, runTerms } from "@metacensus/library-ui";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import resultJson from "./testdata/Result.json";
@@ -9,7 +9,7 @@ import runWideJson from "./testdata/ReviewSet-run-wide.json";
 import runJson from "./testdata/Run.json";
 
 const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
-vi.mock("@tanstack/react-query", () => ({ useQuery, queryOptions: (o: unknown) => o }));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({ ...(await importOriginal<typeof import("@tanstack/react-query")>()), useQuery }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useLocation: ({ select }: { select: (l: { pathname: string; searchStr: string }) => unknown }) => select({ pathname: "/", searchStr: "" }),
@@ -27,7 +27,7 @@ vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboar
 
 import { hold, question } from "@/test/questions";
 import { RunResults, RunResultsView } from "./RunResults";
-import { retryUnlessRefused } from "./runQueries";
+import { retryUnlessRefused } from "./queries";
 import {
   cellSubject,
   pickerRuns,

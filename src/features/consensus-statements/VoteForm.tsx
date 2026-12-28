@@ -1,6 +1,6 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
-import { topicVotesKey } from "@/hooks/useProps";
+import { topicVotesKey } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import type { PropCitation, VoteSigned } from "@metacensus/library-api";
 import {
@@ -23,7 +23,6 @@ import {
   selectionIsBackward,
   selectionOffsetsWithin,
 } from "./statementCitations";
-
 
 const shortened = (text: string) => (text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text);
 
@@ -101,7 +100,6 @@ export function VoteForm({ topicId, statement, userId, mine, onCast, onCancel, o
   useEffect(() => {
     if (focusStatement) statementRef.current?.focus();
   }, [focusStatement]);
-
 
   // Rendering the mark collapses the native selection; a settled one is put back over the same words.
   const restored = useRef<(PropCitation & { backward: boolean }) | undefined>(undefined);

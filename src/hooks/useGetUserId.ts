@@ -1,11 +1,6 @@
-import { apiClient } from "@/lib/apiClient";
+import { selfQuery } from "./queries";
 import { useQuery } from "@tanstack/react-query";
 
-export const useSelf = () =>
-  useQuery({
-    queryKey: ["user-self"],
-    queryFn: () => apiClient.getSelf({}),
-    refetchInterval: 20000,
-  });
+export const useSelf = () => useQuery(selfQuery);
 
 export const useGetUserId = () => ({ userId: useSelf().data?.id });

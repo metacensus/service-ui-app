@@ -3,7 +3,8 @@ import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { badgesOf, sessionKeyQuery } from "@/components/shared/SignedWrite";
+import { badgesOf } from "@/components/shared/SignedWrite";
+import { sessionKeyQuery } from "@/hooks/keys";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";

@@ -4,16 +4,9 @@ import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@met
 import { Button, Field, Input, Label, Choice, Select, StatusLine } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
-import {
-  filesQuery,
-  stageLabels,
-  uploadReason,
-  uploadFile,
-  versionLabel,
-  versionsQuery,
-  type VersionChoice,
-} from "./files";
-import { maxFileBytesQuery, pdfError, pdfHint } from "./pdf";
+import { stageLabels, uploadReason, uploadFile, versionLabel, type VersionChoice } from "./files";
+import { filesQuery, versionsQuery, maxFileBytesQuery } from "./queries";
+import { pdfError, pdfHint } from "./pdf";
 
 /** The version select's value before a version is picked. */
 const choose = "";

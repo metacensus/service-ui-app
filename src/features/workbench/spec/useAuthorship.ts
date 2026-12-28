@@ -4,7 +4,7 @@ import { reasonOf, type ProvenanceMessage } from "@metacensus/library-ui";
 import { useUsers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { memberLabel } from "../memberLabel";
-import { revisionQuery } from "../shelf/revisions";
+import { revisionQuery } from "../shelf/queries";
 import { needed, removedParams, removedSteps, setBy, type RemovedParam, type RemovedStep, type SetBy } from "./authorship";
 
 /** A chip the agent set: the revision, the member who used the proposal as the page names them, the revision before it, and the agent's reason where its proposal gave one. */

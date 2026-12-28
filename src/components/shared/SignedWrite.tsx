@@ -1,7 +1,8 @@
+import { sessionKeyQuery } from "../../hooks/keys";
 import { useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
-import { queryOptions, useQuery } from "@tanstack/react-query";
-import { getPasskey, PasskeyError, passkeyReasons } from "@/lib/passkey";
+import { useQuery } from "@tanstack/react-query";
+import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { Button, type ButtonBadge, ConfirmDialog } from "@metacensus/library-ui";
 import { useRouterState } from "@tanstack/react-router";
@@ -162,13 +163,6 @@ export function SignPrompt({
     </p>
   );
 }
-
-/** The key the session signs with, read for whether another device holds it; log-in and sign-up store it, then clear the cache. */
-export const sessionKeyQuery = queryOptions({
-  queryKey: ["session-key"],
-  queryFn: async () => (await getPasskey()) ?? null,
-  staleTime: Infinity,
-});
 
 /** What a session with no key of the account's is told. */
 export const noKeyWords = `${passkeyReasons.unset} Sign in again with your passkey or your phone.`;

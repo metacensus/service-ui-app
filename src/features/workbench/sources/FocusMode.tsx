@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
 import { PdfReader } from "@metacensus/library-ui/pdf";
-import { passageQuery, usePaperSource, type PaperFile } from "./data";
+import { usePaperSource, type PaperFile } from "./data";
+import { passageQuery } from "./queries";
 import { whereOf, type Printed } from "./model";
 
 const PASSAGE_MARK = "passage";

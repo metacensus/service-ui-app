@@ -15,11 +15,7 @@ import { PdfReader, type PdfMark, type PdfSource } from "@metacensus/library-ui/
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import {
-  paperHeadingQuery,
-  questionDataQuery,
-  type PaperHeading,
-} from "../data/review";
+import { paperHeadingQuery, questionDataQuery, type PaperHeading } from "../queries";
 import {
   draftOf,
   nextPaper,

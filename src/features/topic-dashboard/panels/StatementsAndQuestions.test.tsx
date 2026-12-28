@@ -1,5 +1,5 @@
 import { evidenceQuestionsQuery } from "@/features/analysis";
-import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/queries";
 import { Prop_Type, Vote_Position, type Question } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";

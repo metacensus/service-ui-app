@@ -3,7 +3,7 @@ import { judgmentsQuery, resultsQuery, reviewSetsQuery, runsQuery } from "@/feat
 import { memberListQuery, userQuery } from "@/features/members/queries";
 import { papersQuery, screeningQuery } from "@/features/papers";
 import { protocolQuery } from "@/features/protocol/data/queries";
-import { propsQuery, topicVotesQuery, voteKey } from "@/hooks/useProps";
+import { propsQuery, propVotesQuery, topicVotesQuery } from "@/hooks/queries";
 import { Prop_Type, RunPaper_Outcome, Vote_Position } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider, type QueryKey } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -148,7 +148,7 @@ function draw(field: Field, failing: readonly string[] = []) {
     reviewSets: [reviewSetsQuery(T, "r1").queryKey, d.reviewSets],
     judgments: [judgmentsQuery(T, "r1").queryKey, d.judgments],
     protocol: [protocolQuery(T).queryKey, d.protocol],
-    questionVotes: [voteKey(T, "q"), d.questionVotes],
+    questionVotes: [propVotesQuery(T, "q").queryKey, d.questionVotes],
   };
   for (const [name, [key, value]] of Object.entries(reads)) {
     if (failing.includes(name)) client.getQueryCache().build(client, { queryKey: key }).setState({ status: "error", error: new Error("500") });

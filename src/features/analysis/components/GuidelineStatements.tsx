@@ -1,4 +1,4 @@
-import type { Methodology, MethodologyOption, Question } from "@metacensus/library-api";
+import type { MethodologyOption, Question } from "@metacensus/library-api";
 import {
   Button,
   Checkbox,
@@ -17,7 +17,7 @@ import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/compon
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useRouterLink } from "@/lib/routerLink";
-import { methodologyQuery } from "../data/review";
+import { methodologyQuery } from "../queries";
 import { proposeError, useGuidelines, useProposeGuideline } from "../hooks/useGuidelines";
 import {
   answeredQuestions,

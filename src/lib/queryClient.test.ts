@@ -1,4 +1,5 @@
 import { ApiError } from "@metacensus/library-api";
+import { selfQuery } from "@/hooks/queries";
 import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -8,7 +9,7 @@ import queryClient from "./queryClient";
 const retries = async (error: Error) => {
   const queryFn = vi.fn(() => Promise.reject(error));
   const observer = new QueryObserver(queryClient, {
-    queryKey: ["failing"],
+    queryKey: selfQuery.queryKey,
     queryFn,
     retryDelay: 0,
   });

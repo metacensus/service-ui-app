@@ -1,30 +1,12 @@
+import { registrationsQuery, fingerprintQuery, protocolQuery } from "./queries";
 import { ApiError, type Protocol } from "@metacensus/library-api";
-import { canonicalize, leaf } from "@metacensus/library-api/signing";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { leaf } from "@metacensus/library-api/signing";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, isUnserved } from "@/lib/apiClient";
-import { protocolQuery } from "./queries";
-
-/** A protocol's registrations, oldest first; kept under the protocol's key, so reading it again reads them too. */
-const registrationsQuery = (topicId: string, protocolId: string) =>
-  queryOptions({
-    queryKey: [...protocolQuery(topicId).queryKey, "registrations", protocolId],
-    queryFn: () => apiClient.listProtocolRegistrationsSigned({ topicId, protocolId }),
-  });
 
 export const useRegistrations = (topicId: string, protocolId: string) =>
   useQuery(registrationsQuery(topicId, protocolId));
-
-/**
- * The `Leaf` of a protocol exactly as the API answered it, which is what a registration signs.
- * Keyed by the protocol's content, so a save answered with the same `recorded` still reads anew.
- */
-const fingerprintQuery = (protocol: Protocol) =>
-  queryOptions({
-    queryKey: ["protocol-leaf", canonicalize(protocol)],
-    queryFn: () => leaf(protocol as unknown as Record<string, unknown>),
-    staleTime: Infinity,
-  });
 
 export const useFingerprint = (protocol: Protocol) => useQuery(fingerprintQuery(protocol));
 

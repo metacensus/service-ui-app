@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { listPropsSigned, createProp } = vi.hoisted(() => ({ listPropsSigned: vi.fn(), createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { listPropsSigned, createProp } }));
 
-import { paperScreeningQuery, proposeScreening, screeningQuery } from "./screening";
+import { proposeScreening } from "./screening";
+import { paperScreeningQuery, screeningQuery } from "./queries";
 
 describe("screening reads and writes", () => {
   beforeEach(() => vi.clearAllMocks());

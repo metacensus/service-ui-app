@@ -1,36 +1,8 @@
-import { getPasskey, type Passkey, passkeyKeyId } from "@/lib/passkey";
-import { accountKeyId } from "@/lib/passkeyLogin";
+import { canSignQuery } from "./keys";
 import queryClient from "@/lib/queryClient";
 import { keysQuery } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
-import { queryOptions, useQuery } from "@tanstack/react-query";
-
-/** Whether `passkey` is the key the account signed up with, which `ListKeys` does not list. */
-export async function isSignUpKey(passkey: Passkey): Promise<boolean> {
-  return (await passkeyKeyId(passkey)) === (await accountKeyId());
-}
-
-/** Which of the account's keys `passkey` is: the one it signed up with, a listed one, or neither. */
-export async function keyHeld(passkey: Passkey): Promise<"signUp" | "listed" | undefined> {
-  if (await isSignUpKey(passkey)) return "signUp";
-  const listed = await queryClient.ensureQueryData(keysQuery);
-  return listed.some((key) => key.publicKey === passkey.publicKey) ? "listed" : undefined;
-}
-
-/**
- * Whether this session holds a key the signed-in account holds.
- * Sign-up and log-in clear the cache, a write the API rejects reads it again,
- * and so does a return to the window, which sees another tab's sign-up.
- */
-export const canSignQuery = queryOptions({
-  queryKey: ["can-sign"],
-  queryFn: async (): Promise<boolean> => {
-    const passkey = await getPasskey();
-    return passkey ? (await keyHeld(passkey)) !== undefined : false;
-  },
-  staleTime: Infinity,
-  refetchOnWindowFocus: "always",
-});
+import { useQuery } from "@tanstack/react-query";
 
 /** A rejected write may be a signature by a key the account no longer matches, so read again. */
 export function recheckSigning(error: unknown): void {
