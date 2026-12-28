@@ -12,7 +12,7 @@ export type AgentMarkProps = {
   onAsk: (line: Element) => void;
 };
 
-/** The mark on a chip the agent set: an "agent" pill that names the revision on hover and focus, and, pressed, says who used the proposal and what the chip was, with Ask why. */
+/** The mark on a chip the agent set: an "agent" pill that says on hover and focus the revision that set the chip and what it was (no part of the data part holds a reason, so none is shown), and, pressed, says who used the proposal and what the chip was, with Ask why. */
 export const AgentMark = ({ revision, by, was, label, onAsk }: AgentMarkProps) => {
   const root = useRef<HTMLSpanElement>(null);
   return (
@@ -23,7 +23,7 @@ export const AgentMark = ({ revision, by, was, label, onAsk }: AgentMarkProps) =
             agent
           </span>
         }
-        label={label ?? `agent, set in rev ${revision}`}
+        label={label ?? `agent, set in rev ${revision}${was === undefined ? "" : `, was ${was}`}`}
         variant="text"
         className="max-w-[min(22rem,100vw-2rem)]"
       >
