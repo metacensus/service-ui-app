@@ -45,11 +45,18 @@ export function RowCell({
     <span className={cn("flex min-w-0", rule)} role="gridcell">
       <Preview
         details={
-          <Details name={head} of={shown.mark}>
-            <span className="break-words">
-              <ShownText full shown={shown} />
-            </span>
-          </Details>
+          <Details
+            name={head}
+            of={shown.mark}
+            rows={[
+              [
+                "Value",
+                <span className="break-words" key="value">
+                  <ShownText full shown={shown} />
+                </span>,
+              ],
+            ]}
+          />
         }
       >
         <button
