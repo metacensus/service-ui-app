@@ -165,9 +165,18 @@ describe("the agent's mark", () => {
     expect(markup).toMatch(/>Measure<\/span>.*aria-label="agent, set in rev 4, was [^"]*".*>Counts</);
   });
 
-  it("says in its hover what the chip was, using its line's words, and no reason", () => {
+  it("says in its hover what the chip was, using its line's words, and no reason where the proposal gave none", () => {
     const markup = render({ marks: { set } });
     expect(markup).toContain('aria-label="agent, set in rev 4, was not set"');
+    expect(markup).not.toContain("The agent&#x27;s reason");
+  });
+
+  it("adds the agent's reason beside what changed on the chip it gave one for", () => {
+    const why = "The responses are the event the question asks about.";
+    const markup = render({ marks: { set: (part) => (part === AnalysisSpec_Part.Outcome ? { ...set(part)!, why } : set(part)) } });
+    expect(markup).toContain(`aria-label="agent, set in rev 4, was not set. The agent&#x27;s reason: ${why}"`);
+    expect(markup.match(/The agent&#x27;s reason/g)).toHaveLength(1);
+    expect(markup).toContain('aria-label="agent, set in rev 4, was ');
   });
 
   it("draws no mark, and no flash, with no marks", () => {

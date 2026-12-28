@@ -1,3 +1,4 @@
+import { AnalysisSpec_Part } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { agentMessage as agents, memberMessage as mine, proposalOver, sampleFixture } from "../fake/fixtures";
 import { replyOf, specMessages } from "./seam";
@@ -5,8 +6,9 @@ import { replyOf, specMessages } from "./seam";
 describe("the chat seam", () => {
   it("draws an agent's proposal as its whole update, an about as an explanation, and the rest as text", () => {
     const spec = sampleFixture().specs[0]!;
-    const proposal = proposalOver(spec, { question: "Q" });
-    expect(replyOf(agents(2, "Renames it.", { proposal }))).toMatchObject({ kind: "proposal", effect: "Renames it.", patch: { question: "Q", plan: spec.plan }, seq: 2, baseRevision: proposal.baseRevision });
+    const reasons = [{ part: AnalysisSpec_Part.Question, key: "", param: "", why: "The question reads better as a rate." }];
+    const proposal = proposalOver(spec, { question: "Q" }, reasons);
+    expect(replyOf(agents(2, "Renames it.", { proposal }))).toMatchObject({ kind: "proposal", effect: "Renames it.", patch: { question: "Q", plan: spec.plan }, seq: 2, baseRevision: proposal.baseRevision, reasons });
     expect(replyOf(agents(2, "Because…", { about: { analysisId: "", step: "", ref: "", quote: "Odds ratio" } }))).toEqual({
       kind: "explanation",
       quote: { element: "Canvas", text: "Odds ratio" },

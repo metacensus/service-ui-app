@@ -41,9 +41,13 @@ for (const [group, text] of [
 ] as const) {
   test(`the info button after ${group} opens its text by pointer and by keyboard, and Escape closes it`, async ({ page }) => {
     const yourData = await open(page);
-    const info = yourData.getByRole("group", { name: group }).getByRole("button", { name: text });
+    const parts = yourData.getByRole("group", { name: group });
+    const info = parts.getByRole("button", { name: text });
     const tip = page.locator(".mc-tooltip", { hasText: text });
     await expect(tip).toHaveCount(0);
+    // A tooltip closes when the page scrolls, and focusing a control past the fold scrolls the page smoothly,
+    // so the group sits in view before any focus moves.
+    await parts.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
 
     // React Aria counts a hover once the pointer has moved on the page.
     await page.mouse.move(1, 1);
@@ -52,7 +56,7 @@ for (const [group, text] of [
     await page.mouse.move(5, 5);
     await expect(tip).toHaveCount(0);
 
-    await yourData.getByRole("group", { name: group }).locator("ul button").first().focus();
+    await parts.locator("ul button").first().focus();
     await page.keyboard.press("Shift+Tab");
     await expect(info).toBeFocused();
     await expect(tip).toBeVisible();

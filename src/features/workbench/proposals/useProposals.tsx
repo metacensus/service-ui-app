@@ -174,7 +174,8 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
     (lowest, entry) => (entry.from === "agent" && entry.reply.kind === "proposal" ? Math.min(lowest ?? Infinity, entry.reply.baseRevision) : lowest),
     undefined,
   );
-  const set = useAuthorship(topicId, spec.latest, since);
+  const messages = thread.flatMap((entry) => (entry.from === "agent" && entry.reply.kind === "proposal" ? [{ seq: entry.reply.seq, proposal: { reasons: entry.reply.reasons } }] : []));
+  const set = useAuthorship(topicId, spec.latest, since, messages);
   const live = newest >= 0 && !acted.has(newest) ? thread[newest] : undefined;
   const patch = live?.from === "agent" && live.reply.kind === "proposal" ? live.reply.patch : undefined;
   return {
