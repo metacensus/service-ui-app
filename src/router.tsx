@@ -3,9 +3,12 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
+  type AsyncRouteComponent,
 } from "@tanstack/react-router";
 import { DisplayControls } from "@metacensus/library-ui";
+import type { ReactNode } from "react";
 
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
@@ -23,40 +26,14 @@ import queryClient from "@/lib/queryClient";
 import { returnSearch, toLogIn } from "@/lib/returnPath";
 import { LOGIN_PATH } from "@/lib/session";
 
-// Auth pages. The public pages are a separate site.
-import LogIn from "@/app/(marketing)/log-in/page";
-import SignUp from "@/app/(marketing)/sign-up/page";
-import AddDevicePage from "@/app/(marketing)/device/page";
+// Each page loads with its route: the router fetches a page's chunk before it
+// renders the route, so the page never suspends. The error and not-found pages
+// stay in the entry, so a chunk that fails to load still has a page to show.
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 import ErrorPage from "@/app/(marketing)/error/page";
-
-// Authenticated pages
-import Dashboard from "@/app/(authenticated)/dashboard/page";
-import Account from "@/app/(authenticated)/account/page";
-import { ApproveDevice } from "@/features/device-link";
-import { TopicDashboard } from "@/features/topic-dashboard";
-import { Papers } from "@/features/papers";
-import TopicPaper from "@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page";
-import { ConsensusStatementsPage } from "@/features/consensus-statements";
-import { ProtocolPage } from "@/features/protocol";
-import TopicResultsIndex from "@/app/(authenticated)/topics/[topicId]/topic-review/results/page";
-import TopicResults from "@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page";
-import TopicReview from "@/app/(authenticated)/topics/[topicId]/topic-review/page";
-import TopicReviewUnit from "@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page";
-import TopicReviewSchema from "@/app/(authenticated)/topics/[topicId]/topic-review/schema/page";
-import TopicReviewData from "@/app/(authenticated)/topics/[topicId]/topic-review/data/page";
-import {
-  Analysis,
-  analysisSearch,
-  walkSearch,
-  OverallStepPage,
-  PaperStepPage,
-  OpenWalkPage,
-  QuestionReview,
-} from "@/features/analysis";
-import { Workbench, WorkbenchEntry, sandboxOf } from "@/features/workbench";
-import { TopicsPage, topicsSearch } from "@/features/topics";
-import { MembersPage } from "@/features/members";
+import { analysisSearch, walkSearch } from "@/features/analysis/model/place";
+import { sandboxOf } from "@/features/workbench/entry/model";
+import { topicsSearch } from "@/features/topics/topicsSearch";
 import { TABLE_STATE_PARAMS } from "@/features/reviewer-workspace/model/returnContext";
 import {
   parseDataMode,
@@ -64,8 +41,39 @@ import {
   resolveDataMode,
 } from "@/features/reviewer-workspace/model/dataMode";
 
-import TopicLayout from "@/components/partials/TopicLayout";
 import TopicTabHeading from "@/components/partials/TopicTabHeading";
+
+const LogIn = lazyRouteComponent(() => import("@/app/(marketing)/log-in/page"));
+const SignUp = lazyRouteComponent(() => import("@/app/(marketing)/sign-up/page"));
+const AddDevicePage = lazyRouteComponent(() => import("@/app/(marketing)/device/page"));
+const Dashboard = lazyRouteComponent(() => import("@/app/(authenticated)/dashboard/page"));
+const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/page"));
+const ApproveDevice = lazyRouteComponent(() => import("@/features/device-link"), "ApproveDevice");
+const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "TopicsPage");
+const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
+const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
+const Papers = lazyRouteComponent(() => import("@/features/papers"), "Papers");
+const TopicPaper = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page"));
+const MembersPage = lazyRouteComponent(() => import("@/features/members"), "MembersPage");
+const ConsensusStatementsPage = lazyRouteComponent(() => import("@/features/consensus-statements"), "ConsensusStatementsPage");
+const ProtocolPage = lazyRouteComponent(() => import("@/features/protocol"), "ProtocolPage");
+const TopicResultsIndex = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/results/page"));
+const TopicResults = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page"));
+const TopicReview = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/page"));
+const TopicReviewUnit = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page"));
+const TopicReviewSchema = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/schema/page"));
+const TopicReviewData = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-review/data/page"));
+const Analysis = lazyRouteComponent(() => import("@/features/analysis"), "Analysis");
+const QuestionReview = lazyRouteComponent(() => import("@/features/analysis"), "QuestionReview");
+const OpenWalkPage = lazyRouteComponent(() => import("@/features/analysis"), "OpenWalkPage");
+const PaperStepPage = lazyRouteComponent(() => import("@/features/analysis"), "PaperStepPage");
+const OverallStepPage = lazyRouteComponent(() => import("@/features/analysis"), "OverallStepPage");
+const WorkbenchEntry = lazyRouteComponent(() => import("@/features/workbench"), "WorkbenchEntry");
+const Workbench = lazyRouteComponent(() => import("@/features/workbench"), "Workbench");
+
+/** A route component that reads its params and renders a lazy page: the router preloads the page as it would its own. */
+const rendering = <C extends () => ReactNode>(component: C, page: Pick<AsyncRouteComponent<never>, "preload">) =>
+  Object.assign(component, { preload: page.preload });
 
 // ---------------------------------------------------------------------------
 // Root route — ports `app/layout.tsx` + `app/providers.tsx`.
@@ -120,14 +128,14 @@ const topicLayoutRoute = createRoute({
       .catch(() => undefined);
     return { topicName: topics?.find((t) => t.id === params.topicId)?.content?.name };
   },
-  component: function TopicRoute() {
+  component: rendering(function TopicRoute() {
     const { topicId } = topicLayoutRoute.useParams();
     return (
       <TopicLayout topicId={topicId}>
         <Outlet />
       </TopicLayout>
     );
-  },
+  }, TopicLayout),
 });
 
 // A topic sub-page's head: "Papers · <topic name> | MetaCensus".
@@ -236,10 +244,10 @@ const topicDashboardRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-dashboard",
   head: topicHead("Dashboard"),
-  component: function TopicDashboardRoute() {
+  component: rendering(function TopicDashboardRoute() {
     const { topicId } = topicDashboardRoute.useParams();
     return <TopicDashboard topicId={topicId} />;
-  },
+  }, TopicDashboard),
 });
 
 // The old Details address opens the dashboard, which holds what it showed.
@@ -256,7 +264,7 @@ const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
   head: topicPapersTab.head,
-  component: function TopicPapersRoute() {
+  component: rendering(function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
     return (
       <>
@@ -264,17 +272,17 @@ const topicPapersRoute = createRoute({
         <Papers topicId={topicId} />
       </>
     );
-  },
+  }, Papers),
 });
 
 const topicPaperRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers/$paperId",
   head: topicHead("Paper"),
-  component: function TopicPaperRoute() {
+  component: rendering(function TopicPaperRoute() {
     const { topicId, paperId } = topicPaperRoute.useParams();
     return <TopicPaper params={{ topicId, paperId }} />;
-  },
+  }, TopicPaper),
 });
 
 const topicMembersTab = topicTab("Members");
@@ -282,7 +290,7 @@ const topicMembersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-members",
   head: topicMembersTab.head,
-  component: function TopicMembersRoute() {
+  component: rendering(function TopicMembersRoute() {
     const { topicId } = topicMembersRoute.useParams();
     return (
       <>
@@ -290,7 +298,7 @@ const topicMembersRoute = createRoute({
         <MembersPage topicId={topicId} />
       </>
     );
-  },
+  }, MembersPage),
 });
 
 // The old Contributors address, which bookmarks and old links still use, opens Members.
@@ -307,7 +315,7 @@ const topicConsensusStatementsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-consensus-statements",
   head: topicConsensusStatementsTab.head,
-  component: function TopicConsensusStatementsRoute() {
+  component: rendering(function TopicConsensusStatementsRoute() {
     const { topicId } = topicConsensusStatementsRoute.useParams();
     return (
       <>
@@ -315,7 +323,7 @@ const topicConsensusStatementsRoute = createRoute({
         <ConsensusStatementsPage topicId={topicId} />
       </>
     );
-  },
+  }, ConsensusStatementsPage),
 });
 
 const topicProtocolTab = topicTab("Protocol");
@@ -323,7 +331,7 @@ const topicProtocolRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-protocol",
   head: topicProtocolTab.head,
-  component: function TopicProtocolRoute() {
+  component: rendering(function TopicProtocolRoute() {
     const { topicId } = topicProtocolRoute.useParams();
     return (
       <>
@@ -331,7 +339,7 @@ const topicProtocolRoute = createRoute({
         <ProtocolPage topicId={topicId} />
       </>
     );
-  },
+  }, ProtocolPage),
 });
 
 // The old Extraction addresses: `topic-extraction` opens Schema, and `topic-extraction/$paperId` opens that paper's result.
@@ -355,40 +363,40 @@ const topicResultsIndexRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/results",
   head: topicHead("Extraction"),
-  component: function TopicResultsIndexRoute() {
+  component: rendering(function TopicResultsIndexRoute() {
     const { topicId } = topicResultsIndexRoute.useParams();
     return <TopicResultsIndex params={{ topicId }} />;
-  },
+  }, TopicResultsIndex),
 });
 
 const topicResultsRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/results/$paperId",
   head: topicHead("Extraction"),
-  component: function TopicResultsRoute() {
+  component: rendering(function TopicResultsRoute() {
     const { topicId, paperId } = topicResultsRoute.useParams();
     return <TopicResults params={{ topicId, paperId }} />;
-  },
+  }, TopicResults),
 });
 
 const topicReviewRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review",
   head: topicHead("Review"),
-  component: function TopicReviewRoute() {
+  component: rendering(function TopicReviewRoute() {
     const { topicId } = topicReviewRoute.useParams();
     return <TopicReview params={{ topicId }} />;
-  },
+  }, TopicReview),
 });
 
 const topicReviewUnitRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/units/$unitId",
   head: topicHead("Review"),
-  component: function TopicReviewUnitRoute() {
+  component: rendering(function TopicReviewUnitRoute() {
     const { topicId, unitId } = topicReviewUnitRoute.useParams();
     return <TopicReviewUnit params={{ topicId, unitId }} />;
-  },
+  }, TopicReviewUnit),
 });
 
 const topicReviewSchemaTab = topicTab("Schema");
@@ -396,7 +404,7 @@ const topicReviewSchemaRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-review/schema",
   head: topicReviewSchemaTab.head,
-  component: function TopicReviewSchemaRoute() {
+  component: rendering(function TopicReviewSchemaRoute() {
     const { topicId } = topicReviewSchemaRoute.useParams();
     return (
       <>
@@ -404,7 +412,7 @@ const topicReviewSchemaRoute = createRoute({
         <TopicReviewSchema params={{ topicId }} />
       </>
     );
-  },
+  }, TopicReviewSchema),
 });
 
 const topicReviewDataRoute = createRoute({
@@ -431,10 +439,10 @@ const topicReviewDataRoute = createRoute({
       search: { ...search, mode: resolveDataMode(null, stored) },
     });
   },
-  component: function TopicReviewDataRoute() {
+  component: rendering(function TopicReviewDataRoute() {
     const { topicId } = topicReviewDataRoute.useParams();
     return <TopicReviewData params={{ topicId }} />;
-  },
+  }, TopicReviewData),
 });
 
 const topicAnalysisRoute = createRoute({
@@ -442,10 +450,10 @@ const topicAnalysisRoute = createRoute({
   path: "topic-analysis",
   validateSearch: analysisSearch,
   head: topicHead("Analysis"),
-  component: function TopicAnalysisRoute() {
+  component: rendering(function TopicAnalysisRoute() {
     const { topicId } = topicAnalysisRoute.useParams();
     return <Analysis topicId={topicId} />;
-  },
+  }, Analysis),
 });
 
 // One evidence question, worked paper by paper and then answered overall; the
@@ -454,14 +462,14 @@ const topicAnalysisQuestionRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-analysis/questions/$questionId",
   head: topicHead("Analysis"),
-  component: function TopicAnalysisQuestionRoute() {
+  component: rendering(function TopicAnalysisQuestionRoute() {
     const { topicId, questionId } = topicAnalysisQuestionRoute.useParams();
     return (
       <QuestionReview key={questionId} topicId={topicId} questionId={questionId}>
         <Outlet />
       </QuestionReview>
     );
-  },
+  }, QuestionReview),
 });
 
 const topicAnalysisOpenRoute = createRoute({
@@ -474,11 +482,11 @@ const topicAnalysisPaperRoute = createRoute({
   getParentRoute: () => topicAnalysisQuestionRoute,
   path: "papers/$paperId",
   validateSearch: walkSearch,
-  component: function TopicAnalysisPaperRoute() {
+  component: rendering(function TopicAnalysisPaperRoute() {
     const { questionId, paperId } = topicAnalysisPaperRoute.useParams();
     const { criterion } = topicAnalysisPaperRoute.useSearch();
     return <PaperStepPage key={`${questionId}/${paperId}`} paperId={paperId} criterion={criterion} />;
-  },
+  }, PaperStepPage),
 });
 
 const topicAnalysisAnswerRoute = createRoute({
@@ -491,10 +499,10 @@ const topicWorkbenchRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-workbench",
   head: topicHead("Workbench"),
-  component: function TopicWorkbenchRoute() {
+  component: rendering(function TopicWorkbenchRoute() {
     const { topicId } = topicWorkbenchRoute.useParams();
     return <WorkbenchEntry topicId={topicId} />;
-  },
+  }, WorkbenchEntry),
 });
 
 const topicWorkbenchSpecRoute = createRoute({
@@ -502,11 +510,11 @@ const topicWorkbenchSpecRoute = createRoute({
   path: "topic-workbench/$analysisSpecId",
   head: topicHead("Workbench"),
   validateSearch: (search: Record<string, unknown>) => ({ sandbox: sandboxOf(search.sandbox) }),
-  component: function TopicWorkbenchSpecRoute() {
+  component: rendering(function TopicWorkbenchSpecRoute() {
     const { topicId, analysisSpecId } = topicWorkbenchSpecRoute.useParams();
     const { sandbox } = topicWorkbenchSpecRoute.useSearch();
     return <Workbench key={analysisSpecId} topicId={topicId} analysisSpecId={analysisSpecId} sandbox={sandbox} />;
-  },
+  }, Workbench),
 });
 
 // ---------------------------------------------------------------------------
