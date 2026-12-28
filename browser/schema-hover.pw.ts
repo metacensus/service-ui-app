@@ -93,6 +93,8 @@ const serve = async (page: Page) => {
 const DRAWER = '[data-testid="table-drawer"]';
 const SCOPES = ['[data-testid="schema-legend"]', '[data-testid="schema-tree"]', DRAWER];
 const OVERLAY = ".mc-tooltip, .mc-preview";
+/** The retries of a wait on the page: a tooltip shows or hides in tens of milliseconds, and the default retries spread over a second. */
+const QUICK = { intervals: [10, 20, 40, 80] };
 
 /** One element the audit hovers and focuses, by the marker `collect` gives it. */
 type Found = { at: string; selector: string; name: string; why: string; focusable: boolean; clipped: string[] };
@@ -200,7 +202,7 @@ const quiet = async (page: Page, settle = true) => {
   const box = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
   await page.mouse.move(box.x + 2, box.y + 2);
   await page.mouse.move(box.x + 8, box.y + box.height / 2, { steps: 3 });
-  if (settle) await expect(page.locator(OVERLAY)).toHaveCount(0);
+  if (settle) await expect.poll(() => page.locator(OVERLAY).count(), QUICK).toBe(0);
 };
 
 /**
@@ -287,7 +289,7 @@ const ownOverlay = (page: Page, at: string) =>
   );
 /** Waits for the element's own overlay, and returns whether it showed. */
 const showsOwn = (page: Page, at: string) =>
-  expect.poll(() => ownOverlay(page, at), { timeout: 2000 }).not.toBeNull().then(() => true, () => false);
+  expect.poll(() => ownOverlay(page, at), { timeout: 2000, ...QUICK }).not.toBeNull().then(() => true, () => false);
 
 /**
  * Runs the audit over `scopes`, by default the legend, the tree and the drawer, whichever are open: each element it
@@ -319,7 +321,7 @@ async function audit(page: Page, seen: Set<string>, scopes?: string[]) {
         const words = (await ownOverlay(page, item.at)) ?? "";
         return item.clipped.filter((piece) => !words.includes(piece.replace(/\s+/g, " ")));
       };
-      const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000 }).toBe(0).then(() => [], () => lostWords());
+      const lost = await expect.poll(async () => (await lostWords()).length, { timeout: 2000, ...QUICK }).toBe(0).then(() => [], () => lostWords());
       if (lost.length > 0) faults.push(`${said} is clipped, and its overlay leaves out ${JSON.stringify(lost)}`);
     }
     await quiet(page);
@@ -420,7 +422,7 @@ test.describe("every control and mark on the Schema page names itself on hover a
 
 test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a gap with no reason reads \"Not given\" from the run's terms", async ({ page }) => {
   await load(page);
-  const preview = page.locator(".mc-preview");
+  const preview = page.locator(".mc-preview:not([data-exiting])");
   await pointAt(page, page.locator('[data-strip]').first());
   await expect(preview).toContainText("study");
   await expect(preview).toContainText("2 rows");
