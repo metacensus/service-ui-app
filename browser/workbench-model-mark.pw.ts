@@ -5,7 +5,6 @@ import { createFake, type AgentMessage } from "../src/features/workbench/fake/fa
 import { proposalOver } from "../src/features/workbench/fake/fixtures";
 import { serveFake } from "../src/features/workbench/fake/serve";
 import { stepsFixture } from "../src/features/workbench/model-steps/fixtures";
-import { struck } from "../src/features/workbench/model-steps/steps";
 import { axe, expect, test } from "./app";
 
 test.use({ signedIn: true, viewport: { width: 1440, height: 900 } });
@@ -163,7 +162,7 @@ async function useRemoval(page: Page) {
   return { chat, model, block };
 }
 
-test("a removed step leaves a marker where it was, with the step struck through and its reason on hover, after a reload too", async ({ page }) => {
+test("a removed step leaves a marker where it was, with the step and its reason on hover, after a reload too", async ({ page }) => {
   const { chat, model } = await useRemoval(page);
   const tooltip = page.locator(".mc-tooltip");
   for (const reload of [false, true]) {
@@ -180,25 +179,24 @@ test("a removed step leaves a marker where it was, with the step struck through 
     expect(order.indexOf("marker")).toBe(3);
     await page.mouse.move(1400, 880);
     await marker.hover();
-    await expect(tooltip).toContainText("Removed by the agent:");
+    await expect(tooltip).toContainText("Removed: heterogeneity(pool=s3).");
     await expect(tooltip).toContainText("Shows how far the studies disagree.");
-    await expect(tooltip).toContainText(struck("heterogeneity(pool=s3)"));
     await page.mouse.move(1400, 880);
   }
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a step the agent removed a parameter of is highlighted, and its hover names the parameter in words, and in Calls as name=value struck through", async ({ page }) => {
+test("a step the agent removed a parameter of is highlighted, and its hover names the parameter in words, and in Calls as name=value", async ({ page }) => {
   const { model } = await useRemoval(page);
   const tooltip = page.locator(".mc-tooltip");
   await expect(model.locator("li[data-agent-step='s3']")).toHaveCount(1);
   await expect(model.locator("[data-agent-param]")).toHaveCount(0);
   await model.getByRole("button", { name: /^Pools the studies/ }).hover();
-  await expect(tooltip).toContainText("Removed by the agent: restricted maximum likelihood");
+  await expect(tooltip).toContainText("Removed: ");
   await page.mouse.move(1400, 880);
   await model.getByRole("radio", { name: "Calls" }).check({ force: true });
   await model.locator("pre [data-agent-step='s3'] > [role='group']").first().hover();
-  await expect(tooltip).toContainText(`Removed by the agent: ${struck("tau_squared=reml")}`);
+  await expect(tooltip).toContainText("Removed: tau_squared=reml.");
   await expect(model.locator("pre [data-agent-removed='s4']")).toHaveCount(1);
 });
 

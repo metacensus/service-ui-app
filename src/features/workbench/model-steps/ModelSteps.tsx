@@ -151,7 +151,7 @@ const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep;
   );
 };
 
-/** The small marker a step the agent removed leaves where it was, drawn as the highlight of a step the agent set, with the step struck through and its reason on hover. */
+/** The small marker a step the agent removed leaves where it was, drawn as the highlight of a step the agent set, with the step and its reason on hover. */
 const Gone = ({ removed }: { removed: RemovedStep }) => (
   <Tooltip label={removedNote(removed)}>
     <span role="group" tabIndex={0} className={`inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)`} data-agent-removed={removed.step.step} />
