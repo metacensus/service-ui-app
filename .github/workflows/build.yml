@@ -63,8 +63,8 @@ jobs:
       - name: Install dependencies
         run: make deps
 
-      - name: Type-check and run the Vitest tests
-        run: make typecheck test
+      - name: Type-check, lint and run the Vitest tests
+        run: make typecheck lint test
 
   browser:
     needs: tree

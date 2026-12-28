@@ -1,4 +1,4 @@
-.PHONY: help deps browsers typecheck knip test build test-browser test-image e2e check
+.PHONY: help deps browsers typecheck lint knip test build test-browser test-image e2e check
 .DEFAULT_GOAL := help
 
 help: ## — list the targets
@@ -14,6 +14,9 @@ browsers: ## — install the browsers in BROWSERS and, on Linux, their system li
 
 typecheck: ## — tsc without emit
 	pnpm -s tsc
+
+lint: ## — eslint, refusing any warning; inline eslint comments are ignored, so a rule is turned off only in eslint.config.js
+	pnpm exec eslint --no-inline-config --max-warnings 0 .
 
 knip: ## — fail on a file, dependency or export nothing imports
 	pnpm exec knip
@@ -33,4 +36,4 @@ test-image: ## — run the image SERVICE_IMAGE and probe what it serves
 e2e: ## — Chromium against the standard API and Postgres (requires Docker)
 	pnpm e2e
 
-check: typecheck knip test test-browser ## — the required Node checks
+check: typecheck lint knip test test-browser ## — the required Node checks
