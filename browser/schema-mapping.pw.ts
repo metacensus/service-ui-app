@@ -285,7 +285,7 @@ test("the kind icons are named in their button's preview, in the list and on a w
 test("a printed field's entry previews the fields that read it, counted", async ({ page }) => {
   await open(page);
   await entryOf(page, "label_printed").hover();
-  await expect(page.locator(".mc-preview")).toHaveText(/label printed.*printed wording.*Read by 2 fields: label, label alt/);
+  await expect(page.locator(".mc-preview")).toHaveText(/label printed.*printed wording.*Read by.*2 fields: label, label alt/);
 });
 
 test("a click selects: the box is marked, its path keeps its look, the rest dims, and nothing moves", async ({ page }) => {
@@ -523,7 +523,7 @@ test("focus previews a value too, and Enter and a click still select it", async 
 test("a value whose entry has neither scope nor excludes previews its name, kind and rows alone", async ({ page }) => {
   await open(page);
   await node(page, "v:labels:b").hover();
-  await expect(preview(page)).toHaveText(/^Beta\s*value\s*1 row$/);
+  await expect(preview(page)).toHaveText(/^BetaKindvalueRows1 row$/);
   await expect(node(page, "v:labels:b")).not.toHaveAttribute("title");
 });
 

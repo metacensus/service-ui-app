@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Tooltip, type IconProps } from "@metacensus/library-ui";
 
 import { cn } from "@/lib/utils";
@@ -143,23 +143,41 @@ export function KindTip({ of }: { of: Kind | Mark }) {
   );
 }
 
+/** One line of a preview's facts: its key, then its value. */
+export type Row = [key: ReactNode, value: ReactNode];
+
 /**
  * Every preview's shape on the Schema page: the thing's whole `name`, then its
- * kind's icon and word, then `children`, its detail. `of` is a kind or mark of
- * `KINDS`, or `column`, a column kind of `COLUMN_KINDS`, drawn as its strip's
- * swatch; a thing with neither, a table, goes straight from its name to its detail.
+ * facts as key and value rows. `of` is a kind or mark of `KINDS`, or `column`,
+ * a column kind of `COLUMN_KINDS`, drawn as its strip's swatch; it makes the
+ * first row, "Kind". `rows` follow it, and `children` follow the rows for what
+ * is not a fact. A thing with no kind, a table, goes straight from its name to
+ * its rows.
  */
-export function Details({ name, of, column, children }: { name: ReactNode; children?: ReactNode } & ({ of: Kind | Mark; column?: never } | { column: ColumnKind; of?: never } | { of?: never; column?: never })) {
+export function Details({ name, of, column, rows = [], children }: { name: ReactNode; rows?: Row[]; children?: ReactNode } & ({ of: Kind | Mark; column?: never } | { column: ColumnKind; of?: never } | { of?: never; column?: never })) {
   const kind = of ? KINDS[of] : column ? COLUMN_KINDS[column] : undefined;
   const Icon = of && KINDS[of].Icon;
   return (
-    <div className="flex max-w-sm flex-col gap-1 text-sm" data-details="">
+    <div className="flex max-w-sm flex-col gap-1.5 text-sm" data-details="">
       <span className="text-xs font-medium break-words">{name}</span>
-      {kind && (
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground [--mc-icon-size:14px]" data-details-kind="">
-          {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-[3px] bg-current ${kind.className}`} />}
-          {kind.label}
-        </span>
+      {(kind || rows.length > 0) && (
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs" data-details-rows="">
+          {kind && (
+            <>
+              <dt className="text-muted-foreground">Kind</dt>
+              <dd className="m-0 flex items-center gap-1.5 [--mc-icon-size:14px]" data-details-kind="">
+                {Icon ? <Icon className={kind.className} /> : <span aria-hidden="true" className={`inline-block h-3 w-[3px] bg-current ${kind.className}`} />}
+                {kind.label}
+              </dd>
+            </>
+          )}
+          {rows.map(([key, value], i) => (
+            <Fragment key={i}>
+              <dt className="text-muted-foreground">{key}</dt>
+              <dd className="m-0 break-words">{value}</dd>
+            </Fragment>
+          ))}
+        </dl>
       )}
       {children}
     </div>
