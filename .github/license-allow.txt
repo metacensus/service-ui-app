@@ -34,4 +34,4 @@ Unlicense
 CC0-1.0
 OFL-1.1  # font files ship as separate files; OFL-1.1 lets fonts be bundled with any software and its terms do not reach the program
 BlueOak-1.0.0  # a notice-and-patent-defense permissive license, read here as compatible with AGPL-3.0 like Apache-2.0
-Python-2.0  # FSF: the Python 2.0.1-and-later licenses are compatible with the GNU GPL; reached only through argparse, a development dependency of eslint
+Python-2.0  # FSF: the Python 2.0.1-and-later licenses are compatible with the GNU GPL
