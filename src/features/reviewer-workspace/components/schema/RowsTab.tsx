@@ -532,7 +532,7 @@ function RowsGrid({ frame, rows, table, ancestors, pins, setPins }: { frame: Fra
  */
 function Head({ head, name, kind, opened, col, tabIndex, onPress }: { head: string; name: string; kind: ColumnKind; opened: boolean; col: number; tabIndex: number; onPress: () => void }) {
   return (
-    <Preview details={<Details column={kind} name={name}>{opened && <span className="text-xs">Full text in this column</span>}</Details>}>
+    <Preview details={<Details column={kind} name={name} rows={opened ? [["Shows", "Full text in this column"]] : []} />}>
       <button
         aria-pressed={opened}
         className={cn(`h-full w-full min-w-0 cursor-pointer truncate whitespace-nowrap bg-transparent px-2 text-left font-medium ${FOCUS}`, opened && "bg-mc-tint-purple-fill text-mc-ink-accent")}

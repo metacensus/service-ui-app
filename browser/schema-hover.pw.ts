@@ -406,7 +406,10 @@ test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a
   await pointAt(page, page.locator('[data-strip]').first());
   await expect(preview).toContainText("study");
   await expect(preview).toContainText("2 rows");
-  await expect(preview).toContainText("key field · 1 field");
+  await expect(preview).toContainText("key field");
+  // Facts lay out as key and value rows, never as stacked lines.
+  await expect(preview.locator("dl dt").first()).toHaveText("Rows");
+  await expect(preview.locator("dl dd").first()).toHaveText("2 rows");
   await quiet(page);
   await page.locator('button[data-table="arm"]').click();
   await drawer(page).getByRole("tab", { name: "Rows" }).click();
@@ -414,6 +417,7 @@ test("a card's strip is worded from COLUMN_KINDS, a gap's kind from KINDS, and a
   // A gap with no reason reads its kind's word beside "Not given".
   await pointAt(page, grid(page).locator(`[data-row] button:has([aria-label="${KINDS.gap.label}"])`).nth(1));
   await expect(preview.locator("[data-details-kind]")).toHaveText(KINDS.gap.label);
+  await expect(preview.locator("dl dt").first()).toHaveText("Kind");
   await expect(preview).toContainText("Not given");
 });
 
