@@ -7,9 +7,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate: vi.fn() }),
-  Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
+  Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
 }));
-vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => <a>{paperId}</a> }));
+vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => <a href="/">{paperId}</a> }));
 
 const mutate = vi.fn();
 vi.mock("../hooks/useEvidenceQuestions", async (original) => ({

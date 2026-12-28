@@ -3,7 +3,7 @@ import { useState } from "react";
 import { voteSubject } from "./positions";
 import { VoteForm, type VoteFormProps } from "./VoteForm";
 
-type VoteDialogProps = Omit<VoteFormProps, "onCancel" | "onBusy" | "autoFocus"> & {
+type VoteDialogProps = Omit<VoteFormProps, "onCancel" | "onBusy" | "focusStatement"> & {
   open: boolean;
   onClose: () => void;
 };

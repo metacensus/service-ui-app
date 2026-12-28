@@ -188,7 +188,6 @@ export default function PaperTree({ topicId, paper, terms, rowFilter, initialSta
     if (lastEmitted.current === key) return;
     lastEmitted.current = key;
     onStateChange(snapshot);
-    // eslint-disable-next-line react-hooks/exhaustive-deps — mirror on user edits only; lastEmitted is a ref.
   }, [query, fieldFilter, statusFilter, selection, paperId, onStateChange]);
 
   const selectedKeyText = selectionKey(shownSelection);

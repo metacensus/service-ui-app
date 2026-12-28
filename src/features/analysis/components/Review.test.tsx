@@ -34,10 +34,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useRouter: () => ({ buildLocation: ({ to }: { to: string }) => ({ href: to }), navigate }),
   Link: ({ children, search }: { children: ReactNode; search?: { criterion?: string } }) => (
-    <a data-criterion={search?.criterion}>{children}</a>
+    <a href="/" data-criterion={search?.criterion}>{children}</a>
   ),
   Navigate: ({ to, params }: { to: string; params: Record<string, string> }) => (
-    <a data-navigate={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)} />
+    <span data-navigate={to.replace(/\$(\w+)/g, (_, key: string) => params[key]!)} />
   ),
 }));
 vi.mock("@metacensus/library-ui", async (importOriginal) => {
@@ -54,7 +54,7 @@ vi.mock("@metacensus/library-ui", async (importOriginal) => {
 // A paper's name is library-ui's, read from the topic's papers; the page's own lines are what is held here.
 vi.mock("@/features/papers", () => {
   const name = (id: string) => (id === "papr:1" ? "2021 Smith" : id);
-  return { PaperLink: ({ paperId }: { paperId: string }) => <a>{name(paperId)}</a>, useTopicPapers: () => ({ name }) };
+  return { PaperLink: ({ paperId }: { paperId: string }) => <a href="/">{name(paperId)}</a>, useTopicPapers: () => ({ name }) };
 });
 vi.mock("./SubmittedEnd", () => ({ SubmittedEnd: () => <p>What comes next</p> }));
 vi.mock("@metacensus/library-ui/pdf", () => ({
@@ -166,8 +166,8 @@ describe("PaperStep", () => {
   it("puts the question above the paper, and shows the paper, its title and its data beside the PDF", () => {
     const html = step({});
     expect(html).toContain(`>${question.text}</h2>`);
-    expect(html.indexOf(question.text)).toBeLessThan(html.indexOf("<a>2021 Smith</a>"));
-    expect(html).toMatch(/<h3[^>]*><a>2021 Smith<\/a><\/h3>/);
+    expect(html.indexOf(question.text)).toBeLessThan(html.indexOf(`<a href="/">2021 Smith</a>`));
+    expect(html).toMatch(/<h3[^>]*><a href="\/">2021 Smith<\/a><\/h3>/);
     expect(html).toContain("Clopidogrel and CYP2C19");
     expect(html).toContain("Patients genotyped");
     expect(html).toContain("<li>Patients genotyped</li>");
@@ -316,8 +316,8 @@ describe("OverallStep", () => {
     expect(html).toContain("papr:2");
     for (const { criterion } of ordered) expect(html).toContain(criterion.label);
     // The chosen label links to its criterion, and an unanswered cell says it is open.
-    expect(html).toMatch(/<a data-criterion="crit:bias">Low/);
-    expect(html).toMatch(/<a data-criterion="crit:own">Open<\/a>/);
+    expect(html).toMatch(/<a href="\/" data-criterion="crit:bias">Low/);
+    expect(html).toMatch(/<a href="\/" data-criterion="crit:own">Open<\/a>/);
     expect(html).not.toMatch(/<input[^>]*name="papr:1:crit:own"/);
   });
 

@@ -18,7 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }));
 
-vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => <a>{paperId}</a> }));
+vi.mock("@/features/papers", () => ({ PaperLink: ({ paperId }: { paperId: string }) => <a href="/">{paperId}</a> }));
 
 import { CATEGORY_HUES, categoryHues } from "../model/colour";
 import { QUESTION_STATES, stateLabel, stateOf } from "../model/evidenceQuestion";
@@ -149,7 +149,7 @@ describe("QuestionsByCategory", () => {
 
   it("opens a band with the papers and the holders", () => {
     const markup = markupOf(category("u1", { ...INITIAL_TABLE, open: ["q3"] }));
-    expect(markup).toContain("<a>a</a> · <a>b</a> · <a>c</a>");
+    expect(markup).toContain(`<a href="/">a</a> · <a href="/">b</a> · <a href="/">c</a>`);
     expect(markup).toContain("Held by Ada (answered), Bo (answered)");
   });
 

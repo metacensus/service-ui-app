@@ -194,3 +194,8 @@ test("on a narrow screen the mark and its popover pass axe", async ({ page }) =>
   await expect(page.getByRole("dialog")).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
+
+test("the session dot's tooltip trigger is a tab stop", async ({ page }) => {
+  const { chat } = await open(page);
+  await expect(chat.locator("[data-presence]")).toHaveAttribute("tabindex", "0");
+});

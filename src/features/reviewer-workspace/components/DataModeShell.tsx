@@ -63,7 +63,6 @@ const DataModeShell = ({
       // Search-param-only update: keep the reader's scroll position.
       resetScroll: false,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps — one-shot seed consumption.
   }, [seedPending]);
 
   const setMode = (next: DataMode) => {

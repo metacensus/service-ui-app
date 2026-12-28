@@ -114,7 +114,7 @@ const CallText = ({ step, changed, plan, calls = [] }: { step: AnalysisStep; cha
         {changed.some((c) => c.param === p) ? (
           plan ? (
             <Tooltip label={paramNote(plan, step, calls, changed.find((c) => c.param === p)!)}>
-              <span role="group" tabIndex={0} className={AGENT_PARAM} data-agent-param={p.name}>
+              <span role="group" className={AGENT_PARAM} data-agent-param={p.name}>
                 {paramOf(p)}
               </span>
             </Tooltip>
@@ -138,7 +138,7 @@ const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep;
   const note = marked ? stepNote(plan, step, calls, changed, removed, "call") : undefined;
   const name = note ? (
     <Tooltip label={note}>
-      <span role="group" tabIndex={0}>
+      <span role="group">
         {step.step}
       </span>
     </Tooltip>
@@ -155,7 +155,7 @@ const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep;
 /** The small marker a step the agent removed leaves where it was, drawn as the highlight of a step the agent set, with the step and its reason on hover. */
 const Gone = ({ removed }: { removed: RemovedStep }) => (
   <Tooltip label={removedNote(removed)}>
-    <span role="group" tabIndex={0} className="inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)" data-agent-removed={removed.step.step} />
+    <span role="group" className="inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)" data-agent-removed={removed.step.step} />
   </Tooltip>
 );
 
@@ -239,7 +239,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
         <>
           <Choice look="segments" label="Show steps as" options={VIEWS} value={shown} onChange={setShown} />
           {shown === "calls" ? (
-            <pre tabIndex={0} aria-label="Calls" className="overflow-x-auto text-sm whitespace-pre">
+            <pre role="region" tabIndex={0} aria-label="Calls" className="overflow-x-auto text-sm whitespace-pre">
               <code>
                 {goneAfter(undefined).map((g) => (
                   <Fragment key={g.step.step}>

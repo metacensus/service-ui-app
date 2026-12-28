@@ -108,7 +108,7 @@ export function ProposalBlock(props: ProposalBlockProps) {
 
 /** The live proposal: its changes, each ticked to apply, and its effect.
  *  Hovering it, focusing it or pressing Preview puts it in view on the
- *  canvas; Enter on the block applies it and Escape unpins it. */
+ *  canvas; Enter on a change's tick applies it and Escape unpins it. */
 function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, onDismiss }: ProposalBlockProps) {
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState(false);
@@ -132,11 +132,12 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
   const title = titleOf(lines);
   const blocked = busy || saving || ticked.length === 0;
   const apply = () => !blocked && onApply(changes);
+  // Escape from anywhere in the block unpins it; Enter on a change's tick applies the ticked ones.
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       setPinned(false);
       setFocused(false);
-    } else if (event.key === "Enter" && event.target === event.currentTarget) {
+    } else if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "checkbox") {
       event.preventDefault();
       apply();
     }
@@ -150,54 +151,54 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
 
   return (
     <ChatBlock edge="agent" label="Proposal">
-      <div
-        role="group"
-        aria-label={title}
-        tabIndex={0}
-        className="flex flex-col gap-2 rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--wb-agent)"
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-        onFocus={focus}
-        onBlur={blur}
-        onKeyDown={keyDown}
-      >
-        <p className="font-semibold">{title}</p>
-        <ul aria-label="Changes" className="flex flex-col gap-1">
-          {rows.map(({ id, line }) => (
-            <li key={id}>
-              <Checkbox
-                label={
-                  <span className="flex flex-col">
-                    <span className="text-(--mc-ink-secondary)">{line.where}</span>
-                    <span>{line.what}</span>
-                    {line.now && <span className="text-(--mc-ink-secondary)">{line.now}</span>}
-                  </span>
-                }
-                checked={!unticked.has(id)}
-                onChange={() =>
-                  setUnticked((was) => {
-                    const next = new Set(was);
-                    if (!next.delete(id)) next.add(id);
-                    return next;
-                  })
-                }
-              />
-            </li>
-          ))}
-        </ul>
-        <p>{effect}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="compact" disabled={blocked} onClick={apply}>
-            {buttonText(ticked, runs(changes))}
-          </Button>
-          <Button size="compact" variant="secondary" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
-            Preview
-          </Button>
-          <Button size="compact" variant="text" disabled={busy} onClick={onDismiss}>
-            Dismiss
-          </Button>
+      <div role="presentation" className="contents" onKeyDown={keyDown}>
+        <div
+          role="group"
+          aria-label={title}
+          className="flex flex-col gap-2 rounded-sm outline-offset-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-(--wb-agent)"
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          onFocus={focus}
+          onBlur={blur}
+        >
+          <p className="font-semibold">{title}</p>
+          <ul aria-label="Changes" className="flex flex-col gap-1">
+            {rows.map(({ id, line }) => (
+              <li key={id}>
+                <Checkbox
+                  label={
+                    <span className="flex flex-col">
+                      <span className="text-(--mc-ink-secondary)">{line.where}</span>
+                      <span>{line.what}</span>
+                      {line.now && <span className="text-(--mc-ink-secondary)">{line.now}</span>}
+                    </span>
+                  }
+                  checked={!unticked.has(id)}
+                  onChange={() =>
+                    setUnticked((was) => {
+                      const next = new Set(was);
+                      if (!next.delete(id)) next.add(id);
+                      return next;
+                    })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+          <p>{effect}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="compact" disabled={blocked} onClick={apply}>
+              {buttonText(ticked, runs(changes))}
+            </Button>
+            <Button size="compact" variant="secondary" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
+              Preview
+            </Button>
+            <Button size="compact" variant="text" disabled={busy} onClick={onDismiss}>
+              Dismiss
+            </Button>
+          </div>
+          {failure && <Notice tone="problem">{failure}</Notice>}
         </div>
-        {failure && <Notice tone="problem">{failure}</Notice>}
       </div>
     </ChatBlock>
   );
