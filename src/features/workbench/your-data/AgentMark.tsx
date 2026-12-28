@@ -14,7 +14,7 @@ export type AgentMarkProps = {
   onAsk: (line: Element) => void;
 };
 
-/** The mark on a chip the agent set: an "agent" pill that says on hover and focus the revision that set the chip and what it was and the agent's reason, and, pressed, says who used the proposal and what the chip was, with Ask why. */
+/** The mark on a chip the agent set: an "agent" pill whose hover and focus say the revision, what the chip was and the agent's reason; pressed, it adds who used the proposal, with Ask why. */
 export const AgentMark = ({ revision, by, was, why, label, onAsk }: AgentMarkProps) => {
   const root = useRef<HTMLSpanElement>(null);
   return (

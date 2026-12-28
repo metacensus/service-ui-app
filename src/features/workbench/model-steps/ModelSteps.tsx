@@ -12,6 +12,10 @@ import { useCalls } from "./useCalls";
 export const CAPTION = "One sentence per step. Hover a step for the agent's reason, and a highlight for what the agent changed. Click a step to ask to change it or have it explained.";
 export const NO_PLAN = "The agent sets these steps.";
 
+/** What marks the agent's hand: a step it set, and a parameter it changed within one. */
+const AGENT_STEP = "border-l-2 border-(--wb-agent) pl-1";
+const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)";
+
 const VIEWS = [
   { value: "readable", label: "Readable" },
   { value: "calls", label: "Calls" },
@@ -77,32 +81,28 @@ const Opener = ({ note, ...props }: { note?: string } & ComponentProps<"button">
 const Step = ({ step, plan, calls, position, chat, changed, note }: { step: AnalysisStep; plan: readonly AnalysisStep[]; calls: readonly AnalysisCall[]; position: number; chat: SectionChat; changed: ReadonlySet<string>; note: string | undefined }) => {
   const named = useId();
   return (
-  <Popover
-    opener={
-      <Opener note={note} aria-labelledby={named}>
-        <span id={named}>
-          <Sentence pieces={sentenceOf(plan, step, calls)} step={step} changed={changed} />
-        </span>
-      </Opener>
-    }
-    label={`Step ${position}`}
-    className="max-w-sm"
-  >
-    <div className="flex flex-wrap gap-2 p-3">
-      <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
-        Ask to change
-      </Button>
-      <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
-        Explain this
-      </Button>
-    </div>
-  </Popover>
+    <Popover
+      opener={
+        <Opener note={note} aria-labelledby={named}>
+          <span id={named}>
+            <Sentence pieces={sentenceOf(plan, step, calls)} step={step} changed={changed} />
+          </span>
+        </Opener>
+      }
+      label={`Step ${position}`}
+      className="max-w-sm"
+    >
+      <div className="flex flex-wrap gap-2 p-3">
+        <Button size="compact" variant="secondary" onClick={() => chat.fill(askToChange(step, position))}>
+          Ask to change
+        </Button>
+        <Button size="compact" variant="secondary" onClick={() => chat.explain(quoteOf(step, position))}>
+          Explain this
+        </Button>
+      </div>
+    </Popover>
   );
 };
-
-/** What marks the agent's hand: a step it set, and a parameter it changed within one. */
-const AGENT_STEP = "border-l-2 border-(--wb-agent) pl-1";
-const AGENT_PARAM = "rounded bg-(--wb-agent) px-1 text-(--mc-ink-on-agent)";
 
 /** A step's call as written, `pool(method=random_effects)`, its `changed` parameters marked, each with its tooltip where `plan` is given. */
 const CallText = ({ step, changed, plan, calls = [] }: { step: AnalysisStep; changed: readonly Changed[]; plan?: readonly AnalysisStep[]; calls?: readonly AnalysisCall[] }) => (
@@ -135,8 +135,9 @@ const CallText = ({ step, changed, plan, calls = [] }: { step: AnalysisStep; cha
 /** A step as one line of Calls, `s3 = pool(method=random_effects)`; a step the agent set has a tooltip on its name. */
 const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep; plan: readonly AnalysisStep[]; calls: readonly AnalysisCall[]; changed: readonly Changed[] | undefined; removed: readonly RemovedParam[] }) => {
   const marked = changed !== undefined || removed.length > 0;
-  const name = marked ? (
-    <Tooltip label={stepNote(plan, step, calls, changed, removed, "call")!}>
+  const note = marked ? stepNote(plan, step, calls, changed, removed, "call") : undefined;
+  const name = note ? (
+    <Tooltip label={note}>
       <span role="group" tabIndex={0}>
         {step.step}
       </span>
@@ -154,7 +155,7 @@ const CallLine = ({ step, plan, calls, changed, removed }: { step: AnalysisStep;
 /** The small marker a step the agent removed leaves where it was, drawn as the highlight of a step the agent set, with the step and its reason on hover. */
 const Gone = ({ removed }: { removed: RemovedStep }) => (
   <Tooltip label={removedNote(removed)}>
-    <span role="group" tabIndex={0} className={`inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)`} data-agent-removed={removed.step.step} />
+    <span role="group" tabIndex={0} className="inline-block h-2 w-6 rounded align-middle bg-(--wb-agent)" data-agent-removed={removed.step.step} />
   </Tooltip>
 );
 
@@ -271,23 +272,23 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
                 const agent = set.get(step.step);
                 return (
                   <Fragment key={step.step}>
-                  <li
-                    className={agent ? `grid list-none grid-cols-[20px_1fr] gap-x-1 ${AGENT_STEP}` : "grid list-none grid-cols-[20px_1fr] gap-x-1"}
-                    data-proposed={change?.kind}
-                    data-agent-step={agent ? step.step : undefined}
-                  >
-                    <span className="text-right">{i + 1}.</span>
-                    <div className="[&>button]:h-auto [&>button]:max-w-full [&>button]:p-0">
-                      <Step step={step} plan={view.content.plan} calls={calls} position={i + 1} chat={chat} changed={new Set(agent?.changed?.map(({ param }) => param.name))} note={stepNote(view.content.plan, step, calls, agent?.changed, agent?.removed)} />
-                      {!change && changeOf(marks?.pending, AnalysisSpec_Part.Step, step.step) && (
-                        <span role="img" aria-label="A proposal is pending" className="ml-2 inline-block size-2 rounded-full bg-(--wb-agent)" />
-                      )}
-                    </div>
-                    {before && callOf(before) !== callOf(step) && was(callOf(before))}
-                  </li>
-                  {goneAfter(step.step).map((g) => (
-                    <GoneRow key={g.step.step} removed={g} />
-                  ))}
+                    <li
+                      className={agent ? `grid list-none grid-cols-[20px_1fr] gap-x-1 ${AGENT_STEP}` : "grid list-none grid-cols-[20px_1fr] gap-x-1"}
+                      data-proposed={change?.kind}
+                      data-agent-step={agent ? step.step : undefined}
+                    >
+                      <span className="text-right">{i + 1}.</span>
+                      <div className="[&>button]:h-auto [&>button]:max-w-full [&>button]:p-0">
+                        <Step step={step} plan={view.content.plan} calls={calls} position={i + 1} chat={chat} changed={new Set(agent?.changed?.map(({ param }) => param.name))} note={stepNote(view.content.plan, step, calls, agent?.changed, agent?.removed)} />
+                        {!change && changeOf(marks?.pending, AnalysisSpec_Part.Step, step.step) && (
+                          <span role="img" aria-label="A proposal is pending" className="ml-2 inline-block size-2 rounded-full bg-(--wb-agent)" />
+                        )}
+                      </div>
+                      {before && callOf(before) !== callOf(step) && was(callOf(before))}
+                    </li>
+                    {goneAfter(step.step).map((g) => (
+                      <GoneRow key={g.step.step} removed={g} />
+                    ))}
                   </Fragment>
                 );
               })}

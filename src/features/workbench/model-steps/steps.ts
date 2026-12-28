@@ -56,7 +56,7 @@ export const paramNote = (plan: readonly AnalysisStep[], step: AnalysisStep, cal
 const removedText = (calls: readonly AnalysisCall[], { param, step, before }: RemovedParam, as: "words" | "call"): string =>
   as === "call" ? paramOf(param) : (saidOf(sentenceOf(before.plan, step, calls), step, param.name) ?? paramOf(param));
 
-/** The tooltip of a step: what the agent changed in it, where it set it, what it removed from it, then the reason for each parameter and for the step; none for a step with none of these. `removed` reads in words, or as the call's `name=value` where `as` is `"call"`. */
+/** The tooltip of a step: what the agent changed in it, where it set it, what it removed from it, then the reason for each parameter and for the step; none for a step with none of these. A step that lost only a parameter shows its present `why`, since the step is still in the plan and that reason describes it. `removed` reads in words, or as the call's `name=value` where `as` is `"call"`. */
 export const stepNote = (
   plan: readonly AnalysisStep[],
   step: AnalysisStep,

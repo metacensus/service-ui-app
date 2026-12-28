@@ -99,7 +99,6 @@ describe("which parameters of a step the agent set", () => {
   });
 });
 
-
 describe("what a proposal removed from the plan", () => {
   const call = (key: string, ...params: string[]) => ({ step: key, call: "pool", why: `Why ${key}.`, params: params.map((name) => ({ name, value: "x" })) });
   const withPlan = (n: number, plan: AnalysisSpec["plan"], changes: AnalysisSpec_Change[], fromProposal = 0): AnalysisSpec => ({ ...revision(n, changes, fromProposal), plan });
@@ -143,6 +142,12 @@ describe("what a proposal removed from the plan", () => {
     const r4 = withPlan(4, [call("s1"), call("s2", "tau"), call("s3")], [change(Part.Step, "s2")]);
     expect(removedParams([r2, r3], 2, "s2").map((r) => r.param.name)).toEqual(["method", "tau"]);
     expect(removedParams([r2, r3, r4], 2, "s2").map((r) => r.param.name)).toEqual(["method"]);
+  });
+
+  it("keeps a removed step's mark when a member's later write edits another step's parameter", () => {
+    const r3 = withPlan(3, [call("s1"), call("s2", "method", "tau")], [change(Part.Step, "s3")], 7);
+    const r4 = withPlan(4, [call("s1"), call("s2", "method")], [change(Part.Step, "s2")]);
+    expect(removedSteps([r2, r3, r4], 2)).toMatchObject([{ revision: 3, step: { step: "s3" } }]);
   });
 
   it("names no parameter of a step the plan no longer holds", () => {
