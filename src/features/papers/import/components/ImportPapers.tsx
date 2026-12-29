@@ -22,7 +22,6 @@ import { papersQuery } from "../../data/queries";
 import { publicationsOf } from "../../model/names";
 import { authorsLine, identifiersLine } from "../../model/publication";
 import { hitKey, hitsSummary, type ImportProgress, importRun } from "../data/hits";
-import { type HitRow, hitsQuery } from "../data/queries";
 import {
   dateClause,
   type Field as TermField,
@@ -32,6 +31,7 @@ import {
   type Operator,
   OPERATORS,
 } from "../model/term";
+import { type HitRow, hitsQuery } from "../data/queries";
 
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;

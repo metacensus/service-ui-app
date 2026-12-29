@@ -1,6 +1,6 @@
+import { propsQuery, topicVotesKey } from "@/hooks/queries";
 import { taggedName } from "@/lib/accountTag";
 import { apiClient } from "@/lib/apiClient";
-import { propsQuery, topicVotesKey } from "@/hooks/queries";
 import { Prop_Type, Vote_Position, type Member, type PropSigned, type PropTarget } from "@metacensus/library-api";
 import type { Prop } from "../../../types/Prop";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";

@@ -1,12 +1,12 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { propsQuery, topicVotesQuery, memberTopicsQuery, topicsQuery } from "@/hooks/queries";
 import { memberGetQuery } from "@/features/members";
 import { papersQuery, screeningQuery } from "@/features/papers";
 import { flatTopic } from "@/hooks/useTopics";
 import { useSelf } from "@/hooks/useGetUserId";
-import { propsQuery, topicVotesQuery, memberTopicsQuery, topicsQuery } from "@/hooks/queries";
 import { openOf, recentTopics, type TopicRow } from "./model";
 import type { DashboardState } from "./DashboardView";
 import { recentQuery } from "./queries";
-import { useQueries, useQuery } from "@tanstack/react-query";
 
 export function useDashboard(): { state: DashboardState; retry: () => void } {
   const self = useSelf();

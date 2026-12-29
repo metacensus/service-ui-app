@@ -1,7 +1,8 @@
 import { ApiError } from "@metacensus/library-api";
-import { selfQuery } from "@/hooks/queries";
 import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { selfQuery } from "@/hooks/queries";
 
 import queryClient from "./queryClient";
 

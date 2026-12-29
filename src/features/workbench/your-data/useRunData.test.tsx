@@ -1,8 +1,8 @@
 import type { AnalysisSelection, Run } from "@metacensus/library-api";
-import { runResultsQuery } from "./queries";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { runResultsQuery } from "./queries";
 
 vi.mock("@/lib/apiClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/apiClient")>()),

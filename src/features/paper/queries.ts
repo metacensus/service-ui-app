@@ -1,5 +1,5 @@
-import { queryOptions } from "@tanstack/react-query";
 import { apiClient, retryUnlessServed } from "@/lib/apiClient";
+import { queryOptions } from "@tanstack/react-query";
 
 
 export const paperQuery = (topicId: string, paperId: string) =>

@@ -19,8 +19,8 @@ import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { fileSource, stageLabel } from "./files";
-import { filesQuery, versionsQuery } from "./queries";
 import { Upload } from "./Upload";
+import { filesQuery, versionsQuery } from "./queries";
 
 function FileLabel({ file, users }: { file: PublicationFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
   const { authorId, recorded } = file;

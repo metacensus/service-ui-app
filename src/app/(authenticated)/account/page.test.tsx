@@ -1,5 +1,4 @@
 import { encodeBase64 } from "@metacensus/library-api";
-import { selfQuery } from "@/hooks/queries";
 import { authenticatorData, FLAG_BE, FLAG_BS, FLAG_UP, FLAG_UV } from "@metacensus/library-api/signing";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { renderToString } from "react-dom/server";
@@ -13,6 +12,8 @@ import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
+import { selfQuery } from "@/hooks/queries";
+
 import { ENROL_SIGNATURES } from "./AddKey";
 import { endings, KeyList, sentToAdd } from "./Keys";
 import { custodyOf, readSignedKeys, signedKeysQuery, thisDeviceQuery } from "./queries";

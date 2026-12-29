@@ -5,7 +5,6 @@ import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColum
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
-import { revisionQuery } from "../shelf/queries";
 import type { SectionProps, SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";
@@ -34,6 +33,7 @@ import {
   type ResultTab,
   type Values,
 } from "./model";
+import { revisionQuery } from "../shelf/queries";
 
 export type ResultViewProps = {
   analysis: Analysis | undefined;

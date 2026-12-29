@@ -1,5 +1,4 @@
 import { ApiError, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
-import { canSignQuery } from "@/hooks/keys";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +7,8 @@ import { type RegisteredPasskey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
+import { canSignQuery } from "@/hooks/keys";
+
 import { approveDevice, openDeviceLink, proveDevice, signInWithNewKey } from "./flow";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({

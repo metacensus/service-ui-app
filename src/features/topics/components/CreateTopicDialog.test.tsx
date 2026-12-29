@@ -1,9 +1,9 @@
 import { ApiError, Prop_Type } from "@metacensus/library-api";
-import { propsQuery, topicsQuery } from "@/hooks/queries";
 import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { propsQuery, topicsQuery } from "@/hooks/queries";
 
 const { createTopic, createProp, failure } = vi.hoisted(() => ({
   createTopic: vi.fn(),

@@ -60,4 +60,5 @@ export async function readSignedKeys(): Promise<SignedKeys> {
   return { ids: { signUp: selfKey, listed: ids }, custody: { signUp: selfKey ? newest.get(selfKey)?.custody : undefined, listed } };
 }
 
+// Under `["keys"]` so the invalidations of `keysQuery` reach it.
 export const signedKeysQuery = queryOptions({ queryKey: [...keysQuery.queryKey, "signed"], queryFn: readSignedKeys });

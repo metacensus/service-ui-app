@@ -2,8 +2,8 @@ import { isMember, useTopicMembers } from "@/features/members";
 import { papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useProps } from "@/hooks/useProps";
-import { topicVotesQuery } from "@/hooks/queries";
 import { useRouterLink } from "@/lib/routerLink";
+import { topicVotesQuery } from "@/hooks/queries";
 import {
   Card,
   EmptyState,

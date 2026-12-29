@@ -1,6 +1,6 @@
+import { useQueries } from "@tanstack/react-query";
 import type { Analysis, AnalysisSpec } from "@metacensus/library-api";
 import { revisionQuery } from "./queries";
-import { useQueries } from "@tanstack/react-query";
 
 /** The revision each analysis ran from, once read, each revision read once. */
 export function useRevisions(topicId: string, analyses: readonly Analysis[]): (analysis: Analysis) => AnalysisSpec | undefined {

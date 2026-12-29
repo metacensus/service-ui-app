@@ -3,7 +3,7 @@ import { Analysis_Status, type Analysis } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { retryUnlessRefused } from "@/features/extraction";
 
-/** The contract streams nothing. */
+/** In ms; the contract streams nothing. */
 export const POLL_MS = 1500;
 
 export const isRunning = (analysis: Analysis | undefined) => analysis?.status === Analysis_Status.Running;

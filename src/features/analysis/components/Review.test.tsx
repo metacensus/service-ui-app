@@ -1,5 +1,4 @@
 import { MethodologyCriterion_Reason, type Answer, type Grade, type Hold } from "@metacensus/library-api";
-import { selfQuery } from "@/hooks/queries";
 import type { PdfMark, PdfTarget } from "@metacensus/library-ui/pdf";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
@@ -7,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { codedFailure } from "@/test/codedFailure";
+import { selfQuery } from "@/hooks/queries";
 
 type ButtonProps = ComponentProps<"button">;
 

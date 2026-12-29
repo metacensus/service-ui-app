@@ -7,12 +7,12 @@ import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../dat
 import { fetchManifest } from "../data/api";
 import { questionField } from "./reviewTaskPage";
 import { pdfFileState, type PaperPdf, type PdfFileState } from "../hooks/usePdfFile";
-import { pdfFileQuery } from "../queries";
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { wordsOrEmpty } from "./display";
 import type { Located } from "./pdfEvidence";
 import { citedPage, declaredResolution, isQuote, locatedSentence, locateCited } from "./pdfEvidence";
+import { pdfFileQuery } from "../queries";
 
 export const questionSubject = (i: number) => `q-${i}`;
 

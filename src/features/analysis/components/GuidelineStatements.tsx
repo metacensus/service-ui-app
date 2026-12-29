@@ -1,3 +1,4 @@
+import type { MethodologyOption, Question } from "@metacensus/library-api";
 import {
   Button,
   Checkbox,
@@ -27,7 +28,6 @@ import {
   noScales,
   type GuidelineDraft,
 } from "../model/guideline";
-import type { MethodologyOption, Question } from "@metacensus/library-api";
 
 type Props = {
   topicId: string;

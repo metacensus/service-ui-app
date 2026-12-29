@@ -2,9 +2,9 @@ import "@/features/pdf-reader";
 import { useEffect, useMemo, useState } from "react";
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { fileSource } from "@/features/paper/files";
-import { filesQuery } from "@/features/paper/queries";
 import { papersQuery, useTopicPapers } from "@/features/papers";
 import { runsQuery } from "@/features/extraction";
+import { filesQuery } from "@/features/paper/queries";
 import { useStudyData } from "../studies/useStudyData";
 import type { SourceContext, SourceReads } from "./model";
 

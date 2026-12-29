@@ -31,8 +31,8 @@ import { useTopicPapers } from "../data/names";
 import type { PaperRow } from "../data/queries";
 import { papersPath } from "./PaperLink";
 import { proposeScreening } from "../data/screening";
-import { paperScreeningQuery, screeningKey } from "../data/queries";
 import { nextScreening, screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { paperScreeningQuery, screeningKey } from "../data/queries";
 
 /**
  * One paper's screening: the props proposed on it, each voted on in its own card, and a form to propose

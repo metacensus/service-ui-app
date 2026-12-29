@@ -1,5 +1,4 @@
 import { ApiError, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
-import { selfQuery } from "@/hooks/queries";
 import { RouterProvider, createMemoryHistory } from "@tanstack/react-router";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +8,11 @@ import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
+
 import { lookupQuery } from "../data/queries";
+
+import { selfQuery } from "@/hooks/queries";
+
 import { JOIN_SIGNATURES } from "../data/flow";
 import { JoinAsk } from "./AddDevice";
 import { approveError } from "./ApproveDevice";

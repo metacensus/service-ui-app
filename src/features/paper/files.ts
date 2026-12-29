@@ -1,10 +1,10 @@
+import { apiClient, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { apiClient, isUnserved, sessionHeaders } from "@/lib/apiClient";
 
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {

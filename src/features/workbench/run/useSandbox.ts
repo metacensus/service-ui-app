@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { sandboxOf, type Sandbox } from "../entry/model";
 import { analysesQuery } from "../entry/queries";
-import { specQuery } from "../spec/queries";
 import { sandboxInView } from "../shell/sandbox";
+import { specQuery } from "../spec/queries";
 
 /** The exploration's sandbox as the chat's chip shows it: its spec's, else
  *  its latest analysis's, else the address's. Outside a router the address
