@@ -1,3 +1,4 @@
+import { ToastProvider } from "@metacensus/library-ui";
 import { Prop_Type, type Question } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -57,7 +58,9 @@ function render(member: boolean, statements: Prop[] = [statement]) {
   client.setQueryData(methodologyQuery(methodology.id).queryKey, withStrength);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <GuidelineStatements topicId="t1" questions={[answered, open]} member={member} />
+      <ToastProvider>
+        <GuidelineStatements topicId="t1" questions={[answered, open]} member={member} />
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

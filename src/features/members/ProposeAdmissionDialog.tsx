@@ -1,10 +1,9 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
 import type { UserRecord } from "@metacensus/library-api";
-import { Button, Dialog, Field, Label, Select, StatusLine, Textarea } from "@metacensus/library-ui";
+import { Button, Dialog, Field, Label, Select, StatusLine, Textarea, useToast } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -35,7 +34,7 @@ type ProposeFormProps = Omit<ProposeAdmissionDialogProps, "open" | "onClose"> & 
 };
 
 function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) {
-  const { toast } = useToast();
+  const toast = useToast();
   const canSign = useCanSign();
   const self = useSelf().data?.id;
   const queryClient = useQueryClient();
@@ -59,7 +58,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
     onMutate: () => onBusy(true),
     onSettled: () => onBusy(false),
     onSuccess: () => {
-      toast({ title: "Admission proposed", description: "You voted For." });
+      toast.show({ title: "Admission proposed", body: "You voted For.", tone: "positive" });
       onDone();
     },
   });
@@ -82,7 +81,7 @@ function ProposeForm({ topicId, candidates, onDone, onBusy }: ProposeFormProps) 
       onSubmit={handleSubmit((admission) =>
         propose.mutate(admission, {
           onSuccess: () => {
-            toast({ title: "Admission proposed" });
+            toast.show({ title: "Admission proposed", tone: "positive" });
             onDone();
           },
         }),

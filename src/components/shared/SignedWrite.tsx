@@ -1,6 +1,7 @@
 import { useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
+import { failureText } from "@/lib/failure";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { ApiError } from "@metacensus/library-api";
 import { Button, type ButtonBadge, ConfirmDialog } from "@metacensus/library-ui";
@@ -174,7 +175,7 @@ export const otherDeviceWords =
 export function signedWriteError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
   if (error instanceof ApiError) {
-    return "We couldn't save this. Check your details and try again.";
+    return failureText(error, {}, "We couldn't save this. Check your details and try again.");
   }
   return error instanceof Error
     ? error.message
@@ -196,7 +197,7 @@ export function saveFailure(
 ): string {
   const keptLine = kept ? ` ${capital(kept)} is kept.` : "";
   if (error instanceof PasskeyError) return `${capital(what)} was not saved: ${passkeyReasons[error.reason]}${keptLine}`;
-  const reason = detail ?? (error instanceof ApiError ? "Check your details and try again." : signedWriteError(error));
+  const reason = error instanceof ApiError ? failureText(error, {}, detail ?? "Check your details and try again.") : (detail ?? signedWriteError(error));
   return signed
     ? `Your signature was made, but ${what} was not saved.${keptLine} ${reason}`
     : `${capital(what)} was not saved.${keptLine} ${reason}`;

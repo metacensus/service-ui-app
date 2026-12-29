@@ -1,15 +1,16 @@
-import { ApiError, isFailure } from "@metacensus/library-api";
+import { ApiError } from "@metacensus/library-api";
 import { Button, Dialog, StatusLine } from "@metacensus/library-ui";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 
-import { logOut } from "@/components/Navbar";
+import { useLogOut } from "@/components/Navbar";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
-import { apiClient, isUnserved, rateLimitMessage } from "@/lib/apiClient";
+import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { revocationsQuery } from "@/lib/keys";
+import { failureText } from "@/lib/failure";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
 
@@ -18,15 +19,17 @@ export const KEEP_LIVE = 2;
 
 /** What a refused or failed revocation says. */
 export function revokeFailure(error: unknown): string {
-  const limited = rateLimitMessage(error, "revoke a passkey");
-  if (limited) return limited;
-  if (error instanceof ApiError && error.status === 409) {
-    return isFailure(error, "too_few_keys")
-      ? `Your account keeps at least ${KEEP_LIVE} live keys, so this passkey was not revoked.`
-      : "That passkey is already revoked.";
-  }
-  if (isUnserved(error)) return "Revoking a passkey is not available yet. Nothing was changed.";
-  return saveFailure(error, "the revocation", { detail: "Try again." });
+  const said = failureText(
+    error,
+    {
+      429: rateLimitMessage(error, "revoke a passkey"),
+      too_few_keys: `Your account keeps at least ${KEEP_LIVE} live keys, so this passkey was not revoked.`,
+      409: "That passkey is already revoked.",
+      unserved: "Revoking a passkey is not available yet. Nothing was changed.",
+    },
+    "",
+  );
+  return said || saveFailure(error, "the revocation", { detail: "Try again." });
 }
 
 /**
@@ -39,6 +42,7 @@ export function RevokeKey({ keyId, name }: { keyId: string; name: string }) {
   const canSign = useCanSign();
   const { data: self } = useSelf();
   const navigate = useNavigate();
+  const logOut = useLogOut();
   const consequence = useId();
   const revoke = useMutation(
     {

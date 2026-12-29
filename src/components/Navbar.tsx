@@ -1,10 +1,9 @@
-import { Header, KeyIcon, Menu, Nav } from "@metacensus/library-ui";
+import { Header, KeyIcon, Menu, Nav, useToast } from "@metacensus/library-ui";
 import { FC } from "react";
-import { ToastAction } from "@/components/ui/toast";
-import { toast } from "@/hooks/use-toast";
 import { type KeyAttention, useKeyAttention } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
+import { failureText, reportFailure } from "@/lib/failure";
 import { del } from "@/lib/indexdb";
 import queryClient from "@/lib/queryClient";
 import { publicUrl } from "@/lib/publicUrl";
@@ -18,36 +17,40 @@ export const APP_LINKS = [
   { href: "/topics", label: "Topics" },
 ];
 
+type Toasts = ReturnType<typeof useToast>;
+
 // Clearing local state after an accepted logout is best effort; a refused logout offers a retry.
-export const logOut = async (toLogIn: () => void): Promise<void> => {
+export const logOut = async (toLogIn: () => void, toast: Toasts): Promise<void> => {
   try {
     await apiClient.logout();
   } catch (error) {
-    console.error(error);
-    toast({
-      variant: "destructive",
+    reportFailure(error, {}, "Logging out failed.");
+    toast.show({
       title: "Failed to log out.",
-      description: "You are still signed in. Try again in a moment.",
-      action: (
-        <ToastAction altText="Try again" onClick={() => void logOut(toLogIn)}>
-          Try again
-        </ToastAction>
-      ),
+      body: failureText(error, {}, "You are still signed in. Try again in a moment."),
+      tone: "problem",
+      action: { label: "Try again", onAction: () => void logOut(toLogIn, toast) },
     });
     return;
   }
   try {
     queryClient.clear();
   } catch (error) {
-    console.error(error);
+    reportFailure(error, {}, "Clearing the query cache failed.");
   }
   try {
     await del("recentlyViewedTopics");
   } catch (error) {
-    console.error(error);
+    reportFailure(error, {}, "Clearing the recently viewed topics failed.");
   }
   toLogIn();
 };
+
+/** Log out, offering a retry in a toast when the server refuses. */
+export function useLogOut(): (toLogIn: () => void) => Promise<void> {
+  const toast = useToast();
+  return (toLogIn) => logOut(toLogIn, toast);
+}
 
 const attentionWords: Record<KeyAttention, string> = {
   "second-key": "add a second key",
@@ -57,6 +60,7 @@ const attentionWords: Record<KeyAttention, string> = {
 const Navbar: FC = () => {
   const pathName = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
   const navigate = useNavigate();
+  const logOut = useLogOut();
 
   const routerLink = useRouterLink();
   const userName = useSelf().data?.name;

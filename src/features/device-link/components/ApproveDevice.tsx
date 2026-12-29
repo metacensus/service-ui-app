@@ -12,6 +12,7 @@ import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 import { formatDateTime } from "@/lib/date";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
@@ -27,11 +28,15 @@ const CodeSchema = z.object({
 /** What a failed step says: a passkey's own reason, the rate limit, a code no link holds, or that the account could not take the key. */
 export function approveError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
-  const limited = rateLimitMessage(error, "look up a device");
-  if (limited) return limited;
-  if (error instanceof ApiError && error.status === 404) return "No device is waiting under that code. It may have expired.";
-  if (error instanceof ApiError && error.status === 409) return "Another account already claimed that code.";
-  return "We couldn't add that device. Try again.";
+  return failureText(
+    error,
+    {
+      429: rateLimitMessage(error, "look up a device"),
+      404: "No device is waiting under that code. It may have expired.",
+      409: "Another account already claimed that code.",
+    },
+    "We couldn't add that device. Try again.",
+  );
 }
 
 /** The sentence the page's one status line says for each step. */

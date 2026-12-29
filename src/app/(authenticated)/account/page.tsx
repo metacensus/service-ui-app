@@ -2,7 +2,7 @@ import { Button, DescriptionList, PageHeader } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import type { UserRecord } from "@metacensus/library-api";
 
-import { logOut } from "@/components/Navbar";
+import { useLogOut } from "@/components/Navbar";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { sessionKeyQuery, canSignQuery } from "@/hooks/keys";
 import { useSelf } from "@/hooks/useGetUserId";
@@ -69,6 +69,7 @@ function SigningState() {
 
 export default function Account() {
   const navigate = useNavigate();
+  const logOut = useLogOut();
   const { data: self } = useSelf();
   return (
     <main className="mx-auto w-full max-w-lg">

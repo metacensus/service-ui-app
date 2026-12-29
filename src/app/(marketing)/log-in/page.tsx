@@ -8,6 +8,7 @@ import { canSignQuery } from "@/hooks/keys";
 import { rateLimitMessage } from "@/lib/apiClient";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
+import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
@@ -19,11 +20,14 @@ import { AuthShell, authLink } from "../AuthShell";
 /** What a failed log-in says: a passkey's own reason, the rate limit, or that the server refused the passkey. */
 export function logInError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
-  const limited = rateLimitMessage(error, "sign in");
-  if (limited) return limited;
-  if (error instanceof ApiError && error.status === 401)
-    return "That passkey didn't sign you in. Try again, or get started if you're new to MetaCensus.";
-  return "We couldn't sign you in. Try again.";
+  return failureText(
+    error,
+    {
+      429: rateLimitMessage(error, "sign in"),
+      401: "That passkey didn't sign you in. Try again, or get started if you're new to MetaCensus.",
+    },
+    "We couldn't sign you in. Try again.",
+  );
 }
 
 export default function LogIn() {

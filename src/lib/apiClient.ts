@@ -1,6 +1,5 @@
 import {
   ApiError,
-  isFailure,
   apiPrefix,
   Client,
   type LoginRequest,
@@ -10,6 +9,7 @@ import {
   type Session,
 } from "@metacensus/library-api";
 
+import { isUnserved } from "@/lib/failure";
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { logInHref } from "@/lib/returnPath";
@@ -33,11 +33,6 @@ const isRateLimited = (error: unknown): error is ApiError =>
 
 /** A refresh the server refused for the session itself, which ends it; a 429 refuses only the moment. */
 const endsSession = (error: unknown): boolean => is4xx(error) && !isRateLimited(error);
-
-/** A route the API does not serve: 501, or 503 coded `unavailable` while it has no store behind it. */
-export const isUnserved = (error: unknown): boolean =>
-  error instanceof ApiError &&
-  (error.status === 501 || (error.status === 503 && isFailure(error, "unavailable")));
 
 const afterWords = (seconds: number): string =>
   seconds < 90
@@ -241,3 +236,5 @@ export async function sessionHeaders(): Promise<HeadersInit> {
   toLogInPage();
   return {};
 }
+
+export { isUnserved };

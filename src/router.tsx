@@ -12,7 +12,6 @@ import type { ReactNode } from "react";
 
 import { Footer, FooterColumn } from "@/components/Footer";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
-import { Toaster } from "@/components/ui/toaster";
 import { SigningExplanation } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import Providers from "@/app/providers";
@@ -82,7 +81,6 @@ const rootRoute = createRootRoute({
     <Providers>
       <DocumentHead />
       <Outlet />
-      <Toaster />
       <DisplayControls />
     </Providers>
   ),

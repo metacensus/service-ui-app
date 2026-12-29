@@ -7,6 +7,8 @@ import {
   type PublicationCreateRequest,
 } from "@metacensus/library-api";
 
+import { failureText } from "@/lib/failure";
+
 const authorName = ({ literal, given, family }: Author): string =>
   literal || [given, family].filter(Boolean).join(" ");
 
@@ -52,14 +54,12 @@ export function requestOf(entry: string): PublicationCreateRequest | null {
 /** Why `CreatePublication` resolved nothing: the server's words for a refused identifier, else its status's. */
 export function resolveError(error: unknown): string | undefined {
   if (!(error instanceof ApiError)) return undefined;
-  switch (error.status) {
-    case 400:
-      return error.failure?.error;
-    case 404:
-      return "No paper with that identifier.";
-    case 503:
-      return "The resolver can't be reached. Try again.";
-    default:
-      return undefined;
-  }
+  const refused = error.status === 400 ? error.failure?.error : undefined;
+  return (
+    failureText(
+      error,
+      { 400: refused, 404: "No paper with that identifier.", 503: "The resolver can't be reached. Try again." },
+      "",
+    ) || undefined
+  );
 }

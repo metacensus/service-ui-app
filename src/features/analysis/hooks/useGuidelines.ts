@@ -28,10 +28,10 @@ export const proposeError = (error: unknown) =>
   error instanceof ApiError
     ? refusal(error, {
         unavailable: "Guideline statements are not available yet.",
-        fallback: signedWriteError(error),
+        fallback: "",
         notMember: "Only this topic's members can propose a guideline statement.",
         invalidContent:
           "A chosen question is no longer fully answered, or its methodology doesn't hold that level or strength. Reload and try again.",
         notFound: "This topic no longer exists.",
-      })
+      }) || signedWriteError(error)
     : signedWriteError(error);

@@ -2,7 +2,8 @@ import { ApiError, type Protocol } from "@metacensus/library-api";
 import { leaf } from "@metacensus/library-api/signing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { apiClient, isUnserved } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 import { registrationsQuery, fingerprintQuery, protocolQuery } from "./queries";
 
 export const useRegistrations = (topicId: string, protocolId: string) =>
@@ -50,16 +51,15 @@ export function useRegister(topicId: string) {
 export function registerError(error: unknown): string {
   if (error instanceof ProtocolChanged)
     return "Someone saved the protocol since you read it. Its latest draft is shown; check it, then register it.";
-  if (isUnserved(error)) return "Registering protocols is not available yet.";
-  switch (error instanceof ApiError ? error.status : undefined) {
-    case 403:
-      return "Only the topic's members can register its protocol.";
-    case 404:
-      return "This topic or its protocol no longer exists.";
-    case 409:
-      return "This version is already registered.";
-    case 422:
-      return "The protocol changed as you registered it. Its latest draft is shown; register again.";
-  }
-  return "Try again.";
+  return failureText(
+    error,
+    {
+      unserved: "Registering protocols is not available yet.",
+      403: "Only the topic's members can register its protocol.",
+      404: "This topic or its protocol no longer exists.",
+      409: "This version is already registered.",
+      422: "The protocol changed as you registered it. Its latest draft is shown; register again.",
+    },
+    "Try again.",
+  );
 }
