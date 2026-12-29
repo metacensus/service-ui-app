@@ -1,5 +1,5 @@
 import type { PaperRefPaper } from "@metacensus/library-ui";
-import type { PaperRow } from "../data/papers";
+import type { PaperRow } from "../data/queries";
 
 export const publicationsOf = (rows: readonly PaperRow[]): PaperRefPaper[] =>
   [...rows]

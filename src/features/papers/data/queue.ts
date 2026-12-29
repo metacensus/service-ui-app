@@ -1,12 +1,11 @@
 import { isMember, memberListQuery, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesQuery } from "@/hooks/queries";
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { papersPath, paperPath, queueSearch } from "../components/PaperLink";
 import { papersWaitingOn } from "../model/screening";
-import { type PaperRow, papersQuery } from "./papers";
-import { screeningQuery } from "./screening";
+import { type PaperRow, papersQuery, screeningQuery } from "./queries";
 
 /** The papers waiting on the signed-in member's screening, the same reads as the papers list; none for a non-member. */
 export function useWaitingPapers(topicId: string): { waiting: PaperRow[]; ready: boolean } {

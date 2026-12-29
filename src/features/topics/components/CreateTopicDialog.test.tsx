@@ -3,6 +3,7 @@ import { MutationObserver, QueryClient, QueryClientProvider } from "@tanstack/re
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { propsQuery, topicsQuery } from "@/hooks/queries";
 
 const { createTopic, createProp, failure } = vi.hoisted(() => ({
   createTopic: vi.fn(),
@@ -70,8 +71,8 @@ describe("creating a topic", () => {
     expect(createTopic).toHaveBeenCalledWith({ content: { name: topic.name, description: topic.description } });
     expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
     expect(createProp).toHaveBeenCalledWith(proposal);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["props", "topic:1"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: topicsQuery.queryKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: propsQuery("topic:1").queryKey });
     expect(onCreated.mock.calls[0]?.[0]).toBe("topic:1");
     // Each write is one signature, which is one badge on the button.
     expect(createTopic.mock.calls.length + createProp.mock.calls.length).toBe(badgesOf(topicAsks()).length);
@@ -114,7 +115,7 @@ describe("creating a topic", () => {
     await submit(topic);
 
     expect(onTopicCreated).toHaveBeenCalledWith("topic:1");
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["topics"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: topicsQuery.queryKey });
     expect(observer.getCurrentResult().error).toBeInstanceOf(ApiError);
     expect(onCreated).not.toHaveBeenCalled();
 

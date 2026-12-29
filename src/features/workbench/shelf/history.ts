@@ -7,7 +7,7 @@ import {
   type AnalysisSpec_Change,
 } from "@metacensus/library-api";
 import { findingsOf, modelOf, resolve, valueLine, valuesOf } from "../result/model";
-import { isRunning } from "../run/query";
+import { isRunning } from "../run/queries";
 import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 

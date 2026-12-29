@@ -8,7 +8,8 @@ vi.mock("@/lib/apiClient", async (original) => ({
 }));
 
 import type { PdfFile } from "../data/pdfFile";
-import { pdfFileQuery, pdfFileState } from "./usePdfFile";
+import { pdfFileState } from "./usePdfFile";
+import { pdfFileQuery } from "../queries";
 
 const url = `${apiPrefix}/publication/p/file/f`;
 const client = () => new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });

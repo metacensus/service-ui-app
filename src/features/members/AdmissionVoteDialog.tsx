@@ -1,7 +1,7 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
 import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
-import { topicVotesKey } from "@/hooks/useProps";
+import { topicVotesKey } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { countryName } from "@/lib/countries";
 import { formatDate } from "@/lib/date";

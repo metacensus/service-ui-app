@@ -1,4 +1,4 @@
-import { memberCountQuery, topicsQuery } from "@/hooks/useTopics";
+import { memberCountQuery, topicsQuery } from "@/hooks/queries";
 import { Button, ErrorState, PageHeader, PlusIcon } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";

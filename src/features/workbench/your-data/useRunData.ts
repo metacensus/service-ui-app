@@ -1,28 +1,9 @@
 import { useMemo } from "react";
-import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
-import { resultQuery, resultsQuery, retryUnlessRefused, runsQuery, useRunTerms, vocabulariesQuery } from "@/features/extraction";
-import { dataOf, readRunResults } from "./model";
-
-/** A stored result never changes, and the key names the run and its schema version; the results are read through the shared queries. */
-const runResultsQuery = (queryClient: QueryClient, topicId: string, runId: string, schemaVersion: string) =>
-  queryOptions({
-    queryKey: ["workbench-run-results", topicId, runId, schemaVersion],
-    queryFn: () =>
-      readRunResults(
-        {
-          listVocabularies: (req) => queryClient.fetchQuery(vocabulariesQuery(req.topicId, req.runId)),
-          getResult: (req) => queryClient.fetchQuery(resultQuery(req.topicId, req.runId, req.resultId)),
-          listResults: (req) => queryClient.fetchQuery(resultsQuery(req.topicId, req.runId)),
-        },
-        topicId,
-        runId,
-        schemaVersion,
-      ),
-    retry: retryUnlessRefused,
-    staleTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+import { runsQuery, useRunTerms } from "@/features/extraction";
+import { dataOf } from "./model";
+import { runResultsQuery } from "./queries";
 
 /** The fields, values and rows of the run a selection reads: its fields from
  *  the topic's cached runs, its values and rows from the run's results. `data`

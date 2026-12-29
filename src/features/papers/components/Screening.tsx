@@ -4,7 +4,7 @@ import { useTopicMembers } from "@/features/members";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { topicVotesKey, topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesKey, topicVotesQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { findVoteForUser } from "@/lib/entityId";
 import { useRouterLink } from "@/lib/routerLink";
@@ -28,10 +28,11 @@ import { type FormEvent, useState } from "react";
 import type { Prop } from "../../../../types/Prop";
 import { useStepOn, useWaitingPapers } from "../data/queue";
 import { useTopicPapers } from "../data/names";
-import type { PaperRow } from "../data/papers";
+import type { PaperRow } from "../data/queries";
 import { papersPath } from "./PaperLink";
-import { paperScreeningQuery, proposeScreening, screeningKey } from "../data/screening";
+import { proposeScreening } from "../data/screening";
 import { nextScreening, screeningRefusal, SCREENINGS, type ScreeningType, screeningOf, tallyLine } from "../model/screening";
+import { paperScreeningQuery, screeningKey } from "../data/queries";
 
 /**
  * One paper's screening: the props proposed on it, each voted on in its own card, and a form to propose

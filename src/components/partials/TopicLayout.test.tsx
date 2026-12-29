@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@metacensus/library-api";
-import { type PaperRow } from "@/features/papers";
+import { papersQuery, type PaperRow } from "@/features/papers";
 import TopicLayout from "./TopicLayout";
 
 const state = vi.hoisted(() => ({ data: undefined as unknown, error: undefined as unknown }));
@@ -51,7 +51,7 @@ const Named = () => {
 
 const render = (child: ReactNode = <main>page</main>) => {
   const client = new QueryClient();
-  client.setQueryData(["papers", "topc:1"], papers);
+  client.setQueryData(papersQuery("topc:1").queryKey, papers);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <TopicLayout topicId="topc:1">{child}</TopicLayout>

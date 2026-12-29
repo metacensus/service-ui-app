@@ -1,13 +1,8 @@
 import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
 import { useRouterLink } from "@/lib/routerLink";
-import {
-  filesQuery,
-  stageLabels,
-  uploadReason,
-  uploadFile,
-  versionsQuery,
-} from "@/features/paper/files";
-import { maxFileBytesQuery, pdfError, pdfHint } from "@/features/paper/pdf";
+import { stageLabels, uploadReason, uploadFile } from "@/features/paper/files";
+import { pdfError, pdfHint } from "@/features/paper/pdf";
+import { filesQuery, versionsQuery, maxFileBytesQuery } from "@/features/paper/queries";
 import {
   ApiError,
   type Publication,
@@ -26,9 +21,10 @@ import {
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
-import { addPaper, lookUpPublication, papersQuery } from "../data/papers";
+import { addPaper, lookUpPublication } from "../data/papers";
 import { paperPath } from "./PaperLink";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
+import { papersQuery } from "../data/queries";
 
 type AddPaperDialogProps = {
   open: boolean;

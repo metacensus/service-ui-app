@@ -1,7 +1,7 @@
 import { runsQuery } from "@/features/extraction";
 import { useTopicMembers } from "@/features/members";
 import { papersQuery } from "@/features/papers";
-import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/queries";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useQueries } from "@tanstack/react-query";
 import { sinceOf } from "../model/since";

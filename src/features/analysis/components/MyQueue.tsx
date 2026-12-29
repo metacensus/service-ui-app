@@ -1,7 +1,7 @@
 import type { Question } from "@metacensus/library-api";
 import { Button, EmptyState, Menu } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { answersQuery, methodologyQuery } from "../data/review";
+import { answersQuery, methodologyQuery } from "../queries";
 import { HOLD_WORDS, useSetHold } from "../hooks/useEvidenceQuestions";
 import { categoryHues } from "../model/colour";
 import { heldBy, type QuestionState } from "../model/evidenceQuestion";

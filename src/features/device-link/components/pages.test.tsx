@@ -8,7 +8,11 @@ import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
-import { lookupQuery } from "../data/deviceLink";
+
+import { lookupQuery } from "../data/queries";
+
+import { selfQuery } from "@/hooks/queries";
+
 import { JOIN_SIGNATURES } from "../data/flow";
 import { JoinAsk } from "./AddDevice";
 import { approveError } from "./ApproveDevice";
@@ -71,7 +75,7 @@ describe(routes.app.approveDevice, () => {
   it("names the caller's account by its tag, so two that share a name differ", async () => {
     const approve = async (id: string) => {
       queryClient.clear();
-      queryClient.setQueryData(["user-self"], { id, name: "Ada" });
+      queryClient.setQueryData(selfQuery.queryKey, { id, name: "Ada" } as never);
       queryClient.setQueryData(lookupQuery("BCDFGHJK").queryKey, pending);
       return markup(`${routes.app.approveDevice}#BCDF-GHJK`);
     };

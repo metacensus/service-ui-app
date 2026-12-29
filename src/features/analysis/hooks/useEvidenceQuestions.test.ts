@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { listQuestions, setHold } = vi.hoisted(() => ({ listQuestions: vi.fn(), setHold: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listQuestions, setHold } } }));
 
-import { claimEach, evidenceQuestionsQuery } from "./useEvidenceQuestions";
+import { claimEach } from "./useEvidenceQuestions";
+import { evidenceQuestionsQuery } from "../queries";
 
 describe("evidenceQuestionsQuery", () => {
   beforeEach(() => vi.clearAllMocks());

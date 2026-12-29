@@ -1,6 +1,6 @@
 import type { RunChatMessage } from "@metacensus/library-api";
 import { isUnserved, rateLimitMessage } from "@/lib/apiClient";
-import { POLL_MS } from "@/features/workbench/run/query";
+import { POLL_MS } from "@/features/workbench/run/queries";
 import { isAgent, type RunMessages } from "../data/runChat";
 
 /** One entry of the thread: the member's words, or the agent's message with its cites and proposal. */

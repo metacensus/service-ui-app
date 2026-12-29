@@ -1,6 +1,6 @@
 import { ApiError, AnalysisChatMessage_Role, type RunChatMessage } from "@metacensus/library-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { POLL_MS } from "@/features/workbench/run/query";
+import { POLL_MS } from "@/features/workbench/run/queries";
 import type { RunMessages } from "../data/runChat";
 import { NOT_CONNECTED, NOT_READ, NOT_SENT, PENDING, RunChatThread, SENDING } from "./runChatThread";
 

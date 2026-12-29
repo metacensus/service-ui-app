@@ -1,5 +1,4 @@
-import { propsQuery } from "@/hooks/useProps";
-import { topicsQuery } from "@/hooks/useTopics";
+import { propsQuery, topicsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { nextWrite } from "@/lib/signingActivity";
 import { Prop_Type, type TopicRecord } from "@metacensus/library-api";

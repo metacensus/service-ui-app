@@ -1,10 +1,10 @@
 import "@/features/pdf-reader";
 import { useEffect, useMemo, useState } from "react";
-import { queryOptions, useIsFetching, useQuery } from "@tanstack/react-query";
-import { findInPdf, type PdfSource } from "@metacensus/library-ui/pdf";
-import { fileSource, filesQuery } from "@/features/paper/files";
+import { useIsFetching, useQuery } from "@tanstack/react-query";
+import { fileSource } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
 import { runsQuery } from "@/features/extraction";
+import { filesQuery } from "@/features/paper/queries";
 import { useStudyData } from "../studies/useStudyData";
 import type { SourceContext, SourceReads } from "./model";
 
@@ -62,18 +62,3 @@ export function usePaperSource({ publicationId, publicationFileId }: PaperFile) 
   const source = useMemo(() => sha256 && fileSource(publicationId, publicationFileId, sha256), [publicationId, publicationFileId, sha256]);
   return { ...files, source: source || undefined };
 }
-
-/** The first place in the file that holds what is sought, trying each in
- *  order: a result's evidence is the engine's rendering of the paper, so its
- *  place is found by searching the PDF. None when no term is found. */
-export const passageQuery = (source: Extract<PdfSource, { url: string }>, sought: readonly string[]) =>
-  queryOptions({
-    queryKey: ["workbench-passage", source.url, ...sought],
-    queryFn: async () => {
-      for (const query of sought)
-        for await (const { matches } of findInPdf(source, query)) if (matches[0]) return matches[0];
-      return null;
-    },
-    staleTime: Infinity,
-    retry: false,
-  });

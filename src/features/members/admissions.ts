@@ -1,4 +1,4 @@
-import { propsQuery, topicVotesKey } from "@/hooks/useProps";
+import { propsQuery, topicVotesKey } from "@/hooks/queries";
 import { taggedName } from "@/lib/accountTag";
 import { apiClient } from "@/lib/apiClient";
 import { Prop_Type, Vote_Position, type Member, type PropSigned, type PropTarget } from "@metacensus/library-api";

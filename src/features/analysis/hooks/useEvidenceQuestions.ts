@@ -1,13 +1,6 @@
-import { type Question } from "@metacensus/library-api";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
-
-/** A topic's evidence questions, in the topic's order. */
-export const evidenceQuestionsQuery = (topicId: string) =>
-  queryOptions({
-    queryKey: ["evidence-questions", topicId],
-    queryFn: (): Promise<Question[]> => apiClient.unsigned.listQuestions({ topicId }),
-  });
+import { evidenceQuestionsQuery } from "../queries";
 
 export const useEvidenceQuestions = (topicId: string) => useQuery(evidenceQuestionsQuery(topicId));
 

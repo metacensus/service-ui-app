@@ -8,7 +8,7 @@ import { heldOf } from "../run/model";
 import { runFailure, startRun } from "../run/RunButton";
 import { useAuthorship } from "../spec/useAuthorship";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
-import { specQuery, type SpecHandle } from "../spec/useSpec";
+import { type SpecHandle } from "../spec/useSpec";
 import { CONFIRM_STALE_NOTICE, confirmRevision } from "../studies/confirm";
 import { apiClient } from "@/lib/apiClient";
 import { runsQuery } from "@/features/extraction";
@@ -16,6 +16,7 @@ import { changesModel, idOf, intoOf, leftOutText, lineOf, linesOf, picked, rowsO
 import { ProposalBlock, type Applied } from "./ProposalBlock";
 import { useTopicPapers } from "@/features/papers";
 import { useRunData } from "../your-data/useRunData";
+import { specQuery } from "../spec/queries";
 
 /** What an applied change to the model leaves the member to do. */
 export const CONFIRM_THEN_RUN = "The model changed, so this revision is not confirmed yet. Confirm the studies below, then run it.";

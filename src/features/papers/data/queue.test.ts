@@ -1,11 +1,10 @@
 import { memberListQuery } from "@/features/members/queries";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesQuery } from "@/hooks/queries";
 import { Prop_Type, Vote_Position } from "@metacensus/library-api";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { nextWaiting } from "./queue";
-import { papersQuery } from "./papers";
-import { screeningQuery } from "./screening";
+import { papersQuery, screeningQuery } from "./queries";
 
 const row = (id: string, recorded: string) => ({ id, recorded, topicId: "t1", publicationId: id, authorId: "u1", publication: { id } });
 const proposal = (id: string, paperId: string) => ({

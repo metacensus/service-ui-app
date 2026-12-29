@@ -1,7 +1,7 @@
 import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
 import { isMember, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesQuery } from "@/hooks/queries";
 import { useTopic } from "@/hooks/useTopics";
 import { formatDate } from "@/lib/date";
 import {
@@ -17,10 +17,9 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { type PaperRow, papersQuery } from "../data/papers";
+import { type PaperRow, papersQuery, screeningQuery } from "../data/queries";
 import { useTopicPapers } from "../data/names";
 import { useWaitingPapers } from "../data/queue";
-import { screeningQuery } from "../data/screening";
 import { authorsLine, identifiersLine } from "../model/publication";
 import { byPaper, latestScreening, outcomeOf, proposalLine } from "../model/screening";
 import { AddPaperDialog } from "./AddPaper";

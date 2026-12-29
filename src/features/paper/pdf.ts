@@ -1,18 +1,5 @@
-import { apiClient } from "@/lib/apiClient";
-import { queryOptions } from "@tanstack/react-query";
 
 const MIB = 1024 * 1024;
-
-/**
- * The largest file, in bytes, the server takes: its healthcheck's `maxFileBytes`, held for the session. Undefined where
- * the server reports none or the healthcheck failed, which skips the size pre-check and leaves it to the server's 413.
- */
-export const maxFileBytesQuery = queryOptions({
-  queryKey: ["max-file-bytes"],
-  queryFn: async () => (await apiClient.healthcheck({})).maxFileBytes || null,
-  staleTime: Infinity,
-  retry: false,
-});
 
 const sizeText = (bytes: number) => `${Number((bytes / MIB).toFixed(1))} MiB`;
 

@@ -8,6 +8,8 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatDateTime } from "@/lib/date";
 import { codedFailure } from "@/test/codedFailure";
+import { memberListQuery, userQuery, usersQuery } from "@/features/members/queries";
+import { selfQuery } from "@/hooks/queries";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +32,8 @@ vi.mock("@/lib/apiClient", async (importOriginal) => ({
   sessionHeaders,
 }));
 
-import { fileSource, filesQuery, uploadFile, uploadReason, versionsQuery } from "./files";
+import { fileSource, uploadFile, uploadReason } from "./files";
+import { filesQuery, versionsQuery } from "./queries";
 import { Versions } from "./Versions";
 
 const versions: PublicationVersion[] = [
@@ -56,11 +59,11 @@ const files: PublicationFile[] = [
 ];
 
 const asMember = (queryClient: QueryClient, member = true) => {
-  queryClient.setQueryData(["user-self"], { id: "u1" });
-  queryClient.setQueryData(["member-list", "t1"], member ? [{ id: "u1" }] : [{ id: "u2" }]);
-  queryClient.setQueryData(["user", "u1"], { id: "u1", name: "Ada" });
-  queryClient.setQueryData(["user", "u2"], { id: "u2", name: "Bo" });
-  queryClient.setQueryData(["users"], [{ id: "u1", name: "Ada" }, { id: "u2", name: "Bo" }]);
+  queryClient.setQueryData(selfQuery.queryKey, { id: "u1" } as never);
+  queryClient.setQueryData(memberListQuery("t1").queryKey, member ? [{ id: "u1" }] : [{ id: "u2" }]);
+  queryClient.setQueryData(userQuery("u1").queryKey, { id: "u1", name: "Ada" } as never);
+  queryClient.setQueryData(userQuery("u2").queryKey, { id: "u2", name: "Bo" } as never);
+  queryClient.setQueryData(usersQuery().queryKey, [{ id: "u1", name: "Ada" }, { id: "u2", name: "Bo" }] as never);
 };
 
 /** The API's 503 for a route with no store behind it. */

@@ -1,7 +1,7 @@
 import type { Methodology } from "@metacensus/library-api";
 import { ErrorState, LoadingState } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { questionGradesQuery } from "../data/review";
+import { questionGradesQuery } from "../queries";
 import { labelOf } from "../model/guideline";
 import { isRefusal, refusal } from "../model/refusal";
 import { gradeOptions } from "../model/review";

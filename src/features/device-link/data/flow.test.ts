@@ -7,6 +7,8 @@ import { type RegisteredPasskey, registerPasskey } from "@/lib/passkey";
 import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
+import { canSignQuery } from "@/hooks/keys";
+
 import { approveDevice, openDeviceLink, proveDevice, signInWithNewKey } from "./flow";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
@@ -136,6 +138,6 @@ describe("signInWithNewKey", () => {
     await signInWithNewKey(new Uint8Array([1, 2, 3]), created);
 
     expect(logInWithPasskey).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]), { linking: created.credentialId });
-    expect(queryClient.getQueryData(["can-sign"])).toBe(true);
+    expect(queryClient.getQueryData(canSignQuery.queryKey)).toBe(true);
   });
 });

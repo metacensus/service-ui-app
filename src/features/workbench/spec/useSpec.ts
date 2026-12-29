@@ -1,18 +1,11 @@
 import { useState, useSyncExternalStore } from "react";
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSpec } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused } from "@/features/extraction";
 import type { SpecChange, SpecContent, SpecPatch, SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteOutcome } from "./write";
-
-export const specQuery = (topicId: string, analysisSpecId: string) =>
-  queryOptions({
-    queryKey: ["analysis-spec", topicId, analysisSpecId],
-    queryFn: () => apiClient.unsigned.getAnalysisSpec({ topicId, analysisSpecId }),
-    retry: retryUnlessRefused,
-  });
+import { specQuery, specsQuery } from "./queries";
 
 /** An exploration's spec, read at its latest revision. */
 export type SpecSource = { topicId: string; analysisSpecId: string };
@@ -53,7 +46,7 @@ export function useSpec({ topicId, analysisSpecId }: SpecSource): SpecHandle {
   store.onWritten = (outcome) => {
     const written = outcome.kind === "stale" ? outcome.latest : outcome.spec;
     queryClient.setQueryData(specQuery(topicId, written.id).queryKey, written);
-    void queryClient.invalidateQueries({ queryKey: ["analysis-specs", topicId] });
+    void queryClient.invalidateQueries({ queryKey: specsQuery(topicId).queryKey });
   };
 
   return {
@@ -77,7 +70,7 @@ export function useCreateSpec(topicId: string) {
     mutationFn: (content: SpecContent) => apiClient.unsigned.createAnalysisSpec({ topicId, ...content }),
     onSuccess: (spec) => {
       queryClient.setQueryData(specQuery(topicId, spec.id).queryKey, spec);
-      void queryClient.invalidateQueries({ queryKey: ["analysis-specs", topicId] });
+      void queryClient.invalidateQueries({ queryKey: specsQuery(topicId).queryKey });
     },
   });
 }

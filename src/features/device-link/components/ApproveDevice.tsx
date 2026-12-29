@@ -15,7 +15,7 @@ import { apiClient, rateLimitMessage } from "@/lib/apiClient";
 import { formatDateTime } from "@/lib/date";
 import { PasskeyError, passkeyReasons } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
-import { deviceLinkQuery, lookupQuery } from "../data/deviceLink";
+import { deviceLinkQuery, lookupQuery } from "../data/queries";
 import { approveDevice } from "../data/flow";
 import { CODE_LENGTH, codeFromHash, formatCode, normaliseCode } from "../model/code";
 import { type ApproveStep, approveStep } from "../model/step";

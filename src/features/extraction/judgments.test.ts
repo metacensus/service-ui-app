@@ -1,7 +1,8 @@
 import { MutationObserver, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Provenance_Act, Value_Kind, type Judgment } from "@metacensus/library-api";
-import { createJudgmentMutation, judgedState, judgmentRequest, judgmentsQuery, latestJudgments } from "./judgments";
+import { createJudgmentMutation, judgedState, judgmentRequest, latestJudgments } from "./judgments";
+import { judgmentsQuery } from "./queries";
 
 const client = vi.hoisted(() => ({ unsigned: { createJudgment: vi.fn() } }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: client }));

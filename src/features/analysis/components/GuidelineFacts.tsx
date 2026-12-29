@@ -1,7 +1,7 @@
 import { ErrorState, Chip, LoadingState } from "@metacensus/library-ui";
 import { useQueries } from "@tanstack/react-query";
 import { memberName, useTopicMembers } from "@/features/members";
-import { methodologyQuery } from "../data/review";
+import { methodologyQuery } from "../queries";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { labelOf, noGuideline, noScales, scalesOf } from "../model/guideline";
 import { isRefusal, refusal } from "../model/refusal";

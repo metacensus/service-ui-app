@@ -1,16 +1,8 @@
-import { mutationOptions, queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { mutationOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Provenance_Act, type Judgment, type JudgmentCreateRequest, type Value } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
 import { useGetUserId } from "@/hooks/useGetUserId";
-import { retryUnlessRefused } from "./runQueries";
-
-/** Every member's judgments on a run, oldest first. */
-export const judgmentsQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-judgments", topicId, runId],
-    queryFn: () => apiClient.unsigned.listJudgments({ topicId, runId }),
-    retry: retryUnlessRefused,
-  });
+import { judgmentsQuery } from "./queries";
 
 export type JudgedState = "confirmed" | "corrected" | "rejected" | "open";
 

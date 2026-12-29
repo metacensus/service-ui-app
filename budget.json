@@ -10,7 +10,7 @@
   "src/app/(authenticated)/dashboard/page.tsx": 90,
   "src/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page.tsx": 100,
   "src/app/(authenticated)/topics/[topicId]/topic-review/data/page.tsx": 210,
-  "src/app/(authenticated)/topics/[topicId]/topic-review/page.tsx": 110,
+  "src/app/(authenticated)/topics/[topicId]/topic-review/page.tsx": 120,
   "src/app/(authenticated)/topics/[topicId]/topic-review/results/[paperId]/page.tsx": 100,
   "src/app/(authenticated)/topics/[topicId]/topic-review/results/page.tsx": 100,
   "src/app/(authenticated)/topics/[topicId]/topic-review/schema/page.tsx": 130,

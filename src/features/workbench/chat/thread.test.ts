@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Analysis_Status, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
 import { codedFailure } from "@/test/codedFailure";
 import { agentMessage as agents, FixtureBuilder, memberMessage as mine, minute } from "../fake/fixtures";
-import { POLL_MS } from "../run/query";
+import { POLL_MS } from "../run/queries";
 import { NOT_CONNECTED, type Messages } from "./seam";
 import { ChatThread, NO_SANDBOX, NOT_READ, NOT_SENT } from "./thread";
 

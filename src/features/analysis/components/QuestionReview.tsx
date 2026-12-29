@@ -1,16 +1,7 @@
 import { ErrorState, LoadingState, Notice, StatusLine } from "@metacensus/library-ui";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
-import {
-  answersQuery,
-  gradesQuery,
-  methodologyQuery,
-  SAVE_WORDS,
-  saveKey,
-  useSave,
-  walkQuestionQuery,
-  type Save,
-} from "../data/review";
+import { SAVE_WORDS, saveKey, useSave, type Save } from "../data/review";
 import { isUnserved } from "@/lib/apiClient";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { refusal } from "../model/refusal";
@@ -27,6 +18,7 @@ import {
   type GradeDraft,
   type SaveState as WalkSaveState,
 } from "../model/review";
+import { answersQuery, gradesQuery, methodologyQuery, walkQuestionQuery } from "../queries";
 
 type Review = {
   topicId: string;

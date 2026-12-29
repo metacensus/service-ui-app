@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { memberListQuery } from "@/features/members/queries";
-import { canSignQuery } from "@/hooks/useCanSign";
+import { canSignQuery } from "@/hooks/keys";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { VoteDialog, VoteForm, POSITIONS, positionOf, type Position } from "@/features/vote";
@@ -390,7 +390,7 @@ describe("StatementCard", () => {
   const members = ["user:1", "user:2"].map((id) => ({ id }));
   const read = (state: "pending" | "error" | "stale", type = Prop_Type.Statement) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
-    const query = client.getQueryCache().build(client, { queryKey: [...memberListQuery("topic:1").queryKey] });
+    const query = client.getQueryCache().build(client, { queryKey: memberListQuery("topic:1").queryKey });
     if (state === "error") query.setState({ status: "error", error: new Error("boom") });
     if (state === "stale") query.setState({ status: "error", error: new Error("boom"), data: members });
     return renderToStaticMarkup(

@@ -1,6 +1,6 @@
 import { evidenceQuestionsQuery, isUnclaimed } from "@/features/analysis";
 import { memberName, useTopicMembers, type TopicMember } from "@/features/members";
-import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/queries";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark, StatusChip, counted } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";

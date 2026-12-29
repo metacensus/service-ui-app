@@ -12,8 +12,11 @@ import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { badgesOn } from "@/test/badges";
+import { selfQuery } from "@/hooks/queries";
+
 import { ENROL_SIGNATURES } from "./AddKey";
-import { custodyOf, endings, KeyList, readSignedKeys, sentToAdd, signedKeysQuery } from "./Keys";
+import { endings, KeyList, sentToAdd } from "./Keys";
+import { custodyOf, readSignedKeys, signedKeysQuery, thisDeviceQuery } from "./queries";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
 const listed = [
@@ -26,7 +29,7 @@ async function render(keys: unknown[] | Error) {
   const list = vi.spyOn(apiClient, "listKeys");
   if (keys instanceof Error) list.mockRejectedValue(keys);
   else list.mockResolvedValue(keys as never);
-  queryClient.setQueryData(["user-self"], self);
+  queryClient.setQueryData(selfQuery.queryKey, self);
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [routes.app.account] }) });
   await router.load();
   return renderToString(<RouterProvider router={router} />);
@@ -78,7 +81,7 @@ describe(routes.app.account, () => {
     const three = [...listed, { id: "key:2", publicKey: "pk-2", credentialId: "BAUG", userId: "u1", recorded: "2026-03-04T00:00:00Z" }];
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1", "key:2": "kid-2" } }, custody: { listed: {} } });
     queryClient.setQueryData(revocationsQuery.queryKey, []);
-    queryClient.setQueryData(["this-device-key"], { signUp: false, publicKey: "pk-2" });
+    queryClient.setQueryData(thisDeviceQuery.queryKey, { signUp: false, publicKey: "pk-2" });
     const html = await render(three);
 
     expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026 on this device"');

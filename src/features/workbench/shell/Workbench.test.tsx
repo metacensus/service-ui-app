@@ -10,7 +10,6 @@ vi.mock("./Canvas", () => ({ default: () => "canvas surface;" }));
 vi.mock("../spec/useSpec", () => ({ useSpec: () => ({ latest: undefined, content: undefined }) }));
 vi.mock("../shelf/useShelf", () => ({ useShelf: () => ({ analyses: [], add: vi.fn(), select: vi.fn() }) }));
 vi.mock("../proposals/useProposals", () => ({ useProposals: () => ({ block: undefined, marks: [] }) }));
-vi.mock("../entry/useExplorations", () => ({ analysesQuery: () => ({ queryKey: ["a"] }) }));
 vi.mock("@tanstack/react-query", async (original) => ({ ...(await original<object>()), useQuery: () => ({ data: [] }) }));
 vi.mock("@tanstack/react-router", async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }));
 vi.mock("../chat/thread", () => ({ ChatThread: class { open() {} close = () => {}; known() { return () => {}; } } }));

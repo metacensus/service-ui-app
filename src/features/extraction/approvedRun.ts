@@ -1,18 +1,7 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { type QueryClient } from "@tanstack/react-query";
 import { ApiError, isFailure, Provenance_Act, type ApprovedRun, type ApprovedRun_Removal, type Provenance, type UnsignedClient } from "@metacensus/library-api";
 import { apiClient } from "@/lib/apiClient";
-import { retryUnlessRefused } from "./runQueries";
-
-/** The run's latest approved version; revision 0 where no member has saved one. */
-export const approvedRunQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["approved-run", topicId, runId],
-    queryFn: () => apiClient.unsigned.getApprovedRun({ topicId, runId }),
-    retry: (count, error) => !isNotServed(error) && retryUnlessRefused(count, error),
-  });
-
-/** The approved version's routes are not served: a 501. A 503 is an error to retry, never a silent fall back to every paper. */
-export const isNotServed = (error: unknown): boolean => error instanceof ApiError && error.status === 501;
+import { approvedRunQuery } from "./queries";
 
 /** A save the API refused because the run has no seal: 422 `incomplete`. */
 export const isUnfinished = (error: unknown): boolean =>

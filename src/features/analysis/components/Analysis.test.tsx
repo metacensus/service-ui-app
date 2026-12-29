@@ -28,10 +28,7 @@ vi.mock("./AllQuestions", () => ({ default: () => "Every question" }));
 vi.mock("./GuidelineStatements", () => ({ default: () => null }));
 vi.mock("./Findings", () => ({ default: () => "The run's findings" }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u1" } }) }));
-vi.mock("@/hooks/useProps", () => ({
-  useProps,
-  propsQuery: (topicId: string) => ({ queryKey: ["props", topicId] }),
-}));
+vi.mock("@/hooks/useProps", () => ({ useProps }));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 

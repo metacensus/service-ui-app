@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { codedFailure } from "@/test/codedFailure";
+import { selfQuery } from "@/hooks/queries";
 
 type ButtonProps = ComponentProps<"button">;
 
@@ -68,12 +69,7 @@ vi.mock("@metacensus/library-ui/pdf", () => ({
 }));
 vi.mock("@/features/pdf-reader", () => ({}));
 
-import {
-  answersQuery,
-  gradesQuery,
-  methodologyQuery,
-  walkQuestionQuery,
-} from "../data/review";
+import { answersQuery, gradesQuery, methodologyQuery, walkQuestionQuery } from "../queries";
 import { ACROSS, choose, type Choices } from "../model/review";
 import { data, methodology, ordered, question } from "../model/fixtures";
 import { OpenWalkPage } from "./OpenWalk";
@@ -348,7 +344,7 @@ describe("OverallStep", () => {
 /** A query client holding the walk's question and methodology. */
 const served = (holders: Hold[] = [{ topicId: "topc:1", questionId: "evq:1", userId: "u1", held: true }]) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
-  client.setQueryData(["user-self"], { id: "u1" });
+  client.setQueryData(selfQuery.queryKey, { id: "u1" } as never);
   client.setQueryData(walkQuestionQuery("topc:1", "evq:1").queryKey, { ...question, topicId: "topc:1", category: "", holders });
   client.setQueryData(methodologyQuery("mthd:1").queryKey, methodology);
   return client;

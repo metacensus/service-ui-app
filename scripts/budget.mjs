@@ -3,7 +3,8 @@
 // A key names a manifest entry: `index.html`, the entry every page loads; the module a route imports; a dependency's
 // module by its path inside the package; or, where several routes' modules share one chunk, that chunk's name after
 // `_`. Its size is the gzip of the JavaScript and CSS it adds to what the entry already loads. The check fails when a
-// size outgrows its budget, and when the build and budget.json disagree on the keys.
+// size outgrows its budget, when the build and budget.json disagree on the keys, and when two shared chunks resolve
+// to the same `_` key. Regrouping routes renames a shared chunk's key, and the check then prints the line to add.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
@@ -33,14 +34,18 @@ const entry = Object.keys(manifest).find((key) => manifest[key].isEntry);
 const entryFiles = files(closure(entry));
 const routes = [...new Set(Object.values(manifest).flatMap((chunk) => chunk.dynamicImports ?? []))];
 
+const loaded = [entry, ...routes];
 const measured = Object.fromEntries(
-  [entry, ...routes].map((key) => {
+  loaded.map((key) => {
     const own = key === entry ? entryFiles : [...files(closure(key))].filter((file) => !entryFiles.has(file));
     return [name(key), [...own].reduce((sum, file) => sum + gzipKB(file), 0)];
   }),
 );
 
 const failures = [];
+for (const key of new Set(loaded.map(name)))
+  if (key.startsWith("_") && loaded.filter((chunk) => name(chunk) === key).length > 1)
+    failures.push(`${key} names more than one shared chunk: give its modules distinct names`);
 for (const [key, kB] of Object.entries(measured)) {
   const limit = budget[key];
   const verdict = limit === undefined ? "no budget" : kB > limit ? "over" : "ok";

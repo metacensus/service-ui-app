@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Analysis } from "@metacensus/library-api";
-import { analysesQuery } from "../entry/useExplorations";
-import { analysisQuery, isRunning } from "../run/query";
+import { analysisQuery, isRunning } from "../run/queries";
+import { analysesQuery } from "../entry/queries";
 
 /** The id the Draft tab selects: the spec's latest revision, not yet run. */
 export const DRAFT = "draft";

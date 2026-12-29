@@ -13,7 +13,7 @@ import type { SpecHandle } from "../spec/useSpec";
 import { changedStep, stepsFixture } from "./fixtures";
 import ModelSteps, { CAPTION, NO_PLAN } from "./ModelSteps";
 import { askToChange, callOf, paramNote, planCode, quoteOf, removedNote, stepNote } from "./steps";
-import { callsQuery } from "./useCalls";
+import { callsQuery } from "./queries";
 
 const saved = stepsFixture().specs[0]!;
 const plan = saved.plan;

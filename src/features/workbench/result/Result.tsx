@@ -2,11 +2,9 @@ import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
-import { apiClient } from "@/lib/apiClient";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
-import { retryUnlessRefused } from "@/features/extraction";
 import type { SectionProps, SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";
@@ -35,6 +33,7 @@ import {
   type ResultTab,
   type Values,
 } from "./model";
+import { revisionQuery } from "../shelf/queries";
 
 export type ResultViewProps = {
   analysis: Analysis | undefined;
@@ -312,11 +311,8 @@ export function ResultView(view: ResultViewProps) {
 const Result = ({ topicId, chat, shelf }: SectionProps & { shelf: ShelfState }) => {
   const analysis = shelf.selected;
   const revision = useQuery({
-    queryKey: ["analysis-spec-revision", topicId, analysis?.analysisSpecId, analysis?.specRevision],
-    queryFn: () =>
-      apiClient.unsigned.getAnalysisSpec({ topicId, analysisSpecId: analysis!.analysisSpecId, revision: analysis!.specRevision }),
+    ...revisionQuery(topicId, analysis?.analysisSpecId ?? "", analysis?.specRevision ?? 0),
     enabled: analysis !== undefined,
-    retry: retryUnlessRefused,
   });
   const { name } = useTopicPapers(topicId);
   const users = useUsers();

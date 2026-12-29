@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { UserRecord } from "@metacensus/library-api";
 
 import { logOut } from "@/components/Navbar";
-import { noKeyWords, otherDeviceWords, sessionKeyQuery } from "@/components/shared/SignedWrite";
-import { canSignQuery } from "@/hooks/useCanSign";
+import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
+import { sessionKeyQuery, canSignQuery } from "@/hooks/keys";
 import { useSelf } from "@/hooks/useGetUserId";
 import { countryName } from "@/lib/countries";
 import { useRouterLink } from "@/lib/routerLink";

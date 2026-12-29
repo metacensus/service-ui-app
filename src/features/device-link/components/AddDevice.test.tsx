@@ -26,14 +26,18 @@ vi.mock("../data/flow", async (importOriginal) => ({
   openDeviceLink: vi.fn(),
   signInWithNewKey: vi.fn(),
 }));
-vi.mock("../data/deviceLink", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../data/deviceLink")>()),
-  deviceLinkQuery: (id: string) => ({ queryKey: ["device-link", id], queryFn: async () => approved }),
-}));
-vi.mock("@/lib/passkeyLogin", () => ({
-  fresh: (challenge: unknown) => challenge !== undefined,
-  loginChallengeQuery: { queryKey: ["login-challenge"], queryFn: async () => ({ bytes: new Uint8Array(32), expires: Date.now() + 300_000 }) },
-}));
+vi.mock("../data/queries", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../data/queries")>();
+  return { ...original, deviceLinkQuery: (id: string) => ({ ...original.deviceLinkQuery(id), queryFn: async () => approved }) };
+});
+vi.mock("@/lib/queries", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/queries")>();
+  return {
+    ...original,
+    fresh: (challenge: unknown) => challenge !== undefined,
+    loginChallengeQuery: { ...original.loginChallengeQuery, queryFn: async () => ({ bytes: new Uint8Array(32), expires: Date.now() + 300_000 }) },
+  };
+});
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => vi.fn(),

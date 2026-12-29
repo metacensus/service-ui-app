@@ -1,25 +1,10 @@
-import { apiClient, is4xx, isUnserved, sessionHeaders } from "@/lib/apiClient";
+import { apiClient, isUnserved, sessionHeaders } from "@/lib/apiClient";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,
   type PublicationVersion,
 } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { queryOptions } from "@tanstack/react-query";
-
-export const versionsQuery = (publicationId: string) =>
-  queryOptions({
-    queryKey: ["publication-versions", publicationId],
-    queryFn: () => apiClient.unsigned.listPublicationVersions({ publicationId }),
-  });
-
-export const filesQuery = (publicationId: string) =>
-  queryOptions({
-    queryKey: ["publication-files", publicationId],
-    queryFn: () => apiClient.unsigned.listPublicationFiles({ publicationId }),
-    // As the app's default, and an unavailable route is not retried either.
-    retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
-  });
 
 /** Each stage as NISO's Journal Article Versions names it. */
 export const stageLabels: Record<Exclude<Stage, Stage.Unspecified>, string> = {

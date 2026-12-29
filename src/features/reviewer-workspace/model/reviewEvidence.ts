@@ -6,12 +6,13 @@ import type { PdfFile } from "../data/pdfFile";
 import type { ReviewSource, ReviewTaskDetail, ReviewTasksDocument } from "../data/reviewIndex";
 import { fetchManifest } from "../data/api";
 import { questionField } from "./reviewTaskPage";
-import { pdfFileQuery, pdfFileState, type PaperPdf, type PdfFileState } from "../hooks/usePdfFile";
+import { pdfFileState, type PaperPdf, type PdfFileState } from "../hooks/usePdfFile";
 import { usePaperPdf } from "../hooks/usePaperPdf";
 import { reviewerWorkspaceQueryKeys } from "../hooks/useRunSnapshot";
 import { wordsOrEmpty } from "./display";
 import type { Located } from "./pdfEvidence";
 import { citedPage, declaredResolution, isQuote, locatedSentence, locateCited } from "./pdfEvidence";
+import { pdfFileQuery } from "../queries";
 
 export const questionSubject = (i: number) => `q-${i}`;
 

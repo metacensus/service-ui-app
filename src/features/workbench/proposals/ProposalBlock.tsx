@@ -132,7 +132,6 @@ function Live({ effect, lines, busy, saving, failure, runs, onPreview, onApply, 
   const title = titleOf(lines);
   const blocked = busy || saving || ticked.length === 0;
   const apply = () => !blocked && onApply(changes);
-  // Escape from anywhere in the block unpins it; Enter on a change's tick applies the ticked ones.
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
       setPinned(false);

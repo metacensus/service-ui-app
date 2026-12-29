@@ -4,7 +4,7 @@ import { runsQuery, useExtractionTab, useRunParam } from "@/features/extraction"
 import { useTopicMembers } from "@/features/members";
 import { PaperLink, papersQuery, screeningQuery } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
-import { topicVotesQuery } from "@/hooks/useProps";
+import { topicVotesQuery } from "@/hooks/queries";
 import { useTopic } from "@/hooks/useTopics";
 import { useRouterLink } from "@/lib/routerLink";
 import { Button, Card, Dialog, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";

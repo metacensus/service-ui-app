@@ -3,7 +3,7 @@ import { Button, StatusLine } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { badgesOf, sessionKeyQuery } from "@/components/shared/SignedWrite";
+import { badgesOf } from "@/components/shared/SignedWrite";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
@@ -13,6 +13,7 @@ import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { keysQuery } from "@/lib/keys";
+import { sessionKeyQuery } from "@/hooks/keys";
 
 /** The prompt in flight, and so the device it asks. */
 export type Stage = "create" | "possession" | "confirm";

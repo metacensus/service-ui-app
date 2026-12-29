@@ -1,66 +1,18 @@
-import { queryOptions, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { Run } from "@metacensus/library-api";
 import type { PdfSource } from "@metacensus/library-ui/pdf";
-import { apiClient, is4xx } from "@/lib/apiClient";
-import { isRefusal } from "@/features/analysis/model/refusal";
-import { fileSource, filesQuery } from "@/features/paper/files";
+import { fileSource } from "@/features/paper/files";
 import { papersQuery, useTopicPapers } from "@/features/papers";
+import { filesQuery } from "@/features/paper/queries";
 import { RUN_PARAM, SORT_PARAM, type TitleSort } from "./runSearch";
 import { resultsIndex, resultsPapers, runResultsData, runSelection, termsOf, type RunResultsData, type RunSelection } from "./runModel";
+import { runsQuery, resultsQuery, vocabulariesQuery, resultQuery, reviewSetsQuery } from "./queries";
 import { useMemo } from "react";
 import { useLocation } from "@tanstack/react-router";
 
 export { runSearch, type TitleSort } from "./runSearch";
 
-/** A refusal answers the same however often it is asked, as does any other 4xx. */
-export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(error) && !is4xx(error) && count < 2;
-
-/** A run's results are stored once, so a page reads them once per visit rather than again on focus. */
-const cached = { staleTime: 10 * 60_000, refetchOnWindowFocus: false, retry: retryUnlessRefused } as const;
-
 // Every page reads a run through these, so each read is made once and shared under one key.
-
-/** The topic's runs. */
-export const runsQuery = (topicId: string) =>
-  queryOptions({
-    queryKey: ["runs", topicId],
-    queryFn: () => apiClient.unsigned.listRuns({ topicId }),
-    ...cached,
-  });
-
-/** A run's result summaries, one per paper and schema version it read. */
-export const resultsQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-results", topicId, runId],
-    queryFn: () => apiClient.unsigned.listResults({ topicId, runId }),
-    ...cached,
-  });
-
-/** A run's vocabularies are stored once, so every reader of them shares one read per visit. */
-export const vocabulariesQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-vocabularies", topicId, runId],
-    queryFn: () => apiClient.unsigned.listVocabularies({ topicId, runId }),
-    ...cached,
-  });
-
-/** One result, its rows and evidence. */
-export const resultQuery = (topicId: string, runId: string, resultId: string) =>
-  queryOptions({
-    queryKey: ["run-result", topicId, runId, resultId],
-    queryFn: () => apiClient.unsigned.getResult({ topicId, runId, resultId }),
-    ...cached,
-  });
-
-/** One read of megabytes per run, its sets as the run left them. */
-export const reviewSetsQuery = (topicId: string, runId: string) =>
-  queryOptions({
-    queryKey: ["run-review-sets", topicId, runId],
-    queryFn: () => apiClient.unsigned.listReviewSets({ topicId, runId }),
-    staleTime: Infinity,
-    gcTime: 30 * 60_000,
-    retry: retryUnlessRefused,
-  });
 
 /** The PDF a run read for a paper, from its publication's live files: the one the run names, else the first; none without a publication or a file. */
 export function usePaperPdf({ publicationId, publicationFileId }: { publicationId?: string; publicationFileId: string }): PdfSource | undefined {

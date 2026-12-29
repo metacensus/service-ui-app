@@ -22,7 +22,8 @@ vi.mock("@/lib/indexdb", () => ({
 import { QueryClient } from "@tanstack/react-query";
 
 import { getPasskey, PasskeyError, passkeyKeyId } from "./passkey";
-import { fresh, logInWithPasskey, loginChallengeQuery, signalAcceptedCredentials } from "./passkeyLogin";
+import { logInWithPasskey, signalAcceptedCredentials } from "./passkeyLogin";
+import { fresh, loginChallengeQuery } from "./queries";
 
 const ORIGIN = "http://localhost:5173";
 const CHALLENGE = Buffer.alloc(32, 9).toString("base64url");

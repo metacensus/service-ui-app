@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PaperRow } from "../data/papers";
+import type { PaperRow } from "../data/queries";
 import { byPaperName, paperOf, publicationsOf } from "./names";
 
 const row = (id: string, recorded?: string): PaperRow =>

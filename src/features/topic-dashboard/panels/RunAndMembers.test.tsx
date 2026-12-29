@@ -1,6 +1,6 @@
 import { runSelection } from "@/features/extraction";
 import { papersQuery, type PaperRow } from "@/features/papers";
-import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/queries";
 import { Prop_Type, Vote_Position, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";

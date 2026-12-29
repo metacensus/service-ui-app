@@ -1,6 +1,6 @@
 import { memberName, useTopicMembers, useUsers } from "@/features/members";
 import { papersQuery } from "@/features/papers";
-import { propsQuery, topicVotesQuery } from "@/hooks/useProps";
+import { propsQuery, topicVotesQuery } from "@/hooks/queries";
 import { useSelf } from "@/hooks/useGetUserId";
 import { taggedName } from "@/lib/accountTag";
 import { NoRun, useExtractionTab } from "@/features/extraction";

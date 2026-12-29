@@ -9,8 +9,8 @@ vi.mock("@/lib/apiClient", () => ({ apiClient: { createProp } }));
 vi.mock("@/lib/routerLink", async () => (await import("@/features/topic-dashboard/queryFixtures")).routerLinkStub());
 
 import { codedFailure } from "@/test/codedFailure";
-import { methodologyQuery } from "../data/review";
-import { guidelinesQuery, proposeError, proposeGuideline } from "../hooks/useGuidelines";
+import { methodologyQuery, guidelinesQuery } from "../queries";
+import { proposeError, proposeGuideline } from "../hooks/useGuidelines";
 import { methodology } from "../model/fixtures";
 import { answeredQuestions, blankGuideline, guidelineErrors, scalesOf, type GuidelineDraft } from "../model/guideline";
 import GuidelineStatements from "./GuidelineStatements";
