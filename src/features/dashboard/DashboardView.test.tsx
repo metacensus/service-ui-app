@@ -5,8 +5,7 @@ import { DashboardView, type DashboardState } from "@/features/dashboard/Dashboa
 import { formatDate } from "@/lib/date";
 import type { TopicOpen, TopicRef } from "@/features/dashboard/model";
 
-// No `importOriginal`: the papers barrel is in an import cycle with the moved `OpenLine` (#962).
-vi.mock("@/features/papers", async () => (await import("@/features/topic-dashboard/queryFixtures")).paperNamesStub({}));
+vi.mock("@/features/papers", async (importOriginal) => (await import("@/features/topic-dashboard/queryFixtures")).paperNamesStub(await importOriginal<object>()));
 vi.mock("@/features/topics/components/CreateTopicDialog", () => ({ CreateTopicDialog: () => null }));
 
 const link = (to: string) => ({ href: to, linkProps: {} });

@@ -3,10 +3,9 @@ import { Button, Card, EmptyState, ErrorState, LoadingState, SignedRecordMark } 
 import type { Member, PropSigned, VoteSigned } from "@metacensus/library-api";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
-import { VoteDialog } from "@/features/consensus-statements";
+import { VoteDialog, VoteMeters, membersFailure, tallyLoading } from "@/features/vote";
 import { findVoteForUser } from "@/lib/entityId";
-import { questionOf } from "../model";
-import VoteMeters, { membersFailure, tallyLoading } from "./VoteMeters";
+import { questionOf } from "@/lib/topicQuestion";
 
 type QuestionProps = {
   topicId: string;

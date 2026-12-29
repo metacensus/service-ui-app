@@ -55,7 +55,7 @@ export function Headline({ measure, estimate, lower, upper, countKey, size = 64 
         {measure}
       </span>
       <span className="flex items-baseline gap-4 tabular-nums" aria-hidden="true">
-        <span className={cn(size === 64 ? "text-[64px]" : "text-[32px]", "leading-none font-semibold")}>{countedTo(estimate, progress)}</span>
+        <span className={cn(size === 64 ? "text-figure" : "text-mc-2xl", "leading-none font-semibold")}>{countedTo(estimate, progress)}</span>
         <span className={size === 64 ? "text-2xl" : "text-base"}>
           95% CI {countedTo(lower, progress)} to {countedTo(upper, progress)}
         </span>

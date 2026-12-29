@@ -1,5 +1,4 @@
 import { GuidelineFacts } from "@/features/analysis";
-import { membersFailure, tallyLoading, VoteMeters, votesFailure } from "@/features/topic-dashboard";
 import { formatDate } from "@/lib/date";
 import { findVoteForUser } from "@/lib/entityId";
 import { type Member, type VoteSigned } from "@metacensus/library-api";
@@ -8,8 +7,8 @@ import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { memberListQuery } from "@/features/members/queries";
 import { useRef, type ReactNode, type Ref } from "react";
 import type { Prop } from "../../../types/Prop";
-import { isGuideline, kindOf, positionOf, voteSubject, votesOfProp } from "./positions";
-import { VoteForm } from "./VoteForm";
+import { VoteForm, VoteMeters, membersFailure, positionOf, tallyLoading, voteSubject, votesFailure } from "@/features/vote";
+import { isGuideline, kindOf, votesOfProp } from "./statements";
 import { VoteReasons } from "./VoteReasons";
 
 type StatementCardViewProps = {

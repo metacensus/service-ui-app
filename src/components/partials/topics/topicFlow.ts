@@ -1,4 +1,4 @@
-import { extractionTabPath, type ExtractionTab } from "@/features/extraction";
+import { extractionTabPath, type ExtractionTab } from "@/lib/extractionTab";
 
 export type TopicFlowStage = {
   name: string;

@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { useExtractionTab, useRunParam, type ExtractionTab } from "@/features/extraction";
+import { useExtractionTab, useRunParam } from "@/features/extraction";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { useEffect, useRef } from "react";
 import {
   activeStageIndex,
@@ -74,7 +75,7 @@ export const TopicFlowNavView = ({ topicId, pathname, analysis, run, extraction 
         Dashboard
       </Link>
       {/* The final pixel lets the bar scroll past a fractional last edge. */}
-      <ol className="flex min-w-[320px] flex-1 items-stretch gap-px">
+      <ol className="flex min-w-80 flex-1 items-stretch gap-px">
         {stages.map((stage, index) => {
           const current = index === active;
           return (

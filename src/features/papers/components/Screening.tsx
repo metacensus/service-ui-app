@@ -1,5 +1,5 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { VoteForm } from "@/features/consensus-statements";
+import { VoteForm } from "@/features/vote";
 import { useTopicMembers } from "@/features/members";
 import { useCanSign } from "@/hooks/useCanSign";
 import { formatDate } from "@/lib/date";

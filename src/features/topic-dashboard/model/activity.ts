@@ -1,4 +1,4 @@
-import type { ExtractionTab } from "@/features/extraction";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import { Prop_Type } from "@metacensus/library-api";
 import { PROP_KINDS, type Loaded } from "./counts";
 import { pagesOf, type Pages } from "./pages";

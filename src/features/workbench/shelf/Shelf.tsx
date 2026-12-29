@@ -64,7 +64,7 @@ export type ShelfViewProps = {
 // width, since a tablist holds only tabs: each checkbox sits in the gutter
 // before its tab, clear of it, so neither covers the other's target.
 const CELL = "h-24 w-56 shrink-0";
-const TAB = "ml-9 h-24 w-[188px] shrink-0";
+const TAB = "ml-9 h-24 w-47 shrink-0";
 
 // stand-in: https://github.com/metacensus/library-ui/issues/612
 /** Tabs that each hold a title over a value line, a running one with a progress

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { ProposeStatementDialog } from "@/features/consensus-statements/ProposeStatementDialog";
-import { VoteDialog } from "@/features/consensus-statements/VoteDialog";
+import { VoteDialog } from "@/features/vote";
 import { CreateTopicDialog } from "@/features/topics/components/CreateTopicDialog";
 import { canSignQuery, sessionKeyQuery } from "@/hooks/keys";
 import { PasskeyError, passkeyCeremony, passkeyReasons } from "@/lib/passkey";

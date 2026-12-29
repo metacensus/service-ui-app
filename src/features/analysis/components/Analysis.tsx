@@ -5,7 +5,7 @@ import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
 import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
-import { questionOf } from "@/features/topic-dashboard";
+import { questionOf } from "@/lib/topicQuestion";
 import { useEvidenceQuestions } from "../hooks/useEvidenceQuestions";
 import { useOpenQuestion, useScrollToAt } from "../hooks/useOpenQuestion";
 import { usePlace, type SetPlace } from "../hooks/usePlace";

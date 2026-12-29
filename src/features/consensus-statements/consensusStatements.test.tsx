@@ -8,12 +8,11 @@ import { memberListQuery } from "@/features/members/queries";
 import { canSignQuery } from "@/hooks/keys";
 import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
-import { VoteDialog } from ".";
+import { VoteDialog, VoteForm, POSITIONS, positionOf, type Position } from "@/features/vote";
 import { ProposeStatementDialog } from "./ProposeStatementDialog";
-import { kindOf, nextWaiting, POSITIONS, type Position, positionOf, sectionsOf, statementsOf, votesOfProp } from "./positions";
-import { clearVoteDraft, keepVoteDraft, readVoteDraft } from "./voteDraft";
+import { kindOf, nextWaiting, sectionsOf, statementsOf, votesOfProp } from "./statements";
+import { clearVoteDraft, keepVoteDraft, readVoteDraft } from "@/features/vote/voteDraft";
 import { StatementCard, StatementCardView } from "./StatementCard";
-import { VoteForm } from "./VoteForm";
 import { VoteReasons } from "./VoteReasons";
 
 const prop = (id: string, type: Prop_Type, recorded: string): Prop => ({

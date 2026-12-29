@@ -1,4 +1,4 @@
-import type { ExtractionTab } from "@/features/extraction";
+import type { ExtractionTab } from "@/lib/extractionTab";
 import type { PaperRow } from "@/features/papers";
 import { Prop_Type, type Member, type PropSigned, type Run, type VoteSigned } from "@metacensus/library-api";
 import { pagesOf, type PageName } from "./pages";

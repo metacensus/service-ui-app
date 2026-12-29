@@ -57,7 +57,7 @@ export default function RowDetail({
     <div className="pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <ColumnHeading>All extracted fields for this finding</ColumnHeading>
-        <span className="text-[11px] text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           {[paperName, ...levelsOf(row).map((level) => levelLabel(terms, row, level))].join(" › ")}
         </span>
       </div>
@@ -67,7 +67,7 @@ export default function RowDetail({
           if (fields.length === 0) return null;
           return (
             <section key={group.id}>
-              <div className="text-[11px] font-bold uppercase text-muted-foreground">
+              <div className="text-caption font-bold uppercase text-muted-foreground">
                 {group.label}
               </div>
               <div className="mt-1 flex flex-col gap-0.5">
@@ -81,7 +81,7 @@ export default function RowDetail({
                   return (
                   <div key={field} className="flex min-w-0 items-baseline gap-2">
                     <span
-                      className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-[11px] text-muted-foreground`}
+                      className={`${compact ? "w-[7.5rem]" : "w-[10rem]"} shrink-0 truncate text-caption text-muted-foreground`}
                     >
                       {runFieldNames(group.entity, [field])[0]}
                     </span>
@@ -105,7 +105,7 @@ export default function RowDetail({
       {emptyCount > 0 && (
         <button
           type="button"
-          className="mt-2 text-[11px] text-muted-foreground underline decoration-dotted"
+          className="mt-2 text-caption text-muted-foreground underline decoration-dotted"
           onClick={() => setShowEmpty((value) => !value)}
         >
           {showEmpty
