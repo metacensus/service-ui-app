@@ -1,4 +1,3 @@
-import { specQuery, specsQuery } from "./queries";
 import { useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSpec } from "@metacensus/library-api";
@@ -6,6 +5,7 @@ import { apiClient } from "@/lib/apiClient";
 import type { SpecChange, SpecContent, SpecPatch, SpecView } from "./model";
 import { SpecStore } from "./store";
 import type { WriteOutcome } from "./write";
+import { specQuery, specsQuery } from "./queries";
 
 /** An exploration's spec, read at its latest revision. */
 export type SpecSource = { topicId: string; analysisSpecId: string };

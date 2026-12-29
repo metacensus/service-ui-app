@@ -1,6 +1,6 @@
-import { propsQuery, topicsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { nextWrite } from "@/lib/signingActivity";
+import { propsQuery, topicsQuery } from "@/hooks/queries";
 import { Prop_Type, type TopicRecord } from "@metacensus/library-api";
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
 

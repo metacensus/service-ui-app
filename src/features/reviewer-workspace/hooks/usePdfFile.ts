@@ -1,6 +1,6 @@
-import { pdfFileQuery } from "../queries";
 import { useQuery, type QueryObserverResult } from "@tanstack/react-query";
 import { type PdfFile } from "../data/pdfFile";
+import { pdfFileQuery } from "../queries";
 
 /** A PDF's state: its file, still `loading`, `missing` where none is served, or `failed` to load. */
 export type PdfFileState = PdfFile | "loading" | "missing" | "failed";

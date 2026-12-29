@@ -1,4 +1,3 @@
-import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } from "./queries";
 import type { KeyRecord, KeyRevocationRecord } from "@metacensus/library-api";
 import { Chip, counted, longDate } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +10,7 @@ import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { accountOf, credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
 import { AddKey } from "./AddKey";
 import { KEEP_LIVE, RevokeKey } from "./Revoke";
+import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } from "./queries";
 
 /** A record's date, as one wording for a record with none. */
 export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");

@@ -1,10 +1,10 @@
-import { sessionQuery } from "./queries";
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { AnalysisSession_State, type AnalysisSession } from "@metacensus/library-api";
 import { Tooltip } from "@metacensus/library-ui";
 import type { ChatThread } from "./thread";
+import { sessionQuery } from "./queries";
 
 /** What the dot says about the agent. */
 export type Presence = "Connected" | "Working" | "Not connected";

@@ -1,9 +1,9 @@
-import { runResultsQuery } from "./queries";
 import { useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AnalysisSelection } from "@metacensus/library-api";
 import { runsQuery, useRunTerms } from "@/features/extraction";
 import { dataOf } from "./model";
+import { runResultsQuery } from "./queries";
 
 /** The fields, values and rows of the run a selection reads: its fields from
  *  the topic's cached runs, its values and rows from the run's results. `data`

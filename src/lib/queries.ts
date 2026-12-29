@@ -3,7 +3,6 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/apiClient";
 
-/** A login challenge's bytes, and when, by this client's clock, the API stops accepting it. */
 export interface HeldChallenge {
   bytes: Uint8Array<ArrayBuffer>;
   expires: number;
@@ -17,7 +16,6 @@ const LIFETIME_MS = 5 * 60_000;
 
 const untilStale = (challenge: HeldChallenge): number => Math.max(0, challenge.expires - MARGIN_MS - Date.now());
 
-/** Whether `challenge` can still be sent. */
 export const fresh = (challenge: HeldChallenge | undefined): challenge is HeldChallenge =>
   challenge !== undefined && untilStale(challenge) > 0;
 

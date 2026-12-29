@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import { decodeBase64 } from "@metacensus/library-api";
 import { decodePublicKey, FLAG_BE, FLAG_BS, keyId } from "@metacensus/library-api/signing";
 import { isSignUpKey, sessionKeyQuery } from "@/hooks/keys";
@@ -7,14 +8,14 @@ import queryClient from "@/lib/queryClient";
 
 export type ThisDevice = { signUp: boolean; publicKey: string } | null;
 
-export const thisDeviceQuery = {
+export const thisDeviceQuery = queryOptions({
   queryKey: ["this-device-key"],
   queryFn: async (): Promise<ThisDevice> => {
     const passkey = await queryClient.ensureQueryData(sessionKeyQuery);
     return passkey ? { publicKey: passkey.publicKey, signUp: await isSignUpKey(passkey) } : null;
   },
   staleTime: Infinity,
-};
+});
 
 export type Custody = "Synced" | "Not yet synced" | "One device only";
 
@@ -28,7 +29,6 @@ export function custodyOf(authenticatorData: string): Custody | undefined {
 }
 
 export interface SignedKeys {
-  /** The key id each signature names, `Signature.key_id`: the sign-up key's, and each listed key's by its record id. */
   ids: { signUp?: string; listed: Record<string, string> };
   custody: { signUp?: Custody; listed: Record<string, Custody> };
 }
@@ -60,5 +60,4 @@ export async function readSignedKeys(): Promise<SignedKeys> {
   return { ids: { signUp: selfKey, listed: ids }, custody: { signUp: selfKey ? newest.get(selfKey)?.custody : undefined, listed } };
 }
 
-// Under `["keys"]` so the invalidations of `keysQuery` reach it.
-export const signedKeysQuery = { queryKey: [...keysQuery.queryKey, "signed"], queryFn: readSignedKeys };
+export const signedKeysQuery = queryOptions({ queryKey: [...keysQuery.queryKey, "signed"], queryFn: readSignedKeys });

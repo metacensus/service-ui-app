@@ -1,9 +1,9 @@
-import { registrationsQuery, fingerprintQuery, protocolQuery } from "./queries";
 import { ApiError, type Protocol } from "@metacensus/library-api";
 import { leaf } from "@metacensus/library-api/signing";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient, isUnserved } from "@/lib/apiClient";
+import { registrationsQuery, fingerprintQuery, protocolQuery } from "./queries";
 
 export const useRegistrations = (topicId: string, protocolId: string) =>
   useQuery(registrationsQuery(topicId, protocolId));

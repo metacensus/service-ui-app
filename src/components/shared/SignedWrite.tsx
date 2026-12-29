@@ -1,4 +1,3 @@
-import { sessionKeyQuery } from "../../hooks/keys";
 import { useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +16,7 @@ import {
   useSigningPhase,
 } from "@/lib/signingActivity";
 import { HINT_SIGNATURES, signatureCount } from "@/lib/signingMemory";
+import { sessionKeyQuery } from "../../hooks/keys";
 
 /**
  * What a signing press's mutation reports to its button: `busy` while it runs, `signing` the record it signs, as "the vote";

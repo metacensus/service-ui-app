@@ -23,6 +23,10 @@ const exempt = new Set(
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
 
+/** A read is tried again at most twice, unless the API refused it or the route is not served. */
+export const retryUnlessServed = (count: number, error: Error): boolean =>
+  !is4xx(error) && !isUnserved(error) && count < 2;
+
 /** The API's refusal for rate: a 429, its `retryAfter` saying when to try again if it names a time. */
 const isRateLimited = (error: unknown): error is ApiError =>
   error instanceof ApiError && error.status === 429;

@@ -1,9 +1,9 @@
-import { paperPreviewQuery } from "./queries";
-import { useQuery } from "@tanstack/react-query";
-import type { AnalysisSelection, PaperFilter_Paper } from "@metacensus/library-api";
 import { previewFilters } from "./papers";
 import type { RunData } from "./model";
 import { useDebounced } from "./useDebounced";
+import { paperPreviewQuery } from "./queries";
+import { useQuery } from "@tanstack/react-query";
+import type { AnalysisSelection, PaperFilter_Paper } from "@metacensus/library-api";
 
 /** How long the selection holds still before the preview reads it again. */
 const PREVIEW_DELAY = 300;

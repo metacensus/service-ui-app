@@ -1,9 +1,9 @@
-import { ApiError, encodeBase64 } from "@metacensus/library-api";
 import { candidateKeys, encodePublicKey, keyId } from "@metacensus/library-api/signing";
 
 import { apiClient } from "@/lib/apiClient";
 import { held, passkeyCeremony, PasskeyError, storePasskey } from "@/lib/passkey";
 import { assertionOf } from "@/lib/passkeySigner";
+import { ApiError, encodeBase64 } from "@metacensus/library-api";
 
 /**
  * The keyId of the key the signed-in account signed up with, as the server

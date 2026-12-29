@@ -12,7 +12,6 @@ import { toSections } from "../model/protocol";
 
 const status = (error: unknown) => (error instanceof ApiError ? error.status : undefined);
 
-/** A topic's protocol, or `null` when it has none. */
 export const protocolQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["protocol", topicId],

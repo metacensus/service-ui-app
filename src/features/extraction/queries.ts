@@ -9,7 +9,6 @@ export const retryUnlessRefused = (count: number, error: Error) => !isRefusal(er
 /** A run's results are stored once, so a page reads them once per visit rather than again on focus. */
 const cached = { staleTime: 10 * 60_000, refetchOnWindowFocus: false, retry: retryUnlessRefused } as const;
 
-/** The topic's runs. */
 export const runsQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["runs", topicId],
@@ -17,7 +16,6 @@ export const runsQuery = (topicId: string) =>
     ...cached,
   });
 
-/** A run's result summaries, one per paper and schema version it read. */
 export const resultsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-results", topicId, runId],
@@ -33,7 +31,6 @@ export const vocabulariesQuery = (topicId: string, runId: string) =>
     ...cached,
   });
 
-/** One result, its rows and evidence. */
 export const resultQuery = (topicId: string, runId: string, resultId: string) =>
   queryOptions({
     queryKey: ["run-result", topicId, runId, resultId],
@@ -62,7 +59,6 @@ export const approvedRunQuery = (topicId: string, runId: string) =>
     retry: (count, error) => !isNotServed(error) && retryUnlessRefused(count, error),
   });
 
-/** Every member's judgments on a run, oldest first. */
 export const judgmentsQuery = (topicId: string, runId: string) =>
   queryOptions({
     queryKey: ["run-judgments", topicId, runId],
@@ -70,7 +66,6 @@ export const judgmentsQuery = (topicId: string, runId: string) =>
     retry: retryUnlessRefused,
   });
 
-/** The publication of a paper the run read. */
 export const resultsPaperQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: ["extraction-paper", topicId, paperId],

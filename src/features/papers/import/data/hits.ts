@@ -1,9 +1,9 @@
-import type { HitRow } from "./queries";
 import { saveFailure } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
 import { ApiError, type UnsignedClient } from "@metacensus/library-api";
 import { formatDateTime } from "@/lib/date";
 import { identifierOf, resolveError } from "../../model/publication";
+import type { HitRow } from "./queries";
 
 /** A hit's key: the identifier its work is resolved by. */
 export const hitKey = (hit: HitRow): string => {

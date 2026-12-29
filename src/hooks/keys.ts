@@ -4,12 +4,10 @@ import { accountKeyId } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
 import { queryOptions } from "@tanstack/react-query";
 
-/** Whether `passkey` is the key the account signed up with, which `ListKeys` does not list. */
 export async function isSignUpKey(passkey: Passkey): Promise<boolean> {
   return (await passkeyKeyId(passkey)) === (await accountKeyId());
 }
 
-/** Which of the account's keys `passkey` is: the one it signed up with, a listed one, or neither. */
 export async function keyHeld(passkey: Passkey): Promise<"signUp" | "listed" | undefined> {
   if (await isSignUpKey(passkey)) return "signUp";
   const listed = await queryClient.ensureQueryData(keysQuery);

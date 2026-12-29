@@ -1,8 +1,8 @@
-import { canSignQuery } from "./keys";
 import queryClient from "@/lib/queryClient";
 import { keysQuery } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { useQuery } from "@tanstack/react-query";
+import { canSignQuery } from "./keys";
 
 /** A rejected write may be a signature by a key the account no longer matches, so read again. */
 export function recheckSigning(error: unknown): void {

@@ -14,7 +14,6 @@ export const propsQuery = (topicId: string) =>
     queryFn: () => apiClient.listPropsSigned({ topicId }),
   });
 
-/** One topic's votes in one read, or one user's when `userId` is set. */
 export const topicVotesQuery = (topicId: string, userId?: string) =>
   queryOptions({
     queryKey: ["votes", topicId, "topic", userId ?? "all"],
@@ -31,13 +30,11 @@ export const propVotesQuery = (topicId: string, propId: string | undefined) =>
     enabled: !!propId,
   });
 
-/** Every topic as signed: the one read the list, the dashboard and the pickers project from. */
 export const topicsQuery = queryOptions({
   queryKey: ["topics"],
   queryFn: (): Promise<TopicSigned[]> => apiClient.listTopicsSigned({}),
 });
 
-/** The topics `memberId` belongs to, as signed. */
 export const memberTopicsQuery = (memberId: string | undefined) =>
   queryOptions({
     queryKey: ["topics", "member", memberId],
@@ -45,7 +42,6 @@ export const memberTopicsQuery = (memberId: string | undefined) =>
     enabled: !!memberId,
   });
 
-/** One topic as signed: the one read of it, whose projections are `useTopic` and the mark's record. */
 export const topicQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["topic", topicId],

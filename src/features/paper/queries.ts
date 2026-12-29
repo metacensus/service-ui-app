@@ -1,8 +1,7 @@
-import { apiClient, is4xx, isUnserved } from "@/lib/apiClient";
 import { queryOptions } from "@tanstack/react-query";
+import { apiClient, retryUnlessServed } from "@/lib/apiClient";
 
 
-/** The paper with the publication its route answers it with. */
 export const paperQuery = (topicId: string, paperId: string) =>
   queryOptions({
     queryKey: ["paper", topicId, paperId],
@@ -19,8 +18,7 @@ export const filesQuery = (publicationId: string) =>
   queryOptions({
     queryKey: ["publication-files", publicationId],
     queryFn: () => apiClient.unsigned.listPublicationFiles({ publicationId }),
-    // As the app's default, and an unavailable route is not retried either.
-    retry: (count, error) => !is4xx(error) && !isUnserved(error) && count < 2,
+    retry: retryUnlessServed,
   });
 
 /**

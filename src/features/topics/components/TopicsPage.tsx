@@ -1,10 +1,10 @@
-import { memberCountQuery, topicsQuery } from "@/hooks/queries";
 import { Button, ErrorState, PageHeader, PlusIcon } from "@metacensus/library-ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CreateTopicDialog } from "./CreateTopicDialog";
 import { TopicList } from "./TopicList";
+import { memberCountQuery, topicsQuery } from "@/hooks/queries";
 
 export function TopicsPage() {
   const topics = useQuery(topicsQuery);

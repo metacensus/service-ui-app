@@ -1,6 +1,6 @@
-import { topicsQuery, topicQuery } from "./queries";
 import { useQuery } from "@tanstack/react-query";
 import type { TopicRecord, TopicSigned } from "@metacensus/library-api";
+import { topicsQuery, topicQuery } from "./queries";
 
 /** A topic as the pages read it: its fields beside its id, with none once it is removed. */
 export const flatTopic = (topic: TopicSigned): TopicRecord => ({

@@ -1,5 +1,5 @@
-import { propsQuery, topicVotesQuery, propVotesQuery } from "./queries";
 import { useQuery } from "@tanstack/react-query";
+import { propsQuery, topicVotesQuery, propVotesQuery } from "./queries";
 
 export const useProps = (topicId: string) => useQuery(propsQuery(topicId));
 

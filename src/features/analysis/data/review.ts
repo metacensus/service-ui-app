@@ -1,4 +1,3 @@
-import { reviewKey, answersQuery, gradesQuery, questionGradesQuery, evidenceQuestionsQuery } from "../queries";
 import {
   type Answer,
   type AnswerSetRequest,
@@ -7,6 +6,7 @@ import {
 } from "@metacensus/library-api";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/apiClient";
+import { reviewKey, answersQuery, gradesQuery, questionGradesQuery, evidenceQuestionsQuery } from "../queries";
 
 /** One save of the walk: an answer, or the grade, which with `submit` submits the review. */
 export type Save =

@@ -1,10 +1,10 @@
-import { specsQuery } from "../spec/queries";
-import { analysesQuery } from "./queries";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
 import { explorations } from "./model";
+import { specsQuery } from "../spec/queries";
+import { analysesQuery } from "./queries";
 
 /** The topic's past explorations and who owns them. A user the read lacks
  *  shows by id. */

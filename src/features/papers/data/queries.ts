@@ -5,7 +5,6 @@ import { SCREENINGS } from "../model/screening";
 
 export type PaperRow = Paper & { publication: Publication };
 
-/** A topic's papers, each answered with its publication; the contract leaves it optional. */
 export const papersQuery = (topicId: string) =>
   queryOptions({
     queryKey: ["papers", topicId],

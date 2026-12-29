@@ -1,7 +1,7 @@
-import { ledgerQuery } from "./keys";
 import queryClient from "@/lib/queryClient";
 import { routes, type Route } from "@metacensus/library-api";
 import type { ContentType } from "./verify";
+import { ledgerQuery } from "./queries";
 
 export const keepsLedger = async (): Promise<boolean> => (await queryClient.fetchQuery(ledgerQuery)) === true;
 
