@@ -236,5 +236,3 @@ export async function sessionHeaders(): Promise<HeadersInit> {
   toLogInPage();
   return {};
 }
-
-export { isUnserved };

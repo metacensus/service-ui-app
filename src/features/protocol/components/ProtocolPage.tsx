@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 
 import { isMember, useTopicMembers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { useProtocol } from "../data/queries";
 import type { Protocol } from "../model/protocol";
 import { sameSections } from "../model/registration";

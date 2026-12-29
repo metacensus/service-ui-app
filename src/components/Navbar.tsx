@@ -24,7 +24,7 @@ export const logOut = async (toLogIn: () => void, toast: Toasts): Promise<void> 
   try {
     await apiClient.logout();
   } catch (error) {
-    reportFailure(error, {}, "Logging out failed.");
+    reportFailure(error, "Logging out failed.");
     toast.show({
       title: "Failed to log out.",
       body: failureText(error, {}, "You are still signed in. Try again in a moment."),
@@ -36,12 +36,12 @@ export const logOut = async (toLogIn: () => void, toast: Toasts): Promise<void> 
   try {
     queryClient.clear();
   } catch (error) {
-    reportFailure(error, {}, "Clearing the query cache failed.");
+    reportFailure(error, "Clearing the query cache failed.");
   }
   try {
     await del("recentlyViewedTopics");
   } catch (error) {
-    reportFailure(error, {}, "Clearing the recently viewed topics failed.");
+    reportFailure(error, "Clearing the recently viewed topics failed.");
   }
   toLogIn();
 };

@@ -1,7 +1,7 @@
 import AsyncSection from "@/components/shared/AsyncSection";
 import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
 import { NotAvailable, useProtocol } from "@/features/protocol";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { useRouterLink } from "@/lib/routerLink";
 import { pagesOf } from "../model/pages";
 

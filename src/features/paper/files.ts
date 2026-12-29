@@ -1,4 +1,5 @@
-import { apiClient, isUnserved, sessionHeaders } from "@/lib/apiClient";
+import { apiClient, sessionHeaders } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import {
   ApiError,
   PublicationVersion_Stage as Stage,

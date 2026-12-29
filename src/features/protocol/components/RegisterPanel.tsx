@@ -6,7 +6,7 @@ import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/compon
 import { useUsers } from "@/features/members";
 import { useCanSign } from "@/hooks/useCanSign";
 import { taggedName } from "@/lib/accountTag";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { formatDateTime } from "@/lib/date";
 import { ProtocolChanged, registerError, useFingerprint, useRegister, useRegistrations } from "../data/registrations";
 import type { Protocol } from "../model/protocol";

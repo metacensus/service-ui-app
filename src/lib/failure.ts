@@ -6,9 +6,9 @@ export const isUnserved = (error: unknown): boolean =>
   (error.status === 501 || (error.status === 503 && isFailure(error, "unavailable")));
 
 /**
- * The sentences a screen has for a failure, by what the server refused with: a `Failure.code`, an HTTP status,
- * or `unserved` for a route the API does not serve yet. The first of those the error matches, in that order, is
- * the one said.
+ * The sentences a screen has for a failure, by what the server refused with: `unserved` for a route the API does
+ * not serve yet, a `Failure.code`, or an HTTP status. The first the error matches, in that order, is the one said;
+ * `failureText`'s fallback follows them.
  */
 export type Sentences = Partial<Record<FailureCode | number | "unserved", string>>;
 
@@ -25,7 +25,7 @@ export function failureText(error: unknown, sentences: Sentences, fallback: stri
   return error.requestId ? `${sentence} (request id: ${error.requestId})` : sentence;
 }
 
-/** Writes a failure nobody is shown to the console: its text, as `failureText` says it, and the error itself. */
-export function reportFailure(error: unknown, sentences: Sentences, fallback: string): void {
-  console.error(failureText(error, sentences, fallback), error);
+/** Logs a failure the app swallows or has already shown: `sentence` as `failureText` says it, and the error itself. */
+export function reportFailure(error: unknown, sentence: string): void {
+  console.error(failureText(error, {}, sentence), error);
 }

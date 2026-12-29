@@ -2,7 +2,7 @@ import { ErrorState, LoadingState, Notice, StatusLine } from "@metacensus/librar
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 import { createContext, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { SAVE_WORDS, saveKey, useSave, type Save } from "../data/review";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { useGetUserId } from "@/hooks/useGetUserId";
 import { refusal } from "../model/refusal";
 import type { Answer, Grade, Methodology, Question } from "@metacensus/library-api";

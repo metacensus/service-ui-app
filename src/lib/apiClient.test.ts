@@ -1,7 +1,8 @@
 import { ApiError, apiPrefix } from "@metacensus/library-api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isUnserved, rateLimitMessage } from "./apiClient";
+import { rateLimitMessage } from "./apiClient";
+import { isUnserved } from "./failure";
 
 const answered = (status: number, code?: string) =>
   new ApiError("GET", "/x", status, code ? JSON.stringify({ error: "", code }) : "");

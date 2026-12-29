@@ -76,7 +76,7 @@ describe("logOut", () => {
       await expect(logOut(toLogIn, toast)).resolves.toBeUndefined();
       expect(clear).toHaveBeenCalledTimes(1);
       expect(del).toHaveBeenCalledWith("recentlyViewedTopics");
-      expect(reportFailure).toHaveBeenCalledWith(error, {}, expect.stringContaining("failed"));
+      expect(reportFailure).toHaveBeenCalledWith(error, expect.stringContaining("failed"));
       expect(toLogIn).toHaveBeenCalledTimes(1);
       expect(show).not.toHaveBeenCalled();
     },

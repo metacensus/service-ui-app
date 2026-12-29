@@ -33,4 +33,9 @@ describe("failureText", () => {
     expect(failureText(refused(404, undefined, "abc123"), { 404: "Gone." }, "Try again.")).toBe("Gone. (request id: abc123)");
     expect(failureText(refused(500, undefined, "abc123"), {}, "Try again.")).toBe("Try again. (request id: abc123)");
   });
+
+  it("says nothing, with or without a request id, when nothing matched and the fallback is empty", () => {
+    expect(failureText(refused(500, undefined, "abc123"), {}, "")).toBe("");
+    expect(failureText(refused(500), {}, "")).toBe("");
+  });
 });
