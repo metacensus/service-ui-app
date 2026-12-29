@@ -299,7 +299,7 @@ test("the toast viewport sits above an open drawer", async ({ page, baseURL }) =
   await expect(drawer).toBeVisible();
   const layer = (selector: string) =>
     page.evaluate((s) => Number(getComputedStyle(document.querySelector(s)!).zIndex), selector);
-  const toasts = await layer("ol[tabindex='-1']");
+  const toasts = await layer(".mc-toasts");
   const drawerLayer = Number(
     await drawer.evaluate((el) => {
       for (let node: Element | null = el; node; node = node.parentElement) {

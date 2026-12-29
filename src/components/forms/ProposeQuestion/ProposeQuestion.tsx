@@ -1,11 +1,10 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { recheckSigning, useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import queryClient from "@/lib/queryClient";
 import { Prop_Type } from "@metacensus/library-api";
-import { Button, Field, Label, Textarea } from "@metacensus/library-ui";
+import { Button, Field, Label, Textarea, useToast } from "@metacensus/library-ui";
 import React, { useRef, useState } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 
@@ -43,7 +42,7 @@ const ProposeQuestion: React.FC<ProposeQuestionProps> = ({
     formState: { errors, isSubmitting },
     reset,
   } = useForm<FormValues>();
-  const { toast } = useToast();
+  const toast = useToast();
   const submitting = useRef(false);
   const [failure, setFailure] = useState<unknown>();
   const canSign = useCanSign();
@@ -60,10 +59,10 @@ const ProposeQuestion: React.FC<ProposeQuestionProps> = ({
       recheckSigning(error);
       setFailure(error);
       if (!isChoice(error)) {
-        toast({
+        toast.show({
           title: "Scientific question",
-          description: saveFailure(error, "the question", { kept: "your text" }),
-          variant: "destructive",
+          body: saveFailure(error, "the question", { kept: "your text" }),
+          tone: "problem",
         });
       }
     } finally {

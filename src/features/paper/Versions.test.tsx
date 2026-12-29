@@ -1,3 +1,4 @@
+import { ToastProvider } from "@metacensus/library-ui";
 import {
   ApiError,
   Identifier_Scheme,
@@ -74,7 +75,9 @@ const render = (queryClient: QueryClient, member = true) => {
   asMember(queryClient, member);
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <Versions topicId="t1" publicationId="pub1" />
+      <ToastProvider>
+        <Versions topicId="t1" publicationId="pub1" />
+      </ToastProvider>
     </QueryClientProvider>
   );
 };

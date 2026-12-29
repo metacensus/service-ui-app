@@ -2,7 +2,7 @@ import { ApiError, isFailure, type Judgment } from "@metacensus/library-api";
 import { runFieldNames, type RunTerms } from "@metacensus/library-ui";
 import { cellText } from "@/features/extraction";
 import { refusal } from "@/features/analysis/model/refusal";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import type {
   ReviewTaskDetail,
   ReviewTaskHeader,

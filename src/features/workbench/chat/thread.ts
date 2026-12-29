@@ -1,6 +1,6 @@
 import { isFailure, type Analysis, type AnalysisChatMessage } from "@metacensus/library-api";
 import { POLL_MS } from "../run/queries";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { placed, type RunEntry } from "./runs";
 import { isAgent, NOT_CONNECTED, replyOf, type AgentReply, type MemberMessage, type Messages, type Quote } from "./seam";
 

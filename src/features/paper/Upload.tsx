@@ -1,7 +1,6 @@
 import { saveFailure, sealedBadges } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { PublicationVersion_Stage as Stage, type PublicationVersion } from "@metacensus/library-api";
-import { Button, Field, Input, Label, Choice, Select, StatusLine } from "@metacensus/library-ui";
+import { Button, Field, Input, Label, Choice, Select, StatusLine, useToast } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, type FormEvent, useId, useRef, useState } from "react";
 import { stageLabels, uploadReason, uploadFile, versionLabel, type VersionChoice } from "./files";
@@ -32,7 +31,7 @@ export function Upload({
 }) {
   const heading = useId();
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File>();
   const [picked, setPicked] = useState<string>();
@@ -49,7 +48,7 @@ export function Upload({
         queryClient.invalidateQueries({ queryKey: filesQuery(publicationId).queryKey }),
         queryClient.invalidateQueries({ queryKey: versionsQuery(publicationId).queryKey }),
       ]);
-      toast({ title: "File uploaded" });
+      toast.show({ title: "File uploaded", tone: "positive" });
       if (input.current) input.current.value = "";
       setFile(undefined);
       setPicked(undefined);

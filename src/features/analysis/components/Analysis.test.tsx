@@ -1,3 +1,4 @@
+import { ToastProvider } from "@metacensus/library-ui";
 import { Prop_Type } from "@metacensus/library-api";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,7 +60,7 @@ describe("Analysis", () => {
   it("runs My queue, All questions, What the papers found, Guideline statements, for a holder", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue(loaded(questions));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     const at = ["My queue", "All questions", "What the papers found", "Guideline statements"].map((h) => markup.indexOf(`>${h}<`));
     expect(at[0]).toBeGreaterThan(-1);
     expect(at).toEqual([...at].sort((a, b) => a - b));
@@ -68,7 +69,7 @@ describe("Analysis", () => {
   it("leaves My queue out for a member who holds nothing", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue(loaded(questions.map((q) => ({ ...q, holders: [] }))));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).not.toContain("My queue");
     expect(markup).toContain("All questions");
   });
@@ -84,7 +85,7 @@ describe("Analysis", () => {
         },
       ]),
     );
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toMatch(/<h1[^>]*>Analysis<\/h1>/);
     expect(markup).toContain("Scientific question");
     expect(markup).toContain("Does X reduce Y?");
@@ -96,7 +97,7 @@ describe("Analysis", () => {
   it("links to the Workbench from the findings, as text, and not from the header", () => {
     useProps.mockReturnValue(loaded([]));
     useEvidenceQuestions.mockReturnValue(loaded(questions));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-workbench"[^>]*>Open the Workbench<\/a>/);
     expect(markup.indexOf("Open the Workbench")).toBeGreaterThan(markup.indexOf("What the papers found"));
     expect(markup).not.toMatch(/<a [^>]*mc-button/);
@@ -104,7 +105,7 @@ describe("Analysis", () => {
 
   it("shows the question and one empty state, with no sections, while there are no evidence questions", () => {
     useProps.mockReturnValue(loaded([]));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toContain("Scientific question");
     expect(markup).toContain("No evidence questions yet.</p><div class=\"mc-view-state-body\">The members of the topic set them in its Review");
     for (const gone of ["My queue", "All questions", "What the papers found", "Guideline statements", "Open the Workbench"])
@@ -115,7 +116,7 @@ describe("Analysis", () => {
   it("offers the step itself, Review, to a member", () => {
     isMember.mockReturnValueOnce(true);
     useProps.mockReturnValue(loaded([]));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-review"[^>]*>Open Review<\/a>/);
   });
 
@@ -128,7 +129,7 @@ describe("Analysis", () => {
       isError: true,
       refetch: vi.fn(),
     });
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toContain("Evidence questions are not available yet.");
     expect(markup).not.toContain("could not be loaded");
     expect(markup).not.toContain("Try again");
@@ -143,7 +144,7 @@ describe("Analysis", () => {
       isError: true,
       refetch: vi.fn(),
     });
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup.match(/Only this topic&#x27;s members can see its evidence questions\./g)).toHaveLength(3);
     expect(markup).not.toContain("could not be loaded");
     expect(markup).not.toContain("Try again");
@@ -158,14 +159,14 @@ describe("Analysis", () => {
       isError: true,
       refetch: vi.fn(),
     });
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toContain("The evidence questions could not be loaded.");
     expect(markup).toContain("Try again");
   });
 
   it("shows the question form in place when there is no question", () => {
     useProps.mockReturnValue(loaded([]));
-    const markup = renderToStaticMarkup(<Analysis topicId="t1" />);
+    const markup = renderToStaticMarkup(<ToastProvider><Analysis topicId="t1" /></ToastProvider>);
     expect(markup).toContain("<form");
     expect(markup).toContain("Scientific question");
     expect(markup).toContain("This topic has no scientific question yet.");

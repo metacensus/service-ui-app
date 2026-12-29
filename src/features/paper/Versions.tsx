@@ -2,7 +2,7 @@ import "@/features/pdf-reader";
 import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
-import { isUnserved } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { formatDateTime } from "@/lib/date";
 import type { PublicationFile, UserRecord } from "@metacensus/library-api";
 import {

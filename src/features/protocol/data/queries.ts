@@ -7,7 +7,8 @@ import {
 } from "@tanstack/react-query";
 import { canonicalize, leaf } from "@metacensus/library-api/signing";
 
-import { apiClient, isUnserved } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 
 import { toSections } from "../model/protocol";
 
@@ -48,20 +49,18 @@ export function useSaveProtocol(topicId: string) {
 
 /** Why a save failed, in words. */
 export function saveError(error: unknown): string {
-  if (isUnserved(error)) return "Saving protocols is not available yet.";
-  switch (status(error)) {
-    case 409:
-      return "Someone else created this topic's protocol first. The one shown is theirs.";
-    case 400:
-      return "It names a section or element the protocol doesn't hold, or holds an element it can't take. Reopen it and try again.";
-    case 403:
-      return "Only the topic's members can save its protocol.";
-    case 404:
-      return "This topic or its protocol no longer exists.";
-    case undefined:
-      if (error instanceof Error) return error.message;
-  }
-  return "We couldn't save the protocol. Try again.";
+  if (error instanceof Error && !(error instanceof ApiError)) return error.message;
+  return failureText(
+    error,
+    {
+      unserved: "Saving protocols is not available yet.",
+      409: "Someone else created this topic's protocol first. The one shown is theirs.",
+      400: "It names a section or element the protocol doesn't hold, or holds an element it can't take. Reopen it and try again.",
+      403: "Only the topic's members can save its protocol.",
+      404: "This topic or its protocol no longer exists.",
+    },
+    "We couldn't save the protocol. Try again.",
+  );
 }
 
 /** A protocol's registrations, oldest first; kept under the protocol's key, so reading it again reads them too. */

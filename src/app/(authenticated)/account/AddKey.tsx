@@ -7,6 +7,7 @@ import { badgesOf } from "@/components/shared/SignedWrite";
 import { ApproveDevice, QrCode } from "@/features/device-link";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 import { type Passkey, PasskeyError, passkeyReasons, registerPasskey } from "@/lib/passkey";
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
@@ -72,7 +73,7 @@ export const ENROL_SIGNATURES = 2;
 /** What a failed prompt or write says, naming the device it was asking. */
 export function enrolNotice(error: unknown, stage: Stage, held = false): string {
   if (error instanceof PasskeyError) return `${passkeyReasons[error.reason]} Asked: ${device(stage, held)}.`;
-  if (error instanceof ApiError) return "Your account couldn't add that key. Try again.";
+  if (error instanceof ApiError) return failureText(error, {}, "Your account couldn't add that key. Try again.");
   return "We couldn't add that key. Try again.";
 }
 

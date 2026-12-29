@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { badgesOf } from "@/components/shared/SignedWrite";
 import { taggedName } from "@/lib/accountTag";
 import { rateLimitMessage } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 import { type Passkey, PasskeyError, passkeyReasons } from "@/lib/passkey";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 import queryClient from "@/lib/queryClient";
@@ -19,7 +20,7 @@ import { useNavigate } from "@tanstack/react-router";
 /** What a failed step says: a passkey's own reason, the rate limit, or that the account could not take the device. */
 function addDeviceError(error: unknown): string {
   if (error instanceof PasskeyError) return passkeyReasons[error.reason];
-  return rateLimitMessage(error, "add a device") ?? "We couldn't add this device. Try again.";
+  return failureText(error, { 429: rateLimitMessage(error, "add a device") }, "We couldn't add this device. Try again.");
 }
 
 /** The sentence the page's one status line says for each step. */

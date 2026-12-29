@@ -1,12 +1,11 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { topicVotesKey } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { countryName } from "@/lib/countries";
 import { formatDate } from "@/lib/date";
 import { Vote_Position, type Member, type UserRecord, type VoteSigned } from "@metacensus/library-api";
-import { Button, Choice, Dialog, DescriptionList, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { Button, Choice, Dialog, DescriptionList, Field, Label, StatusLine, Textarea, useToast } from "@metacensus/library-ui";
 import { MAJORITY_RULE, tally } from "../topic-dashboard/model/tally";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -62,7 +61,7 @@ type VoteFormProps = Omit<AdmissionVoteDialogProps, "open" | "onClose"> & {
 
 function VoteForm({ topicId, admission, self, mine, user, proposer, votes, members, name, onDone, onBusy }: VoteFormProps) {
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const toast = useToast();
   const canSign = useCanSign();
   const [position, setPosition] = useState<Position | null>(
     mine?.content && mine.content.position !== Vote_Position.Unspecified ? mine.content.position : null
@@ -80,7 +79,7 @@ function VoteForm({ topicId, admission, self, mine, user, proposer, votes, membe
     onSettled: () => onBusy(false),
     onSuccess: async (_, chosen) => {
       await queryClient.invalidateQueries({ queryKey: topicVotesKey(topicId) });
-      toast({ title: "Vote recorded", description: `You voted ${positionLabel(chosen)}.` });
+      toast.show({ title: "Vote recorded", body: `You voted ${positionLabel(chosen)}.`, tone: "positive" });
       onDone();
     },
   });

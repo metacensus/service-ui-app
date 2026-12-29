@@ -63,10 +63,10 @@ export default defineConfig(
     rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"] }] },
   },
 
-  // The ratchet: each pending-* block lists the files that fail its rules today, and the change that fixes them deletes the block.
+  // The one place a failure reaches the console.
   {
-    name: "pending-failures",
-    files: ["src/components/Navbar.test.tsx", "src/components/Navbar.tsx"],
+    name: "failure-report",
+    files: ["src/lib/failure.ts"],
     rules: { "no-console": "off" },
   },
 );

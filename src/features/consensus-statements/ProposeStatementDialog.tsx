@@ -1,10 +1,9 @@
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { propsQuery } from "@/hooks/queries";
 import { apiClient } from "@/lib/apiClient";
 import { Prop_Type } from "@metacensus/library-api";
-import { Button, Dialog, Field, Label, StatusLine, Textarea } from "@metacensus/library-ui";
+import { Button, Dialog, Field, Label, StatusLine, Textarea, useToast } from "@metacensus/library-ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -45,7 +44,7 @@ type ProposeFormProps = {
 
 function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const toast = useToast();
   const canSign = useCanSign();
   const {
     register,
@@ -63,7 +62,7 @@ function ProposeForm({ topicId, onDone, onBusy }: ProposeFormProps) {
     onSettled: () => onBusy(false),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: propsQuery(topicId).queryKey });
-      toast({ title: "Statement proposed", description: "It is open for votes." });
+      toast.show({ title: "Statement proposed", body: "It is open for votes.", tone: "positive" });
       onDone();
     },
   });

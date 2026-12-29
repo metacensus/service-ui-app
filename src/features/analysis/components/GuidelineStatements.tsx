@@ -10,11 +10,11 @@ import {
   Select,
   StatusLine,
   Textarea,
+  useToast,
 } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/components/shared/SignedWrite";
-import { useToast } from "@/hooks/use-toast";
 import { useCanSign } from "@/hooks/useCanSign";
 import { useRouterLink } from "@/lib/routerLink";
 import { methodologyQuery } from "../queries";
@@ -70,7 +70,7 @@ type ProposeProps = {
 };
 
 const ProposeGuideline = ({ topicId, questions, chosen: start }: ProposeProps) => {
-  const { toast } = useToast();
+  const toast = useToast();
   const canSign = useCanSign();
   const [draft, setDraft] = useState<GuidelineDraft>(() =>
     start && questions.some((q) => q.id === start) ? { ...blankGuideline, evidence: [{ questionId: start }] } : blankGuideline,
@@ -83,7 +83,7 @@ const ProposeGuideline = ({ topicId, questions, chosen: start }: ProposeProps) =
   const propose = useProposeGuideline(topicId, () => {
     setDraft(blankGuideline);
     setChecked(false);
-    toast({ title: "Guideline statement proposed", description: "It is open for votes on Statements." });
+    toast.show({ title: "Guideline statement proposed", body: "It is open for votes on Statements.", tone: "positive" });
   });
 
   const chosen = questions.filter((q) => draft.evidence.some((e) => e.questionId === q.id));

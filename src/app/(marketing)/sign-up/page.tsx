@@ -1,4 +1,5 @@
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
+import { failureText } from "@/lib/failure";
 import { PasskeyError, type RegisteredPasskey, passkeyReasons, registerPasskey, storePasskey } from "@/lib/passkey";
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import queryClient from "@/lib/queryClient";
@@ -66,13 +67,16 @@ export function signUpNotice(error: unknown): { text: string; isError: boolean; 
   if (error instanceof PasskeyError) {
     return { text: passkeyReasons[error.reason], isError: error.reason !== "cancelled" };
   }
-  const limited = rateLimitMessage(error, "sign up");
-  if (limited) return { text: limited, isError: true };
-  if (error instanceof ApiError && error.status === 409) {
-    return { text: "An account with this email already exists.", isError: true, logIn: true };
-  }
   if (error instanceof ApiError) {
-    return { text: "We couldn't create your account. Check your details and try again.", isError: true };
+    const text = failureText(
+      error,
+      {
+        429: rateLimitMessage(error, "sign up"),
+        409: "An account with this email already exists.",
+      },
+      "We couldn't create your account. Check your details and try again.",
+    );
+    return error.status === 409 ? { text, isError: true, logIn: true } : { text, isError: true };
   }
   return {
     text: error instanceof Error ? error.message : "There was a problem with your request.",

@@ -3,6 +3,7 @@ import { Button, EmptyState, ErrorState, LoadingState, PageHeader, SignedRecordM
 import ProposeQuestion from "@/components/forms/ProposeQuestion/ProposeQuestion";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useRouterLink } from "@/lib/routerLink";
+import { failureText } from "@/lib/failure";
 import { useProps } from "@/hooks/useProps";
 import { isMember, memberName, useTopicMembers } from "@/features/members";
 import { questionOf } from "@/lib/topicQuestion";
@@ -29,7 +30,7 @@ const readError = (error: unknown, fallback: string) =>
         fallback,
         notMember: "Only this topic's members can see its evidence questions.",
       })
-    : fallback;
+    : failureText(error, {}, fallback);
 
 type LoadedProps = {
   pending: boolean;

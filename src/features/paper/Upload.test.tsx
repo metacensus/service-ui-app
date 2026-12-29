@@ -1,3 +1,4 @@
+import { ToastProvider } from "@metacensus/library-ui";
 import { ApiError } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,7 +22,9 @@ import { Upload } from "./Upload";
 const render = () =>
   renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
-      <Upload publicationId="pub1" versions={[]} />
+      <ToastProvider>
+        <Upload publicationId="pub1" versions={[]} />
+      </ToastProvider>
     </QueryClientProvider>
   );
 

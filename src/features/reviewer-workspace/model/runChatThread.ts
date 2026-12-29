@@ -1,5 +1,6 @@
 import type { RunChatMessage } from "@metacensus/library-api";
-import { isUnserved, rateLimitMessage } from "@/lib/apiClient";
+import { rateLimitMessage } from "@/lib/apiClient";
+import { isUnserved } from "@/lib/failure";
 import { POLL_MS } from "@/features/workbench/run/queries";
 import { isAgent, type RunMessages } from "../data/runChat";
 
