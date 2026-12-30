@@ -1,4 +1,5 @@
 {
   "project": "chromium",
-  "coveredLines": 24919
+  "coveredLines": 24919,
+  "commit": "e13b23b9e4b0b61fa43ae6bc833c84a34288af78"
 }

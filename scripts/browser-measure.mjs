@@ -7,6 +7,10 @@
 // chromium suite runs (scripts/browser-measure.baseline.json). `retained` is a run's lines over the baseline: a cut
 // keeps its coverage while it stays near 1, and 0.9 is the least the cuts may keep.
 //
+// Coverage is keyed by Playwright's test id, so the script measures one project: run it with the default `--project chromium`.
+// A page's coverage is taken once, when its test ends: a cross-document navigation or a process swap can drop lines run
+// before it, and a worker's lines are not counted.
+//
 //   node scripts/browser-measure.mjs [--out FILE] [--no-build] [playwright test arguments, default --project chromium]
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -55,7 +59,7 @@ const tests = [];
 for (const suite of JSON.parse(readFileSync(report, "utf8")).suites) {
   for (const { file, spec } of specs(suite)) {
     for (const t of spec.tests) {
-      const last = t.results.at(-1);
+      const last = t.results.at(-1) ?? { retry: 0 };
       const covered = {};
       // A test of another engine, or one that ended before its page opened, has no coverage file.
       const taken = path.join(lines, `${spec.id}-${last.retry}.json`);
