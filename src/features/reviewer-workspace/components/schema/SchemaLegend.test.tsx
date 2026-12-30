@@ -5,7 +5,7 @@ import { runTerms } from "@metacensus/library-ui";
 import type { FrameRead } from "../../data/api-schema";
 import { SchemaLegend } from "./SchemaLegend";
 import { COLUMN_KINDS } from "./kinds";
-import { TableOutline } from "./TableCard";
+import { OUTLINE_STROKE, TableOutline } from "./TableCard";
 
 const frame = (version: string, sha256: string, paperIds: string[]): FrameRead => ({
   sha256,
@@ -57,9 +57,17 @@ describe("SchemaLegend", () => {
     expect(html).toContain(/ d="[^"]+"/.exec(outline)![0]);
   });
 
+  it("strokes each key's outline in the classes the cards export for that state", () => {
+    const html = render([a], a);
+    const key = (name: string) => new RegExp(`data-table-key="${name}".*?</li>`).exec(html)![0];
+    expect(key("table")).toContain(OUTLINE_STROKE.rest);
+    expect(key("expanded")).toContain(OUTLINE_STROKE.opened);
+  });
+
   it("sticks within its box, never fixed to the viewport", () => {
     const html = render([a], a);
-    expect(html).toContain("sticky");
-    expect(html).not.toContain("fixed");
+    const classes = /<aside[^>]*class="([^"]*)"/.exec(html)![1].split(/\s+/);
+    expect(classes).toContain("sticky");
+    expect(classes).not.toContain("fixed");
   });
 });

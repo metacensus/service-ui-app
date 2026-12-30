@@ -74,6 +74,12 @@ function outline(tabbed: boolean) {
   return `M${left + r} ${top} ${right} H${left + r} A${r} ${r} 0 0 1 ${left} ${bottom - r} V${top + r} A${r} ${r} 0 0 1 ${left + r} ${top} Z`;
 }
 
+/** The stroke the card's outline takes at rest and when its child tables are shown, which the legend's key draws too. */
+export const OUTLINE_STROKE = {
+  rest: "stroke-mc-hairline [stroke-width:1]",
+  opened: "stroke-mc-blue-mid [stroke-width:1.5]",
+};
+
 /** The card's outline as one drawing, at `width` (its natural width unless scaled), which the legend draws as the cards do. */
 export function TableOutline({ tabbed, className, pathClassName, width }: { tabbed: boolean; className?: string; pathClassName?: string; width?: number }) {
   const natural = CARD_WIDTH + (tabbed ? TAB_WIDTH : 0);
@@ -175,8 +181,8 @@ export function TableCard({ table, opened, selected, onSelect, onToggle }: Table
         pathClassName={cn(
           state === "selected" && "stroke-mc-line-accent [stroke-width:3]",
           state !== "selected" && "group-has-[button:hover]/card:stroke-mc-ink-accent group-has-[button:hover]/card:[stroke-width:2]",
-          state === "opened" && "stroke-mc-blue-mid [stroke-width:1.5]",
-          state === "rest" && "stroke-mc-hairline [stroke-width:1]"
+          state === "opened" && OUTLINE_STROKE.opened,
+          state === "rest" && OUTLINE_STROKE.rest
         )}
         tabbed={count > 0}
         width={CARD_WIDTH + (count > 0 ? TAB_WIDTH : 0)}

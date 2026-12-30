@@ -183,6 +183,11 @@ describe("term keys ↔ selection", () => {
     ]);
   });
 
+  it("resolves a key written as the group, then the vocabulary and id percent-encoded, to its category", () => {
+    const selection = selectionOfTermKeys(["sample|sample.material%2Fclay", "sample|sample.grade%2Flow"], catalog, []);
+    expect(selection).toEqual({ sample: [clay.key, low.key] });
+  });
+
   it("drops unknown groups, categories and papers, keys with extra parts, and repeats", () => {
     const selection = selectionOfTermKeys(
       [
