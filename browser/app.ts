@@ -184,7 +184,9 @@ export const frames = (page: Page, count: number) =>
 class BothSchemes extends AxeBuilder {
   constructor(private readonly scanned: Page) {
     super({ page: scanned });
-    this.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
+    // Only violations are read, and axe otherwise builds a selector and a report for every passing node, a quarter of a scan on a slow runner.
+    // `options` replaces what `withTags` sets, so it comes first.
+    this.options({ resultTypes: ["violations"] }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]);
   }
 
   override async analyze() {

@@ -31,6 +31,8 @@ const card = (panel: Locator, quote: string) => panel.getByRole("button", { name
 const steps = (panel: Locator) => panel.getByRole("list", { name: "Rules in the order applied" }).locator("> li");
 
 test("a value made by one rule shows it on opening: its id, version and the passages it used", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
   const panel = await openCase(page, "one-rule");
   await expect(reached(panel)).toBeVisible();
   await expect(panel.getByText("The extraction applied this rule to reach this value.")).toBeVisible();
@@ -47,6 +49,8 @@ test("a value made by one rule shows it on opening: its id, version and the pass
 });
 
 test("several rules read as an ordered list in the order given, with the passages a later rule repeats linked to where they show", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
   const panel = await openCase(page, "two-rules");
   await expect(panel.getByText("The extraction applied these rules, in this order, to reach this value.")).toBeVisible();
   await expect(steps(panel)).toHaveCount(2);
@@ -142,6 +146,8 @@ for (const [served, derivations] of [["without the field", undefined], ["with it
   });
 
 test("a value with neither a source nor a rule says no source quote was recorded, and no more", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
   const panel = await openCase(page, "neither");
   await expect(panel.getByText("No source quote recorded.")).toBeVisible();
   await expect(panel.getByText(/no rule|rules/i)).toHaveCount(0);
@@ -168,6 +174,8 @@ test.describe("a value several findings share", () => {
   const n78 = { values: [number("78")] };
 
   test("shows each set of rules with the findings that name it, and the findings that name none", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
     const panel = await open(page, [
       { ...n78, evidenceKeys: [], derivations: [printed] },
       { ...n78, evidenceKeys: [], derivations: [totalFromArms] },
