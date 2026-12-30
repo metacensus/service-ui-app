@@ -21,6 +21,10 @@ async function open(page: Page) {
   return { canvas, shelf, picks: canvas.getByRole("group", { name: "Results to compare" }) };
 }
 
+/** Whether each plot's figure scrolls sideways. */
+const figuresScroll = (comparison: ReturnType<Page["locator"]>) =>
+  comparison.locator(".mc-chart-plot").evaluateAll((figures) => figures.map((figure) => figure.scrollWidth > figure.clientWidth));
+
 test("a Draft tab stands for the latest revision while the result in view ran from another", async ({ page }) => {
   const { canvas, shelf } = await open(page);
   await expect(shelf.getByRole("tab")).toHaveText([/Result 1 · Random effects \(REML\)/, /Result 2 · Fixed effect/, /Result 3 · Fixed effect.*Not poolable/, /Draft.*rev 3 · not run/]);
@@ -32,7 +36,7 @@ test("a Draft tab stands for the latest revision while the result in view ran fr
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
-test("a tab's checkbox shows on hover or focus; two ticked compare side by side, and Close comparison returns the result", async ({ page }) => {
+test("a tab's checkbox shows on hover or focus; two ticked compare, and Close comparison returns the result", async ({ page }) => {
   const { canvas, shelf, picks } = await open(page);
   const first = picks.getByRole("checkbox", { exact: true, name: "Compare Result 1" });
   const shown = first.locator("xpath=..");
@@ -53,11 +57,11 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   await expect(comparison.getByText("Result 2 · Fixed effect · k = 2 · rev 2 · u1")).toBeVisible();
   const plots = comparison.getByRole("group", { name: /forest plot/ });
   await expect(plots).toHaveCount(2);
-  // One scale and one row order: the same study sits at the same height in both, and the one Result 2 left out keeps its row.
+  // One scale and one row order: the same study sits at the same height within each plot, and the one Result 2 left out keeps its row.
   const [a, b] = [plots.nth(0), plots.nth(1)];
-  const at = (plot: typeof a) => plot.getByText(NAMES["paper-2"]).first().boundingBox();
-  expect((await at(a))?.y).toBe((await at(b))?.y);
-  await expect(b.getByText(/\(left out\)/)).toBeVisible();
+  const at = async (plot: typeof a) => (await plot.getByText(NAMES["paper-2"]).first().boundingBox())!.y - (await plot.boundingBox())!.y;
+  expect(await at(a)).toBe(await at(b));
+  await expect(b.getByText("left out", { exact: true })).toBeVisible();
   await expect(comparison.getByRole("grid", { name: "Compared figures" }).locator("strong")).toHaveText(["2", "Fixed effect"]);
   await expect(canvas.getByRole("region", { name: "Result", exact: true })).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
@@ -74,19 +78,32 @@ test("a tab's checkbox shows on hover or focus; two ticked compare side by side,
   await expect(canvas.getByRole("region", { name: "Comparison" })).toHaveCount(0);
 });
 
-test("with the chat folded, three results compare side by side, and unfolding it keeps two", async ({ page }) => {
+test("with the chat folded, three results compare, and unfolding it keeps two", async ({ page }) => {
   const { canvas, picks } = await open(page);
   await page.getByRole("button", { name: "Fold Stats agent" }).click();
   for (const n of [1, 2, 3]) await picks.getByRole("checkbox", { exact: true, name: `Compare Result ${n}` }).check();
   await canvas.getByRole("button", { name: "Compare", exact: true }).click();
   const comparison = canvas.getByRole("region", { name: "Comparison" });
   await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(3);
+  expect(await figuresScroll(comparison)).toEqual([false, false, false]);
   await expect(comparison.getByText(/^Result 3 against Result 1: /)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole("button", { name: "Stats agent", exact: true }).click();
   await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(2);
   await expect(picks.getByRole("checkbox", { checked: true })).toHaveCount(2);
+});
+
+test("two plots sit side by side where the comparison is 66rem wide, and no figure scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const { canvas, picks } = await open(page);
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  for (const n of [1, 2]) await picks.getByRole("checkbox", { exact: true, name: `Compare Result ${n}` }).check();
+  await canvas.getByRole("button", { name: "Compare", exact: true }).click();
+  const comparison = canvas.getByRole("region", { name: "Comparison" });
+  const [one, two] = await Promise.all([0, 1].map((n) => comparison.getByRole("group", { name: /forest plot/ }).nth(n).boundingBox()));
+  expect(two!.x).toBeGreaterThanOrEqual(one!.x + one!.width);
+  expect(await figuresScroll(comparison)).toEqual([false, false]);
 });
 
 test("All results opens a drawer with a row per result, ticked to compare as the tabs are", async ({ page }) => {

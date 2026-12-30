@@ -43,7 +43,7 @@ test("the headline opens its source: pooled from the studies, printed nowhere, a
 test("a forest plot row's estimate opens its source, and Open passage its PDF with the passage marked", async ({ page }) => {
   const { result } = await open(page);
 
-  const estimate = result.getByRole("button", { name: "1.80 (1.10 to 2.90)" });
+  const estimate = result.getByRole("group", { name: "Forest plot" }).getByRole("button", { name: "1.80", exact: true }).first();
   await estimate.click();
   const popover = page.getByRole("dialog");
   await expect(popover.getByText(`Odds ratio · ${NAMES.p1}`)).toBeVisible();
@@ -118,7 +118,7 @@ test("? on a focused value sends it to the chat, which opens to answer, and hold
 
   await chat.getByRole("button", { name: "Fold Stats agent" }).click();
   await chat.getByRole("textbox", { name: "Message the agent" }).waitFor({ state: "detached" });
-  await result.getByRole("button", { name: "1.80 (1.10 to 2.90)" }).focus();
+  await result.getByRole("group", { name: "Forest plot" }).getByRole("button", { name: "1.80", exact: true }).first().focus();
   await page.keyboard.press("?");
 
   await expect(page.getByRole("dialog")).toHaveCount(0);

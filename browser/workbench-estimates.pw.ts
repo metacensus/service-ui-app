@@ -43,11 +43,11 @@ test("switching between a result of one estimate and one of two keeps a tab sele
 
   await shelf.getByRole("tab", { name: /Result 2/ }).click();
   await expect(findings.getByRole("tab")).toHaveText(["Forest", "Heterogeneity", "Leave one out", "Data"]);
-  await expect(result.getByRole("img", { name: "Pooled: 1.80 (95% CI 1.30 to 2.40)" })).toBeVisible();
+  await expect(result.getByRole("img", { name: "Pooled: Odds ratio 1.80, 95% CI 1.30 to 2.40" })).toBeVisible();
   await result.getByRole("group", { name: "Estimate shown below" }).getByText("Fixed effect · step s3").click();
   await expect(result.getByRole("radio", { name: /Fixed effect/ })).toBeChecked();
   await expect(findings.getByRole("tab", { selected: true })).toHaveText("Forest");
-  await expect(result.getByRole("img", { name: "Pooled: 1.60 (95% CI 1.20 to 2.10)" })).toBeVisible();
+  await expect(result.getByRole("img", { name: "Pooled: Odds ratio 1.60, 95% CI 1.20 to 2.10" })).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
@@ -150,9 +150,9 @@ for (const width of [1440, 390]) {
     await canvas.getByRole("button", { name: "Compare", exact: true }).click();
     const comparison = canvas.getByRole("region", { name: "Comparison" });
     await expect(comparison.getByText("Random effects (REML) · step s1 · first of 2 estimates", { exact: true })).toBeVisible();
-    // Side by side where they fit, stacked where they do not.
+    // A plot is at least 504px wide, so the canvas stacks the two.
     const [one, two] = await Promise.all([0, 1].map((n) => comparison.getByRole("group", { name: /forest plot/ }).nth(n).boundingBox()));
-    expect(width < 768 ? two!.x === one!.x && two!.y >= one!.y + one!.height : two!.x >= one!.x + one!.width).toBe(true);
+    expect(two!.x === one!.x && two!.y >= one!.y + one!.height).toBe(true);
     expect(await pastCanvas(comparison, canvas)).toEqual([]);
     await settled(page);
     expect((await axe(page).analyze()).violations).toEqual([]);

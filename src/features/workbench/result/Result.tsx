@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnalysisTable_Column_Role, Analysis_Status, type Analysis, type AnalysisNotPoolable_Reason, type AnalysisSpec, type AnalysisStudyEstimate } from "@metacensus/library-api";
-import { DataTable, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn } from "@metacensus/library-ui";
+import { DataTable, ForestPlot, Notice, Prose, Choice, StatusChip, Tabs, type DataTableColumn, type ForestRow } from "@metacensus/library-ui";
 import { PaperLink, useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
@@ -9,7 +9,6 @@ import type { SectionProps, SourceSlot } from "../shell/section";
 import { sourceReads } from "../sources/model";
 import { useSources } from "../sources/Sourced";
 import type { ShelfState } from "../shelf/useShelf";
-import { ForestPlot, forestScale, type ForestEstimate, type ForestRow } from "./ForestPlot";
 import { Headline } from "./Headline";
 import {
   CAUTIONS,
@@ -25,6 +24,8 @@ import {
   narrativeAbout,
   modelOf,
   notPoolableOnly,
+  plotOf,
+  plotOrder,
   reading,
   resolve,
   tabsOf,
@@ -71,8 +72,8 @@ const studyRows = (rows: readonly AnalysisStudyEstimate[], values: Values, name:
     key: row.paperId,
     label: name(row.paperId),
     estimate: number(values, row.estimate),
-    lower: number(values, row.ci95Lower),
-    upper: number(values, row.ci95Upper),
+    low: number(values, row.ci95Lower),
+    high: number(values, row.ci95Upper),
     weight: row.weight ? number(values, row.weight) : undefined,
   }));
 
@@ -82,34 +83,33 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
   switch (tab.kind) {
     case "forest": {
       const measure = MEASURES[tab.pooled.measure];
-      const pooled: ForestEstimate = {
+      const pooled: ForestRow = {
+        key: "pooled",
         label: "Pooled",
         estimate: number(values, tab.pooled.estimate),
-        lower: number(values, tab.pooled.ci95Lower),
-        upper: number(values, tab.pooled.ci95Upper),
+        low: number(values, tab.pooled.ci95Lower),
+        high: number(values, tab.pooled.ci95Upper),
       };
       const pooledPapers = new Set(tab.pooled.rows.map((r) => r.paperId));
       const refs = new Map([
         ["pooled", { estimate: tab.pooled.estimate, weight: "" }],
         ...tab.pooled.rows.map((r) => [r.paperId, { estimate: r.estimate, weight: r.weight }] as const),
       ]);
-      const rows: ForestRow[] = [
-        ...studyRows(tab.pooled.rows, values, view.name),
-        ...(view.revision?.comparability?.exclusions ?? [])
-          .filter((e) => !pooledPapers.has(e.paperId))
-          .map((e): ForestRow => ({ key: e.paperId, label: view.name(e.paperId), leftOut: true })),
-      ];
+      const studies = studyRows(tab.pooled.rows, values, view.name);
+      const leftOut = (view.revision?.comparability?.exclusions ?? []).filter((e) => !pooledPapers.has(e.paperId)).map((e) => e.paperId);
       return (
         <ForestPlot
           label="Forest plot"
           measure={measure.name}
-          rows={rows}
+          studies={studies}
           pooled={pooled}
-          scale={forestScale(rows, pooled, measure.log ? "log" : "linear", measure.none)}
+          {...plotOf(tab.pooled.measure)}
+          level={95}
+          order={plotOrder([...studies.map((s) => s.key), ...leftOut], (key) => !leftOut.includes(key), view.name)}
           format={formatNumber}
-          value={(key, column, words) => {
-            const reference = refs.get(key)?.[column];
-            return reference ? through(view, reference, words) : words;
+          renderValue={(key, column, text) => {
+            const reference = column === "interval" ? undefined : refs.get(key)?.[column];
+            return reference ? through(view, reference, text) : text;
           }}
         />
       );
