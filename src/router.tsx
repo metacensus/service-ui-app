@@ -431,7 +431,7 @@ const topicReviewDataRoute = createRoute({
   }),
   beforeLoad: ({ search }) => {
     if (search.mode) return;
-    const stored = readLastDataMode(localStorage);
+    const stored = readLastDataMode();
     throw redirect({
       to: ".",
       search: { ...search, mode: resolveDataMode(null, stored) },

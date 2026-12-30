@@ -15,23 +15,18 @@ export function resolveDataMode(
   return urlMode ?? storedMode ?? "chat";
 }
 
-export function readLastDataMode(
-  storage: Pick<Storage, "getItem">
-): DataMode | null {
+export function readLastDataMode(): DataMode | null {
   try {
-    return parseDataMode(storage.getItem(LAST_MODE_KEY));
+    return parseDataMode(window.localStorage.getItem(LAST_MODE_KEY));
   } catch {
     return null;
   }
 }
 
-export function writeLastDataMode(
-  storage: Pick<Storage, "setItem">,
-  mode: DataMode
-): void {
+export function writeLastDataMode(mode: DataMode): void {
   try {
-    storage.setItem(LAST_MODE_KEY, mode);
+    window.localStorage.setItem(LAST_MODE_KEY, mode);
   } catch {
-    // Private mode or quota: the URL still carries the mode.
+    // Storage that is blocked, full or absent: the URL still carries the mode.
   }
 }

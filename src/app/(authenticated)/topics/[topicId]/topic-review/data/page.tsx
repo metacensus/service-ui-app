@@ -20,7 +20,7 @@ const TopicReviewData = ({ params }: Props) => {
   const searchParams = new URLSearchParams(useLocation({ select: (location) => location.searchStr }));
   const mode = resolveDataMode(
     parseDataMode(searchParams.get("mode")),
-    readLastDataMode(localStorage)
+    readLastDataMode()
   );
 
   const selection = useRunSelection(params.topicId);

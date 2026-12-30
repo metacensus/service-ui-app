@@ -67,7 +67,7 @@ const DataModeShell = ({
 
   const setMode = (next: DataMode) => {
     if (next === "table") setTableMounted(true);
-    writeLastDataMode(localStorage, next);
+    writeLastDataMode(next);
     // Replace: toggle flips are not history.
     void navigate({
       to: ".",

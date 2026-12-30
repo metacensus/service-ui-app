@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   parseDataMode,
   readLastDataMode,
   resolveDataMode,
   writeLastDataMode,
 } from "./dataMode";
+
+const withStorage = (storage: object) => vi.stubGlobal("window", { localStorage: storage });
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const store = new Map(Object.entries(initial));
@@ -15,6 +17,8 @@ function memoryStorage(initial: Record<string, string> = {}) {
     },
   };
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("resolveDataMode", () => {
   it("prefers the URL mode over the stored mode", () => {
@@ -34,15 +38,24 @@ describe("resolveDataMode", () => {
 
 describe("last-mode storage", () => {
   it("round-trips the remembered mode", () => {
-    const storage = memoryStorage();
-    writeLastDataMode(storage, "table");
-    expect(readLastDataMode(storage)).toBe("table");
+    withStorage(memoryStorage());
+    writeLastDataMode("table");
+    expect(readLastDataMode()).toBe("table");
   });
 
   it("rejects corrupt stored values", () => {
-    expect(
-      readLastDataMode(memoryStorage({ "metacensus:data-last-mode": "bogus" }))
-    ).toBe(null);
+    withStorage(memoryStorage({ "metacensus:data-last-mode": "bogus" }));
+    expect(readLastDataMode()).toBe(null);
     expect(parseDataMode("explore")).toBe(null);
+  });
+
+  it("reads nothing and drops a write when the browser refuses its storage", () => {
+    vi.stubGlobal("window", {
+      get localStorage() {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    expect(readLastDataMode()).toBe(null);
+    expect(() => writeLastDataMode("table")).not.toThrow();
   });
 });
