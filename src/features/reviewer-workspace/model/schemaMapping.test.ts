@@ -303,12 +303,38 @@ describe("the bands", () => {
 
   it("keeps the bands a Field search matches, none under another column's, and counts them in the Field column", () => {
     const views = search({ field: "n " });
-    expect(layoutOf(g, emptyViews()).bands.map((band) => band.node.key)).toEqual(["f:id", "f:n_total", "f:family", "f:n_events"]);
+    views.field.empty = true;
     expect(layoutOf(g, emptyViews()).kept.field).toBe(5);
     expect(layoutOf(g, views).bands.map((band) => band.node.key)).toEqual(["f:n_total", "f:n_events"]);
     expect(layoutOf(g, views).kept.field).toBe(2);
     expect(layoutOf(g, search({ wording: "a" })).bands).toEqual([]);
-    expect(layoutOf(g, ordered("field", "fewest")).bands.map((band) => band.node.key)).toEqual(["f:family", "f:n_events", "f:n_total", "f:id"]);
+    expect(layoutOf(g, search({ wording: "a" })).kept.field).toBe(0);
+  });
+
+  it("holds a band with no rows behind the Field column's foot with the fields' own, and draws it once the foot is open", () => {
+    const shut = layoutOf(g, emptyViews());
+    expect(shut.bands.map((band) => band.node.key)).toEqual(["f:id", "f:n_total"]);
+    expect(shut.slots.field.map((slot) => ("node" in slot ? slot.node.key : slot.keys))).toEqual([["f:label", "f:family", "f:n_events"]]);
+    const open = emptyViews();
+    open.field.empty = true;
+    expect(layoutOf(g, open).bands.map((band) => band.node.key)).toEqual(["f:id", "f:n_total", "f:family", "f:n_events"]);
+  });
+
+  it("orders the bands by the Field column's order", () => {
+    const views = ordered("field", "fewest");
+    views.field.empty = true;
+    expect(layoutOf(g, views).bands.map((band) => band.node.key)).toEqual(["f:n_total", "f:id", "f:family", "f:n_events"]);
+  });
+
+  it("holds the bands past the first COLUMN_SHOWN of the Field column's items behind +n more", () => {
+    const band = (name: string, rows: number) => ({ node: { ...g.bands[0]!.node, key: `f:${name}`, name, rows }, mode: "stated" as const, rule: "" });
+    const many = { ...g, fields: [], bands: Array.from({ length: COLUMN_SHOWN + 3 }, (_, i) => band(`b${i}`, 20 - i)) };
+    const shut = layoutOf(many, emptyViews());
+    expect(shut.bands).toHaveLength(COLUMN_SHOWN);
+    expect(shut.slots.field.map((slot) => ("node" in slot ? slot.node.key : slot.keys.length))).toEqual([3]);
+    const open = emptyViews();
+    open.field.open = true;
+    expect(layoutOf(many, open).bands).toHaveLength(COLUMN_SHOWN + 3);
   });
 });
 
