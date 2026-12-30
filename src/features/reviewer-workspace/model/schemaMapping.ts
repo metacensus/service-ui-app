@@ -355,13 +355,15 @@ function underFields(kind: GraphKind, nodes: GraphNode[], links: GraphLink[], fi
 /**
  * Where each column's items sit and which lines join them. The searches keep
  * what `keptOf` keeps; the Field column takes its order, and Printed and Value
- * theirs against it. A column holds, from the top, its first `COLUMN_SHOWN`
+ * theirs against it. The Field column's items are its fields, then its bands,
+ * which draw below the columns. A column holds, from the top, its first `COLUMN_SHOWN`
  * items with rows; "+n more", with the rest below it once open; and the foot of
  * items with no rows, with those below it once open. A link whose end "+n more"
  * holds back is drawn to that toggle, and links sharing both ends merge into one
- * line. Bands run below, in the Field column's order, kept by its search and
- * by none in another column, which they have no end in. `kept` counts each
- * column's items after the searches, the Field column's bands among them.
+ * line. Bands are kept by the Field column's search and by none in another
+ * column, which they have no end in; `bands` is those the column shows, in
+ * its order. `kept` counts each column's items after the searches, the Field
+ * column's bands among them.
  */
 export function layoutOf(
   graph: MappingGraph,
@@ -372,13 +374,18 @@ export function layoutOf(
   const links = keep ? graph.links.filter((link) => keep.links.has(linkId(link))) : graph.links;
   const shown = (kind: GraphKind) => all[kind].filter((node) => !keep || keep.nodes.has(node.key));
   const fields = byOrder(shown("field"), views.field.order);
+  const query = (kind: GraphKind) => views[kind].query.trim().toLowerCase();
+  const matched = query("wording") || query("value") ? [] : graph.bands.filter((band) => band.node.name.toLowerCase().includes(query("field")));
+  const bandNodes = byOrder(matched.map((band) => band.node), views.field.order);
+  const bandAt = new Map(matched.map((band) => [band.node.key, band]));
   const columns: Record<GraphKind, GraphNode[]> = {
     wording: views.wording.order === "fields" ? underFields("wording", shown("wording"), links, fields) : byOrder(shown("wording"), views.wording.order),
-    field: fields,
+    field: [...fields, ...bandNodes],
     value: views.value.order === "fields" ? underFields("value", shown("value"), links, fields) : byOrder(shown("value"), views.value.order),
   };
   const slots: Record<GraphKind, Slot[]> = { wording: [], field: [], value: [] };
   const kept: Record<GraphKind, number> = { wording: columns.wording.length, field: columns.field.length, value: columns.value.length };
+  const bands: GraphBand[] = [];
   const where = new Map<string, { kind: GraphKind; slot: number; hidden: boolean }>();
   for (const kind of GRAPH_KINDS) {
     const view = views[kind];
@@ -386,6 +393,11 @@ export function layoutOf(
     const unread = columns[kind].filter((node) => node.rows === 0);
     const column = slots[kind];
     const place = (node: GraphNode, hidden = false) => {
+      const band = bandAt.get(node.key);
+      if (band) {
+        bands.push(band);
+        return;
+      }
       where.set(node.key, { kind, slot: column.length, hidden });
       column.push({ node });
     };
@@ -422,9 +434,5 @@ export function layoutOf(
     held.set(id, cut);
   }
   for (const [id, line] of lines) line.hidden = held.get(id)!.size;
-  const query = (kind: GraphKind) => views[kind].query.trim().toLowerCase();
-  const matched = query("wording") || query("value") ? [] : graph.bands.filter((band) => band.node.name.toLowerCase().includes(query("field")));
-  const bands = views.field.order === "fewest" ? [...matched].sort((a, b) => a.node.rows - b.node.rows) : matched;
-  kept.field += bands.length;
   return { slots, lines: [...lines.values()], kept, bands };
 }
