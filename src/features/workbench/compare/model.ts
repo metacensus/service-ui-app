@@ -1,6 +1,6 @@
 import { AnalysisMeasure_Kind, type Analysis, type AnalysisSpec } from "@metacensus/library-api";
-import { forestScale, type ForestEstimate, type ForestRow, type ForestScale } from "../result/ForestPlot";
-import { MEASURES, estimateName, estimatesWord, findingsOf, moreLine, resolve, valuesOf, type Values } from "../result/model";
+import { forestDomain, type ForestRow } from "@metacensus/library-ui";
+import { estimateName, estimatesWord, findingsOf, moreLine, plotOf, plotOrder, resolve, valuesOf, type Values } from "../result/model";
 import { modelIn } from "../shelf/history";
 
 /** One result as a column of the comparison. */
@@ -20,7 +20,7 @@ export type Column = {
   measure: AnalysisMeasure_Kind;
   /** The pooled estimate as written, unless the studies are not poolable. */
   headline?: { estimate: string; lower: string; upper: string };
-  pooled?: ForestEstimate;
+  pooled?: ForestRow;
   /** The studies it pooled, by paper. */
   studies: ReadonlyMap<string, ForestRow>;
   /** The estimate the headline and plot are of, named, and how many there are, where the result holds several. */
@@ -57,7 +57,7 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
     measure: pooled?.measure ?? side.revision?.selection?.measure ?? AnalysisMeasure_Kind.Unspecified,
     headline: estimate,
     headlineOf: pooled && several ? `${estimateName(side.revision?.plan, pooled)} · first of ${estimatesWord(estimates.length)}` : undefined,
-    pooled: pooled ? { label: "Pooled", estimate: number(values, pooled.estimate), lower: number(values, pooled.ci95Lower), upper: number(values, pooled.ci95Upper) } : undefined,
+    pooled: pooled ? { key: "pooled", label: "Pooled", estimate: number(values, pooled.estimate), low: number(values, pooled.ci95Lower), high: number(values, pooled.ci95Upper) } : undefined,
     studies: new Map(
       (pooled?.rows ?? []).map((row) => [
         row.paperId,
@@ -65,8 +65,8 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
           key: row.paperId,
           label: name(row.paperId),
           estimate: number(values, row.estimate),
-          lower: number(values, row.ci95Lower),
-          upper: number(values, row.ci95Upper),
+          low: number(values, row.ci95Lower),
+          high: number(values, row.ci95Upper),
           weight: row.weight ? number(values, row.weight) : undefined,
         },
       ]),
@@ -81,26 +81,28 @@ export function columnOf(side: Side, name: (paperId: string) => string): Column 
   };
 }
 
-const scaleOver = (columns: readonly Column[], measure: AnalysisMeasure_Kind): ForestScale => {
-  const { log, none } = MEASURES[measure];
-  const rows = columns.flatMap((c) => [...c.studies.values(), ...(c.pooled ? [{ key: "pooled", ...c.pooled }] : [])]);
-  return forestScale(rows, undefined, log ? "log" : "linear", none);
+/** What a forest plot is given for a column: its scale, its line of no effect and its domain. */
+export type Plot = ReturnType<typeof plotOf> & { domain: readonly [number, number] };
+
+const plotOver = (columns: readonly Column[], measure: AnalysisMeasure_Kind): Plot => {
+  const plot = plotOf(measure);
+  const sets = columns.map((c) => [...c.studies.values(), ...(c.pooled ? [c.pooled] : [])]);
+  return { ...plot, domain: forestDomain(plot, ...sets) };
 };
 
 /** What the columns' plots share: one row order, every study any column pooled
- *  in the order first met, and one scale over every interval while their
- *  measures agree; where they differ, each column keeps a scale of its own. */
-export function shared(columns: readonly Column[]): { order: string[]; mixed: boolean; scale: (column: Column) => ForestScale } {
+ *  in the order first met, and one domain over every interval while their
+ *  measures agree; where they differ, each column keeps a domain of its own. */
+export function shared(columns: readonly Column[]): { order: string[]; mixed: boolean; plot: (column: Column) => Plot } {
   const order = [...new Set(columns.flatMap((c) => [...c.studies.keys()]))];
   const measures = new Set(columns.map((c) => c.measure));
   const mixed = measures.size > 1;
-  const one = scaleOver(columns, columns[0]?.measure ?? AnalysisMeasure_Kind.OddsRatio);
-  return { order, mixed, scale: (column) => (mixed ? scaleOver([column], column.measure) : one) };
+  const one = plotOver(columns, columns[0]?.measure ?? AnalysisMeasure_Kind.OddsRatio);
+  return { order, mixed, plot: (column) => (mixed ? plotOver([column], column.measure) : one) };
 }
 
-/** A column's plot rows in the shared order, a study it did not pool left out. */
-export const rowsIn = (column: Column, order: readonly string[], name: (paperId: string) => string): ForestRow[] =>
-  order.map((key) => column.studies.get(key) ?? { key, label: name(key), leftOut: true });
+/** A column's plot rows in the shared order, a study it did not pool named for its empty row. */
+export const orderIn = (column: Column, order: readonly string[], name: (paperId: string) => string) => plotOrder(order, (key) => column.studies.has(key), name);
 
 /** Whether a cell differs from the first column's. */
 export const changed = (columns: readonly Column[], column: Column, cell: Cell) => column.cells[cell] !== columns[0]?.cells[cell];
