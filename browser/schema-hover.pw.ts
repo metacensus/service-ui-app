@@ -1,15 +1,13 @@
 import { apiPrefix as api } from "@metacensus/library-api";
 import type { Locator, Page } from "@playwright/test";
 import { KINDS } from "../src/features/reviewer-workspace/components/schema/kinds";
-import { expect, test } from "./app";
+import { expect, json, test } from "./app";
 import { cell, entry, field, text, value } from "./schemaFixtures";
 
 test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 
 // Every control and mark on the Schema page explains itself on hover and on keyboard focus: the walk below brings each
 // surface into view, and `audit` fails on anything that does not.
-
-const json = (body: unknown) => ({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
 
 // Three levels, study → arm → dose. Arm reads a printed field into a vocabulary field, holds gaps with and without a
 // reason, a value still waiting for its entry, a number, and a column whose name runs past what a head shows whole.
@@ -391,8 +389,7 @@ test.describe("every control and mark on the Schema page names itself on hover a
   });
 
   test("through Rows sorted, filtered, grouped, joined and pinned", async ({ page }) => {
-    // The pin pressed below is checked unpinned in the densities' test, where it is audited as the walk always did.
-    const seen = new Set<string>(["button[data-col].mc-icon-button Pin 2021\u00a0Okafor · a1 to compare"]);
+    const seen = new Set<string>();
     await load(page);
     await page.locator('button[data-table="arm"]').click();
     await drawer(page).getByRole("tab", { name: "Rows" }).click();

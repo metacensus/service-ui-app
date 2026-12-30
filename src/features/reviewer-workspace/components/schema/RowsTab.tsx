@@ -29,7 +29,8 @@ const PAPER_TRACK = "10rem";
 
 /** A pin's look in the grid's head and in a row's paper cell. */
 const PIN_HEAD = "h-6 min-h-0 w-8 shrink-0 self-center [--mc-icon-size:14px]";
-const PIN_ROW = "size-5 min-h-0 shrink-0 [--mc-icon-size:14px]";
+// The pin sticks to the grid's left edge, so focus never needs to scroll to it; the scroll the browser makes to its unstuck place would close its tooltip.
+const PIN_ROW = "scroll-ml-[-1000rem] size-5 min-h-0 shrink-0 [--mc-icon-size:14px]";
 
 /** The grid's one tab stop: a line, -1 for the head, and a column, 0 for the paper; in the head, `part` is the column's sort-and-filter button or its pin. */
 type Cursor = { row: number; col: number; part?: "slot" | "pin" };
