@@ -13,6 +13,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
   workers: process.env.CI ? 2 : undefined,
+  // A page that renders in a second on a desktop takes several on the cluster runner (2 CPUs shared by two workers and the server).
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: { baseURL },
   projects: [
     // Chromium alone has the virtual authenticator `sign-up.pw.ts` drives.
