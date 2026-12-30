@@ -70,9 +70,9 @@ describe("the result's sourced values", () => {
 
   it("draw the headline, the narrative and each study's printed values in the forest plot through the slot", () => {
     expect(sourced).toContain('data-ref="s1/estimate"><span class="flex flex-col gap-1" aria-label="Odds ratio 1.80, 95% CI 1.30 to 2.40"');
-    expect(sourced).toContain('<span data-ref="s0/estimate/p1">1.80 (1.10 to 2.90)</span>');
+    expect(sourced).toContain('<span data-ref="s0/estimate/p1">1.80</span> (<span data-ref="s0/estimate/p1">1.10–2.90</span>)');
     expect(sourced).toContain('<span data-ref="s1/weight/p1">0.41</span>');
-    expect(sourced).toContain('<span data-ref="s1/estimate">1.80 (1.30 to 2.40)</span>');
+    expect(sourced).toContain('<span data-ref="s1/estimate">1.80</span> (<span data-ref="s1/estimate">1.30–2.40</span>)');
     expect(sourced).toContain('times those of non-carriers (95% CI <span data-ref="s1/ci95_lower">1.30</span>');
   });
 
@@ -90,6 +90,6 @@ describe("the result's sourced values", () => {
   it("are drawn as their words without a slot", () => {
     const plain = renderToStaticMarkup(<ResultView analysis={fixture.analyses[0]} number={1} revision={fixture.specs[0]} member="Ada" topicId="t1" name={name} />);
     expect(plain).not.toContain("data-ref");
-    expect(plain).toContain("1.80 (1.10 to 2.90)");
+    expect(plain).toContain("1.80 (1.10–2.90)");
   });
 });

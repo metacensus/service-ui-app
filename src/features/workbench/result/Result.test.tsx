@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { AnalysisNotPoolable_Reason, type AnalysisStudyEstimate } from "@metacensus/library-api";
 import { FixtureBuilder, LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, SET_ASIDE_PAPER, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { countedTo } from "./Headline";
-import { forestScale, ForestPlot } from "./ForestPlot";
 import { usersQuery } from "@/features/members/queries";
 import type { SectionProps } from "../shell/section";
 import { shelfOf } from "../shelf/fixtures";
@@ -55,8 +54,8 @@ describe("the result", () => {
     const html = markup({});
     for (const tab of ["Forest", "Heterogeneity", "Leave one out", "Data"]) expect(html).toContain(`>${tab}<`);
     expect(html).toContain('aria-label="Forest plot"');
-    expect(html).toContain("Paper paper-1: 1.80 (95% CI 1.10 to 2.90)");
-    expect(html).toContain("Pooled: 1.80 (95% CI 1.30 to 2.40)");
+    expect(html).toContain("Paper paper-1: Odds ratio 1.80, 95% CI 1.10 to 2.90");
+    expect(html).toContain("Pooled: Odds ratio 1.80, 95% CI 1.30 to 2.40");
   });
 
   it("cautions a result whose last plan was set after an earlier result was available, and does not say a result was seen", () => {
@@ -185,28 +184,6 @@ describe("the result", () => {
 describe("the headline", () => {
   it("counts each figure up to its own places", () => {
     expect([countedTo("1.80", 0), countedTo("1.80", 0.5), countedTo("1.80", 1)]).toEqual(["0.00", "0.90", "1.80"]);
-  });
-});
-
-describe("the forest plot", () => {
-  const rows = [
-    { key: "a", label: "A", estimate: 2, lower: 1.2, upper: 3.5, weight: 0.6 },
-    { key: "b", label: "B", estimate: 0.8, lower: 0.5, upper: 1.4, weight: 0.4 },
-    { key: "c", label: "C", leftOut: true as const },
-  ];
-
-  it("shares a scale that holds every interval and the line of no effect", () => {
-    expect(forestScale(rows, undefined, "log")).toEqual({ kind: "log", domain: [0.4, 4.375], none: 1 });
-    expect(forestScale(rows, undefined, "linear").domain[0]).toBeLessThan(0);
-  });
-
-  it("draws the rows in the order a caller shares, a left-out row empty", () => {
-    const html = renderToStaticMarkup(
-      <ForestPlot label="Forest plot" measure="Odds ratio" rows={rows} scale={forestScale(rows, undefined, "log")} order={["b", "c", "a"]} />,
-    );
-    expect(html.indexOf("B: 0.8")).toBeLessThan(html.indexOf("A: 2"));
-    expect(html).toContain("C (left out)");
-    expect(html.match(/class="mc-chart-mark"/g)).toHaveLength(2);
   });
 });
 

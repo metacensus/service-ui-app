@@ -45,6 +45,13 @@ export const MEASURES: Record<AnalysisMeasure_Kind, { name: string; short: strin
   [AnalysisMeasure_Kind.RiskRatio]: { name: "Risk ratio", short: "RR", log: true, none: 1 },
 };
 
+/** What a forest plot draws for a measure: its scale and where no effect falls. */
+export const plotOf = (measure: AnalysisMeasure_Kind) => ({ scale: MEASURES[measure].log ? ("log" as const) : ("linear" as const), nullValue: MEASURES[measure].none });
+
+/** A plot's row order with each study it did not draw keyed by its name, which the plot writes as the empty row's label. */
+export const plotOrder = (order: readonly string[], drawn: (key: string) => boolean, name: (paperId: string) => string) =>
+  order.map((key) => (drawn(key) ? key : name(key)));
+
 /** What a fit says when another analysis of its spec had already completed, which the server knows and the app cannot say anyone looked at. */
 export const AFTER_EARLIER_RESULT = "after an earlier result was available";
 

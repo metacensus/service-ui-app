@@ -1,15 +1,14 @@
 import type { CSSProperties } from "react";
-import { Button, DataTable, type DataTableColumn } from "@metacensus/library-ui";
+import { Button, DataTable, ForestPlot, type DataTableColumn } from "@metacensus/library-ui";
 import { useTopicPapers } from "@/features/papers";
 import { useUsers } from "@/features/members";
 import { memberLabel } from "../memberLabel";
-import { ForestPlot } from "../result/ForestPlot";
 import { Headline } from "../result/Headline";
 import { MEASURES, formatNumber } from "../result/model";
 import { between, changeWords } from "../shelf/history";
 import { useRevisions } from "../shelf/revisions";
 import type { ShelfState } from "../shelf/useShelf";
-import { CELLS, changed, columnOf, rowsIn, shared, type Column, type Side } from "./model";
+import { CELLS, changed, columnOf, orderIn, shared, type Column, type Side } from "./model";
 
 export type CompareViewProps = {
   /** Two or three results, oldest first. */
@@ -27,13 +26,13 @@ const differs = (sides: readonly Side[], name: CompareViewProps["name"]) =>
 
 type TableRow = { id: string; result: string; column: Column };
 
-/** Results side by side: what differs between their revisions, a column each,
- *  stacked where the comparison is too narrow for them side by side, with its
+/** Results compared: what differs between their revisions, a column each,
+ *  stacked where the comparison is too narrow for two plots side by side, with its
  *  headline and a forest plot on one scale and one row order, and a table of
  *  their figures with what changed from the first in bold. */
 export function CompareView({ sides, name, onClose }: CompareViewProps) {
   const columns = sides.map((side) => columnOf(side, name));
-  const { order, mixed, scale } = shared(columns);
+  const { order, mixed, plot } = shared(columns);
   const rows: TableRow[] = columns.map((column) => ({ id: column.side.analysis.id, result: `Result ${column.side.number}`, column }));
   const table: DataTableColumn<TableRow>[] = [
     { key: "result", header: "Result" },
@@ -58,7 +57,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
         </Button>
       </div>
       <div className="@container">
-        <div className="grid gap-6 @xl:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
+        <div className="grid gap-6 @[66rem]:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
           {columns.map((column) => (
             <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
               <p className="text-sm font-semibold">{column.title}</p>
@@ -72,10 +71,11 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
                 <ForestPlot
                   label={`Result ${column.side.number}'s forest plot`}
                   measure={MEASURES[column.measure].name}
-                  rows={rowsIn(column, order, name)}
+                  studies={[...column.studies.values()]}
                   pooled={column.pooled}
-                  scale={scale(column)}
-                  order={order}
+                  {...plot(column)}
+                  level={95}
+                  order={orderIn(column, order, name)}
                   format={formatNumber}
                 />
               )}
