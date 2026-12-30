@@ -242,6 +242,8 @@ test("the header is one line, and the legend stays at the viewport's bottom, abo
   const view = page.viewportSize()!;
   const atRest = (await legend.boundingBox())!;
   expect(atRest.x).toBeLessThan(120);
+  // It clears the Display button, which holds the viewport's left edge.
+  expect(atRest.x).toBeGreaterThanOrEqual(60);
   expect(atRest.y + atRest.height).toBeGreaterThan(view.height - 40);
 
   // Scrolled to the page's foot, it rests at its box's end, still in view.

@@ -1,10 +1,13 @@
+// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FrameRead } from "../../data/api-schema";
 import type { RecordTable } from "../../model/schemaRecords";
-import { TableDrawer } from "./TableDrawer";
+import { DRAWER_HOLDER, TableDrawer } from "./TableDrawer";
 
 const field = (name: string, printedField = "") => ({ name, type: "string", description: "", mode: "read", required: false, vocabulary: "", printedField, missingReasons: [] });
 const frame = {
@@ -47,5 +50,28 @@ describe("TableDrawer", () => {
     expect(html).toContain('data-entry="label_printed"');
     expect(html).toContain('data-entry="label"');
     expect(html).toContain('data-entry="id"');
+  });
+});
+
+describe("TableDrawer's height", () => {
+  it("is set on the element the page marks as holder, whatever its classes", async () => {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const holder = document.createElement("div");
+    holder.className = "renamed";
+    holder.setAttribute(DRAWER_HOLDER, "");
+    document.body.append(holder);
+    const root = createRoot(holder);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <TableDrawer frame={frame} paperIds={new Set()} runId="run-1" table={table} topicId="topic-1" tree={{ tables: new Map([["sample", table]]), roots: ["sample"] }} onClose={() => {}} />
+        </QueryClientProvider>
+      )
+    );
+    expect(holder.style.getPropertyValue("--schema-drawer")).toBe("45vh");
+    await act(async () => root.unmount());
+    expect(holder.style.getPropertyValue("--schema-drawer")).toBe("");
+    holder.remove();
   });
 });
