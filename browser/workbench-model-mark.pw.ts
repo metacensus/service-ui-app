@@ -186,6 +186,8 @@ test("a removed step leaves a marker where it was, with the step and its reason 
     await expect(tooltip).toContainText("Shows how far the studies disagree.");
     await page.mouse.move(1400, 880);
   }
+  // Axe reads a tooltip still closing as a page of violations.
+  await expect(tooltip).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 

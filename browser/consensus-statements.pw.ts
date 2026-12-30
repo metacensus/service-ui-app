@@ -305,6 +305,8 @@ test.describe("signed out until it signs up", () => {
 
   test("a vote moves focus to the next waiting statement, and the draft survives closing", async ({ browserName, context, page, baseURL }) => {
     test.skip(browserName !== "chromium", "Signing needs Chromium's virtual authenticator.");
+    // It signs up, then scans two widths in both colour schemes, which takes seconds on the cluster runner.
+    test.slow();
     await registerPasskey(context, page);
     const origin = new URL(baseURL!).origin;
     const cast: VoteList = {
