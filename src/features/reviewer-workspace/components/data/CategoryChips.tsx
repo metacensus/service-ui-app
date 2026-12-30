@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { listLabels } from "@/features/reviewer-workspace/model/labelList";
 import { ListDisclosure, ListSearch, MoreMatches } from "../LongListControls";
@@ -80,16 +80,19 @@ function TermToggle({
 
 /**
  * A group's lists, each under a heading naming the fields that hold it where the group holds two or more.
+ * The headings sit one level below the page's `h1`, which heads the Category step; each list's section is
+ * labelled by its heading through an id of this instance and the list's position, whatever the names hold.
  */
 export function CategoryChips({ lists, ...rest }: { lists: CategoryList[] } & Omit<ListChipsProps, "categories">) {
+  const base = useId();
   if (lists.length < 2) return <ListChips categories={lists[0]?.categories ?? []} {...rest} />;
   return (
     <div className="flex flex-col gap-4">
-      {lists.map((list) => (
-        <section key={list.vocabulary} aria-labelledby={`list-${rest.group}-${list.vocabulary}`} className="flex flex-col items-start gap-2">
-          <h4 id={`list-${rest.group}-${list.vocabulary}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      {lists.map((list, index) => (
+        <section key={list.vocabulary} aria-labelledby={`${base}-list-${index}`} className="flex flex-col items-start gap-2">
+          <h2 id={`${base}-list-${index}`} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             {list.fields.join(", ")}
-          </h4>
+          </h2>
           <ListChips categories={list.categories} {...rest} />
         </section>
       ))}
