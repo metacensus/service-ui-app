@@ -318,7 +318,7 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
   const tracing = useMemo(() => (pointed === null || pointed === selected || selection?.nodes.has(pointed) ? undefined : traceOf(graph, pointed)), [graph, pointed, selected, selection]);
 
   // With only bands, the columns hold no slot and take no height.
-  const height = Math.max(graph.bands.length > 0 ? 0 : ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
+  const height = Math.max(bands.length > 0 ? 0 : ROW, ...GRAPH_KINDS.map((kind) => slots[kind].length * ROW));
   const nodes = useMemo(() => new Map([...GRAPH_KINDS.flatMap((kind) => all[kind]), ...graph.bands.map((band) => band.node)].map((node) => [node.key, node])), [all, graph.bands]);
   const band = selected === null ? undefined : graph.bands.find((one) => isSelf(one.node, selected));
   // A wording reads as printed, in quotes.
@@ -453,6 +453,11 @@ export function MappingGraph({ graph, selected, pointed, onSelect, onPoint }: Pr
           />,
         ];
       })}
+      {searching && GRAPH_KINDS.every((kind) => kept[kind] === 0) && (
+        <p className="col-span-full text-sm text-muted-foreground" data-testid="mapping-graph-nomatch">
+          No item matches the search.
+        </p>
+      )}
       {bands.length > 0 && (
         <div className="col-span-full" data-testid="mapping-bands">
           {bands.map((one) => (
