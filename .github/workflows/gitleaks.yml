@@ -18,4 +18,4 @@ jobs:
   gitleaks:
     permissions:
       contents: read
-    uses: metacensus/skills/.github/workflows/gitleaks.yml@9b746af9178185b6d625a5d3aebb6f4d1cedc74d # main
+    uses: metacensus/skills/.github/workflows/gitleaks.yml@fa61f9ad4d879307952ac83c5953c9984b9ef50a # main
