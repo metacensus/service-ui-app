@@ -332,7 +332,7 @@ test.describe("a table's drawer", () => {
       expect(box.y + box.height).toBeLessThanOrEqual(row.y + row.height + 1);
     }
 
-    // Underlined tabs, not pills: square corners, and the selected tab has no fill of its own.
+    // The tabs are underlined: square corners, and the selected tab has no fill of its own.
     const tab = drawer(page).getByRole("tab", { name: "Mapping" });
     const style = await tab.evaluate((el) => {
       const s = getComputedStyle(el);

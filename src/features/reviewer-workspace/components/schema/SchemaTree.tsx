@@ -114,9 +114,8 @@ export function SchemaTree({ frame, paperIds, header, topicId, runId }: { frame:
 
   return (
     <section aria-label="Tables" className={cn("group mt-6 scroll-mt-24", drawerOpen && "pb-(--schema-drawer)")} ref={section} data-testid="schema-tree">
-      {/* The tree's top sits 6rem down when brought to the top (`scroll-mt-24`), and the page's foot leaves the legend
-          7rem (its `pb-28`), so the canvas fits between them, and above the drawer while one is open; it always
-          holds a card and its margin, 6rem. */}
+      {/* The tree's top sits 6rem down when brought to the top (`scroll-mt-24`) and the legend below it takes 7rem, so
+          the canvas fits between them; it always holds a card and its margin, 6rem. */}
       <div className={cn(
           "overflow-auto group-has-[[data-expanded]]:invisible",
           drawerOpen ? "max-h-[max(calc(100vh_-_var(--schema-drawer)_-_13rem),6rem)]" : "max-h-[max(calc(100vh-13rem),6rem)]"

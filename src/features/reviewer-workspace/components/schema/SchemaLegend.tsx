@@ -25,7 +25,7 @@ function StripKey() {
   );
 }
 
-/** The card's outline at rest, then with a tab, each in the stroke colour the cards give that state, with what it means. */
+/** The tabbed card's outline at rest, then expanded, each in the stroke colour the cards give that state, with what it means. */
 function TableKey() {
   return (
     <ul aria-label="Table key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0" data-table-legend>
