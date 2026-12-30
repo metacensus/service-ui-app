@@ -255,7 +255,7 @@ test("a field read in no row waits in a foot, opens into a box with no line, and
   await open(page);
   const foot = graph(page).locator("[data-empty=field]");
   await expect(node(page, "f:size_alt")).toHaveCount(0);
-  await expect(foot).toHaveText("+1 field with no rows");
+  await expect(foot).toHaveText("+2 fields with no rows");
   await expect(foot).toHaveAttribute("aria-expanded", "false");
 
   await foot.click();
@@ -294,7 +294,7 @@ test("a click selects: the box is marked, its path keeps its look, the rest dims
   await away(page);
   expect(await states(page)).toEqual({
     "w:grade 3": "path", "w:old alpha": "dim", "w:grade 4": "dim", "w:tiny": "dim",
-    "f:label": "dim", "f:label_alt": "selected", "f:size": "dim", "f:sample_id": "dim",
+    "f:label": "dim", "f:label_alt": "selected", "f:size": "dim",
     "v:labels:a": "dim", "v:labels:b": "path", "v:sizes:?tiny": "dim",
   });
   await expect(node(page, "f:label_alt")).toHaveAttribute("aria-pressed", "true");
@@ -751,4 +751,15 @@ test("a table of only copied fields shows its bands, not the empty message", asy
   expect((await bands(page)).map((band) => [band.key, band.mode])).toEqual([["f:sample_id", "stated"], ["f:n_total", "stated"], ["f:design", "stated"]]);
   await expect(graph(page).locator("[data-link]")).toHaveCount(0);
   expect((await axe(page).analyze()).violations).toEqual([]);
+});
+
+test("a search that hides every band says nothing matches, and one that keeps a band does not", async ({ page }) => {
+  await open(page, stated, onlyStated);
+  await graph(page).getByLabel("Search wordings").fill("zzz");
+  await expect(graph(page).getByTestId("mapping-graph-nomatch")).toBeVisible();
+  await expect(graph(page).locator("[data-band]")).toHaveCount(0);
+  await graph(page).getByLabel("Search wordings").fill("");
+  await graph(page).getByLabel("Search fields").fill("n tot");
+  await expect(graph(page).getByTestId("mapping-graph-nomatch")).toHaveCount(0);
+  await expect(graph(page).locator("[data-band]")).toHaveCount(1);
 });

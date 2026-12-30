@@ -239,6 +239,20 @@ describe("MappingGraph", () => {
     expect(html.replace(/<!-- -->/g, "")).toContain("· 300 wordings");
   });
 
+  it("foots a band with no rows behind the Field column's foot", () => {
+    const html = render(null, null, { ...graph, bands: [copied("n_total"), copied("n_events", 0)] });
+    expect(html).toMatch(/data-empty="field"[^>]*>\+1 field with no rows</);
+    expect(html.match(/data-band="/g)).toHaveLength(1);
+    expect(html).not.toContain('data-band="f:n_events"');
+  });
+
+  it("holds bands past the first 12 behind +n more", () => {
+    const bands = Array.from({ length: 15 }, (_, i) => copied(`b${i}`, 20 - i));
+    const html = render(null, null, { wordings: [], fields: [], values: [], links: [], reads: [], bands });
+    expect(html.match(/data-band="/g)).toHaveLength(12);
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*data-more="field"[^>]*>\+3 more fields<\/button>/);
+  });
+
   it("foots a column with its items that have no rows", () => {
     const html = render(null, null, { ...graph, fields: [...graph.fields, node("field", "idle", { rows: 0 })] });
     expect(html).toMatch(/data-empty="field"[^>]*>\+1 field with no rows</);
