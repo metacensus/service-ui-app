@@ -104,14 +104,18 @@ test("where touching localStorage throws, Extraction opens Review and a chosen t
 
 const pages = ["/topics/t1/topic-review", "/topics/t1/topic-review/data?mode=table", "/topics/t1/topic-review/schema", "/topics/t1/topic-review/results"];
 
-test("every Extraction page has the one run control beside the tabs", async ({ page }) => {
-  await serve(page, ["r1", "r2"]);
-  for (const path of pages) {
+// One test a page: a page's load and its scans are the work a test's time limit bounds, so a slow runner times out the page it is slow on, not the whole walk.
+for (const path of pages)
+  test(`${path} has the one run control beside the tabs`, async ({ page }) => {
+    await serve(page, ["r1", "r2"]);
     await page.goto(path);
     await expect(page.getByRole("combobox", { name: "Run", exact: true })).toHaveCount(1);
     await expect(page.getByText(/^Run:/)).toHaveCount(0);
     expect((await axe(page).analyze()).violations).toEqual([]);
-  }
+  });
+
+test("choosing a run on the Schema page or a unit's page puts the run in the address", async ({ page }) => {
+  await serve(page, ["r1", "r2"]);
   await page.goto("/topics/t1/topic-review/schema");
   await page.getByRole("combobox", { name: "Run", exact: true }).selectOption("r1");
   await expect(page).toHaveURL(/\/topic-review\/schema\?run=r1$/);
@@ -131,14 +135,13 @@ test("on a desktop width the Run label and its picker share one line", async ({ 
   expect(s.x).toBeGreaterThan(l.x + l.width - 1);
 });
 
-test("a topic with one run names it where the control sits", async ({ page }) => {
-  await serve(page, ["r1"]);
-  for (const path of pages) {
+for (const path of pages)
+  test(`${path} names the one run where the control sits`, async ({ page }) => {
+    await serve(page, ["r1"]);
     await page.goto(path);
     await expect(page.getByText("Run: run-r1")).toHaveCount(1);
     await expect(page.getByRole("combobox", { name: "Run", exact: true })).toHaveCount(0);
-  }
-});
+  });
 
 test("at 375px the run control wraps under the tabs", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });

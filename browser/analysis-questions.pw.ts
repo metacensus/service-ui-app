@@ -43,6 +43,8 @@ async function serve(page: Page) {
 
 for (const width of [375, 1280])
   test(`at ${width}px the question table stays inside the page`, async ({ page }) => {
+    // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+    test.slow();
     await page.setViewportSize({ width, height: 900 });
     await serve(page);
     // Inter is held back, so the table first renders in the platform's fallback font, as it does while Inter loads.

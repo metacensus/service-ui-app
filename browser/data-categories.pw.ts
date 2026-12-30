@@ -82,6 +82,8 @@ test("two papers of one year and surname read 2023a Smith and 2023b Smith in the
 const chip = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) });
 
 test("a chip tells a category held, not counted, none and held only elsewhere apart", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
   let release = () => {};
   await serve(page, new Promise((resolve) => (release = resolve)));
   await page.goto("/topics/t1/topic-review/data?mode=table");
@@ -119,6 +121,8 @@ test.describe("when one paper's result is not served", () => {
 });
 
 test("a long vocabulary leads with the categories papers hold, holds the rest behind a disclosure, and is searched", async ({ page }) => {
+  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+  test.slow();
   await serve(page);
   const fillers = Array.from({ length: 12 }, (_, i) => ({ ...entry(`r${i}`, `Route ${i}`), aliases: i === 0 ? ["IO"] : [] }));
   await page.route(`**${api}/topic/t1/run/r1/vocabulary`, (route) =>
