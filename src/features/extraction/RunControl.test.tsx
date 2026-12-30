@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { Run } from "@metacensus/library-api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -38,9 +39,11 @@ describe("RunControl", () => {
     expect(html).toMatch(new RegExp(`<option value="${sealed.id}"[^>]*selected`));
   });
 
-  it("lays the Run label and its select side by side", () => {
-    const html = render([sealed, writing]);
-    expect(html).toMatch(/<div class="flex [^"]*items-center[^"]*"><label[^>]*>Run<\/label><select/);
+  it("names the select with the Run label", () => {
+    const doc = new DOMParser().parseFromString(render([sealed, writing]), "text/html");
+    const label = [...doc.querySelectorAll("label")].find((l) => l.textContent === "Run");
+    expect(label?.htmlFor).toBeTruthy();
+    expect(doc.getElementById(label!.htmlFor)?.tagName).toBe("SELECT");
   });
 
   it("names the run when there is only one, with nothing to choose", () => {

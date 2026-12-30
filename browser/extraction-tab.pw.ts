@@ -64,6 +64,18 @@ test("the dashboard's links into Extraction open the tab the member left last", 
   await expect(run.getByRole("link", { name: "run-r1" })).toHaveAttribute("href", "/topics/t1/topic-review/data");
 });
 
+test("the old Extraction address opens Review, or the tab the member left last", async ({ page }) => {
+  await serve(page, ["r1"]);
+  await page.goto("/topics/t1/topic-extraction");
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review$/);
+  await expect(tabs(page).getByRole("link", { name: "Review" })).toHaveAttribute("aria-current", "page");
+
+  await page.evaluate(() => localStorage.setItem("metacensus:extraction-tab:t1", "data"));
+  await page.goto("/topics/t1/topic-extraction");
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/data(\?|$)/);
+  await expect(tabs(page).getByRole("link", { name: "Data" })).toHaveAttribute("aria-current", "page");
+});
+
 test("a stored Results tab opens Review while the topic has no results", async ({ page }) => {
   await serve(page, []);
   await page.addInitScript(() => localStorage.setItem("metacensus:extraction-tab:t1", "results"));
@@ -117,8 +129,6 @@ test("on a desktop width the Run label and its picker share one line", async ({ 
   const [l, s] = [(await label.boundingBox())!, (await select.boundingBox())!];
   expect(Math.abs(l.y + l.height / 2 - (s.y + s.height / 2))).toBeLessThan(l.height);
   expect(s.x).toBeGreaterThan(l.x + l.width - 1);
-  const shot = process.env.SHOT_DIR;
-  if (shot) await page.getByRole("navigation", { name: "Review sections" }).locator("..").screenshot({ path: `${shot}/section-header.png` });
 });
 
 test("a topic with one run names it where the control sits", async ({ page }) => {

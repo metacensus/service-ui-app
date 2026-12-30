@@ -284,7 +284,7 @@ test("the flow nav's Extraction link opens Review, with Schema first among the t
 test("Extraction's old addresses redirect, keeping the query", async ({ page }) => {
   await stubRun(page);
   await page.goto("/topics/t1/topic-extraction?run=r1");
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/schema\?run=r1$/);
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-review\?run=r1$/);
   await page.goto("/topics/t1/topic-extraction/p1?run=r1&sort=descending");
   await expect(page).toHaveURL(/\/topics\/t1\/topic-review\/results\/p1\?run=r1&sort=descending$/);
 });
