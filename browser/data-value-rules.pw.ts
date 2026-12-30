@@ -174,8 +174,8 @@ test.describe("a value several findings share", () => {
   const n78 = { values: [number("78")] };
 
   test("shows each set of rules with the findings that name it, and the findings that name none", async ({ page }) => {
-  // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
-  test.slow();
+    // Axe scans each state in both colour schemes, which takes seconds on the cluster runner.
+    test.slow();
     const panel = await open(page, [
       { ...n78, evidenceKeys: [], derivations: [printed] },
       { ...n78, evidenceKeys: [], derivations: [totalFromArms] },
