@@ -19,6 +19,7 @@ import { DocumentHead } from "@/components/DocumentHead";
 import { topicsQuery } from "@/hooks/queries";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
+import { extractionTabPath, readExtractionTab } from "@/lib/extractionTab";
 import { gateKeys } from "@/lib/keys";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
@@ -339,12 +340,12 @@ const topicProtocolRoute = createRoute({
   }, ProtocolPage),
 });
 
-// The old Extraction addresses: `topic-extraction` opens Schema, and `topic-extraction/$paperId` opens that paper's result.
+// The old Extraction addresses: `topic-extraction` opens the tab used last, and `topic-extraction/$paperId` opens that paper's result.
 const topicExtractionIndexRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-extraction",
   beforeLoad: ({ params }) => {
-    throw redirect({ to: "/topics/$topicId/topic-review/schema", params, search: true, replace: true });
+    throw redirect({ to: extractionTabPath(params.topicId, readExtractionTab(params.topicId)), search: true, replace: true });
   },
 });
 
