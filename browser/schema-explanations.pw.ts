@@ -7,7 +7,7 @@ test.use({ signedIn: true, viewport: { width: 1280, height: 1000 } });
 
 // The Schema page explains itself in two kinds of overlay, a Tooltip and a Preview. Both open after library-ui's one hover delay, 400 ms.
 // Each kind is held to it at a representative surface, not at every call site: each spec below runs a fake clock, rests the pointer on a surface,
-// and reads the overlay one millisecond before the delay and one after. A component that sets a delay of its own opens early or late and fails.
+// and reads the overlay one millisecond before the delay and one after. A probed surface whose overlay sets a delay of its own opens early or late and fails.
 
 const HOVER_DELAY = 400;
 

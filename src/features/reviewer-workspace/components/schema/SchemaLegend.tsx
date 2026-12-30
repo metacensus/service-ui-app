@@ -4,7 +4,7 @@ import type { FrameRead } from "../../data/api-schema";
 import type { ColumnKind } from "../../model/schemaColumns";
 import { frameName } from "../../model/schemaFrames";
 import { COLUMN_KINDS, tickClass } from "./kinds";
-import { TableOutline } from "./TableCard";
+import { OUTLINE_STROKE, TableOutline } from "./TableCard";
 
 /** Each column kind's tick and word, then the hollow tick of a column no shown paper filled. */
 function StripKey() {
@@ -25,16 +25,19 @@ function StripKey() {
   );
 }
 
+/** The key draws the outline scaled down, so its stroke keeps the cards' width. */
+const NON_SCALING = "[vector-effect:non-scaling-stroke]";
+
 /** The card's outline at rest, then with a tab, each in the stroke colour the cards give that state, with what it means. */
 function TableKey() {
   return (
     <ul aria-label="Table key" className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0" data-table-legend>
       <li className="flex items-center gap-1.5" data-table-key="table">
-        <TableOutline pathClassName="stroke-mc-ink-secondary [stroke-width:1] [vector-effect:non-scaling-stroke]" tabbed width={40} />
+        <TableOutline pathClassName={cn(OUTLINE_STROKE.rest, NON_SCALING)} tabbed width={40} />
         table: its tab counts its child tables, and shows them
       </li>
       <li className="flex items-center gap-1.5" data-table-key="expanded">
-        <TableOutline pathClassName="stroke-mc-blue-mid [stroke-width:2] [vector-effect:non-scaling-stroke]" tabbed width={40} />
+        <TableOutline pathClassName={cn(OUTLINE_STROKE.opened, NON_SCALING)} tabbed width={40} />
         expanded table: its child tables are shown
       </li>
     </ul>

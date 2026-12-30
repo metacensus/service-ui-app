@@ -55,6 +55,9 @@ const KEY_STEP = 0.05;
 /** Within this many pixels of the full height, the drawer is dragged all the way up. */
 const POP_OUT_REACH = 16;
 
+/** The attribute the page puts on the element declaring `--schema-drawer`, where the drawer sets its height. */
+export const DRAWER_HOLDER = "data-schema-drawer-holder";
+
 /**
  * A table's fields, docked at the bottom of the viewport and not modal, so the tree stays usable above it;
  * `SchemaTree` leaves room under the tree for it. It is the page's `--schema-drawer` tall with its own scroll, and
@@ -89,7 +92,7 @@ export function TableDrawer({
   // The height is held once, as the page's `--schema-drawer`, which the tree's room and the legend's lift read; the
   // drawer sets it where the page declares it.
   useLayoutEffect(() => {
-    const holder = drawer.current?.closest<HTMLElement>("[class*='[--schema-drawer:']");
+    const holder = drawer.current?.closest<HTMLElement>(`[${DRAWER_HOLDER}]`);
     holder?.style.setProperty("--schema-drawer", `${fraction * 100}vh`);
     return () => void holder?.style.removeProperty("--schema-drawer");
   }, [fraction]);
