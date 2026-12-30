@@ -17,6 +17,9 @@ export type CompareViewProps = {
   onClose: () => void;
 };
 
+/** The container width at which each count of plots sits side by side: a plot is 504px wide at least, so two need 66rem and three 98rem. Below it they stack. */
+const SIDE_BY_SIDE: Record<number, string> = { 2: "@[66rem]:grid-cols-(--columns)", 3: "@[98rem]:grid-cols-(--columns)" };
+
 /** Each later result against the first: what differs between their revisions. */
 const differs = (sides: readonly Side[], name: CompareViewProps["name"]) =>
   sides.slice(1).map((side) => {
@@ -57,7 +60,7 @@ export function CompareView({ sides, name, onClose }: CompareViewProps) {
         </Button>
       </div>
       <div className="@container">
-        <div className="grid gap-6 @[66rem]:grid-cols-(--columns)" style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
+        <div className={`grid gap-6 ${SIDE_BY_SIDE[columns.length] ?? ""}`} style={{ "--columns": `repeat(${columns.length}, minmax(0, 1fr))` } as CSSProperties}>
           {columns.map((column) => (
             <div key={column.side.analysis.id} className="flex min-w-0 flex-col gap-3">
               <p className="text-sm font-semibold">{column.title}</p>

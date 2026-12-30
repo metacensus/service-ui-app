@@ -21,6 +21,10 @@ async function open(page: Page) {
   return { canvas, shelf, picks: canvas.getByRole("group", { name: "Results to compare" }) };
 }
 
+/** Whether each plot's figure scrolls sideways. */
+const figuresScroll = (comparison: ReturnType<Page["locator"]>) =>
+  comparison.locator(".mc-chart-plot").evaluateAll((figures) => figures.map((figure) => figure.scrollWidth > figure.clientWidth));
+
 test("a Draft tab stands for the latest revision while the result in view ran from another", async ({ page }) => {
   const { canvas, shelf } = await open(page);
   await expect(shelf.getByRole("tab")).toHaveText([/Result 1 · Random effects \(REML\)/, /Result 2 · Fixed effect/, /Result 3 · Fixed effect.*Not poolable/, /Draft.*rev 3 · not run/]);
@@ -81,12 +85,25 @@ test("with the chat folded, three results compare, and unfolding it keeps two", 
   await canvas.getByRole("button", { name: "Compare", exact: true }).click();
   const comparison = canvas.getByRole("region", { name: "Comparison" });
   await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(3);
+  expect(await figuresScroll(comparison)).toEqual([false, false, false]);
   await expect(comparison.getByText(/^Result 3 against Result 1: /)).toBeVisible();
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   await page.getByRole("button", { name: "Stats agent", exact: true }).click();
   await expect(comparison.getByRole("group", { name: /forest plot/ })).toHaveCount(2);
   await expect(picks.getByRole("checkbox", { checked: true })).toHaveCount(2);
+});
+
+test("two plots sit side by side where the comparison is 66rem wide, and no figure scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 900 });
+  const { canvas, picks } = await open(page);
+  await page.getByRole("button", { name: "Fold Stats agent" }).click();
+  for (const n of [1, 2]) await picks.getByRole("checkbox", { exact: true, name: `Compare Result ${n}` }).check();
+  await canvas.getByRole("button", { name: "Compare", exact: true }).click();
+  const comparison = canvas.getByRole("region", { name: "Comparison" });
+  const [one, two] = await Promise.all([0, 1].map((n) => comparison.getByRole("group", { name: /forest plot/ }).nth(n).boundingBox()));
+  expect(two!.x).toBeGreaterThanOrEqual(one!.x + one!.width);
+  expect(await figuresScroll(comparison)).toEqual([false, false]);
 });
 
 test("All results opens a drawer with a row per result, ticked to compare as the tabs are", async ({ page }) => {

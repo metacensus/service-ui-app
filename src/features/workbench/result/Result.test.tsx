@@ -110,6 +110,11 @@ describe("the result", () => {
     expect(count(html, "The agent declined to pool.")).toBe(1);
   });
 
+  it("draws a study the spec left out of the pool as an empty row in the forest plot", () => {
+    const html = markup({ revision: { ...revision, comparability: { ...revision.comparability!, exclusions: [{ paperId: "paper-9", why: "", acts: [] }] } } });
+    expect(html).toContain("Paper paper-9: left out");
+  });
+
   it("gives a study set aside twice each reason only beside its own estimate", () => {
     const html = markup({ analysis: leftTwice, revision: { ...revision, plan: LEFT_OUT_TWICE_PLAN } });
     expect(html).toContain(`<p>Left out of Random effects (REML) · step s2: Paper ${LEFT_OUT_PAPER}. Adjusted and unadjusted ratios are mixed.</p>`);

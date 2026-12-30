@@ -108,7 +108,7 @@ const Panel = ({ tab, values, view }: { tab: ResultTab; values: Values; view: Re
           order={plotOrder([...studies.map((s) => s.key), ...leftOut], (key) => !leftOut.includes(key), view.name)}
           format={formatNumber}
           renderValue={(key, column, text) => {
-            const reference = refs.get(key)?.[column === "weight" ? "weight" : "estimate"];
+            const reference = column === "interval" ? undefined : refs.get(key)?.[column];
             return reference ? through(view, reference, text) : text;
           }}
         />

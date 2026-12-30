@@ -48,7 +48,7 @@ export const MEASURES: Record<AnalysisMeasure_Kind, { name: string; short: strin
 /** What a forest plot draws for a measure: its scale and where no effect falls. */
 export const plotOf = (measure: AnalysisMeasure_Kind) => ({ scale: MEASURES[measure].log ? ("log" as const) : ("linear" as const), nullValue: MEASURES[measure].none });
 
-/** A plot's row order with each study it did not draw keyed by its name, which the plot writes as the empty row's label. */
+/** A plot's row order with each study it did not draw keyed by its name: the library labels a key with no study by the key itself, so the name is the empty row's label. */
 export const plotOrder = (order: readonly string[], drawn: (key: string) => boolean, name: (paperId: string) => string) =>
   order.map((key) => (drawn(key) ? key : name(key)));
 
