@@ -2,6 +2,7 @@ import {
   AnalysisFilter_Operator,
   PaperFilter_Paper_Outcome,
   type AnalysisFilter,
+  type FailureCode,
   type PaperFilter,
   type PaperFilter_Paper,
   type PaperFilterPreviewRequest,
@@ -12,7 +13,7 @@ import { dataOf, fieldOf } from "../your-data/model";
 import { TOPIC, type Fixture } from "./fixtures";
 
 /** The contract's refusals of a preview, as a status and a code. */
-export type Refusal = { status: 400 | 422; code: "paper_filter_invalid" | "invalid_content"; error: string };
+export type Refusal = { status: 400 | 422; code: Extract<FailureCode, "paper_filter_invalid" | "invalid_content">; error: string };
 
 /** The contract's rules of a list of filters: each has an operator and a value, and a field appears once. */
 const malformed = (filters: readonly AnalysisFilter[]): string | undefined => {

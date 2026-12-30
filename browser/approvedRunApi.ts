@@ -1,9 +1,12 @@
-import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type Paper, type Publication, type RunChatMessage } from "@metacensus/library-api";
+import { apiPrefix as api, Provenance_Act, type Provenance, type ApprovedRun, type ApprovedRun_Removal, type FailureCode, type Paper, type Publication, type RunChatMessage } from "@metacensus/library-api";
 import type { Page } from "@playwright/test";
 
 /** A synthetic run and its approved version, served as the API does, for the specs and for looking at the app. */
 
 export const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** A refusal body whose code the contract declares. */
+const refusal = (status: number, code: FailureCode, error: string) => json({ error, code }, status);
 
 export const act = (userId: string, kind: keyof typeof Provenance_Act, time: string): Provenance => ({
   producer: { userId, runId: "", role: "", tool: "" },
@@ -36,7 +39,7 @@ export type Options = {
   /** The run has no seal yet, as before it is complete. */
   unsealed?: boolean;
   /** Answers every send with this status and code. */
-  sendRefusal?: { status: number; code: string; headers?: Record<string, string> };
+  sendRefusal?: { status: number; code: FailureCode; headers?: Record<string, string> };
   /** Answers the next update with a 409 once. */
   staleOnce?: { revision: number; removed: Removal[]; userId: string };
 };
@@ -127,9 +130,9 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     if (stale) {
       served.approved = { ...served.approved, ...stale };
       stale = undefined;
-      return route.fulfill(json({ error: "stale", code: "stale_revision" }, 409));
+      return route.fulfill(refusal(409, "stale_revision", "stale"));
     }
-    if (body.expectedRevision !== served.approved.revision) return route.fulfill(json({ error: "stale", code: "stale_revision" }, 409));
+    if (body.expectedRevision !== served.approved.revision) return route.fulfill(refusal(409, "stale_revision", "stale"));
     served.approved = { ...served.approved, revision: served.approved.revision + 1, removed: body.removed };
     return route.fulfill(json(run()));
   });
@@ -141,7 +144,7 @@ export async function serveApprovedRun(page: Page, options: Options = {}): Promi
     served.posted.message.push(route.request().postDataJSON());
     if (options.sendRefusal) {
       const { status, code, headers } = options.sendRefusal;
-      return route.fulfill({ ...json({ error: "no", code }, status), headers: { "Content-Type": "application/json", ...headers } });
+      return route.fulfill({ ...refusal(status, code, "no"), headers: { "Content-Type": "application/json", ...headers } });
     }
     const text = (route.request().postDataJSON() as { text: string }).text;
     const sent: RunChatMessage = { topicId: "t1", runId: "r1", userId: "u1", seq: served.messages.length + 1, role: "Member" as never, text, cites: [], inReplyTo: 0 };
