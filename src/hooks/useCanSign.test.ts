@@ -8,7 +8,7 @@ import { keysQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { recheckSigning, useCanSign, useKeyAttention } from "./useCanSign";
+import { canSignOf, recheckSigning, useCanSign, useKeyAttention } from "./useCanSign";
 import { canSignQuery, isSignUpKey, keyHeld } from "./keys";
 
 const { getPasskey } = vi.hoisted(() => ({
@@ -139,19 +139,27 @@ describe("useKeyAttention", () => {
   });
 });
 
+describe("canSignOf", () => {
+  it("is what the read says once it holds an answer", () => {
+    expect(canSignOf({ data: true, isError: false })).toBe("yes");
+    expect(canSignOf({ data: false, isError: false })).toBe("no");
+  });
+
+  it("is checking while the read loads, and unread when it fails, never yes", () => {
+    expect(canSignOf({ isError: false })).toBe("checking");
+    expect(canSignOf({ isError: true })).toBe("unread");
+  });
+});
+
 describe("useCanSign", () => {
-  it("stays true when /self fails, as it does signed out", async () => {
-    getPasskey.mockResolvedValue(mine.passkey);
-    fetchMock.mockImplementation(async () => new Response("", { status: 401 }));
-    // A 401 the refresh can't mend sends the page to log in.
-    vi.stubGlobal("window", { location: { assign: vi.fn() } });
+  it("is checking while the reads load, then what they say", () => {
+    const read = () => renderToStaticMarkup(createElement(() => useCanSign()));
     queryClient.clear();
-
-    await queryClient.prefetchQuery(canSignQuery);
-    const html = renderToStaticMarkup(createElement(() => String(useCanSign())));
-
-    expect(queryClient.getQueryState(canSignQuery.queryKey)?.status).toBe("error");
-    expect(html).toBe("true");
+    expect(read()).toBe("checking");
+    queryClient.setQueryData(canSignQuery.queryKey, true);
+    expect(read()).toBe("yes");
+    queryClient.setQueryData(canSignQuery.queryKey, false);
+    expect(read()).toBe("no");
   });
 });
 

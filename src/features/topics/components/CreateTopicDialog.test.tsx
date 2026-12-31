@@ -30,6 +30,8 @@ import { createTopicMutation, type NewTopic, topicAsks } from "../data/createTop
 import { CreateTopicDialog } from "./CreateTopicDialog";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+// The device signs for the account, read before the dialog opens.
+vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => "yes" }));
 
 const render = () =>
   renderToStaticMarkup(

@@ -1,11 +1,7 @@
 import { type CredentialList, decodeBase64 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
-import { redirect } from "@tanstack/react-router";
 
 import { apiClient } from "@/lib/apiClient";
-import queryClient from "@/lib/queryClient";
-import { RETURN_PARAM } from "@/lib/returnPath";
-import { routes } from "@/lib/routes";
 
 /**
  * The keys the account holds besides the one it signed up with, which `ListKeys`
@@ -39,17 +35,11 @@ export const revocationsQuery = queryOptions({
   queryFn: () => apiClient.listKeyRevocations({}),
 });
 
-const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
+/**
+ * What a read of `keysQuery` says of the account's keys: `"one"` when it lists none besides the sign-up key, `"more"`
+ * when it lists any, `"unread"` when the read failed, and `undefined` while it loads. An unread list is never one key.
+ */
+export type KeyCount = "one" | "more" | "unread" | undefined;
 
-/** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */
-export async function gateKeys(pathname: string, href: string = pathname): Promise<void> {
-  const onAccount = pathname === routes.app.account;
-  let holdsSecond: boolean;
-  try {
-    holdsSecond = (await queryClient.ensureQueryData(keysQuery)).length > 0;
-  } catch {
-    if (onAccount) return;
-    throw toKeys(href);
-  }
-  if (!holdsSecond && !onAccount) throw toKeys(href);
-}
+export const keyCount = ({ data, isError }: { data?: unknown[]; isError: boolean }): KeyCount =>
+  isError ? "unread" : data === undefined ? undefined : data.length === 0 ? "one" : "more";

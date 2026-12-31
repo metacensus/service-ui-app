@@ -7,7 +7,7 @@ import {
 } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Locator, Page } from "@playwright/test";
-import { expect, json, recorded, registerPasskey, settled, signUp, test } from "./app";
+import { backupTitle, expect, json, recorded, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic`] });
 
@@ -132,7 +132,7 @@ const scenes: Scene[] = [
       await page.route(`**${api}/self/key`, (route) => route.fulfill(json({ items: [] })));
       await page.goto("/account");
       await page.getByRole("button", { name: "Add a key", exact: true }).click();
-      const dialog = page.getByRole("dialog", { name: "Add a key" });
+      const dialog = page.getByRole("dialog", { name: backupTitle });
       await dialog.getByRole("button", { name: /Use this browser/ }).click();
       await expect(dialog.getByRole("button", { name: "Make the key" })).toBeVisible();
       return { scope: dialog, badges: 1 };

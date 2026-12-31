@@ -9,7 +9,7 @@ import queryClient from "@/lib/queryClient";
 import { publicUrl } from "@/lib/publicUrl";
 import { routes } from "@/lib/routes";
 import { useRouterLink } from "@/lib/routerLink";
-import { LOGIN_PATH } from "@/lib/session";
+import { closeKeyWarning, LOGIN_PATH } from "@/lib/session";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 
 export const APP_LINKS = [
@@ -38,6 +38,7 @@ export const logOut = async (toLogIn: () => void, toast: Toasts): Promise<void> 
   } catch (error) {
     reportFailure(error, "Clearing the query cache failed.");
   }
+  closeKeyWarning();
   try {
     await del("recentlyViewedTopics");
   } catch (error) {

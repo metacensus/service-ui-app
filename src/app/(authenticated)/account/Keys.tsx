@@ -1,14 +1,13 @@
 import type { KeyRecord, KeyRevocationRecord } from "@metacensus/library-api";
-import { Button, Chip, counted, longDate } from "@metacensus/library-ui";
+import { Button, Chip, counted, longDate, Notice } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useState } from "react";
 
 import { AddKeyDialog, invitePending } from "@/features/add-key";
 import { useSelf } from "@/hooks/useGetUserId";
 import queryClient from "@/lib/queryClient";
-import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { accountOf, credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
+import { accountOf, credentialsQuery, keyCount, keysQuery, revocationsQuery } from "@/lib/keys";
 import { KEEP_LIVE, RevokeKey } from "./Revoke";
 import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } from "./queries";
 
@@ -112,48 +111,33 @@ export function KeyList({
   );
 }
 
-const oneKey = "Your account holds one key. If the device holding it is lost, so is the account.";
-
-/**
- * Whether a read of the keys is one that sent the account here to add one: an empty list, or a failed read when the
- * gate carried a return path. A member who opened the page and met a failed read stays when it succeeds.
- */
-export const sentToAdd = (keys: { data?: unknown[]; isError: boolean }, carriesReturn: boolean): boolean =>
-  keys.data?.length === 0 || (keys.isError && carriesReturn);
-
 export function Keys() {
-  const router = useRouter();
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
-  const redirect = search[RETURN_PARAM];
   // Sign-up lands here asking to add a key, and a tab that showed a link before a reload resumes it.
   const [adding, setAdding] = useState(() => search.addKey === true || invitePending());
-  const returnTo = returnPath(redirect);
-  const carriesReturn = typeof redirect === "string";
   const { data: self } = useSelf();
   const keys = useQuery(keysQuery, queryClient);
   const credentials = useQuery(credentialsQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
   const { data: signed } = useQuery(signedKeysQuery, queryClient);
   const { data: revocations } = useQuery(revocationsQuery, queryClient);
-  const sentHere = useRef(false);
-  // Once a key is added, the account goes on where it was headed, after the dialog that added it closes.
-  useEffect(() => {
-    if (sentToAdd(keys, carriesReturn)) sentHere.current = true;
-    else if (keys.data && sentHere.current && !adding) router.history.push(returnTo);
-  }, [keys.data, keys.isError, router, returnTo, carriesReturn, adding]);
 
   // A read with no handle is an account whose passkeys the store does not hold, and one with a malformed handle a read
   // gone wrong: either way a new key never takes a fresh handle.
   const account = accountOf(credentials.data);
   const unread = keys.isError || credentials.isError || (credentials.isSuccess && !account);
-  const alone = keys.data?.length === 0;
+  const alone = keyCount(keys) === "one";
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
       <h2 id="keys-heading" className="text-2xl font-medium">
         Keys
       </h2>
-      {alone && <p className="mt-2 font-medium">{oneKey}</p>}
+      {alone && (
+        <Notice tone="caution" title="Your account holds one key" className="mt-2">
+          If you lose it, you can&apos;t log in. Add a second key to keep your account.
+        </Notice>
+      )}
       <div className="mt-2">
         <KeyList
           signedUp={self?.recorded}
@@ -184,6 +168,7 @@ export function Keys() {
           {adding && !unread && (
             <AddKeyDialog
               account={account}
+              backup={alone}
               onClose={() => {
                 setAdding(false);
                 if (search.addKey) void navigate({ to: ".", search: (prev) => ({ ...prev, addKey: undefined }), hash: "keys", replace: true });

@@ -13,7 +13,7 @@ import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
 import { selfQuery } from "@/hooks/queries";
 
-import { endings, KeyList, sentToAdd } from "./Keys";
+import { endings, KeyList } from "./Keys";
 import { custodyOf, readSignedKeys, signedKeysQuery, thisDeviceQuery } from "./queries";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
@@ -28,6 +28,7 @@ async function render(keys: unknown[] | Error) {
   if (keys instanceof Error) list.mockRejectedValue(keys);
   else list.mockResolvedValue(keys as never);
   queryClient.setQueryData(selfQuery.queryKey, self);
+  await queryClient.prefetchQuery(keysQuery);
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [routes.app.account] }) });
   await router.load();
   return renderToString(<RouterProvider router={router} />);
@@ -53,10 +54,13 @@ describe(routes.app.account, () => {
     expect(html).toContain("Log out");
   });
 
-  it("with one key opens Keys on the caution and the button that opens the add-a-key dialog", async () => {
+  it("with one key opens Keys on a standing note above the keys, and the button that opens the add-a-key dialog", async () => {
     const html = await render([]);
 
-    expect(html).toContain("Your account holds one key. If the device holding it is lost, so is the account.");
+    const note = html.indexOf("Your account holds one key");
+    expect(note).toBeGreaterThan(html.indexOf('id="keys-heading"'));
+    expect(note).toBeLessThan(html.indexOf("Sign-up passkey"));
+    expect(html).toContain("If you lose it, you can&#x27;t log in. Add a second key to keep your account.");
     expect(html).toContain("1 key");
     expect(html).toContain("Add a second key");
     expect(html).toContain(">Add a key<");
@@ -136,18 +140,6 @@ describe("the signing section's words", () => {
   it("names a session with no key and one signing from another device", () => {
     expect(noKeyWords).toContain("Sign in again");
     expect(otherDeviceWords).toContain("Another device");
-  });
-});
-
-describe("sentToAdd", () => {
-  it("is an empty list, or a failed read when the gate carried a return path", () => {
-    expect(sentToAdd({ data: [], isError: false }, false)).toBe(true);
-    expect(sentToAdd({ isError: true }, true)).toBe(true);
-  });
-
-  it("is not a failed read the member opened the page on, so a Check again that lists keys stays", () => {
-    expect(sentToAdd({ isError: true }, false)).toBe(false);
-    expect(sentToAdd({ data: [{}], isError: false }, false)).toBe(false);
   });
 });
 

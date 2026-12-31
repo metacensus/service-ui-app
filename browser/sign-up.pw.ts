@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { apiPrefix as api, type KeyRequest, KeyRequest_State } from "@metacensus/library-api";
-import { axe, expect, json, registerPasskey, test } from "./app";
+import { axe, backupTitle, expect, json, registerPasskey, test } from "./app";
 
 const firefoxOnLinux = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
@@ -51,41 +51,44 @@ test.describe("with one key", () => {
   // A request reads absent, a 404 the browser logs, until the new device posts it and once it expires.
   test.use({ enrolled: false, tolerated: [/status of 404/] });
 
-  test("signing up lands on the account page with the add-a-key dialog offering both ways, and the account stays there until a second key joins", async ({
+  test("signing up opens the add-a-key dialog titled to say why, Skip for now leaves the account page holding its note, and no page is closed to it", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const dialog = page.getByRole("dialog", { name: backupTitle });
     await expect(dialog.getByRole("button", { name: /Use this browser/ })).toBeVisible();
     await expect(dialog.getByRole("button", { name: /Use another device/ })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await dialog.getByRole("button", { name: "Skip for now" }).click();
     await expect(page).toHaveURL(/\/account#keys$/);
     await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
-    await expect(page.getByText("Your account holds one key.")).toBeVisible();
+    await expect(page.getByText("Your account holds one key")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Add a second key" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add a key", exact: true })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
-    // Document loads need a session to resume.
+    // Document loads need a session to resume. Signing up is not a log-in, so the page it goes to carries no warning.
     await page.route(`**${api}/refresh`, (route) =>
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: "t", expiresIn: 900, refreshToken: "" }) })
     );
     await page.goto("/topics");
-    await expect(page).toHaveURL(/\/account\?redirect=%2Ftopics#keys$/);
+    await expect(page).toHaveURL(/\/topics$/);
+    // The header's name asks for a second key once the keys are read, so the warning would show by then.
+    await expect(page.getByRole("banner").getByRole("button", { name: "Test User: add a second key" })).toBeVisible();
+    await expect(page.getByText("Add a backup key")).toHaveCount(0);
   });
 
-  test("another device joins by the link: the dialog shows it, approves the request posted under it, and the account goes on to the dashboard", async ({
+  test("another device joins by the link: the dialog shows it, approves the request posted under it, and the account page lists two keys", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
     // Sign-up finishes, its passkey on this device, before the dialog is used.
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const dialog = page.getByRole("dialog", { name: backupTitle });
 
     // The new device's request: a real key, since the approval derives its id. Absent until the device posts it.
     const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
@@ -125,7 +128,8 @@ test.describe("with one key", () => {
     expect(body.possession.keyId).toBe(createHash("sha256").update(spki).digest("base64url"));
     await expect(dialog.getByText("Firefox on Linux can now log in to your account.")).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("main").getByText("2 keys")).toBeVisible();
+    await expect(page.getByText("Your account holds one key")).toHaveCount(0);
   });
 
   test("a request that expires before it is approved stops the dialog with its notice", async ({ page }) => {
@@ -133,7 +137,7 @@ test.describe("with one key", () => {
     await page.getByRole("button", { name: "Register" }).click();
     // Sign-up finishes, its passkey on this device, before the dialog is used.
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const dialog = page.getByRole("dialog", { name: backupTitle });
     const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
     let read = 0;
     await page.route(`**${api}/key-request/*`, (route) => {
@@ -170,7 +174,7 @@ test.describe("with one key", () => {
     await page.getByRole("button", { name: "Register" }).click();
     // Sign-up finishes, its passkey on this device, before the dialog is used.
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const dialog = page.getByRole("dialog", { name: backupTitle });
 
     const { authenticatorId } = await addSecurityKey(false);
     await dialog.getByRole("button", { name: /Use this browser/ }).click();
@@ -185,7 +189,8 @@ test.describe("with one key", () => {
     await dialog.getByRole("button", { name: "Add it to your account" }).click();
     await expect(dialog.getByText("The new key can now log in to your account.")).toBeVisible();
     await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole("main").getByText("2 keys")).toBeVisible();
+    await expect(page.getByText("Your account holds one key")).toHaveCount(0);
 
     // The passkey the security key created sits under the sign-up passkey's handle, the account's.
     const held = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: verifying.authenticatorId })).credentials;
@@ -199,7 +204,7 @@ test.describe("with one key", () => {
     await page.getByRole("button", { name: "Register" }).click();
     // Sign-up finishes, its passkey on this device, before the dialog is used.
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const dialog = page.getByRole("dialog", { name: backupTitle });
 
     const { authenticatorId, signUpKey } = await addSecurityKey(true, { holdsSignUp: true });
     const posted: string[] = [];
