@@ -109,17 +109,32 @@ describe("join", () => {
     expect(join(failed, { type: "approved" })).toEqual({ at: "done" });
   });
 
-  it("keeps the secret minted for a post, so a post whose answer was lost goes again with it", () => {
-    const minted = run(asking, { type: "made", key }, { type: "minted", secret: posted.secret });
-    expect(minted).toEqual({ ...asking, key, secret: posted.secret });
-    expect(joinKept(minted)).toEqual({ ...link, key, secret: posted.secret });
-    expect(joinStart(link, { ...link, key, secret: posted.secret })).toEqual({ at: "reading", link, key, secret: posted.secret });
+  it("keeps the secret minted for a post and when, so a post whose answer was lost goes again with it", () => {
+    const sent = { secret: posted.secret, minted: "2026-12-31T12:00:00Z" };
+    const minted = run(asking, { type: "made", key }, { type: "minted", ...sent });
+    expect(minted).toEqual({ ...asking, key, ...sent });
+    expect(joinKept(minted)).toEqual({ ...link, key, ...sent });
+    expect(joinStart(link, { ...link, key, ...sent })).toEqual({ at: "reading", link, key, ...sent });
+    expect(join(joinStart(link, { ...link, key, ...sent }), { type: "read", account })).toMatchObject(sent);
     const failed = join(minted, { type: "failed", message: "Lost." });
     expect(failed).toMatchObject({ at: "ask", secret: posted.secret, failed: "Lost." });
   });
 
+  it.each([
+    ["a trade whose session was already taken", waiting],
+    ["a post retried once its request expired, approved", { ...asking, key, secret: posted.secret }],
+  ] as const)("stops with the key on the account after %s, and keeps nothing", (_, from) => {
+    const stopped = join(from as JoinState, { type: "onAccount" });
+    expect(stopped).toMatchObject({ at: "stopped", stop: "onAccount", link, key });
+    expect(joinKept(stopped)).toBeNull();
+  });
+
+  it("holds a reading state when told the key is on the account", () => {
+    expect(join({ at: "reading", link }, { type: "onAccount" })).toEqual({ at: "reading", link });
+  });
+
   it("mints nothing before the key is made", () => {
-    expect(join(asking, { type: "minted", secret: posted.secret })).toBe(asking);
+    expect(join(asking, { type: "minted", secret: posted.secret, minted: "2026-12-31T12:00:00Z" })).toBe(asking);
   });
 
   it("ends with nothing made when the person declines before the key is made", () => {

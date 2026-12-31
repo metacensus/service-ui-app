@@ -1,4 +1,4 @@
-import { KeyRequest_State } from "@metacensus/library-api";
+import { ApiError, KeyRequest_State } from "@metacensus/library-api";
 import { Notice } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
@@ -9,6 +9,7 @@ import { failureText } from "@/lib/failure";
 import { PasskeyError } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
+import { LOGIN_PATH } from "@/lib/session";
 import { joinPending, useKept } from "../data/pending";
 import { keyRequestQuery, previewQuery } from "../data/queries";
 import { isAbsent, makeKey, mintSecret, POLL_MS, postRequest, signPossession, takeSession } from "../data/requests";
@@ -19,6 +20,12 @@ import { JoinScreen, joinTitle } from "./JoinScreen";
 
 /** How long a request lives once it is recorded. */
 const REQUEST_TTL_MS = 10 * 60_000;
+
+/** How long after its secret is minted a post may be recorded: the API client's limit on a request, with room to spare. */
+const POST_SLACK_MS = 60_000;
+
+/** How long a trade the API refused for rate waits when the refusal names no time. */
+const RATE_WAIT_MS = 60_000;
 
 /** The event a failure is: a prompt's reason, a refusal, or a failure to state. */
 function failedWith(error: unknown, otherwise = "We couldn't add this key. Try again."): JoinEvent {
@@ -63,14 +70,23 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
 
   const waiting = state.at === "waiting" ? state : undefined;
   const poll = useQuery({ ...keyRequestQuery(link.id), enabled: !!waiting, refetchInterval: POLL_MS }, queryClient);
-  /** Trades the approved request for a session, once at a time; a failure that stops nothing is stated and tried at the next read. */
+  // When the next trade may go, once the API refused one for rate.
+  const tradeAfter = useRef(0);
+  /**
+   * Trades the approved request for a session, once at a time; a failure that stops nothing is stated and tried at the
+   * next read, or once Retry-After passes. A 409 is a session already taken, by this secret alone: a trade whose answer
+   * was lost, leaving the key on the account.
+   */
   const trade = async (key: KeptKey, secret: string) => {
-    if (busy.current) return;
+    if (busy.current || Date.now() < tradeAfter.current) return;
     busy.current = true;
     try {
       await takeSession(link.id, key, secret);
       send({ type: "approved" });
     } catch (error) {
+      if (refusalOf(error)?.status === 409) return send({ type: "onAccount" });
+      if (error instanceof ApiError && error.status === 429)
+        tradeAfter.current = Date.now() + (error.retryAfter !== undefined ? error.retryAfter * 1000 : RATE_WAIT_MS);
       send(failedWith(error, "We couldn't log this device in yet. Trying again."));
     } finally {
       busy.current = false;
@@ -102,15 +118,22 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       }
       const possession = await signPossession(link, key);
       const secret = resent ?? mintSecret();
-      if (!resent) send({ type: "minted", secret });
+      const minted = (resent && state.minted) || new Date().toISOString();
+      if (!resent) {
+        // Kept before the post goes, not after the next render, so a reload while it is in flight retries with it.
+        joinPending.write({ ...link, key, secret, minted });
+        send({ type: "minted", secret, minted });
+      }
       try {
         send({ type: "posted", secret, expires: await postRequest(link, key, possession, secret) });
       } catch (error) {
-        // The retry of a post that landed meets its own request, held under this key, as a 409. It waits like the
-        // first: only this secret trades the request, so one another device posted under the id stops as used at the
-        // trade. Its expiry is at most ten minutes from now.
         if (!(resent && refusalOf(error)?.status === 409)) throw error;
-        send({ type: "posted", secret, expires: new Date(Date.now() + REQUEST_TTL_MS).toISOString() });
+        // The retry of a post that landed meets a 409: its own request, held under this key, while it lives, and the
+        // key already on the account once it has expired, approved. A live one waits like the first: only this secret
+        // trades it, so one another device posted under the id stops as used at the trade. The first post was recorded
+        // within POST_SLACK_MS of its secret's minting, so the request expires by then plus ten minutes.
+        const expires = Date.parse(minted) + REQUEST_TTL_MS + POST_SLACK_MS;
+        send(expires <= Date.now() ? { type: "onAccount" } : { type: "posted", secret, expires: new Date(expires).toISOString() });
       }
     } catch (error) {
       send(failedWith(error));
@@ -128,6 +151,7 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
         cancel: () => send({ type: "cancel" }),
         retry: state.at === "reading" ? reread : () => send({ type: "retry" }),
         continue: () => void navigate({ to: routes.app.dashboard }),
+        logIn: () => void navigate({ to: LOGIN_PATH }),
       }}
     />
   );
