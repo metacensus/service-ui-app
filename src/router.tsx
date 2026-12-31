@@ -51,7 +51,7 @@ const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/p
 const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "TopicsPage");
 const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
 const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
-const Papers = lazyRouteComponent(() => import("@/features/papers"), "Papers");
+const Papers = lazyRouteComponent(() => import("@/features/papers/page"), "Papers");
 const TopicPaper = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page"));
 const MembersPage = lazyRouteComponent(() => import("@/features/members"), "MembersPage");
 const ConsensusStatementsPage = lazyRouteComponent(() => import("@/features/consensus-statements"), "ConsensusStatementsPage");
