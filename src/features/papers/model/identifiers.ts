@@ -15,12 +15,16 @@ export type Entries = {
 /** The identifiers a field holds: entries separated by spaces, commas or new lines. */
 export function parseEntries(text: string): Entries {
   const seen = new Set<string>();
-  const entries = text.split(/[\s,]+/).filter((entry) => {
-    const key = entry.toLowerCase();
-    if (!entry || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const entries = text
+    // A label and its value are one entry, as the server reads them.
+    .replace(/\b(pmid|doi):\s+/gi, "$1:")
+    .split(/[\s,]+/)
+    .filter((entry) => {
+      const key = entry.toLowerCase();
+      if (!entry || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   return { entries, invalid: entries.filter((entry) => !PMID.test(entry) && !PMCID.test(entry) && !DOI.test(entry)) };
 }
 

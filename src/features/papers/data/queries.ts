@@ -37,10 +37,13 @@ export const paperScreeningQuery = (topicId: string, paperId: string) =>
       (await apiClient.listPropsSigned({ topicId, paperId })).filter((prop) => prop.content?.subject?.paperId === paperId),
   });
 
+/** Prefix of every list lookup, so a new lookup can drop the earlier answers, failures included. */
+export const resolvedKey = ["resolved"] as const;
+
 /** The entries of a list resolved; they stay as read until the dialog's list changes. */
 export const resolvedQuery = (parsed: Entries, report: (done: number) => void) =>
   queryOptions({
-    queryKey: ["resolved", parsed.entries],
+    queryKey: [...resolvedKey, parsed.entries],
     queryFn: () => resolveAll(parsed, report),
     staleTime: Infinity,
     retry: false,

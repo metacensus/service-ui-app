@@ -27,7 +27,7 @@ import { paperPath } from "./PaperLink";
 import { type Entries, notIdentifier, parseEntries } from "../model/identifiers";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
 import { IdentifierRows } from "./IdentifierRows";
-import { papersQuery } from "../data/queries";
+import { papersQuery, resolvedKey } from "../data/queries";
 
 type AddPaperDialogProps = {
   open: boolean;
@@ -136,6 +136,8 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     lookUp.reset();
     if (!only) return setInvalid("Enter a DOI or a PMID.");
     if (parsed.entries.length > 1) {
+      // Looking up again asks the server again, so a lookup that failed can be tried.
+      queryClient.removeQueries({ queryKey: resolvedKey });
       setInvalid(undefined);
       return setListed(parsed);
     }

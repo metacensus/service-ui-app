@@ -18,6 +18,13 @@ describe("parseEntries", () => {
     expect(entries).toEqual(["12345678", "10.1000/XYZ", "99"]);
   });
 
+  it("keeps a label with its value, as the server reads them", () => {
+    expect(parseEntries("PMID: 12345678, doi: 10.1000/xyz 23456789")).toEqual({
+      entries: ["PMID:12345678", "doi:10.1000/xyz", "23456789"],
+      invalid: [],
+    });
+  });
+
   it("names an entry that is neither a DOI nor a PMID", () => {
     expect(parseEntries("12345678 12ab 10.1000/xyz 1000/xyz").invalid).toEqual(["12ab", "1000/xyz"]);
     expect(notIdentifier("12ab")).toBe("12ab is not a DOI, a PMID or a PMCID.");
