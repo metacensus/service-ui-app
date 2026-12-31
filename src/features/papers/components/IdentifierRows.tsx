@@ -64,7 +64,8 @@ export function IdentifierRows({ topicId, entries, onBusy, onDone }: IdentifierR
       header: "Paper",
       value: label,
       render: (row) => {
-        const note = row.error ?? (row.hit?.paperId ? "In the topic" : "");
+        // A resolved row with nothing to say shows what was pasted.
+        const note = row.error ?? (row.hit?.paperId ? "In the topic" : row.entry);
         return (
           <span>
             {label(row)}

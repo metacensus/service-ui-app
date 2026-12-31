@@ -44,7 +44,7 @@ export const resolvedKey = ["resolved"] as const;
 export const resolvedQuery = (parsed: Entries, report: (done: number) => void) =>
   queryOptions({
     queryKey: [...resolvedKey, parsed.entries],
-    queryFn: () => resolveAll(parsed, report),
+    queryFn: ({ signal }) => resolveAll(parsed, report, undefined, signal),
     staleTime: Infinity,
     retry: false,
   });

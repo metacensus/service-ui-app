@@ -70,6 +70,8 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const [invalid, setInvalid] = useState<string>();
   // The identifiers of a lookup of several, which `IdentifierRows` resolves.
   const [listed, setListed] = useState<Entries>();
+  // Counts the lookups of a list, so each starts its rows afresh.
+  const [lookups, setLookups] = useState(0);
   const [adding, setAdding] = useState(false);
 
   const input = useRef<HTMLInputElement>(null);
@@ -136,9 +138,11 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
     lookUp.reset();
     if (!only) return setInvalid("Enter a DOI or a PMID.");
     if (parsed.entries.length > 1) {
-      // Looking up again asks the server again, so a lookup that failed can be tried.
+      // Removing the old answers aborts a run still resolving, so no entry is asked twice,
+      // and looking up again asks the server again, so a lookup that failed can be tried.
       queryClient.removeQueries({ queryKey: resolvedKey });
       setInvalid(undefined);
+      setLookups((count) => count + 1);
       return setListed(parsed);
     }
     // One entry that is neither a DOI nor a PMID is named in the field; any other goes to the server.
@@ -230,7 +234,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
         </StatusLine>
       </form>
 
-      {listed && <IdentifierRows key={listed.entries.join(" ")} topicId={topicId} entries={listed} onBusy={setAdding} onDone={onDone} />}
+      {listed && <IdentifierRows key={`${lookups} ${listed.entries.join(" ")}`} topicId={topicId} entries={listed} onBusy={setAdding} onDone={onDone} />}
 
       {publication && (
         <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>

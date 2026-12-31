@@ -249,7 +249,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             ? "Searching PubMed…"
             : hits.isError
               ? `The search failed: ${hits.error.message}`
-              : hitsSummary({ hits: count, found: found.length, held: topicPapers?.length, searched })}
+              : hitsSummary({ hits: rows.length, answered: count, found: found.length, held: topicPapers?.length, searched })}
         </StatusLine>
       )}
 
