@@ -7,7 +7,6 @@ import {
   Label,
   paperNamer,
   type PaperRefPaper,
-  publicationDateText,
   Choice,
   Select,
   StatusLine,
@@ -20,7 +19,6 @@ import { pagesOf } from "@/features/topic-dashboard/model/pages";
 import { useRouterLink } from "@/lib/routerLink";
 import { papersQuery } from "../../data/queries";
 import { publicationsOf } from "../../model/names";
-import { authorsLine, identifiersLine } from "../../model/publication";
 import { hitKey, hitsSummary, type ImportProgress, importRun } from "../data/hits";
 import {
   dateClause,
@@ -41,6 +39,7 @@ const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
   id: hit.publication.id || hitKey(hit) || `hit ${at}`,
 });
 
+/** A hit's row: its name, then its title, journal and year; its abstract is one step away, in its band. */
 const columns = (name: (hit: HitRow) => string) =>
   [
     {
@@ -59,9 +58,9 @@ const columns = (name: (hit: HitRow) => string) =>
       ),
     },
     {
-      key: "authors",
-      header: "Authors",
-      value: (hit) => authorsLine(hit.publication.authors),
+      key: "title",
+      header: "Title",
+      value: (hit) => hit.publication.title,
     },
     {
       key: "journal",
@@ -70,14 +69,10 @@ const columns = (name: (hit: HitRow) => string) =>
       sortable: true,
     },
     {
-      key: "published",
-      header: "Published",
-      value: (hit) => publicationDateText(hit.publication.published) ?? "",
-    },
-    {
-      key: "identifiers",
-      header: "Identifiers",
-      value: (hit) => identifiersLine(hit.publication.identifiers),
+      key: "year",
+      header: "Year",
+      value: (hit) => hit.publication.published?.year ?? "",
+      sortable: true,
     },
   ] satisfies DataTableColumn<HitRow>[];
 
@@ -117,6 +112,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const hits = useQuery(hitsQuery(topicId, submitted));
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
+  const count = hits.data?.count ?? 0;
   const topicPapers = useQuery(papersQuery(topicId)).data;
   // The topic's publications lead, so a hit it already holds keeps the topic's name.
   const namer = useMemo(
@@ -124,7 +120,8 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
     [topicPapers, rows],
   );
   const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
-  const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
+  const found = rows.filter((hit) => hit.paperId);
+  const inTopic = new Set(found.map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
@@ -272,7 +269,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             ? "Searching PubMed…"
             : hits.isError
               ? `The search failed: ${hits.error.message}`
-              : hitsSummary(rows.length, inTopic.size, searched)}
+              : hitsSummary({ hits: count, found: found.length, held: topicPapers?.length, searched })}
         </StatusLine>
       )}
 
@@ -284,14 +281,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
             rows={rows}
             columns={columns(name)}
             detail={(hit) => (
-              <div className="grid gap-1 px-4 py-3">
-                <p className="text-sm text-mc-ink-secondary">
-                  {[hit.publication.title, hit.publication.journal, publicationDateText(hit.publication.published)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p className="whitespace-pre-line">{hit.publication.abstract || "PubMed holds no abstract for it."}</p>
-              </div>
+              <p className="whitespace-pre-line px-4 py-3">{hit.publication.abstract || "PubMed holds no abstract for it."}</p>
             )}
             detailLabel={(hit) => `Abstract of ${name(hit)}`}
             rowKey={hitKey}

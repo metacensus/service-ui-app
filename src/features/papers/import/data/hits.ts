@@ -11,9 +11,24 @@ export const hitKey = (hit: HitRow): string => {
   return identifier ? `${identifier.scheme} ${identifier.value}` : "";
 };
 
-/** The done search's status line: its hit count, how many the topic holds, and when PubMed was searched when known. */
-export const hitsSummary = (hits: number, inTopic: number, searched?: string): string =>
-  `${hits} ${hits === 1 ? "hit" : "hits"}${inTopic ? `, ${inTopic} already in the topic` : ""}.${searched ? ` PubMed searched ${formatDateTime(searched)}.` : ""}`;
+/** The most hits PubMed answers; a search that reaches it has more behind it. */
+export const HIT_CAP = 100;
+
+/**
+ * The done search's status line: how many hits it found, whether that reached
+ * PubMed's cap, how many of the topic's `held` papers they include (left out
+ * when the topic holds none), and when PubMed was searched when known.
+ */
+export const hitsSummary = ({ hits, found, held, searched }: { hits: number; found: number; held?: number; searched?: string }): string => {
+  const capped = hits >= HIT_CAP;
+  return [
+    capped ? `${hits} hits, PubMed's cap: refine the term to see the rest` : `${hits} ${hits === 1 ? "hit" : "hits"}`,
+    held ? `finds ${found} of the topic's ${held} ${held === 1 ? "paper" : "papers"}${capped ? " among them" : ""}` : undefined,
+    searched ? `PubMed searched ${formatDateTime(searched)}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 export type Outcome = "added" | "already";
 
