@@ -278,6 +278,41 @@ export const refusedAlert = (held: { label: string; refused: Refused[] }[]): str
     } offer. No change to this analysis saves until ${held.flatMap((h) => h.refused).length === 1 ? "it is" : "each is"} replaced: open it and choose another value.`,
   );
 
+/** A clause, filter or counts field of a selection that names a field the run's frame does not hold. */
+export type Stale = { kind: "clause"; clause: Clause; field: string } | { kind: "filter"; field: string } | { kind: "counts"; role: CountRole; field: string };
+
+/** What a line says of a field the run's frame does not hold. */
+export const STALE_LINE = "This run no longer has this field";
+
+/** What a member reads for the part of the selection a stale field sits in. */
+const staleLabel = (stale: Stale): string => {
+  const names = Object.fromEntries(CLAUSES.map(([key, label]) => [key, label]));
+  return stale.kind === "clause" ? names[stale.clause]! : stale.kind === "filter" ? "A filter" : `The ${stale.role} count`;
+};
+
+/** The fields a selection names that the run's frame does not hold, in the order the section shows them: the clauses,
+ *  the filters, then the counts. Nothing is stale before the frame is read. */
+export const staleOf = (data: RunData | undefined, selection: AnalysisSelection | undefined): Stale[] => {
+  if (!data || !selection) return [];
+  const missing = (field: string) => !fieldOf(data, field);
+  return [
+    ...CLAUSES.flatMap(([clause]) => {
+      const filter = selection[clause];
+      return filter && missing(filter.field) ? [{ kind: "clause" as const, clause, field: filter.field }] : [];
+    }),
+    ...selection.filters.filter((filter) => missing(filter.field)).map((filter) => ({ kind: "filter" as const, field: filter.field })),
+    ...(["events", "total"] as const).flatMap((role) => (selection.counts && missing(selection.counts[role]) ? [{ kind: "counts" as const, role, field: selection.counts[role] }] : [])),
+  ];
+};
+
+/** What a member reads of the stale fields: which part names each, and what to do. */
+export const staleAlert = (stale: Stale[], name: (field: string) => string = (field) => field): string =>
+  cap(
+    `${listedText(stale.map((item, at) => `${at === 0 ? staleLabel(item) : staleLabel(item).toLowerCase()} names “${name(item.field)}”`))}, which this run no longer holds. No change to this analysis saves until ${
+      stale.length === 1 ? "it is" : "each is"
+    } replaced or removed.`,
+  );
+
 /** The selection's clauses and filters, in the order the canvas shows them. */
 export const filtersOf = (selection: AnalysisSelection | undefined): AnalysisFilter[] =>
   selection
