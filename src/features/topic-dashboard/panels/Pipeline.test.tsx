@@ -31,7 +31,7 @@ const empty: Pipeline = { total: 0, proposed: false, rows: [], newest: [] };
 const done = (pipeline: Pipeline) => ({ kind: "done" as const, pipeline, reads: { failed: () => false, retry: () => () => {} } });
 
 const render = (state: Parameters<typeof PipelineCard>[0]["state"], member = true) =>
-  renderToStaticMarkup(<PipelineCard topicId="t1" state={state} member={member} onBulkImport={() => {}} onSubmit={() => {}} />);
+  renderToStaticMarkup(<PipelineCard topicId="t1" state={state} member={member} onSubmit={() => {}} />);
 
 describe("PipelineCard", () => {
   it("is loading, then failed with a retry", () => {
@@ -44,8 +44,8 @@ describe("PipelineCard", () => {
   it("draws each row's segments as links naming their count and unit, and the newest papers by name", () => {
     const html = render(done(busy));
     for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the run", "run 7"]) expect(html).toContain(name);
-    expect(html).toMatch(/<a href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
-    expect(html).toMatch(/<a href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
+    expect(html).toMatch(/<a [^>]*href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
+    expect(html).toMatch(/<a [^>]*href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
     expect(html).toContain("1 paper for · 2 papers no majority yet");
     expect(html).toMatch(/<p class="[^"]*" aria-hidden="true">1 paper failed<\/p>/);
     expect(html).toContain("min-w-6");
@@ -68,11 +68,12 @@ describe("PipelineCard", () => {
 
   it("offers adding papers to members only, in the head and in the empty state", () => {
     const full = render(done(busy));
-    expect(full).toContain("Import from PubMed");
+    expect(full).toMatch(/<a [^>]*href="\/topics\/t1\/topic-papers\?view=search"[^>]*>Search PubMed<\/a>/);
+    expect(full).not.toContain("Import from PubMed");
     expect(full).toContain("Add paper");
     expect(render(done(busy), false)).not.toContain("Add paper");
     const none = render(done(empty));
-    expect(none).toContain("Import them from PubMed or add one");
+    expect(none).toContain("Search PubMed or add one.");
     expect(none).toContain("Add paper");
     const stranger = render(done(empty), false);
     expect(stranger).toContain("The topic&#x27;s members add its papers.");
