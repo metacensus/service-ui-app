@@ -141,6 +141,26 @@ test("the paper page shows its publication", async ({ page }) => {
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("the paper page shows its screening above Versions and files, and says when PubMed holds no abstract", async ({ page }) => {
+  await page.route(`**${api}/topic/t1/paper/p1`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...paper, publication: { ...publication, abstract: "" } }) })
+  );
+  await page.route(`**${api}/topic/t1/paper`, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [paper] }) })
+  );
+  await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.goto("/topics/t1/topic-papers/p1");
+
+  const screening = page.getByRole("region", { name: "Screening" });
+  const versions = page.getByRole("region", { name: "Versions and files" });
+  await expect(screening.getByText("Not screened yet")).toBeVisible();
+  await expect(page.getByText("PubMed holds no abstract for it.")).toBeVisible();
+  await expect(versions).toBeVisible();
+  const [above, below] = [(await screening.boundingBox())!, (await versions.boundingBox())!];
+  expect(above.y).toBeLessThan(below.y);
+});
+
 test("a missing paper says so", async ({ page }) => {
   await page.route(`**${api}/topic/t1/paper/missing`, (route) =>
     route.fulfill({ status: 404, contentType: "text/plain", body: "not found" })

@@ -84,7 +84,7 @@ describe("the papers list", () => {
     expect(rows.map((row) => row.publication.title)).toEqual(["Cannabis and sleep"]);
   });
 
-  it("shows each paper's publication and that no screening is proposed on it", () => {
+  it("shows each paper's name and that no screening is proposed on it, and its title, journal, date and identifiers only from the column menu", () => {
     const queryClient = new QueryClient();
     signedIn(queryClient, false);
     queryClient.setQueryData(papersQuery("t1").queryKey, [
@@ -95,10 +95,12 @@ describe("the papers list", () => {
     const markup = render(queryClient, <Papers topicId="t1" />);
 
     expect(markup).toContain("2021\u00a0Smith");
-    expect(markup).toContain("Jane Smith");
-    expect(markup).toContain("DOI 10.1/b1 · PMID 12345678");
     expect(markup).toContain("Search papers.");
     expect(markup).toContain("Not proposed");
+    const headers = [...markup.matchAll(/<th [^>]*>([^<]*)<\/th>/g)].map((match) => match[1]);
+    expect(headers).toEqual(["Paper", "Screening", "Added"]);
+    expect(markup).not.toContain("Cannabis and sleep");
+    expect(markup).not.toContain("J Sleep");
   });
 
   it("shows each paper's latest stage with its majority and counts, and not proposed where none is", () => {
@@ -147,7 +149,7 @@ describe("the papers list", () => {
   it.each([
     ["a member", true],
     ["a non-member", false],
-  ])("offers Add by DOI or PMID, the Search PubMed view and Screen to %s alone", (_, member) => {
+  ])("offers Add by DOI or PMID and the Search PubMed view to %s alone, and Screen to both", (_, member) => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
@@ -156,23 +158,25 @@ describe("the papers list", () => {
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
-    for (const control of [">Add by DOI or PMID<", "Search PubMed", 'aria-label="Screen 2021\u00a0Smith"'])
-      expect(markup.includes(control)).toBe(member);
+    for (const control of [">Add by DOI or PMID<", "Search PubMed"]) expect(markup.includes(control)).toBe(member);
+    expect(markup).toContain('aria-label="Screen 2021\u00a0Smith');
     expect(markup).not.toContain("Import from PubMed");
   });
 
-  it("opens the paper's page from each row's Screen action, with no drawer", () => {
+  it("draws each row's Screening cell as a button named for the paper, and no Screen column or link", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
     ]);
+    queryClient.setQueryData(screeningQuery("t1").queryKey, []);
     signedIn(queryClient, true);
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
-    expect(markup).toMatch(/<a [^>]*href="\/topics\/t1\/topic-papers\/p1"[^>]*aria-label="Screen 2021\u00a0Smith"/);
-    expect(markup).not.toMatch(/<button[^>]*aria-label="Screen/);
-    expect(markup).not.toContain("Screen 2021\u00a0Smith</h2>");
+    expect(markup).toMatch(/<button [^>]*aria-label="Screen 2021\u00a0Smith: Not proposed"[^>]*>Not proposed<\/button>/);
+    expect(markup).not.toMatch(/<a [^>]*aria-label="Screen/);
+    expect(markup).not.toContain(">Screen</th>");
+    expect(markup).not.toContain("Screen</a>");
   });
 
   describe("papers waiting on the member", () => {
