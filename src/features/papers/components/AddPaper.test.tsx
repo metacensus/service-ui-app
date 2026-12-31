@@ -143,7 +143,10 @@ describe("looking up a list again", () => {
     // The first run stops after that entry; the second then asks for its own first.
     const asked = createPublication.mock.calls.map(([{ identifier }]) => identifier.value);
     expect(asked).toEqual(["111", "111"]);
-    release.splice(0).forEach((resolve) => resolve());
-    for (let i = 0; i < 6; i++) await settle();
+    // Let the second run finish, so no entry of it is left held for the next test.
+    while (release.length) {
+      release.shift()!();
+      await settle();
+    }
   });
 });
