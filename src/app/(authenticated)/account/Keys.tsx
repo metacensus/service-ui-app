@@ -14,12 +14,15 @@ import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } fro
 /** A record's date, as one wording for a record with none. */
 export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");
 
-/** A key's revocation, dated by its `recorded`; a live key may be revoked only where its id and the revocations are read. */
-type Ending = { revoked: true; on?: string } | { revoked: false; revocable: boolean };
+/**
+ * A key's revocation, dated by its `recorded`; a live key may be removed only where its id and the revocations are read,
+ * and `leavesOne` says its removal would leave the account one live key.
+ */
+type Ending = { revoked: true; on?: string } | { revoked: false; revocable: boolean; leavesOne: boolean };
 
 /**
- * Each key's ending, by its key id in row order. A live key may be revoked only while the account holds more than
- * `KEEP_LIVE` live keys; a key whose id is unread counts as not live, so Revoke is never offered on a guess.
+ * Each key's ending, by its key id in row order. A live key may be removed only while the account holds more than
+ * `KEEP_LIVE` live keys; a key whose id is unread counts as not live, so Remove is never offered on a guess.
  */
 export function endings(ids: (string | undefined)[], revocations?: KeyRevocationRecord[]): Ending[] {
   const revoked = new Map<string, string | undefined>();
@@ -28,7 +31,7 @@ export function endings(ids: (string | undefined)[], revocations?: KeyRevocation
   return ids.map((id) =>
     id !== undefined && revoked.has(id)
       ? { revoked: true, on: revoked.get(id) }
-      : { revoked: false, revocable: !!revocations && id !== undefined && live > KEEP_LIVE }
+      : { revoked: false, revocable: !!revocations && id !== undefined && live > KEEP_LIVE, leavesOne: live === KEEP_LIVE + 1 }
   );
 }
 
@@ -42,16 +45,17 @@ function Row({ kind, custody, recorded, here, keyId, ending }: RowProps) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-medium">{kind}</span>
           {custody && <span>{custody}</span>}
-          {ending.revoked && <Chip family="grey">Revoked</Chip>}
+          {ending.revoked && <Chip family="grey">Removed</Chip>}
           {here && <Chip family="purple">This device</Chip>}
         </div>
         <p className="text-sm text-muted-foreground">
-          {ending.revoked && ending.on ? `${made} · Revoked ${recordedDate(ending.on)}` : made}
+          {ending.revoked && ending.on ? `${made} · Removed ${recordedDate(ending.on)}` : made}
         </p>
       </div>
       {!ending.revoked && ending.revocable && keyId && (
         <RevokeKey
           keyId={keyId}
+          leavesOne={ending.leavesOne}
           name={`${kind.toLowerCase()}${recorded ? ` made ${recordedDate(recorded)}` : ""}${here ? " on this device" : ""}`}
         />
       )}
@@ -83,7 +87,7 @@ export function KeyList({
         {failed
           ? "We couldn't check which keys your account holds."
           : listed
-            ? `${counted(listed.length + 1, "key")}${revoked ? `, ${revoked} revoked` : ""}`
+            ? `${counted(listed.length + 1, "key")}${revoked ? `, ${revoked} removed` : ""}`
             : "Checking your keys…"}
       </p>
       <ul className="mt-2">
@@ -121,13 +125,13 @@ export function Keys() {
   const credentials = useQuery(credentialsQuery, queryClient);
   const { data: device } = useQuery(thisDeviceQuery, queryClient);
   const { data: signed } = useQuery(signedKeysQuery, queryClient);
-  const { data: revocations } = useQuery(revocationsQuery, queryClient);
+  const revocations = useQuery(revocationsQuery, queryClient);
 
   // A read with no handle is an account whose passkeys the store does not hold, and one with a malformed handle a read
   // gone wrong: either way a new key never takes a fresh handle.
   const account = accountOf(credentials.data);
   const unread = keys.isError || credentials.isError || (credentials.isSuccess && !account);
-  const alone = keyCount(keys) === "one";
+  const alone = keyCount(keys, revocations) === "one";
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
       <h2 id="keys-heading" className="text-2xl font-medium">
@@ -145,10 +149,10 @@ export function Keys() {
           failed={keys.isError}
           device={device}
           signed={signed}
-          revocations={revocations}
+          revocations={revocations.data}
         />
       </div>
-      {!keys.isPending && (
+      {!keys.isPending && !revocations.isPending && (
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
           <div className="mt-2">

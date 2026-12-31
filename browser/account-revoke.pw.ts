@@ -25,8 +25,8 @@ async function addedKeys(count: number) {
 }
 
 /**
- * Signs up, then serves `count` added keys and the revocations of `revoked`, a revocation's POST answered `refuse`'s
- * way when given. Returns the sign-up key's id, the added keys' ids, and the revocations posted.
+ * Signs up, then serves `count` added keys and the revocations of `revoked`, a revocation's POST stored and listed, or
+ * answered `refuse`'s way when given. Returns the sign-up key's id, the added keys' ids, and the revocations posted.
  */
 async function account(page: Page, count: number, { revoked = [] as number[], refuse = undefined as { status: number; code: string } | undefined } = {}) {
   let signUpKey = "";
@@ -46,17 +46,19 @@ async function account(page: Page, count: number, { revoked = [] as number[], re
     if (route.request().method() !== "POST") return route.fulfill(json({ items: revocations }));
     posted.push(route.request().postDataJSON());
     if (refuse) {
-      // As a 409 says: the revocations changed under the page, here another device's revocation of the last added key.
+      // As a 409 says: the revocations changed under the page, here another device's removal of the last added key.
       revocations.push({ id: "key-revocation:other", recorded: "2026-12-24T00:00:00Z", content: { keyIds: [added.at(-1)!.keyId], userId: "u1" } });
       return route.fulfill({ status: refuse.status, ...json({ error: refuse.code, code: refuse.code }) });
     }
-    return route.fulfill(json({ id: "key-revocation:new", recorded: "2026-12-25T00:00:00Z", ...route.request().postDataJSON() }));
+    const stored = { id: "key-revocation:new", recorded: "2026-12-25T00:00:00Z", ...route.request().postDataJSON() };
+    revocations.push(stored);
+    return route.fulfill(json(stored));
   });
   await page.goto("/account");
   return { signUpKey: () => signUpKey, added, posted };
 }
 
-test("with three live keys each offers Revoke, whose confirm signs a revocation and logs the member out", async ({ context, page }) => {
+test("with three live keys each offers Remove, whose plain confirm signs a revocation and logs the member out", async ({ context, page }) => {
   await registerPasskey(context, page);
   const { signUpKey, posted } = await account(page, 2);
   const calls: string[] = [];
@@ -64,27 +66,29 @@ test("with three live keys each offers Revoke, whose confirm signs a revocation 
 
   const keys = page.getByRole("main").locator("#keys");
   await expect(keys.getByText("3 keys")).toBeVisible();
-  await expect(keys.getByRole("button", { name: /^Revoke the / })).toHaveCount(3);
+  await expect(keys.getByRole("button", { name: /^Remove the / })).toHaveCount(3);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await shoot(page, "1-three-live");
 
-  // Cancel leaves everything as it was, and focus returns to the row's Revoke.
-  const revoke = keys.getByRole("button", { name: "Revoke the sign-up passkey made 1 Jan 2026 on this device" });
-  await revoke.click();
-  const dialog = page.getByRole("alertdialog", { name: "Revoke this passkey?" });
+  // Cancel leaves everything as it was, and focus returns to the row's Remove.
+  const remove = keys.getByRole("button", { name: "Remove the sign-up passkey made 1 Jan 2026 on this device" });
+  await remove.click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove this passkey?" });
   await expect(dialog).toHaveAccessibleDescription(/^The sign-up passkey made 1 Jan 2026 on this device will no longer sign in or sign anything\./);
   await expect(dialog).toContainText("Every device signed in to your account is signed out, this one included.");
+  // Two keys are left, so the confirm says nothing of one.
+  await expect(dialog.getByText("One key will be left")).toHaveCount(0);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
   await shoot(page, "2-confirm");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(revoke).toBeFocused();
+  await expect(remove).toBeFocused();
   expect(posted).toEqual([]);
 
-  await revoke.click();
-  await dialog.getByRole("button", { name: "Revoke passkey" }).click();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Remove passkey" }).click();
   await expect(page).toHaveURL(/\/log-in$/);
   expect(posted).toHaveLength(1);
   const sent = posted[0] as { content: { keyIds: string[]; userId: string; suspectSince?: string }; userSignature?: { keyId: string } };
@@ -93,54 +97,89 @@ test("with three live keys each offers Revoke, whose confirm signs a revocation 
   expect(calls).toContain(`${api}/logout`);
 });
 
-test("with two live keys none offers Revoke", async ({ context, page }) => {
+test("with two live keys each offers Remove, whose confirm says one key will be left, and the account then meets the one-key note", async ({ context, page }) => {
   await registerPasskey(context, page);
-  await account(page, 1);
+  const { added, posted } = await account(page, 1);
 
   const keys = page.getByRole("main").locator("#keys");
   await expect(keys.getByText("2 keys")).toBeVisible();
-  await expect(keys.getByText("Added passkey")).toBeVisible();
-  await expect(keys.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
-  await shoot(page, "3-two-live");
+  await expect(keys.getByRole("button", { name: /^Remove the / })).toHaveCount(2);
+  await expect(keys.getByText("Your account holds one key")).toHaveCount(0);
+
+  await keys.getByRole("button", { name: "Remove the added passkey made 3 Feb 2026" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove this passkey?" });
+  await expect(dialog).toHaveAccessibleDescription(/^One key will be left If you lose it, you can't log in\. The added passkey made 3 Feb 2026 will no longer sign in/);
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await shoot(page, "3-one-left-confirm");
+
+  await dialog.getByRole("button", { name: "Remove passkey" }).click();
+  await expect(page).toHaveURL(/\/log-in$/);
+  expect((posted[0] as { content: { keyIds: string[] } }).content.keyIds).toEqual([added[0]!.keyId]);
+
+  // Signed in again, the account holds one live key: the note stands above the keys, and none offers Remove.
+  await page.goto("/account");
+  await expect(keys.getByText("2 keys, 1 removed")).toBeVisible();
+  const note = keys.getByText("Your account holds one key", { exact: true });
+  await expect(note).toBeVisible();
+  expect((await note.boundingBox())!.y).toBeLessThan((await keys.getByText("Sign-up passkey").boundingBox())!.y);
+  await expect(keys.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await shoot(page, "4-one-left");
 });
 
-test("a revoked key stays listed, marked with its date, with no action, and counts no longer live", async ({ context, page }) => {
+test("with one key none offers Remove", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  await account(page, 0);
+
+  const keys = page.getByRole("main").locator("#keys");
+  await expect(keys.getByText("1 key", { exact: true })).toBeVisible();
+  await expect(keys.getByText("Your account holds one key", { exact: true })).toBeVisible();
+  await expect(keys.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
+  await settled(page);
+  expect((await axe(page).analyze()).violations).toEqual([]);
+  await shoot(page, "5-one-key");
+});
+
+test("a removed key stays listed, marked with its date, with no action, and counts no longer live", async ({ context, page }) => {
   await registerPasskey(context, page);
   await account(page, 2, { revoked: [1] });
 
   const keys = page.getByRole("main").locator("#keys");
-  await expect(keys.getByText("3 keys, 1 revoked")).toBeVisible();
-  const row = keys.getByRole("listitem").filter({ hasText: "Revoked" });
+  await expect(keys.getByText("3 keys, 1 removed")).toBeVisible();
+  const row = keys.getByRole("listitem").filter({ hasText: "Removed" });
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText("Made 3 Mar 2026 · Revoked 20 Dec 2026");
+  await expect(row).toContainText("Made 3 Mar 2026 · Removed 20 Dec 2026");
   await expect(row.getByRole("button")).toHaveCount(0);
-  // Two live keys are left, so none offers Revoke.
-  await expect(keys.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
+  // Two live keys are left, so each offers Remove.
+  await expect(keys.getByRole("button", { name: /^Remove the / })).toHaveCount(2);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await shoot(page, "4-revoked");
+  await shoot(page, "6-removed");
 });
 
-test("a revocation the server refuses for leaving too few keys says so, keeps the member signed in, and reads the list again on close", async ({ context, page }) => {
+test("a removal the server refuses for leaving no key says so, keeps the member signed in, and reads the list again on close", async ({ context, page }) => {
   await registerPasskey(context, page);
-  const { posted } = await account(page, 2, { refuse: { status: 409, code: "too_few_keys" } });
+  const { posted } = await account(page, 1, { refuse: { status: 409, code: "too_few_keys" } });
 
   const keys = page.getByRole("main").locator("#keys");
-  await keys.getByRole("button", { name: "Revoke the added passkey made 3 Feb 2026" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Revoke this passkey?" });
-  await dialog.getByRole("button", { name: "Revoke passkey" }).click();
+  await keys.getByRole("button", { name: "Remove the sign-up passkey made 1 Jan 2026 on this device" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove this passkey?" });
+  await dialog.getByRole("button", { name: "Remove passkey" }).click();
   const refused = dialog.getByRole("alert");
-  await expect(refused).toHaveText("Your account keeps at least 2 live keys, so this passkey was not revoked.");
+  await expect(refused).toHaveText("Your account keeps at least one key, so this passkey was not removed.");
   // The list is read again only once the dialog closes, so the message stays readable.
-  await expect(keys.getByText("3 keys", { exact: true })).toBeVisible();
+  await expect(keys.getByText("2 keys", { exact: true })).toBeVisible();
   expect(posted).toHaveLength(1);
   await expect(page).toHaveURL(/\/account$/);
   await settled(page);
   expect((await axe(page).analyze()).violations).toEqual([]);
-  await shoot(page, "5-refused");
+  await shoot(page, "7-refused");
 
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(keys.getByText("3 keys, 1 revoked")).toBeVisible();
-  await expect(keys.getByRole("button", { name: /^Revoke/ })).toHaveCount(0);
+  await expect(keys.getByText("2 keys, 1 removed")).toBeVisible();
+  await expect(keys.getByText("Your account holds one key", { exact: true })).toBeVisible();
+  await expect(keys.getByRole("button", { name: /^Remove/ })).toHaveCount(0);
 });

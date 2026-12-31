@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasskeyError, type Passkey } from "@/lib/passkey";
-import { keysQuery } from "@/lib/keys";
+import { keysQuery, revocationsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -120,7 +120,10 @@ describe("useKeyAttention", () => {
   const read = (canSign?: boolean, listed?: KeyRecord[]) => {
     queryClient.clear();
     if (canSign !== undefined) queryClient.setQueryData(canSignQuery.queryKey, canSign);
-    if (listed) queryClient.setQueryData(keysQuery.queryKey, listed);
+    if (listed) {
+      queryClient.setQueryData(keysQuery.queryKey, listed);
+      queryClient.setQueryData(revocationsQuery.queryKey, []);
+    }
     return renderToStaticMarkup(createElement(() => String(useKeyAttention())));
   };
 
@@ -129,8 +132,11 @@ describe("useKeyAttention", () => {
     expect(read(false, [key])).toBe("no-device-key");
   });
 
-  it("asks for a second key when the account lists none", () => {
+  it("asks for a second key when the account lists none, or the one it lists is removed", () => {
     expect(read(true, [])).toBe("second-key");
+    read(true, [key]);
+    queryClient.setQueryData(revocationsQuery.queryKey, [{ id: "key-revocation:1", recorded: "2026-12-20T00:00:00Z", keyIds: ["kid-1"], userId: "u1" }]);
+    expect(renderToStaticMarkup(createElement(() => String(useKeyAttention())))).toBe("second-key");
   });
 
   it("claims nothing for a session that signs on an account with a listed key, or while the reads load", () => {
