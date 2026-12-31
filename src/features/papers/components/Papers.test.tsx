@@ -1,4 +1,4 @@
-import { Identifier_Scheme, Prop_Type, type Publication, Vote_Position } from "@metacensus/library-api";
+import { Identifier_Scheme, Prop_Type, type PropSigned, type Publication, Vote_Position } from "@metacensus/library-api";
 import { PaperNames, ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -11,7 +11,7 @@ const { listPapers, looked } = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listPapers } } }));
 vi.mock("@/hooks/useTopics", () => ({ useTopic: () => ({ data: { name: "Sleep" } }) }));
-vi.mock("@/components/forms/CreateProtocol/BulkImportPapers", () => ({ BulkImportPapers: () => null }));
+vi.mock("../import", () => ({ ImportPapers: () => <p>The PubMed search</p> }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/lib/routerLink", () => ({
   useRouterLink: () => (to: string, search?: Record<string, string>) => ({
@@ -32,7 +32,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 
 import { memberListQuery } from "@/features/members/queries";
-import { selfQuery, topicVotesQuery } from "@/hooks/queries";
+import { propsQuery, selfQuery, topicVotesQuery } from "@/hooks/queries";
 import { papersQuery, paperScreeningQuery, screeningQuery } from "../data/queries";
 import { publicationsOf } from "../model/names";
 import { AddPaperForm } from "./AddPaper";
@@ -149,7 +149,7 @@ describe("the papers list", () => {
   it.each([
     ["a member", true],
     ["a non-member", false],
-  ])("offers Import and Add paper to %s alone, and Screen to both", (_, member) => {
+  ])("offers Add by DOI or PMID and the Search PubMed view to %s alone, and Screen to both", (_, member) => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, [
       { id: "p1", topicId: "t1", publicationId: "b1", authorId: "u1", publication: publication("b1", "Cannabis and sleep") },
@@ -158,8 +158,9 @@ describe("the papers list", () => {
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
-    for (const control of [">Import from PubMed<", ">Add paper<"]) expect(markup.includes(control)).toBe(member);
-    expect(markup).toContain('aria-label="Screen 2021\u00a0Smith"');
+    for (const control of [">Add by DOI or PMID<", "Search PubMed"]) expect(markup.includes(control)).toBe(member);
+    expect(markup).toContain('aria-label="Screen 2021\u00a0Smith');
+    expect(markup).not.toContain("Import from PubMed");
   });
 
   it("draws each row's Screening cell as a button named for the paper, and no Screen column or link", () => {
@@ -213,18 +214,110 @@ describe("the papers list", () => {
     });
   });
 
-  it.each([
-    ["a member", true, "Add a paper by its DOI or PMID, or import papers from PubMed."],
-    ["a non-member", false, "The topic&#x27;s members add its papers."],
-  ])("says when the topic has no papers, and to %s who adds them", (_, member, copy) => {
+  it("says to a non-member when the topic has no papers, and who adds them", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(papersQuery("t1").queryKey, []);
-    signedIn(queryClient, member);
+    signedIn(queryClient, false);
 
     const markup = render(queryClient, <Papers topicId="t1" />);
 
     expect(markup).toContain("No papers yet");
-    expect(markup).toContain(copy);
+    expect(markup).toContain("The topic&#x27;s members add its papers.");
+    expect(markup).not.toContain("The PubMed search");
+  });
+});
+
+describe("the two views", () => {
+  const paperRows = ["b1", "b2"].map((id, n) => ({
+    id: `p${n + 1}`,
+    topicId: "t1",
+    publicationId: id,
+    authorId: "u1",
+    publication: publication(id, `Work ${id}`, `Family${n + 1}`),
+  }));
+  const seed = ({ member = true, papers = paperRows, question }: { member?: boolean; papers?: typeof paperRows; question?: string } = {}) => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(papersQuery("t1").queryKey, papers);
+    if (question) {
+      const prop: PropSigned = {
+        id: "q1",
+        recorded: "2026-03-01T00:00:00Z",
+        content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: question },
+      } as PropSigned;
+      queryClient.setQueryData(propsQuery("t1").queryKey, [prop]);
+    }
+    signedIn(queryClient, member);
+    return queryClient;
+  };
+  /** Each link of the views bar: whether it is the current one, its words and its address. */
+  const views = (markup: string) => {
+    const bar = markup.match(/<nav[^>]*aria-label="Papers views"[^>]*>[^]*?<\/nav>/)?.[0] ?? "";
+    return [...bar.matchAll(/<a\b([^>]*)>([^]*?)<\/a>/g)].map(([, attributes, inner]) => ({
+      current: attributes.includes('aria-current="page"'),
+      text: inner.replace(/<[^>]*>/g, ""),
+      href: attributes.match(/href="([^"]*)"/)?.[1],
+    }));
+  };
+
+  it("opens a member on the papers when the topic has some, the tab reading its count", () => {
+    const markup = render(seed(), <Papers topicId="t1" />);
+
+    expect(views(markup)).toEqual([
+      { current: true, text: "Papers · 2", href: "/topics/t1/topic-papers?view=papers" },
+      { current: false, text: "Search PubMed", href: "/topics/t1/topic-papers?view=search" },
+    ]);
+    expect(markup).toContain("2021\u00a0Family1");
+    expect(markup).not.toContain("The PubMed search");
+  });
+
+  it("opens a member on the search when the topic has no papers", () => {
+    const markup = render(seed({ papers: [] }), <Papers topicId="t1" />);
+
+    expect(views(markup).map(({ current, text }) => [current, text])).toEqual([
+      [false, "Papers · 0"],
+      [true, "Search PubMed"],
+    ]);
+    expect(markup).toContain("The PubMed search");
+    expect(markup).not.toContain("No papers yet");
+  });
+
+  it("takes the address's view over the default, either way", () => {
+    const search = render(seed(), <Papers topicId="t1" view="search" />);
+    expect(views(search).find((link) => link.current)?.text).toBe("Search PubMed");
+    expect(search).toContain("The PubMed search");
+    expect(search).not.toContain("2021\u00a0Family1");
+
+    const papers = render(seed({ papers: [] }), <Papers topicId="t1" view="papers" />);
+    expect(views(papers).find((link) => link.current)?.text).toBe("Papers · 0");
+    expect(papers).toContain("No papers yet");
+    expect(papers).not.toContain("The PubMed search");
+  });
+
+  it("offers Add by DOI or PMID beside the views on both", () => {
+    for (const view of ["papers", "search"] as const)
+      expect(render(seed(), <Papers topicId="t1" view={view} />)).toContain(">Add by DOI or PMID<");
+  });
+
+  it("puts the topic's question on one line above the search, and omits the line with no question", () => {
+    const asked = render(seed({ question: "Does sleep help memory?" }), <Papers topicId="t1" view="search" />);
+    expect(asked).toMatch(/<p [^>]*>Question: Does sleep help memory\?<\/p><p>The PubMed search<\/p>/);
+    expect(asked.match(/Does sleep help memory/g)).toHaveLength(2); // the line and its title
+
+    const unasked = render(seed(), <Papers topicId="t1" view="search" />);
+    expect(unasked).not.toContain("Question:");
+    expect(unasked).toContain("The PubMed search");
+
+    expect(render(seed({ question: "Does sleep help memory?" }), <Papers topicId="t1" view="papers" />)).not.toContain("Question:");
+  });
+
+  it("gives a non-member the papers alone, whatever the address names", () => {
+    const markup = render(seed({ member: false }), <Papers topicId="t1" view="search" />);
+
+    expect(views(markup)).toEqual([]);
+    expect(markup).not.toContain("Search PubMed");
+    expect(markup).not.toContain(">Add by DOI or PMID<");
+    expect(markup).not.toContain("The PubMed search");
+    expect(markup).toContain("2021\u00a0Family1");
   });
 });
 

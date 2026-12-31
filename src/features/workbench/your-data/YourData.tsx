@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisFilter, type AnalysisSelection } from "@metacensus/library-api";
-import { Notice, useToast } from "@metacensus/library-ui";
+import { Button, Notice, useToast } from "@metacensus/library-ui";
 import { pulse } from "../chat/focused";
 import { changeOf, type SectionProps } from "../shell/section";
 import { countsChange } from "../spec/counts";
@@ -13,7 +13,7 @@ import { selectionChange } from "./drops";
 import { PartEditor } from "./PartEditor";
 import { PapersLine } from "./PapersLine";
 import { PartsList } from "./PartsList";
-import { CLAUSES, chosenKey, fieldName, filterText, panelChange, panelSelection, refusedAlert, refusedOf, slotFilter, takenBy, unreadOf, VALUES, type Chosen, type Slot } from "./model";
+import { CLAUSES, chosenKey, fieldName, filterText, panelChange, panelSelection, refusedAlert, refusedOf, slotFilter, staleAlert, staleOf, takenBy, unreadOf, VALUES, type Chosen, type Slot } from "./model";
 import { savedBy } from "./save";
 import { useRunData } from "./useRunData";
 
@@ -82,6 +82,14 @@ const YourData = ({ topicId, view, spec, chat, proposed, marks }: SectionProps) 
   };
   const filters = selection?.filters ?? [];
   const unread = data ? unreadOf(data, selection) : new Set<string>();
+  const stale = staleOf(data, selection);
+  /** One save: every clause, filter and counts field the run's frame lacks, removed together, since the API refuses a save that leaves any. */
+  const removeStale = () =>
+    select((saved) => ({
+      ...Object.fromEntries(stale.flatMap((item) => (item.kind === "clause" ? [[item.clause, undefined]] : []))),
+      filters: saved.filters.filter((filter) => !stale.some((item) => item.kind === "filter" && item.field === filter.field)),
+      ...(stale.some((item) => item.kind === "counts") ? { counts: undefined } : {}),
+    }));
   const includeDerived = selection?.includeDerived ?? false;
   const root = useRef<HTMLElement>(null);
   /** The part whose editor is open, and the filter it opened on beside the filter as it is ticked now. */
@@ -158,6 +166,14 @@ const YourData = ({ topicId, view, spec, chat, proposed, marks }: SectionProps) 
   return (
     <section ref={root} aria-label="Your data" className="flex min-w-0 flex-col gap-3">
       {failure && <Notice tone="problem">{failure}</Notice>}
+      {stale.length > 0 && (
+        <Notice tone="problem">
+          <p>{staleAlert(stale, (field) => fieldName(data, field))}</p>
+          <Button variant="text" onClick={removeStale}>
+            Remove {stale.length === 1 ? "it" : "them"}
+          </Button>
+        </Notice>
+      )}
       {refusals.length > 0 && <Notice tone="problem">{refusedAlert(refusals)}</Notice>}
       {note && <Notice tone="info">{note}</Notice>}
       {Boolean(error) && <Notice tone="problem">The data set's values could not be read, so counts and new filters are not shown.</Notice>}
@@ -170,6 +186,7 @@ const YourData = ({ topicId, view, spec, chat, proposed, marks }: SectionProps) 
             was={was}
             ready={isComplete(view.content)}
             unread={unread}
+            stale={new Set(stale.map((item) => item.field))}
             chosen={chosen}
             onChoose={choose}
             proposed={mark}

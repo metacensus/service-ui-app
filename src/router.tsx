@@ -30,6 +30,7 @@ import { LOGIN_PATH } from "@/lib/session";
 // load still has a page to show.
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 import ErrorPage from "@/app/(marketing)/error/page";
+import { papersSearch } from "@/features/papers/model/view";
 import { analysisSearch, walkSearch } from "@/features/analysis/model/place";
 import { sandboxOf } from "@/features/workbench/entry/model";
 import { topicsSearch } from "@/features/topics/topicsSearch";
@@ -50,7 +51,7 @@ const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/p
 const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "TopicsPage");
 const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
 const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
-const Papers = lazyRouteComponent(() => import("@/features/papers"), "Papers");
+const Papers = lazyRouteComponent(() => import("@/features/papers/page"), "Papers");
 const ScreeningDrawer = lazyRouteComponent(() => import("@/features/paper"), "ScreeningDrawer");
 const TopicPaper = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page"));
 const MembersPage = lazyRouteComponent(() => import("@/features/members"), "MembersPage");
@@ -256,18 +257,19 @@ const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
   head: topicPapersTab.head,
-  // `paper` opens that paper's screening drawer beside the list.
+  // `view` picks the list or the search; `paper` opens that paper's screening drawer beside it.
   validateSearch: (search: Record<string, unknown>) => ({
+    ...papersSearch(search),
     paper: typeof search.paper === "string" && search.paper ? search.paper : undefined,
   }),
   component: rendering(function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
-    const { paper } = topicPapersRoute.useSearch();
+    const { paper, view } = topicPapersRoute.useSearch();
     const navigate = topicPapersRoute.useNavigate();
     return (
       <>
         {topicPapersTab.heading}
-        <Papers topicId={topicId} />
+        <Papers topicId={topicId} view={view} />
         {paper && (
           <Suspense fallback={null}>
             <ScreeningDrawer
