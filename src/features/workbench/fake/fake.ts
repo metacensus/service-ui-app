@@ -13,6 +13,7 @@ import {
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
+  type FailureCode,
   type PaperFilterPreviewRequest,
 } from "@metacensus/library-api";
 import { changesOf } from "../spec/changes";
@@ -53,7 +54,7 @@ export type FakeOptions = {
 };
 
 const ok = (body: unknown): FakeResponse => ({ status: 200, body });
-const fail = (status: number, code: string, error = code): FakeResponse => ({ status, body: { error, code } });
+const fail = (status: number, code: FailureCode, error: string = code): FakeResponse => ({ status, body: { error, code } });
 const stale = () => fail(409, "stale_revision", "The spec has a newer revision.");
 
 const ROUTE = new RegExp(
@@ -112,7 +113,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const handleRun = (method: string, url: URL, match: RegExpExecArray): FakeResponse => {
     const [, topicId, runId, part, resultId] = match;
     if (decodeURIComponent(topicId!) !== TOPIC) return fail(404, "not_found");
-    if (method !== "GET") return fail(405, "method_not_allowed");
+    if (method !== "GET") return fail(404, "not_found");
     if (!runId) return ok({ items: fixture.runs });
     const id = decodeURIComponent(runId);
     const run = fixture.runs.find((r) => r.id === id);
@@ -164,7 +165,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const handleSession = (method: string, [, topicId, specId]: RegExpExecArray): FakeResponse => {
     const analysisSpecId = decodeURIComponent(specId!);
     if (decodeURIComponent(topicId!) !== TOPIC || !latest(analysisSpecId)) return fail(404, "not_found");
-    if (method !== "GET") return fail(405, "method_not_allowed");
+    if (method !== "GET") return fail(404, "not_found");
     const last = messages.filter((m) => m.analysisSpecId === analysisSpecId).at(-1);
     const state = session ?? (last?.role === AnalysisChatMessage_Role.Member ? AnalysisSession_State.Reading : AnalysisSession_State.Idle);
     const found: AnalysisSession = { topicId: TOPIC, analysisSpecId, state, since: last?.recorded };
@@ -173,7 +174,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
 
   const handlePreview = (method: string, [, topicId]: RegExpExecArray, body: unknown): FakeResponse => {
     if (decodeURIComponent(topicId!) !== TOPIC) return fail(404, "not_found");
-    if (method !== "POST") return fail(405, "method_not_allowed");
+    if (method !== "POST") return fail(404, "not_found");
     if (unpreviewed) return fail(501, "unimplemented", "Not served yet.");
     const request = body as PaperFilterPreviewRequest;
     previews.push(request);
