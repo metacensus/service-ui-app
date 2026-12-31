@@ -230,7 +230,7 @@ async function servePaper(page: Page, origin: string) {
 test("a screening, a guideline statement and a paper's file show the key their signer earned, a file's the organization's", async ({ page, baseURL }) => {
   await servePaper(page, new URL(baseURL!).origin);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("link", { name: /^Screen n\.d\.\sCreatine and memory$/ }).click();
+  await page.getByRole("button", { name: /^Screen n\.d\.\sCreatine and memory/ }).click();
   const screening = page.getByRole("region", { name: "Screening" });
   await expect(screening.getByText(words.screening)).toBeVisible();
   await expect(screening.getByRole("img", protectedBy)).toBeVisible();
