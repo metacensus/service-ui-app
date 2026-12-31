@@ -86,14 +86,13 @@ describe("several identifiers", () => {
     expect(button("Add 2 selected")).toBeDefined();
   });
 
-  it("shows the identifier pasted beneath a resolved paper's name, and the note in its place when there is one", async () => {
+  it("shows the identifier pasted beneath a resolved paper's name, and whether the topic holds it", async () => {
     await mount();
 
     const row = (name: string) => [...host!.querySelectorAll('[role="row"]')].find((r) => r.textContent?.includes(name))!.textContent;
     expect(row("2021\u00a0Jones")).toContain("222");
     expect(row("2021\u00a0Brown")).toContain("444");
-    expect(row("2021\u00a0Smith")).toContain("In the topic");
-    expect(row("2021\u00a0Smith")).not.toContain("111");
+    expect(row("2021\u00a0Smith")).toContain("111 · In the topic");
   });
 
   it("adds the selected through importRun, with its summary, and leaves the ones that failed selected", async () => {

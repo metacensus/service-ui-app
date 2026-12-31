@@ -234,7 +234,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
         </StatusLine>
       </form>
 
-      {listed && <IdentifierRows key={`${lookups} ${listed.entries.join(" ")}`} topicId={topicId} entries={listed} onBusy={setAdding} onDone={onDone} />}
+      {listed && <IdentifierRows key={lookups} topicId={topicId} entries={listed} onBusy={setAdding} onDone={onDone} />}
 
       {publication && (
         <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>

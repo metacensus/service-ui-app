@@ -133,13 +133,17 @@ describe("looking up a list again", () => {
     expect(createPublication).toHaveBeenCalledTimes(1);
 
     act(() => button("Look up").click());
-    await settle();
+    for (let i = 0; i < 4; i++) await settle();
+    // The second run waits for the entry in flight, so 111 is still asked once.
+    expect(createPublication).toHaveBeenCalledTimes(1);
+
     release.shift()!();
     for (let i = 0; i < 4; i++) await settle();
 
-    // The first run stops after the entry in flight; the second is waiting on its first.
+    // The first run stops after that entry; the second then asks for its own first.
     const asked = createPublication.mock.calls.map(([{ identifier }]) => identifier.value);
-    expect(asked.filter((value) => value === "222" || value === "333")).toEqual([]);
     expect(asked).toEqual(["111", "111"]);
+    release.splice(0).forEach((resolve) => resolve());
+    for (let i = 0; i < 6; i++) await settle();
   });
 });
