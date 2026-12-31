@@ -11,6 +11,7 @@ import { apiClient } from "@/lib/apiClient";
 import { reportFailure } from "@/lib/failure";
 import { del } from "@/lib/indexdb";
 import queryClient from "@/lib/queryClient";
+import { keyWarningOpen, openKeyWarning } from "@/lib/session";
 import { APP_LINKS, logOut } from "./Navbar";
 
 vi.mock("@/lib/failure", async (original) => ({ ...(await original<typeof import("@/lib/failure")>()), reportFailure: vi.fn() }));
@@ -81,6 +82,24 @@ describe("logOut", () => {
       expect(show).not.toHaveBeenCalled();
     },
   );
+
+  it("closes the one-key warning an accepted logout's next log-in opens again, and keeps it when the server refuses", async () => {
+    const items = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    });
+    openKeyWarning();
+    logout.mockRejectedValueOnce(new Error("refused"));
+    await logOut(toLogIn, toast);
+    expect(keyWarningOpen()).toBe(true);
+
+    logout.mockResolvedValueOnce({});
+    await logOut(toLogIn, toast);
+    expect(keyWarningOpen()).toBe(false);
+    vi.unstubAllGlobals();
+  });
 
   it("goes to log-in when Try again is accepted", async () => {
     logout.mockRejectedValueOnce(new Error("refused")).mockResolvedValueOnce({});

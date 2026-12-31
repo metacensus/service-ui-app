@@ -10,6 +10,7 @@ import { closeKeyWarning, keyWarningOpen } from "@/lib/session";
 
 /**
  * The warning a log-in of an account with one key meets on the page it lands on, until it is closed for the session.
+ * It reads the log-in's flag when the authenticated layout mounts, which each log-in does, since log-in is outside it.
  * The account page shows its own standing note in its place.
  */
 export function KeyWarning() {

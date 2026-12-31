@@ -92,7 +92,9 @@ async function createAccount(page, origin, cdp, internal) {
     const notices = await page.locator('[role="alert"], [role="status"]').allTextContents();
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
   }
-  // The authenticated layout holds a one-key account on the account page, whatever page it asks for.
+  // Sign-up opens the add-a-key dialog titled for a backup key; skipping it leaves every page open to a one-key account.
+  const backup = "Add a backup key. If you lose this one, you can't log in.";
+  await page.getByRole("dialog", { name: backup }).getByRole("button", { name: "Skip for now", exact: true }).click();
   const selfRoute = await routeSelf(page, origin);
   let self;
   try {
@@ -103,7 +105,8 @@ async function createAccount(page, origin, cdp, internal) {
   } finally {
     await selfRoute.stop();
   }
-  await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
+  await page.waitForURL("**/dashboard");
+  await page.goto(new URL("/account#keys", origin).href);
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it gains a
   // copy, under a handle of its own, once it creates: a key already holding it is refused as the account's.
@@ -115,12 +118,14 @@ async function createAccount(page, origin, cdp, internal) {
         credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
       });
   });
-  const dialog = page.getByRole("dialog", { name: "Add a key" });
+  const dialog = page.getByRole("dialog", { name: backup });
   await page.getByRole("button", { name: "Add a key", exact: true }).click();
   await dialog.getByRole("button", { name: /Use this browser/ }).click();
   await dialog.getByRole("button", { name: "Make the key", exact: true }).click();
   await dialog.getByRole("button", { name: "Add it to your account", exact: true }).click();
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByText("2 keys", { exact: true }).waitFor();
+  await page.goto(new URL("/dashboard", origin).href);
   await page.waitForURL("**/dashboard");
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
   const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
