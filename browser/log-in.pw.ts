@@ -144,28 +144,19 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
   expect(challenges.served).toBe(1);
 });
 
-test("a signed-out visit to the approval page logs in and returns to it with the code filled in", async ({ page }) => {
-  const mine = await passkey();
-  await authenticator(page, "internal", mine.pkcs8);
-  const challenges = await serve(page, mine.kid);
-  const looked: string[] = [];
-  await page.route(`**${api}/device-link?*`, (route) => {
-    looked.push(new URL(route.request().url()).searchParams.get("code") ?? "");
-    return route.fulfill(
-      json({ id: "link:1", recorded: "2026-01-01T12:00:00Z", publicKey: "k", credentialId: "AQID", deviceLabel: "Chrome on macOS", code: "BCDFGHJK", state: "Pending" })
-    );
-  });
+test("a renewal refused because the account was removed signs the person out and says why", async ({ page }) => {
+  await page.route(`**${api}/refresh`, (route) =>
+    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "account_gone", error: "This account no longer exists." }) })
+  );
+  await page.goto("/topics");
+  await expect(page).toHaveURL(/\/log-in\?redirect=%2Ftopics$/);
+  const notice = page.getByRole("alert").filter({ hasText: "You were signed out" });
+  await expect(notice).toContainText("This account was removed.");
+  expect((await axe(page).analyze()).violations).toEqual([]);
 
-  await page.goto("/device/approve#BCDFGHJK");
-  await expect(page).toHaveURL(/\/log-in\?redirect=%2Fdevice%2Fapprove%23BCDFGHJK$/);
-  await expect.poll(() => challenges.served).toBe(1);
-  await signIn(page);
-
-  await expect(page).toHaveURL(/\/device\/approve#BCDFGHJK$/);
-  await expect(page.getByRole("heading", { name: "Approve a device." })).toBeVisible();
-  // The code in the hash was read: the page looked it up and shows the device it names.
-  await expect(page.getByText("Chrome on macOS")).toBeVisible();
-  expect(looked).toContain("BCDFGHJK");
+  // The reason is said once: a later visit to log-in does not repeat it.
+  await page.goto("/log-in");
+  await expect(page.getByText("You were signed out")).toHaveCount(0);
 });
 
 test("a log-in that was sent somewhere outside the app lands on the dashboard", async ({ page }) => {

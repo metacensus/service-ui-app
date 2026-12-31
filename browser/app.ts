@@ -254,6 +254,9 @@ export async function signUp(page: Page) {
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
+  // Sign-up lands on the account page with the add-a-key dialog open; this account goes on without a second key.
+  await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+  await page.getByRole("dialog", { name: "Add a key" }).getByRole("button", { name: "Cancel" }).click();
   await expect(page).toHaveURL(/\/account#keys$/);
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   const dashboard = page.getByRole("banner").getByRole("link", { name: "Dashboard" });

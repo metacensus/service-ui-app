@@ -110,20 +110,20 @@ const unsigned = {
   createLoginChallenge: () => apiClient.createLoginChallenge({}),
   login: () => apiClient.login({}),
   refresh: () => apiClient.refresh(),
+  createKeyRequestSession: () => apiClient.createKeyRequestSession({ keyRequestId: "r", sessionSecret: "s" }),
   logout: () => apiClient.logout(),
 };
 
-/** The UnsignedClient's reads, and the device-link calls: none signs, since the link's proofs are the possession and CreateKey's own. */
+/** The UnsignedClient's reads, and the key-request calls: none signs, since a request's proofs are its possession and CreateKey's own. */
 const unsignedCalls = {
   listResults: () => apiClient.unsigned.listResults({ topicId: "t", runId: "r" }),
   listPapers: () => apiClient.unsigned.listPapers({ topicId: "t" }),
   getPaper: () => apiClient.unsigned.getPaper({ topicId: "t", paperId: "p" }),
   listPublicationFiles: () => apiClient.unsigned.listPublicationFiles({ publicationId: "pub" }),
-  createDeviceLink: () => apiClient.unsigned.createDeviceLink({ publicKey: "k", credentialId: "c", deviceLabel: "l" }),
-  getDeviceLink: () => apiClient.unsigned.getDeviceLink({ deviceLinkId: "link:1" }),
-  lookupDeviceLink: () => apiClient.unsigned.lookupDeviceLink({ code: "BCDFGHJK" }),
-  createDeviceLinkClaim: () => apiClient.unsigned.createDeviceLinkClaim({ deviceLinkId: "link:1" }),
-  createDeviceLinkPossession: () => apiClient.unsigned.createDeviceLinkPossession({ deviceLinkId: "link:1" }),
+  createKeyRequest: () =>
+    apiClient.unsigned.createKeyRequest({ keyRequestId: "r", userId: "u", publicKey: "k", credentialId: "c", sessionVerifier: "v" }),
+  getKeyRequest: () => apiClient.unsigned.getKeyRequest({ keyRequestId: "r" }),
+  getUserPreview: () => apiClient.unsigned.getUserPreview({ userId: "u" }),
 };
 
 /** The UnsignedClient's records a member writes. */

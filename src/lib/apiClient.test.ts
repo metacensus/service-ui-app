@@ -138,12 +138,12 @@ describe("a session that ends under a request on a gated page", () => {
       new Response(JSON.stringify({ error: "", code: "unauthenticated" }), { status: 401, headers: { "Content-Type": "application/json" } })
     );
     const assign = vi.fn();
-    vi.stubGlobal("window", { location: { pathname: "/device/approve", search: "?a=1", hash: "#BCDFGHJK", assign } });
+    vi.stubGlobal("window", { location: { pathname: "/topics/t1", search: "?a=1", hash: "#keys", assign } });
 
     await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
     await sessionHeaders();
 
-    const logIn = "/log-in?redirect=%2Fdevice%2Fapprove%3Fa%3D1%23BCDFGHJK";
+    const logIn = "/log-in?redirect=%2Ftopics%2Ft1%3Fa%3D1%23keys";
     expect(assign.mock.calls).toEqual([[logIn], [logIn]]);
   });
 
@@ -156,5 +156,71 @@ describe("a session that ends under a request on a gated page", () => {
 
     await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+/** A tab's session storage, which this suite's Node environment lacks. */
+const tabStorage = () => {
+  const held = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", {
+    getItem: (key: string) => held.get(key) ?? null,
+    setItem: (key: string, value: string) => void held.set(key, value),
+    removeItem: (key: string) => void held.delete(key),
+  });
+};
+
+describe("a key request's session", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+  const id = "r".repeat(43);
+  const sessionPath = `${apiPrefix}/key-request/${id}/session`;
+
+  it("begins the session the new device takes, and sends its token after", async () => {
+    vi.resetModules();
+    const { apiClient } = await import("./apiClient");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push(`${String(input)} ${new Headers(init?.headers).get("Authorization") ?? ""}`.trim());
+      return String(input) === sessionPath ? json(200, { token: "taken", expiresIn: 900, refreshToken: "" }) : json(200, { id: "u1" });
+    });
+
+    await apiClient.createKeyRequestSession({ keyRequestId: id, sessionSecret: "c2VjcmV0" });
+    await apiClient.getSelf({});
+
+    expect(calls).toEqual([sessionPath, `${apiPrefix}/self Bearer taken`]);
+  });
+
+  it("answers a wrong secret's 401 as a refusal, sending nobody to log in", async () => {
+    vi.resetModules();
+    const { apiClient } = await import("./apiClient");
+    vi.stubGlobal("fetch", async () => json(401, { error: "", code: "unauthenticated" }));
+    const assign = vi.fn();
+    vi.stubGlobal("window", { location: { pathname: "/add-key", search: "", hash: "#x", assign } });
+
+    await expect(apiClient.createKeyRequestSession({ keyRequestId: id, sessionSecret: "x" })).rejects.toMatchObject({ status: 401 });
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe("a renewal refused because the account is gone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("marks the sign-out for log-in to say why, once", async () => {
+    vi.resetModules();
+    tabStorage();
+    const { apiClient, sessionHeaders } = await import("./apiClient");
+    const { takeAccountGone } = await import("./session");
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ error: "", code: "account_gone" }), { status: 401, headers: { "Content-Type": "application/json" } })
+    );
+    vi.stubGlobal("window", { location: { pathname: "/topics", search: "", hash: "", assign: vi.fn() } });
+
+    await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
+    await sessionHeaders();
+
+    expect(takeAccountGone()).toBe(true);
+    expect(takeAccountGone()).toBe(false);
   });
 });

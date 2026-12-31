@@ -49,8 +49,8 @@ describe("gateKeys", () => {
 
   it("carries the page it was asked for, with its search and hash", async () => {
     listing(0);
-    await expect(gateKeys("/device/approve", "/device/approve#BCDFGHJK")).rejects.toMatchObject(
-      toKeys("/device/approve#BCDFGHJK")
+    await expect(gateKeys("/topics/t1", "/topics/t1#keys")).rejects.toMatchObject(
+      toKeys("/topics/t1#keys")
     );
   });
 });

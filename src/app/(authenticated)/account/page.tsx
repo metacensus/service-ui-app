@@ -7,9 +7,7 @@ import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { sessionKeyQuery, canSignQuery } from "@/hooks/keys";
 import { useSelf } from "@/hooks/useGetUserId";
 import { countryName } from "@/lib/countries";
-import { useRouterLink } from "@/lib/routerLink";
 import queryClient from "@/lib/queryClient";
-import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
 import { Keys, recordedDate } from "./Keys";
 import { useNavigate } from "@tanstack/react-router";
@@ -41,7 +39,6 @@ function SigningState() {
   const { data: canSign } = useQuery(canSignQuery, queryClient);
   const { data: key } = useQuery(sessionKeyQuery, queryClient);
   const otherDevice = key?.otherDevice === true;
-  const approve = useRouterLink()(routes.app.approveDevice);
   return (
     <section aria-labelledby="signing-heading" className="mt-10">
       <h2 id="signing-heading" className="text-2xl font-medium">
@@ -56,13 +53,6 @@ function SigningState() {
               ? otherDeviceWords
               : "This device holds a key of your account, so each button marked with a key asks it."}
       </p>
-      {canSign && (
-        <p className="mt-2">
-          <a href={approve.href} {...approve.linkProps} className="underline">
-            Approve a device
-          </a>
-        </p>
-      )}
     </section>
   );
 }

@@ -9,6 +9,8 @@ async function register(page: Page) {
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
+  await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+  await page.getByRole("dialog", { name: "Add a key" }).getByRole("button", { name: "Cancel" }).click();
 }
 
 test.describe("a session with no key of the account's", () => {

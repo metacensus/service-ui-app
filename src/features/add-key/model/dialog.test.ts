@@ -1,12 +1,25 @@
+import { type KeyRequest, KeyRequest_State } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 
 import { passkeyReasons } from "@/lib/passkey";
-import { type DialogEvent, type DialogState, type RequestRead, dialog, dialogKept, dialogStart, differentNetwork, stepOf } from "./dialog";
+import { type DialogEvent, type DialogState, dialog, dialogKept, dialogStart, stepOf } from "./dialog";
 
 const id = "r".repeat(43);
 const run = (state: DialogState, ...events: DialogEvent[]) => events.reduce(dialog, state);
-const requestedAt = new Date("2026-12-30T12:00:00Z");
-const read = (over: Partial<RequestRead> = {}): RequestRead => ({ deviceName: "Firefox on Linux", requestedAt, keyPosted: true, ...over });
+const userAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
+const read = (over: Partial<KeyRequest> = {}): KeyRequest => ({
+  id,
+  recorded: "2026-12-30T12:00:00Z",
+  userId: "u1",
+  publicKey: "pk",
+  credentialId: "Y3JlZA",
+  possession: { assertion: { authenticatorData: "AQID", clientDataJson: "AQID", signature: "AQID" }, time: "2026-12-30T12:00:00Z" },
+  userAgent,
+  network: "198.51.100.0/24",
+  callerNetwork: "198.51.100.0/24",
+  state: KeyRequest_State.Pending,
+  ...over,
+});
 
 describe("dialogStart", () => {
   it("opens on the choice, or on the link this tab showed before a reload", () => {
@@ -49,7 +62,7 @@ describe("this browser", () => {
       undefined,
     ]);
     expect(states[4]).toEqual({ at: "here", asked: 2, keyRef: "k", prompting: false });
-    expect(states.at(-1)).toEqual({ at: "done", deviceName: undefined });
+    expect(states.at(-1)).toEqual({ at: "done", userAgent: undefined });
   });
 
   it("counts no prompt finished before the key is made", () => {
@@ -62,7 +75,7 @@ describe("this browser", () => {
       at: "here",
       asked: 0,
       prompting: false,
-      failed: passkeyReasons.cancelled,
+      note: passkeyReasons.cancelled,
     });
   });
 
@@ -82,34 +95,29 @@ describe("this browser", () => {
 });
 
 describe("another device", () => {
-  it("shows the link until the new device posts its key, then asks to approve, and is done naming the device", () => {
+  it("shows the link until the new device posts its key, then asks to approve, and is done naming its User-Agent", () => {
     const shown = run(dialogStart(), { type: "invite", id });
-    expect(dialog(shown, { type: "read", request: read({ keyPosted: false }) })).toBe(shown);
+    expect(dialog(shown, { type: "read", request: read({ possession: undefined }) })).toBe(shown);
     const approving = dialog(shown, { type: "read", request: read() });
-    expect(approving).toEqual({
-      at: "approve",
-      id,
-      asked: { deviceName: "Firefox on Linux", requestedAt, differentNetwork: false },
-      prompting: false,
-    });
-    expect(run(approving, { type: "prompting" }, { type: "added" })).toEqual({ at: "done", deviceName: "Firefox on Linux" });
+    expect(approving).toEqual({ at: "approve", id, request: read(), prompting: false });
+    expect(run(approving, { type: "prompting" }, { type: "added" })).toEqual({ at: "done", userAgent });
+  });
+
+  it("is done when a read finds the request it shows already approved", () => {
+    const approving = run(dialogStart({ id }), { type: "read", request: read() });
+    expect(dialog(approving, { type: "read", request: read({ state: KeyRequest_State.Approved }) })).toEqual({ at: "done", userAgent });
   });
 
   it.each([
-    ["the networks differ", { requesterNetwork: "a", callerNetwork: "b" }, true],
-    ["the networks match", { requesterNetwork: "a", callerNetwork: "a" }, false],
-    ["the requester's is unknown", { callerNetwork: "b" }, false],
-    ["this device's is unknown", { requesterNetwork: "a" }, false],
-  ])("warns of a different network only when %s", (_, networks, warns) => {
-    expect(differentNetwork(read(networks))).toBe(warns);
-  });
-
-  it.each([
-    ["expired while waiting", { status: 404 }, "expired"],
-    ["already used", { status: 409 }, "used"],
+    ["expired while waiting", { status: 404, code: "not_found" }, "expired"],
+    ["already used", { status: 409, code: "already_exists" }, "used"],
     ["account gone on renewal", { status: 401, code: "account_gone" }, "accountGone"],
   ] as const)("stops %s", (_, refusal, stop) => {
     expect(run(dialogStart({ id }), { type: "refused", refusal, message: "" })).toEqual({ at: "stopped", stop, way: "invite" });
+  });
+
+  it("leaves the choice standing on a refusal, since nothing is under way", () => {
+    expect(dialog({ at: "choose" }, { type: "refused", refusal: { status: 404 }, message: "" })).toEqual({ at: "choose" });
   });
 
   it("makes a new link from a stop", () => {
@@ -126,7 +134,7 @@ describe("another device", () => {
 describe("dialogKept", () => {
   it.each([
     ["keeps the request while its link shows", { at: "invite", id }, { id }],
-    ["keeps it while approving", { at: "approve", id, asked: { deviceName: "d", requestedAt, differentNetwork: false }, prompting: false }, { id }],
+    ["keeps it while approving", { at: "approve", id, request: read(), prompting: false }, { id }],
     ["clears on the choice", { at: "choose" }, null],
     ["clears once done", { at: "done" }, null],
     ["clears on a stop", { at: "stopped", stop: "expired", way: "invite" }, null],

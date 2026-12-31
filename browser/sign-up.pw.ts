@@ -1,6 +1,8 @@
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { apiPrefix as api, DeviceLink_State, type DeviceLink } from "@metacensus/library-api";
-import { axe, expect, registerPasskey, test } from "./app";
+import { apiPrefix as api, type KeyRequest, KeyRequest_State } from "@metacensus/library-api";
+import { axe, expect, json, registerPasskey, test } from "./app";
+
+const firefoxOnLinux = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
 let cdp: Awaited<ReturnType<typeof registerPasskey>>["cdp"];
 let internal: string;
@@ -46,17 +48,26 @@ async function fill(page: import("@playwright/test").Page) {
 }
 
 test.describe("with one key", () => {
-  test.use({ enrolled: false });
+  // A request reads absent, a 404 the browser logs, until the new device posts it and once it expires.
+  test.use({ enrolled: false, tolerated: [/status of 404/] });
 
-  test("signing up lands on the account page's Keys section, which holds the account until a key on another device joins", async ({
+  test("signing up lands on the account page with the add-a-key dialog offering both ways, and the account stays there until a second key joins", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    await expect(dialog.getByRole("button", { name: /Use this browser/ })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Use another device/ })).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
+    await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/account#keys$/);
     await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
     await expect(page.getByText("Your account holds one key.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Add a second key" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add a key", exact: true })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     // Document loads need a session to resume.
@@ -67,72 +78,113 @@ test.describe("with one key", () => {
     await expect(page).toHaveURL(/\/account\?redirect=%2Ftopics#keys$/);
   });
 
-  test("a phone joins through device link: the Keys section shows its address, takes the phone's code, approves, and lands on the dashboard", async ({
+  test("another device joins by the link: the dialog shows it, approves the request posted under it, and the account goes on to the dashboard", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/account#keys$/);
+    // Sign-up finishes, its passkey on this device, before the dialog is used.
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: "Add a key" });
 
-    // The phone's link: a real key, since the approval derives its id; claimed and proven as soon as this device claims it.
+    // The new device's request: a real key, since the approval derives its id. Absent until the device posts it.
     const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
-    let link: DeviceLink = {
-      id: "link:1",
-      recorded: "2026-01-01T12:00:00Z",
-      publicKey: spki.toString("base64url"),
-      credentialId: "AQID",
-      deviceLabel: "Safari on iOS",
-      code: "BCDFGHJK",
-      state: DeviceLink_State.Pending,
-    };
-    await page.route(`**${api}/device-link**`, (route) => {
-      const request = route.request();
-      if (request.method() === "POST")
-        link = {
-          ...link,
-          state: DeviceLink_State.Proven,
-          claim: { userId: "u1", userName: "Test User" },
-          possession: { assertion: { authenticatorData: "AQID", clientDataJson: "AQID", signature: "AQID" }, time: "2026-01-01T12:00:05Z" },
-        };
-      return route.fulfill({ contentType: "application/json", body: JSON.stringify(link) });
-    });
+    let posted: KeyRequest | undefined;
+    await page.route(`**${api}/key-request/*`, (route) =>
+      posted ? route.fulfill(json(posted)) : route.fulfill({ status: 404, ...json({ code: "not_found", error: "No device has answered this link." }) })
+    );
 
-    expect(await page.getByRole("heading", { level: 1 }).count()).toBe(1);
-    await page.getByRole("button", { name: "Use your phone" }).click();
-    await expect(page.getByText(`${new URL(page.url()).origin}/device`, { exact: true })).toBeVisible();
-    await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await dialog.getByRole("button", { name: /Use another device/ }).click();
+    const shown = await dialog.locator("code").innerText();
+    const match = /\/add-key#([A-Za-z0-9_-]{43})\.u1$/.exec(shown);
+    expect(match, shown).not.toBeNull();
+    await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
-    await page.getByRole("textbox", { name: "Code" }).fill("BCDF-GHJK");
-    await page.getByRole("button", { name: "Look up" }).click();
-    await expect(page.getByText("Safari on iOS", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "This is my device" }).click();
+    posted = {
+      id: match![1],
+      recorded: new Date().toISOString(),
+      userId: "u1",
+      publicKey: spki.toString("base64url"),
+      credentialId: "AQID",
+      possession: { assertion: { authenticatorData: "AQID", clientDataJson: "AQID", signature: "AQID" }, time: "2026-01-01T12:00:05Z" },
+      userAgent: firefoxOnLinux,
+      network: "203.0.113.0/24",
+      callerNetwork: "198.51.100.0/24",
+      state: KeyRequest_State.Pending,
+    };
+    await expect(dialog.getByText("Firefox on Linux", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("This request came from a different network")).toBeVisible();
+    await expect(dialog.getByText(/It asked .* ago\./)).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
     const created = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith(`${api}/self/key`));
-    await page.getByRole("button", { name: "Add this device to my account" }).click();
+    await dialog.getByRole("button", { name: "Approve" }).click();
     const body = (await created).postDataJSON();
-    expect(body.content.publicKey).toBe(link.publicKey);
+    expect(body.content).toEqual({ publicKey: posted.publicKey, credentialId: "AQID", userId: "u1" });
     expect(body.possession.keyId).toBe(createHash("sha256").update(spki).digest("base64url"));
+    await expect(dialog.getByText("Firefox on Linux can now log in to your account.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
   });
 
-  test("a security key that cannot verify the person leaves the person on the page with the reason and a retry, then a security key enrols under the account's handle", async ({
+  test("a request that expires before it is approved stops the dialog with its notice", async ({ page }) => {
+    await fill(page);
+    await page.getByRole("button", { name: "Register" }).click();
+    // Sign-up finishes, its passkey on this device, before the dialog is used.
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: "Add a key" });
+    const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
+    let read = 0;
+    await page.route(`**${api}/key-request/*`, (route) => {
+      read++;
+      if (read > 1) return route.fulfill({ status: 404, ...json({ code: "not_found", error: "The request expired." }) });
+      const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!);
+      return route.fulfill(
+        json({
+          id,
+          recorded: new Date().toISOString(),
+          userId: "u1",
+          publicKey: spki.toString("base64url"),
+          credentialId: "AQID",
+          possession: { assertion: { authenticatorData: "AQID", clientDataJson: "AQID", signature: "AQID" }, time: "2026-01-01T12:00:05Z" },
+          userAgent: firefoxOnLinux,
+          network: "",
+          callerNetwork: "",
+          state: KeyRequest_State.Pending,
+        } satisfies KeyRequest)
+      );
+    });
+
+    await dialog.getByRole("button", { name: /Use another device/ }).click();
+    await expect(dialog.getByRole("button", { name: "Approve" })).toBeVisible();
+    await expect(dialog.getByRole("alert").filter({ hasText: "This request has expired" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Make a new link" })).toBeVisible();
+    expect((await axe(page).analyze()).violations).toEqual([]);
+  });
+
+  test("a security key that cannot verify the person leaves the dialog on its step with the reason, then a security key enrols under the account's handle", async ({
     page,
   }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/account#keys$/);
+    // Sign-up finishes, its passkey on this device, before the dialog is used.
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: "Add a key" });
 
     const { authenticatorId } = await addSecurityKey(false);
-    await page.getByRole("button", { name: "Add a key on another device" }).click();
-    await expect(page.getByRole("alert").or(page.locator(".mc-status-line")).getByText(/Asked: your phone or security key/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-    await expect(page).toHaveURL(/\/account#keys$/);
+    await dialog.getByRole("button", { name: /Use this browser/ }).click();
+    await dialog.getByRole("button", { name: "Make the key" }).click();
+    await expect(dialog.locator(".mc-status-line").getByText(/./)).not.toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Make the key" })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     await cdp.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
     const verifying = await addSecurityKey(true);
-    await page.getByRole("button", { name: "Try again" }).click();
+    await dialog.getByRole("button", { name: "Make the key" }).click();
+    await dialog.getByRole("button", { name: "Add it to your account" }).click();
+    await expect(dialog.getByText("The new key can now log in to your account.")).toBeVisible();
+    await dialog.getByRole("button", { name: "Done" }).click();
     await expect(page).toHaveURL(/\/dashboard$/);
 
     // The passkey the security key created sits under the sign-up passkey's handle, the account's.
@@ -145,16 +197,17 @@ test.describe("with one key", () => {
   test("a security key already holding the account's passkey is refused, says so, and the account takes no key", async ({ page }) => {
     await fill(page);
     await page.getByRole("button", { name: "Register" }).click();
-    await expect(page).toHaveURL(/\/account#keys$/);
+    // Sign-up finishes, its passkey on this device, before the dialog is used.
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: "Add a key" });
 
     const { authenticatorId, signUpKey } = await addSecurityKey(true, { holdsSignUp: true });
     const posted: string[] = [];
     page.on("request", (request) => request.method() === "POST" && request.url().endsWith(`${api}/self/key`) && posted.push(request.url()));
-    await page.getByRole("button", { name: "Add a key on another device" }).click();
+    await dialog.getByRole("button", { name: /Use this browser/ }).click();
+    await dialog.getByRole("button", { name: "Make the key" }).click();
 
-    await expect(
-      page.getByRole("alert").getByText("That device already holds a key for your account. Use another one. Asked: your phone or security key.")
-    ).toBeVisible();
+    await expect(dialog.getByRole("alert").getByText("That device already holds a key for your account. Use another one.")).toBeVisible();
     const held = (await cdp.send("WebAuthn.getCredentials", { authenticatorId })).credentials;
     expect(held.map((credential) => credential.credentialId)).toEqual([signUpKey.credentialId]);
     expect(posted).toEqual([]);
@@ -171,7 +224,7 @@ test("signing up goes straight from Register to the passkey prompt and reaches t
   await expect(page.getByLabel(/password/i)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Register" }).click();
-  await expect(page).toHaveURL(/\/account#keys$/);
+  await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
 });
 
 test.describe("rejected", () => {

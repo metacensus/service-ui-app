@@ -11,7 +11,7 @@ type JoinActions = {
   press: () => void;
   cancel: () => void;
   retry: () => void;
-  logIn: () => void;
+  continue: () => void;
 };
 
 /** The page's heading for each screen. */
@@ -41,7 +41,14 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
   );
   switch (state.at) {
     case "reading":
-      return <StatusLine state="busy">Reading the request</StatusLine>;
+      return state.failed ? (
+        <>
+          <StatusLine state="failed">{state.failed}</StatusLine>
+          <ButtonRow main={<Button onClick={on.retry}>Try again</Button>} />
+        </>
+      ) : (
+        <StatusLine state="busy">Reading the request</StatusLine>
+      );
     case "ask": {
       const left = promptsLeft(state);
       return (
@@ -56,7 +63,7 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
               : "Your browser will ask you to confirm once more, to sign for the key it made."}
           </p>
           <StatusLine state={state.failed ? "failed" : state.prompting ? "busy" : "idle"}>
-            {state.failed ?? (state.prompting ? `Confirm ${3 - left} of 2` : undefined)}
+            {state.failed ?? (state.prompting ? `Confirm ${3 - left} of 2` : state.note)}
           </StatusLine>
           <ButtonRow
             other={cancel("Not my account")}
@@ -74,7 +81,9 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
         <>
           <DeviceCue device="signedIn">On the device that&apos;s signed in</DeviceCue>
           <p>Approve this device in the dialog that showed you the link.</p>
-          <StatusLine state="busy">Waiting for approval</StatusLine>
+          <StatusLine state={state.failed ? "failed" : "busy"}>
+            {state.failed ?? "Waiting for approval"}
+          </StatusLine>
           <p className="text-sm text-mc-ink-secondary">You can leave this page and come back.</p>
           <ButtonRow other={cancel("Cancel")} />
           <p className="text-sm text-mc-ink-secondary">If you cancel, the key this browser made goes unused.</p>
@@ -83,8 +92,8 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
     case "done":
       return (
         <>
-          <DonePanel title="This device can now log in">Log in here now, or any time later.</DonePanel>
-          <ButtonRow main={<Button onClick={on.logIn}>Log in</Button>} />
+          <DonePanel title="You're logged in on this device">Its key is on your account, and logs you in here from now on.</DonePanel>
+          <ButtonRow main={<Button onClick={on.continue}>Continue</Button>} />
         </>
       );
     case "stopped":
