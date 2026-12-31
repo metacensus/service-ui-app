@@ -12,7 +12,7 @@ import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { takeAccountGone } from "@/lib/session";
+import { openKeyWarning, takeAccountGone } from "@/lib/session";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 
 import { AuthShell, authLink } from "../AuthShell";
@@ -62,6 +62,7 @@ export default function LogIn() {
     queryClient.clear();
     // The login stored the key the account signed up with, and the dashboard's first render reads this.
     queryClient.setQueryData(canSignQuery.queryKey, true);
+    openKeyWarning();
     // The path, search and hash as one string, which history parses.
     router.history.push(returnTo);
   };

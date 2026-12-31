@@ -1,4 +1,4 @@
-import { useCanSign } from "@/hooks/useCanSign";
+import { type CanSign, useCanSign } from "@/hooks/useCanSign";
 import queryClient from "@/lib/queryClient";
 import { useQuery } from "@tanstack/react-query";
 import { failureText } from "@/lib/failure";
@@ -47,21 +47,28 @@ export const badgesOf = (asks?: Asks | number): ButtonBadge[] =>
 const countLabel = (asks?: Asks): string | undefined =>
   asks && !Array.isArray(asks) ? `Signs ${asks.count} times with your passkey` : undefined;
 
+/** Why a signing button does nothing, for each `CanSign` but `"yes"`. */
+export const cannotSignWords: Record<Exclude<CanSign, "yes">, string> = {
+  no: passkeyReasons.unset,
+  checking: "Checking this device's key…",
+  unread: "We couldn't check this device's key. Reload the page to try again.",
+};
+
 /**
- * Spread on a Button that signs, which then shows `badgesOf(asks)`. Without the key it stays focusable,
+ * Spread on a Button that signs, which then shows `badgesOf(asks)`. Until `canSign` is `"yes"` it stays focusable,
  * and `badgesLabel` says why it does nothing.
  * Pass the press handler here, so a keyless press never runs it.
  * While `busy`, or while another signing press is in flight, the button keeps its colour and label and ignores the press.
  * A press that names a `signing` record is the one the signer explains first and counts after; a press with none signs no record.
  */
-export function signsProps(canSign: boolean, onClick?: () => void, { busy, signing, asks }: SignsOptions = {}) {
+export function signsProps(canSign: CanSign, onClick?: () => void, { busy, signing, asks }: SignsOptions = {}) {
   const badges = badgesOf(asks);
-  if (!canSign) {
+  if (canSign !== "yes") {
     return {
       className: signingButton,
       badges,
       "aria-disabled": true as const,
-      badgesLabel: passkeyReasons.unset,
+      badgesLabel: cannotSignWords[canSign],
       onClick: (event: MouseEvent) => event.preventDefault(),
     } satisfies SigningButtonProps;
   }
@@ -155,7 +162,7 @@ export function SignPrompt({
         : preparing
     : isChoice(error)
       ? choice
-      : canSign
+      : canSign === "yes"
         ? askingLine(asks, signatureCount())
         : undefined;
   return (

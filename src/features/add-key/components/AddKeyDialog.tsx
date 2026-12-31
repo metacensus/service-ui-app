@@ -1,6 +1,6 @@
 import type { CredentialList } from "@metacensus/library-api";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 
 import { useSelf } from "@/hooks/useGetUserId";
 import { rateLimitMessage } from "@/lib/apiClient";
@@ -30,10 +30,11 @@ function failedWith(error: unknown): DialogEvent {
  * The add-a-key dialog, from its opening to its end; its owner mounts it to open it and unmounts it once it closes.
  * `account` is the account's passkeys and handle, read before the press, so the `here` way's prompt opens before
  * anything awaits. Closing it, by any way out, ends what it showed: the kept request is cleared, and a request the
- * other device posted and nobody approved expires.
+ * other device posted and nobody approved expires. `backup`, for an account holding one key, is read once, when it opens.
  */
-export function AddKeyDialog({ onClose, account }: { onClose: () => void; account?: CredentialList }) {
+export function AddKeyDialog({ onClose, account, backup }: { onClose: () => void; account?: CredentialList; backup: boolean }) {
   const { data: self } = useSelf();
+  const [asBackup] = useState(backup);
   const [state, send] = useReducer(dialog, undefined, () => dialogStart(dialogPending.read()));
   useKept(state, dialogKept, dialogPending);
   const held = useRef<Enrolment>({});
@@ -90,6 +91,7 @@ export function AddKeyDialog({ onClose, account }: { onClose: () => void; accoun
         onClose();
       }}
       state={state}
+      backup={asBackup}
       link={self && id ? addKeyLink(window.location.origin, { id, userId: self.id }) : undefined}
       now={new Date()}
       on={{

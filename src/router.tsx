@@ -11,6 +11,7 @@ import { DisplayControls } from "@metacensus/library-ui";
 import type { ReactNode } from "react";
 
 import { Footer, FooterColumn } from "@/components/Footer";
+import { KeyWarning } from "@/components/KeyWarning";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { SigningExplanation } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
@@ -20,7 +21,6 @@ import { topicsQuery } from "@/hooks/queries";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
 import { extractionTabPath, readExtractionTab } from "@/lib/extractionTab";
-import { gateKeys } from "@/lib/keys";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { returnSearch, toLogIn } from "@/lib/returnPath";
@@ -97,12 +97,12 @@ const authenticatedLayoutRoute = createRoute({
       queryClient.clear();
       throw toLogIn(location.href);
     }
-    await gateKeys(location.pathname, location.href);
   },
   component: () => (
     <>
       <Navbar />
       <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
+        <KeyWarning />
         <Outlet />
       </div>
       <SigningExplanation />
@@ -210,7 +210,7 @@ const accountRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: routes.app.account,
   // `addKey` opens the add-a-key dialog, as sign-up's landing does.
-  validateSearch: (search: Record<string, unknown>) => ({ ...returnSearch(search), ...(search.addKey === true && { addKey: true as const }) }),
+  validateSearch: (search: Record<string, unknown>) => (search.addKey === true ? { addKey: true as const } : {}),
   head: () => pageHead({ title: "Account" }),
   component: Account,
 });

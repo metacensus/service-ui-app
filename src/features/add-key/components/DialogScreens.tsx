@@ -22,13 +22,15 @@ const STEPS = { here: ["Make the key", "Add it to your account"], invite: ["Shar
 const named = (userAgent = ""): string | undefined => deviceName(userAgent) || undefined;
 
 /**
- * The one dialog for adding a key, its screens drawn from `state`. `link` is the link `invite` shows; `now` the time a
+ * The one dialog for adding a key, its screens drawn from `state`. `backup` is an account holding one key, which the
+ * title tells why it wants another and the first screen lets skip. `link` is the link `invite` shows; `now` the time a
  * request's age is told from. Closing it, by any of its ways out, is `onClose`.
  */
 export function DialogScreens({
   open,
   onClose,
   state,
+  backup,
   link,
   now,
   on,
@@ -36,15 +38,17 @@ export function DialogScreens({
   open: boolean;
   onClose: () => void;
   state: DialogState;
+  backup: boolean;
   link?: string;
   now: Date;
   on: DialogActions;
 }) {
   const step = stepOf(state);
   const way = state.at === "here" || (state.at === "stopped" && state.way === "here") ? "here" : "invite";
-  const { body, row } = screen(state, link, now, on, onClose);
+  const { body, row } = screen(state, link, now, on, onClose, backup);
+  const title = backup ? "Add a backup key. If you lose this one, you can't log in." : "Add a key";
   return (
-    <Dialog open={open} onClose={onClose} title="Add a key" size="medium" busy={"prompting" in state && state.prompting} footer={row}>
+    <Dialog open={open} onClose={onClose} title={title} size="medium" busy={"prompting" in state && state.prompting} footer={row}>
       <div className="flex flex-col gap-4">
         {step && <Stepper label="Adding a key" steps={STEPS[way]} current={step.step - 1} />}
         {body}
@@ -58,7 +62,8 @@ function screen(
   link: string | undefined,
   now: Date,
   on: DialogActions,
-  onClose: () => void
+  onClose: () => void,
+  backup: boolean
 ): { body: ReactNode; row: ReactNode } {
   const close = (words = "Cancel") => (
     <Button variant="text" onClick={onClose}>
@@ -86,7 +91,7 @@ function screen(
             />
           </>
         ),
-        row: <ButtonRow other={close()} />,
+        row: <ButtonRow other={close(backup ? "Skip for now" : "Cancel")} />,
       };
     case "here": {
       const making = stepOf(state)?.step === 1;

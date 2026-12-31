@@ -22,6 +22,13 @@ export const tagged = (id: string, name: string) => `${id} · \u2068${name}\u206
 /** The time every record of a spec's doubles was recorded. */
 export const recorded = "2026-01-01T00:00:00Z";
 
+/** The add-a-key dialog's title for an account holding one key. */
+export const backupTitle = "Add a backup key. If you lose this one, you can't log in.";
+
+/** Closes the add-a-key dialog sign-up lands on: Skip for now for an account holding one key, Cancel for one holding more. */
+export const closeAddKey = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: /^(Skip for now|Cancel)$/ }).click();
+
 const session: Session = { token: "t", expiresIn: 900, refreshToken: "" };
 const self: UserSigned = {
   id: "u1",
@@ -254,9 +261,9 @@ export async function signUp(page: Page) {
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
-  // Sign-up lands on the account page with the add-a-key dialog open; this account goes on without a second key.
+  // Sign-up lands on the account page with the add-a-key dialog open; this account goes on without adding a key.
   await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
-  await page.getByRole("dialog", { name: "Add a key" }).getByRole("button", { name: "Cancel" }).click();
+  await closeAddKey(page);
   await expect(page).toHaveURL(/\/account#keys$/);
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   const dashboard = page.getByRole("banner").getByRole("link", { name: "Dashboard" });

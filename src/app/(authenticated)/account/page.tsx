@@ -3,8 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { UserRecord } from "@metacensus/library-api";
 
 import { useLogOut } from "@/components/Navbar";
-import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
-import { sessionKeyQuery, canSignQuery } from "@/hooks/keys";
+import { cannotSignWords, noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
+import { sessionKeyQuery } from "@/hooks/keys";
+import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { countryName } from "@/lib/countries";
 import queryClient from "@/lib/queryClient";
@@ -36,7 +37,7 @@ function You({ self }: { self?: UserRecord }) {
 }
 
 function SigningState() {
-  const { data: canSign } = useQuery(canSignQuery, queryClient);
+  const canSign = useCanSign();
   const { data: key } = useQuery(sessionKeyQuery, queryClient);
   const otherDevice = key?.otherDevice === true;
   return (
@@ -45,13 +46,15 @@ function SigningState() {
         Signing on this session
       </h2>
       <p className="mt-2">
-        {canSign === undefined
+        {canSign === "checking"
           ? "Checking…"
-          : !canSign
-            ? noKeyWords
-            : otherDevice
-              ? otherDeviceWords
-              : "This device holds a key of your account, so each button marked with a key asks it."}
+          : canSign === "unread"
+            ? cannotSignWords.unread
+            : canSign === "no"
+              ? noKeyWords
+              : otherDevice
+                ? otherDeviceWords
+                : "This device holds a key of your account, so each button marked with a key asks it."}
       </p>
     </section>
   );

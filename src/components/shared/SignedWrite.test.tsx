@@ -16,7 +16,7 @@ import queryClient from "@/lib/queryClient";
 import type { Prop } from "../../../types/Prop";
 import { topicAsks } from "@/features/topics/data/createTopic";
 import { badgesOn } from "@/test/badges";
-import { askingLine, badgesOf, isChoice, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
+import { askingLine, badgesOf, cannotSignWords, isChoice, saveFailure, SignPrompt, signedWriteError, signsProps } from "./SignedWrite";
 
 /** Renders `node` once the device's signing has been read as `canSign`, or while it is still loading. */
 function renderOn(canSign: boolean | undefined, node: ReactNode): string {
@@ -41,7 +41,7 @@ function line(props: Partial<ComponentProps<typeof SignPrompt>>, phase: SigningP
 /** A press of a signing button, as far as signsProps reads it. */
 function press(onClick: () => void, options: Parameters<typeof signsProps>[2]) {
   const prevented = vi.fn();
-  signsProps(true, onClick, options).onClick({ preventDefault: prevented } as never);
+  signsProps("yes", onClick, options).onClick({ preventDefault: prevented } as never);
   return { prevented };
 }
 
@@ -176,7 +176,7 @@ describe("signsProps", () => {
 
   it("keeps the button's colour and label while it waits, and ignores the press", () => {
     const onClick = vi.fn();
-    const props = signsProps(true, onClick, { busy: true, signing: "the vote" });
+    const props = signsProps("yes", onClick, { busy: true, signing: "the vote" });
     expect(props["aria-busy"]).toBe(true);
     expect(props).not.toHaveProperty("disabled");
     const { prevented } = press(onClick, { busy: true, signing: "the vote" });
@@ -195,8 +195,8 @@ describe("signsProps", () => {
   });
 
   it("gives the app's own class for the touch height, keyless too", () => {
-    expect(signsProps(true).className).toBe("signing-button");
-    expect(signsProps(false).className).toBe("signing-button");
+    expect(signsProps("yes").className).toBe("signing-button");
+    expect(signsProps("no").className).toBe("signing-button");
   });
 });
 
@@ -252,10 +252,10 @@ describe("signed write controls", () => {
         mine={{ content: { position: Vote_Position.For, explanation: "" } } as VoteSigned}
       />,
     ],
-  ])("%s is disabled only on a device that can't sign", (_, control) => {
+  ])("%s is pressable only once the device is read to sign", (_, control) => {
     expect(submitDisabled(renderOn(false, control))).toBe(true);
     expect(submitDisabled(renderOn(true, control))).toBe(false);
-    expect(submitDisabled(renderOn(undefined, control))).toBe(false);
+    expect(submitDisabled(renderOn(undefined, control))).toBe(true);
   });
 });
 
@@ -283,9 +283,9 @@ describe("a signing button's badges", () => {
   });
 
   it("is one user signature for each prompt a press asks, and one for a press with no list", () => {
-    expect(signsProps(true, undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
-    expect(signsProps(false, undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
-    expect(signsProps(true).badges).toEqual(["user-signature"]);
+    expect(signsProps("yes", undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
+    expect(signsProps("no", undefined, { asks: ["the topic", "its question"] }).badges).toEqual(["user-signature", "user-signature"]);
+    expect(signsProps("yes").badges).toEqual(["user-signature"]);
     expect(badgesOf(2)).toHaveLength(2);
   });
 
@@ -303,18 +303,27 @@ describe("a signing button's badges", () => {
   });
 
   it("says in the description how many times a press of equal prompts signs, over its one badge", () => {
-    expect(signsProps(true, undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe("Signs 5 times with your passkey");
-    const html = renderToStaticMarkup(<Button {...signsProps(true, undefined, { asks: { count: 5, each: "paper" } })}>Add 5 selected</Button>);
+    expect(signsProps("yes", undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe("Signs 5 times with your passkey");
+    const html = renderToStaticMarkup(<Button {...signsProps("yes", undefined, { asks: { count: 5, each: "paper" } })}>Add 5 selected</Button>);
     expect(html).toContain("Signs 5 times with your passkey");
     expect(badgesOn(html, "Add 5 selected")).toBe(1);
-    expect(renderToStaticMarkup(<Button {...signsProps(true)}>Go</Button>)).toContain("Signs with your passkey");
-    expect(signsProps(true, undefined, { asks: undefined }).badgesLabel).toBeUndefined();
-    expect(signsProps(false, undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe(passkeyReasons.unset);
+    expect(renderToStaticMarkup(<Button {...signsProps("yes")}>Go</Button>)).toContain("Signs with your passkey");
+    expect(signsProps("yes", undefined, { asks: undefined }).badgesLabel).toBeUndefined();
+    expect(signsProps("no", undefined, { asks: { count: 5, each: "paper" } }).badgesLabel).toBe(passkeyReasons.unset);
   });
 
   it("says what the key-less button waits for in its description, over what its badges say", () => {
-    expect(signsProps(false).badgesLabel).toBe(passkeyReasons.unset);
-    expect(signsProps(true).badgesLabel).toBeUndefined();
+    expect(signsProps("no").badgesLabel).toBe(passkeyReasons.unset);
+    expect(signsProps("yes").badgesLabel).toBeUndefined();
+  });
+
+  it("holds the press while the key is checked and when it cannot be, saying which, never as a key held", () => {
+    for (const canSign of ["checking", "unread"] as const) {
+      const props = signsProps(canSign, vi.fn());
+      expect(props["aria-disabled"]).toBe(true);
+      expect(props.badgesLabel).toBe(cannotSignWords[canSign]);
+    }
+    expect(cannotSignWords.unread).toContain("couldn't check");
   });
 });
 

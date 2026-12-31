@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canSignQuery } from "@/hooks/keys";
 import { apiClient } from "@/lib/apiClient";
-import { gateKeys, keysQuery } from "@/lib/keys";
+import { keysQuery } from "@/lib/keys";
 import { PasskeyError, type RegisteredPasskey, registerPasskey, storePasskey } from "@/lib/passkey";
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
@@ -122,7 +122,7 @@ describe("the here way", () => {
 
   it("makes the key on another authenticator under the account's handle, signs its possession, then this session adds it", async () => {
     const list = listing(0);
-    await gateKeys("/topics").catch(() => {});
+    await queryClient.fetchQuery(keysQuery);
     vi.spyOn(apiClient, "createKey").mockImplementation(async () => {
       list.mockResolvedValue(keys(1) as never);
       return {} as never;
@@ -140,7 +140,7 @@ describe("the here way", () => {
     expect(apiClient.createKey).toHaveBeenCalledWith({ content, possession: signature });
     expect(on.made).toHaveBeenCalledWith("AQID");
     expect(on.prompted).toHaveBeenCalledOnce();
-    await expect(gateKeys("/topics")).resolves.toBeUndefined();
+    expect(queryClient.getQueryData(keysQuery.queryKey)).toHaveLength(1);
     expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
   });
 
