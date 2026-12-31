@@ -132,13 +132,9 @@ describe("signUpNotice", () => {
     expect(signUpNotice(error)).toEqual({ text: expect.not.stringContaining("pq:"), isError: true });
   });
 
-  it("says an account with the email exists on a 409, and offers log-in", () => {
+  it("is the email-used stop on a 409", () => {
     const error = new ApiError("POST", "/signup", 409, "pq: duplicate key");
-    expect(signUpNotice(error)).toEqual({
-      text: "An account with this email already exists.",
-      isError: true,
-      logIn: true,
-    });
+    expect(signUpNotice(error)).toEqual({ emailUsed: true });
   });
 
   it("names the rate limit and when to try again on a 429", () => {

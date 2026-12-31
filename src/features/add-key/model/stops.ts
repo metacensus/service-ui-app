@@ -1,0 +1,50 @@
+/** Each way adding a key stops short of done. */
+export type Stop = "expired" | "used" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
+
+/**
+ * A stop's notice: `refused` is red, for what the server or the browser refused; `stopped` is the caution tone, for
+ * what the person or a lost prompt stopped.
+ */
+export type StopCopy = { tone: "refused" | "stopped"; title: string; body: string };
+
+/** What each stop says. Every sentence names what the person does, never a kind of device. */
+export const stops: Record<Stop, StopCopy> = {
+  expired: {
+    tone: "refused",
+    title: "This request has expired",
+    body: "Nothing was added. Start again from a device that's signed in to the account.",
+  },
+  used: {
+    tone: "refused",
+    title: "This link was already used",
+    body: "Each link adds one key. Start again from a device that's signed in to the account.",
+  },
+  accountGone: { tone: "refused", title: "This account no longer exists", body: "Nothing was added." },
+  halfway: {
+    tone: "stopped",
+    title: "Your key is made but not on your account yet",
+    body: "Try again to finish adding it.",
+  },
+  unsupported: {
+    tone: "refused",
+    title: "This browser can't make passkeys",
+    body: "Update it, or open the link in another browser.",
+  },
+  cancelled: { tone: "stopped", title: "You stopped adding this key", body: "The key this browser made goes unused." },
+  declined: { tone: "stopped", title: "You didn't add a key", body: "Nothing was added, and no key was made." },
+};
+
+/** A refusal from the key-request routes: its status and the code its body names. */
+export type Refusal = { status: number; code?: string };
+
+/**
+ * The stop a refusal is, or none for a failure the screen states and lets the person retry, such as a possession the
+ * server could not verify. A 404 is the request gone, expired or never made, unless it names the account; a 401 on a
+ * renewal names the account removed.
+ */
+export function stopOf({ status, code }: Refusal): Stop | undefined {
+  if (status === 404) return code === "account_not_found" ? "accountGone" : "expired";
+  if (status === 409) return "used";
+  if (status === 401 && code === "account_gone") return "accountGone";
+  return undefined;
+}
