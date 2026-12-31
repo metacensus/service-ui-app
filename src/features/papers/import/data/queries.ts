@@ -4,7 +4,8 @@ import { queryOptions } from "@tanstack/react-query";
 
 export type HitRow = Hit & { publication: Publication };
 
-export type Hits = { rows: HitRow[]; searched?: string };
+/** `count` is the hits PubMed answered, which the cap is read against; `rows` are the ones that name a publication. */
+export type Hits = { rows: HitRow[]; count: number; searched?: string };
 
 export const hitsQuery = (topicId: string, term: string) =>
   queryOptions({
@@ -13,6 +14,7 @@ export const hitsQuery = (topicId: string, term: string) =>
       const { items, searched } = await apiClient.unsigned.listHits({ topicId, term });
       return {
         rows: items.filter((hit): hit is HitRow => hit.publication !== undefined),
+        count: items.length,
         searched,
       };
     },

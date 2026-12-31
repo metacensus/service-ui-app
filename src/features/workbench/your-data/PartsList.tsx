@@ -7,7 +7,7 @@ import { PART_NAMES } from "../spec/parts";
 import { countsText } from "./CountsPicker";
 import { InfoTip } from "./InfoTip";
 import { PartLine, type PartLineProps } from "./PartLine";
-import { CLAUSES, FILTERS_INFO, QUESTION_INFO, VALUES, armKeeps, armText, chosenKey, fieldName, filterText, sameChosen, tallyWords, type Chosen, type RunData } from "./model";
+import { CLAUSES, FILTERS_INFO, QUESTION_INFO, STALE_LINE, VALUES, armKeeps, armText, chosenKey, fieldName, filterText, sameChosen, tallyWords, type Chosen, type RunData } from "./model";
 
 const MEASURE = PART_NAMES[AnalysisSpec_Part.Measure];
 const COUNTS = PART_NAMES[AnalysisSpec_Part.Counts];
@@ -19,6 +19,9 @@ const tallyLine = (data: RunData | undefined, selection: AnalysisSelection | und
 
 /** What a line says of a field the analysis cannot read with the question. */
 const UNREAD_LINE = "Can't be read with this question";
+
+/** What a line says of the field it names: the run no longer holds it, or the analysis cannot read it. */
+const cautionOf = (field: string, stale: ReadonlySet<string>, unread: ReadonlySet<string>) => (stale.has(field) ? STALE_LINE : unread.has(field) ? UNREAD_LINE : undefined);
 
 const Group = ({ name, status, info, children }: { name: string; status?: string; info?: string; children: ReactNode }) => {
   const id = useId();
@@ -51,6 +54,8 @@ export type PartsListProps = {
   was: AnalysisSelection | undefined;
   ready: boolean;
   unread: ReadonlySet<string>;
+  /** The names of the fields the run's frame does not hold. */
+  stale: ReadonlySet<string>;
   chosen: Chosen | undefined;
   onChoose: (chosen: Chosen) => void;
   /** Set while a proposal changes the part: what it was. */
@@ -64,7 +69,7 @@ export type PartsListProps = {
 };
 
 /** The three groups of parts, one line each. */
-export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, onChoose, proposed, rest, agent, countsId }: PartsListProps) => {
+export const PartsList = ({ data, selection, shown, was, ready, unread, stale, chosen, onChoose, proposed, rest, agent, countsId }: PartsListProps) => {
   const filters = selection?.filters ?? [];
   const line = (key: Chosen, props: Omit<PartLineProps, "partKey" | "chosen" | "onChoose">) => (
     <PartLine key={chosenKey(key)} partKey={chosenKey(key)} chosen={sameChosen(chosen, key)} onChoose={() => onChoose(key)} {...props} />
@@ -80,7 +85,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
               label,
               value: filterText(data, filter),
               keeps: data && filter && key !== "outcome" ? armText(armKeeps(data, shown, key), tallyWords(data, shown)) : undefined,
-              caution: filter !== undefined && unread.has(filter.field) ? UNREAD_LINE : undefined,
+              caution: filter && cautionOf(filter.field, stale, unread),
               proposed: proposed(part, "", filterText(data, was?.[key])),
               mark: agent(part, "", (selection) => filterText(data, selection?.[key])),
               ...rest(part),
@@ -106,7 +111,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             {
               label: fieldName(data, filter.field),
               value: filterText(data, filter),
-              caution: unread.has(filter.field) ? UNREAD_LINE : undefined,
+              caution: cautionOf(filter.field, stale, unread),
               proposed: proposed(AnalysisSpec_Part.Filter, filter.field, filterText(data, was?.filters.find((before) => before.field === filter.field))),
               mark: agent(AnalysisSpec_Part.Filter, filter.field, (selection) => filterText(data, selection?.filters.find((before) => before.field === filter.field))),
               ...rest(AnalysisSpec_Part.Filter, filter.field),
@@ -128,6 +133,7 @@ export const PartsList = ({ data, selection, shown, was, ready, unread, chosen, 
             id: countsId,
             label: COUNTS,
             value: countsText(selection?.counts),
+            caution: selection?.counts && [selection.counts.events, selection.counts.total].some((field) => stale.has(field)) ? STALE_LINE : undefined,
             proposed: proposed(AnalysisSpec_Part.Counts, "", countsText(was?.counts)),
             mark: agent(AnalysisSpec_Part.Counts, "", (selection) => countsText(selection?.counts)),
             ...rest(AnalysisSpec_Part.Counts),
