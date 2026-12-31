@@ -63,6 +63,24 @@ export default defineConfig(
     rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"] }] },
   },
 
+  {
+    name: "no-framework-shims",
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["next", "next/*", "**/*-compat", "**/shared/Link"],
+              message: "Import routing and links from @tanstack/react-router, as router.tsx does.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+
   // The one place a failure reaches the console.
   {
     name: "failure-report",
