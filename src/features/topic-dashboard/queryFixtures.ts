@@ -13,7 +13,7 @@ export const loaded = <T,>(data: T) => result<T>({ data });
 
 /** `useRouterLink` without a router: the path as the href. */
 export const routerLinkStub = () => ({
-  useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
+  useRouterLink: () => (to: string, search?: Record<string, string>) => ({ href: search ? `${to}?${new URLSearchParams(search)}` : to, linkProps: {} }),
 });
 
 export const paperNamesStub = (actual: object) => ({
