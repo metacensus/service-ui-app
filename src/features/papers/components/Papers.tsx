@@ -24,11 +24,11 @@ import { type PaperRow, papersQuery, screeningQuery } from "../data/queries";
 import { useTopicPapers } from "../data/names";
 import { useWaitingPapers } from "../data/queue";
 import { ImportPapers } from "../import";
-import { authorsLine, identifiersLine } from "../model/publication";
+import { identifiersLine } from "../model/publication";
 import { byPaper, latestScreening, outcomeOf, proposalLine } from "../model/screening";
 import { type PapersView, viewShown } from "../model/view";
 import { AddPaperDialog } from "./AddPaper";
-import { PaperLink, paperPath, ScreenLink } from "./PaperLink";
+import { PaperLink, papersPath, ScreenLink } from "./PaperLink";
 
 /** `state` and `line` are empty until the screening loads. */
 const columns = (
@@ -36,24 +36,27 @@ const columns = (
   name: (paperId: string) => string,
   state: (row: PaperRow) => string,
   line: (row: PaperRow) => string,
-  screen: boolean
+  screen: (row: PaperRow) => void
 ): DataTableColumn<PaperRow>[] => [
   {
     key: "paper",
     header: "Paper",
-    value: (row) => name(row.id),
+    // The search finds a year, a surname or a title word; the sort is the name's, year first.
+    value: (row) => `${name(row.id)} ${row.publication.title}`,
+    sortValue: (row) => name(row.id),
     render: (row) => <PaperLink topicId={topicId} paperId={row.id} />,
     sortable: true,
   },
-  { key: "authors", header: "Authors", value: (row) => authorsLine(row.publication.authors) },
-  { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true },
-  { key: "published", header: "Published", value: (row) => publicationDateText(row.publication.published) ?? "" },
-  { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers) },
   {
     key: "screening",
     header: "Screening",
     value: state,
-    render: line,
+    render: (row) => (
+      // The name holds the visible counts, as a name must, and starts with what the button does.
+      <Button variant="text" aria-label={`Screen ${name(row.id)}${line(row) ? `: ${line(row)}` : ""}`} onClick={() => screen(row)}>
+        {line(row) || "Screen"}
+      </Button>
+    ),
     facet: true,
   },
   {
@@ -63,20 +66,15 @@ const columns = (
     render: (row) => (row.recorded ? formatDate(row.recorded) : ""),
     sortable: true,
   },
-  ...(screen
-    ? [
-        {
-          key: "screen",
-          header: "Screen",
-          value: () => "",
-          render: (row: PaperRow) => (
-            <ScreenLink topicId={topicId} paperId={row.id} label={`Screen ${name(row.id)}`}>
-              Screen
-            </ScreenLink>
-          ),
-        },
-      ]
-    : []),
+  { key: "title", header: "Title", value: (row) => row.publication.title, hidden: true },
+  { key: "journal", header: "Journal", value: (row) => row.publication.journal, sortable: true, hidden: true },
+  {
+    key: "published",
+    header: "Published",
+    value: (row) => publicationDateText(row.publication.published) ?? "",
+    hidden: true,
+  },
+  { key: "identifiers", header: "Identifiers", value: (row) => identifiersLine(row.publication.identifiers), hidden: true },
 ];
 
 /**
@@ -173,10 +171,9 @@ export function Papers({ topicId, view }: { topicId: string; view?: PapersView }
             label="Papers"
             filterLabel="Search papers"
             rows={papers.data}
-            columns={columns(topicId, name, state, line, !!member)}
+            columns={columns(topicId, name, state, line, (row) => void navigate({ to: papersPath(topicId), search: { paper: row.id }, resetScroll: false }))}
             rowKey={(row) => row.id}
             defaultSort={{ column: "added", direction: "descending" }}
-            onOpen={(row) => void navigate({ to: paperPath(topicId, row.id) })}
           />
         </div>
       )}

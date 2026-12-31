@@ -1,6 +1,7 @@
 {
   "_analysis": 140,
   "_members": 60,
+  "_paper": 100,
   "_protocol": 70,
   "index.html": 250,
   "pdfjs-dist/build/pdf.mjs": 140,
