@@ -111,17 +111,27 @@ async function createAccount(page, origin, cdp, internal) {
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it gains a
   // copy, under a handle of its own, once it creates: a key already holding it is refused as the account's.
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
+  let keyCopied;
+  const copyReady = new Promise((resolve) => (keyCopied = resolve));
   cdp.on("WebAuthn.credentialAdded", ({ authenticatorId, credential }) => {
     if (authenticatorId === second && credential.credentialId !== signUpKey.credentialId)
-      void cdp.send("WebAuthn.addCredential", {
-        authenticatorId: second,
-        credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
-      });
+      keyCopied(
+        cdp
+          .send("WebAuthn.addCredential", {
+            authenticatorId: second,
+            credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
+          })
+          .catch((error) => {
+            throw new Error("Copying the sign-up passkey to the security key failed.", { cause: error });
+          }),
+      );
   });
   const dialog = page.getByRole("dialog", { name: backup });
   await page.getByRole("button", { name: "Add a key", exact: true }).click();
   await dialog.getByRole("button", { name: /Use this browser/ }).click();
   await dialog.getByRole("button", { name: "Make the key", exact: true }).click();
+  // The next prompt asks for the copy, so it lands first.
+  await copyReady;
   await dialog.getByRole("button", { name: "Add it to your account", exact: true }).click();
   await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await page.getByText("2 keys", { exact: true }).waitFor();
