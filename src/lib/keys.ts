@@ -1,11 +1,11 @@
-import { type CredentialList, decodeBase64 } from "@metacensus/library-api";
+import { type CredentialList, decodeBase64, type KeyRevocationRecord } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/apiClient";
 
 /**
- * The keys the account holds besides the one it signed up with, which `ListKeys`
- * does not list: an empty list is an account with one key.
+ * The keys the account enrolled besides the one it signed up with, which `ListKeys`
+ * does not list, removed ones among them: `keyCount` reads it with the revocations.
  */
 export const keysQuery = queryOptions({
   queryKey: ["keys"],
@@ -36,10 +36,22 @@ export const revocationsQuery = queryOptions({
 });
 
 /**
- * What a read of `keysQuery` says of the account's keys: `"one"` when it lists none besides the sign-up key, `"more"`
- * when it lists any, `"unread"` when the read failed, and `undefined` while it loads. An unread list is never one key.
+ * What the reads of `keysQuery` and `revocationsQuery` say of the account's live keys: `"one"` when the sign-up key and
+ * the listed keys, less each key a revocation names, are one, `"more"` when they are more, `"unread"` when a read it
+ * needs failed, and `undefined` while one loads. An unread list is never one key.
  */
 export type KeyCount = "one" | "more" | "unread" | undefined;
 
-export const keyCount = ({ data, isError }: { data?: unknown[]; isError: boolean }): KeyCount =>
-  isError ? "unread" : data === undefined ? undefined : data.length === 0 ? "one" : "more";
+type Read<T> = { data?: T[]; isError: boolean };
+
+export function keyCount(keys: Read<unknown>, revocations: Read<KeyRevocationRecord>): KeyCount {
+  if (keys.isError) return "unread";
+  if (!keys.data) return undefined;
+  // With none listed, the sign-up key is the only key, and the server keeps one live, so the revocations add nothing.
+  if (keys.data.length === 0) return "one";
+  if (revocations.isError) return "unread";
+  if (!revocations.data) return undefined;
+  // A revocation names only keys of the account not already revoked, so each named id is one key fewer.
+  const revoked = new Set(revocations.data.flatMap((revocation) => revocation.keyIds ?? []));
+  return 1 + keys.data.length - revoked.size > 1 ? "more" : "one";
+}
