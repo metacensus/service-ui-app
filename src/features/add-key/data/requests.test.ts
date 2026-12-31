@@ -9,7 +9,7 @@ import { PasskeyError, type RegisteredPasskey, registerPasskey, storePasskey } f
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
 import queryClient from "@/lib/queryClient";
-import { addHere, approveRequest, type Enrolment, makeHere, makeKey, postRequest, takeSession } from "./requests";
+import { addHere, approveRequest, type Enrolment, makeHere, makeKey, mintSecret, postRequest, signPossession, takeSession } from "./requests";
 
 vi.mock("@/lib/passkey", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/passkey")>()),
@@ -49,24 +49,35 @@ describe("the device being added", () => {
     expect(registerPasskey).toHaveBeenCalledWith({ name: "Jane Smith", email: "j…@example.org" });
   });
 
-  it("signs its possession over the key record, and posts it with the SHA-256 of a secret it keeps", async () => {
+  it("signs its possession over the key record, and posts it with the SHA-256 of the secret it keeps", async () => {
     const post = vi.spyOn(apiClient.unsigned, "createKeyRequest").mockResolvedValue({ expires: "2026-12-31T12:10:00Z" } as never);
 
-    const { secret, expires } = await postRequest(link, key);
+    const possession = await signPossession(link, key);
+    const secret = mintSecret();
+    const expires = await postRequest(link, key, possession, secret);
 
     const content = { publicKey: "new-public-key", credentialId: "AQID", userId: "u1" };
     expect(sign).toHaveBeenCalledWith(content, "metacensus.v1.Key");
-    expect(vi.mocked(signWith).mock.calls[0][0]).toMatchObject({ publicKey: "new-public-key" });
     expect(new Uint8Array(vi.mocked(signWith).mock.calls[0][0].credentialId)).toEqual(new Uint8Array([1, 2, 3]));
-    const sent = post.mock.calls[0][0];
-    expect(sent).toEqual({
+    expect(possession).toEqual({ assertion, time: signature.time });
+    expect(post.mock.calls[0][0]).toEqual({
       keyRequestId: link.id,
       ...content,
-      possession: { assertion, time: signature.time },
+      possession,
       sessionVerifier: createHash("sha256").update(Buffer.from(secret, "base64url")).digest("base64url"),
     });
     expect(Buffer.from(secret, "base64url")).toHaveLength(32);
     expect(expires).toBe("2026-12-31T12:10:00Z");
+  });
+
+  it("posts the same verifier again for the same secret", async () => {
+    const post = vi.spyOn(apiClient.unsigned, "createKeyRequest").mockResolvedValue({} as never);
+    const possession = await signPossession(link, key);
+    const secret = mintSecret();
+    await postRequest(link, key, possession, secret);
+    await postRequest(link, key, possession, secret);
+    expect(post.mock.calls[1][0].sessionVerifier).toBe(post.mock.calls[0][0].sessionVerifier);
+    expect(mintSecret()).not.toBe(secret);
   });
 
   it("takes the session with its secret, keeps the key as this device's, and can sign", async () => {

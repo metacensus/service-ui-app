@@ -4,7 +4,7 @@ import type { Page, Route } from "@playwright/test";
 import { axe, expect, json, registerPasskey, settled, test } from "./app";
 
 // The new device opens the link signed out; the API's refusals the stops answer, and the browser's line for each, are on purpose.
-test.use({ tolerated: [/status of 40[149]/] });
+test.use({ tolerated: [/status of (40[149]|503)|ERR_FAILED/] });
 
 const id = "q2Zp0wV9cS1hY4mK7tB3xN6eR8uJ5aL0fG2dH9iO1sQ";
 const link = `/add-key#${id}.u1`;
@@ -14,21 +14,29 @@ const refuse = (route: Route, status: number, code: string) =>
 
 /**
  * The key-request routes as the new device meets them. The request reads absent until `approve()`, then Approved in
- * its reduced form; the session is taken only with the secret whose SHA-256 was posted. `post` stands in for a refusal.
+ * its reduced form; the session is taken only with the secret whose SHA-256 was first posted. `post` stands in for the
+ * post's answer; `unserved` counts the reads of the preview and the session trades that answer 503 before one is served.
  */
 async function serve(
   page: Page,
-  { post, expires = new Date(Date.now() + 600_000).toISOString() }: { post?: (route: Route) => Promise<void>; expires?: string } = {}
+  {
+    post,
+    expires = new Date(Date.now() + 600_000).toISOString(),
+    unserved = { preview: 0, session: 0 },
+  }: { post?: (route: Route) => Promise<void>; expires?: string; unserved?: { preview: number; session: number } } = {}
 ) {
-  await page.route(`**${api}/user/u1/preview`, (route) => route.fulfill(json(preview)));
+  const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: "text/plain", body: "unavailable" });
+  await page.route(`**${api}/user/u1/preview`, (route) =>
+    unserved.preview-- > 0 ? unavailable(route) : route.fulfill(json(preview))
+  );
   let verifier = "";
   let approved = false;
   const posted: unknown[] = [];
   await page.route(`**${api}/key-request`, (route) => {
     const body = route.request().postDataJSON();
     posted.push(body);
+    verifier ||= body.sessionVerifier;
     if (post) return post(route);
-    verifier = body.sessionVerifier;
     return route.fulfill(json({ ...body, id: body.keyRequestId, expires, state: KeyRequest_State.Pending }));
   });
   await page.route(`**${api}/key-request/${id}`, (route) =>
@@ -38,6 +46,7 @@ async function serve(
   await page.route(`**${api}/key-request/${id}/session`, (route) => {
     const { sessionSecret } = route.request().postDataJSON();
     secrets.push(sessionSecret);
+    if (unserved.session-- > 0) return unavailable(route);
     return createHash("sha256").update(Buffer.from(sessionSecret, "base64url")).digest("base64url") === verifier
       ? route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))
       : refuse(route, 401, "unauthenticated");
@@ -116,6 +125,55 @@ test("Not my account before any prompt ends with nothing made", async ({ page })
 
   await expect(main(page).getByRole("alert")).toContainText("Nothing was added, and no key was made.");
   await expectAccessible(page);
+});
+
+test.describe("failures that stop nothing", () => {
+  test("a preview read that fails says so, and Try again reads it", async ({ page }) => {
+    await serve(page, { unserved: { preview: 1, session: 0 } });
+    await page.goto(link);
+
+    await expect(main(page).getByText("We couldn't read whose account this link is for.")).toBeVisible();
+    await expectAccessible(page);
+    await main(page).getByRole("button", { name: "Try again" }).click();
+    await expect(main(page).getByRole("button", { name: "Add the key" })).toBeVisible();
+  });
+
+  test("a session trade that fails says so while waiting, and the next read trades again", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    const served = await serve(page, { unserved: { preview: 0, session: 1 } });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+
+    served.approve();
+    await expect(main(page).getByText("We couldn't log this device in yet. Trying again.")).toBeVisible();
+    await expectAccessible(page);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
+    expect(served.secrets).toHaveLength(2);
+    expect(served.secrets[1]).toBe(served.secrets[0]);
+  });
+
+  test("a post whose answer is lost goes again with the same secret, and its 409 waits for approval", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let answered = 0;
+    // The first post lands but its answer is lost; the server then holds the request, so the second meets a 409.
+    const served = await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "already_exists")),
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+    const [first, second] = served.posted as { sessionVerifier: string }[];
+    expect(second.sessionVerifier).toBe(first.sessionVerifier);
+    await expectAccessible(page);
+
+    // The session takes the secret whose SHA-256 went up in the first post.
+    served.approve();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
+  });
 });
 
 test.describe("stops", () => {

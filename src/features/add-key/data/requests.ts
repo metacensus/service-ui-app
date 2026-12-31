@@ -5,6 +5,7 @@ import {
   encodeBase64,
   type Key,
   type KeyRequest,
+  type KeyRequest_Possession as Possession,
   type Signature,
 } from "@metacensus/library-api";
 import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
@@ -34,22 +35,31 @@ export async function makeKey(account: Account): Promise<KeptKey> {
   return { credentialId: encodeBase64(new Uint8Array(credentialId), true), publicKey };
 }
 
-/**
- * The second prompt and the post: the key signs its possession over the key record the account would hold, and the
- * request goes up under the link's id with the SHA-256 of a session secret this device mints and keeps.
- */
-export async function postRequest(link: AddKeyLink, key: KeptKey): Promise<{ secret: string; expires: string }> {
+/** The second prompt: the key signs its possession over the key record the account would hold. */
+export async function signPossession(link: AddKeyLink, key: KeptKey): Promise<Possession> {
   const content: Key = { publicKey: key.publicKey, credentialId: key.credentialId, userId: link.userId };
   const { signature } = await signWith(passkeyOf(key))(content, KEY_TYPE);
-  const secret = crypto.getRandomValues(new Uint8Array(32));
-  const verifier = new Uint8Array(await crypto.subtle.digest("SHA-256", secret));
+  return { assertion: signature.assertion, time: signature.time };
+}
+
+/** A session secret: 32 random bytes, base64url, that this device alone holds. */
+export const mintSecret = (): string => encodeBase64(crypto.getRandomValues(new Uint8Array(32)), true);
+
+/**
+ * The post: the request goes up under the link's id with its possession and the SHA-256 of `secret`. The answer names
+ * when the request expires.
+ */
+export async function postRequest(link: AddKeyLink, key: KeptKey, possession: Possession, secret: string): Promise<string> {
+  const verifier = new Uint8Array(await crypto.subtle.digest("SHA-256", decodeBase64(secret, true)));
   const posted = await apiClient.unsigned.createKeyRequest({
     keyRequestId: link.id,
-    ...content,
-    possession: { assertion: signature.assertion, time: signature.time },
+    publicKey: key.publicKey,
+    credentialId: key.credentialId,
+    userId: link.userId,
+    possession,
     sessionVerifier: encodeBase64(verifier, true),
   });
-  return { secret: encodeBase64(secret, true), expires: posted.expires ?? "" };
+  return posted.expires ?? "";
 }
 
 /** Whether a read failed because the request is absent: not yet posted or approved, as above, or expired. */

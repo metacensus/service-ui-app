@@ -41,7 +41,14 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
   );
   switch (state.at) {
     case "reading":
-      return <StatusLine state="busy">Reading the request</StatusLine>;
+      return state.failed ? (
+        <>
+          <StatusLine state="failed">{state.failed}</StatusLine>
+          <ButtonRow main={<Button onClick={on.retry}>Try again</Button>} />
+        </>
+      ) : (
+        <StatusLine state="busy">Reading the request</StatusLine>
+      );
     case "ask": {
       const left = promptsLeft(state);
       return (
@@ -74,7 +81,9 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
         <>
           <DeviceCue device="signedIn">On the device that&apos;s signed in</DeviceCue>
           <p>Approve this device in the dialog that showed you the link.</p>
-          <StatusLine state="busy">Waiting for approval</StatusLine>
+          <StatusLine state={state.failed ? "failed" : "busy"}>
+            {state.failed ?? "Waiting for approval"}
+          </StatusLine>
           <p className="text-sm text-mc-ink-secondary">You can leave this page and come back.</p>
           <ButtonRow other={cancel("Cancel")} />
           <p className="text-sm text-mc-ink-secondary">If you cancel, the key this browser made goes unused.</p>

@@ -22,7 +22,7 @@ describe("joinStart", () => {
   });
 
   it("reads the account again holding the key, when this tab made one and did not post it", () => {
-    expect(joinStart(link, { ...link, key })).toEqual({ at: "reading", link, key });
+    expect(joinStart(link, { ...link, key })).toEqual({ at: "reading", link, key, secret: undefined });
   });
 
   it.each([
@@ -49,7 +49,7 @@ describe("join", () => {
   });
 
   it("carries a kept key from reading into asking", () => {
-    expect(join({ at: "reading", link, key }, { type: "read", account })).toEqual({ ...asking, key });
+    expect(join({ at: "reading", link, key }, { type: "read", account })).toEqual({ ...asking, key, secret: undefined });
   });
 
   it("counts the prompts still to come", () => {
@@ -70,8 +70,8 @@ describe("join", () => {
 
   it("stops with the key kept when the prompt after it fails, and Try again asks for the signature alone", () => {
     const halfway = run(asking, { type: "prompting" }, { type: "made", key }, { type: "promptFailed", reason: "cancelled" });
-    expect(halfway).toEqual({ at: "stopped", stop: "halfway", link, account, key });
-    expect(join(halfway, { type: "retry" })).toEqual({ ...asking, key });
+    expect(halfway).toEqual({ at: "stopped", stop: "halfway", link, account, key, secret: undefined });
+    expect(join(halfway, { type: "retry" })).toEqual({ ...asking, key, secret: undefined });
   });
 
   it("stops for a browser that cannot make passkeys, whatever it made", () => {
@@ -95,6 +95,31 @@ describe("join", () => {
       ...asking,
       failed: "Try again.",
     });
+  });
+
+  it("states a read that failed for no stop, and Try again reads again", () => {
+    const failed = join({ at: "reading", link }, { type: "failed", message: "We couldn't read it." });
+    expect(failed).toEqual({ at: "reading", link, failed: "We couldn't read it." });
+    expect(join(failed, { type: "retry" })).toEqual({ at: "reading", link, failed: undefined });
+  });
+
+  it("states a trade that failed for no stop while still waiting, and is done once a later trade takes", () => {
+    const failed = join(waiting, { type: "failed", message: "Not yet." });
+    expect(failed).toEqual({ ...waiting, failed: "Not yet." });
+    expect(join(failed, { type: "approved" })).toEqual({ at: "done" });
+  });
+
+  it("keeps the secret minted for a post, so a post whose answer was lost goes again with it", () => {
+    const minted = run(asking, { type: "made", key }, { type: "minted", secret: posted.secret });
+    expect(minted).toEqual({ ...asking, key, secret: posted.secret });
+    expect(joinKept(minted)).toEqual({ ...link, key, secret: posted.secret });
+    expect(joinStart(link, { ...link, key, secret: posted.secret })).toEqual({ at: "reading", link, key, secret: posted.secret });
+    const failed = join(minted, { type: "failed", message: "Lost." });
+    expect(failed).toMatchObject({ at: "ask", secret: posted.secret, failed: "Lost." });
+  });
+
+  it("mints nothing before the key is made", () => {
+    expect(join(asking, { type: "minted", secret: posted.secret })).toBe(asking);
   });
 
   it("ends with nothing made when the person declines before the key is made", () => {
