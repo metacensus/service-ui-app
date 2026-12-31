@@ -187,7 +187,7 @@ test.describe("rejected", () => {
     await page.getByRole("button", { name: "Register" }).click();
 
     await expect(
-      page.getByRole("alert").filter({ hasText: "An account with this email already exists." })
+      page.getByRole("alert").filter({ hasText: "That email already has an account" })
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Log in" })).toHaveAttribute("href", /\/log-in$/);
     await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace");

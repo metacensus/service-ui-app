@@ -45,6 +45,7 @@ import TopicTabHeading from "@/components/partials/TopicTabHeading";
 const LogIn = lazyRouteComponent(() => import("@/app/(marketing)/log-in/page"));
 const SignUp = lazyRouteComponent(() => import("@/app/(marketing)/sign-up/page"));
 const AddDevicePage = lazyRouteComponent(() => import("@/app/(marketing)/device/page"));
+const AddKeyPreviewPage = lazyRouteComponent(() => import("@/app/(marketing)/add-key/preview/page"));
 const Dashboard = lazyRouteComponent(() => import("@/app/(authenticated)/dashboard/page"));
 const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/page"));
 const ApproveDevice = lazyRouteComponent(() => import("@/features/device-link"), "ApproveDevice");
@@ -197,6 +198,15 @@ const addDeviceRoute = createRoute({
   path: routes.app.device,
   head: () => pageHead({ title: "Add this device" }),
   component: AddDevicePage,
+});
+
+// The add-a-key screens, each drawn from a fixed state for review; nothing links here.
+const addKeyPreviewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/add-key/preview",
+  validateSearch: (search: Record<string, unknown>) => ({ screen: typeof search.screen === "string" ? search.screen : undefined }),
+  head: () => pageHead({ title: "Add-a-key screens" }),
+  component: AddKeyPreviewPage,
 });
 
 // --- Authenticated routes --------------------------------------------------
@@ -521,6 +531,7 @@ const routeTree = rootRoute.addChildren([
   logInRoute,
   signUpRoute,
   addDeviceRoute,
+  addKeyPreviewRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
     accountRoute,
