@@ -111,3 +111,15 @@ export async function importRun(
   }
   return { progress, left };
 }
+
+/** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
+const runSummary = ({ of, added, already, error }: ImportProgress): string => {
+  const notAdded = of - added - already;
+  if (notAdded === 0) return `${of} of ${of} done.`;
+  const held = already ? `, ${already} already in the topic` : "";
+  return `${added} added${held}, ${notAdded} not added.${error ? ` ${error}` : ""}`;
+};
+
+/** A run's status line: the one it is adding while it runs, its summary once done. */
+export const runLine = (progress: ImportProgress): string =>
+  progress.done < progress.of ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress);

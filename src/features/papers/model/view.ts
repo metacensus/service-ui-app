@@ -2,7 +2,7 @@
 export type PapersView = "papers" | "search";
 
 /** The view an address names, if it names one. */
-export const viewOf = (value: unknown): PapersView | undefined =>
+const viewOf = (value: unknown): PapersView | undefined =>
   value === "papers" || value === "search" ? value : undefined;
 
 /** The papers route's search: the view, held in the address so other pages can link to it. */

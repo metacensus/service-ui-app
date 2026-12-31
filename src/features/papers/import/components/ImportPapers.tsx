@@ -5,8 +5,6 @@ import {
   Field,
   Input,
   Label,
-  paperNamer,
-  type PaperRefPaper,
   Choice,
   Select,
   StatusLine,
@@ -14,12 +12,12 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { pagesOf } from "@/features/topic-dashboard/model/pages";
 import { useRouterLink } from "@/lib/routerLink";
 import { papersQuery } from "../../data/queries";
-import { publicationsOf } from "../../model/names";
-import { hitKey, hitsSummary, type ImportProgress, importRun } from "../data/hits";
+import { hitKey, hitsSummary, type ImportProgress, importRun, runLine } from "../data/hits";
+import { useHitNames } from "../data/names";
 import {
   dateClause,
   type Field as TermField,
@@ -33,11 +31,6 @@ import { type HitRow, hitsQuery } from "../data/queries";
 
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
-
-const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
-  ...hit.publication,
-  id: hit.publication.id || hitKey(hit) || `hit ${at}`,
-});
 
 /** A hit's row: its name, then its title, journal and year; its abstract is one step away, in its band. */
 const columns = (name: (hit: HitRow) => string) =>
@@ -76,14 +69,6 @@ const columns = (name: (hit: HitRow) => string) =>
     },
   ] satisfies DataTableColumn<HitRow>[];
 
-/** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
-const runSummary = ({ of, added, already, error }: ImportProgress): string => {
-  const notAdded = of - added - already;
-  if (notAdded === 0) return `${of} of ${of} done.`;
-  const held = already ? `, ${already} already in the topic` : "";
-  return `${added} added${held}, ${notAdded} not added.${error ? ` ${error}` : ""}`;
-};
-
 type ImportPapersProps = {
   topicId: string;
   /** After an import adds at least one paper. */
@@ -114,12 +99,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
   const searched = hits.data?.searched;
   const count = hits.data?.count ?? 0;
   const topicPapers = useQuery(papersQuery(topicId)).data;
-  // The topic's publications lead, so a hit it already holds keeps the topic's name.
-  const namer = useMemo(
-    () => paperNamer([...publicationsOf(topicPapers ?? []), ...rows.map(paperOfHit)]),
-    [topicPapers, rows],
-  );
-  const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
+  const name = useHitNames(topicId, rows);
   const found = rows.filter((hit) => hit.paperId);
   const inTopic = new Set(found.map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
@@ -297,7 +277,7 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
               <StatusLine
                 state={importing ? "busy" : progress.failed ? "failed" : "done"}
               >
-                {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
+                {runLine(progress)}
               </StatusLine>
             )}
             {progress && !importing && progress.added > 0 && (

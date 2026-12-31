@@ -523,6 +523,35 @@ test.describe("the papers views", () => {
   });
 });
 
+test("a list of identifiers is looked up, one row each, and the chosen ones added in one run", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  const writes = await answerPapers(page, () => 200);
+  const second: Publication = {
+    ...publication,
+    id: "pub2",
+    identifiers: [{ scheme: Identifier_Scheme.Pmid, value: "67890" }],
+    authors: [{ family: "Jones", given: "Bo", literal: "", orcid: "" }],
+  };
+  await page.route(`**${api}/publication`, (route) =>
+    route.fulfill(json(route.request().postDataJSON().identifier.value === "67890" ? second : publication))
+  );
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("DOI or PMID").fill("12345, 67890\nnope");
+  await dialog.getByRole("button", { name: "Look up" }).click();
+
+  await expect(dialog.getByRole("row", { name: /2021\sSmith/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /2021\sJones/ })).toBeVisible();
+  await expect(dialog.getByText("nope is not a DOI or a PMID.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add 2 selected" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Add 2 selected" }).click();
+
+  await expect(dialog.getByText("2 of 2 done.")).toBeVisible();
+  expect(writes).toEqual(["paper", "paper"]);
+});
+
 test("an import stays open on its summary, and the papers view then counts and lists what it added", async ({ context, page }) => {
   await registerPasskey(context, page);
   await answerPapers(page, () => 200);

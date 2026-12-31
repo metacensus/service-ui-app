@@ -2,7 +2,7 @@ import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/libra
 import { describe, expect, it, vi } from "vitest";
 import { formatDateTime } from "@/lib/date";
 import { apiClient } from "@/lib/apiClient";
-import { HIT_CAP, hitKey, hitsSummary, importHit, importRun } from "./hits";
+import { HIT_CAP, hitKey, hitsSummary, importHit, importRun, runLine } from "./hits";
 import { type HitRow, hitsQuery } from "./queries";
 
 const publication = (id: string): Publication => ({
@@ -198,5 +198,23 @@ describe("importRun's failure words", () => {
 
     expect(client.createPaper).not.toHaveBeenCalled();
     expect(progress.error).toBe("The paper was not saved. No paper with that identifier.");
+  });
+});
+
+describe("runLine", () => {
+  const progress = { done: 0, of: 3, added: 0, already: 0, failed: 0 };
+
+  it("names the paper being added while the run goes", () => {
+    expect(runLine({ ...progress, done: 1, added: 1 })).toBe("Adding 2 of 3…");
+  });
+
+  it("says a finished run took every paper", () => {
+    expect(runLine({ ...progress, done: 3, added: 3 })).toBe("3 of 3 done.");
+  });
+
+  it("says what the topic took, what it held and what it did not, with the first failure", () => {
+    expect(runLine({ ...progress, done: 3, added: 1, already: 1, failed: 1, error: "The paper was not saved." })).toBe(
+      "1 added, 1 already in the topic, 1 not added. The paper was not saved.",
+    );
   });
 });
