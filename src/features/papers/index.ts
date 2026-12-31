@@ -6,4 +6,4 @@ export { papersQuery, screeningQuery, type PaperRow } from "./data/queries";
 export { publicationsOf, byPaperName } from "./model/names";
 export { useTopicPapers } from "./data/names";
 export { Screening } from "./components/Screening";
-export { PaperLink } from "./components/PaperLink";
+export { PaperLink, paperPath } from "./components/PaperLink";

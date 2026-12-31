@@ -8,7 +8,7 @@ import {
   type AsyncRouteComponent,
 } from "@tanstack/react-router";
 import { DisplayControls } from "@metacensus/library-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { Footer, FooterColumn } from "@/components/Footer";
 import { KeyWarning } from "@/components/KeyWarning";
@@ -51,6 +51,7 @@ const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "Topics
 const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
 const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
 const Papers = lazyRouteComponent(() => import("@/features/papers"), "Papers");
+const ScreeningDrawer = lazyRouteComponent(() => import("@/features/paper"), "ScreeningDrawer");
 const TopicPaper = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page"));
 const MembersPage = lazyRouteComponent(() => import("@/features/members"), "MembersPage");
 const ConsensusStatementsPage = lazyRouteComponent(() => import("@/features/consensus-statements"), "ConsensusStatementsPage");
@@ -255,12 +256,27 @@ const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
   head: topicPapersTab.head,
+  // `paper` opens that paper's screening drawer beside the list.
+  validateSearch: (search: Record<string, unknown>) => ({
+    paper: typeof search.paper === "string" && search.paper ? search.paper : undefined,
+  }),
   component: rendering(function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
+    const { paper } = topicPapersRoute.useSearch();
+    const navigate = topicPapersRoute.useNavigate();
     return (
       <>
         {topicPapersTab.heading}
         <Papers topicId={topicId} />
+        {paper && (
+          <Suspense fallback={null}>
+            <ScreeningDrawer
+              topicId={topicId}
+              paperId={paper}
+              onClose={() => void navigate({ search: (prev) => ({ ...prev, paper: undefined }), resetScroll: false })}
+            />
+          </Suspense>
+        )}
       </>
     );
   }, Papers),
