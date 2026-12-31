@@ -200,15 +200,15 @@ test.describe("an account with one key", () => {
   });
 });
 
-test.describe("a log-in whose key list cannot be read", () => {
-  test.use({ enrolled: false, tolerated: [`${api}/self/key`] });
+test.describe("a log-in whose live keys cannot be read", () => {
+  test.use({ enrolled: false, tolerated: [`${api}/self/credential`] });
 
   test("meets no one-key warning", async ({ page }) => {
     const mine = await passkey();
     await authenticator(page, "internal", mine.pkcs8);
     const challenges = await serve(page, mine.kid);
     let reads = 0;
-    await page.route(`**${api}/self/key`, (route) => {
+    await page.route(`**${api}/self/credential`, (route) => {
       reads++;
       return route.fulfill({ status: 500, contentType: "text/plain", body: "down" });
     });
@@ -217,8 +217,8 @@ test.describe("a log-in whose key list cannot be read", () => {
     await signIn(page);
 
     await expect(page).toHaveURL(/\/dashboard$/);
-    // The read is retried twice before it fails.
-    await expect.poll(() => reads, { timeout: 20_000 }).toBe(3);
+    // The count's read is retried twice before it fails; log-in may read them once more, to tell the password manager.
+    await expect.poll(() => reads, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
     await expect(page.getByRole("banner").getByRole("button", { name: "Test User", exact: true })).toBeVisible();
     await expect(page.getByText("Add a backup key")).toHaveCount(0);
   });

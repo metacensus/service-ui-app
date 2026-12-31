@@ -63,7 +63,10 @@ function Row({ kind, custody, recorded, here, keyId, ending }: RowProps) {
   );
 }
 
-/** The keys the account holds: the sign-up key, then each listed key. A failed read is not an empty list. */
+/**
+ * The keys the account holds: the sign-up key, then each listed key. A failed read is not an empty list, nor a failed
+ * read of the revocations a list with none removed.
+ */
 export function KeyList({
   signedUp,
   listed,
@@ -71,6 +74,7 @@ export function KeyList({
   device,
   signed,
   revocations,
+  revocationsFailed = false,
 }: {
   signedUp?: string;
   listed?: KeyRecord[];
@@ -78,6 +82,7 @@ export function KeyList({
   device?: ThisDevice;
   signed?: SignedKeys;
   revocations?: KeyRevocationRecord[];
+  revocationsFailed?: boolean;
 }) {
   const rows = endings([signed?.ids.signUp, ...(listed ?? []).map((key) => signed?.ids.listed[key.id])], revocations);
   const revoked = rows.filter((row) => row.revoked).length;
@@ -86,9 +91,11 @@ export function KeyList({
       <p>
         {failed
           ? "We couldn't check which keys your account holds."
-          : listed
-            ? `${counted(listed.length + 1, "key")}${revoked ? `, ${revoked} removed` : ""}`
-            : "Checking your keys…"}
+          : !listed
+            ? "Checking your keys…"
+            : revocationsFailed
+              ? `${counted(listed.length + 1, "key")}. We couldn't check which were removed.`
+              : `${counted(listed.length + 1, "key")}${revoked ? `, ${revoked} removed` : ""}`}
       </p>
       <ul className="mt-2">
         <Row
@@ -130,8 +137,9 @@ export function Keys() {
   // A read with no handle is an account whose passkeys the store does not hold, and one with a malformed handle a read
   // gone wrong: either way a new key never takes a fresh handle.
   const account = accountOf(credentials.data);
-  const unread = keys.isError || credentials.isError || (credentials.isSuccess && !account);
-  const alone = keyCount(keys, revocations) === "one";
+  const unread = keys.isError || credentials.isError || revocations.isError || (credentials.isSuccess && !account);
+  // A page that offers Check again makes no claim of the count beside it.
+  const alone = !unread && keyCount(credentials) === "one";
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
       <h2 id="keys-heading" className="text-2xl font-medium">
@@ -150,9 +158,10 @@ export function Keys() {
           device={device}
           signed={signed}
           revocations={revocations.data}
+          revocationsFailed={revocations.isError}
         />
       </div>
-      {!keys.isPending && !revocations.isPending && (
+      {!keys.isPending && !credentials.isPending && !revocations.isPending && (
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
           <div className="mt-2">
@@ -161,6 +170,7 @@ export function Keys() {
               onClick={() => {
                 void keys.refetch();
                 void credentials.refetch();
+                void revocations.refetch();
               }}
             >
               Check again

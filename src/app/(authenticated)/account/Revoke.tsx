@@ -9,7 +9,7 @@ import { isChoice, saveFailure, signRow, SignPrompt, signsProps } from "@/compon
 import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { apiClient, rateLimitMessage } from "@/lib/apiClient";
-import { revocationsQuery } from "@/lib/keys";
+import { keysQuery } from "@/lib/keys";
 import { failureText } from "@/lib/failure";
 import queryClient from "@/lib/queryClient";
 import { LOGIN_PATH } from "@/lib/session";
@@ -54,7 +54,7 @@ export function RevokeKey({ keyId, name, leavesOne }: { keyId: string; name: str
   );
   const close = () => {
     setOpen(false);
-    if (revoke.error instanceof ApiError && revoke.error.status === 409) void queryClient.invalidateQueries({ queryKey: revocationsQuery.queryKey });
+    if (revoke.error instanceof ApiError && revoke.error.status === 409) void queryClient.invalidateQueries({ queryKey: keysQuery.queryKey });
     revoke.reset();
   };
   const failed = revoke.isError && !isChoice(revoke.error);

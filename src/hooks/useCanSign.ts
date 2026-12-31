@@ -1,5 +1,5 @@
 import queryClient from "@/lib/queryClient";
-import { keyCount, keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery, keyCount } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { useQuery } from "@tanstack/react-query";
 import { canSignQuery } from "./keys";
@@ -32,7 +32,7 @@ export type KeyAttention = "second-key" | "no-device-key";
  */
 export function useKeyAttention(): KeyAttention | undefined {
   const canSign = useCanSign();
-  const count = keyCount(useQuery(keysQuery, queryClient), useQuery(revocationsQuery, queryClient));
+  const count = keyCount(useQuery(credentialsQuery, queryClient));
   if (canSign === "no") return "no-device-key";
   return count === "one" ? "second-key" : undefined;
 }
