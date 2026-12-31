@@ -33,7 +33,7 @@ services:
           'sentinel monitor primary valkey 6379 1' > /tmp/sentinel.conf
         exec valkey-sentinel /tmp/sentinel.conf
     healthcheck:
-      test: ["CMD-SHELL", "valkey-cli -p 26379 sentinel get-master-addr-by-name primary | grep -q valkey"]
+      test: ["CMD-SHELL", "valkey-cli -p 26379 sentinel get-master-addr-by-name primary | grep -qx valkey"]
       interval: 1s
       retries: 30
 
@@ -41,8 +41,6 @@ services:
     image: metacensus/service-api-standard:v0.11.0@sha256:4aecc52e101b3bd5a26e06c3c9bd5b96e980c13395ec589c05bf399804273ef5
     depends_on:
       db:
-        condition: service_healthy
-      valkey:
         condition: service_healthy
       valkey-sentinel:
         condition: service_healthy
