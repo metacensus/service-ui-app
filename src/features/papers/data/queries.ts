@@ -1,7 +1,9 @@
 import { apiClient } from "@/lib/apiClient";
 import type { Paper, Publication } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
+import type { Entries } from "../model/identifiers";
 import { SCREENINGS } from "../model/screening";
+import { resolveAll } from "./resolve";
 
 export type PaperRow = Paper & { publication: Publication };
 
@@ -33,4 +35,13 @@ export const paperScreeningQuery = (topicId: string, paperId: string) =>
     queryKey: [...screeningKey(topicId), "paper", paperId],
     queryFn: async () =>
       (await apiClient.listPropsSigned({ topicId, paperId })).filter((prop) => prop.content?.subject?.paperId === paperId),
+  });
+
+/** The entries of a list resolved; they stay as read until the dialog's list changes. */
+export const resolvedQuery = (parsed: Entries, report: (done: number) => void) =>
+  queryOptions({
+    queryKey: ["resolved", parsed.entries],
+    queryFn: () => resolveAll(parsed, report),
+    staleTime: Infinity,
+    retry: false,
   });

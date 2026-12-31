@@ -460,7 +460,7 @@ test.describe("the papers views", () => {
     await answerTopicPapers(page, papersOf(2));
     await page.goto("/topics/t1/topic-papers");
     await expect(viewLink(page, "Papers · 2")).toHaveAttribute("aria-current", "page");
-    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
     await expect(page.getByLabel("Search term")).toHaveCount(0);
   });
 
@@ -473,7 +473,7 @@ test.describe("the papers views", () => {
 
     await viewLink(page, "Papers · 2").click();
     await expect(page).toHaveURL(/\/topic-papers\?view=papers$/);
-    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
 
     await viewLink(page, "Search PubMed").click();
     await expect(page).toHaveURL(/\/topic-papers\?view=search$/);
@@ -514,9 +514,10 @@ test.describe("the papers views", () => {
   test("a non-member sees the papers alone, with no Search PubMed and no Add", async ({ page }) => {
     await answerPapers(page, () => 200);
     await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
+    await page.route(`**${api}/user/u2`, (route) => route.fulfill(json({ id: "u2", name: "Other Member" })));
     await answerTopicPapers(page, papersOf(2));
     await page.goto("/topics/t1/topic-papers?view=search");
-    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Papers views" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add by DOI or PMID" })).toHaveCount(0);
     await expect(page.getByLabel("Search term")).toHaveCount(0);
@@ -544,7 +545,7 @@ test("a list of identifiers is looked up, one row each, and the chosen ones adde
 
   await expect(dialog.getByRole("row", { name: /2021\sSmith/ })).toBeVisible();
   await expect(dialog.getByRole("row", { name: /2021\sJones/ })).toBeVisible();
-  await expect(dialog.getByText("nope is not a DOI or a PMID.")).toBeVisible();
+  await expect(dialog.getByText("nope is not a DOI, a PMID or a PMCID.")).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Add 2 selected" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Add 2 selected" }).click();
 
@@ -581,5 +582,5 @@ test("an import stays open on its summary, and the papers view then counts and l
   await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers?view=papers");
   await list.click();
   await expect(viewLink(page, "Papers · 1")).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+  await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
 });

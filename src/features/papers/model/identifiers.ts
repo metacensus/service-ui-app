@@ -1,12 +1,14 @@
-/** A PMID, bare or labelled. */
-const PMID = /^(?:pmid:)?\d+$/i;
-/** A DOI, bare, labelled `doi:` or as a doi.org address. */
-const DOI = /^(?:doi:|https?:\/\/(?:dx\.)?doi\.org\/)?10\.\d+(?:\.\d+)*\/\S+$/i;
+/** A PMID, bare or labelled, as the server reads one: a positive integer of at most ten digits. */
+const PMID = /^(?:pmid:)?[1-9]\d{0,9}$/i;
+/** A PMCID, "PMC" and digits, or the digits alone, which the server reads as a PMID. */
+const PMCID = /^PMC\d+$/i;
+/** A DOI as the server reads one: `10.<registrant>/<suffix>`, bare or after `doi:` or a doi.org address. */
+const DOI = /^(?:doi:|https?:\/\/(?:dx\.)?doi\.org\/)*10\.\d{4,9}\/\S+$/i;
 
 export type Entries = {
   /** Each entry once, in the order typed; a DOI's case does not tell two apart. */
   entries: string[];
-  /** The entries that are neither a DOI nor a PMID. */
+  /** The entries that are not an identifier the server reads. */
   invalid: string[];
 };
 
@@ -19,8 +21,8 @@ export function parseEntries(text: string): Entries {
     seen.add(key);
     return true;
   });
-  return { entries, invalid: entries.filter((entry) => !PMID.test(entry) && !DOI.test(entry)) };
+  return { entries, invalid: entries.filter((entry) => !PMID.test(entry) && !PMCID.test(entry) && !DOI.test(entry)) };
 }
 
-/** What an entry that is neither a DOI nor a PMID says on its row. */
-export const notIdentifier = (entry: string): string => `${entry} is not a DOI or a PMID.`;
+/** What an entry that is not an identifier the server reads says on its row. */
+export const notIdentifier = (entry: string): string => `${entry} is not a DOI, a PMID or a PMCID.`;

@@ -1,8 +1,7 @@
 import { Button, DataTable, type DataTableColumn, StatusLine } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { papersQuery } from "../data/queries";
-import { resolvedQuery } from "../data/resolve";
+import { papersQuery, resolvedQuery } from "../data/queries";
 import { hitKey, type ImportProgress, importRun, runLine } from "../import/data/hits";
 import { useHitNames } from "../import/data/names";
 import type { HitRow } from "../import/data/queries";

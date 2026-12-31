@@ -108,7 +108,11 @@ export function Papers({ topicId, view }: { topicId: string; view?: PapersView }
   const [adding, setAdding] = useState(false);
   const { waiting } = useWaitingPapers(topicId);
   const question = questionOf(useProps(topicId).data ?? [])?.content.description;
-  const shown = viewShown(view, member, papers.data?.length, papers.isError);
+  const opened = viewShown(view, member, papers.data?.length, papers.isError);
+  // The view a member first lands on holds while the page is open, so an import into an empty topic stays on its summary.
+  const [landed, setLanded] = useState<PapersView>();
+  if (opened && !landed && !view) setLanded(opened);
+  const shown = view || !member ? opened : (landed ?? opened);
   const here = pagesOf(topicId).papers;
 
   // Screening the papers that wait is the page's one primary action while any wait.

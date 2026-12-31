@@ -16,8 +16,11 @@ import { ImportPapers } from "./ImportPapers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// jsdom has no ResizeObserver, which DataTable reads to size its columns.
-beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+// jsdom has no ResizeObserver, which DataTable reads to size its columns, and no getAnimations, which Swap reads.
+beforeAll(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value: () => [] });
+});
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;

@@ -17,8 +17,11 @@ import { IdentifierRows } from "./IdentifierRows";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// jsdom has no ResizeObserver, which DataTable reads to size its columns.
-beforeAll(() => vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} }));
+// jsdom has no ResizeObserver, which DataTable reads to size its columns, and no getAnimations, which Swap reads.
+beforeAll(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Object.defineProperty(Element.prototype, "getAnimations", { configurable: true, value: () => [] });
+});
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;
@@ -78,7 +81,7 @@ describe("several identifiers", () => {
     expect(text()).toContain("In the topic");
     expect(text()).toContain("2021\u00a0Jones");
     expect(text()).toContain("No paper with that identifier.");
-    expect(text()).toContain("bad is not a DOI or a PMID.");
+    expect(text()).toContain("bad is not a DOI, a PMID or a PMCID.");
     expect(text()).toContain("3 of 5 identifiers resolved; 2 did not.");
     expect(button("Add 2 selected")).toBeDefined();
   });

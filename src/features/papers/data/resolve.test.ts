@@ -51,7 +51,7 @@ describe("resolveAll", () => {
 
     const resolved = await resolveAll(parseEntries("12ab 222"), () => {}, writes as never);
 
-    expect(resolved[0]).toEqual({ entry: "12ab", error: "12ab is not a DOI or a PMID." });
+    expect(resolved[0]).toEqual({ entry: "12ab", error: "12ab is not a DOI, a PMID or a PMCID." });
     expect(writes.createPublication).toHaveBeenCalledTimes(1);
   });
 

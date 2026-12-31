@@ -1,6 +1,5 @@
 import { apiClient } from "@/lib/apiClient";
 import type { Publication, UnsignedClient } from "@metacensus/library-api";
-import { queryOptions } from "@tanstack/react-query";
 import { type Entries, notIdentifier } from "../model/identifiers";
 import { requestOf, resolveError } from "../model/publication";
 
@@ -44,12 +43,3 @@ async function resolveEntry(
     return { entry, error: resolveError(error) ?? "The lookup failed. Try again." };
   }
 }
-
-/** The entries of a list resolved; they stay as read until the dialog's list changes. */
-export const resolvedQuery = (parsed: Entries, report: (done: number) => void) =>
-  queryOptions({
-    queryKey: ["resolved", parsed.entries],
-    queryFn: () => resolveAll(parsed, report),
-    staleTime: Infinity,
-    retry: false,
-  });
