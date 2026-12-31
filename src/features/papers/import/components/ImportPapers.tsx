@@ -93,16 +93,14 @@ type ImportPapersProps = {
   topicId: string;
   /** After an import adds at least one paper. */
   onSuccess?: () => void;
-  /** When the run summary's link to the topic's papers is followed. */
-  onShowPapers?: () => void;
 };
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
  * are added to the topic one after another.
  */
-export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersProps) {
-  const papersLink = useRouterLink()(pagesOf(topicId).papers);
+export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
+  const papersLink = useRouterLink()(pagesOf(topicId).papers, { view: "papers" });
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -149,9 +147,11 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
     const { progress: run, left } = await importRun(topicId, chosen, setProgress);
     const { added } = run;
     setSelected(left);
-    await queryClient.invalidateQueries({
-      queryKey: hitsQuery(topicId, submitted).queryKey,
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: hitsQuery(topicId, submitted).queryKey }),
+      // What the run added shows in the papers view at once, whether or not every hit took.
+      queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey }),
+    ]);
     if (left.length === 0) {
       const already = chosen.length - added;
       toast.show({
@@ -315,10 +315,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
                 <Button
                   variant="secondary"
                   href={papersLink.href}
-                  onClick={(event) => {
-                    papersLink.linkProps.onClick?.(event);
-                    onShowPapers?.();
-                  }}
+                  {...papersLink.linkProps}
                 >
                   Show the topic&apos;s papers
                 </Button>

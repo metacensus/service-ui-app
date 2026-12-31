@@ -98,7 +98,7 @@ const openScreening = async (page: Page, paper: Paper) => {
 
 const lookUp = async (page: Page) => {
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Add paper" }).first().click();
+  await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("DOI or PMID").fill("12345");
   await dialog.getByRole("button", { name: "Look up" }).click();
@@ -122,7 +122,7 @@ test.describe("signed in", () => {
     await page.goto("/topics/t1/topic-papers");
     await expect(page.getByRole("link", { name: /^Paper: 2021\sSmith/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    for (const name of ["Import from PubMed", "Add paper", "Columns"]) {
+    for (const name of ["Add by DOI or PMID", "Columns"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -423,33 +423,134 @@ test("after Add paper, the dialog offers the paper's page and Add another", asyn
   await expect(dialog.getByLabel("DOI or PMID")).toHaveValue("");
 });
 
-test("an import stays open on its summary, with a link to the topic's papers", async ({ context, page }) => {
+/** The papers route answers `rows` as the topic's papers and, once a POST adds one, `added`. */
+const answerTopicPapers = async (page: Page, rows: Paper[], added?: Paper) => {
+  let taken = false;
+  await page.route(`**${api}/topic/t1/paper`, (route) => {
+    if (route.request().method() === "POST" && added) {
+      taken = true;
+      return route.fulfill(json(added));
+    }
+    return route.fulfill(json({ items: taken && added ? [...rows, added] : rows }));
+  });
+};
+
+const papersOf = (n: number): Paper[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `p${i + 1}`,
+    recorded: "2026-01-02T00:00:00Z",
+    topicId: "t1",
+    publicationId: "pub1",
+    authorId: "u1",
+    publication: { ...publication, authors: [{ family: `Family${i + 1}`, given: "Ada", literal: "", orcid: "" }] },
+  }));
+
+const viewLink = (page: Page, name: string | RegExp) => page.getByRole("navigation", { name: "Papers views" }).getByRole("link", { name });
+
+test.describe("the papers views", () => {
+  test.use({ signedIn: true });
+
+  test("a topic with no papers opens on Search PubMed, and one with papers on its papers, the tab reading the count", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await page.goto("/topics/t1/topic-papers");
+    await expect(viewLink(page, "Search PubMed")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("Search term")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import from PubMed" })).toHaveCount(0);
+
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers");
+    await expect(viewLink(page, "Papers · 2")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+    await expect(page.getByLabel("Search term")).toHaveCount(0);
+  });
+
+  test("?view=search opens the search over papers, and switching views updates the address", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers?view=search");
+    await expect(viewLink(page, "Search PubMed")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("Search term")).toBeVisible();
+
+    await viewLink(page, "Papers · 2").click();
+    await expect(page).toHaveURL(/\/topic-papers\?view=papers$/);
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+
+    await viewLink(page, "Search PubMed").click();
+    await expect(page).toHaveURL(/\/topic-papers\?view=search$/);
+    await expect(page.getByLabel("Search term")).toBeVisible();
+  });
+
+  test("Add by DOI or PMID sits beside both views and opens its dialog", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await answerTopicPapers(page, papersOf(1));
+    for (const view of ["papers", "search"]) {
+      await page.goto(`/topics/t1/topic-papers?view=${view}`);
+      await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
+      await expect(page.getByRole("dialog").getByLabel("DOI or PMID")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("the search view puts the topic's question on one line above the term", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const question: PropSigned = {
+      id: "q1",
+      recorded: "2026-01-01T00:00:00Z",
+      authorId: "u1",
+      content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does sleep help memory?" } as PropSigned["content"],
+    };
+    // The screening reads filter by type and get none; the question's read has no filter.
+    await page.route(`**${api}/topic/t1/prop*`, (route) =>
+      route.fulfill(json({ items: new URL(route.request().url()).searchParams.has("type") ? [] : [question] }))
+    );
+    await page.goto("/topics/t1/topic-papers?view=search");
+    const line = page.getByText("Question: Does sleep help memory?");
+    await expect(line).toBeVisible();
+    const [above, term] = [await line.boundingBox(), await page.getByLabel("Search term").boundingBox()];
+    expect(above!.y).toBeLessThan(term!.y);
+    expect(above!.height).toBeLessThan(40);
+  });
+
+  test("a non-member sees the papers alone, with no Search PubMed and no Add", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers?view=search");
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Papers views" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add by DOI or PMID" })).toHaveCount(0);
+    await expect(page.getByLabel("Search term")).toHaveCount(0);
+  });
+});
+
+test("an import stays open on its summary, and the papers view then counts and lists what it added", async ({ context, page }) => {
   await registerPasskey(context, page);
   await answerPapers(page, () => 200);
+  const added: Paper = { ...papersOf(1)[0], id: "p9" };
+  await answerTopicPapers(page, [], added);
   await page.route(`**${api}/topic/t1/hit*`, (route) =>
     route.fulfill(json({ items: [{ publication: { ...publication, id: "" } }], searched: "2026-01-02T00:00:00Z" }))
   );
   await page.route(`**${api}/publication*`, (route) => route.fulfill(json(publication)));
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Import from PubMed" }).click();
-  const drawer = page.getByRole("dialog", { name: "Import from PubMed" });
-  await drawer.getByLabel("Search term").fill("sleep");
-  await drawer.getByRole("button", { name: "Search PubMed" }).click();
-  const select = drawer.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
+  await page.getByLabel("Search term").fill("sleep");
+  await page.getByRole("button", { name: "Search PubMed" }).click();
+  const select = page.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
   // The hits table redraws as the search settles, so the check retries until it holds.
   await expect(async () => {
     await select.focus();
     if (!(await select.isChecked())) await page.keyboard.press("Space");
     await expect(select).toBeChecked({ timeout: 1000 });
   }).toPass();
-  await drawer.getByRole("button", { name: "Add 1 selected" }).click();
+  await page.getByRole("button", { name: "Add 1 selected" }).click();
 
-  await expect(drawer.getByText("1 of 1 done.")).toBeVisible();
-  await expect(drawer).toBeVisible();
-  const list = drawer.getByRole("link", { name: "Show the topic's papers" });
+  await expect(page.getByText("1 of 1 done.")).toBeVisible();
+  await expect(viewLink(page, "Papers · 1")).toBeVisible();
+  const list = page.getByRole("link", { name: "Show the topic's papers" });
   await list.scrollIntoViewIfNeeded();
-  await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers");
+  await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers?view=papers");
   await list.click();
-  await expect(drawer).toHaveCount(0);
+  await expect(viewLink(page, "Papers · 1")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("row", { name: /2021\sFamily1/ })).toBeVisible();
 });

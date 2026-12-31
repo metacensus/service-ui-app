@@ -30,6 +30,7 @@ import { LOGIN_PATH } from "@/lib/session";
 // load still has a page to show.
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 import ErrorPage from "@/app/(marketing)/error/page";
+import { papersSearch } from "@/features/papers/model/view";
 import { analysisSearch, walkSearch } from "@/features/analysis/model/place";
 import { sandboxOf } from "@/features/workbench/entry/model";
 import { topicsSearch } from "@/features/topics/topicsSearch";
@@ -254,13 +255,15 @@ const topicPapersTab = topicTab("Papers");
 const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
+  validateSearch: papersSearch,
   head: topicPapersTab.head,
   component: rendering(function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
+    const { view } = topicPapersRoute.useSearch();
     return (
       <>
         {topicPapersTab.heading}
-        <Papers topicId={topicId} />
+        <Papers topicId={topicId} view={view} />
       </>
     );
   }, Papers),
