@@ -1,6 +1,5 @@
 {
   "_analysis": 140,
-  "_device-link": 50,
   "_members": 60,
   "_papers": 80,
   "_protocol": 70,
@@ -15,8 +14,7 @@
   "src/app/(authenticated)/topics/[topicId]/topic-review/results/page.tsx": 100,
   "src/app/(authenticated)/topics/[topicId]/topic-review/schema/page.tsx": 140,
   "src/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page.tsx": 160,
-  "src/app/(marketing)/add-key/preview/page.tsx": 70,
-  "src/app/(marketing)/device/page.tsx": 50,
+  "src/app/(marketing)/add-key/page.tsx": 30,
   "src/app/(marketing)/log-in/page.tsx": 10,
   "src/app/(marketing)/sign-up/page.tsx": 40,
   "src/components/partials/TopicLayout.tsx": 110,

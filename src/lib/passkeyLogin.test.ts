@@ -261,7 +261,7 @@ describe("logInWithPasskey under the Signal API", () => {
 
   it.each([
     [
-      "a plain unauthenticated refusal, as for a passkey an open device link holds",
+      "a plain unauthenticated refusal",
       refusal(401, "unauthenticated"),
       { status: 401, failure: { code: "unauthenticated" } },
     ],
@@ -282,17 +282,6 @@ describe("logInWithPasskey under the Signal API", () => {
     });
 
     expect(error).toBe(offline);
-    expect(signal).not.toHaveBeenCalled();
-  });
-
-  it("asks a device link's sign-in for the link's passkey alone, and on unknown_key sends no signal and says it joined no account", async () => {
-    get.mockImplementation(holding(keys));
-    serving("any", refusal(401, "unknown_key"));
-
-    const error = await logInWithPasskey(challenge, { linking: rawId }).catch((e: unknown) => e);
-
-    expect(get.mock.calls[0][0]?.publicKey?.allowCredentials).toEqual([{ type: "public-key", id: rawId }]);
-    expect(error).toMatchObject({ reason: "unlinked" });
     expect(signal).not.toHaveBeenCalled();
   });
 
@@ -479,15 +468,12 @@ describe("signalAcceptedCredentials", () => {
     expect(reads()).toHaveLength(0);
   });
 
-  it.each([
-    ["a login", {}],
-    ["a device link's sign-in", { linking: rawId }],
-  ])("runs after %s stores its key", async (_, options) => {
+  it("runs after a login stores its key", async () => {
     get.mockImplementation(holding(keys));
     serving(await keyId(keys.publicKey));
     listingAs(listing);
 
-    await logInWithPasskey(challenge, options);
+    await logInWithPasskey(challenge);
 
     await vi.waitFor(() => expect(signalAll).toHaveBeenCalledOnce());
     expect(await getPasskey()).toBeDefined();

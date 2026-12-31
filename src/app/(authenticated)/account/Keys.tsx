@@ -1,14 +1,14 @@
 import type { KeyRecord, KeyRevocationRecord } from "@metacensus/library-api";
-import { Chip, counted, longDate } from "@metacensus/library-ui";
+import { Button, Chip, counted, longDate } from "@metacensus/library-ui";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useNavigate, useRouter, useSearch } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 
+import { AddKeyDialog, invitePending } from "@/features/add-key";
 import { useSelf } from "@/hooks/useGetUserId";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
 import { accountOf, credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
-import { AddKey } from "./AddKey";
 import { KEEP_LIVE, RevokeKey } from "./Revoke";
 import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } from "./queries";
 
@@ -123,7 +123,11 @@ export const sentToAdd = (keys: { data?: unknown[]; isError: boolean }, carriesR
 
 export function Keys() {
   const router = useRouter();
-  const redirect = useSearch({ strict: false })[RETURN_PARAM];
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false });
+  const redirect = search[RETURN_PARAM];
+  // Sign-up lands here asking to add a key, and a tab that showed a link before a reload resumes it.
+  const [adding, setAdding] = useState(() => search.addKey === true || invitePending());
   const returnTo = returnPath(redirect);
   const carriesReturn = typeof redirect === "string";
   const { data: self } = useSelf();
@@ -133,10 +137,11 @@ export function Keys() {
   const { data: signed } = useQuery(signedKeysQuery, queryClient);
   const { data: revocations } = useQuery(revocationsQuery, queryClient);
   const sentHere = useRef(false);
+  // Once a key is added, the account goes on where it was headed, after the dialog that added it closes.
   useEffect(() => {
     if (sentToAdd(keys, carriesReturn)) sentHere.current = true;
-    else if (keys.data && sentHere.current) router.history.push(returnTo);
-  }, [keys.data, keys.isError, router, returnTo, carriesReturn]);
+    else if (keys.data && sentHere.current && !adding) router.history.push(returnTo);
+  }, [keys.data, keys.isError, router, returnTo, carriesReturn, adding]);
 
   // A read with no handle is an account whose passkeys the store does not hold, and one with a malformed handle a read
   // gone wrong: either way a new key never takes a fresh handle.
@@ -162,14 +167,29 @@ export function Keys() {
       {!keys.isPending && (
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
-          <AddKey
-            account={account}
-            unread={unread}
-            onRetry={() => {
-              void keys.refetch();
-              void credentials.refetch();
-            }}
-          />
+          <div className="mt-2">
+          {unread ? (
+            <Button
+              onClick={() => {
+                void keys.refetch();
+                void credentials.refetch();
+              }}
+            >
+              Check again
+            </Button>
+          ) : (
+            <Button onClick={() => setAdding(true)}>Add a key</Button>
+          )}
+          </div>
+          {adding && !unread && (
+            <AddKeyDialog
+              account={account}
+              onClose={() => {
+                setAdding(false);
+                if (search.addKey) void navigate({ to: ".", search: (prev) => ({ ...prev, addKey: undefined }), hash: "keys", replace: true });
+              }}
+            />
+          )}
         </>
       )}
     </section>

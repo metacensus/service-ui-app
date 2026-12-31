@@ -1,3 +1,5 @@
+import { ApiError } from "@metacensus/library-api";
+
 /** Each way adding a key stops short of done. */
 export type Stop = "expired" | "used" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
 
@@ -37,14 +39,20 @@ export const stops: Record<Stop, StopCopy> = {
 /** A refusal from the key-request routes: its status and the code its body names. */
 export type Refusal = { status: number; code?: string };
 
+/** The refusal an API failure is, or none for a failure that never reached the API. */
+export const refusalOf = (error: unknown): Refusal | undefined =>
+  error instanceof ApiError ? { status: error.status, code: error.failure?.code } : undefined;
+
 /**
  * The stop a refusal is, or none for a failure the screen states and lets the person retry, such as a possession the
- * server could not verify. A 404 is the request gone, expired or never made, unless it names the account; a 401 on a
- * renewal names the account removed.
+ * server could not verify. A 404 is the request gone, expired or never answered, unless it names the account; a 409 is
+ * a request, a key or a session already taken, and a session secret the request was not posted with is the request
+ * taken by another device; a 401 on a renewal names the account removed.
  */
 export function stopOf({ status, code }: Refusal): Stop | undefined {
   if (status === 404) return code === "account_not_found" ? "accountGone" : "expired";
   if (status === 409) return "used";
+  if (status === 401 && code === "unauthenticated") return "used";
   if (status === 401 && code === "account_gone") return "accountGone";
   return undefined;
 }

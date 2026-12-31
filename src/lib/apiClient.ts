@@ -2,6 +2,8 @@ import {
   ApiError,
   apiPrefix,
   Client,
+  isFailure,
+  type KeyRequestSessionCreateRequest,
   type LoginRequest,
   type LogoutRequest,
   type LogoutResponse,
@@ -13,12 +15,13 @@ import { isUnserved } from "@/lib/failure";
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { logInHref } from "@/lib/returnPath";
-import { LOGIN_PATH } from "@/lib/session";
+import { LOGIN_PATH, markAccountGone } from "@/lib/session";
 
-/** A 401 from these is the caller's: a passkey no account holds, or no session left. */
+/** A 401 from these is the caller's: a passkey no account holds, no session left, or a key request's session secret refused. */
 const exempt = new Set(
   ["/login", "/signup", "/refresh"].map((path) => apiPrefix + path)
 );
+const exempted = (url: string): boolean => exempt.has(url) || new RegExp(`^${apiPrefix}/key-request/[^/]+/session$`).test(url);
 
 export const is4xx = (error: unknown): boolean =>
   error instanceof ApiError && error.status >= 400 && error.status < 500;
@@ -76,7 +79,7 @@ const apiTransport: typeof globalThis.fetch = async (input, init) => {
     init = { ...init, headers };
   }
   const response = await send(input, init);
-  if (response.status !== 401 || exempt.has(String(input))) return response;
+  if (response.status !== 401 || exempted(String(input))) return response;
   const retried = await apiClient.refresh().then(
     () => {
       const headers = new Headers(init?.headers);
@@ -143,6 +146,11 @@ class SessionClient extends Client {
     return super.login(req).then(this.#begin);
   }
 
+  /** A key request traded for a session begins one, as a login does. */
+  createKeyRequestSession(req: KeyRequestSessionCreateRequest): Promise<Session> {
+    return super.createKeyRequestSession(req).then(this.#begin);
+  }
+
   /** Signs with `passkey`, not the stored one: sign-up stores it only once this resolves. */
   async signUp(req: Parameters<Client["signUp"]>[0], passkey?: Passkey): Promise<Session> {
     enrolling = passkey;
@@ -157,7 +165,10 @@ class SessionClient extends Client {
   refresh(req: RefreshRequest = { refreshToken: "" }): Promise<Session> {
     if (this.#ended) return Promise.reject(new ApiError("POST", `${apiPrefix}/refresh`, 401, "logged out"));
     this.#refreshing ??= this.#refreshWaiting(req)
-      .then(this.#record)
+      .then(this.#record, (error: unknown) => {
+        if (isFailure(error, "account_gone")) markAccountGone();
+        throw error;
+      })
       .finally(() => {
         this.#refreshing = undefined;
       });

@@ -44,11 +44,9 @@ import TopicTabHeading from "@/components/partials/TopicTabHeading";
 
 const LogIn = lazyRouteComponent(() => import("@/app/(marketing)/log-in/page"));
 const SignUp = lazyRouteComponent(() => import("@/app/(marketing)/sign-up/page"));
-const AddDevicePage = lazyRouteComponent(() => import("@/app/(marketing)/device/page"));
-const AddKeyPreviewPage = lazyRouteComponent(() => import("@/app/(marketing)/add-key/preview/page"));
+const AddKeyPage = lazyRouteComponent(() => import("@/app/(marketing)/add-key/page"));
 const Dashboard = lazyRouteComponent(() => import("@/app/(authenticated)/dashboard/page"));
 const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/page"));
-const ApproveDevice = lazyRouteComponent(() => import("@/features/device-link"), "ApproveDevice");
 const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "TopicsPage");
 const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
 const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
@@ -192,21 +190,12 @@ const signUpRoute = createRoute({
   component: SignUp,
 });
 
-// A device with no key asks here; no session is needed.
-const addDeviceRoute = createRoute({
+// The device being added opens the link here, `/add-key#<id>.<userId>`; no session is needed.
+const addKeyRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: routes.app.device,
-  head: () => pageHead({ title: "Add this device" }),
-  component: AddDevicePage,
-});
-
-// The add-a-key screens, each drawn from a fixed state for review; nothing links here.
-const addKeyPreviewRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/add-key/preview",
-  validateSearch: (search: Record<string, unknown>) => ({ screen: typeof search.screen === "string" ? search.screen : undefined }),
-  head: () => pageHead({ title: "Add-a-key screens" }),
-  component: AddKeyPreviewPage,
+  path: routes.app.addKey,
+  head: () => pageHead({ title: "Add a key" }),
+  component: AddKeyPage,
 });
 
 // --- Authenticated routes --------------------------------------------------
@@ -220,16 +209,10 @@ const dashboardRoute = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: routes.app.account,
-  validateSearch: returnSearch,
+  // `addKey` opens the add-a-key dialog, as sign-up's landing does.
+  validateSearch: (search: Record<string, unknown>) => ({ ...returnSearch(search), ...(search.addKey === true && { addKey: true as const }) }),
   head: () => pageHead({ title: "Account" }),
   component: Account,
-});
-
-const approveDeviceRoute = createRoute({
-  getParentRoute: () => authenticatedLayoutRoute,
-  path: routes.app.approveDevice,
-  head: () => pageHead({ title: "Approve a device" }),
-  component: ApproveDevice,
 });
 
 const contributorsRoute = createRoute({
@@ -530,12 +513,10 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   logInRoute,
   signUpRoute,
-  addDeviceRoute,
-  addKeyPreviewRoute,
+  addKeyRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
     accountRoute,
-    approveDeviceRoute,
     contributorsRoute,
     topicsRoute,
     topicLayoutRoute.addChildren([

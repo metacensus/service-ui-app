@@ -11,7 +11,7 @@ type JoinActions = {
   press: () => void;
   cancel: () => void;
   retry: () => void;
-  logIn: () => void;
+  continue: () => void;
 };
 
 /** The page's heading for each screen. */
@@ -56,7 +56,7 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
               : "Your browser will ask you to confirm once more, to sign for the key it made."}
           </p>
           <StatusLine state={state.failed ? "failed" : state.prompting ? "busy" : "idle"}>
-            {state.failed ?? (state.prompting ? `Confirm ${3 - left} of 2` : undefined)}
+            {state.failed ?? (state.prompting ? `Confirm ${3 - left} of 2` : state.note)}
           </StatusLine>
           <ButtonRow
             other={cancel("Not my account")}
@@ -83,8 +83,8 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
     case "done":
       return (
         <>
-          <DonePanel title="This device can now log in">Log in here now, or any time later.</DonePanel>
-          <ButtonRow main={<Button onClick={on.logIn}>Log in</Button>} />
+          <DonePanel title="You're logged in on this device">Its key is on your account, and logs you in here from now on.</DonePanel>
+          <ButtonRow main={<Button onClick={on.continue}>Continue</Button>} />
         </>
       );
     case "stopped":

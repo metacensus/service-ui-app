@@ -11,10 +11,8 @@ import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
-import { badgesOn } from "@/test/badges";
 import { selfQuery } from "@/hooks/queries";
 
-import { ENROL_SIGNATURES } from "./AddKey";
 import { endings, KeyList, sentToAdd } from "./Keys";
 import { custodyOf, readSignedKeys, signedKeysQuery, thisDeviceQuery } from "./queries";
 
@@ -55,15 +53,13 @@ describe(routes.app.account, () => {
     expect(html).toContain("Log out");
   });
 
-  it("with one key opens Keys on the caution and the add-a-key buttons, which sign twice", async () => {
+  it("with one key opens Keys on the caution and the button that opens the add-a-key dialog", async () => {
     const html = await render([]);
 
     expect(html).toContain("Your account holds one key. If the device holding it is lost, so is the account.");
     expect(html).toContain("1 key");
     expect(html).toContain("Add a second key");
-    expect(html).toContain("Use your phone");
-    expect(badgesOn(html, "Add a key on another device")).toBe(ENROL_SIGNATURES);
-    expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
+    expect(html).toContain(">Add a key<");
   });
 
   it("with three live keys offers Revoke on each, naming the key it revokes", async () => {
@@ -105,7 +101,7 @@ describe(routes.app.account, () => {
     expect(html).toContain("Added passkey");
     expect(html).toContain("Made 3 Feb 2026");
     expect(html).not.toContain("Your account holds one key");
-    expect(html).toContain("Add a key on another device");
+    expect(html).toContain(">Add a key<");
   });
 });
 

@@ -6,7 +6,6 @@ export const routes = {
   app: {
     dashboard: "/dashboard",
     account: "/account",
-    device: "/device",
-    approveDevice: "/device/approve",
+    addKey: "/add-key",
   },
 };

@@ -4,55 +4,74 @@ import { passkeyReasons } from "@/lib/passkey";
 import { type JoinEvent, type JoinState, join, joinKept, joinStart, promptsLeft } from "./join";
 
 const link = { id: "r".repeat(43), userId: "u1" };
-const account = { name: "Jane Smith", email: "jane@example.org" };
+const account = { name: "Jane Smith", email: "j…@example.org" };
+const key = { credentialId: "Y3JlZA", publicKey: "pk" };
+const posted = { secret: "c2VjcmV0", expires: "2026-12-31T12:10:00Z" };
 const run = (state: JoinState, ...events: JoinEvent[]) => events.reduce(join, state);
 const asking: JoinState = { at: "ask", link, account, prompting: false };
+const waiting: JoinState = { at: "waiting", link, key, ...posted };
+type Asking = Extract<JoinState, { at: "ask" }>;
 
 describe("joinStart", () => {
-  it("reads the request when this tab kept nothing", () => {
+  it("reads the account when this tab kept nothing", () => {
     expect(joinStart(link)).toEqual({ at: "reading", link });
   });
 
-  it("returns to waiting when this tab kept a key for the same request", () => {
-    expect(joinStart(link, { ...link, keyRef: "k" })).toEqual({ at: "waiting", link, keyRef: "k" });
+  it("returns to waiting when this tab posted the same request", () => {
+    expect(joinStart(link, { ...link, key, ...posted })).toEqual(waiting);
   });
 
-  it("reads a different request afresh", () => {
-    expect(joinStart(link, { id: "s".repeat(43), userId: "u1", keyRef: "k" })).toEqual({ at: "reading", link });
+  it("reads the account again holding the key, when this tab made one and did not post it", () => {
+    expect(joinStart(link, { ...link, key })).toEqual({ at: "reading", link, key });
+  });
+
+  it.each([
+    ["another request", { id: "s".repeat(43), userId: "u1" }],
+    ["another account", { id: link.id, userId: "u2" }],
+  ])("reads %s afresh", (_, other) => {
+    expect(joinStart(link, { ...other, key, ...posted })).toEqual({ at: "reading", link });
   });
 });
 
 describe("join", () => {
-  it("asks, makes the key, signs for it, waits, and is done once approved", () => {
+  it("asks, makes the key, signs for it and posts, waits, and is done once the session is taken", () => {
     const states = [{ at: "reading", link } as JoinState];
     for (const event of [
       { type: "read", account },
       { type: "prompting" },
-      { type: "made", keyRef: "k" },
-      { type: "proved" },
+      { type: "made", key },
+      { type: "posted", ...posted },
       { type: "approved" },
     ] as JoinEvent[])
       states.push(join(states.at(-1)!, event));
     expect(states.map((state) => state.at)).toEqual(["reading", "ask", "ask", "ask", "waiting", "done"]);
-    expect(states[4]).toEqual({ at: "waiting", link, keyRef: "k" });
+    expect(states[4]).toEqual(waiting);
+  });
+
+  it("carries a kept key from reading into asking", () => {
+    expect(join({ at: "reading", link, key }, { type: "read", account })).toEqual({ ...asking, key });
   });
 
   it("counts the prompts still to come", () => {
-    expect(promptsLeft(asking as Extract<JoinState, { at: "ask" }>)).toBe(2);
-    expect(promptsLeft(run(asking, { type: "made", keyRef: "k" }) as Extract<JoinState, { at: "ask" }>)).toBe(1);
+    expect(promptsLeft(asking as Asking)).toBe(2);
+    expect(promptsLeft(run(asking, { type: "made", key }) as Asking)).toBe(1);
+  });
+
+  it("posts nothing before the key is made", () => {
+    expect(join(asking, { type: "posted", ...posted })).toBe(asking);
   });
 
   it("states a first prompt that did not finish and stays to try again", () => {
     expect(run(asking, { type: "prompting" }, { type: "promptFailed", reason: "cancelled" })).toEqual({
       ...asking,
-      failed: passkeyReasons.cancelled,
+      note: passkeyReasons.cancelled,
     });
   });
 
   it("stops with the key kept when the prompt after it fails, and Try again asks for the signature alone", () => {
-    const halfway = run(asking, { type: "prompting" }, { type: "made", keyRef: "k" }, { type: "promptFailed", reason: "cancelled" });
-    expect(halfway).toEqual({ at: "stopped", stop: "halfway", link, account, keyRef: "k" });
-    expect(join(halfway, { type: "retry" })).toEqual({ ...asking, keyRef: "k" });
+    const halfway = run(asking, { type: "prompting" }, { type: "made", key }, { type: "promptFailed", reason: "cancelled" });
+    expect(halfway).toEqual({ at: "stopped", stop: "halfway", link, account, key });
+    expect(join(halfway, { type: "retry" })).toEqual({ ...asking, key });
   });
 
   it("stops for a browser that cannot make passkeys, whatever it made", () => {
@@ -60,16 +79,19 @@ describe("join", () => {
   });
 
   it.each([
-    ["expired while waiting", { status: 404, code: "not_found" }, "expired"],
-    ["already used", { status: 409 }, "used"],
-    ["account gone", { status: 404, code: "account_not_found" }, "accountGone"],
-  ] as const)("stops %s", (_, refusal, stop) => {
-    const waiting: JoinState = { at: "waiting", link, keyRef: "k" };
-    expect(join(waiting, { type: "refused", refusal, message: "" })).toEqual({ at: "stopped", stop, link, keyRef: "k" });
+    ["expired while waiting", waiting, { status: 404, code: "not_found" }, "expired"],
+    ["already used, posting", { ...asking, key }, { status: 409, code: "already_exists" }, "used"],
+    ["already used, taking the session", waiting, { status: 409, code: "already_exists" }, "used"],
+    ["taken by another device's secret", waiting, { status: 401, code: "unauthenticated" }, "used"],
+    ["account gone, reading", { at: "reading", link }, { status: 404, code: "account_not_found" }, "accountGone"],
+    ["account gone, posting", { ...asking, key }, { status: 404, code: "account_not_found" }, "accountGone"],
+  ] as const)("stops %s", (_, from, refusal, stop) => {
+    expect(join(from as JoinState, { type: "refused", refusal, message: "" })).toMatchObject({ at: "stopped", stop, link });
   });
 
   it("states a refusal that is no stop and lets the press run again", () => {
-    expect(run(asking, { type: "prompting" }, { type: "refused", refusal: { status: 400 }, message: "Try again." })).toEqual({
+    const refusal = { status: 400, code: "signature_invalid" };
+    expect(run(asking, { type: "prompting" }, { type: "refused", refusal, message: "Try again." })).toEqual({
       ...asking,
       failed: "Try again.",
     });
@@ -80,10 +102,8 @@ describe("join", () => {
   });
 
   it("cancels from waiting, and from the stop that kept a key", () => {
-    expect(join({ at: "waiting", link, keyRef: "k" }, { type: "cancel" })).toMatchObject({ at: "stopped", stop: "cancelled" });
-    expect(join({ at: "stopped", stop: "halfway", link, account, keyRef: "k" }, { type: "cancel" })).toMatchObject({
-      stop: "cancelled",
-    });
+    expect(join(waiting, { type: "cancel" })).toMatchObject({ at: "stopped", stop: "cancelled" });
+    expect(join({ at: "stopped", stop: "halfway", link, account, key }, { type: "cancel" })).toMatchObject({ stop: "cancelled" });
   });
 
   it("holds a stop that ends the flow, and done", () => {
@@ -96,11 +116,13 @@ describe("join", () => {
 
 describe("joinKept", () => {
   it.each([
-    ["keeps the request and key while waiting", { at: "waiting", link, keyRef: "k" }, { ...link, keyRef: "k" }],
+    ["keeps the request, key and secret while waiting", waiting, { ...link, key, ...posted }],
+    ["keeps the request and key once the key is made", { ...asking, key }, { ...link, key }],
+    ["keeps the key through the stop that kept it", { at: "stopped", stop: "halfway", link, account, key }, { ...link, key }],
     ["clears once done", { at: "done" }, null],
-    ["clears on a stop", { at: "stopped", stop: "cancelled", link }, null],
+    ["clears on a stop that ends the flow", { at: "stopped", stop: "cancelled", link, key }, null],
     ["leaves it while reading", { at: "reading", link }, undefined],
-    ["leaves it while asking", asking, undefined],
+    ["leaves it while asking before the key", asking, undefined],
   ] as const)("%s", (_, state, kept) => {
     expect(joinKept(state as JoinState)).toEqual(kept);
   });

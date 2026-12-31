@@ -87,7 +87,7 @@ async function createAccount(page, origin, cdp, internal) {
   await page.getByLabel("Country").selectOption("US");
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
-    await page.waitForURL("**/account#keys");
+    await page.waitForURL("**/account?addKey=true#keys");
   } catch (error) {
     const notices = await page.locator('[role="alert"], [role="status"]').allTextContents();
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
@@ -115,7 +115,12 @@ async function createAccount(page, origin, cdp, internal) {
         credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
       });
   });
-  await page.getByRole("button", { name: "Add a key on another device", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a key" });
+  await page.getByRole("button", { name: "Add a key", exact: true }).click();
+  await dialog.getByRole("button", { name: /Use this browser/ }).click();
+  await dialog.getByRole("button", { name: "Make the key", exact: true }).click();
+  await dialog.getByRole("button", { name: "Add it to your account", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
   await page.waitForURL("**/dashboard");
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
   const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
@@ -129,7 +134,7 @@ async function createAccount(page, origin, cdp, internal) {
 
 /**
  * Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with a security key holding the enrolled credential alone.
- * The login starts from a signed-out visit to the approval page, and returns to it with the code from its hash filled in.
+ * The login starts from a signed-out visit to the account page, and returns to it.
  */
 async function logInWithSecondKey(page, origin, cdp, internal, { email, credential }) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
@@ -141,8 +146,8 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   // A fresh load, so the login starts from a page that holds no session state from the first sign-up.
   await page.goto("about:blank");
   // Waits on the redirect's URL rather than the page's load, so a navigation that loses the return path fails here by name.
-  await page.goto(new URL("/device/approve#BCDFGHJK", origin).href, { waitUntil: "commit" });
-  await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
+  await page.goto(new URL("/account", origin).href, { waitUntil: "commit" });
+  await page.waitForURL("**/log-in?redirect=%2Faccount");
   const selfRoute = await routeSelf(page, origin);
   let self;
   try {
@@ -153,10 +158,9 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   } finally {
     await selfRoute.stop();
   }
-  await page.waitForURL("**/device/approve#BCDFGHJK");
+  await page.waitForURL("**/account");
   assert.equal(self.content.email, email);
-  assert.equal(await page.getByLabel("Code").inputValue(), "BCDF-GHJK");
-  console.log("Logged in with the second key and returned to the approval page with its code.");
+  console.log("Logged in with the second key and returned to the account page.");
 }
 
 function parseRefreshPayload(text) {

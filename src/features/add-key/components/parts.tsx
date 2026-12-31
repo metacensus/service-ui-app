@@ -1,4 +1,4 @@
-import { Chip, longDate, Notice } from "@metacensus/library-ui";
+import { Chip, Notice } from "@metacensus/library-ui";
 import { ChevronRight, CircleCheck, Monitor, MonitorUp } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -70,21 +70,8 @@ export function StopNotice({ stop }: { stop: Stop }) {
 /** A device as the server parsed its name, and nothing more. */
 export const DeviceChip = ({ name }: { name: string }) => <Chip family="grey">{name}</Chip>;
 
-/** One of the account's keys: its device, the day it was added, and whether this device holds it. */
-export type KeyRowProps = { deviceName: string; added: Date; here: boolean };
-
-function KeyRow({ deviceName, added, here }: KeyRowProps) {
-  return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2">
-      <DeviceChip name={deviceName} />
-      <span className="text-sm text-mc-ink-secondary">Added {longDate(added)}</span>
-      {here && <Chip family="purple">This device</Chip>}
-    </li>
-  );
-}
-
-/** What a flow made, the account's keys where they changed, and room for the next step in the screen's row. */
-export function DonePanel({ title, children, keys }: { title: string; children?: ReactNode; keys?: KeyRowProps[] }) {
+/** What a flow made, with the next step in the screen's row. */
+export function DonePanel({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div role="status" className="flex flex-col gap-3">
       <p className="flex items-center gap-2 text-lg font-medium">
@@ -92,13 +79,6 @@ export function DonePanel({ title, children, keys }: { title: string; children?:
         {title}
       </p>
       {children && <p>{children}</p>}
-      {keys && (
-        <ul aria-label="Your keys">
-          {keys.map((key) => (
-            <KeyRow key={`${key.deviceName}${key.added.toISOString()}`} {...key} />
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

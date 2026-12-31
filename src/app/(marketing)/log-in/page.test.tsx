@@ -38,11 +38,11 @@ describe("log-in opened with a destination", () => {
   it("keeps the destination", async () => {
     router.update({
       ...router.options,
-      history: createMemoryHistory({ initialEntries: [`${LOGIN_PATH}?redirect=${encodeURIComponent("/device/approve#BCDFGHJK")}`] }),
+      history: createMemoryHistory({ initialEntries: [`${LOGIN_PATH}?redirect=${encodeURIComponent("/topics/t1#keys")}`] }),
     });
     await router.load();
 
-    expect(router.state.matches.at(-1)?.search).toEqual({ redirect: "/device/approve#BCDFGHJK" });
+    expect(router.state.matches.at(-1)?.search).toEqual({ redirect: "/topics/t1#keys" });
   });
 });
 

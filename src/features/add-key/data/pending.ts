@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import type { DialogPending } from "../model/dialog";
 import type { JoinPending } from "../model/join";
 
@@ -26,11 +28,32 @@ export function kept<T>(key: string, valid: (value: unknown) => value is T, stor
   };
 }
 
-const strings = (value: unknown, ...names: string[]): boolean =>
-  typeof value === "object" && value !== null && names.every((name) => typeof (value as Record<string, unknown>)[name] === "string");
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
-/** The device being added: its request and the key it made for it. */
-export const joinPending = kept<JoinPending>("mc.add-key.joining", (value): value is JoinPending => strings(value, "id", "userId", "keyRef"));
+const strings = (value: unknown, ...names: string[]): boolean =>
+  isObject(value) && names.every((name) => typeof value[name] === "string");
+
+/** Each named field absent, or a string. */
+const optionalStrings = (value: Record<string, unknown>, ...names: string[]): boolean =>
+  names.every((name) => value[name] === undefined || typeof value[name] === "string");
+
+/** The device being added: its request, the key it made for it, and the session secret once it posted. */
+export const joinPending = kept<JoinPending>(
+  "mc.add-key.joining",
+  (value): value is JoinPending =>
+    strings(value, "id", "userId") &&
+    isObject(value) &&
+    optionalStrings(value, "secret", "expires") &&
+    (value.key === undefined || strings(value.key, "credentialId", "publicKey"))
+);
 
 /** The signed-in dialog: the request its link carries. */
 export const dialogPending = kept<DialogPending>("mc.add-key.inviting", (value): value is DialogPending => strings(value, "id"));
+
+/** Writes what `toKept` says to keep of each state as it changes: a value, `null` to clear, `undefined` to leave as is. */
+export function useKept<S, T>(state: S, toKept: (state: S) => T | null | undefined, store: Kept<T>): void {
+  useEffect(() => {
+    const value = toKept(state);
+    if (value !== undefined) store.write(value);
+  }, [state, toKept, store]);
+}

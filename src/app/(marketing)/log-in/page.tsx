@@ -11,8 +11,8 @@ import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
-import { routes } from "@/lib/routes";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
+import { takeAccountGone } from "@/lib/session";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 
 import { AuthShell, authLink } from "../AuthShell";
@@ -38,6 +38,8 @@ export default function LogIn() {
   const pressed = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // Read once, on the first render after the session ended.
+  const [accountGone] = useState(takeAccountGone);
 
   const logIn = async () => {
     if (pressed.current) return;
@@ -66,6 +68,11 @@ export default function LogIn() {
 
   return (
     <AuthShell title="Log in.">
+      {accountGone && (
+        <Notice role="alert" tone="caution" title="You were signed out" className="mb-6">
+          This account was removed.
+        </Notice>
+      )}
       <p>
         A phone holding your passkey can sign you in here too: choose it in your browser&apos;s prompt and scan the
         code. This device then keeps no key, and each signature asks your phone.
@@ -86,10 +93,8 @@ export default function LogIn() {
         </Link>
       </p>
       <p className="mt-2 text-sm">
-        A new device for your account?{" "}
-        <Link to={routes.app.device} className={authLink}>
-          Add this device
-        </Link>
+        A new device for your account? On a device that&apos;s signed in, open Account and add a key: it shows a link
+        to open here.
       </p>
       <p className="mt-2 text-sm">
         Not sure MetaCensus is for you yet?{" "}
