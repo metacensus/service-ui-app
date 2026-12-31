@@ -61,8 +61,8 @@ const settle = () => act(async () => { await new Promise((resolve) => setTimeout
 const click = (element: Element) => act(() => (element as HTMLElement).click());
 
 /** Mounts the search and runs one. */
-const search = async (held: number) => {
-  listHits.mockResolvedValue({ items: hits, searched });
+const search = async (held: number, items: Hit[] = hits) => {
+  listHits.mockResolvedValue({ items, searched });
   listPapers.mockResolvedValue(topicPapers(held));
   host = document.createElement("div");
   document.body.append(host);
@@ -95,6 +95,19 @@ describe("a done search", () => {
     await search(3);
 
     expect(text()).toContain("2 hits · finds 1 of the topic's 3 papers · PubMed searched");
+  });
+
+  it("counts the rows the table shows, and reads PubMed's cap against the answer's own length", async () => {
+    const unnamed = (n: number): Hit[] => Array.from({ length: n }, () => ({ publication: undefined, paperId: "" }));
+
+    await search(0, [...hits, ...unnamed(1)]);
+    expect(text()).toContain("2 hits · PubMed searched");
+    expect(text()).not.toContain("cap");
+
+    act(() => root?.unmount());
+    host?.remove();
+    await search(0, [...hits, ...unnamed(98)]);
+    expect(text()).toContain("2 hits, PubMed's cap: refine the term to see the rest");
   });
 
   it("leaves out the papers found when the topic has none", async () => {
