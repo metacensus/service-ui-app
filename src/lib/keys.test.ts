@@ -23,12 +23,17 @@ describe("keyCount", () => {
   it("reads a failed read of either as unread, never as one key, even past a list it read before", () => {
     expect(keyCount({ isError: true }, none)).toBe("unread");
     expect(keyCount({ data: [], isError: true }, none)).toBe("unread");
-    expect(keyCount({ data: [], isError: false }, { isError: true })).toBe("unread");
+    expect(keyCount({ data: [{}], isError: false }, { isError: true })).toBe("unread");
+  });
+
+  it("reads a list with nothing besides the sign-up key as one key, whatever the revocations read says", () => {
+    expect(keyCount({ data: [], isError: false }, { isError: true })).toBe("one");
+    expect(keyCount({ data: [], isError: false }, { isError: false })).toBe("one");
   });
 
   it("claims nothing while either read loads", () => {
     expect(keyCount({ isError: false }, none)).toBeUndefined();
-    expect(keyCount({ data: [], isError: false }, { isError: false })).toBeUndefined();
+    expect(keyCount({ data: [{}], isError: false }, { isError: false })).toBeUndefined();
   });
 });
 

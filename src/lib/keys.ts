@@ -37,16 +37,20 @@ export const revocationsQuery = queryOptions({
 
 /**
  * What the reads of `keysQuery` and `revocationsQuery` say of the account's live keys: `"one"` when the sign-up key and
- * the listed keys, less each key a revocation names, are one, `"more"` when they are more, `"unread"` when either read
- * failed, and `undefined` while either loads. An unread list is never one key.
+ * the listed keys, less each key a revocation names, are one, `"more"` when they are more, `"unread"` when a read it
+ * needs failed, and `undefined` while one loads. An unread list is never one key.
  */
 export type KeyCount = "one" | "more" | "unread" | undefined;
 
 type Read<T> = { data?: T[]; isError: boolean };
 
 export function keyCount(keys: Read<unknown>, revocations: Read<KeyRevocationRecord>): KeyCount {
-  if (keys.isError || revocations.isError) return "unread";
-  if (!keys.data || !revocations.data) return undefined;
+  if (keys.isError) return "unread";
+  if (!keys.data) return undefined;
+  // With none listed, the sign-up key is the only key, and the server keeps one live, so the revocations add nothing.
+  if (keys.data.length === 0) return "one";
+  if (revocations.isError) return "unread";
+  if (!revocations.data) return undefined;
   // A revocation names only keys of the account not already revoked, so each named id is one key fewer.
   const revoked = new Set(revocations.data.flatMap((revocation) => revocation.keyIds ?? []));
   return 1 + keys.data.length - revoked.size > 1 ? "more" : "one";
