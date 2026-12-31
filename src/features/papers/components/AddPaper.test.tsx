@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
 import { ApiError, Identifier_Scheme, type Publication } from "@metacensus/library-api";
+import { ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { listPapers, createPublication, createPaper, getFileLimit } = vi.hoisted(() => ({
+const { listPapers, createPublication, createPaper } = vi.hoisted(() => ({
   listPapers: vi.fn(),
   createPublication: vi.fn(),
   createPaper: vi.fn(),
-  getFileLimit: vi.fn(),
 }));
-vi.mock("@/lib/apiClient", () => ({ apiClient: { unsigned: { listPapers, createPublication, createPaper, getFileLimit } } }));
-vi.mock("@/lib/routerLink", () => ({ useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }) }));
+vi.mock("@/lib/apiClient", () => ({
+  apiClient: { unsigned: { listPapers, createPublication, createPaper }, healthcheck: async () => ({ maxFileBytes: 1 }) },
+  retryUnlessServed: () => false,
+}));
+vi.mock("@/lib/routerLink", () => ({
+  useRouterLink: () => (to: string) => ({ href: to, linkProps: {} }),
+}));
 
 import { AddPaperForm } from "./AddPaper";
 
@@ -42,53 +47,106 @@ const publication = (id: string, pmid: string, family: string): Publication => (
   authors: [{ family, given: "Jane", literal: "", orcid: "" }],
 });
 
+const text = () => host!.textContent ?? "";
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-
-/** Types into the identifier field the way a person does, then looks up. */
-const lookUp = async (identifiers: string) => {
-  const field = host!.querySelector("textarea")!;
+const button = (name: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === name)!;
+const enter = (value: string) =>
   act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, identifiers);
+    const field = host!.querySelector("textarea")!;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, value);
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  act(() => field.form!.requestSubmit());
-  for (let i = 0; i < 6; i++) await settle();
+const lookUp = async () => {
+  act(() => button("Look up").click());
+  for (let i = 0; i < 4; i++) await settle();
 };
 
-const asked = (value: string) =>
-  createPublication.mock.calls.filter(([request]) => request.identifier.value === value).length;
-
-beforeEach(() => {
-  vi.clearAllMocks();
+const mount = () => {
   listPapers.mockResolvedValue([]);
-  getFileLimit.mockResolvedValue({ maxBytes: 1_000_000 });
-});
-
-describe("looking up several identifiers", () => {
-  it("asks the server again, after a row failed, for the same list looked up again", async () => {
-    let failing = true;
-    createPublication.mockImplementation(async ({ identifier }: { identifier: { value: string } }) => {
-      if (identifier.value === "222" && failing) throw new ApiError("POST", "/publication", 500, "");
-      return publication(`pub-${identifier.value}`, identifier.value, `Author${identifier.value}`);
-    });
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    act(() =>
-      root!.render(
-        <QueryClientProvider client={new QueryClient()}>
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() =>
+    root!.render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ToastProvider>
           <AddPaperForm topicId="t1" onDone={() => {}} />
-        </QueryClientProvider>,
-      ),
+        </ToastProvider>
+      </QueryClientProvider>,
+    ),
+  );
+};
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("looking up a list again", () => {
+  it("asks the server again for a row that failed, and starts the rows afresh", async () => {
+    let attempts = 0;
+    createPublication.mockImplementation(async ({ identifier }: { identifier: { value: string } }) => {
+      if (identifier.value === "222" && attempts++ === 0) throw new ApiError("POST", "/publication", 404, "");
+      return publication(`pub-${identifier.value}`, identifier.value, `F${identifier.value}`);
+    });
+    createPaper.mockResolvedValue({ id: "p1" });
+    mount();
+    enter("111 222");
+
+    await lookUp();
+    expect(text()).toContain("1 of 2 identifiers resolved; 1 did not.");
+    expect(createPublication).toHaveBeenCalledTimes(2);
+
+    await lookUp();
+    expect(createPublication).toHaveBeenCalledTimes(4);
+    expect(text()).toContain("2 of 2 identifiers resolved.");
+    expect(button("Add 2 selected")).toBeDefined();
+  });
+
+  it("starts the selection and the progress count afresh", async () => {
+    createPublication.mockImplementation(async ({ identifier }: { identifier: { value: string } }) =>
+      publication(`pub-${identifier.value}`, identifier.value, `F${identifier.value}`),
     );
+    createPaper.mockResolvedValue({ id: "p1" });
+    mount();
+    enter("111 222");
+    await lookUp();
+    act(() => button("Add 2 selected").click());
+    for (let i = 0; i < 4; i++) await settle();
+    expect(text()).toContain("2 of 2 done.");
 
-    await lookUp("111 222 333");
-    expect(asked("111")).toBe(1);
-    expect(asked("222")).toBe(1);
+    await lookUp();
 
-    failing = false;
-    await lookUp("111 222 333");
-    expect(asked("222")).toBe(2);
-    expect(host.textContent).toContain("Author222");
+    expect(text()).not.toContain("2 of 2 done.");
+  });
+
+  it("cancels the run still resolving, so no entry is asked twice", async () => {
+    const release: (() => void)[] = [];
+    createPublication.mockImplementation(
+      ({ identifier }: { identifier: { value: string } }) =>
+        new Promise<Publication>((resolve) =>
+          release.push(() => resolve(publication(`pub-${identifier.value}`, identifier.value, `F${identifier.value}`))),
+        ),
+    );
+    mount();
+    enter("111 222 333");
+
+    act(() => button("Look up").click());
+    await settle();
+    expect(createPublication).toHaveBeenCalledTimes(1);
+
+    act(() => button("Look up").click());
+    for (let i = 0; i < 4; i++) await settle();
+    // The second run waits for the entry in flight, so 111 is still asked once.
+    expect(createPublication).toHaveBeenCalledTimes(1);
+
+    release.shift()!();
+    for (let i = 0; i < 4; i++) await settle();
+
+    // The first run stops after that entry; the second then asks for its own first.
+    const asked = createPublication.mock.calls.map(([{ identifier }]) => identifier.value);
+    expect(asked).toEqual(["111", "111"]);
+    // Let the second run finish, so no entry of it is left held for the next test.
+    while (release.length) {
+      release.shift()!();
+      await settle();
+    }
   });
 });
