@@ -110,28 +110,33 @@ describe("hitsSummary", () => {
   const when = `PubMed searched ${formatDateTime(searched)}`;
 
   it("says how many hits, how many of the topic's papers they find, and when PubMed was searched", () => {
-    expect(hitsSummary({ hits: 37, found: 9, held: 43, searched })).toBe(`37 hits · finds 9 of the topic's 43 papers · ${when}`);
+    expect(hitsSummary({ hits: 37, answered: 37, found: 9, held: 43, searched })).toBe(`37 hits · finds 9 of the topic's 43 papers · ${when}`);
   });
 
   it("says at the cap that the term is too broad, and counts the papers found among the hits", () => {
     expect(HIT_CAP).toBe(100);
-    expect(hitsSummary({ hits: 100, found: 9, held: 43, searched })).toBe(
+    expect(hitsSummary({ hits: 100, answered: 100, found: 9, held: 43, searched })).toBe(
       `100 hits, PubMed's cap: refine the term to see the rest · finds 9 of the topic's 43 papers among them · ${when}`,
     );
   });
 
+  it("counts the rows shown as hits and reads the cap against the answer's own length", () => {
+    expect(hitsSummary({ hits: 98, answered: 100, found: 0 })).toBe("98 hits, PubMed's cap: refine the term to see the rest");
+    expect(hitsSummary({ hits: 3, answered: 99, found: 0 })).toBe("3 hits");
+  });
+
   it("is under the cap at 99 hits", () => {
-    expect(hitsSummary({ hits: 99, found: 0, held: 43 })).toBe("99 hits · finds 0 of the topic's 43 papers");
+    expect(hitsSummary({ hits: 99, answered: 99, found: 0, held: 43 })).toBe("99 hits · finds 0 of the topic's 43 papers");
   });
 
   it.each([[0], [undefined]])("leaves out the papers found when the topic holds %s", (held) => {
-    expect(hitsSummary({ hits: 37, found: 0, held, searched })).toBe(`37 hits · ${when}`);
-    expect(hitsSummary({ hits: 100, found: 0, held })).toBe("100 hits, PubMed's cap: refine the term to see the rest");
+    expect(hitsSummary({ hits: 37, answered: 37, found: 0, held, searched })).toBe(`37 hits · ${when}`);
+    expect(hitsSummary({ hits: 100, answered: 100, found: 0, held })).toBe("100 hits, PubMed's cap: refine the term to see the rest");
   });
 
   it("omits the search time when the answer has none, and names one hit and one paper in the singular", () => {
-    expect(hitsSummary({ hits: 1, found: 1, held: 1 })).toBe("1 hit · finds 1 of the topic's 1 paper");
-    expect(hitsSummary({ hits: 0, found: 0 })).toBe("0 hits");
+    expect(hitsSummary({ hits: 1, answered: 1, found: 1, held: 1 })).toBe("1 hit · finds 1 of the topic's 1 paper");
+    expect(hitsSummary({ hits: 0, answered: 0, found: 0 })).toBe("0 hits");
   });
 });
 
