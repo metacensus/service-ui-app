@@ -69,17 +69,13 @@ const columns = (name: (hit: HitRow) => string) =>
     },
   ] satisfies DataTableColumn<HitRow>[];
 
-type ImportPapersProps = {
-  topicId: string;
-  /** After an import adds at least one paper. */
-  onSuccess?: () => void;
-};
+type ImportPapersProps = { topicId: string };
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
  * are added to the topic one after another.
  */
-export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
+export function ImportPapers({ topicId }: ImportPapersProps) {
   const papersLink = useRouterLink()(pagesOf(topicId).papers, { view: "papers" });
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -136,7 +132,6 @@ export function ImportPapers({ topicId, onSuccess }: ImportPapersProps) {
         body: already ? `${already} already in the topic.` : undefined,
         tone: "positive",
       });
-      if (added > 0) onSuccess?.();
     }
   };
 
