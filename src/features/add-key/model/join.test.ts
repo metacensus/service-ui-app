@@ -75,6 +75,10 @@ describe("join", () => {
     });
   });
 
+  it("ends with nothing made when the person declines before the key is made", () => {
+    expect(join(asking, { type: "cancel" })).toEqual({ at: "stopped", stop: "declined", link, account });
+  });
+
   it("cancels from waiting, and from the stop that kept a key", () => {
     expect(join({ at: "waiting", link, keyRef: "k" }, { type: "cancel" })).toMatchObject({ at: "stopped", stop: "cancelled" });
     expect(join({ at: "stopped", stop: "halfway", link, account, keyRef: "k" }, { type: "cancel" })).toMatchObject({

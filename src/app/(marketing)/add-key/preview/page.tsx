@@ -14,12 +14,12 @@ const asked = (differentNetwork: boolean) => ({ deviceName: "Firefox on Linux", 
 const dialogScreens: Record<string, [string, DialogState]> = {
   "dialog-choose": ["Choose a way", { at: "choose" }],
   "dialog-here": ["This browser: make the key", { at: "here", asked: 0, prompting: false }],
-  "dialog-here-confirm": ["This browser: add it to the account", { at: "here", asked: 2, prompting: true }],
+  "dialog-here-confirm": ["This browser: add it to the account", { at: "here", asked: 2, keyRef, prompting: false }],
   "dialog-invite": ["Another device: the link", { at: "invite", id: link.id }],
   "dialog-approve": ["Another device: approve", { at: "approve", id: link.id, asked: asked(false), prompting: false }],
   "dialog-approve-network": ["Another device: approve, from a different network", { at: "approve", id: link.id, asked: asked(true), prompting: false }],
   "dialog-done": ["Key added", { at: "done", deviceName: "Firefox on Linux" }],
-  "dialog-halfway": ["Stopped after the first prompt", { at: "stopped", stop: "halfway", way: "here", asked: 1 }],
+  "dialog-halfway": ["Stopped after the first prompt", { at: "stopped", stop: "halfway", way: "here", asked: 1, keyRef }],
   "dialog-unsupported": ["A browser that cannot make passkeys", { at: "stopped", stop: "unsupported", way: "here" }],
   "dialog-expired": ["Expired while waiting", { at: "stopped", stop: "expired", way: "invite" }],
   "dialog-account-gone": ["Account gone", { at: "stopped", stop: "accountGone", way: "invite" }],
@@ -37,6 +37,7 @@ const joinScreens: Record<string, [string, JoinState]> = {
   "join-halfway": ["Stopped after the first prompt", { at: "stopped", stop: "halfway", link, account, keyRef }],
   "join-unsupported": ["A browser that cannot make passkeys", { at: "stopped", stop: "unsupported", link, account }],
   "join-cancelled": ["Cancelled while waiting", { at: "stopped", stop: "cancelled", link, keyRef }],
+  "join-declined": ["Not my account", { at: "stopped", stop: "declined", link, account }],
 };
 
 const keys = [

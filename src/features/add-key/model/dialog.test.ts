@@ -16,9 +16,17 @@ describe("dialogStart", () => {
 });
 
 describe("this browser", () => {
-  it("asks three prompts over two steps, and is done once the key is added", () => {
+  it("asks three prompts over two presses, ends the first press with its second prompt, and is done once the key is added", () => {
     const states = [dialogStart()];
-    for (const event of [{ type: "here" }, { type: "prompting" }, { type: "prompted" }, { type: "prompted" }, { type: "prompted" }, { type: "added" }] as DialogEvent[])
+    for (const event of [
+      { type: "here" },
+      { type: "prompting" },
+      { type: "made", keyRef: "k" },
+      { type: "prompted" },
+      { type: "prompting" },
+      { type: "prompted" },
+      { type: "added" },
+    ] as DialogEvent[])
       states.push(dialog(states.at(-1)!, event));
     expect(states.map(stepOf)).toEqual([
       undefined,
@@ -27,9 +35,26 @@ describe("this browser", () => {
       { step: 1, of: 2 },
       { step: 2, of: 2 },
       { step: 2, of: 2 },
+      { step: 2, of: 2 },
       undefined,
     ]);
+    expect(states.map((state) => ("prompting" in state ? state.prompting : undefined))).toEqual([
+      undefined,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      undefined,
+    ]);
+    expect(states[4]).toEqual({ at: "here", asked: 2, keyRef: "k", prompting: false });
     expect(states.at(-1)).toEqual({ at: "done", deviceName: undefined });
+  });
+
+  it("counts no prompt finished before the key is made", () => {
+    const pressed = run(dialogStart(), { type: "here" }, { type: "prompting" });
+    expect(dialog(pressed, { type: "prompted" })).toBe(pressed);
   });
 
   it("states a first prompt that did not finish", () => {
@@ -41,10 +66,10 @@ describe("this browser", () => {
     });
   });
 
-  it("stops halfway once the key is made, and Try again resumes where it stopped", () => {
-    const halfway = run(dialogStart(), { type: "here" }, { type: "prompted" }, { type: "promptFailed", reason: "failed" });
-    expect(halfway).toEqual({ at: "stopped", stop: "halfway", way: "here", asked: 1 });
-    expect(dialog(halfway, { type: "retry" })).toEqual({ at: "here", asked: 1, prompting: false });
+  it("stops halfway once the key is made, keeping it, and Try again resumes with it where it stopped", () => {
+    const halfway = run(dialogStart(), { type: "here" }, { type: "prompting" }, { type: "made", keyRef: "k" }, { type: "promptFailed", reason: "failed" });
+    expect(halfway).toEqual({ at: "stopped", stop: "halfway", way: "here", asked: 1, keyRef: "k" });
+    expect(dialog(halfway, { type: "retry" })).toEqual({ at: "here", asked: 1, keyRef: "k", prompting: false });
   });
 
   it("stops for a browser that cannot make passkeys", () => {

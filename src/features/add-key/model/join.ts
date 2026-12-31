@@ -78,7 +78,8 @@ export function join(state: JoinState, event: JoinEvent): JoinState {
     case "failed":
       return state.at === "ask" ? { ...state, prompting: false, failed: event.message } : state;
     case "cancel":
-      return { at: "stopped", stop: "cancelled", link, account, keyRef };
+      // A cancel before the key is made leaves nothing behind; one after it leaves the key unused.
+      return { at: "stopped", stop: keyRef ? "cancelled" : "declined", link, account, keyRef };
     case "retry":
       return state.at === "stopped" && state.stop === "halfway" && state.link && state.account
         ? { at: "ask", link: state.link, account: state.account, keyRef: state.keyRef, prompting: false }

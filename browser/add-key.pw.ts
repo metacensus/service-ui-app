@@ -28,6 +28,7 @@ const joinScreens: [string, string][] = [
   ["join-halfway", "Your key is made but not on your account yet"],
   ["join-unsupported", "This browser can't make passkeys"],
   ["join-cancelled", "The key this browser made goes unused."],
+  ["join-declined", "Nothing was added, and no key was made."],
 ];
 
 /** No screen makes a kind of device or a gesture a requirement. */

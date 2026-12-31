@@ -1,5 +1,5 @@
 /** Each way adding a key stops short of done. */
-export type Stop = "expired" | "used" | "accountGone" | "halfway" | "unsupported" | "cancelled";
+export type Stop = "expired" | "used" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
 
 /**
  * A stop's notice: `refused` is red, for what the server or the browser refused; `stopped` is the caution tone, for
@@ -31,6 +31,7 @@ export const stops: Record<Stop, StopCopy> = {
     body: "Update it, or open the link in another browser.",
   },
   cancelled: { tone: "stopped", title: "You stopped adding this key", body: "The key this browser made goes unused." },
+  declined: { tone: "stopped", title: "You didn't add a key", body: "Nothing was added, and no key was made." },
 };
 
 /** A refusal from the key-request routes: its status and the code its body names. */

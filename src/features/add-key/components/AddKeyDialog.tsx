@@ -101,9 +101,11 @@ function screen(
           <>
             <DeviceCue device="signedIn">{making ? "In your browser's prompt" : "On this device"}</DeviceCue>
             <p>
-              {making
-                ? "Your browser will ask where to keep the new key, then ask you to confirm it, twice."
-                : "Confirm once more to add the new key to your account."}
+              {!making
+                ? "Confirm once more to add the new key to your account."
+                : state.keyRef
+                  ? "Your browser will ask you to confirm once more, to sign for the key it made."
+                  : "Your browser will ask where to keep the new key, then ask you to confirm it, twice."}
             </p>
             <StatusLine state={state.failed ? "failed" : state.prompting ? "busy" : "idle"}>
               {state.failed ?? (state.prompting ? `Confirm ${state.asked + 1} of ${HERE_PROMPTS}` : undefined)}

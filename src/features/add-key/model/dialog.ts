@@ -26,20 +26,22 @@ export const differentNetwork = ({ requesterNetwork, callerNetwork }: RequestRea
 
 /**
  * Where the signed-in dialog stands. `choose` offers the two ways. `here` adds a key through this browser in three
- * prompts: the new key, its signature, then this session's key adding it, `asked` counting those done. `invite` shows
- * the link and QR while it polls; `approve` names the device that answered it.
+ * prompts over two presses: the first makes the new key and signs for it, the second has this session's key add it;
+ * `asked` counts the prompts done and `keyRef` is the key made, by its credential id. `invite` shows the link and QR
+ * while it polls; `approve` names the device that answered it.
  */
 export type DialogState =
   | { at: "choose" }
-  | { at: "here"; asked: number; prompting: boolean; failed?: string }
+  | { at: "here"; asked: number; keyRef?: string; prompting: boolean; failed?: string }
   | { at: "invite"; id: string }
   | { at: "approve"; id: string; asked: Asked; prompting: boolean; failed?: string }
   | { at: "done"; deviceName?: string }
-  | { at: "stopped"; stop: Stop; way: "here" | "invite"; asked?: number };
+  | { at: "stopped"; stop: Stop; way: "here" | "invite"; asked?: number; keyRef?: string };
 
 /**
  * What moves it. `here` and `invite` pick a way, `invite` with the id this browser minted; `back` returns to the choice;
- * `prompting` is a press that opens a prompt and `prompted` one that finished; `read` a poll of the request; `added`
+ * `prompting` is a press that opens a prompt; `made` the first prompt's key, by its credential id, and `prompted` each
+ * later prompt finished, the step-1 press ending with its second; `read` a poll of the request; `added`
  * the key on the account; `refused` a refusal from the key-request routes or a renewal; `failed` a failure to state and
  * retry; `retry` Try again from the stop that kept a key.
  */
@@ -48,6 +50,7 @@ export type DialogEvent =
   | { type: "invite"; id: string }
   | { type: "back" }
   | { type: "prompting" }
+  | { type: "made"; keyRef: string }
   | { type: "prompted" }
   | { type: "promptFailed"; reason: PasskeyError["reason"] }
   | { type: "read"; request: RequestRead }
@@ -60,8 +63,11 @@ export type DialogEvent =
 export const HERE_PROMPTS = 3;
 const NEW_KEY_PROMPTS = 2;
 
-/** The signatures each press makes: the new key's possession and this session's key adding it; the second alone; an approval. */
-export const MAKE_SIGNATURES = 2;
+/**
+ * The signatures each press makes. Making a key signs nothing, so the step-1 press makes one, the new key's possession of
+ * itself; the step-2 press one, this session's key adding it; an approval one.
+ */
+export const MAKE_SIGNATURES = 1;
 export const ADD_SIGNATURES = 1;
 export const APPROVE_SIGNATURES = 1;
 
@@ -87,14 +93,19 @@ export function dialog(state: DialogState, event: DialogEvent): DialogState {
       return { at: "choose" };
     case "prompting":
       return state.at === "here" || state.at === "approve" ? { ...state, prompting: true, failed: undefined } : state;
-    case "prompted":
-      return state.at === "here" ? { ...state, asked: state.asked + 1 } : state;
+    case "made":
+      return state.at === "here" && state.asked === 0 ? { ...state, asked: 1, keyRef: event.keyRef } : state;
+    case "prompted": {
+      if (state.at !== "here" || !state.keyRef) return state;
+      const asked = state.asked + 1;
+      return { ...state, asked, prompting: state.prompting && asked !== NEW_KEY_PROMPTS };
+    }
     case "promptFailed": {
       if (state.at !== "here" && state.at !== "approve") return state;
       const way = state.at === "here" ? "here" : "invite";
       if (event.reason === "unsupported") return { at: "stopped", stop: "unsupported", way };
       // The new key made, the `here` way stops holding it, for Try again.
-      if (state.at === "here" && state.asked > 0) return { at: "stopped", stop: "halfway", way, asked: state.asked };
+      if (state.at === "here" && state.keyRef) return { at: "stopped", stop: "halfway", way, asked: state.asked, keyRef: state.keyRef };
       return { ...state, prompting: false, failed: passkeyReasons[event.reason] };
     }
     case "read":
@@ -115,8 +126,8 @@ export function dialog(state: DialogState, event: DialogEvent): DialogState {
     case "failed":
       return state.at === "here" || state.at === "approve" ? { ...state, prompting: false, failed: event.message } : state;
     case "retry":
-      return state.at === "stopped" && state.stop === "halfway" && state.asked !== undefined
-        ? { at: "here", asked: state.asked, prompting: false }
+      return state.at === "stopped" && state.stop === "halfway" && state.asked !== undefined && state.keyRef
+        ? { at: "here", asked: state.asked, keyRef: state.keyRef, prompting: false }
         : state;
   }
 }
