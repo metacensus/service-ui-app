@@ -63,7 +63,6 @@ export default defineConfig(
     rules: { "jsx-a11y/no-noninteractive-tabindex": ["error", { roles: ["tabpanel", "region"] }] },
   },
 
-  // Routing and links come from @tanstack/react-router.
   {
     name: "no-framework-shims",
     files: ["src/**/*.{ts,tsx}"],
