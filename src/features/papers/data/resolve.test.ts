@@ -23,6 +23,19 @@ const client = (known: Record<string, Publication>) => ({
 });
 
 describe("resolveAll", () => {
+  it("stops before the next entry once its signal aborts", async () => {
+    const abort = new AbortController();
+    const writes = client({ "111": publication("pub-1", "111"), "222": publication("pub-2", "222") });
+    writes.createPublication.mockImplementationOnce(async () => {
+      abort.abort();
+      return publication("pub-1", "111");
+    });
+
+    await expect(resolveAll(parseEntries("111 222"), () => {}, writes as never, abort.signal)).rejects.toThrow();
+
+    expect(writes.createPublication).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves each entry through createPublication, in order, and reports each one done", async () => {
     const writes = client({ "111": publication("pub-1", "111"), "222": publication("pub-2", "222") });
     const report = vi.fn();

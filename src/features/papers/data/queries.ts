@@ -40,11 +40,22 @@ export const paperScreeningQuery = (topicId: string, paperId: string) =>
 /** Prefix of every list lookup, so a new lookup can drop the earlier answers, failures included. */
 export const resolvedKey = ["resolved"] as const;
 
+// The latest list run, ended or not. A cancelled run finishes the entry it has in flight, and
+// the next run waits for that, so no entry is requested twice at once.
+let latestRun: Promise<unknown> = Promise.resolve();
+
 /** The entries of a list resolved; they stay as read until the dialog's list changes. */
 export const resolvedQuery = (parsed: Entries, report: (done: number) => void) =>
   queryOptions({
     queryKey: [...resolvedKey, parsed.entries],
-    queryFn: () => resolveAll(parsed, report),
+    queryFn: ({ signal }) => {
+      const run = latestRun.then(() => resolveAll(parsed, report, undefined, signal));
+      latestRun = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    },
     staleTime: Infinity,
     retry: false,
   });

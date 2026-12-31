@@ -10,16 +10,19 @@ type Resolved = { entry: string; publication: Publication; error?: never } | { e
  * Each entry in order, one `createPublication` apiece, reporting how many are
  * done after each. A resolved identifier writes its publication whether or not
  * it is later chosen; a second entry for the same publication says so, since a
- * paper is listed once.
+ * paper is listed once. Cancelling through `signal` stops it before its next entry.
  */
 export async function resolveAll(
   { entries, invalid }: Entries,
   report: (done: number) => void,
   client: Pick<UnsignedClient, "createPublication"> = apiClient.unsigned,
+  signal?: AbortSignal,
 ): Promise<Resolved[]> {
   const first = new Map<string, string>();
   const resolved: Resolved[] = [];
   for (const entry of entries) {
+    // A cancelled run asks for no further entry.
+    signal?.throwIfAborted();
     resolved.push(await resolveEntry(entry, invalid.includes(entry), first, client));
     report(resolved.length);
   }

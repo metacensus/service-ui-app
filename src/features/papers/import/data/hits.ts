@@ -15,12 +15,12 @@ export const hitKey = (hit: HitRow): string => {
 export const HIT_CAP = 100;
 
 /**
- * The done search's status line: how many hits it found, whether that reached
- * PubMed's cap, how many of the topic's `held` papers they include (left out
+ * The done search's status line: how many hits it shows, whether PubMed's
+ * `answered` count reached its cap, how many of the topic's `held` papers they include (left out
  * when the topic holds none), and when PubMed was searched when known.
  */
-export const hitsSummary = ({ hits, found, held, searched }: { hits: number; found: number; held?: number; searched?: string }): string => {
-  const capped = hits >= HIT_CAP;
+export const hitsSummary = ({ hits, answered, found, held, searched }: { hits: number; answered: number; found: number; held?: number; searched?: string }): string => {
+  const capped = answered >= HIT_CAP;
   return [
     capped ? `${hits} hits, PubMed's cap: refine the term to see the rest` : `${hits} ${hits === 1 ? "hit" : "hits"}`,
     held ? `finds ${found} of the topic's ${held} ${held === 1 ? "paper" : "papers"}${capped ? " among them" : ""}` : undefined,

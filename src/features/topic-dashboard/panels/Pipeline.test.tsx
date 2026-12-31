@@ -44,8 +44,8 @@ describe("PipelineCard", () => {
   it("draws each row's segments as links naming their count and unit, and the newest papers by name", () => {
     const html = render(done(busy));
     for (const name of ["In the topic", "Title and abstract", "Full text", "Read by the run", "run 7"]) expect(html).toContain(name);
-    expect(html).toMatch(/<a [^>]*href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
-    expect(html).toMatch(/<a [^>]*href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
+    expect(html).toMatch(/<a href="\/papers"[^>]*aria-label="row: 2 papers, no majority yet"[^>]*style="width:50%"/);
+    expect(html).toMatch(/<a href="\/results"[^>]*aria-label="row: 1 paper, failed"/);
     expect(html).toContain("1 paper for · 2 papers no majority yet");
     expect(html).toMatch(/<p class="[^"]*" aria-hidden="true">1 paper failed<\/p>/);
     expect(html).toContain("min-w-6");
