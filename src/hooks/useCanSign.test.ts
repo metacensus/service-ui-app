@@ -1,10 +1,10 @@
-import { ApiError, type KeyRecord } from "@metacensus/library-api";
+import { ApiError } from "@metacensus/library-api";
 import { encodePublicKey, generateKeyPair, keyId } from "@metacensus/library-api/signing";
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PasskeyError, type Passkey } from "@/lib/passkey";
-import { keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -116,31 +116,29 @@ describe("keyHeld", () => {
 });
 
 describe("useKeyAttention", () => {
-  const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z" } as KeyRecord;
-  const read = (canSign?: boolean, listed?: KeyRecord[]) => {
+  /** Renders the hook over a read of `canSign` and of `live` live keys, each unset to leave it loading. */
+  const read = (canSign?: boolean, live?: number) => {
     queryClient.clear();
     if (canSign !== undefined) queryClient.setQueryData(canSignQuery.queryKey, canSign);
-    if (listed) {
-      queryClient.setQueryData(keysQuery.queryKey, listed);
-      queryClient.setQueryData(revocationsQuery.queryKey, []);
-    }
+    if (live !== undefined)
+      queryClient.setQueryData(credentialsQuery.queryKey, {
+        items: Array.from({ length: live }, (_, index) => ({ credentialId: `c${index}`, keyId: `k${index}` })),
+        userHandle: "dXNlcg",
+      });
     return renderToStaticMarkup(createElement(() => String(useKeyAttention())));
   };
 
   it("asks for a key on this device first, since a session without one cannot sign", () => {
-    expect(read(false, [])).toBe("no-device-key");
-    expect(read(false, [key])).toBe("no-device-key");
+    expect(read(false, 1)).toBe("no-device-key");
+    expect(read(false, 2)).toBe("no-device-key");
   });
 
-  it("asks for a second key when the account lists none, or the one it lists is removed", () => {
-    expect(read(true, [])).toBe("second-key");
-    read(true, [key]);
-    queryClient.setQueryData(revocationsQuery.queryKey, [{ id: "key-revocation:1", recorded: "2026-12-20T00:00:00Z", keyIds: ["kid-1"], userId: "u1" }]);
-    expect(renderToStaticMarkup(createElement(() => String(useKeyAttention())))).toBe("second-key");
+  it("asks for a second key when the server holds one live key", () => {
+    expect(read(true, 1)).toBe("second-key");
   });
 
-  it("claims nothing for a session that signs on an account with a listed key, or while the reads load", () => {
-    expect(read(true, [key])).toBe("undefined");
+  it("claims nothing for a session that signs on an account with two live keys, or while the reads load", () => {
+    expect(read(true, 2)).toBe("undefined");
     expect(read(undefined, undefined)).toBe("undefined");
   });
 });

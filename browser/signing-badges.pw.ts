@@ -128,8 +128,9 @@ const scenes: Scene[] = [
   {
     name: "add-a-key",
     open: async (page) => {
-      // The account holds no listed key here, so its Keys section offers the add-a-key dialog.
+      // The account holds its sign-up key alone here, so its Keys section offers the add-a-key dialog for a backup key.
       await page.route(`**${api}/self/key`, (route) => route.fulfill(json({ items: [] })));
+      await page.route(`**${api}/self/credential`, (route) => route.fulfill(json({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }], userHandle: "dXNlcg" })));
       await page.goto("/account");
       await page.getByRole("button", { name: "Add a key", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: backupTitle });

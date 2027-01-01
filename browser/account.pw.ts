@@ -57,12 +57,10 @@ test.describe("an account with one key", () => {
 test.describe("a key list that cannot be read", () => {
   test.use({ tolerated: [`${api}/self/key`] });
 
-  test("says so apart from an empty list, offers Check again, and reads the list again", async ({ page }) => {
+  test("says so apart from an empty list, offers Check again, and shows the list in place once it reads", async ({ page }) => {
     let failing = true;
     await page.route(`**${api}/self/key`, (route) =>
-      failing
-        ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" })
-        : route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) })
+      failing ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" }) : route.fallback()
     );
     await page.goto("/account");
 
@@ -70,34 +68,37 @@ test.describe("a key list that cannot be read", () => {
     // The read is retried twice before it fails.
     await expect(main.getByText("We couldn't check which keys your account holds.")).toHaveCount(1, { timeout: 20_000 });
     await expect(main.getByText("Your account holds one key")).toHaveCount(0);
-    // Nor does the name in the header ask for a second key.
-    await expect(page.getByRole("banner").getByRole("button", { name: "Test User: add a second key" })).toHaveCount(0);
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     failing = false;
     await main.getByRole("button", { name: "Check again" }).click();
-    await expect(main.getByText("Your account holds one key")).toBeVisible();
+    await expect(main.getByText("2 keys", { exact: true })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Add another key" })).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
   });
+});
 
-  test("Check again that lists the keys shows them in place", async ({ page }) => {
+test.describe("revocations that cannot be read", () => {
+  test.use({ tolerated: [`${api}/self/key-revocation`] });
+
+  test("say so beside the count, offer Check again, and read the revocations again", async ({ page }) => {
     let failing = true;
-    await page.route(`**${api}/self/key`, (route) =>
-      failing
-        ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" })
-        : route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify({ items: [{ id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: "u1" } }] }),
-          })
+    await page.route(`**${api}/self/key-revocation`, (route) =>
+      failing ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" }) : route.fallback()
     );
     await page.goto("/account");
 
     const main = page.getByRole("main");
-    await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
+    // The read is retried twice before it fails.
+    await expect(main.getByText("2 keys. We couldn't check which were removed.")).toBeVisible({ timeout: 20_000 });
+    await expect(main.getByRole("button", { name: "Add a key", exact: true })).toHaveCount(0);
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
     failing = false;
     await main.getByRole("button", { name: "Check again" }).click();
-    await expect(main.getByText("2 keys")).toBeVisible();
-    await expect(page).toHaveURL(/\/account$/);
+    await expect(main.getByText("2 keys", { exact: true })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Add a key", exact: true })).toBeEnabled();
   });
 });
 
@@ -112,7 +113,7 @@ test.describe("an account handle that cannot be read", () => {
         : route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }], userHandle: "dXNlcg" }),
+            body: JSON.stringify({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }, { credentialId: "YWRkZWQ", keyId: "c" }], userHandle: "dXNlcg" }),
           })
     );
     await page.goto("/account");
@@ -129,6 +130,22 @@ test.describe("an account handle that cannot be read", () => {
     await main.getByRole("button", { name: "Check again" }).click();
     await expect(main.getByRole("button", { name: "Add a key", exact: true })).toBeEnabled();
     await expect(main.getByRole("heading", { name: "Add another key" })).toBeVisible();
+  });
+
+  test.describe("on an account with one key", () => {
+    test.use({ enrolled: false });
+
+    test("claims no count of its keys, on the page or the name in the header", async ({ page }) => {
+      await page.route(`**${api}/self/credential`, (route) => route.fulfill({ status: 500, contentType: "text/plain", body: "down" }));
+      await page.goto("/account");
+
+      const main = page.getByRole("main");
+      // The read is retried twice before it fails.
+      await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
+      await expect(main.getByText("1 key", { exact: true })).toBeVisible();
+      await expect(main.getByText("Your account holds one key")).toHaveCount(0);
+      await expect(page.getByRole("banner").getByRole("button", { name: "Test User: add a second key" })).toHaveCount(0);
+    });
   });
 
   test("offers Check again for a handle that is not base64url", async ({ page }) => {

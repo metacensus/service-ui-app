@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { keyCount, keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery, keyCount } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { closeKeyWarning, keyWarningOpen } from "@/lib/session";
@@ -17,7 +17,7 @@ export function KeyWarning() {
   const [open, setOpen] = useState(keyWarningOpen);
   const onAccount = useLocation({ select: (location) => location.pathname === routes.app.account });
   const navigate = useNavigate();
-  const count = keyCount(useQuery(keysQuery, queryClient), useQuery(revocationsQuery, queryClient));
+  const count = keyCount(useQuery(credentialsQuery, queryClient));
   if (!open || onAccount || count !== "one") return null;
   return (
     <Notice

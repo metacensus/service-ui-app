@@ -15,7 +15,7 @@ import { isUnserved } from "@/lib/failure";
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { logInHref } from "@/lib/returnPath";
-import { LOGIN_PATH, markKeyRemoved } from "@/lib/session";
+import { closeKeyWarning, LOGIN_PATH, markKeyRemoved } from "@/lib/session";
 
 /** A 401 from these is the caller's: a passkey no account holds, no session left, or a key request's session secret refused. */
 const exempt = new Set(
@@ -151,11 +151,16 @@ class SessionClient extends Client {
     return super.createKeyRequestSession(req).then(this.#begin);
   }
 
-  /** Signs with `passkey`, not the stored one: sign-up stores it only once this resolves. */
+  /**
+   * Signs with `passkey`, not the stored one: sign-up stores it only once this resolves. The new account begins with no
+   * log-in's one-key warning, though a session that ended without a logout left it open in this tab.
+   */
   async signUp(req: Parameters<Client["signUp"]>[0], passkey?: Passkey): Promise<Session> {
     enrolling = passkey;
     try {
-      return this.#begin(await super.signUp(req));
+      const session = this.#begin(await super.signUp(req));
+      closeKeyWarning();
+      return session;
     } finally {
       enrolling = undefined;
     }

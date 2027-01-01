@@ -25,8 +25,8 @@ async function addedKeys(count: number) {
 }
 
 /**
- * Signs up, then serves `count` added keys and the revocations of `revoked`, a revocation's POST stored and listed, or
- * answered `refuse`'s way when given. Returns the sign-up key's id, the added keys' ids, and the revocations posted.
+ * Signs up, then serves `count` added keys, the revocations of `revoked` and the credentials of the keys left live, a
+ * revocation's POST stored and listed, or answered `refuse`'s way when given. Returns the sign-up key's id, the added keys' ids, and the revocations posted.
  */
 async function account(page: Page, count: number, { revoked = [] as number[], refuse = undefined as { status: number; code: string } | undefined } = {}) {
   let signUpKey = "";
@@ -42,6 +42,12 @@ async function account(page: Page, count: number, { revoked = [] as number[], re
     content: { keyIds: [added[index]!.keyId], userId: "u1" },
   }));
   const posted: unknown[] = [];
+  // As the API does, /self/credential lists each key no revocation names.
+  await page.route(`**${api}/self/credential`, (route) => {
+    const revoked = new Set(revocations.flatMap((revocation) => revocation.content?.keyIds ?? []));
+    const live = [signUpKey, ...added.map((key) => key.keyId)].filter((id) => !revoked.has(id));
+    return route.fulfill(json({ items: live.map((keyId) => ({ credentialId: "AQID", keyId })), userHandle: "dXNlcg" }));
+  });
   await page.route(`**${api}/self/key-revocation`, (route) => {
     if (route.request().method() !== "POST") return route.fulfill(json({ items: revocations }));
     posted.push(route.request().postDataJSON());

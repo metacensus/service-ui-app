@@ -224,3 +224,25 @@ describe("a renewal refused because the key or its account is gone", () => {
     expect(takeKeyRemoved()).toBe(false);
   });
 });
+
+describe("a sign-up in a tab whose last session expired", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("begins the new account without the log-in's one-key warning", async () => {
+    vi.resetModules();
+    tabStorage();
+    const { Client } = await import("@metacensus/library-api");
+    const { apiClient } = await import("./apiClient");
+    const { keyWarningOpen, openKeyWarning } = await import("./session");
+    vi.spyOn(Client.prototype, "signUp").mockResolvedValue({ token: "new", expiresIn: 900, refreshToken: "" });
+    // A log-in opened the warning, and its session expired without a logout to close it.
+    openKeyWarning();
+
+    await apiClient.signUp({} as never);
+
+    expect(keyWarningOpen()).toBe(false);
+  });
+});

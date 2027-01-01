@@ -34,6 +34,7 @@ describe("logOut", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   const expectSignedIn = () => {
@@ -98,7 +99,6 @@ describe("logOut", () => {
     logout.mockResolvedValueOnce({});
     await logOut(toLogIn, toast);
     expect(keyWarningOpen()).toBe(false);
-    vi.unstubAllGlobals();
   });
 
   it("goes to log-in when Try again is accepted", async () => {
