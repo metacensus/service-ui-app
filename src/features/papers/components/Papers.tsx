@@ -171,7 +171,7 @@ export function Papers({ topicId, view }: { topicId: string; view?: PapersView }
             label="Papers"
             filterLabel="Search papers"
             rows={papers.data}
-            columns={columns(topicId, name, state, line, (row) => void navigate({ to: papersPath(topicId), search: { paper: row.id }, resetScroll: false }))}
+            columns={columns(topicId, name, state, line, (row) => void navigate({ to: papersPath(topicId), search: (prev) => ({ ...prev, paper: row.id }), resetScroll: false }))}
             rowKey={(row) => row.id}
             defaultSort={{ column: "added", direction: "descending" }}
           />

@@ -45,6 +45,9 @@ export function FullText({ topicId, publicationId, to }: { topicId: string; publ
           ))}
         </ul>
       )}
+      {canUpload && files.isSuccess && versions.isError && (
+        <ErrorState onRetry={() => void versions.refetch()}>The versions could not be loaded, so a file cannot be uploaded.</ErrorState>
+      )}
       {canUpload && files.isSuccess && versions.isSuccess && <Upload publicationId={publicationId} versions={versions.data} />}
       <div>
         <Button variant="text" href={link.href} {...link.linkProps}>

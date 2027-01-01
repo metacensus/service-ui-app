@@ -201,6 +201,23 @@ test.describe("signed in", () => {
     await expect(page.getByRole("dialog", { name: /^2021\sSmith$/ })).toBeVisible();
   });
 
+  test("opening and closing the drawer keeps the address's view", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const paper: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.route(`**${api}/publication/pub1/version`, (route) => route.fulfill(json({ items: [] })));
+    await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(json({ items: [] })));
+    await page.goto("/topics/t1/topic-papers?view=papers");
+
+    await page.getByRole("button", { name: /^Screen 2021\sSmith/ }).click();
+    await expect(page).toHaveURL(/\/topic-papers\?view=papers&paper=p1$/);
+    const drawer = page.getByRole("dialog", { name: /^2021\sSmith$/ });
+    await drawer.getByRole("button", { name: "Close" }).click();
+
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(/\/topic-papers\?view=papers$/);
+  });
+
   test("a non-member's drawer shows the files and the screening, read-only", async ({ page }) => {
     await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
     await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));

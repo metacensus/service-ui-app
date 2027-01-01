@@ -1,5 +1,5 @@
 import { Identifier_Scheme, Prop_Type, PublicationVersion_Stage as Stage, type Publication, type PublicationFile } from "@metacensus/library-api";
-import { PaperNames, ToastProvider } from "@metacensus/library-ui";
+import { PaperNames, publicationDateText, ToastProvider } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -41,15 +41,30 @@ const file: PublicationFile = {
   authorId: "u2",
 };
 
-const render = ({ member, abstract = "Sleep helps memory.", files = [] }: { member: boolean; abstract?: string; files?: PublicationFile[] }) => {
-  const queryClient = new QueryClient();
+const render = ({
+  member,
+  abstract = "Sleep helps memory.",
+  files = [],
+  versionsFail = false,
+}: {
+  member: boolean;
+  abstract?: string;
+  files?: PublicationFile[];
+  versionsFail?: boolean;
+}) => {
+  // A mounted query in error would refetch and read as pending; the failed read is held as it is.
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
   const rows = [{ id: "p1", topicId: "t1", publicationId: "pub1", authorId: "u1", publication: publication(abstract) }];
   queryClient.setQueryData(papersQuery("t1").queryKey, rows);
   queryClient.setQueryData(selfQuery.queryKey, { id: "u1" } as never);
   queryClient.setQueryData(memberListQuery("t1").queryKey, [{ id: member ? "u1" : "u2" }]);
   queryClient.setQueryData(usersQuery().queryKey, [{ id: "u2", name: "Bo" }] as never);
   queryClient.setQueryData(userQuery("u2").queryKey, { id: "u2", name: "Bo" } as never);
-  queryClient.setQueryData(versionsQuery("pub1").queryKey, [{ id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "" }]);
+  if (versionsFail) {
+    queryClient.getQueryCache().build(queryClient, { queryKey: versionsQuery("pub1").queryKey }).setState({ status: "error", error: new Error("down"), fetchStatus: "idle" });
+  } else {
+    queryClient.setQueryData(versionsQuery("pub1").queryKey, [{ id: "v1", publicationId: "pub1", stage: Stage.VersionOfRecord, identifiers: [], published: "" }]);
+  }
   queryClient.setQueryData(filesQuery("pub1").queryKey, files);
   queryClient.setQueryData(topicVotesQuery("t1").queryKey, []);
   queryClient.setQueryData(paperScreeningQuery("t1", "p1").queryKey, [
@@ -72,7 +87,7 @@ describe("the screening drawer", () => {
 
     expect(markup).toContain("2021\u00a0Smith");
     for (const text of ["Sleep and memory", "J Sleep", "PMID 12345678", "Sleep helps memory."]) expect(markup).toContain(text);
-    expect(markup).toContain("2021");
+    expect(markup).toContain(publicationDateText(publication("").published)!);
     expect(markup).not.toContain("PubMed holds no abstract");
   });
 
@@ -94,6 +109,15 @@ describe("the screening drawer", () => {
 
     expect(markup).toContain("No PDF yet");
     expect(markup).toContain("Upload a file");
+  });
+
+  it("says the versions could not be loaded, with a retry, in place of the absent Upload", () => {
+    const markup = render({ member: true, versionsFail: true });
+
+    expect(markup).toContain("The versions could not be loaded, so a file cannot be uploaded.");
+    expect(markup).toContain("Try again");
+    expect(markup).toContain("No PDF yet");
+    expect(markup).not.toContain("Upload a file");
   });
 
   it("opens read-only for a non-member: the votes and the files, with no Propose, Vote or Upload", () => {
