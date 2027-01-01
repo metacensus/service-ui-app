@@ -22,7 +22,6 @@ export const credentialsQuery = queryOptions({
   queryFn: () => apiClient.unsigned.listCredentials({}),
 });
 
-/** `list` when `isUserHandle` reads its user handle, so a new key can be created under it. */
 export function accountOf(list?: CredentialList): CredentialList | undefined {
   return list && isUserHandle(list.userHandle) ? list : undefined;
 }

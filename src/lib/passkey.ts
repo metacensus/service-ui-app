@@ -66,8 +66,7 @@ export async function passkeyCeremony(
   return credential as PublicKeyCredential;
 }
 
-/** The account a passkey is created under: its handle, and the passkeys an authenticator holding one of refuses, which need no key ids. */
-export type PasskeyAccount = Pick<CredentialList, "userHandle"> & {
+type PasskeyAccount = Pick<CredentialList, "userHandle"> & {
   items: Pick<CredentialList["items"][number], "credentialId">[];
 };
 

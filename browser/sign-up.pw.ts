@@ -116,7 +116,7 @@ test.describe("with one key", () => {
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(dialog.locator("code")).toHaveText(new RegExp(`#${match![1]}\\.dTE\\.${userHandle}\\.${credentialId}\\.YWRkZWQ$`));
 
-    // An account holding 10 passkeys of 64-byte ids and a 64-byte handle makes the largest link, a code over 120 modules across with its quiet zone, each drawn at 3 CSS pixels or more.
+    // Ten passkeys of 64-byte ids make a code over 120 modules across, each still drawn at 3 CSS pixels.
     const longId = (fill: number) => Buffer.alloc(64, fill).toString("base64url");
     await page.route(`**${api}/self/credential`, (route) =>
       route.fulfill(
@@ -127,6 +127,9 @@ test.describe("with one key", () => {
     await expect(async () => expect(Number((await qr.getAttribute("viewBox"))!.split(" ")[2])).toBeGreaterThan(120)).toPass();
     const modules = Number((await qr.getAttribute("viewBox"))!.split(" ")[2]);
     expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(modules * 3);
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill(json({ userHandle, items: [{ credentialId, keyId: "s" }, { credentialId: "YWRkZWQ", keyId: "a" }] }))
+    );
 
     posted = {
       id: match![1],

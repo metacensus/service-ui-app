@@ -15,7 +15,7 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
  */
 export const LINK_CREDENTIALS = 10;
 
-/** The most bytes of a credential id, as WebAuthn holds one to. */
+/** WebAuthn's limit on a credential id. */
 const CREDENTIAL_ID_BYTES = 1_023;
 
 export const mintRequestId = (): string => encodeBase64(crypto.getRandomValues(new Uint8Array(32)), true);
@@ -49,9 +49,9 @@ export const addKeyLink = (origin: string, { id, userId, userHandle, credentialI
 
 /**
  * The link's fragment read back, with or without its `#`: a 32-byte request id, an account, a handle
- * `isUserHandle` reads, and 1 to `LINK_CREDENTIALS` credential ids of at most 1,023 bytes. Anything else is none, a mangled or
- * shortened link among them, and one with no handle: a passkey under any other handle would sit apart from the
- * account's.
+ * `isUserHandle` reads, and 1 to `LINK_CREDENTIALS` credential ids of at most `CREDENTIAL_ID_BYTES`. Anything
+ * else is none, a mangled or shortened link among them, and one with no handle: a passkey under any other handle would
+ * sit apart from the account's.
  */
 export function readAddKeyLink(hash: string): AddKeyLink | undefined {
   const [id = "", user = "", userHandle = "", ...credentialIds] = hash.replace(/^#/, "").split(".");

@@ -3,13 +3,10 @@ import { encode } from "uqr";
 /** Modules of white around the code, which scanners need. */
 const QUIET = 4;
 
-/** CSS pixels a module is drawn at, or more: a camera resolves a module of 3 on a 1× display. */
+/** A camera resolves a module of 3 CSS pixels on a 1× display. */
 const MODULE_PX = 3;
 
-/**
- * A QR code of `value`, drawn as one path at `MODULE_PX` CSS pixels a module, quiet zone included, and narrower only where its
- * parent is; black on white in both themes, since scanners read dark on light.
- */
+/** A QR code of `value`, black on white in both themes, since scanners read dark on light. */
 export function QrCode({ value, label }: { value: string; label: string }) {
   const modules = encode(value, { ecc: "M", border: 0 }).data;
   const size = modules.length + QUIET * 2;
