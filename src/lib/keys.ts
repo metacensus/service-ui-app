@@ -1,18 +1,21 @@
-import { type CredentialList, decodeBase64, type KeyRevocationRecord } from "@metacensus/library-api";
+import { type CredentialList, decodeBase64 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/apiClient";
 
 /**
  * The keys the account enrolled besides the one it signed up with, which `ListKeys`
- * does not list, removed ones among them: `keyCount` reads it with the revocations.
+ * does not list, removed ones among them.
  */
 export const keysQuery = queryOptions({
   queryKey: ["keys"],
   queryFn: () => apiClient.listKeys({}),
 });
 
-/** The account's passkeys and its user handle, under `["keys"]` so the invalidations of `keysQuery` reach it. */
+/**
+ * The passkey of each key the server holds live for the account, the sign-up key's among them, and its user handle:
+ * `keyCount` counts it. Under `["keys"]` so the invalidations of `keysQuery` reach it.
+ */
 export const credentialsQuery = queryOptions({
   queryKey: [...keysQuery.queryKey, "credentials"],
   queryFn: () => apiClient.unsigned.listCredentials({}),
@@ -36,22 +39,15 @@ export const revocationsQuery = queryOptions({
 });
 
 /**
- * What the reads of `keysQuery` and `revocationsQuery` say of the account's live keys: `"one"` when the sign-up key and
- * the listed keys, less each key a revocation names, are one, `"more"` when they are more, `"unread"` when a read it
- * needs failed, and `undefined` while one loads. An unread list is never one key.
+ * What the read of `credentialsQuery` says of the account's live keys: `"one"` or `"more"`, `"unread"` when the read
+ * failed or lists none, as for an account whose passkeys the store does not hold, and `undefined` while it loads. An
+ * unread list is never one key.
  */
 export type KeyCount = "one" | "more" | "unread" | undefined;
 
-type Read<T> = { data?: T[]; isError: boolean };
-
-export function keyCount(keys: Read<unknown>, revocations: Read<KeyRevocationRecord>): KeyCount {
-  if (keys.isError) return "unread";
-  if (!keys.data) return undefined;
-  // With none listed, the sign-up key is the only key, and the server keeps one live, so the revocations add nothing.
-  if (keys.data.length === 0) return "one";
-  if (revocations.isError) return "unread";
-  if (!revocations.data) return undefined;
-  // A revocation names only keys of the account not already revoked, so each named id is one key fewer.
-  const revoked = new Set(revocations.data.flatMap((revocation) => revocation.keyIds ?? []));
-  return 1 + keys.data.length - revoked.size > 1 ? "more" : "one";
+export function keyCount({ data, isError }: { data?: CredentialList; isError: boolean }): KeyCount {
+  if (isError) return "unread";
+  if (!data) return undefined;
+  if (data.items.length === 0) return "unread";
+  return data.items.length > 1 ? "more" : "one";
 }

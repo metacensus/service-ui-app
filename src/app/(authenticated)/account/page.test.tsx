@@ -6,7 +6,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
-import { keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
@@ -21,6 +21,11 @@ const listed = [
   { id: "key:1", publicKey: "pk-1", credentialId: "AQID", userId: "u1", recorded: "2026-02-03T00:00:00Z" },
 ];
 const revocation = (keyIds: string[], recorded = "2026-12-20T00:00:00Z") => ({ id: `key-revocation:${keyIds[0]}`, recorded, keyIds, userId: "u1" });
+/** What `ListCredentials` answers for `count` live keys; `render` serves the sign-up key and each listed one unless a test set it. */
+const live = (count: number) => ({
+  items: Array.from({ length: count }, (_, index) => ({ credentialId: `c${index}`, keyId: `kid-${index}` })),
+  userHandle: "dXNlcg",
+});
 
 async function render(keys: unknown[] | Error) {
   vi.spyOn(apiClient, "resume").mockResolvedValue(true);
@@ -30,6 +35,7 @@ async function render(keys: unknown[] | Error) {
   else list.mockResolvedValue(keys as never);
   queryClient.setQueryData(selfQuery.queryKey, self);
   if (!queryClient.getQueryData(revocationsQuery.queryKey)) queryClient.setQueryData(revocationsQuery.queryKey, []);
+  if (!queryClient.getQueryData(credentialsQuery.queryKey)) queryClient.setQueryData(credentialsQuery.queryKey, live(keys instanceof Error ? 1 : keys.length + 1));
   await queryClient.prefetchQuery(keysQuery);
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [routes.app.account] }) });
   await router.load();
@@ -105,6 +111,7 @@ describe(routes.app.account, () => {
   it("with two keys, one removed, opens Keys on the one-key note and offers no Remove", async () => {
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
     queryClient.setQueryData(revocationsQuery.queryKey, [revocation(["kid-1"])]);
+    queryClient.setQueryData(credentialsQuery.queryKey, live(1));
     const html = await render(listed);
 
     const note = html.indexOf("Your account holds one key");
@@ -125,9 +132,24 @@ describe(routes.app.account, () => {
     expect(html).not.toContain("Your account holds one key");
     expect(html).toContain(">Add a key<");
   });
+
+  it("opens Keys on the one-key note when the server holds one live key, though a revocation whose content was removed names none", async () => {
+    queryClient.setQueryData(revocationsQuery.queryKey, [{ id: "key-revocation:gone", recorded: "2026-12-20T00:00:00Z" } as never]);
+    queryClient.setQueryData(credentialsQuery.queryKey, live(1));
+    const html = await render(listed);
+
+    expect(html).toContain("Your account holds one key");
+    expect(html).toContain("Add a second key");
+  });
 });
 
 describe("KeyList", () => {
+  it("says beside the count that the revocations went unread, rather than listing none removed", () => {
+    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} revocationsFailed />);
+    expect(html).toContain("2 keys. We couldn&#x27;t check which were removed.");
+    expect(html).not.toContain("Removed");
+  });
+
   it("marks the key this session signs with, the sign-up key or a listed one", () => {
     const signUp = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={{ signUp: true, publicKey: "pk-0" }} />);
     expect(signUp.match(/This device/g)).toHaveLength(1);

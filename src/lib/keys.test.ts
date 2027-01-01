@@ -3,37 +3,28 @@ import { describe, expect, it } from "vitest";
 import { accountOf, keyCount } from "./keys";
 
 describe("keyCount", () => {
-  const none = { data: [], isError: false };
-  const revocation = (keyIds: string[]) => ({ id: "key-revocation:1", recorded: "2026-12-20T00:00:00Z", keyIds, userId: "u1" });
-
-  it("reads the sign-up key and the listed keys, less those a revocation names, as one live key or more", () => {
-    expect(keyCount({ data: [], isError: false }, none)).toBe("one");
-    expect(keyCount({ data: [{}], isError: false }, none)).toBe("more");
-    expect(keyCount({ data: [{}, {}], isError: false }, none)).toBe("more");
-    expect(keyCount({ data: [{}], isError: false }, { data: [revocation(["a"])], isError: false })).toBe("one");
-    expect(keyCount({ data: [{}, {}], isError: false }, { data: [revocation(["a"])], isError: false })).toBe("more");
-    expect(keyCount({ data: [{}, {}], isError: false }, { data: [revocation(["a"]), revocation(["b"])], isError: false })).toBe("one");
+  const live = (count: number) => ({
+    data: { items: Array.from({ length: count }, (_, index) => ({ credentialId: `c${index}`, keyId: `k${index}` })), userHandle: "dXNlcg" },
+    isError: false,
   });
 
-  it("reads a revocation whose content was removed as naming no key", () => {
-    const removed = { id: "key-revocation:gone", recorded: "2026-12-20T00:00:00Z" };
-    expect(keyCount({ data: [{}], isError: false }, { data: [removed as never], isError: false })).toBe("more");
+  it("reads the keys the server holds live as one or more", () => {
+    expect(keyCount(live(1))).toBe("one");
+    expect(keyCount(live(2))).toBe("more");
+    expect(keyCount(live(3))).toBe("more");
   });
 
-  it("reads a failed read of either as unread, never as one key, even past a list it read before", () => {
-    expect(keyCount({ isError: true }, none)).toBe("unread");
-    expect(keyCount({ data: [], isError: true }, none)).toBe("unread");
-    expect(keyCount({ data: [{}], isError: false }, { isError: true })).toBe("unread");
+  it("reads a failed read as unread, never as one key, even past a list it read before", () => {
+    expect(keyCount({ isError: true })).toBe("unread");
+    expect(keyCount({ ...live(1), isError: true })).toBe("unread");
   });
 
-  it("reads a list with nothing besides the sign-up key as one key, whatever the revocations read says", () => {
-    expect(keyCount({ data: [], isError: false }, { isError: true })).toBe("one");
-    expect(keyCount({ data: [], isError: false }, { isError: false })).toBe("one");
+  it("reads a list of none, an account whose passkeys the store does not hold, as unread", () => {
+    expect(keyCount(live(0))).toBe("unread");
   });
 
-  it("claims nothing while either read loads", () => {
-    expect(keyCount({ isError: false }, none)).toBeUndefined();
-    expect(keyCount({ data: [{}], isError: false }, { isError: false })).toBeUndefined();
+  it("claims nothing while the read loads", () => {
+    expect(keyCount({ isError: false })).toBeUndefined();
   });
 });
 

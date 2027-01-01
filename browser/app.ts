@@ -99,7 +99,8 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   );
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
-  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent.
+  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent:
+  // a sign-up takes the first place, and the enrolled keys a spec serves keep theirs.
   const credentials: CredentialList = {
     items: [{ credentialId: "c2lnbi11cA", keyId: "s" }, ...keys.map(() => ({ credentialId: "YWRkZWQ", keyId: "c" }))],
     userHandle: "dXNlcg",
@@ -122,7 +123,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await page.route(`${origin}${api}/signup`, (route) => {
     const { userSignature, credentialId, userHandle } = route.request().postDataJSON();
     signedUp = { userSignature };
-    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }], userHandle });
+    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }, ...credentials.items.slice(1)], userHandle });
     return route.fulfill({ status: 200, ...json(session) });
   });
 }
