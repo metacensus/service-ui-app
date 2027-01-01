@@ -19,7 +19,7 @@ function drawn(link: string) {
 }
 
 describe("Invite", () => {
-  it("draws a link of 10 credential ids of 64 bytes, version 27, at 3 pixels a module or more, and shows its text beside it", () => {
+  it("draws a link of 10 credential ids of 64 bytes, version 27, at 3 pixels a module or more, and shows its text with it", () => {
     const link = addKeyLink("https://app.metacensus.example", {
       id: mintRequestId(),
       userId: `user:${"0".repeat(36)}`,

@@ -107,9 +107,6 @@ test.describe("with one key", () => {
     expect(match![2]).toBe(`${userHandle}.${credentialId}`);
     const qr = dialog.getByRole("img", { name: /QR code/ });
     await expect(qr).toBeVisible();
-    // Each module, quiet zone included, is drawn at 3 CSS pixels or more.
-    const [, , modules] = (await qr.getAttribute("viewBox"))!.split(" ").map(Number);
-    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(modules * 3);
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     // A list read again, as when the tab regains focus, makes the link again under the same request.
@@ -118,6 +115,18 @@ test.describe("with one key", () => {
     );
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(dialog.locator("code")).toHaveText(new RegExp(`#${match![1]}\\.dTE\\.${userHandle}\\.${credentialId}\\.YWRkZWQ$`));
+
+    // An account holding 10 passkeys of 64-byte ids and a 64-byte handle makes the largest link, a code over 120 modules across with its quiet zone, each drawn at 3 CSS pixels or more.
+    const longId = (fill: number) => Buffer.alloc(64, fill).toString("base64url");
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill(
+        json({ userHandle: longId(1), items: Array.from({ length: 10 }, (_, i) => ({ credentialId: longId(i + 2), keyId: `k${i}` })) })
+      )
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(async () => expect(Number((await qr.getAttribute("viewBox"))!.split(" ")[2])).toBeGreaterThan(120)).toPass();
+    const modules = Number((await qr.getAttribute("viewBox"))!.split(" ")[2]);
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(modules * 3);
 
     posted = {
       id: match![1],

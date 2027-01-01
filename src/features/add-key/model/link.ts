@@ -48,8 +48,8 @@ export const addKeyLink = (origin: string, { id, userId, userHandle, credentialI
   `${origin}${routes.app.addKey}#${[id, encodeBase64(toUtf8.encode(userId), true), userHandle, ...credentialIds].join(".")}`;
 
 /**
- * The link's fragment read back, with or without its `#`: a 32-byte request id, an account, a handle of 1 to 64 bytes
- * as `isUserHandle` reads, and 1 to `LINK_CREDENTIALS` credential ids of at most 1,023 bytes. Anything else is none, a mangled or
+ * The link's fragment read back, with or without its `#`: a 32-byte request id, an account, a handle
+ * `isUserHandle` reads, and 1 to `LINK_CREDENTIALS` credential ids of at most 1,023 bytes. Anything else is none, a mangled or
  * shortened link among them, and one with no handle: a passkey under any other handle would sit apart from the
  * account's.
  */

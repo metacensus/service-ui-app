@@ -22,7 +22,7 @@ export const credentialsQuery = queryOptions({
   queryFn: () => apiClient.unsigned.listCredentials({}),
 });
 
-/** `list` when its user handle is base64url of 1 to 64 bytes, so a new key can be created under it, as `isUserHandle` reads. */
+/** `list` when `isUserHandle` reads its user handle, so a new key can be created under it. */
 export function accountOf(list?: CredentialList): CredentialList | undefined {
   return list && isUserHandle(list.userHandle) ? list : undefined;
 }
