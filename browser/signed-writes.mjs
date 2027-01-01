@@ -96,9 +96,9 @@ const progress = (line) => new Promise((resolve) => process.stdout.write(`${line
 async function toDashboard(page, origin) {
   const dashboard = new URL("/dashboard", origin).href;
   const credentials = new URL(`${apiPrefix}/self/credential`, origin).href;
-  const read = page.waitForResponse((response) => response.url() === credentials && response.status() === 200);
-  await page.goto(dashboard);
-  await read;
+  // Committed, the page being left has no request in flight, and the dashboard's scripts have yet to send theirs.
+  await page.goto(dashboard, { waitUntil: "commit" });
+  await page.waitForResponse((response) => response.url() === credentials && response.status() === 200);
   assert.equal(page.url(), dashboard, "the dashboard must keep the signed-in member once it reads their keys");
 }
 
