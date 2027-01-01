@@ -238,6 +238,7 @@ const Activity = ({ topicId }: { topicId: string }) => {
     id === undefined ? "Someone" : id === userId ? "You" : memberName({ id, user: users.data?.find((user) => user.id === id), userPending: users.isPending });
 
   const lost = DATED_READS.filter((kind) => reads[kind].isError);
+  const pending = DATED_READS.some((kind) => reads[kind].isPending);
   const view = () => {
     const events = activityEvents(topicId, records, extraction);
     const bins = weeklyBins(events, now);
@@ -279,9 +280,9 @@ const Activity = ({ topicId }: { topicId: string }) => {
       <Card title="Activity" level={2}>
         <LoadingState
           label="Loading the topic's activity"
-          loading={DATED_READS.some((kind) => reads[kind].isPending || reads[kind].isFetching)}
+          loading={pending || DATED_READS.some((kind) => reads[kind].isFetching)}
         >
-          {!DATED_READS.some((kind) => reads[kind].isPending) && view()}
+          {!pending && view()}
         </LoadingState>
       </Card>
     </div>

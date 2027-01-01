@@ -54,6 +54,7 @@ export function ProtocolPage({ topicId }: { topicId: string }) {
     // A membership that could not be read shows the protocol read-only; the server holds every write to members either way.
     const member = !!self.data && isMember(members.data ?? [], self.data.id);
     const saved = protocol.data;
+    // Only a pending read has no data, and `pending` has held that back; this narrows the type.
     if (saved === undefined) return null;
     if (saved === null) return <NoProtocol topicId={topicId} member={member} />;
 

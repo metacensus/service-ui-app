@@ -12,7 +12,10 @@ const TopicResultsIndex = ({ params: { topicId } }: { params: { topicId: string 
   return (
     <div>
       <ReviewSubNav topicId={topicId} />
-      <LoadingState label="Loading the extraction" className="mt-6" loading={selection.isPending || selection.isFetching}>
+      <LoadingState
+        label="Loading the extraction"
+        className={why === "none" ? undefined : "mt-6"}
+        loading={selection.isPending || selection.isFetching}>
         {!selection.isPending &&
           (why === "none" ? (
             <NoExtraction topicId={topicId} />

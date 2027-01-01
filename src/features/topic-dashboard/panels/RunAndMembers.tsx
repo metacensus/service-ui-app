@@ -194,7 +194,11 @@ const Members = ({ topicId }: { topicId: string }) => {
         </div>
       );
     };
-    return <LoadingState label="Loading the members" loading={members.isPending || members.isFetching}>{members.members && view(members.members)}</LoadingState>;
+    return (
+      <LoadingState label="Loading the members" loading={members.isPending || members.isFetching}>
+        {members.members && view(members.members)}
+      </LoadingState>
+    );
   };
 
   return (

@@ -31,7 +31,10 @@ const TopicReviewData = ({ params }: Props) => {
   return (
     <div>
       <ReviewSubNav topicId={params.topicId} dataMode={mode} />
-      <LoadingState label="Loading the run" className="mt-6" loading={selection.isPending || selection.isFetching}>
+      <LoadingState
+        label="Loading the run"
+        className={selection.isPending || (!runId && why !== "none") ? "mt-6" : undefined}
+        loading={selection.isPending || selection.isFetching}>
         {!selection.isPending &&
           (runId ? (
             <DataModeShell topicId={params.topicId} runId={runId} mode={mode} />

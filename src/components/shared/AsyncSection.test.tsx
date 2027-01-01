@@ -24,4 +24,10 @@ describe("AsyncSection", () => {
   ])("renders %s", (_, query, text) => {
     expect(render(query)).toContain(text);
   });
+
+  it("keeps its children, in a busy box, while a refetch runs", () => {
+    const html = render({ isPending: false, isFetching: true, isError: false, data: ["a", "b"] });
+    expect(html).toContain("a,b");
+    expect(html).toContain('aria-busy="true"');
+  });
 });

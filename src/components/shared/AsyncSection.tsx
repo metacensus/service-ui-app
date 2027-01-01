@@ -69,7 +69,7 @@ const AsyncSection = <T,>({
 
   return (
     <LoadingState label={label} count={count} loading={query.isPending || query.isFetching} className={className}>
-      {!query.isPending && content()}
+      {content()}
     </LoadingState>
   );
 };
