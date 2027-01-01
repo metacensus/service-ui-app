@@ -1,5 +1,7 @@
 import { ApiError } from "@metacensus/library-api";
 
+import { SIGNED_OUT_WAY_ON } from "@/lib/session";
+
 /** Each way adding a key stops short of done. */
 export type Stop = "expired" | "used" | "onAccount" | "accountGone" | "signedOut" | "halfway" | "unsupported" | "cancelled" | "declined";
 
@@ -23,10 +25,11 @@ export const stops: Record<Stop, StopCopy> = {
   },
   onAccount: { tone: "stopped", title: "Your key is on your account", body: "Log in with it to use the account here." },
   accountGone: { tone: "refused", title: "This account no longer exists", body: "Nothing was added." },
+  // Refused, where the log-in page's notice for the same end is caution: here the server refused this renewal.
   signedOut: {
     tone: "refused",
     title: "You were signed out",
-    body: "Nothing was added. Sign in with another passkey, or add a key from a device that's signed in.",
+    body: `Nothing was added. ${SIGNED_OUT_WAY_ON}`,
   },
   halfway: {
     tone: "stopped",

@@ -12,7 +12,7 @@ import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { openKeyWarning, takeKeyRemoved } from "@/lib/session";
+import { openKeyWarning, SIGNED_OUT_WAY_ON, takeKeyRemoved } from "@/lib/session";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 
 import { AuthShell, authLink } from "../AuthShell";
@@ -71,8 +71,7 @@ export default function LogIn() {
     <AuthShell title="Log in.">
       {keyRemoved && (
         <Notice role="alert" tone="caution" title="You were signed out" className="mb-6">
-          The key this device signed in with was removed, or its account was. Sign in with another passkey, or add a
-          key here from a device that&apos;s signed in.
+          The key this device signed in with was removed, or its account was. {SIGNED_OUT_WAY_ON}
         </Notice>
       )}
       <p>

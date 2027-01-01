@@ -14,6 +14,9 @@ export function markKeyRemoved(): void {
   }
 }
 
+/** The way on for a device signed out because its key was removed. */
+export const SIGNED_OUT_WAY_ON = "Sign in with another passkey, or add a key here from a device that's signed in.";
+
 /** Whether the session ended because its key was removed, read once: the mark is gone after. */
 export function takeKeyRemoved(): boolean {
   try {
