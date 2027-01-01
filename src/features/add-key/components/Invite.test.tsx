@@ -39,7 +39,7 @@ describe("Invite", () => {
     expect(width).toBe(across * 3);
   });
 
-  it("shows a link of 10 credential ids of 240 bytes, over a code's capacity, as text under a line saying so, with no code", () => {
+  it("shows a link of 10 credential ids of 240 bytes, over a code's capacity, as text below a line saying it is too long, with no code", () => {
     const link = addKeyLink("https://app.metacensus.example", {
       id: mintRequestId(),
       userId: `user:${"0".repeat(36)}`,
@@ -50,7 +50,7 @@ describe("Invite", () => {
     const html = renderToString(<Invite link={link} />);
     expect(html).not.toContain("QR code of the link");
     expect(html.indexOf(link)).toBeGreaterThan(-1);
-    expect(html.indexOf(link)).toBeLessThan(html.indexOf("too long for a QR code"));
+    expect(html.indexOf("too long for a QR code")).toBeLessThan(html.indexOf(link));
     expect(html).toContain("Copy link");
   });
 });
