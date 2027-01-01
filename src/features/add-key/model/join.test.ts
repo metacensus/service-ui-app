@@ -109,6 +109,14 @@ describe("join", () => {
     expect(join(failed, { type: "approved" })).toEqual({ at: "done" });
   });
 
+  it("marks a press held for rate while it prompts, and the next press clears it", () => {
+    const pressed = join({ ...asking, key, secret: posted.secret }, { type: "prompting" });
+    const held = join(pressed, { type: "held" });
+    expect(held).toMatchObject({ at: "ask", prompting: true, held: true });
+    expect(join({ ...asking, key }, { type: "held" })).toEqual({ ...asking, key });
+    expect(join(join(held, { type: "failed", message: "Later." }), { type: "prompting" })).toMatchObject({ prompting: true, held: undefined });
+  });
+
   it("is done when a retried post's secret trades for a session before it waits", () => {
     expect(join({ ...asking, key, secret: posted.secret }, { type: "approved" })).toEqual({ at: "done" });
   });

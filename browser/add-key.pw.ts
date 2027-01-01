@@ -243,9 +243,43 @@ test.describe("failures that stop nothing", () => {
     await expect(main(page).getByText("Too many attempts to add a key")).toBeVisible();
 
     await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("Waiting to try again")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added", { timeout: 10_000 });
     expect(traded).toHaveLength(2);
     expect(traded[1]! - traded[0]!).toBeGreaterThanOrEqual(3_000);
+  });
+
+  test("a trade held for rate never goes once the person cancels while it waits", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let answered = 0;
+    const traded: number[] = [];
+    await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+      session: (route) => {
+        traded.push(Date.now());
+        if (traded.length > 1) return undefined;
+        return route.fulfill({
+          status: 429,
+          headers: { "Retry-After": "2" },
+          contentType: "application/json",
+          body: JSON.stringify({ code: "rate_limited", error: "rate_limited" }),
+        });
+      },
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("Too many attempts to add a key")).toBeVisible();
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("Waiting to try again")).toBeVisible();
+
+    await main(page).getByRole("button", { name: "Not my account" }).click();
+    await expect(main(page).getByText("You stopped adding this key")).toBeVisible();
+    // Past the Retry-After, the held trade has had its chance to go.
+    await page.waitForTimeout(3_000);
+    expect(traded).toHaveLength(1);
+    await expect(main(page).getByText("You stopped adding this key")).toBeVisible();
   });
 
   test("a trade refused for rate goes again once its Retry-After passes, not at the next read", async ({ context, page }) => {

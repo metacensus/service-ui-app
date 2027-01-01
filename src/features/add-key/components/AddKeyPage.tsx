@@ -72,6 +72,14 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
   const poll = useQuery({ ...keyRequestQuery(link.id), enabled: !!waiting, refetchInterval: POLL_MS }, queryClient);
   // When the next trade may go, once the API refused one for rate.
   const tradeAfter = useRef(0);
+  // Set once the person cancels or the page goes, so a trade held for rate never goes after.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const holdTrades = (error: unknown) => {
     if (error instanceof ApiError && error.status === 429)
       tradeAfter.current = Date.now() + (error.retryAfter !== undefined ? error.retryAfter * 1000 : RATE_WAIT_MS);
@@ -132,11 +140,16 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       } catch (error) {
         if (resent && refusalOf(error)?.code === "key_on_account") {
           // The retry of a post that landed and was approved: the secret it holds trades for a session once, after any
-          // Retry-After a trade was refused with, and a session gone or already taken leaves the key on the account to
-          // log in with. An account gone stops as gone.
+          // Retry-After a trade was refused with, unless the person cancelled or left while it waited. A 401, 404 or 409
+          // that names no account gone, the request gone or its session taken, leaves the key on the account to log in
+          // with; a 404 account_not_found stops as the account gone.
           try {
             const wait = tradeAfter.current - Date.now();
-            if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+            if (wait > 0) {
+              send({ type: "held" });
+              await new Promise((resolve) => setTimeout(resolve, wait));
+              if (gone.current) return;
+            }
             await takeSession(link.id, key, secret);
             return send({ type: "approved" });
           } catch (traded) {
@@ -165,7 +178,10 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       state={state}
       on={{
         press: () => void press(),
-        cancel: () => send({ type: "cancel" }),
+        cancel: () => {
+          gone.current = true;
+          send({ type: "cancel" });
+        },
         retry: state.at === "reading" ? reread : () => send({ type: "retry" }),
         continue: () => void navigate({ to: routes.app.dashboard }),
         logIn: () => void navigate({ to: LOGIN_PATH }),

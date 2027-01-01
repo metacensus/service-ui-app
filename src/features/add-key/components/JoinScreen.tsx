@@ -64,7 +64,7 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
               : "Your browser will ask you to confirm once more, to sign for the key it made."}
           </p>
           <StatusLine state={state.failed ? "failed" : state.prompting ? "busy" : "idle"}>
-            {state.failed ?? (state.prompting ? `Confirm ${3 - left} of 2` : state.note)}
+            {state.failed ?? (state.prompting ? (state.held ? "Waiting to try again" : `Confirm ${3 - left} of 2`) : state.note)}
           </StatusLine>
           <ButtonRow
             other={cancel("Not my account")}
