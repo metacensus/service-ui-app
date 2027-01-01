@@ -47,13 +47,23 @@ jobs:
     needs: tree
     if: needs.tree.outputs.passed != 'true'
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    # CHECK_RUNNER names the cluster's runner, whose image holds Node; unset, the job runs hosted. The job holds no secret or token.
+    runs-on: ${{ vars.CHECK_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # corepack, from npm since Node 25 ships without it, installs the pnpm that packageManager pins; it runs before setup-node, whose pnpm cache needs it.
-      - run: npm install -g corepack@0.36.0 && corepack enable
+      # The cluster runner's Node lives in the Actions tool cache, so npm is on PATH only after a setup-node; the first one, without a cache, puts it there.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # corepack, from npm since Node 25 ships without it, installs the pnpm that packageManager pins; it runs before the second setup-node, whose pnpm cache needs it.
+      # The runner cannot write the image's global prefix, so it goes under $HOME.
+      - run: |
+          npm install -g --prefix "$HOME/.local" corepack@0.36.0
+          "$HOME/.local/bin/corepack" enable --install-directory "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
