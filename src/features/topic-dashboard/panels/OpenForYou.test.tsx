@@ -24,7 +24,7 @@ vi.mock("@/features/members", async (importOriginal) => {
 });
 vi.mock("../data/reads", () => ({ useExtraction: () => state.extraction }));
 
-const part = (state: object = {}) => ({ data: undefined, isPending: false, isError: false, refetch: async () => {}, ...state });
+const part = (state: object = {}) => ({ data: undefined, isPending: false, isFetching: false, isError: false, refetch: async () => {}, ...state });
 // A topic with no run: its review is settled with nothing to judge.
 const settled = { run: null, review: part() };
 const prop = (id: string, type: Prop_Type, description: string) => ({ id, authorId: "u1", recorded: "", content: { topicId: "t1", type, description } });

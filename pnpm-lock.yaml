@@ -198,8 +198,8 @@ importers:
         specifier: 0.88.0
         version: 0.88.0
       '@metacensus/library-ui':
-        specifier: 0.60.0
-        version: 0.60.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
+        specifier: 0.61.0
+        version: 0.61.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -501,8 +501,8 @@ packages:
     resolution: {integrity: sha512-ZCHV3xT5eYCMGGsI3KiDNO0Kf6SGf+z1vg1JQkdo1sTJnSsBXjVosKZ6b8KPrQMmfhgPQGZMAsq/PeMc6gnEvA==}
     engines: {node: '>=26'}
 
-  '@metacensus/library-ui@0.60.0':
-    resolution: {integrity: sha512-+OS2HL/KjVmv/Qb/pobjSGU7cqAPUVq2Vl4s1QUqurf4LfCq5fKZ5OrAtnw83fP27SWzSsdE5uTn510hr+cA1w==}
+  '@metacensus/library-ui@0.61.0':
+    resolution: {integrity: sha512-B1mH+33ROtyJOHwaL629N3wvp8IPvQM144bxE392VujVf9KB+areBFqwnQ/xDJVMFkpTcvVVeKTfN3Z2Csgr+g==}
     engines: {node: '>=26'}
     peerDependencies:
       '@tanstack/react-router': ^1.171.0
@@ -3002,7 +3002,7 @@ snapshots:
 
   '@metacensus/library-api@0.88.0': {}
 
-  '@metacensus/library-ui@0.60.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
+  '@metacensus/library-ui@0.61.0(@tanstack/react-router@1.172.1(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)':
     dependencies:
       '@fontsource/inter': 5.3.2
       '@pdf-lib/fontkit': 1.1.1

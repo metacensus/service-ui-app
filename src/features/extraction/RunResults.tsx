@@ -142,37 +142,46 @@ export function RunResultsView({
 }
 
 export function RunResults({ topicId, paperId, paperTitle }: RunResultsProps) {
-  const { data, error, isPending, refetch } = useRunResults(topicId, paperId);
+  const { data, error, isPending, isFetching, refetch } = useRunResults(topicId, paperId);
   const why = useRunSelection(topicId).data?.why;
   // The files are read once the run's results are, and not for a topic without a run.
   const papers = useQuery({ ...papersQuery(topicId), enabled: !!data });
   const { name } = useTopicPapers(topicId);
   const gate = useWithheld(topicId);
-  const { terms, isPending: termsPending } = useRunTerms(topicId, data?.run);
+  const { terms, isPending: termsPending, isFetching: termsFetching } = useRunTerms(topicId, data?.run);
   const pdf = usePaperPdf({
     publicationId: data ? papers.data?.find((p) => p.id === paperId)?.publicationId : undefined,
     publicationFileId: data?.run.papers.find((p) => p.paperId === paperId)?.publicationFileId ?? "",
   });
-  if (isPending || gate.isPending || termsPending)
-    return <LoadingState label="Loading the run's results" />;
-  if (runResultsUnavailable(error))
-    return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
-  if (isRefusal(error))
+  const pending = isPending || gate.isPending || termsPending;
+  const view = () => {
+    if (runResultsUnavailable(error))
+      return <EmptyState title="Run results are not available yet.">Try again later.</EmptyState>;
+    if (isRefusal(error))
+      return (
+        <ErrorState>
+          {refusal(error, {
+            unavailable: "Run results are not available yet.",
+            fallback: "The run's results could not be loaded.",
+            notMember: "Only this topic's members can see its run results.",
+          })}
+        </ErrorState>
+      );
+    if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
+    if (!data) return <NoRun why={why} />;
+    if (gate.error || !gate.withheld)
+      return <ErrorState onRetry={gate.retry}>The run's results could not be loaded.</ErrorState>;
+    const withheld = gate.withheld.get(paperId);
     return (
-      <ErrorState>
-        {refusal(error, {
-          unavailable: "Run results are not available yet.",
-          fallback: "The run's results could not be loaded.",
-          notMember: "Only this topic's members can see its run results.",
-        })}
-      </ErrorState>
+      <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} terms={terms} />
     );
-  if (error) return <ErrorState onRetry={() => void refetch()}>The run's results could not be loaded.</ErrorState>;
-  if (!data) return <NoRun why={why} />;
-  if (gate.error || !gate.withheld)
-    return <ErrorState onRetry={gate.retry}>The run's results could not be loaded.</ErrorState>;
-  const withheld = gate.withheld.get(paperId);
+  };
   return (
-    <RunResultsView data={data} paperId={paperId} paperTitle={paperTitle} paperName={name(paperId)} pdf={pdf} withheld={withheld} terms={terms} />
+    <LoadingState
+      label="Loading the run's results"
+      loading={pending || isFetching || gate.isFetching || termsFetching}
+    >
+      {!pending && view()}
+    </LoadingState>
   );
 }

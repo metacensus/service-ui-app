@@ -146,26 +146,27 @@ export function RegisterPanel({
         <h3 id={listHeading} className="text-lg font-semibold">
           Registrations
         </h3>
-        {listState === "pending" ? (
-          <LoadingState label="Loading the registrations" />
-        ) : listState === "unserved" ? (
-          <NotAvailable subject="Registrations" onRetry={() => void list.refetch()} />
-        ) : listState === "error" ? (
-          <ErrorState onRetry={() => void list.refetch()}>The registrations could not be loaded.</ErrorState>
-        ) : registrations.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No one has registered this protocol yet.</p>
-        ) : (
-          <ol className="flex flex-col gap-3">
-            {newestFirst(registrations).map((registration) => (
-              <Registration
-                key={registration.id}
-                registration={registration}
-                stands={registration === current}
-                name={taggedName(names.get(registration.authorId) ?? "", registration.authorId)}
-              />
+        <LoadingState label="Loading the registrations" loading={listState === "pending" || list.isFetching}>
+          {listState !== "pending" &&
+            (listState === "unserved" ? (
+              <NotAvailable subject="Registrations" onRetry={() => void list.refetch()} />
+            ) : listState === "error" ? (
+              <ErrorState onRetry={() => void list.refetch()}>The registrations could not be loaded.</ErrorState>
+            ) : registrations.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No one has registered this protocol yet.</p>
+            ) : (
+              <ol className="flex flex-col gap-3">
+                {newestFirst(registrations).map((registration) => (
+                  <Registration
+                    key={registration.id}
+                    registration={registration}
+                    stands={registration === current}
+                    name={taggedName(names.get(registration.authorId) ?? "", registration.authorId)}
+                  />
+                ))}
+              </ol>
             ))}
-          </ol>
-        )}
+        </LoadingState>
       </section>
     </div>
   );

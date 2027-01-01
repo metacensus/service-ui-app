@@ -5,7 +5,7 @@ import { vi } from "vitest";
 // Fabricated query results for the cards' tests, one per state a card draws.
 
 const result = <T,>(state: Partial<UseQueryResult<T, Error>>) =>
-  ({ isPending: false, isError: false, failureCount: 0, refetch: vi.fn(), ...state }) as UseQueryResult<T, Error>;
+  ({ isPending: false, isFetching: false, isError: false, failureCount: 0, refetch: vi.fn(), ...state }) as UseQueryResult<T, Error>;
 
 export const pending = <T,>() => result<T>({ isPending: true });
 export const failed = <T,>() => result<T>({ isError: true, failureCount: 3 });

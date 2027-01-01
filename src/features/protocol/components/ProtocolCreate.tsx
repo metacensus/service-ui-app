@@ -76,23 +76,25 @@ function StartChooser({
         </Field>
       )}
       {start === "copy" &&
-        sourceId !== "" &&
-        (source.isPending ? (
-          <LoadingState label="Loading its protocol" count={1} />
-        ) : source.isError ? (
-          <ErrorState onRetry={() => void source.refetch()}>
-            Its protocol could not be loaded.
-          </ErrorState>
-        ) : copied === null ? (
-          <Notice tone="info">That topic has no protocol yet.</Notice>
-        ) : (
-          copied && (
-            <p className="text-sm">
-              Its sections and elements are copied for this topic, to change before
-              you create it.
-            </p>
-          )
-        ))}
+        sourceId !== "" && (
+          <LoadingState label="Loading its protocol" count={1} loading={source.isPending || source.isFetching}>
+            {!source.isPending &&
+              (source.isError ? (
+                <ErrorState onRetry={() => void source.refetch()}>
+                  Its protocol could not be loaded.
+                </ErrorState>
+              ) : copied === null ? (
+                <Notice tone="info">That topic has no protocol yet.</Notice>
+              ) : (
+                copied && (
+                  <p className="text-sm">
+                    Its sections and elements are copied for this topic, to change before
+                    you create it.
+                  </p>
+                )
+              ))}
+          </LoadingState>
+        )}
       <div className="flex flex-wrap gap-4">
         <Button type="submit" disabled={start === "copy" && !copied}>
           Continue

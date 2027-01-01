@@ -31,7 +31,7 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
             action={member && <Button variant="secondary" onClick={onPropose}>Propose a scientific question</Button>}
            title="No scientific question has been set for this topic." />
         }
-        loading={<LoadingState label="Loading the question" />}
+        label="Loading the question"
         error={<ErrorState onRetry={() => void propsQuery.refetch()}>Could not load the scientific question.</ErrorState>}
       >
         {(props) => {
@@ -47,7 +47,8 @@ const Question = ({ topicId, userId, member, propsQuery, votesQuery, membersQuer
                   query={votesQuery}
                   isEmpty={() => false}
                   empty={null}
-                  loading={<LoadingState label="Loading the votes" count={1} />}
+                  label="Loading the votes"
+                  count={1}
                   error={<ErrorState onRetry={() => void votesQuery.refetch()}>Could not load the votes on this question.</ErrorState>}
                   className="max-w-xl"
                 >

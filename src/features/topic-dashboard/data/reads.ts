@@ -33,6 +33,7 @@ export const useExtraction = (topicId: string) => {
       data,
       // A topic with no run has nothing to wait on.
       isPending: run !== null && all.some((read) => read.isPending),
+      isFetching: all.some((read) => read.isFetching),
       isError: all.some((read) => read.isError),
       refetch: retryFailed(all),
     };

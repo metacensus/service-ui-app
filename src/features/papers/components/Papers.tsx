@@ -143,9 +143,7 @@ export function Papers({ topicId, view }: { topicId: string; view?: PapersView }
         </div>
       )}
 
-      {shown === undefined ? (
-        <LoadingState label="Loading papers" />
-      ) : shown === "search" ? (
+      {shown === "search" ? (
         <div className="grid grid-cols-1 gap-4">
           {question && (
             <p className="truncate text-sm text-muted-foreground" title={question}>
@@ -154,28 +152,31 @@ export function Papers({ topicId, view }: { topicId: string; view?: PapersView }
           )}
           <ImportPapers topicId={topicId} />
         </div>
-      ) : papers.isPending ? (
-        <LoadingState label="Loading papers" />
-      ) : papers.isError ? (
-        <ErrorState onRetry={() => papers.refetch()}>
-          Could not load this topic&apos;s papers: {papers.error.message}
-        </ErrorState>
-      ) : papers.data.length === 0 ? (
-        <EmptyState title="No papers yet">
-          {member ? "Search PubMed for papers, or add one by its DOI or PMID." : "The topic's members add its papers."}
-        </EmptyState>
       ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Search papers.</p>
-          <DataTable
-            label="Papers"
-            filterLabel="Search papers"
-            rows={papers.data}
-            columns={columns(topicId, name, state, line, (row) => void navigate({ to: papersPath(topicId), search: (prev) => ({ ...prev, paper: row.id }), resetScroll: false }))}
-            rowKey={(row) => row.id}
-            defaultSort={{ column: "added", direction: "descending" }}
-          />
-        </div>
+        <LoadingState label="Loading papers" loading={shown === undefined || papers.isPending || papers.isFetching}>
+          {shown !== undefined && !papers.isPending &&
+            (papers.isError ? (
+              <ErrorState onRetry={() => papers.refetch()}>
+                Could not load this topic&apos;s papers: {papers.error.message}
+              </ErrorState>
+            ) : papers.data.length === 0 ? (
+              <EmptyState title="No papers yet">
+                {member ? "Search PubMed for papers, or add one by its DOI or PMID." : "The topic's members add its papers."}
+              </EmptyState>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="text-sm text-muted-foreground">Search papers.</p>
+                <DataTable
+                  label="Papers"
+                  filterLabel="Search papers"
+                  rows={papers.data}
+                  columns={columns(topicId, name, state, line, (row) => void navigate({ to: papersPath(topicId), search: (prev) => ({ ...prev, paper: row.id }), resetScroll: false }))}
+                  rowKey={(row) => row.id}
+                  defaultSort={{ column: "added", direction: "descending" }}
+                />
+              </div>
+            ))}
+        </LoadingState>
       )}
 
       <AddPaperDialog

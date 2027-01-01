@@ -28,7 +28,7 @@ vi.mock("../data/reads", () => ({ useExtraction: () => reads.extraction }));
 vi.mock("@/features/extraction/useExtractionTab", () => ({ useExtractionTab: () => "data" }));
 
 const progress = { overall: { judged: 3, total: 12 }, papers: [], runWide: { judged: 0, total: 0 } };
-const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isError: false, refetch: async () => {}, ...state });
+const part = (data: unknown, state: object = {}) => ({ data, isPending: false, isFetching: false, isError: false, refetch: async () => {}, ...state });
 const extraction = (state: object = {}) => ({
   run: null,
   read: part(undefined),

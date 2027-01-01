@@ -45,7 +45,7 @@ const Row = ({ topicId, exploration, dataSet, owner }: { topicId: string; explor
 };
 
 const PastExplorations = ({ topicId }: { topicId: string }) => {
-  const { rows, ownerName, isPending, error, refetch } = useExplorations(topicId);
+  const { rows, ownerName, isPending, isFetching, error, refetch } = useExplorations(topicId);
   const { dataSets } = useDataSets(topicId);
   const self = useSelf();
   const [whose, setWhose] = useState<Whose>("yours");
@@ -59,33 +59,34 @@ const PastExplorations = ({ topicId }: { topicId: string }) => {
         </h2>
         <Choice look="segments" label="Show" name="whose" value={whose} onChange={setWhose} options={VIEWS} />
       </div>
-      {isPending || self.isPending ? (
-        <LoadingState label="Loading the explorations" count={2} />
-      ) : error ? (
-        <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
-          {refusal(error, {
-            unavailable: "Explorations are not available yet.",
-            notMember: "Only this topic's members can see its explorations.",
-            fallback: "The explorations could not be loaded.",
-          })}
-        </ErrorState>
-      ) : shown && shown.length > 0 ? (
-        <ul className="divide-y">
-          {shown.map((exploration) => (
-            <Row
-              key={exploration.id}
-              topicId={topicId}
-              exploration={exploration}
-              dataSet={dataSets.find((d) => d.runId === exploration.runId)?.name ?? exploration.runId}
-              owner={ownerName(exploration.ownerId)}
-            />
+      <LoadingState label="Loading the explorations" count={2} loading={isPending || self.isPending || isFetching || self.isFetching}>
+        {!(isPending || self.isPending) &&
+          (error ? (
+            <ErrorState onRetry={isRefusal(error) ? undefined : refetch}>
+              {refusal(error, {
+                unavailable: "Explorations are not available yet.",
+                notMember: "Only this topic's members can see its explorations.",
+                fallback: "The explorations could not be loaded.",
+              })}
+            </ErrorState>
+          ) : shown && shown.length > 0 ? (
+            <ul className="divide-y">
+              {shown.map((exploration) => (
+                <Row
+                  key={exploration.id}
+                  topicId={topicId}
+                  exploration={exploration}
+                  dataSet={dataSets.find((d) => d.runId === exploration.runId)?.name ?? exploration.runId}
+                  owner={ownerName(exploration.ownerId)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title={whose === "yours"
+                ? "You have not explored this topic yet. Start an exploration above."
+                : "No one has explored this topic yet. Start an exploration above."} />
           ))}
-        </ul>
-      ) : (
-        <EmptyState title={whose === "yours"
-            ? "You have not explored this topic yet. Start an exploration above."
-            : "No one has explored this topic yet. Start an exploration above."} />
-      )}
+      </LoadingState>
     </section>
   );
 };

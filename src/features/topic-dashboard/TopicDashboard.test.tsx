@@ -47,7 +47,7 @@ vi.mock("./data/reads", () => {
   return {
     // A run with one extracted paper, three of its four selected items unjudged.
     useExtraction: () => {
-      const part = (data: unknown) => ({ data, isPending: false, isError: false, refetch: async () => {} });
+      const part = (data: unknown) => ({ data, isPending: false, isFetching: false, isError: false, refetch: async () => {} });
       return {
         run: { id: "r1", name: "first pass", recorded: "", papers: [{ paperId: "p2", outcome: "Extracted" }] },
         read: part(undefined),

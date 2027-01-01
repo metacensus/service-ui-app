@@ -107,48 +107,52 @@ export function ConsensusStatementsPage({ topicId }: { topicId: string }) {
         </p>
       )}
 
-      {settling ? (
-        <LoadingState label="Loading statements" />
-      ) : props.isError ? (
-        <ErrorState onRetry={() => props.refetch()}>
-          Could not load this topic&apos;s statements: {props.error.message}
-        </ErrorState>
-      ) : statements.length === 0 ? (
-        <EmptyState title="No statements yet" action={member ? propose : undefined}>
-          Propose a statement for the topic&apos;s members to vote on.
-        </EmptyState>
-      ) : sections ? (
-        <>
-          <section aria-labelledby="statements-waiting" className="grid gap-4">
-            <h2 id="statements-waiting" className="text-lg font-semibold">
-              Waiting on your vote ({waiting.length})
-            </h2>
-            <p role="status" className="text-sm">
-              {waiting.length > 0
-                ? voted && `${noun(waiting.length)} left to vote on.`
-                : (
-                  <>
-                    You have voted on every statement.{" "}
-                    <a href={dashboard.href} {...dashboard.linkProps}>
-                      Back to the topic dashboard
-                    </a>
-                  </>
+      <LoadingState label="Loading statements" loading={settling || props.isFetching || votes.isFetching}>
+        {!settling && (
+          <div className="grid gap-4">
+            {props.isError ? (
+              <ErrorState onRetry={() => props.refetch()}>
+                Could not load this topic&apos;s statements: {props.error.message}
+              </ErrorState>
+            ) : statements.length === 0 ? (
+              <EmptyState title="No statements yet" action={member ? propose : undefined}>
+                Propose a statement for the topic&apos;s members to vote on.
+              </EmptyState>
+            ) : sections ? (
+              <>
+                <section aria-labelledby="statements-waiting" className="grid gap-4">
+                  <h2 id="statements-waiting" className="text-lg font-semibold">
+                    Waiting on your vote ({waiting.length})
+                  </h2>
+                  <p role="status" className="text-sm">
+                    {waiting.length > 0
+                      ? voted && `${noun(waiting.length)} left to vote on.`
+                      : (
+                        <>
+                          You have voted on every statement.{" "}
+                          <a href={dashboard.href} {...dashboard.linkProps}>
+                            Back to the topic dashboard
+                          </a>
+                        </>
+                      )}
+                  </p>
+                  {waiting.length > 0 && <ul className="grid gap-4">{waiting.map(card)}</ul>}
+                </section>
+                {sections.voted.length > 0 && (
+                  <section aria-labelledby="statements-voted" className="grid gap-4">
+                    <h2 id="statements-voted" className="text-lg font-semibold">
+                      You voted ({sections.voted.length})
+                    </h2>
+                    <ul className="grid gap-4">{sections.voted.map(card)}</ul>
+                  </section>
                 )}
-            </p>
-            {waiting.length > 0 && <ul className="grid gap-4">{waiting.map(card)}</ul>}
-          </section>
-          {sections.voted.length > 0 && (
-            <section aria-labelledby="statements-voted" className="grid gap-4">
-              <h2 id="statements-voted" className="text-lg font-semibold">
-                You voted ({sections.voted.length})
-              </h2>
-              <ul className="grid gap-4">{sections.voted.map(card)}</ul>
-            </section>
-          )}
-        </>
-      ) : (
-        <ul className="grid gap-4">{statements.map(card)}</ul>
-      )}
+              </>
+            ) : (
+              <ul className="grid gap-4">{statements.map(card)}</ul>
+            )}
+          </div>
+        )}
+      </LoadingState>
 
       {member && !settling && (props.isError || statements.length > 0) && <div>{propose}</div>}
 

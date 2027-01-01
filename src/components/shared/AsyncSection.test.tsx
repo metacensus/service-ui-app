@@ -10,7 +10,7 @@ const render = (query: Partial<UseQueryResult<string[], Error>>) =>
       query={query as UseQueryResult<string[], Error>}
       isEmpty={(data) => data.length === 0}
       empty="empty"
-      loading="loading"
+      label="loading"
     >
       {(data) => data.join()}
     </AsyncSection>
@@ -23,5 +23,11 @@ describe("AsyncSection", () => {
     ["its error state once retries run out", { isError: true, failureCount: 3 }, "Could not load"],
   ])("renders %s", (_, query, text) => {
     expect(render(query)).toContain(text);
+  });
+
+  it("keeps its children, in a busy box, while a refetch runs", () => {
+    const html = render({ isPending: false, isFetching: true, isError: false, data: ["a", "b"] });
+    expect(html).toContain("a,b");
+    expect(html).toContain('aria-busy="true"');
   });
 });

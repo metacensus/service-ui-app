@@ -126,22 +126,26 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
       >
         {statementReads.some((read) => read.isError) ? (
           <ErrorState onRetry={retryFailed(statementReads)}>Could not load the statements.</ErrorState>
-        ) : !statements ? (
-          <LoadingState label="Loading the statements" />
-        ) : statements.length === 0 ? (
-          <EmptyState
-            action={
-              <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
-                {member ? "Propose a statement" : "Open Statements"}
-              </Button>
-            }
-           title="No statements yet." />
         ) : (
-          <ul className="flex min-w-0 flex-col gap-4">
-            {statements.slice(0, LIMIT).map((row) => (
-              <Statement key={row.statement.id} topicId={topicId} row={row} />
-            ))}
-          </ul>
+          <LoadingState label="Loading the statements" loading={statementReads.some((read) => read.isPending || read.isFetching)}>
+            {statements &&
+              (statements.length === 0 ? (
+                <EmptyState
+                  action={
+                    <Button variant="secondary" href={statementsPage.href} {...statementsPage.linkProps}>
+                      {member ? "Propose a statement" : "Open Statements"}
+                    </Button>
+                  }
+                  title="No statements yet."
+                />
+              ) : (
+                <ul className="flex min-w-0 flex-col gap-4">
+                  {statements.slice(0, LIMIT).map((row) => (
+                    <Statement key={row.statement.id} topicId={topicId} row={row} />
+                  ))}
+                </ul>
+              ))}
+          </LoadingState>
         )}
       </Card>
       <Card
@@ -165,24 +169,28 @@ const StatementsAndQuestions = ({ topicId }: { topicId: string }) => {
       >
         {questions.isError ? (
           <ErrorState onRetry={retryFailed([questions])}>Could not load the evidence questions.</ErrorState>
-        ) : !evidence ? (
-          <LoadingState label="Loading the evidence questions" />
-        ) : evidence.length === 0 ? (
-          <EmptyState
-            action={
-              <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
-                Open Analysis
-              </Button>
-            }
-           title="No evidence questions yet.">
-The topic can hold papers without one.
-</EmptyState>
         ) : (
-          <ul className="flex min-w-0 flex-col gap-3">
-            {evidence.slice(0, LIMIT).map((row) => (
-              <Question key={row.id} topicId={topicId} row={row} people={members.members} namesLost={members.isError} />
-            ))}
-          </ul>
+          <LoadingState label="Loading the evidence questions" loading={questions.isPending || questions.isFetching}>
+            {evidence &&
+              (evidence.length === 0 ? (
+                <EmptyState
+                  action={
+                    <Button variant="secondary" href={analysisPage.href} {...analysisPage.linkProps}>
+                      Open Analysis
+                    </Button>
+                  }
+                  title="No evidence questions yet."
+                >
+                  The topic can hold papers without one.
+                </EmptyState>
+              ) : (
+                <ul className="flex min-w-0 flex-col gap-3">
+                  {evidence.slice(0, LIMIT).map((row) => (
+                    <Question key={row.id} topicId={topicId} row={row} people={members.members} namesLost={members.isError} />
+                  ))}
+                </ul>
+              ))}
+          </LoadingState>
         )}
       </Card>
     </div>

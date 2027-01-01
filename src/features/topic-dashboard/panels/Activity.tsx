@@ -238,12 +238,11 @@ const Activity = ({ topicId }: { topicId: string }) => {
     id === undefined ? "Someone" : id === userId ? "You" : memberName({ id, user: users.data?.find((user) => user.id === id), userPending: users.isPending });
 
   const lost = DATED_READS.filter((kind) => reads[kind].isError);
-  let body: ReactNode;
-  if (DATED_READS.some((kind) => reads[kind].isPending)) body = <LoadingState label="Loading the topic's activity" />;
-  else {
+  const pending = DATED_READS.some((kind) => reads[kind].isPending);
+  const view = () => {
     const events = activityEvents(topicId, records, extraction);
     const bins = weeklyBins(events, now);
-    body = (
+    return (
       <div className="flex flex-col gap-4">
         {lost.map((kind) => (
           <ErrorState key={kind} onRetry={retry([kind])}>
@@ -274,12 +273,17 @@ const Activity = ({ topicId }: { topicId: string }) => {
         )}
       </div>
     );
-  }
+  };
 
   return (
     <div className="lg:col-span-2">
       <Card title="Activity" level={2}>
-        {body}
+        <LoadingState
+          label="Loading the topic's activity"
+          loading={pending || DATED_READS.some((kind) => reads[kind].isFetching)}
+        >
+          {!pending && view()}
+        </LoadingState>
       </Card>
     </div>
   );

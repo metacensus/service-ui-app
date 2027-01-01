@@ -9,7 +9,7 @@ import { Button, Card, DescriptionList, EmptyState, ErrorState, LoadingState, Me
 import type { Run } from "@metacensus/library-api";
 import { useQueries } from "@tanstack/react-query";
 import { retryFailed } from "../data/read";
-import { useExtraction, type Extraction, type Part } from "../data/reads";
+import { useExtraction, type Extraction } from "../data/reads";
 import { askingToJoin, memberRows } from "../model/members";
 import { pagesOf } from "../model/pages";
 
@@ -17,10 +17,6 @@ import { pagesOf } from "../model/pages";
 const MEMBER_LIMIT = 8;
 
 const count = (n: number) => n.toLocaleString("en-US");
-
-/** What a part of the run shows while its reads have not arrived: that they failed, with a retry, or that they are on their way. */
-const Unread = ({ part, label, failed }: { part: Part<unknown>; label: string; failed: string }) =>
-  part.isError ? <ErrorState onRetry={() => void part.refetch()}>{failed}</ErrorState> : <LoadingState label={label} count={1} />;
 
 /** The run, then the parts that wait on reads of their own: the result rows and the review. */
 const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extraction: Extraction }) => {
@@ -61,21 +57,26 @@ const RunBody = ({ topicId, run, extraction }: { topicId: string; run: Run; extr
           },
         ]}
       />
-      {review.data === undefined ? (
-        <Unread part={review} label="Loading the review" failed="Could not load how far the review has come." />
-      ) : review.data.overall.total === 0 ? (
-        <p className="text-sm text-muted-foreground">No review items are selected in this run.</p>
+      {review.data === undefined && review.isError ? (
+        <ErrorState onRetry={() => void review.refetch()}>Could not load how far the review has come.</ErrorState>
       ) : (
-        <Meter
-          label={
-            <a href={reviewLink.href} {...reviewLink.linkProps} className="underline">
-              Review items judged
-            </a>
-          }
-          value={review.data.overall.judged}
-          max={review.data.overall.total}
-          valueText={`${count(review.data.overall.judged)} of ${count(review.data.overall.total)} review ${plural(review.data.overall.total, "item", "items")} judged`}
-        />
+        <LoadingState label="Loading the review" count={1} loading={review.isPending || review.isFetching}>
+          {review.data !== undefined &&
+            (review.data.overall.total === 0 ? (
+              <p className="text-sm text-muted-foreground">No review items are selected in this run.</p>
+            ) : (
+              <Meter
+                label={
+                  <a href={reviewLink.href} {...reviewLink.linkProps} className="underline">
+                    Review items judged
+                  </a>
+                }
+                value={review.data.overall.judged}
+                max={review.data.overall.total}
+                valueText={`${count(review.data.overall.judged)} of ${count(review.data.overall.total)} review ${plural(review.data.overall.total, "item", "items")} judged`}
+              />
+            ))}
+        </LoadingState>
       )}
     </div>
   );
@@ -88,9 +89,11 @@ const SelectedRun = ({ topicId }: { topicId: string }) => {
   const { run, read, why } = extraction;
   const body = () => {
     if (read.isError) return <ErrorState onRetry={() => void read.refetch()}>Could not load the run.</ErrorState>;
-    if (run === undefined) return <LoadingState label="Loading the run" />;
-    if (!run) return <NoRun why={why} />;
-    return <RunBody topicId={topicId} run={run} extraction={extraction} />;
+    return (
+      <LoadingState label="Loading the run" loading={read.isPending || read.isFetching}>
+        {run !== undefined && (run ? <RunBody topicId={topicId} run={run} extraction={extraction} /> : <NoRun why={why} />)}
+      </LoadingState>
+    );
   };
   return (
     <Card
@@ -125,71 +128,76 @@ const Members = ({ topicId }: { topicId: string }) => {
 
   const body = () => {
     if (members.isError) return <ErrorState onRetry={() => void members.refetch()}>Could not load the members.</ErrorState>;
-    if (!members.members) return <LoadingState label="Loading the members" />;
-    const joined = members.members;
-    const acted = papers.data && props.data && votes.data;
-    const rows = acted ? memberRows(joined, papers.data, props.data, votes.data) : memberRows(joined, [], [], []);
-    const asking = props.data && votes.data ? askingToJoin(props.data, votes.data, joined) : [];
-    const nameOf = (userId: string) => {
-      const member = joined.find((m) => m.id === userId);
-      return member ? memberName(member) : taggedName((users.data ?? []).find((user) => user.id === userId)?.name ?? "", userId);
-    };
-    if (rows.length === 0 && asking.length === 0 && askReads.every((read) => read.data))
+    const view = (joined: NonNullable<typeof members.members>) => {
+      const acted = papers.data && props.data && votes.data;
+      const rows = acted ? memberRows(joined, papers.data, props.data, votes.data) : memberRows(joined, [], [], []);
+      const asking = props.data && votes.data ? askingToJoin(props.data, votes.data, joined) : [];
+      const nameOf = (userId: string) => {
+        const member = joined.find((m) => m.id === userId);
+        return member ? memberName(member) : taggedName((users.data ?? []).find((user) => user.id === userId)?.name ?? "", userId);
+      };
+      if (rows.length === 0 && asking.length === 0 && askReads.every((read) => read.data))
+        return (
+          <EmptyState title="No one has joined yet.">
+            People ask to join from Topics or from this page.
+          </EmptyState>
+        );
       return (
-        <EmptyState title="No one has joined yet.">
-People ask to join from Topics or from this page.
-</EmptyState>
-      );
-    return (
-      <div className="flex flex-col gap-4">
-        <ul className="flex flex-col divide-y divide-border">
-          {rows.slice(0, MEMBER_LIMIT).map((row) => (
-            <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
-              <span className="min-w-0 [overflow-wrap:anywhere]">
-                <a {...to} className="font-medium underline">
-                  {nameOf(row.id)}
+        <div className="flex flex-col gap-4">
+          <ul className="flex flex-col divide-y divide-border">
+            {rows.slice(0, MEMBER_LIMIT).map((row) => (
+              <li key={row.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5 text-sm">
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  <a {...to} className="font-medium underline">
+                    {nameOf(row.id)}
+                  </a>
+                  {row.id === self && <span className="ml-2 text-xs font-semibold text-muted-foreground">You</span>}
+                </span>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {[
+                    row.joined && `joined ${longDate(new Date(row.joined))}`,
+                    acted && (row.lastActed ? `last acted ${longDate(new Date(row.lastActed))}` : "no acts yet"),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {lostActs.length > 0 ? (
+            <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>
+          ) : (
+            arriving(actReads) && <LoadingState label="Loading when members last acted" count={1} />
+          )}
+          {lostAsks.length > 0 ? (
+            <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>
+          ) : (
+            arriving(askReads) && <LoadingState label="Loading who is asking to join" count={1} />
+          )}
+          {asking.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="text-sm font-semibold">
+                <a {...to} className="underline">
+                  {count(asking.length)} asking to join
                 </a>
-                {row.id === self && <span className="ml-2 text-xs font-semibold text-muted-foreground">You</span>}
-              </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {[
-                  row.joined && `joined ${longDate(new Date(row.joined))}`,
-                  acted && (row.lastActed ? `last acted ${longDate(new Date(row.lastActed))}` : "no acts yet"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {lostActs.length > 0 ? (
-          <ErrorState onRetry={retryFailed(lostActs)}>Could not load when members last acted.</ErrorState>
-        ) : (
-          arriving(actReads) && <LoadingState label="Loading when members last acted" count={1} />
-        )}
-        {lostAsks.length > 0 ? (
-          <ErrorState onRetry={retryFailed(lostAsks)}>Could not load who is asking to join.</ErrorState>
-        ) : (
-          arriving(askReads) && <LoadingState label="Loading who is asking to join" count={1} />
-        )}
-        {asking.length > 0 && (
-          <div className="flex flex-col gap-1">
-            <h3 className="text-sm font-semibold">
-              <a {...to} className="underline">
-                {count(asking.length)} asking to join
-              </a>
-            </h3>
-            <ul className="flex flex-col text-sm">
-              {asking.map((ask) => (
-                <li key={ask.userId} className="flex flex-wrap items-baseline justify-between gap-x-4">
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(ask.userId)}</span>
-                  <span className="text-xs tabular-nums text-muted-foreground">{counted(ask.for, "member", "members")} for</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+              </h3>
+              <ul className="flex flex-col text-sm">
+                {asking.map((ask) => (
+                  <li key={ask.userId} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{nameOf(ask.userId)}</span>
+                    <span className="text-xs tabular-nums text-muted-foreground">{counted(ask.for, "member", "members")} for</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      );
+    };
+    return (
+      <LoadingState label="Loading the members" loading={members.isPending || members.isFetching}>
+        {members.members && view(members.members)}
+      </LoadingState>
     );
   };
 

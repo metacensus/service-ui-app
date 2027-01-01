@@ -7,10 +7,32 @@ import Effects from "./Effects";
 import PaperByPaper from "./PaperByPaper";
 
 export default function Findings({ topicId }: { topicId: string }) {
-  const { data, why, error, isPending, refetch } = useFindings(topicId);
+  const found = useFindings(topicId);
   const gate = useWithheld(topicId);
-  const { terms, isPending: termsPending } = useRunTerms(topicId, data?.run);
-  if (isPending || gate.isPending || termsPending) return <LoadingState label="Loading the run's results" count={2} />;
+  const { terms, isPending: termsPending, isFetching: termsFetching } = useRunTerms(topicId, found.data?.run);
+  const pending = found.isPending || gate.isPending || termsPending;
+  return (
+    <LoadingState
+      label="Loading the run's results"
+      count={2}
+      loading={pending || found.isFetching || gate.isFetching || termsFetching}
+    >
+      {!pending && <Found topicId={topicId} found={found} gate={gate} terms={terms} />}
+    </LoadingState>
+  );
+}
+
+function Found({
+  topicId,
+  found: { data, why, error, refetch },
+  gate,
+  terms,
+}: {
+  topicId: string;
+  found: ReturnType<typeof useFindings>;
+  gate: ReturnType<typeof useWithheld>;
+  terms: ReturnType<typeof useRunTerms>["terms"];
+}) {
   if (isRefusal(error))
     return (
       <Notice tone="info">

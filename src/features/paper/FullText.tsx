@@ -28,23 +28,24 @@ export function FullText({ topicId, publicationId, to }: { topicId: string; publ
       <h3 id={heading} className="text-lg font-semibold">
         Full text
       </h3>
-      {files.isPending ? (
-        <LoadingState label="Loading the files" />
-      ) : isUnserved(files.error) ? (
-        <Notice tone="info">Files are not available yet.</Notice>
-      ) : files.isError ? (
-        <ErrorState onRetry={() => void files.refetch()}>The files could not be loaded.</ErrorState>
-      ) : files.data.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No PDF yet</p>
-      ) : (
-        <ul className="flex flex-col gap-1 text-sm">
-          {files.data.map((file) => (
-            <li key={file.id} className="[overflow-wrap:anywhere]">
-              <FileLabel file={file} users={users} />
-            </li>
+      <LoadingState label="Loading the files" loading={files.isPending || files.isFetching}>
+        {!files.isPending &&
+          (isUnserved(files.error) ? (
+            <Notice tone="info">Files are not available yet.</Notice>
+          ) : files.isError ? (
+            <ErrorState onRetry={() => void files.refetch()}>The files could not be loaded.</ErrorState>
+          ) : files.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No PDF yet</p>
+          ) : (
+            <ul className="flex flex-col gap-1 text-sm">
+              {files.data.map((file) => (
+                <li key={file.id} className="[overflow-wrap:anywhere]">
+                  <FileLabel file={file} users={users} />
+                </li>
+              ))}
+            </ul>
           ))}
-        </ul>
-      )}
+      </LoadingState>
       {canUpload && files.isSuccess && versions.isError && (
         <ErrorState onRetry={() => void versions.refetch()}>The versions could not be loaded, so a file cannot be uploaded.</ErrorState>
       )}

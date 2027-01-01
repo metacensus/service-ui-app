@@ -12,6 +12,7 @@ export function useDataSets(topicId: string) {
   return {
     dataSets: ordered.map((run, i) => dataSetOf(run, results[i]?.data)),
     isPending: runs.isPending,
+    isFetching: runs.isFetching,
     error: runs.error,
     refetch: () => void runs.refetch(),
   };

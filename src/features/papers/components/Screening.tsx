@@ -89,68 +89,69 @@ export function Screening({
           </a>
         </div>
       )}
-      {props.isPending ? (
-        <LoadingState label="Loading the paper's screening" />
-      ) : props.isError ? (
-        <ErrorState onRetry={() => void props.refetch()}>
-          Could not load the paper&apos;s screening: {props.error.message}
-        </ErrorState>
-      ) : screenings.length === 0 ? (
-        <EmptyState title="Not screened yet">
-          {member
-            ? "Propose that the paper passes a screening, and the topic's members vote on it."
-            : "A member proposes that the paper passes a screening, and the topic's members vote on it."}
-        </EmptyState>
-      ) : (
-        <div className="grid gap-3">
-          {screenings.map(({ prop, screening }) => {
-            const vote = mine(prop.id);
-            const open = member && (!vote || changing.has(prop.id));
-            return (
-              <Card
-                key={prop.id}
-                level={3}
-                title={screening.label}
-                meta={[
-                  prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
-                  votes.data && tallyLine(votes.data, prop.id),
-                  vote?.content && `Your vote: ${vote.content.position}`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-                action={
-                  <>
-                    <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" />
-                    {member && vote && !open && (
-                      <Button variant="secondary" onClick={() => setChanged(prop.id, true)}>
-                        Change your vote
-                      </Button>
+      <LoadingState label="Loading the paper's screening" loading={props.isPending || props.isFetching}>
+        {!props.isPending &&
+          (props.isError ? (
+            <ErrorState onRetry={() => void props.refetch()}>
+              Could not load the paper&apos;s screening: {props.error.message}
+            </ErrorState>
+          ) : screenings.length === 0 ? (
+            <EmptyState title="Not screened yet">
+              {member
+                ? "Propose that the paper passes a screening, and the topic's members vote on it."
+                : "A member proposes that the paper passes a screening, and the topic's members vote on it."}
+            </EmptyState>
+          ) : (
+            <div className="grid gap-3">
+              {screenings.map(({ prop, screening }) => {
+                const vote = mine(prop.id);
+                const open = member && (!vote || changing.has(prop.id));
+                return (
+                  <Card
+                    key={prop.id}
+                    level={3}
+                    title={screening.label}
+                    meta={[
+                      prop.recorded && `Proposed ${formatDate(prop.recorded)}`,
+                      votes.data && tallyLine(votes.data, prop.id),
+                      vote?.content && `Your vote: ${vote.content.position}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    action={
+                      <>
+                        <SignedRecordMark record={prop} readAs="metacensus.v1.Prop" />
+                        {member && vote && !open && (
+                          <Button variant="secondary" onClick={() => setChanged(prop.id, true)}>
+                            Change your vote
+                          </Button>
+                        )}
+                      </>
+                    }
+                  >
+                    {open ? (
+                      <div role="group" aria-label={`Your vote on the ${screening.label.toLowerCase()} screening`}>
+                        <VoteForm
+                          topicId={topicId}
+                          statement={prop}
+                          userId={userId}
+                          mine={vote}
+                          onCast={() => {
+                            setChanged(prop.id, false);
+                            done();
+                          }}
+                          onCancel={vote ? () => setChanged(prop.id, false) : undefined}
+                        />
+                      </div>
+                    ) : (
+                      <p>{prop.content.description}</p>
                     )}
-                  </>
-                }
-              >
-                {open ? (
-                  <div role="group" aria-label={`Your vote on the ${screening.label.toLowerCase()} screening`}>
-                    <VoteForm
-                      topicId={topicId}
-                      statement={prop}
-                      userId={userId}
-                      mine={vote}
-                      onCast={() => {
-                        setChanged(prop.id, false);
-                        done();
-                      }}
-                      onCancel={vote ? () => setChanged(prop.id, false) : undefined}
-                    />
-                  </div>
-                ) : (
-                  <p>{prop.content.description}</p>
-                )}
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                  </Card>
+                );
+              })}
+            </div>
+          ))}
+      </LoadingState>
       {member &&
         props.isSuccess &&
         !votes.isPending &&

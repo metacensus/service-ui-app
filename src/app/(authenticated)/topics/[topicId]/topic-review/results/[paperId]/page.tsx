@@ -16,22 +16,25 @@ const TopicResults = ({
   const link = useRouterLink();
   const runParam = useRunParam();
   const sortParam = useSortParam();
-  const { data, error, isPending, refetch } = useQuery(resultsPaperQuery(topicId, paperId));
+  const { data, error, isPending, isFetching, refetch } = useQuery(resultsPaperQuery(topicId, paperId));
 
   const body = () => {
-    if (isPending) return <LoadingState label="Loading the paper" />;
     if (error instanceof ApiError && error.status === 404)
       return <EmptyState title="Paper not found">This topic has no such paper.</EmptyState>;
     if (error) return <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>;
     return (
-      <>
-        <PageHeader
-          title={<PaperLink topicId={topicId} paperId={paperId} />}
-          breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam, sortParam)) }]}
-        />
-        <ResultsPager topicId={topicId} paperId={paperId} />
-        <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />
-      </>
+      <LoadingState label="Loading the paper" loading={isPending || isFetching}>
+        {data && (
+          <div className="flex flex-col gap-6">
+            <PageHeader
+              title={<PaperLink topicId={topicId} paperId={paperId} />}
+              breadcrumb={[{ label: "All papers with results", ...link(resultsIndexPath(topicId, runParam, sortParam)) }]}
+            />
+            <ResultsPager topicId={topicId} paperId={paperId} />
+            <RunResults topicId={topicId} paperId={paperId} paperTitle={data.title} />
+          </div>
+        )}
+      </LoadingState>
     );
   };
 

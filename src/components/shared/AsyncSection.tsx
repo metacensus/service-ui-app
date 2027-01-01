@@ -1,7 +1,7 @@
 "use client";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { LoadingState } from "@metacensus/library-ui";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
@@ -18,7 +18,10 @@ type AsyncSectionProps<T> = {
    *  and not a node: there is no way to draw the body over a pending or failed
    *  request. */
   children: (data: T) => ReactNode;
-  loading?: ReactNode;
+  /** What the wait says; the region holds the previous data, dimmed, while a
+   *  refetch runs. */
+  label: ReactNode;
+  count?: number;
   /** Shown when the request failed. Defaults to a neutral message; a caller
    *  with something more useful to say passes it. */
   error?: ReactNode;
@@ -39,17 +42,13 @@ const AsyncSection = <T,>({
   isEmpty,
   empty,
   children,
-  loading,
+  label,
+  count,
   error,
   className,
 }: AsyncSectionProps<T>) => {
   const content = () => {
-    if (query.isPending) {
-      if (query.failureCount > 0) {
-        return <p className="text-xs text-muted-foreground">Still trying to load this…</p>;
-      }
-      return loading ?? <Skeleton className="h-20 rounded-xl" />;
-    }
+    if (query.isPending) return null;
 
     if (query.isError) {
       return (
@@ -64,7 +63,15 @@ const AsyncSection = <T,>({
     return isEmpty(query.data) ? empty : children(query.data);
   };
 
-  return <div className={cn(className)}>{content()}</div>;
+  if (query.isPending && query.failureCount > 0) {
+    return <p className={cn("text-xs text-muted-foreground", className)}>Still trying to load this…</p>;
+  }
+
+  return (
+    <LoadingState label={label} count={count} loading={query.isPending || query.isFetching} className={className}>
+      {content()}
+    </LoadingState>
+  );
 };
 
 export default AsyncSection;

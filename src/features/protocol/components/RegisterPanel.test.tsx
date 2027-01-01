@@ -24,7 +24,7 @@ vi.mock("@/features/members", () => ({
 }));
 vi.mock("@/components/shared/SignedWrite", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  SignPrompt: () => <p role="status" />,
+  SignPrompt: () => <p data-testid="sign-prompt" />,
 }));
 
 import { RegisterPanel } from "./RegisterPanel";
@@ -69,7 +69,7 @@ describe("RegisterPanel", () => {
   it("offers a non-member no Register, and still lists the registrations", () => {
     const html = render({ member: false });
     expect(html).not.toContain("Register this version");
-    expect(html).not.toContain('role="status"');
+    expect(html).not.toContain("sign-prompt");
     expect(html).toContain("<ol");
   });
 
