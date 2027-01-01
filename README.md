@@ -66,6 +66,8 @@ make check
 
 `make help` lists the targets; run `make browsers` once to install Chromium, Firefox and WebKit. The browser specs are in `browser/`, in a `chromium` project, and each page also passes an axe accessibility check under both colour schemes. Set `BASE_URL` to run them against a server that is already up.
 
+`make measure-browser` builds with source maps and runs the chromium specs, then writes `test-results/browser-measure.json`: each test's duration, retries, status and the source lines it ran, and a table per source file. It prints the lines of this repository's own source that the suite ran as a fraction of the baseline in `scripts/browser-measure.baseline.json`, which is what a cut to the suite is judged against; the baseline names the commit it was taken at and is re-measured only when a ruling says so.
+
 The passkey spec runs in the `chromium` project, Firefox and WebKit, none with an authenticator, so sign-up reaches the dashboard or states why the browser could not make a passkey, and log-in reaches the dashboard.
 
 CI also builds the `metacensus/service-ui-app` image and probes it with `make test-image SERVICE_IMAGE=<image>`: it serves `/` and SPA deep links, 404s a missing asset, serves pdf.js's worker as JavaScript, and refuses to be framed. Run the probe only if you changed the Dockerfile or Caddy config.

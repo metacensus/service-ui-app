@@ -1,4 +1,4 @@
-.PHONY: help deps browsers typecheck lint knip token-lint test build budget test-browser test-image e2e check
+.PHONY: help deps browsers typecheck lint knip token-lint test build budget test-browser measure-browser test-image e2e check
 .DEFAULT_GOAL := help
 
 help: ## — list the targets
@@ -56,6 +56,9 @@ budget: build ## — fail when the entry or a route's chunks outgrow their gzip 
 
 test-browser: build ## — the browser specs against the build; PLAYWRIGHT_ARGS go to playwright test
 	pnpm -s test:browser $(PLAYWRIGHT_ARGS)
+
+measure-browser: ## — the chromium specs' durations and covered source lines against the baseline, in test-results/browser-measure.json
+	node scripts/browser-measure.mjs
 
 test-image: ## — run the image SERVICE_IMAGE and probe what it serves
 	scripts/test-image.sh $(SERVICE_IMAGE)

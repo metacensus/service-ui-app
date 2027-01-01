@@ -1,5 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/browser-measure.mjs", "browser/measure.config.ts", "browser/measure-test.ts"],
   "playwright": {
     "config": ["browser/playwright.config.ts"]
   }
