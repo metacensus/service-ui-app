@@ -21,7 +21,7 @@ import { JoinScreen, joinTitle } from "./JoinScreen";
 /** How long a request lives once it is recorded. */
 const REQUEST_TTL_MS = 10 * 60_000;
 
-/** The longest after its secret is minted that a post is recorded: the API client's limit on a request, plus margin. */
+/** The longest time after its secret is minted that a post is recorded: the API client's limit on a request, plus margin. */
 const POST_SLACK_MS = 60_000;
 
 /** How long a trade the API refused for rate waits when the refusal names no time. */
@@ -72,6 +72,10 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
   const poll = useQuery({ ...keyRequestQuery(link.id), enabled: !!waiting, refetchInterval: POLL_MS }, queryClient);
   // When the next trade may go, once the API refused one for rate.
   const tradeAfter = useRef(0);
+  const holdTrades = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 429)
+      tradeAfter.current = Date.now() + (error.retryAfter !== undefined ? error.retryAfter * 1000 : RATE_WAIT_MS);
+  };
   /**
    * Trades the approved request for a session, once at a time; a failure that stops nothing is stated and tried at the
    * next read, or once Retry-After passes. A 409 is a session already taken, by this secret alone: a trade whose answer
@@ -85,8 +89,7 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       send({ type: "approved" });
     } catch (error) {
       if (refusalOf(error)?.status === 409) return send({ type: "onAccount" });
-      if (error instanceof ApiError && error.status === 429)
-        tradeAfter.current = Date.now() + (error.retryAfter !== undefined ? error.retryAfter * 1000 : RATE_WAIT_MS);
+      holdTrades(error);
       send(failedWith(error, "We couldn't log this device in yet. Trying again."));
     } finally {
       busy.current = false;
@@ -128,13 +131,18 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
         send({ type: "posted", secret, expires: await postRequest(link, key, possession, secret) });
       } catch (error) {
         if (resent && refusalOf(error)?.code === "key_on_account") {
-          // The retry of a post that landed and was approved: the secret it holds trades for a session once, and a
-          // session gone or already taken leaves the key on the account to log in with.
+          // The retry of a post that landed and was approved: the secret it holds trades for a session once, after any
+          // Retry-After a trade was refused with, and a session gone or already taken leaves the key on the account to
+          // log in with. An account gone stops as gone.
           try {
+            const wait = tradeAfter.current - Date.now();
+            if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
             await takeSession(link.id, key, secret);
             return send({ type: "approved" });
           } catch (traded) {
-            if ([401, 404, 409].includes(refusalOf(traded)?.status ?? 0)) return send({ type: "onAccount" });
+            const refusal = refusalOf(traded);
+            if (refusal && refusal.code !== "account_not_found" && [401, 404, 409].includes(refusal.status)) return send({ type: "onAccount" });
+            holdTrades(traded);
             throw traded;
           }
         }

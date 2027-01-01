@@ -199,6 +199,55 @@ test.describe("failures that stop nothing", () => {
     expect(served.secrets).toHaveLength(1);
   });
 
+  test("a retried post whose trade failed trades again at Try again, and signs the device in", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let answered = 0;
+    // The retry meets the key on the account, and its first trade meets the server unavailable.
+    const served = await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+      unserved: { preview: 0, session: 1 },
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect.poll(() => served.secrets.length).toBe(1);
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
+    expect(served.secrets).toHaveLength(2);
+  });
+
+  test("a retried post whose trade was refused for rate trades again only once its Retry-After passes", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let answered = 0;
+    const traded: number[] = [];
+    await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+      session: (route) => {
+        traded.push(Date.now());
+        if (traded.length > 1) return undefined;
+        return route.fulfill({
+          status: 429,
+          headers: { "Retry-After": "3" },
+          contentType: "application/json",
+          body: JSON.stringify({ code: "rate_limited", error: "rate_limited" }),
+        });
+      },
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("Too many attempts to add a key")).toBeVisible();
+
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added", { timeout: 10_000 });
+    expect(traded).toHaveLength(2);
+    expect(traded[1]! - traded[0]!).toBeGreaterThanOrEqual(3_000);
+  });
+
   test("a trade refused for rate goes again once its Retry-After passes, not at the next read", async ({ context, page }) => {
     await registerPasskey(context, page);
     const traded: number[] = [];
@@ -276,24 +325,45 @@ test.describe("stops", () => {
     await expect(page).toHaveURL(/\/log-in/);
   });
 
-  test("a post retried once its request was approved, whose trade finds no session, says the key is on the account", async ({ context, page }) => {
+  for (const [status, code] of [
+    [404, "not_found"],
+    [401, "unauthenticated"],
+    [409, "already_exists"],
+  ] as const) {
+    test(`a post retried once its request was approved, whose trade meets ${status} ${code}, says the key is on the account`, async ({ context, page }) => {
+      await registerPasskey(context, page);
+      let answered = 0;
+      // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account, and its
+      // trade finds no session to take.
+      const served = await serve(page, {
+        post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+        session: (route) => refuse(route, status, code),
+      });
+      await page.goto(link);
+      await main(page).getByRole("button", { name: "Add the key" }).click();
+      await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+
+      await main(page).getByRole("button", { name: "Add the key" }).click();
+      await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
+      expect(served.posted).toHaveLength(2);
+      expect(served.secrets).toHaveLength(1);
+      await expectAccessible(page);
+    });
+  }
+
+  test("a post retried once its request was approved, whose trade finds the account gone, says so", async ({ context, page }) => {
     await registerPasskey(context, page);
     let answered = 0;
-    // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account, and its
-    // trade meets the request gone.
-    const served = await serve(page, {
+    await serve(page, {
       post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
-      session: (route) => refuse(route, 404, "not_found"),
+      session: (route) => refuse(route, 404, "account_not_found"),
     });
     await page.goto(link);
     await main(page).getByRole("button", { name: "Add the key" }).click();
     await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
 
     await main(page).getByRole("button", { name: "Add the key" }).click();
-    await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
-    expect(served.posted).toHaveLength(2);
-    expect(served.secrets).toHaveLength(1);
-    await expectAccessible(page);
+    await expect(main(page).getByRole("alert")).toContainText("This account no longer exists");
   });
 
   test("a first post that meets the key on the account says so, and trades nothing", async ({ context, page }) => {
