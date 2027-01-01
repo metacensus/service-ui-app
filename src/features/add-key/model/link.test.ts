@@ -55,6 +55,11 @@ describe("addKeyLink and readAddKeyLink", () => {
     expect(readAddKeyLink(url.hash)).toEqual({ ...link, userId });
   });
 
+  it("reads a credential id of 1,023 bytes", () => {
+    const longest = bytes(1_023, 1);
+    expect(readAddKeyLink(fragment(id, user, userHandle, longest))?.credentialIds).toEqual([longest]);
+  });
+
   it("reads a handle of 1 and of 64 bytes", () => {
     for (const handle of [bytes(1, 1), bytes(64, 1)])
       expect(readAddKeyLink(fragment(id, user, handle, ...credentialIds))?.userHandle).toBe(handle);
@@ -69,6 +74,7 @@ describe("addKeyLink and readAddKeyLink", () => {
     ["a credential id that is not base64url", fragment(id, user, userHandle, "A+/").slice(1)],
     ["a credential id of no whole byte", fragment(id, user, userHandle, "A").slice(1)],
     ["an empty handle", fragment(id, user, "", "AQ").slice(1)],
+    ["a credential id over 1,023 bytes", fragment(id, user, userHandle, bytes(1_024, 1)).slice(1)],
     ["a handle over 64 bytes", fragment(id, user, bytes(65, 1), "AQ").slice(1)],
     ["a padded handle", fragment(id, user, "AQ==", "AQ").slice(1)],
     ["an empty account", fragment(id, "", userHandle, "AQ").slice(1)],

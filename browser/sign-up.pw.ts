@@ -105,7 +105,11 @@ test.describe("with one key", () => {
     const match = /\/add-key#([A-Za-z0-9_-]{43})\.dTE\.(.+)$/.exec(shown);
     expect(match, shown).not.toBeNull();
     expect(match![2]).toBe(`${userHandle}.${credentialId}`);
-    await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
+    const qr = dialog.getByRole("img", { name: /QR code/ });
+    await expect(qr).toBeVisible();
+    // Each module, quiet zone included, is drawn at 3 CSS pixels or more.
+    const [, , modules] = (await qr.getAttribute("viewBox"))!.split(" ").map(Number);
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(modules * 3);
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     // A list read again, as when the tab regains focus, makes the link again under the same request.

@@ -66,6 +66,11 @@ export async function passkeyCeremony(
   return credential as PublicKeyCredential;
 }
 
+/** The account a passkey is created under: its handle, and the passkeys an authenticator holding one of refuses, which need no key ids. */
+export type PasskeyAccount = Pick<CredentialList, "userHandle"> & {
+  items: Pick<CredentialList["items"][number], "credentialId">[];
+};
+
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
 /**
@@ -79,7 +84,7 @@ const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 export async function registerPasskey(
   user: { name: string; email: string },
   authenticatorAttachment?: AuthenticatorAttachment,
-  account?: Pick<CredentialList, "userHandle"> & { items: Pick<CredentialList["items"][number], "credentialId">[] }
+  account?: PasskeyAccount
 ): Promise<RegisteredPasskey> {
   const userHandle = account ? decodeBase64(account.userHandle, true) : randomBytes();
   const excludeCredentials = (account?.items ?? []).map(

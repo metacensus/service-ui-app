@@ -1,6 +1,7 @@
 import { type CredentialList, decodeBase64, encodeBase64 } from "@metacensus/library-api";
 
 import { routes } from "@/lib/routes";
+import { isUserHandle } from "@/lib/userHandle";
 
 /** A key request's id: 32 random bytes the signed-in browser mints, in unpadded base64url. */
 const REQUEST_ID = /^[A-Za-z0-9_-]{43}$/;
@@ -13,6 +14,9 @@ const BASE64URL = /^[A-Za-z0-9_-]+$/;
  * there replaces that passkey.
  */
 export const LINK_CREDENTIALS = 10;
+
+/** The most bytes of a credential id, as WebAuthn holds one to. */
+const CREDENTIAL_ID_BYTES = 1_023;
 
 export const mintRequestId = (): string => encodeBase64(crypto.getRandomValues(new Uint8Array(32)), true);
 
@@ -45,7 +49,7 @@ export const addKeyLink = (origin: string, { id, userId, userHandle, credentialI
 
 /**
  * The link's fragment read back, with or without its `#`: a 32-byte request id, an account, a handle of 1 to 64 bytes
- * as `SignUpRequest.user_handle` is, and 1 to `LINK_CREDENTIALS` credential ids. Anything else is none, a mangled or
+ * as `isUserHandle` reads, and 1 to `LINK_CREDENTIALS` credential ids of at most 1,023 bytes. Anything else is none, a mangled or
  * shortened link among them, and one with no handle: a passkey under any other handle would sit apart from the
  * account's.
  */
@@ -54,10 +58,11 @@ export function readAddKeyLink(hash: string): AddKeyLink | undefined {
   if (!REQUEST_ID.test(id) || credentialIds.length < 1 || credentialIds.length > LINK_CREDENTIALS) return undefined;
   if (![user, userHandle, ...credentialIds].every((segment) => BASE64URL.test(segment))) return undefined;
   try {
-    const { length } = decodeBase64(userHandle, true);
-    for (const credentialId of credentialIds) decodeBase64(credentialId, true);
+    if (!isUserHandle(userHandle)) return undefined;
+    for (const credentialId of credentialIds)
+      if (decodeBase64(credentialId, true).length > CREDENTIAL_ID_BYTES) return undefined;
     const userId = fromUtf8.decode(decodeBase64(user, true));
-    return length >= 1 && length <= 64 && userId ? { id, userId, userHandle, credentialIds } : undefined;
+    return userId ? { id, userId, userHandle, credentialIds } : undefined;
   } catch {
     return undefined;
   }
