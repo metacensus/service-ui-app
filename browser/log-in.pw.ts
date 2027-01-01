@@ -224,14 +224,14 @@ test.describe("a log-in whose key list cannot be read", () => {
   });
 });
 
-test("a renewal refused because the account was removed signs the person out and says why", async ({ page }) => {
+test("a renewal refused because the key or its account was removed signs the person out and says why", async ({ page }) => {
   await page.route(`**${api}/refresh`, (route) =>
-    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "account_gone", error: "This account no longer exists." }) })
+    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "account_gone", error: "" }) })
   );
   await page.goto("/topics");
   await expect(page).toHaveURL(/\/log-in\?redirect=%2Ftopics$/);
   const notice = page.getByRole("alert").filter({ hasText: "You were signed out" });
-  await expect(notice).toContainText("This account was removed.");
+  await expect(notice).toContainText("The key this device signed in with was removed, or its account was.");
   expect((await axe(page).analyze()).violations).toEqual([]);
 
   // The reason is said once: a later visit to log-in does not repeat it.

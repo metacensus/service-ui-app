@@ -15,7 +15,7 @@ import { isUnserved } from "@/lib/failure";
 import type { Passkey } from "@/lib/passkey";
 import { passkeySigner, signWith } from "@/lib/passkeySigner";
 import { logInHref } from "@/lib/returnPath";
-import { LOGIN_PATH, markAccountGone } from "@/lib/session";
+import { LOGIN_PATH, markKeyRemoved } from "@/lib/session";
 
 /** A 401 from these is the caller's: a passkey no account holds, no session left, or a key request's session secret refused. */
 const exempt = new Set(
@@ -166,7 +166,7 @@ class SessionClient extends Client {
     if (this.#ended) return Promise.reject(new ApiError("POST", `${apiPrefix}/refresh`, 401, "logged out"));
     this.#refreshing ??= this.#refreshWaiting(req)
       .then(this.#record, (error: unknown) => {
-        if (isFailure(error, "account_gone")) markAccountGone();
+        if (isFailure(error, "account_gone")) markKeyRemoved();
         throw error;
       })
       .finally(() => {

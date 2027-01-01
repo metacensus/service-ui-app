@@ -111,7 +111,7 @@ describe("another device", () => {
   it.each([
     ["expired while waiting", { status: 404, code: "not_found" }, "expired"],
     ["already used", { status: 409, code: "already_exists" }, "used"],
-    ["account gone on renewal", { status: 401, code: "account_gone" }, "accountGone"],
+    ["signed out on renewal", { status: 401, code: "account_gone" }, "signedOut"],
   ] as const)("stops %s", (_, refusal, stop) => {
     expect(run(dialogStart({ id }), { type: "refused", refusal, message: "" })).toEqual({ at: "stopped", stop, way: "invite" });
   });
