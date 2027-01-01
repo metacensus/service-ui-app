@@ -29,7 +29,7 @@ describe(LOGIN_PATH, () => {
 
     expect(html).toContain("Sign in with a passkey");
     expect(html).not.toMatch(/<input/);
-    expect(html).toContain("A phone holding your passkey can sign you in here too");
+    expect(html).toContain("A passkey on another device can sign you in here too");
     expect(html).toContain("This device then keeps no key");
   });
 });
