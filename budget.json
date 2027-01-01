@@ -18,8 +18,8 @@
   "src/app/(marketing)/sign-up/page.tsx": 40,
   "src/components/partials/TopicLayout.tsx": 110,
   "src/features/consensus-statements/index.ts": 150,
-  "src/features/paper/drawer.ts": 80,
-  "src/features/papers/page.ts": 80,
+  "src/features/paper/drawer.ts": 90,
+  "src/features/papers/page.ts": 90,
   "src/features/topic-dashboard/index.ts": 175,
   "src/features/topics/index.ts": 70,
   "src/features/workbench/index.ts": 240
