@@ -11,7 +11,7 @@ import { dialogPending, useKept } from "../data/pending";
 import { keyRequestQuery } from "../data/queries";
 import { addHere, approveRequest, type Enrolment, isAbsent, makeHere, POLL_MS } from "../data/requests";
 import { type DialogEvent, dialog, dialogKept, dialogStart, stepOf } from "../model/dialog";
-import { addKeyLink, mintRequestId } from "../model/link";
+import { addKeyLink, linkTo, mintRequestId } from "../model/link";
 import { refusalOf } from "../model/stops";
 import { DialogScreens } from "./DialogScreens";
 
@@ -31,6 +31,12 @@ function failedWith(error: unknown): DialogEvent {
  * `account` is the account's passkeys and handle, read before the press, so the `here` way's prompt opens before
  * anything awaits. Closing it, by any way out, ends what it showed: the kept request is cleared, and a request the
  * other device posted and nobody approved expires. `backup`, for an account holding one key, is read once, when it opens.
+ *
+ * The link is made again from `account` at each render, so it follows the account's credential list while it shows: a
+ * key this tab adds or removes, or one the list reads when the tab regains focus. A link already opened keeps what it
+ * carried, and a list read before a change on another device misses it: a key removed there still refuses its own
+ * device as holding a key until the link expires, and a key added there is not excluded, so a key made on its
+ * authenticator replaces it.
  */
 export function AddKeyDialog({ onClose, account, backup }: { onClose: () => void; account?: CredentialList; backup: boolean }) {
   const { data: self } = useSelf();
@@ -92,7 +98,7 @@ export function AddKeyDialog({ onClose, account, backup }: { onClose: () => void
       }}
       state={state}
       backup={asBackup}
-      link={self && id ? addKeyLink(window.location.origin, { id, userId: self.id }) : undefined}
+      link={self && id && account ? addKeyLink(window.location.origin, linkTo(id, self.id, account)) : undefined}
       now={new Date()}
       on={{
         here: () => {

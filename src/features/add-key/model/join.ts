@@ -66,7 +66,7 @@ export type JoinEvent =
  * before the post answered reads the account again holding the key and its secret; any other reads it afresh.
  */
 export function joinStart(link: AddKeyLink, kept?: JoinPending): JoinState {
-  if (!kept || kept.id !== link.id || kept.userId !== link.userId) return { at: "reading", link };
+  if (!kept || kept.id !== link.id || kept.userId !== link.userId || kept.userHandle !== link.userHandle) return { at: "reading", link };
   const { key, secret, minted, expires } = kept;
   if (key && secret && expires) return { at: "waiting", link, key, secret, expires };
   return { at: "reading", link, key, secret: key && secret, minted: key && secret && minted };

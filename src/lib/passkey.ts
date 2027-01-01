@@ -74,12 +74,12 @@ const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
  * accept it. It is created under `account`'s handle, or a random one for a
  * passkey no account holds yet. An authenticator holding one of `account`'s
  * passkeys refuses, as `alreadyHeld`: a passkey under the same handle would
- * replace it.
+ * replace it. `account` needs no key ids, which an add-key link leaves out.
  */
 export async function registerPasskey(
   user: { name: string; email: string },
   authenticatorAttachment?: AuthenticatorAttachment,
-  account?: CredentialList
+  account?: Pick<CredentialList, "userHandle"> & { items: Pick<CredentialList["items"][number], "credentialId">[] }
 ): Promise<RegisteredPasskey> {
   const userHandle = account ? decodeBase64(account.userHandle, true) : randomBytes();
   const excludeCredentials = (account?.items ?? []).map(
