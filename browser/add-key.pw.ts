@@ -183,6 +183,22 @@ test.describe("failures that stop nothing", () => {
     served.approve();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
   });
+  test("a post retried once its request was approved trades the secret it holds, and signs the device in", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let answered = 0;
+    // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account.
+    const served = await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
+    expect(served.secrets).toHaveLength(1);
+  });
+
   test("a trade refused for rate goes again once its Retry-After passes, not at the next read", async ({ context, page }) => {
     await registerPasskey(context, page);
     const traded: number[] = [];
@@ -260,12 +276,14 @@ test.describe("stops", () => {
     await expect(page).toHaveURL(/\/log-in/);
   });
 
-  test("a post retried once its request was approved meets the key on the account, and says so", async ({ context, page }) => {
+  test("a post retried once its request was approved, whose trade finds no session, says the key is on the account", async ({ context, page }) => {
     await registerPasskey(context, page);
     let answered = 0;
-    // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account.
+    // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account, and its
+    // trade meets the request gone.
     const served = await serve(page, {
       post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
+      session: (route) => refuse(route, 404, "not_found"),
     });
     await page.goto(link);
     await main(page).getByRole("button", { name: "Add the key" }).click();
@@ -274,7 +292,18 @@ test.describe("stops", () => {
     await main(page).getByRole("button", { name: "Add the key" }).click();
     await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
     expect(served.posted).toHaveLength(2);
+    expect(served.secrets).toHaveLength(1);
     await expectAccessible(page);
+  });
+
+  test("a first post that meets the key on the account says so, and trades nothing", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    const served = await serve(page, { post: (route) => refuse(route, 409, "key_on_account") });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+
+    await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
+    expect(served.secrets).toHaveLength(0);
   });
 
   test("a link already used", async ({ context, page }) => {

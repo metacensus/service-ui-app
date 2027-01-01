@@ -106,7 +106,7 @@ export function join(state: JoinState, event: JoinEvent): JoinState {
         ? { ...state, prompting: false, note: passkeyReasons.cancelled }
         : { ...state, prompting: false, failed: passkeyReasons[event.reason] };
     case "approved":
-      return state.at === "waiting" ? { at: "done" } : state;
+      return state.at === "waiting" || state.at === "ask" ? { at: "done" } : state;
     case "onAccount":
       return state.at === "ask" || state.at === "waiting" ? { at: "stopped", stop: "onAccount", link, account, key } : state;
     case "refused": {

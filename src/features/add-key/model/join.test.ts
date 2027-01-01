@@ -109,6 +109,10 @@ describe("join", () => {
     expect(join(failed, { type: "approved" })).toEqual({ at: "done" });
   });
 
+  it("is done when a retried post's secret trades for a session before it waits", () => {
+    expect(join({ ...asking, key, secret: posted.secret }, { type: "approved" })).toEqual({ at: "done" });
+  });
+
   it("keeps the secret minted for a post and when, so a post whose answer was lost goes again with it", () => {
     const sent = { secret: posted.secret, minted: "2026-12-31T12:00:00Z" };
     const minted = run(asking, { type: "made", key }, { type: "minted", ...sent });
@@ -122,7 +126,7 @@ describe("join", () => {
 
   it.each([
     ["a trade whose session was already taken", waiting],
-    ["a post retried once its request expired, approved", { ...asking, key, secret: posted.secret }],
+    ["a post retried once its request was approved, whose trade found no session", { ...asking, key, secret: posted.secret }],
   ] as const)("stops with the key on the account after %s, and keeps nothing", (_, from) => {
     const stopped = join(from as JoinState, { type: "onAccount" });
     expect(stopped).toMatchObject({ at: "stopped", stop: "onAccount", link, key });

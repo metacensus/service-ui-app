@@ -21,7 +21,7 @@ import { JoinScreen, joinTitle } from "./JoinScreen";
 /** How long a request lives once it is recorded. */
 const REQUEST_TTL_MS = 10 * 60_000;
 
-/** Margin over the API client's limit on a request: a post is recorded within this long of its secret's minting. */
+/** The longest after its secret is minted that a post is recorded: the API client's limit on a request, plus margin. */
 const POST_SLACK_MS = 60_000;
 
 /** How long a trade the API refused for rate waits when the refusal names no time. */
@@ -127,6 +127,17 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       try {
         send({ type: "posted", secret, expires: await postRequest(link, key, possession, secret) });
       } catch (error) {
+        if (resent && refusalOf(error)?.code === "key_on_account") {
+          // The retry of a post that landed and was approved: the secret it holds trades for a session once, and a
+          // session gone or already taken leaves the key on the account to log in with.
+          try {
+            await takeSession(link.id, key, secret);
+            return send({ type: "approved" });
+          } catch (traded) {
+            if ([401, 404, 409].includes(refusalOf(traded)?.status ?? 0)) return send({ type: "onAccount" });
+            throw traded;
+          }
+        }
         if (!(resent && refusalOf(error)?.code === "already_exists")) throw error;
         // The retry of a post that landed meets its own request, held under this key, and waits like the first: only
         // this secret trades it, so one another device posted under the id stops as used at the trade. The first post
