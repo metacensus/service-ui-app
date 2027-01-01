@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { titled } from "../fake/paperLink";
-import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part } from "@metacensus/library-api";
+import { AnalysisSpec_Part as Part } from "@metacensus/library-api";
 import { describe, expect, it, vi } from "vitest";
 import { compareFixture, TITLES } from "../compare/fixtures";
 import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
@@ -101,19 +101,22 @@ describe("the shelf's tabs", () => {
 });
 
 describe("what differs between revisions", () => {
-  it("is the server's changes for the next revision, else reckoned from both, and nothing for the same one", () => {
-    expect(between(revisionOf(1), revisionOf(2))).toEqual(revisionOf(2).changes);
+  it("is what specChanges reckons from both, and nothing for the same one", () => {
+    expect(between(revisionOf(1), revisionOf(2))).toEqual([
+      { part: Part.Exclusion, key: "paper-3", kind: "Added" },
+      { part: Part.Step, key: "s1", kind: "Changed" },
+    ]);
     expect(between(revisionOf(1), revisionOf(3))).toEqual([
-      { part: Part.Question, key: "", kind: Kind.Changed },
-      { part: Part.Exclusion, key: "paper-3", kind: Kind.Added },
-      { part: Part.Step, key: "s1", kind: Kind.Changed },
+      { part: Part.Question, key: "", kind: "Changed" },
+      { part: Part.Exclusion, key: "paper-3", kind: "Added" },
+      { part: Part.Step, key: "s1", kind: "Changed" },
     ]);
     expect(between(revisionOf(2), revisionOf(2))).toEqual([]);
     expect(between(revisionOf(1), undefined)).toBeUndefined();
   });
 
   it("reads as one sentence, each paper by its title", () => {
-    expect(changeWords(revisionOf(2).changes, name)).toBe("Added the exclusion of A second report of one cohort; changed step s1.");
+    expect(changeWords(between(revisionOf(1), revisionOf(2))!, name)).toBe("Added the exclusion of A second report of one cohort; changed step s1.");
     expect(changeWords([], name)).toBe("Nothing differs.");
   });
 });

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisCall, type AnalysisSpec } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisCall, type AnalysisSpec } from "@metacensus/library-api";
+import type { AnalysisSpecChange } from "@metacensus/library-ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -101,7 +102,7 @@ describe("Agent's model", () => {
   });
 
   it("keeps a step the proposal removes after the rest, as only what it was", () => {
-    const removed = [{ part: AnalysisSpec_Part.Step, key: "s6", kind: AnalysisSpec_Change_Kind.Removed }];
+    const removed: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Step, key: "s6", kind: "Removed" }];
     const html = render({ ...content, plan: plan.slice(0, 5) }, { proposed: removed, spec: { latest: saved as AnalysisSpec } as SpecHandle });
     expect(html.match(/<li/g)).toHaveLength(6);
     expect(html).toMatch(/<li data-proposed="Removed" class="[^"]*"><span class="col-start-2 block text-xs break-all">was leave_one_out\(\)<\/span><\/li>/);

@@ -43,7 +43,7 @@ describe("the result", () => {
     expect(html).toContain("text-figure");
   });
 
-  it("reads its narrative with each reference resolved, and each of the server's cautions", () => {
+  it("reads its narrative with each reference resolved, and each of its findings' cautions", () => {
     const html = markup({});
     expect(html).toContain("1.80 times those of non-carriers (95% CI 1.30 to 2.40)");
     expect(html).toContain("Fewer than five studies were pooled.");

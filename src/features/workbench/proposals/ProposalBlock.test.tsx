@@ -1,14 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AnalysisSpec_Change_Kind as Kind, AnalysisSpec_Part as Part } from "@metacensus/library-api";
+import { AnalysisSpec_Part as Part } from "@metacensus/library-api";
 import { ProposalBlock, type ProposalBlockProps } from "./ProposalBlock";
 
 const none = () => {};
 const props = (over: Partial<ProposalBlockProps> = {}): ProposalBlockProps => ({
   effect: "Keeps all three studies poolable; leaves none out.",
   lines: [
-    { change: { part: Part.Measure, key: "", kind: Kind.Changed }, where: "Measure", what: "Risk ratio", now: "now Odds ratio" },
-    { change: { part: Part.Filter, key: "region", kind: Kind.Added }, where: "Filter", what: "region is EU", now: "new" },
+    { change: { part: Part.Measure, key: "", kind: "Changed" }, where: "Measure", what: "Risk ratio", now: "now Odds ratio" },
+    { change: { part: Part.Filter, key: "region", kind: "Added" }, where: "Filter", what: "region is EU", now: "new" },
   ],
   status: "live",
   busy: false,
@@ -36,7 +36,7 @@ describe("a live proposal", () => {
 
   it("ticks a proposal's steps as one Model line", () => {
     const step = (key: string): ProposalBlockProps["lines"][number] => ({
-      change: { part: Part.Step, key, kind: Kind.Added },
+      change: { part: Part.Step, key, kind: "Added" },
       where: "Step",
       what: `pool(${key})`,
       now: "new",

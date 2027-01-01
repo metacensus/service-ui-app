@@ -1,16 +1,17 @@
 import { useId, type ReactNode } from "react";
-import type { AnalysisSpec_Change, AnalysisSpec_Part } from "@metacensus/library-api";
+import type { AnalysisSpec_Part } from "@metacensus/library-api";
+import type { AnalysisSpecChange } from "@metacensus/library-ui";
 import type { Quote } from "../chat/seam";
 import type { Marks } from "../proposals/model";
 import type { SpecView } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 
-/** What a previewed proposal changes, in the contract's own terms: each part
- *  added, removed or changed, keyed as `AnalysisSpec.Change.key` keys it (a
- *  filter's field, a step's `step`, a study's paper), so a section can mark the
- *  one row it changes. `Canvas` derives it from `view.proposed` against
- *  `spec.latest` through `changesOf`, and passes it only while a proposal is previewed. */
-export type Proposed = readonly AnalysisSpec_Change[];
+/** What a previewed proposal changes: each part added, removed or changed,
+ *  keyed as `specChanges` keys it (a filter's field, a step's `step`, a study's
+ *  paper), so a section can mark the one row it changes. `Canvas` derives it
+ *  from `view.proposed` against `spec.latest` through `specChanges`, and passes
+ *  it only while a proposal is previewed. */
+export type Proposed = readonly AnalysisSpecChange[];
 
 /** The proposed change to one part, and for a part the spec holds many of, to the one with `key`. */
 export const changeOf = (proposed: Proposed | undefined, part: AnalysisSpec_Part, key = "") =>

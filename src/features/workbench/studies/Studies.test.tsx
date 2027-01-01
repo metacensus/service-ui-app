@@ -1,5 +1,5 @@
-import { AnalysisNotPoolable_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind, type AnalysisSpec } from "@metacensus/library-api";
-import { runTerms } from "@metacensus/library-ui";
+import { AnalysisNotPoolable_Reason, AnalysisSpec_Part, Value_Kind, type AnalysisSpec } from "@metacensus/library-api";
+import { runTerms, type AnalysisSpecChange } from "@metacensus/library-ui";
 import { titled } from "../fake/paperLink";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -200,7 +200,7 @@ describe("the studies list", () => {
 
   it("shows a previewed proposal's state on its study", () => {
     const rows = studyRows(spec.comparability, known, results, [
-      { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed },
+      { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: "Removed" },
     ]);
     const html = markup({ rows });
     expect(html).toContain("Proposed: put back");
@@ -209,14 +209,14 @@ describe("the studies list", () => {
   });
 
   it("dots a study the live proposal touches at rest, and not while it shows the proposed state", () => {
-    const pending = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }];
+    const pending: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: "Removed" }];
     expect(markup({ marks: { pending } }).match(/A proposal is pending/g)).toHaveLength(1);
     expect(markup()).not.toContain("A proposal is pending");
     expect(markup({ rows: studyRows(spec.comparability, known, results, pending), marks: { pending } })).not.toContain("A proposal is pending");
   });
 
   it("dots the folded list once while the live proposal touches any of its studies", () => {
-    const pending = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }];
+    const pending: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: "Removed" }];
     const confirmation = { recorded: "", topicId: "t1", analysisSpecId: SPEC, revision: 4, userId: "u1" };
     expect(markup({ confirmation, folded: true, marks: { pending } }).match(/A proposal is pending/g)).toHaveLength(1);
     expect(markup({ confirmation, folded: true })).not.toContain("A proposal is pending");
