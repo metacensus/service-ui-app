@@ -15,23 +15,24 @@ import { ThisDevice, thisDeviceQuery, Custody, SignedKeys, signedKeysQuery } fro
 export const recordedDate = (recorded?: string) => (recorded ? longDate(new Date(recorded)) : "Not recorded");
 
 /**
- * A key's revocation, dated by its `recorded`; a live key may be removed only where its id and the revocations are read,
- * and `leavesOne` says its removal would leave the account one live key.
+ * A key's ending: removed, dated by the `recorded` of a revocation that names it; or live, removable only where its id
+ * and the live keys are read, with `leavesOne` saying its removal would leave the account one live key.
  */
 type Ending = { revoked: true; on?: string } | { revoked: false; revocable: boolean; leavesOne: boolean };
 
 /**
- * Each key's ending, by its key id in row order. A live key may be removed only while the account holds more than
- * `KEEP_LIVE` live keys; a key whose id is unread counts as not live, so Remove is never offered on a guess.
+ * Each key's ending, by its key id in row order, against `live`, the key ids `ListCredentials` holds live. A live key
+ * may be removed only while the account holds more than `KEEP_LIVE` live keys; a key whose id is unread, or any key
+ * while `live` is unread, is marked neither removed nor removable.
  */
-export function endings(ids: (string | undefined)[], revocations?: KeyRevocationRecord[]): Ending[] {
-  const revoked = new Map<string, string | undefined>();
-  for (const revocation of revocations ?? []) for (const id of revocation.keyIds ?? []) revoked.set(id, revocation.recorded);
-  const live = ids.filter((id) => id !== undefined && !revoked.has(id)).length;
+export function endings(ids: (string | undefined)[], live?: readonly string[], revocations?: KeyRevocationRecord[]): Ending[] {
+  const on = new Map<string, string | undefined>();
+  for (const revocation of revocations ?? []) for (const id of revocation.keyIds ?? []) on.set(id, revocation.recorded);
+  const held = new Set(live);
   return ids.map((id) =>
-    id !== undefined && revoked.has(id)
-      ? { revoked: true, on: revoked.get(id) }
-      : { revoked: false, revocable: !!revocations && id !== undefined && live > KEEP_LIVE, leavesOne: live === KEEP_LIVE + 1 }
+    live && id !== undefined && !held.has(id)
+      ? { revoked: true, on: on.get(id) }
+      : { revoked: false, revocable: !!live && id !== undefined && live.length > KEEP_LIVE, leavesOne: live?.length === KEEP_LIVE + 1 }
   );
 }
 
@@ -64,8 +65,8 @@ function Row({ kind, custody, recorded, here, keyId, ending }: RowProps) {
 }
 
 /**
- * The keys the account holds: the sign-up key, then each listed key. A failed read is not an empty list, nor a failed
- * read of the revocations a list with none removed.
+ * The keys the account holds: the sign-up key, then each listed key. When the list fails to read, the count says so
+ * instead of showing none; when the live keys fail to read, it says so instead of marking none removed.
  */
 export function KeyList({
   signedUp,
@@ -73,18 +74,20 @@ export function KeyList({
   failed,
   device,
   signed,
+  live,
+  liveFailed = false,
   revocations,
-  revocationsFailed = false,
 }: {
   signedUp?: string;
   listed?: KeyRecord[];
   failed: boolean;
   device?: ThisDevice;
   signed?: SignedKeys;
+  live?: readonly string[];
+  liveFailed?: boolean;
   revocations?: KeyRevocationRecord[];
-  revocationsFailed?: boolean;
 }) {
-  const rows = endings([signed?.ids.signUp, ...(listed ?? []).map((key) => signed?.ids.listed[key.id])], revocations);
+  const rows = endings([signed?.ids.signUp, ...(listed ?? []).map((key) => signed?.ids.listed[key.id])], live, revocations);
   const revoked = rows.filter((row) => row.revoked).length;
   return (
     <>
@@ -93,7 +96,7 @@ export function KeyList({
           ? "We couldn't check which keys your account holds."
           : !listed
             ? "Checking your keys…"
-            : revocationsFailed
+            : liveFailed
               ? `${counted(listed.length + 1, "key")}. We couldn't check which were removed.`
               : `${counted(listed.length + 1, "key")}${revoked ? `, ${revoked} removed` : ""}`}
       </p>
@@ -139,7 +142,8 @@ export function Keys() {
   const account = accountOf(credentials.data);
   const unread = keys.isError || credentials.isError || revocations.isError || (credentials.isSuccess && !account);
   // A page that offers Check again makes no claim of the count beside it.
-  const alone = !unread && keyCount(credentials) === "one";
+  const count = keyCount(credentials);
+  const alone = !unread && count === "one";
   return (
     <section id="keys" aria-labelledby="keys-heading" className="mt-10">
       <h2 id="keys-heading" className="text-2xl font-medium">
@@ -157,8 +161,9 @@ export function Keys() {
           failed={keys.isError}
           device={device}
           signed={signed}
+          live={count === "one" || count === "more" ? credentials.data?.items.map((item) => item.keyId) : undefined}
+          liveFailed={count === "unread"}
           revocations={revocations.data}
-          revocationsFailed={revocations.isError}
         />
       </div>
       {!keys.isPending && !credentials.isPending && !revocations.isPending && (

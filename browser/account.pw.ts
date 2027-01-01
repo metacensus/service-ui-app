@@ -81,7 +81,7 @@ test.describe("a key list that cannot be read", () => {
 test.describe("revocations that cannot be read", () => {
   test.use({ tolerated: [`${api}/self/key-revocation`] });
 
-  test("say so beside the count, offer Check again, and read the revocations again", async ({ page }) => {
+  test("leave the count as the live keys state it, offer Check again, and read the revocations again", async ({ page }) => {
     let failing = true;
     await page.route(`**${api}/self/key-revocation`, (route) =>
       failing ? route.fulfill({ status: 500, contentType: "text/plain", body: "down" }) : route.fallback()
@@ -90,7 +90,8 @@ test.describe("revocations that cannot be read", () => {
 
     const main = page.getByRole("main");
     // The read is retried twice before it fails.
-    await expect(main.getByText("2 keys. We couldn't check which were removed.")).toBeVisible({ timeout: 20_000 });
+    await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
+    await expect(main.getByText("2 keys", { exact: true })).toBeVisible();
     await expect(main.getByRole("button", { name: "Add a key", exact: true })).toHaveCount(0);
     await settled(page);
     expect((await axe(page).analyze()).violations).toEqual([]);
@@ -142,7 +143,7 @@ test.describe("an account handle that cannot be read", () => {
       const main = page.getByRole("main");
       // The read is retried twice before it fails.
       await expect(main.getByRole("button", { name: "Check again" })).toBeVisible({ timeout: 20_000 });
-      await expect(main.getByText("1 key", { exact: true })).toBeVisible();
+      await expect(main.getByText("1 key. We couldn't check which were removed.", { exact: true })).toBeVisible();
       await expect(main.getByText("Your account holds one key")).toHaveCount(0);
       await expect(page.getByRole("banner").getByRole("button", { name: "Test User: add a second key" })).toHaveCount(0);
     });
