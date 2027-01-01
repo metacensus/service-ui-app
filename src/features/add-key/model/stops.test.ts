@@ -8,7 +8,7 @@ describe("stopOf", () => {
     ["a 404 with no code", { status: 404 }, "expired"],
     ["a request already used", { status: 409 }, "used"],
     ["an account the request names that is gone", { status: 404, code: "account_not_found" }, "accountGone"],
-    ["a renewal for a removed account", { status: 401, code: "account_gone" }, "accountGone"],
+    ["a renewal whose key or account was removed", { status: 401, code: "account_gone" }, "signedOut"],
     ["a possession the server could not verify", { status: 400, code: "possession_invalid" }, undefined],
     ["a 401 for another reason", { status: 401 }, undefined],
     ["a server failure", { status: 503 }, undefined],

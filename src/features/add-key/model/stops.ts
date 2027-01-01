@@ -1,7 +1,7 @@
 import { ApiError } from "@metacensus/library-api";
 
 /** Each way adding a key stops short of done. */
-export type Stop = "expired" | "used" | "onAccount" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
+export type Stop = "expired" | "used" | "onAccount" | "accountGone" | "signedOut" | "halfway" | "unsupported" | "cancelled" | "declined";
 
 /**
  * A stop's notice: `refused` is red, for what the server or the browser refused; `stopped` is the caution tone, for
@@ -23,6 +23,11 @@ export const stops: Record<Stop, StopCopy> = {
   },
   onAccount: { tone: "stopped", title: "Your key is on your account", body: "Log in with it to use the account here." },
   accountGone: { tone: "refused", title: "This account no longer exists", body: "Nothing was added." },
+  signedOut: {
+    tone: "refused",
+    title: "You were signed out",
+    body: "Nothing was added. Sign in with another passkey, or add a key from a device that's signed in.",
+  },
   halfway: {
     tone: "stopped",
     title: "Your key is made but not on your account yet",
@@ -48,12 +53,12 @@ export const refusalOf = (error: unknown): Refusal | undefined =>
  * The stop a refusal is, or none for a failure the screen states and lets the person retry, such as a possession the
  * server could not verify. A 404 is the request gone, expired or never answered, unless it names the account; a 409 is
  * a request, a key or a session already taken, and a session secret the request was not posted with is the request
- * taken by another device; a 401 on a renewal names the account removed.
+ * taken by another device; a 401 on a renewal is this device signed out, its key removed alone or with its account.
  */
 export function stopOf({ status, code }: Refusal): Stop | undefined {
   if (status === 404) return code === "account_not_found" ? "accountGone" : "expired";
   if (status === 409) return "used";
   if (status === 401 && code === "unauthenticated") return "used";
-  if (status === 401 && code === "account_gone") return "accountGone";
+  if (status === 401 && code === "account_gone") return "signedOut";
   return undefined;
 }

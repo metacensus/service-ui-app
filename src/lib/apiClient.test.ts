@@ -204,14 +204,14 @@ describe("a key request's session", () => {
   });
 });
 
-describe("a renewal refused because the account is gone", () => {
+describe("a renewal refused because the key or its account is gone", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("marks the sign-out for log-in to say why, once", async () => {
     vi.resetModules();
     tabStorage();
     const { apiClient, sessionHeaders } = await import("./apiClient");
-    const { takeAccountGone } = await import("./session");
+    const { takeKeyRemoved } = await import("./session");
     vi.stubGlobal("fetch", async () =>
       new Response(JSON.stringify({ error: "", code: "account_gone" }), { status: 401, headers: { "Content-Type": "application/json" } })
     );
@@ -220,8 +220,8 @@ describe("a renewal refused because the account is gone", () => {
     await expect(apiClient.getSelf({})).rejects.toMatchObject({ status: 401 });
     await sessionHeaders();
 
-    expect(takeAccountGone()).toBe(true);
-    expect(takeAccountGone()).toBe(false);
+    expect(takeKeyRemoved()).toBe(true);
+    expect(takeKeyRemoved()).toBe(false);
   });
 });
 
