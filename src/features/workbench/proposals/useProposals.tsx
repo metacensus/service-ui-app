@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, type Analysis, type AnalysisSpec, type AnalysisSpec_Change } from "@metacensus/library-api";
+import { ApiError, type Analysis, type AnalysisSpec } from "@metacensus/library-api";
+import type { AnalysisSpecChange } from "@metacensus/library-ui";
 import type { AgentReply } from "../chat/seam";
 import type { ChatThread } from "../chat/thread";
 import type { Sandbox } from "../entry/model";
@@ -121,12 +122,12 @@ export function useProposals(topicId: string, chat: ChatThread, spec: SpecHandle
   };
 
   const block = (reply: Proposal, index: number) => {
-    const heldAfter = (ticked: readonly AnalysisSpec_Change[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
-    const runs = (ticked: readonly AnalysisSpec_Change[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
+    const heldAfter = (ticked: readonly AnalysisSpecChange[]) => (base ? heldOf(applyPatch(base, picked(base, reply.patch, ticked))) : []);
+    const runs = (ticked: readonly AnalysisSpecChange[]) => runsOnApply(ticked, Boolean(spec.latest?.confirmation), sandbox !== undefined, heldAfter(ticked));
     const after = base && applyPatch(base, reply.patch);
     const lines: Line[] = base && after ? linesOf(base, reply.patch).map((change) => ({ change, ...lineOf(change, base, after, { data, paper, run: dataSetName }) })) : [];
     const rows = rowsOf(lines);
-    const split = (ticked: readonly AnalysisSpec_Change[]) => {
+    const split = (ticked: readonly AnalysisSpecChange[]) => {
       const ids = new Set(ticked.map(idOf));
       const isTaken = (row: Row) => row.changes.some((change) => ids.has(idOf(change)));
       return { taken: rows.filter(isTaken).map((row) => row.line), left: rows.filter((row) => !isTaken(row)).map((row) => row.line) };

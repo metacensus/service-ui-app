@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
-import type { AnalysisSpec_Change } from "@metacensus/library-api";
-import { Button, ChatBlock, Checkbox, Notice, counted } from "@metacensus/library-ui";
+import { Button, ChatBlock, Checkbox, Notice, counted, type AnalysisSpecChange } from "@metacensus/library-ui";
 import { buttonText, rowsOf, type Line, type Status } from "./model";
 
 export type Applied = {
@@ -30,10 +29,10 @@ export type ProposalBlockProps = {
   saving: boolean;
   failure?: string;
   /** Puts the ticked changes in view on the canvas, or, with undefined, the spec alone. */
-  onPreview: (ticked: readonly AnalysisSpec_Change[] | undefined) => void;
+  onPreview: (ticked: readonly AnalysisSpecChange[] | undefined) => void;
   /** Whether applying these ticked changes also confirms and runs the revision, which names the button **Apply and run**. */
-  runs: (ticked: readonly AnalysisSpec_Change[]) => boolean;
-  onApply: (ticked: readonly AnalysisSpec_Change[]) => void;
+  runs: (ticked: readonly AnalysisSpecChange[]) => boolean;
+  onApply: (ticked: readonly AnalysisSpecChange[]) => void;
   /** Given while the revision its Apply wrote is still the latest. */
   onUndo?: () => void;
   onDismiss: () => void;

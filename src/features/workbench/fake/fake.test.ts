@@ -173,7 +173,7 @@ describe("the Analysis fake", () => {
     }
   });
 
-  it("fills an update's changes against the revision before it, records the proposal it names, and refuses one naming none 422 invalid_content", async () => {
+  it("records the proposal an update names, and refuses one naming none 422 invalid_content", async () => {
     const fixture = new FixtureBuilder().spec("as1", { sandbox: AnalysisSandbox_Kind.StatsPython }).build();
     const spec = fixture.specs[0]!;
     const proposal = fixtures.proposalOver(spec, { question: "Another question" });
@@ -186,10 +186,9 @@ describe("the Analysis fake", () => {
     expect(await failure(api.updateAnalysisSpec({ ...update, fromProposal: 1 }))).toMatchObject({ status: 422, failure: { code: "invalid_content" } });
     expect(await failure(api.updateAnalysisSpec({ ...update, fromProposal: 9 }))).toMatchObject({ status: 422, failure: { code: "invalid_content" } });
     const saved = await api.updateAnalysisSpec({ ...update, fromProposal: 2 });
-    expect([saved.revision, saved.fromProposal]).toEqual([2, 2]);
-    expect(saved.changes.map((c) => c.part)).toEqual(["Question"]);
+    expect([saved.revision, saved.fromProposal, saved.question]).toEqual([2, 2, "Another question"]);
     const own = await api.updateAnalysisSpec({ ...at, ...contentOf(saved), expectedRevision: 2, question: "Mine", fromProposal: 0 });
-    expect([own.fromProposal, own.changes.map((c) => c.part)]).toEqual([0, ["Question"]]);
+    expect([own.revision, own.fromProposal, own.question]).toEqual([3, 0, "Mine"]);
   });
 
   it("refuses a send to a spec naming no sandbox", async () => {

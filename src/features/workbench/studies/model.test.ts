@@ -1,5 +1,5 @@
-import { AnalysisDrop_Reason, AnalysisSpec_Change_Kind, AnalysisSpec_Part, Value_Kind, type AnalysisSpec_Change, type RunFrame_Computed } from "@metacensus/library-api";
-import { runTerms } from "@metacensus/library-ui";
+import { AnalysisDrop_Reason, AnalysisSpec_Part, Value_Kind, type RunFrame_Computed } from "@metacensus/library-api";
+import { runTerms, type AnalysisSpecChange } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import { termsOf } from "@/features/extraction";
 import { SPEC as COUNTS, armKey, derivedCountsFixture } from "../your-data/derivedFixtures";
@@ -108,9 +108,9 @@ describe("the study rows", () => {
   });
 
   it("shows a previewed proposal's state for a study, keyed by its paper", () => {
-    const proposed: AnalysisSpec_Change[] = [
-      { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed },
-      { part: AnalysisSpec_Part.Study, key: "p4", kind: AnalysisSpec_Change_Kind.Added },
+    const proposed: AnalysisSpecChange[] = [
+      { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: "Removed" },
+      { part: AnalysisSpec_Part.Study, key: "p4", kind: "Added" },
     ];
     const marked = studyRows(spec.comparability, known, results, proposed);
     expect(marked.find((r) => r.paperId === "p3")?.proposed).toBe("Proposed: put back");
@@ -119,9 +119,9 @@ describe("the study rows", () => {
   });
 
   it("says what the saved revision held for a study a proposal changes: its state, or the row or reason replaced", () => {
-    const changed = AnalysisSpec_Change_Kind.Changed;
+    const changed = "Changed";
     const marked = studyRows(spec.comparability, known, results, [
-      { part: AnalysisSpec_Part.Study, key: "p4", kind: AnalysisSpec_Change_Kind.Added },
+      { part: AnalysisSpec_Part.Study, key: "p4", kind: "Added" },
       { part: AnalysisSpec_Part.Study, key: "p1", kind: changed },
     ]);
     expect(marked.find((r) => r.paperId === "p4")?.was).toBe("not used");
@@ -134,7 +134,7 @@ describe("the study rows", () => {
       { part: AnalysisSpec_Part.Exclusion, key: "p3", kind: changed },
     ]);
     expect(bare.find((r) => r.paperId === "p3")?.was).toBe("Left out");
-    const putBack = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: AnalysisSpec_Change_Kind.Removed }]);
+    const putBack = studyRows(spec.comparability, known, results, [{ part: AnalysisSpec_Part.Exclusion, key: "p3", kind: "Removed" }]);
     expect(putBack.find((r) => r.paperId === "p3")?.was).toBe("left out");
   });
 });

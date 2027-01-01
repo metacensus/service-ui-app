@@ -1,12 +1,16 @@
-import { partChangedIn, stepParamChangedIn } from "@metacensus/library-ui";
+import { partChangedIn, specChanges, stepParamChangedIn } from "@metacensus/library-ui";
 import { AnalysisSpec_Part, type AnalysisSpec, type AnalysisStep } from "@metacensus/library-api";
 
 /** The agent's hand in a chip: the revision that last changed it, the member who used the proposal, and the revision before it, whose content says what the chip was. */
 export type SetBy = { revision: number; userId: string; before: AnalysisSpec };
 
-/** The revisions a walk back from `latest` to the floor `since` reads besides `latest`, which holds its own `changes`: `since` through the one before `latest`. None where no proposal sets a floor. */
+/** The revisions a walk back from `latest` to the floor `since` reads besides `latest`: `since` through the one before `latest`, each revision's changes reckoned against the one before it. None where no proposal sets a floor. */
 export const needed = (latest: number, since: number | undefined): number[] =>
   since === undefined ? [] : Array.from({ length: Math.max(0, latest - since) }, (_, i) => since + i);
+
+/** The revisions as the walks read them, each with what it changes from the one before it as `specChanges` reckons it, and none where that one is not held. */
+export const withChanges = (revisions: readonly AnalysisSpec[]) =>
+  revisions.map((r) => ({ ...r, changes: specChanges(revisions.find((b) => b.revision === r.revision - 1), r) }));
 
 /** Who set the chip `(part, key)`, or with `param` the one parameter of the step `key`, when the revision that last changed it came from a proposal.
  *  `revisions` hold every revision from the floor `since`, the lowest base of any proposal, through the latest; nothing at or below the floor came from a proposal.
@@ -15,7 +19,7 @@ export function setBy(revisions: readonly AnalysisSpec[], since: number | undefi
   if (since === undefined) return undefined;
   const latest = Math.max(...revisions.map((r) => r.revision));
   if (revisions.length === 0 || needed(latest + 1, since).some((n) => !revisions.some((r) => r.revision === n)) || !revisions.some((r) => r.revision === latest)) return undefined;
-  const found = param === undefined ? partChangedIn(revisions, part, key) : stepParamChangedIn(revisions, key, param);
+  const found = param === undefined ? partChangedIn(withChanges(revisions), part, key) : stepParamChangedIn(revisions, key, param);
   const set = found && revisions.find((r) => r.revision === found.revision);
   if (!set || set.revision <= since || set.fromProposal === 0) return undefined;
   const before = revisions.find((r) => r.revision === set.revision - 1);
@@ -30,7 +34,7 @@ export type RemovedStep = SetBy & { step: AnalysisStep; after: string | undefine
 export function removedSteps(revisions: readonly AnalysisSpec[], since: number | undefined): RemovedStep[] {
   if (since === undefined || revisions.length === 0) return [];
   const latest = revisions.reduce((a, b) => (b.revision > a.revision ? b : a));
-  const keys = new Set(revisions.filter((r) => r.revision > since).flatMap((r) => r.changes.filter((c) => c.part === AnalysisSpec_Part.Step).map((c) => c.key)));
+  const keys = new Set(withChanges(revisions).filter((r) => r.revision > since).flatMap((r) => r.changes.filter((c) => c.part === AnalysisSpec_Part.Step).map((c) => c.key)));
   return [...keys].flatMap((key) => {
     if (latest.plan.some((s) => s.step === key)) return [];
     const set = setBy(revisions, since, AnalysisSpec_Part.Step, key);

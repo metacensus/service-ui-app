@@ -5,7 +5,7 @@ import { useUsers } from "@/features/members";
 import { useSelf } from "@/hooks/useGetUserId";
 import { memberLabel } from "../memberLabel";
 import { revisionQuery } from "../shelf/queries";
-import { needed, removedParams, removedSteps, setBy, type RemovedParam, type RemovedStep, type SetBy } from "./authorship";
+import { needed, removedParams, removedSteps, setBy, withChanges, type RemovedParam, type RemovedStep, type SetBy } from "./authorship";
 
 /** A chip the agent set: the revision, the member who used the proposal as the page names them, the revision before it, and the agent's reason where its proposal gave one. */
 export type Authored = Omit<SetBy, "userId"> & { by: string; why?: string };
@@ -38,7 +38,7 @@ export function useAuthorship(
   const set = (part: AnalysisSpec_Part, key = "", param?: string): Authored | undefined => {
     const found = setBy(revisions, since, part, key, param);
     if (!found) return undefined;
-    const why = reasonOf(revisions, messages, part, key, param);
+    const why = reasonOf(withChanges(revisions), messages, part, key, param);
     return { revision: found.revision, before: found.before, by: who(found.userId), ...(why ? { why } : {}) };
   };
   return {

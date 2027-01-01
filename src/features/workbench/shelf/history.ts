@@ -1,21 +1,17 @@
 import {
-  AnalysisSpec_Change_Kind as Kind,
   AnalysisSpec_Part as Part,
   Analysis_Status,
   type Analysis,
   type AnalysisSpec,
-  type AnalysisSpec_Change,
 } from "@metacensus/library-api";
+import { specChanges, type AnalysisSpecChange, type AnalysisSpecPart } from "@metacensus/library-ui";
 import { findingsOf, modelOf, resolve, valueLine, valuesOf } from "../result/model";
 import { isRunning } from "../run/queries";
-import { changesOf } from "../spec/changes";
-import { contentOf } from "../spec/model";
 
-/** What `after` changes from `before`: the server's `changes` where `after` is the next revision, else as `changesOf` reckons it; undefined until both are read. */
-export function between(before: AnalysisSpec | undefined, after: AnalysisSpec | undefined): readonly AnalysisSpec_Change[] | undefined {
+/** What `after` changes from `before`, as `specChanges` reckons it; undefined until both are read. */
+export function between(before: AnalysisSpec | undefined, after: AnalysisSpec | undefined): readonly AnalysisSpecChange[] | undefined {
   if (!before || !after) return undefined;
-  if (before.revision === after.revision) return [];
-  return after.revision === before.revision + 1 ? after.changes : changesOf(contentOf(before), contentOf(after));
+  return specChanges(before, after);
 }
 
 const PARTS: Record<Part, string> = {
@@ -38,17 +34,16 @@ const PARTS: Record<Part, string> = {
   [Part.Sandbox]: "the sandbox",
 };
 
-const KINDS: Record<Kind, string> = {
-  [Kind.Unspecified]: "touched",
-  [Kind.Added]: "added",
-  [Kind.Removed]: "removed",
-  [Kind.Changed]: "changed",
+const KINDS: Record<AnalysisSpecChange["kind"], string> = {
+  Added: "added",
+  Removed: "removed",
+  Changed: "changed",
 };
 
-const PAPERS = new Set([Part.Study, Part.Overlap, Part.Exclusion]);
+const PAPERS: ReadonlySet<AnalysisSpecPart> = new Set<AnalysisSpecPart>([Part.Study, Part.Overlap, Part.Exclusion]);
 
 /** The changes as one sentence, a paper's key by its title: "Changed step s1; added the exclusion of Trial B." */
-export function changeWords(changes: readonly AnalysisSpec_Change[], name: (paperId: string) => string): string {
+export function changeWords(changes: readonly AnalysisSpecChange[], name: (paperId: string) => string): string {
   if (changes.length === 0) return "Nothing differs.";
   const each = changes.map(({ part, key, kind }) =>
     [KINDS[kind], PARTS[part], key && (PAPERS.has(part) ? name(key) : key)].filter(Boolean).join(" "),

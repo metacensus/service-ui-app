@@ -287,7 +287,7 @@ const Finished = ({ analysis, view }: { analysis: Analysis; view: ResultViewProp
   );
 };
 
-/** The result in view, a region of the Results section: its title line and gates, the pooled estimate as its headline, the narrative, the server's cautions, and a tab per finding. */
+/** The result in view, a region of the Results section: its title line and gates, the pooled estimate as its headline, the narrative, the findings' cautions, and a tab per finding. */
 export function ResultView(view: ResultViewProps) {
   const { analysis } = view;
   return (

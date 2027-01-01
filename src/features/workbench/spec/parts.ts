@@ -1,4 +1,5 @@
 import { AnalysisSpec_Part as Part } from "@metacensus/library-api";
+import type { AnalysisSpecPart } from "@metacensus/library-ui";
 
 /** Each part of the spec as the canvas names it: a chip's label or a section's. */
 export const PART_NAMES: Record<Part, string> = {
@@ -21,7 +22,7 @@ export const PART_NAMES: Record<Part, string> = {
   [Part.Sandbox]: "Sandbox",
 };
 
-export const YOUR_DATA_PARTS: ReadonlySet<Part> = new Set([
+export const YOUR_DATA_PARTS: ReadonlySet<AnalysisSpecPart> = new Set<AnalysisSpecPart>([
   Part.Outcome,
   Part.Exposure,
   Part.Comparator,

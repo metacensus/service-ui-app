@@ -1,4 +1,5 @@
-import { AnalysisSandbox_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import { AnalysisSandbox_Kind, AnalysisSpec_Part } from "@metacensus/library-api";
+import type { AnalysisSpecChange } from "@metacensus/library-ui";
 import { FixtureBuilder, type Fixture } from "../fake/fixtures";
 
 /** One confirmed spec, `as1`, whose plan is the five-call chain, then a step with no sentence, each with its why. */
@@ -58,4 +59,4 @@ export const stepsFixture = (): Fixture => {
 };
 
 /** The change a proposal makes to step `s2`. */
-export const changedStep = [{ part: AnalysisSpec_Part.Step, key: "s6", kind: AnalysisSpec_Change_Kind.Changed }];
+export const changedStep: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Step, key: "s6", kind: "Changed" }];

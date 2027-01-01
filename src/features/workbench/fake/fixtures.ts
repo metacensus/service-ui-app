@@ -1,5 +1,4 @@
 import {
-  AnalysisCaution_Kind,
   AnalysisFilter_Operator,
   AnalysisFinding_Kind,
   AnalysisMeasure_Kind,
@@ -146,7 +145,6 @@ const specAt = (id: string, revision: number, options: SpecOptions, confirmed: R
     inclusion: { papers: 4, candidates: 9, studies: 4, dropped: [] },
     notPoolable: [],
   },
-  changes: [],
   confirmation: confirmed.has(revision)
     ? {
         recorded: options.recorded ?? RECORDED,
@@ -192,7 +190,6 @@ type Row = ReturnType<typeof rowsOf>[number];
 const pooling = (
   rows: readonly Row[],
   at: { from: string; pool: string; spread: string; estimate: [string, string, string]; spreadValues: [string, string, string] },
-  cautions: AnalysisCaution_Kind[],
 ) => {
   const { from, pool, spread } = at;
   const values = [
@@ -207,7 +204,6 @@ const pooling = (
   const findings: AnalysisFinding[] = [
     {
       kind: AnalysisFinding_Kind.PooledEstimate,
-      cautions,
       pooledEstimate: {
         step: pool,
         measure: AnalysisMeasure_Kind.OddsRatio,
@@ -229,7 +225,6 @@ const pooling = (
     },
     {
       kind: AnalysisFinding_Kind.Heterogeneity,
-      cautions: [AnalysisCaution_Kind.HeterogeneityUnreliable],
       heterogeneity: { step: spread, iSquared: `${spread}/i_squared`, tauSquared: `${spread}/tau_squared`, pValue: `${spread}/p_value` },
     },
   ];
@@ -257,18 +252,17 @@ const LAYOUTS: Record<"one" | Again, readonly [{ from: string; pool: string; spr
 
 /** A `Complete` analysis's receipt and findings over `studies`: the pooled
  *  estimate with a row per study, the heterogeneity, a leave-one-out table and
- *  the narrative, each caution as the server's rules would set it; with
+ *  the narrative; with
  *  `again`, a second pooled estimate and its heterogeneity, over every study
  *  or, `left-out` and `twice`, over all but `LEFT_OUT_PAPER` (`twice` the first too). */
 const complete = (studies: Studies, specRevision: number, again?: Again): Pick<Analysis, "receipt" | "findings"> => {
-  const cautions = studies.length < 5 ? [AnalysisCaution_Kind.FewerThanFiveStudies] : [];
   const rows = rowsOf(studies);
   const without = (kept: readonly Row[]) => kept.filter((row) => row.paperId !== LEFT_OUT_PAPER);
   const [at1, at2] = LAYOUTS[again ?? "one"];
   const firstRows = again === "twice" ? without(rows) : rows;
-  const first = pooling(firstRows, { ...at1, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] }, cautions);
+  const first = pooling(firstRows, { ...at1, estimate: ["1.8", "1.3", "2.4"], spreadValues: ["12.5", "0.01", "0.32"] });
   const second = at2
-    ? pooling(again === "same" ? rows : without(rows), { ...at2, estimate: ["1.6", "1.2", "2.1"], spreadValues: ["40", "0.1", "0.05"] }, cautions)
+    ? pooling(again === "same" ? rows : without(rows), { ...at2, estimate: ["1.6", "1.2", "2.1"], spreadValues: ["40", "0.1", "0.05"] })
     : undefined;
   const effectSteps = [...new Set([at1.from, at2?.from ?? at1.from])];
   const values = [
@@ -294,7 +288,6 @@ const complete = (studies: Studies, specRevision: number, again?: Again): Pick<A
       ...(second?.findings ?? []),
       {
         kind: AnalysisFinding_Kind.Table,
-        cautions: [],
         table: {
           step: at1.pool,
           title: "Leave one out",
@@ -316,7 +309,6 @@ const complete = (studies: Studies, specRevision: number, again?: Again): Pick<A
       },
       {
         kind: AnalysisFinding_Kind.Narrative,
-        cautions: [],
         narrative: {
           text: `Carriers had higher odds of toxicity, {${at1.pool}/estimate} times those of non-carriers (95% CI {${at1.pool}/ci95_lower} to {${at1.pool}/ci95_upper}). The studies disagree little (I² {${at1.spread}/i_squared}%).`,
         },
@@ -334,14 +326,12 @@ const study = (paperId: string) => ({ paperId, rowId: `${paperId}-0`, estimate: 
 /** The finding of the not-poolable step of `LEFT_OUT_PLAN`. */
 const leftOut: AnalysisFinding = {
   kind: AnalysisFinding_Kind.NotPoolable,
-  cautions: [],
   notPoolable: { reasons: [AnalysisNotPoolable_Reason.Declined], studies: [study(LEFT_OUT_PAPER)], unblock: "" },
 };
 
 /** The finding of the not-poolable steps of `LEFT_OUT_TWICE_PLAN`: one study, two reasons. */
 const leftTwice: AnalysisFinding = {
   kind: AnalysisFinding_Kind.NotPoolable,
-  cautions: [],
   notPoolable: {
     reasons: [AnalysisNotPoolable_Reason.MixedAdjustment, AnalysisNotPoolable_Reason.Declined],
     studies: [study(LEFT_OUT_PAPER)],
@@ -351,7 +341,6 @@ const leftTwice: AnalysisFinding = {
 
 const setAside: AnalysisFinding = {
   kind: AnalysisFinding_Kind.NotPoolable,
-  cautions: [],
   notPoolable: {
     reasons: [AnalysisNotPoolable_Reason.MixedAdjustment],
     studies: [study(SET_ASIDE_PAPER)],
@@ -361,7 +350,6 @@ const setAside: AnalysisFinding = {
 
 const notPoolable: AnalysisFinding = {
   kind: AnalysisFinding_Kind.NotPoolable,
-  cautions: [],
   notPoolable: {
     reasons: [AnalysisNotPoolable_Reason.FewerThanTwoStudies],
     studies: [],

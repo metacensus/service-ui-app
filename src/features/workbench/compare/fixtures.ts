@@ -1,4 +1,4 @@
-import { AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisSpec } from "@metacensus/library-api";
+import type { AnalysisSpec } from "@metacensus/library-api";
 import { FixtureBuilder, RUN, type Fixture } from "../fake/fixtures";
 import { namesOf } from "../fake/papers";
 
@@ -14,21 +14,16 @@ export const TITLES = {
 /** Each paper's name as the app reads it. */
 export const NAMES = namesOf(TITLES);
 
-/** What each revision after the first writes over the one before it, with the changes the server records; each holds the ones before it. */
+/** What each revision after the first writes over the one before it; each holds the ones before it. */
 const REVISED: Record<number, (spec: AnalysisSpec) => AnalysisSpec> = {
   2: (spec) => ({
     ...spec,
     comparability: { ...spec.comparability!, exclusions: [{ paperId: "paper-3", why: "Reports the same patients.", acts: [] }] },
     plan: [{ step: "s1", call: "pool", params: [{ name: "method", value: "fixed_effect" }], why: "" }],
-    changes: [
-      { part: AnalysisSpec_Part.Exclusion, key: "paper-3", kind: AnalysisSpec_Change_Kind.Added },
-      { part: AnalysisSpec_Part.Step, key: "s1", kind: AnalysisSpec_Change_Kind.Changed },
-    ],
   }),
   3: (spec) => ({
     ...spec,
     question: "Does the variant raise toxicity in adults?",
-    changes: [{ part: AnalysisSpec_Part.Question, key: "", kind: AnalysisSpec_Change_Kind.Changed }],
   }),
 };
 
