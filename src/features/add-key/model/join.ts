@@ -30,6 +30,7 @@ export type JoinState =
       secret?: string;
       minted?: string;
       prompting: boolean;
+      held?: boolean;
       failed?: string;
       note?: string;
     }
@@ -41,7 +42,7 @@ export type JoinState =
  * What moves it. `read` is the account the link names; `prompting` a press that opens the next prompt; `made` the
  * first prompt's key; `minted` the session secret and when it was minted, kept before its verifier is first posted, so a
  * post whose answer was lost is retried with the same one; `posted` the request posted with the key's signature;
- * `approved` the request traded for a session; `onAccount` the key found on the account with no session to trade for
+ * `held` a press's trade held until a refusal for rate's Retry-After passes; `approved` the request traded for a session; `onAccount` the key found on the account with no session to trade for
  * it; `refused` a refusal from the key-request routes; `failed` a failure to state and retry;
  * `cancel` the person's Cancel; `retry` Try again, from a read that failed or a stop that kept the key.
  */
@@ -52,6 +53,7 @@ export type JoinEvent =
   | { type: "minted"; secret: string; minted: string }
   | { type: "posted"; secret: string; expires: string }
   | { type: "promptFailed"; reason: PasskeyError["reason"] }
+  | { type: "held" }
   | { type: "approved" }
   | { type: "onAccount" }
   | { type: "refused"; refusal: Refusal; message: string }
@@ -87,7 +89,9 @@ export function join(state: JoinState, event: JoinEvent): JoinState {
         ? { at: "ask", link: state.link, account: event.account, key: state.key, secret: state.secret, minted: state.minted, prompting: false }
         : state;
     case "prompting":
-      return state.at === "ask" ? { ...state, prompting: true, failed: undefined, note: undefined } : state;
+      return state.at === "ask" ? { ...state, prompting: true, held: undefined, failed: undefined, note: undefined } : state;
+    case "held":
+      return state.at === "ask" && state.prompting ? { ...state, held: true } : state;
     case "made":
       return state.at === "ask" ? { ...state, key: event.key } : state;
     case "minted":
