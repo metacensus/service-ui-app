@@ -4,7 +4,7 @@ import type { Page, Route } from "@playwright/test";
 import { axe, expect, json, registerPasskey, settled, test } from "./app";
 
 // The new device opens the link signed out; the API's refusals the stops answer, and the browser's line for each, are on purpose.
-test.use({ tolerated: [/status of (40[149]|503)|ERR_FAILED/] });
+test.use({ tolerated: [/status of (40[149]|429|503)|ERR_FAILED/] });
 
 const id = "q2Zp0wV9cS1hY4mK7tB3xN6eR8uJ5aL0fG2dH9iO1sQ";
 const link = `/add-key#${id}.u1`;
@@ -14,16 +14,23 @@ const refuse = (route: Route, status: number, code: string) =>
 
 /**
  * The key-request routes as the new device meets them. The request reads absent until `approve()`, then Approved in
- * its reduced form; the session is taken only with the secret whose SHA-256 was first posted. `post` stands in for the
- * post's answer; `unserved` counts the reads of the preview and the session trades that answer 503 before one is served.
+ * its reduced form; the session is taken only with the secret whose SHA-256 was first posted. `post` and `session` stand
+ * in for the post's answer and the trade's; `unserved` counts the reads of the preview and the session trades that answer
+ * 503 before one is served.
  */
 async function serve(
   page: Page,
   {
     post,
+    session,
     expires = new Date(Date.now() + 600_000).toISOString(),
     unserved = { preview: 0, session: 0 },
-  }: { post?: (route: Route) => Promise<void>; expires?: string; unserved?: { preview: number; session: number } } = {}
+  }: {
+    post?: (route: Route) => Promise<void>;
+    session?: (route: Route) => Promise<void> | undefined;
+    expires?: string;
+    unserved?: { preview: number; session: number };
+  } = {}
 ) {
   const unavailable = (route: Route) => route.fulfill({ status: 503, contentType: "text/plain", body: "unavailable" });
   await page.route(`**${api}/user/u1/preview`, (route) =>
@@ -47,6 +54,8 @@ async function serve(
     const { sessionSecret } = route.request().postDataJSON();
     secrets.push(sessionSecret);
     if (unserved.session-- > 0) return unavailable(route);
+    const answered = session?.(route);
+    if (answered) return answered;
     return createHash("sha256").update(Buffer.from(sessionSecret, "base64url")).digest("base64url") === verifier
       ? route.fulfill(json({ token: "t", expiresIn: 900, refreshToken: "" }))
       : refuse(route, 401, "unauthenticated");
@@ -174,6 +183,50 @@ test.describe("failures that stop nothing", () => {
     served.approve();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added");
   });
+  test("a trade refused for rate goes again once its Retry-After passes, not at the next read", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    const traded: number[] = [];
+    const served = await serve(page, {
+      session: (route) => {
+        traded.push(Date.now());
+        if (traded.length > 1) return undefined;
+        return route.fulfill({
+          status: 429,
+          headers: { "Retry-After": "5" },
+          contentType: "application/json",
+          body: JSON.stringify({ code: "rate_limited", error: "rate_limited" }),
+        });
+      },
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+
+    served.approve();
+    await expect(main(page).getByText("Too many attempts to add a key")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Key added", { timeout: 15_000 });
+    expect(traded).toHaveLength(2);
+    expect(traded[1]! - traded[0]!).toBeGreaterThanOrEqual(5_000);
+  });
+
+  test("the secret is kept before its post goes, so a reload while it is in flight posts again with it", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    // The first post never answers; the reload's retry meets its request as a 409.
+    const served = await serve(page, {
+      post: (route) => (served.posted.length === 1 ? new Promise<void>(() => {}) : refuse(route, 409, "already_exists")),
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect.poll(() => served.posted.length).toBe(1);
+    const kept = await page.evaluate(() => JSON.parse(sessionStorage.getItem("mc.add-key.joining") ?? "{}"));
+    const [first] = served.posted as { sessionVerifier: string }[];
+    expect(createHash("sha256").update(Buffer.from(kept.secret, "base64url")).digest("base64url")).toBe(first!.sessionVerifier);
+
+    await page.reload();
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+    expect((served.posted[1] as { sessionVerifier: string }).sessionVerifier).toBe(first!.sessionVerifier);
+  });
 });
 
 test.describe("stops", () => {
@@ -185,6 +238,44 @@ test.describe("stops", () => {
 
     await expect(main(page).getByRole("alert")).toContainText("This request has expired");
     await expectNeutral(page);
+    await expectAccessible(page);
+  });
+
+  test("a trade whose answer was lost meets a 409, and says the key is on the account with Log in", async ({ context, page }) => {
+    await registerPasskey(context, page);
+    let traded = 0;
+    // The first trade takes the session but its answer is lost; the next meets the session already taken.
+    const served = await serve(page, {
+      session: (route) => (traded++ === 0 ? route.abort("failed") : refuse(route, 409, "already_exists")),
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+
+    served.approve();
+    await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
+    await expectNeutral(page);
+    await expectAccessible(page);
+    await main(page).getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL(/\/log-in/);
+  });
+
+  test("a post retried once its request expired, approved, says the key is on the account", async ({ context, page }) => {
+    await page.clock.install();
+    await registerPasskey(context, page);
+    let answered = 0;
+    // The first post lands but its answer is lost; it is approved and expires; the retry meets the key on the account.
+    const served = await serve(page, {
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "already_exists")),
+    });
+    await page.goto(link);
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
+
+    await page.clock.fastForward("12:00");
+    await main(page).getByRole("button", { name: "Add the key" }).click();
+    await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
+    expect(served.posted).toHaveLength(2);
     await expectAccessible(page);
   });
 

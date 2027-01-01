@@ -156,18 +156,18 @@ export function Keys() {
         <>
           <h3 className="mt-6 text-lg font-medium">{alone ? "Add a second key" : unread ? "Add a key" : "Add another key"}</h3>
           <div className="mt-2">
-          {unread ? (
-            <Button
-              onClick={() => {
-                void keys.refetch();
-                void credentials.refetch();
-              }}
-            >
-              Check again
-            </Button>
-          ) : (
-            <Button onClick={() => setAdding(true)}>Add a key</Button>
-          )}
+            {unread ? (
+              <Button
+                onClick={() => {
+                  void keys.refetch();
+                  void credentials.refetch();
+                }}
+              >
+                Check again
+              </Button>
+            ) : (
+              <Button onClick={() => setAdding(true)}>Add a key</Button>
+            )}
           </div>
           {adding && !unread && (
             <AddKeyDialog

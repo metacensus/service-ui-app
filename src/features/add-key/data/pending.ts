@@ -37,13 +37,13 @@ const strings = (value: unknown, ...names: string[]): boolean =>
 const optionalStrings = (value: Record<string, unknown>, ...names: string[]): boolean =>
   names.every((name) => value[name] === undefined || typeof value[name] === "string");
 
-/** The device being added: its request, the key it made for it, its session secret once minted, and its expiry once posted. */
+/** The device being added: its request, the key it made for it, its session secret and mint time once minted, and its expiry once posted. */
 export const joinPending = kept<JoinPending>(
   "mc.add-key.joining",
   (value): value is JoinPending =>
     strings(value, "id", "userId") &&
     isObject(value) &&
-    optionalStrings(value, "secret", "expires") &&
+    optionalStrings(value, "secret", "minted", "expires") &&
     (value.key === undefined || strings(value.key, "credentialId", "publicKey"))
 );
 
