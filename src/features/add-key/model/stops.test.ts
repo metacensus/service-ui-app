@@ -21,4 +21,10 @@ describe("stops", () => {
   it.each(Object.entries(stops))("%s names no kind of device or gesture", (_, { title, body }) => {
     expect(`${title} ${body}`).not.toMatch(/touch|phone|macbook|iphone|laptop|tablet|fingerprint|face id/i);
   });
+
+  it("gives a signed-out device the log-in page's way on", () => {
+    expect(stops.signedOut.body).toContain(
+      "Sign in with another passkey, or add a key here from a device that's signed in.",
+    );
+  });
 });

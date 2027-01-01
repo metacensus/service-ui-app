@@ -23,10 +23,11 @@ export const stops: Record<Stop, StopCopy> = {
   },
   onAccount: { tone: "stopped", title: "Your key is on your account", body: "Log in with it to use the account here." },
   accountGone: { tone: "refused", title: "This account no longer exists", body: "Nothing was added." },
+  // Refused, where the log-in page's notice for the same end is caution: here the server refused this renewal.
   signedOut: {
     tone: "refused",
     title: "You were signed out",
-    body: "Nothing was added. Sign in with another passkey, or add a key from a device that's signed in.",
+    body: "Nothing was added. Sign in with another passkey, or add a key here from a device that's signed in.",
   },
   halfway: {
     tone: "stopped",
