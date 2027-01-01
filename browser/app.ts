@@ -9,6 +9,7 @@ import {
   type UserList,
   type UserSigned,
 } from "@metacensus/library-api";
+import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 export const json = (body: unknown) => ({
@@ -106,13 +107,14 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
     userHandle: "dXNlcg",
   };
   await page.route(`${origin}${api}/self/credential`, (route) => route.fulfill({ status: 200, ...json(credentials) }));
-  await page.route(`${origin}${api}/self/key`, (route) => {
-    if (route.request().method() === "POST") {
-      keys = [key];
-      const { credentialId } = route.request().postDataJSON().content;
-      credentials.items.push({ credentialId, keyId: credentialId });
-    }
-    return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
+  await page.route(`${origin}${api}/self/key`, async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ status: 200, ...json({ items: keys }) });
+    // The key the post carries, listed under its own id as the API lists it.
+    const { content } = route.request().postDataJSON();
+    const added = { ...key, content: { ...key.content, publicKey: content.publicKey, credentialId: content.credentialId } };
+    keys = [added];
+    credentials.items.push({ credentialId: content.credentialId, keyId: await keyId(await decodePublicKey(content.publicKey)) });
+    return route.fulfill({ status: 200, ...json(added) });
   });
   // No key is revoked unless a spec serves a revocation.
   await respond("/self/key-revocation", 200, { items: [] });
@@ -123,7 +125,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await page.route(`${origin}${api}/signup`, (route) => {
     const { userSignature, credentialId, userHandle } = route.request().postDataJSON();
     signedUp = { userSignature };
-    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }, ...credentials.items.slice(1)], userHandle });
+    Object.assign(credentials, { items: [{ credentialId, keyId: userSignature.keyId }, ...credentials.items.slice(1)], userHandle });
     return route.fulfill({ status: 200, ...json(session) });
   });
 }

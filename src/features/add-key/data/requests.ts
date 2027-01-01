@@ -12,7 +12,7 @@ import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
 
 import { canSignQuery } from "@/hooks/keys";
 import { apiClient } from "@/lib/apiClient";
-import { keysQuery } from "@/lib/keys";
+import { credentialsQuery, keysQuery } from "@/lib/keys";
 import { type Passkey, registerPasskey, storePasskey } from "@/lib/passkey";
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
@@ -75,7 +75,9 @@ export async function takeSession(id: string, key: KeptKey, secret: string): Pro
 
 // --- The signed-in browser ------------------------------------------------------
 
+// The live keys read first, so a key the list already holds never reads as removed while they catch up.
 const keysChanged = async () => {
+  await queryClient.refetchQueries({ queryKey: credentialsQuery.queryKey, exact: true });
   await queryClient.invalidateQueries({ queryKey: keysQuery.queryKey, refetchType: "all" });
   await queryClient.invalidateQueries({ queryKey: canSignQuery.queryKey });
 };

@@ -55,12 +55,13 @@ export const refusalOf = (error: unknown): Refusal | undefined =>
 /**
  * The stop a refusal is, or none for a failure the screen states and lets the person retry, such as a possession the
  * server could not verify. A 404 is the request gone, expired or never answered, unless it names the account; a 409 is
- * a request, a key or a session already taken, and a session secret the request was not posted with is the request
- * taken by another device; a 401 on a renewal is this device signed out, its key removed alone or with its account.
+ * the key already on the account when it names it, and otherwise a request, a key or a session already taken; a session
+ * secret the request was not posted with is the request taken by another device; a 401 on a renewal is this device
+ * signed out, its key removed alone or with its account.
  */
 export function stopOf({ status, code }: Refusal): Stop | undefined {
   if (status === 404) return code === "account_not_found" ? "accountGone" : "expired";
-  if (status === 409) return "used";
+  if (status === 409) return code === "key_on_account" ? "onAccount" : "used";
   if (status === 401 && code === "unauthenticated") return "used";
   if (status === 401 && code === "account_gone") return "signedOut";
   return undefined;

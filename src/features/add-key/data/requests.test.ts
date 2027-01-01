@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canSignQuery } from "@/hooks/keys";
 import { apiClient } from "@/lib/apiClient";
-import { keysQuery } from "@/lib/keys";
+import { credentialsQuery, keysQuery } from "@/lib/keys";
 import { PasskeyError, type RegisteredPasskey, registerPasskey, storePasskey } from "@/lib/passkey";
 import { signalAcceptedCredentials } from "@/lib/passkeyLogin";
 import { signWith } from "@/lib/passkeySigner";
@@ -114,6 +114,22 @@ describe("approveRequest", () => {
       content: { publicKey: request.publicKey, credentialId: "AQID", userId: "u1" },
       possession: { keyId: createHash("sha256").update(spki).digest("base64url"), time: signature.time, assertion },
     });
+  });
+
+  it("reads the live keys again before the list, so the new key never reads as removed", async () => {
+    vi.spyOn(apiClient, "createKey").mockResolvedValue({} as never);
+    const read: string[] = [];
+    vi.spyOn(apiClient.unsigned, "listCredentials").mockImplementation(async () => (read.push("credentials"), account) as never);
+    vi.spyOn(apiClient, "listKeys").mockImplementation(async () => (read.push("keys"), keys(1)) as never);
+    await queryClient.fetchQuery(credentialsQuery);
+    await queryClient.fetchQuery(keysQuery);
+    read.length = 0;
+    const spki = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).publicKey.export({ type: "spki", format: "der" });
+
+    await approveRequest({ publicKey: spki.toString("base64url"), credentialId: "AQID", userId: "u1", possession: { assertion, time: signature.time } } as never);
+
+    expect(read[0]).toBe("credentials");
+    expect(read).toContain("keys");
   });
 });
 
