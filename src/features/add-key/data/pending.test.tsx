@@ -53,9 +53,10 @@ describe("kept", () => {
 
 describe("the add-a-key values", () => {
   const key = { credentialId: "Y3JlZA", publicKey: "pk" };
+  const link = { id: "r", userId: "u1", userHandle: "aGFuZGxl", credentialIds: ["AQID"] };
 
   it("keep the new device's request, key and secret, and the dialog's request, in session storage apart", () => {
-    const joining = { id: "r", userId: "u1", key, secret: "c2VjcmV0", expires: "2026-12-31T12:10:00Z" };
+    const joining = { ...link, key, secret: "c2VjcmV0", expires: "2026-12-31T12:10:00Z" };
     joinPending.write(joining);
     dialogPending.write({ id: "s" });
     expect(joinPending.read()).toEqual(joining);
@@ -67,14 +68,17 @@ describe("the add-a-key values", () => {
   });
 
   it("keep a request whose key is made and not yet posted", () => {
-    joinPending.write({ id: "r", userId: "u1", key });
-    expect(joinPending.read()).toEqual({ id: "r", userId: "u1", key });
+    joinPending.write({ ...link, key });
+    expect(joinPending.read()).toEqual({ ...link, key });
   });
 
   it.each([
-    ["no account", { id: "r" }],
-    ["a key missing its public key", { id: "r", userId: "u1", key: { credentialId: "c" } }],
-    ["a secret that is not text", { id: "r", userId: "u1", key, secret: 4 }],
+    ["no account", { id: "r", userHandle: "aGFuZGxl", credentialIds: [] }],
+    ["no handle", { id: "r", userId: "u1", credentialIds: ["AQID"], key }],
+    ["no credential ids", { id: "r", userId: "u1", userHandle: "aGFuZGxl", key }],
+    ["a credential id that is not text", { ...link, credentialIds: [4], key }],
+    ["a key missing its public key", { ...link, key: { credentialId: "c" } }],
+    ["a secret that is not text", { ...link, key, secret: 4 }],
   ])("read a kept request with %s as none", (_, value) => {
     window.sessionStorage.setItem("mc.add-key.joining", JSON.stringify(value));
     expect(joinPending.read()).toBeUndefined();

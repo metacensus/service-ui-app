@@ -85,7 +85,9 @@ test.describe("with one key", () => {
     page,
   }) => {
     await fill(page);
+    const signedUp = page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith(`${api}/signup`));
     await page.getByRole("button", { name: "Register" }).click();
+    const { userHandle, credentialId } = (await signedUp).postDataJSON();
     // Sign-up finishes, its passkey on this device, before the dialog is used.
     await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
     const dialog = page.getByRole("dialog", { name: backupTitle });
@@ -98,11 +100,20 @@ test.describe("with one key", () => {
     );
 
     await dialog.getByRole("button", { name: /Use another device/ }).click();
+    // The link carries the account, u1 in base64url, and its handle and passkeys, as /self/credential lists them.
     const shown = await dialog.locator("code").innerText();
-    const match = /\/add-key#([A-Za-z0-9_-]{43})\.u1$/.exec(shown);
+    const match = /\/add-key#([A-Za-z0-9_-]{43})\.dTE\.(.+)$/.exec(shown);
     expect(match, shown).not.toBeNull();
+    expect(match![2]).toBe(`${userHandle}.${credentialId}`);
     await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
+
+    // A list read again, as when the tab regains focus, makes the link again under the same request.
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill(json({ userHandle, items: [{ credentialId, keyId: "s" }, { credentialId: "YWRkZWQ", keyId: "a" }] }))
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(dialog.locator("code")).toHaveText(new RegExp(`#${match![1]}\\.dTE\\.${userHandle}\\.${credentialId}\\.YWRkZWQ$`));
 
     posted = {
       id: match![1],

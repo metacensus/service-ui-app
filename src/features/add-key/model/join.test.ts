@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { passkeyReasons } from "@/lib/passkey";
 import { type JoinEvent, type JoinState, join, joinKept, joinStart, promptsLeft } from "./join";
 
-const link = { id: "r".repeat(43), userId: "u1" };
+const link = { id: "r".repeat(43), userId: "u1", userHandle: "aGFuZGxl", credentialIds: ["AQID"] };
 const account = { name: "Jane Smith", email: "j…@example.org" };
 const key = { credentialId: "Y3JlZA", publicKey: "pk" };
 const posted = { secret: "c2VjcmV0", expires: "2026-12-31T12:10:00Z" };
@@ -26,8 +26,9 @@ describe("joinStart", () => {
   });
 
   it.each([
-    ["another request", { id: "s".repeat(43), userId: "u1" }],
-    ["another account", { id: link.id, userId: "u2" }],
+    ["another request", { ...link, id: "s".repeat(43) }],
+    ["another account", { ...link, userId: "u2" }],
+    ["another handle", { ...link, userHandle: "b3RoZXI" }],
   ])("reads %s afresh", (_, other) => {
     expect(joinStart(link, { ...other, key, ...posted })).toEqual({ at: "reading", link });
   });

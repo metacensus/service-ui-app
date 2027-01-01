@@ -41,12 +41,15 @@ const keys = (items: number) => Array.from({ length: items }, (_, i) => ({ id: `
 const listing = (items: number) => vi.spyOn(apiClient, "listKeys").mockResolvedValue(keys(items) as never);
 
 describe("the device being added", () => {
-  const link = { id: "r".repeat(43), userId: "u1" };
+  const link = { id: "r".repeat(43), userId: "u1", userHandle: "YWNjb3VudA", credentialIds: ["AQID", "BAUG"] };
   const key = { credentialId: "AQID", publicKey: "new-public-key" };
 
-  it("makes its key under the account's name and masked email, and keeps it in a form a reload keeps", async () => {
-    await expect(makeKey({ name: "Jane Smith", email: "j…@example.org" })).resolves.toEqual(key);
-    expect(registerPasskey).toHaveBeenCalledWith({ name: "Jane Smith", email: "j…@example.org" });
+  it("makes its key under the account's name, masked email and handle, but on an authenticator holding none of the link's passkeys", async () => {
+    await expect(makeKey({ name: "Jane Smith", email: "j…@example.org" }, link)).resolves.toEqual(key);
+    expect(registerPasskey).toHaveBeenCalledWith({ name: "Jane Smith", email: "j…@example.org" }, undefined, {
+      userHandle: "YWNjb3VudA",
+      items: [{ credentialId: "AQID" }, { credentialId: "BAUG" }],
+    });
   });
 
   it("signs its possession over the key record, and posts it with the SHA-256 of the secret it keeps", async () => {
@@ -80,7 +83,7 @@ describe("the device being added", () => {
     expect(mintSecret()).not.toBe(secret);
   });
 
-  it("takes the session with its secret, keeps the key as this device's, and can sign", async () => {
+  it("takes the session with its secret, keeps the key as this device's, can sign, and then signals the account's passkeys", async () => {
     const take = vi.spyOn(apiClient, "createKeyRequestSession").mockResolvedValue({ token: "t", expiresIn: 900, refreshToken: "" } as never);
 
     await takeSession(link.id, key, "c2VjcmV0");
@@ -88,6 +91,14 @@ describe("the device being added", () => {
     expect(take).toHaveBeenCalledWith({ keyRequestId: link.id, sessionSecret: "c2VjcmV0" });
     expect(vi.mocked(storePasskey).mock.calls[0][0]).toMatchObject({ publicKey: "new-public-key" });
     expect(queryClient.getQueryData(canSignQuery.queryKey)).toBe(true);
+    expect(signalAcceptedCredentials).toHaveBeenCalledOnce();
+    expect(vi.mocked(signalAcceptedCredentials).mock.invocationCallOrder[0]).toBeGreaterThan(take.mock.invocationCallOrder[0]);
+  });
+
+  it("signals nothing when the session is refused", async () => {
+    vi.spyOn(apiClient, "createKeyRequestSession").mockRejectedValue(new ApiError("POST", "/key-request/session", 409, "taken"));
+    await expect(takeSession(link.id, key, "c2VjcmV0")).rejects.toThrow();
+    expect(signalAcceptedCredentials).not.toHaveBeenCalled();
   });
 });
 
