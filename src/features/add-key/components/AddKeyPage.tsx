@@ -21,7 +21,7 @@ import { JoinScreen, joinTitle } from "./JoinScreen";
 /** How long a request lives once it is recorded. */
 const REQUEST_TTL_MS = 10 * 60_000;
 
-/** How long after its secret is minted a post may be recorded: the API client's limit on a request, with room to spare. */
+/** Margin over the API client's limit on a request: a post is recorded within this long of its secret's minting. */
 const POST_SLACK_MS = 60_000;
 
 /** How long a trade the API refused for rate waits when the refusal names no time. */
@@ -127,13 +127,11 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
       try {
         send({ type: "posted", secret, expires: await postRequest(link, key, possession, secret) });
       } catch (error) {
-        if (!(resent && refusalOf(error)?.status === 409)) throw error;
-        // The retry of a post that landed meets a 409: its own request, held under this key, while it lives, and the
-        // key already on the account once it has expired, approved. A live one waits like the first: only this secret
-        // trades it, so one another device posted under the id stops as used at the trade. The first post was recorded
-        // within POST_SLACK_MS of its secret's minting, so the request expires by then plus ten minutes.
-        const expires = Date.parse(minted) + REQUEST_TTL_MS + POST_SLACK_MS;
-        send(expires <= Date.now() ? { type: "onAccount" } : { type: "posted", secret, expires: new Date(expires).toISOString() });
+        if (!(resent && refusalOf(error)?.code === "already_exists")) throw error;
+        // The retry of a post that landed meets its own request, held under this key, and waits like the first: only
+        // this secret trades it, so one another device posted under the id stops as used at the trade. The first post
+        // was recorded within POST_SLACK_MS of its secret's minting, so the request expires by then plus ten minutes.
+        send({ type: "posted", secret, expires: new Date(Date.parse(minted) + REQUEST_TTL_MS + POST_SLACK_MS).toISOString() });
       }
     } catch (error) {
       send(failedWith(error));

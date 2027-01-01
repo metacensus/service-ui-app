@@ -260,19 +260,17 @@ test.describe("stops", () => {
     await expect(page).toHaveURL(/\/log-in/);
   });
 
-  test("a post retried once its request expired, approved, says the key is on the account", async ({ context, page }) => {
-    await page.clock.install();
+  test("a post retried once its request was approved meets the key on the account, and says so", async ({ context, page }) => {
     await registerPasskey(context, page);
     let answered = 0;
-    // The first post lands but its answer is lost; it is approved and expires; the retry meets the key on the account.
+    // The first post lands but its answer is lost, and it is approved; the retry meets the key on the account.
     const served = await serve(page, {
-      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "already_exists")),
+      post: (route) => (answered++ === 0 ? route.abort("failed") : refuse(route, 409, "key_on_account")),
     });
     await page.goto(link);
     await main(page).getByRole("button", { name: "Add the key" }).click();
     await expect(main(page).getByText("We couldn't add this key. Try again.")).toBeVisible();
 
-    await page.clock.fastForward("12:00");
     await main(page).getByRole("button", { name: "Add the key" }).click();
     await expect(main(page).getByRole("alert")).toContainText("Your key is on your account");
     expect(served.posted).toHaveLength(2);

@@ -141,7 +141,7 @@ export function Keys() {
   // gone wrong: either way a new key never takes a fresh handle.
   const account = accountOf(credentials.data);
   const unread = keys.isError || credentials.isError || revocations.isError || (credentials.isSuccess && !account);
-  // A page that offers Check again makes no claim of the count beside it.
+  // A page that offers Check again shows no one-key notice.
   const count = keyCount(credentials);
   const alone = !unread && count === "one";
   return (
