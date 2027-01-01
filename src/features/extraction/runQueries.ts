@@ -42,7 +42,7 @@ export function useSelectedRun(topicId: string, enabled = true): UseQueryResult<
   return useQuery({ ...runsQuery(topicId), enabled, select: (runs) => runSelection(runs, runId).run });
 }
 
-type Read<T> = Pick<UseQueryResult<T>, "data" | "error" | "isPending"> & { refetch: () => Promise<unknown> };
+type Read<T> = Pick<UseQueryResult<T>, "data" | "error" | "isPending" | "isFetching"> & { refetch: () => Promise<unknown> };
 
 /** A read that waits on the chosen run: the run's state until it names one, then the read's; `none` for a topic without it. */
 function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
@@ -51,6 +51,7 @@ function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
     data: run.data === null ? none : read.data,
     error: from.error,
     isPending: run.data !== null && from.isPending,
+    isFetching: from.isFetching,
     refetch: () => void from.refetch(),
   };
 }
@@ -59,7 +60,7 @@ function afterRun<T>(run: UseQueryResult<Run | null>, read: Read<T>, none: T) {
 export function useRunTerms(topicId: string, run: Run | null | undefined) {
   const vocabularies = useQuery({ ...vocabulariesQuery(topicId, run?.id ?? ""), enabled: !!run });
   const terms = useMemo(() => termsOf(run ?? undefined, vocabularies.data), [run, vocabularies.data]);
-  return { terms, isPending: !!run && vocabularies.isPending };
+  return { terms, isPending: !!run && vocabularies.isPending, isFetching: vocabularies.isFetching };
 }
 
 /** The papers the chosen run holds results for; empty for a topic with no run. Nothing is read while `enabled` is false. */
@@ -79,6 +80,7 @@ export function useResultsIndex(topicId: string) {
     data: ids.data && papers.data && resultsIndex(ids.data, name),
     error: ids.error ?? papers.error,
     isPending: ids.isPending || papers.isPending,
+    isFetching: ids.isFetching || papers.isFetching,
     refetch: () => {
       void ids.refetch();
       void papers.refetch();
@@ -100,6 +102,7 @@ export function useRunResults(topicId: string, paperId: string) {
     data: run.data && paperResult !== undefined && sets.isSuccess ? runResultsData(run.data, paperResult, sets.data, paperId) : undefined,
     error: summaries.error ?? result.error ?? sets.error,
     isPending: summaries.isPending || (summary !== undefined && result.isPending) || sets.isPending,
+    isFetching: summaries.isFetching || result.isFetching || sets.isFetching,
     refetch: () => Promise.all([summaries.refetch(), ...(summary ? [result.refetch()] : []), sets.refetch()]),
   };
   return afterRun<RunResultsData | null>(run, read, null);

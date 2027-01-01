@@ -21,6 +21,7 @@ export function useExplorations(topicId: string) {
     rows,
     ownerName: (id: string) => memberLabel(users, id).label,
     isPending: specs.isPending || analyses.isPending,
+    isFetching: specs.isFetching || analyses.isFetching,
     error: failed?.error,
     refetch: () => void Promise.all([specs.refetch(), analyses.refetch()]),
   };

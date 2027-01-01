@@ -37,7 +37,7 @@ const vote = (propId: string, userId: string, days: number) =>
   ({ recorded: daysAgo(days), content: { topicId: "t", propId, userId, position: Vote_Position.For } }) as TopicRecords["votes"][number];
 const empty: TopicRecords = { papers: [], props: [], votes: [], runs: [], members: [] };
 
-const read = (state: { isPending?: boolean; isError?: boolean } = {}) => ({ isPending: false, isError: false, refetch: async () => {}, ...state });
+const read = (state: { isPending?: boolean; isFetching?: boolean; isError?: boolean } = {}) => ({ isPending: false, isFetching: false, isError: false, refetch: async () => {}, ...state });
 
 /** The activity of `records`, with the reads of the kinds in `states` pending or failed, and the others arrived. */
 const show = (records: Partial<TopicRecords>, states: Partial<Record<RecordKind, { isPending?: boolean; isError?: boolean }>> = {}) => {

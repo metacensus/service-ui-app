@@ -22,14 +22,12 @@ const resultsPaperPath = (topicId: string, paperId: string, runId?: string, sort
 
 /** Every paper the chosen run holds results for, each opening its results. */
 export function ResultsIndex({ topicId }: { topicId: string }) {
-  const { data, error, isPending, refetch } = useResultsIndex(topicId);
+  const { data, error, isPending, isFetching, refetch } = useResultsIndex(topicId);
   const runId = useRunParam();
   const sort = useSortParam();
   const pathname = useLocation({ select: (location) => decodeURIComponent(location.pathname) });
   const navigate = useNavigate();
   if (error) return <ErrorState onRetry={refetch}>The papers with results could not be loaded.</ErrorState>;
-  if (isPending || !data) return <LoadingState label="Loading the papers with results" />;
-  if (data.length === 0) return <EmptyState title="No results yet">This run holds no results.</EmptyState>;
   const columns: DataTableColumn<ResultsEntry>[] = [
     {
       key: "paper",
@@ -40,20 +38,26 @@ export function ResultsIndex({ topicId }: { topicId: string }) {
     },
   ];
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">Search papers by name.</p>
-      <DataTable
-        label="Papers with results"
-        filterLabel="Search papers by name"
-        rows={data}
-        columns={columns}
-        rowKey={(row) => row.paperId}
-        sort={sort && { column: "paper", direction: sort }}
-        onSortChange={(next) => void navigate({ to: pathname + runSearch(runId, next?.direction), replace: true })}
-        // A single column leaves the Columns menu nothing to choose; the browser spec holds that no Columns button shows.
-        className="[&_.mc-data-table-toolbar>:last-child]:hidden"
-      />
-    </div>
+    <LoadingState label="Loading the papers with results" loading={isPending || isFetching}>
+      {!isPending && data && (data.length === 0 ? (
+        <EmptyState title="No results yet">This run holds no results.</EmptyState>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Search papers by name.</p>
+          <DataTable
+            label="Papers with results"
+            filterLabel="Search papers by name"
+            rows={data}
+            columns={columns}
+            rowKey={(row) => row.paperId}
+            sort={sort && { column: "paper", direction: sort }}
+            onSortChange={(next) => void navigate({ to: pathname + runSearch(runId, next?.direction), replace: true })}
+            // A single column leaves the Columns menu nothing to choose; the browser spec holds that no Columns button shows.
+            className="[&_.mc-data-table-toolbar>:last-child]:hidden"
+          />
+        </div>
+      ))}
+    </LoadingState>
   );
 }
 

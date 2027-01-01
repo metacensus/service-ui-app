@@ -44,19 +44,20 @@ const GuidelineStatements = ({ topicId, questions, member, propose }: Props) => 
 
   return (
     <div className="mt-2 flex flex-col gap-4">
-      {guidelines.isPending ? (
-        <LoadingState label="Loading the guideline statements" count={2} />
-      ) : guidelines.isError ? (
-        <ErrorState onRetry={() => void guidelines.refetch()}>The guideline statements could not be loaded.</ErrorState>
-      ) : count === 0 ? (
-        <EmptyState title="No guideline statements yet." />
-      ) : (
-        <p>
-          <a href={link.href} {...link.linkProps} className="underline">
-            {count} guideline {count === 1 ? "statement" : "statements"}, voted on Statements
-          </a>
-        </p>
-      )}
+      <LoadingState label="Loading the guideline statements" count={2} loading={guidelines.isPending || guidelines.isFetching}>
+        {!guidelines.isPending &&
+          (guidelines.isError ? (
+            <ErrorState onRetry={() => void guidelines.refetch()}>The guideline statements could not be loaded.</ErrorState>
+          ) : count === 0 ? (
+            <EmptyState title="No guideline statements yet." />
+          ) : (
+            <p>
+              <a href={link.href} {...link.linkProps} className="underline">
+                {count} guideline {count === 1 ? "statement" : "statements"}, voted on Statements
+              </a>
+            </p>
+          ))}
+      </LoadingState>
       {member && <ProposeGuideline topicId={topicId} questions={answeredQuestions(questions)} chosen={propose} />}
     </div>
   );

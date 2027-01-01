@@ -10,6 +10,7 @@ export function useWithheld(topicId: string) {
   return {
     withheld: questions.data && self.data ? withheldPapers(questions.data, self.data.id) : undefined,
     isPending: !error && (questions.isPending || self.isPending),
+    isFetching: questions.isFetching || self.isFetching,
     error,
     retry: () => {
       if (questions.error) void questions.refetch();

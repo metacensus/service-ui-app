@@ -69,7 +69,8 @@ describe("RegisterPanel", () => {
   it("offers a non-member no Register, and still lists the registrations", () => {
     const html = render({ member: false });
     expect(html).not.toContain("Register this version");
-    expect(html).not.toContain('role="status"');
+    // The registrations' hidden wait status is the only status region.
+    expect(html).not.toMatch(/role="status"(?! class="mc-visually-hidden")/);
     expect(html).toContain("<ol");
   });
 

@@ -10,7 +10,7 @@ const render = (query: Partial<UseQueryResult<string[], Error>>) =>
       query={query as UseQueryResult<string[], Error>}
       isEmpty={(data) => data.length === 0}
       empty="empty"
-      loading="loading"
+      label="loading"
     >
       {(data) => data.join()}
     </AsyncSection>

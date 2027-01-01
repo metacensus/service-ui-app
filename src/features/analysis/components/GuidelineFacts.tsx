@@ -21,47 +21,48 @@ const GuidelineFacts = ({ topicId, statement }: { topicId: string; statement: Pr
   const first = rests[0]?.question && methodologyOf(rests[0].question.methodologyId);
   const { levels, strengths } = first ? scalesOf(first) : noScales;
 
-  if (questions.isPending) return <LoadingState label="Loading the questions this statement rests on" count={1} />;
-  if (questions.isError)
-    return (
-      <ErrorState onRetry={isRefusal(questions.error) ? undefined : () => void questions.refetch()}>
-        {refusal(questions.error, {
-          unavailable: "Evidence questions are not available yet.",
-          fallback: "The questions this statement rests on could not be loaded.",
-          notMember: "Only this topic's members can see its evidence questions.",
-        })}
-      </ErrorState>
-    );
-
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <div className="flex flex-wrap gap-2">
-        <Chip family="grey">Level: {labelOf(levels, guideline.level)}</Chip>
-        {guideline.strength && <Chip family="grey">Strength: {labelOf(strengths, guideline.strength)}</Chip>}
-      </div>
-      {guideline.publishedLevel && (
-        <p>
-          The published guideline gives {labelOf(levels, guideline.publishedLevel)}
-          {guideline.reason && `: ${guideline.reason}`}
-        </p>
-      )}
-      <div>
-        <h3 className="font-bold">Rests on</h3>
-        <ul className="flex list-disc flex-col gap-2 pl-5">
-          {rests.map(({ id, question }) => (
-            <li key={id}>
-              {question?.text ?? id}
-              <RestingGrades
-                topicId={topicId}
-                questionId={id}
-                people={people}
-                methodology={question && methodologyOf(question.methodologyId)}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <LoadingState label="Loading the questions this statement rests on" count={1} loading={questions.isPending || questions.isFetching}>
+      {!questions.isPending &&
+        (questions.isError ? (
+          <ErrorState onRetry={isRefusal(questions.error) ? undefined : () => void questions.refetch()}>
+            {refusal(questions.error, {
+              unavailable: "Evidence questions are not available yet.",
+              fallback: "The questions this statement rests on could not be loaded.",
+              notMember: "Only this topic's members can see its evidence questions.",
+            })}
+          </ErrorState>
+        ) : (
+          <div className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-wrap gap-2">
+              <Chip family="grey">Level: {labelOf(levels, guideline.level)}</Chip>
+              {guideline.strength && <Chip family="grey">Strength: {labelOf(strengths, guideline.strength)}</Chip>}
+            </div>
+            {guideline.publishedLevel && (
+              <p>
+                The published guideline gives {labelOf(levels, guideline.publishedLevel)}
+                {guideline.reason && `: ${guideline.reason}`}
+              </p>
+            )}
+            <div>
+              <h3 className="font-bold">Rests on</h3>
+              <ul className="flex list-disc flex-col gap-2 pl-5">
+                {rests.map(({ id, question }) => (
+                  <li key={id}>
+                    {question?.text ?? id}
+                    <RestingGrades
+                      topicId={topicId}
+                      questionId={id}
+                      people={people}
+                      methodology={question && methodologyOf(question.methodologyId)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        ))}
+    </LoadingState>
   );
 };
 

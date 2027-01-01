@@ -3,7 +3,7 @@ import type { LineKey, OpenRecords } from "../model/open";
 import type { Read } from "./read";
 import { unreadLines } from "./unread";
 
-const read = (state: Partial<Read> = {}): Read => ({ isPending: false, isError: false, refetch: vi.fn(), ...state });
+const read = (state: Partial<Read> = {}): Read => ({ isPending: false, isFetching: false, isError: false, refetch: vi.fn(), ...state });
 const failed = () => read({ isError: true });
 const pending = () => read({ isPending: true });
 const keys: LineKey[] = ["statements", "unscreened", "screening", "review"];

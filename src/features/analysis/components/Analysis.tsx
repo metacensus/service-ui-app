@@ -34,6 +34,7 @@ const readError = (error: unknown, fallback: string) =>
 
 type LoadedProps = {
   pending: boolean;
+  fetching: boolean;
   failed: boolean;
   onRetry?: () => void;
   loading: string;
@@ -41,19 +42,16 @@ type LoadedProps = {
   children: ReactNode;
 };
 
-const Loaded = ({ pending, failed, onRetry, loading, error, children }: LoadedProps) =>
-  pending ? (
-    <LoadingState label={loading} count={2} />
-  ) : failed ? (
-    <ErrorState onRetry={onRetry}>{error}</ErrorState>
-  ) : (
-    children
-  );
+const Loaded = ({ pending, fetching, failed, onRetry, loading, error, children }: LoadedProps) => (
+  <LoadingState label={loading} count={2} loading={pending || fetching}>
+    {!pending && (failed ? <ErrorState onRetry={onRetry}>{error}</ErrorState> : children)}
+  </LoadingState>
+);
 
 type PageProps = { topicId: string; place: AnalysisPlace; onPlace: SetPlace };
 
 const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
-  const { data, isPending, isError, refetch } = useProps(topicId);
+  const { data, isPending, isFetching, isError, refetch } = useProps(topicId);
   const question = data ? questionOf(data) : undefined;
   const questions = useEvidenceQuestions(topicId);
   useScrollToAt(place.at, questions.isSuccess);
@@ -82,28 +80,29 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
         <h2 id="analysis-question" className="text-lg font-bold">
           Scientific question
         </h2>
-        {isPending ? (
-          <LoadingState label="Loading the scientific question" count={2} />
-        ) : isError ? (
-          <ErrorState onRetry={() => void refetch()}>
-            The scientific question could not be loaded.
-          </ErrorState>
-        ) : question ? (
-          <p className="mt-2">
-            {question.content.description}
-            <SignedRecordMark record={question} readAs="metacensus.v1.Prop" className="ms-1.5" />
-          </p>
-        ) : (
-          <div className="mt-2 max-w-xl">
-            <p className="mb-2 text-sm text-muted-foreground">
-              This topic has no scientific question yet. Propose one to begin.
-            </p>
-            <ProposeQuestion
-              topicId={topicId}
-              setDrawerOpen={noop}
-            />
-          </div>
-        )}
+        <LoadingState label="Loading the scientific question" count={2} loading={isPending || isFetching}>
+          {!isPending &&
+            (isError ? (
+              <ErrorState onRetry={() => void refetch()}>
+                The scientific question could not be loaded.
+              </ErrorState>
+            ) : question ? (
+              <p className="mt-2">
+                {question.content.description}
+                <SignedRecordMark record={question} readAs="metacensus.v1.Prop" className="ms-1.5" />
+              </p>
+            ) : (
+              <div className="mt-2 max-w-xl">
+                <p className="mb-2 text-sm text-muted-foreground">
+                  This topic has no scientific question yet. Propose one to begin.
+                </p>
+                <ProposeQuestion
+                  topicId={topicId}
+                  setDrawerOpen={noop}
+                />
+              </div>
+            ))}
+        </LoadingState>
       </section>
       {none ? (
         <section aria-labelledby="analysis-none">
@@ -132,6 +131,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
               </h2>
               <Loaded
                 pending={questions.isPending || self.isPending}
+                fetching={questions.isFetching || self.isFetching}
                 failed={questions.isError || self.isError}
                 onRetry={retryQueue}
                 loading="Loading your queue"
@@ -147,6 +147,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
             </h2>
             <Loaded
               pending={questions.isPending}
+              fetching={questions.isFetching}
               failed={questions.isError}
               onRetry={retry}
               loading="Loading the questions"
@@ -179,6 +180,7 @@ const AnalysisPage = ({ topicId, place, onPlace }: PageProps) => {
             </h2>
             <Loaded
               pending={questions.isPending}
+              fetching={questions.isFetching}
               failed={questions.isError}
               onRetry={retry}
               loading="Loading the guideline statements"

@@ -45,59 +45,66 @@ export function ProtocolPage({ topicId }: { topicId: string }) {
   const members = useTopicMembers(topicId);
   const [edits, setEdits] = useState<Protocol | null>(null);
 
-  if (protocol.isPending) return <LoadingState label="Loading the protocol" />;
-  if (isUnserved(protocol.error)) return <NotAvailable onRetry={() => void protocol.refetch()} />;
-  if (protocol.isError)
-    return <ErrorState onRetry={() => void protocol.refetch()}>The protocol could not be loaded.</ErrorState>;
-  if (members.isPending || self.isPending) return <LoadingState label="Loading the protocol" />;
+  const pending = protocol.isPending || (!protocol.isError && (members.isPending || self.isPending));
+  const view = () => {
+    if (isUnserved(protocol.error)) return <NotAvailable onRetry={() => void protocol.refetch()} />;
+    if (protocol.isError)
+      return <ErrorState onRetry={() => void protocol.refetch()}>The protocol could not be loaded.</ErrorState>;
 
-  // A membership that could not be read shows the protocol read-only; the server holds every write to members either way.
-  const member = !!self.data && isMember(members.data ?? [], self.data.id);
-  const saved = protocol.data;
-  if (saved === null) return <NoProtocol topicId={topicId} member={member} />;
+    // A membership that could not be read shows the protocol read-only; the server holds every write to members either way.
+    const member = !!self.data && isMember(members.data ?? [], self.data.id);
+    const saved = protocol.data;
+    if (saved === undefined) return null;
+    if (saved === null) return <NoProtocol topicId={topicId} member={member} />;
 
-  const draft = edits ?? saved;
-  const dirty = edits !== null && !sameSections(edits, saved);
+    const draft = edits ?? saved;
+    const dirty = edits !== null && !sameSections(edits, saved);
 
-  return (
-    <div className="flex flex-col gap-6">
-      {(members.isError || self.isError) && (
-        <Notice tone="info" title="Your membership could not be read">
-          <p>So the protocol is shown read-only.</p>
-          <Button
-            className="mt-2"
-            variant="secondary"
-            onClick={() => void Promise.all([members.refetch(), self.refetch()])}
-          >
-            Retry
-          </Button>
-        </Notice>
-      )}
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <aside aria-labelledby={registrationHeading} className="order-first flex flex-col gap-4 lg:order-last">
-          <h2 id={registrationHeading} className="text-xl font-semibold">
-            Registration
-          </h2>
-          <RegisterPanel topicId={topicId} protocol={saved} member={member} dirty={dirty} />
-        </aside>
-        <section aria-labelledby={draftHeading} className="flex min-w-0 flex-col gap-4">
-          <h2 id={draftHeading} className="text-xl font-semibold">
-            Draft
-          </h2>
-          {member ? (
-            <ProtocolDraft
-              topicId={topicId}
-              draft={draft}
-              dirty={dirty}
-              onChange={setEdits}
-              onSaved={() => setEdits(null)}
-              onDiscard={() => setEdits(null)}
-            />
-          ) : (
-            <ProtocolSections protocol={saved} />
-          )}
-        </section>
+    return (
+      <div className="flex flex-col gap-6">
+        {(members.isError || self.isError) && (
+          <Notice tone="info" title="Your membership could not be read">
+            <p>So the protocol is shown read-only.</p>
+            <Button
+              className="mt-2"
+              variant="secondary"
+              onClick={() => void Promise.all([members.refetch(), self.refetch()])}
+            >
+              Retry
+            </Button>
+          </Notice>
+        )}
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+          <aside aria-labelledby={registrationHeading} className="order-first flex flex-col gap-4 lg:order-last">
+            <h2 id={registrationHeading} className="text-xl font-semibold">
+              Registration
+            </h2>
+            <RegisterPanel topicId={topicId} protocol={saved} member={member} dirty={dirty} />
+          </aside>
+          <section aria-labelledby={draftHeading} className="flex min-w-0 flex-col gap-4">
+            <h2 id={draftHeading} className="text-xl font-semibold">
+              Draft
+            </h2>
+            {member ? (
+              <ProtocolDraft
+                topicId={topicId}
+                draft={draft}
+                dirty={dirty}
+                onChange={setEdits}
+                onSaved={() => setEdits(null)}
+                onDiscard={() => setEdits(null)}
+              />
+            ) : (
+              <ProtocolSections protocol={saved} />
+            )}
+          </section>
+        </div>
       </div>
-    </div>
+    );
+  };
+  return (
+    <LoadingState label="Loading the protocol" loading={pending || protocol.isFetching || members.isFetching || self.isFetching}>
+      {!pending && view()}
+    </LoadingState>
   );
 }

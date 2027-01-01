@@ -54,6 +54,7 @@ export function useFindings(topicId: string) {
     why: selected.data?.why,
     error: failed?.error,
     isPending: !failed && !none && !ready,
+    isFetching: reads.some((r) => r.isFetching) || results.some((r) => r.isFetching),
     refetch: () => reads.filter((r) => r.isError).forEach((r) => void r.refetch()),
   };
 }

@@ -1,5 +1,5 @@
 import AsyncSection from "@/components/shared/AsyncSection";
-import { Button, Card, EmptyState, ErrorState, LoadingState } from "@metacensus/library-ui";
+import { Button, Card, EmptyState, ErrorState } from "@metacensus/library-ui";
 import { NotAvailable, useProtocol } from "@/features/protocol";
 import { isUnserved } from "@/lib/failure";
 import { useRouterLink } from "@/lib/routerLink";
@@ -42,7 +42,7 @@ const Protocol = ({ topicId, protocolQuery, member }: ProtocolProps) => {
             title="This topic has no protocol yet."
           />
         }
-        loading={<LoadingState label="Loading the protocol" />}
+        label="Loading the protocol"
         error={
           isUnserved(protocolQuery.error) ? (
             <NotAvailable onRetry={() => void protocolQuery.refetch()} />
