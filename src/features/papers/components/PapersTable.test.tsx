@@ -120,6 +120,8 @@ describe("the papers table", () => {
     expect(navigate).not.toHaveBeenCalled();
 
     act(() => host!.querySelector<HTMLButtonElement>('button[aria-label^="Screen 2021\u00a0Brown"]')!.click());
-    expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: "/topics/t1/topic-papers", search: { paper: "p3" } }));
+    const opened = navigate.mock.calls[0][0];
+    expect(opened.to).toBe("/topics/t1/topic-papers");
+    expect(opened.search({ view: "papers" })).toEqual({ view: "papers", paper: "p3" });
   });
 });
