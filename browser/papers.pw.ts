@@ -255,8 +255,15 @@ test.describe("signed in", () => {
     const writes = await answerPapers(page, () => 200);
     const dialog = await lookUp(page);
     const box = (await dialog.boundingBox())!;
-    // A modal keeps the page's scrollbar gutter, so the dialog centres in the page's client area.
-    const area = await page.evaluate(() => ({ width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }));
+    // A modal keeps the page's scrollbar gutter, so the dialog centres in the box a fixed element fills beside it.
+    const area = await page.evaluate(() => {
+      const probe = document.createElement("div");
+      probe.style.cssText = "position: fixed; inset: 0";
+      document.body.append(probe);
+      const { width, height } = probe.getBoundingClientRect();
+      probe.remove();
+      return { width, height };
+    });
     expect(Math.abs(box.x * 2 + box.width - area.width)).toBeLessThan(2);
     expect(Math.abs(box.y * 2 + box.height - area.height)).toBeLessThan(2);
 
