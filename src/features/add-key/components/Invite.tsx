@@ -18,9 +18,7 @@ export function Invite({ link }: { link: string }) {
   return (
     <div className="flex flex-col items-center gap-4 text-center">
       <p>Open this link on the device you&apos;re adding, or scan the code with its camera.</p>
-      <div className="size-48">
-        <QrCode value={link} label="QR code of the link to add a key" />
-      </div>
+      <QrCode value={link} label="QR code of the link to add a key" />
       <code className="w-full break-all rounded-md bg-muted px-3 py-2 text-sm">{link}</code>
       <Button variant="secondary" icon={<Copy />} state={copied ? "done" : "idle"} pendingLabel="Copying" doneLabel="Copied" onClick={copy}>
         Copy link

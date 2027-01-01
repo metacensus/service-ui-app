@@ -66,6 +66,10 @@ export async function passkeyCeremony(
   return credential as PublicKeyCredential;
 }
 
+type PasskeyAccount = Pick<CredentialList, "userHandle"> & {
+  items: Pick<CredentialList["items"][number], "credentialId">[];
+};
+
 const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
 /**
@@ -79,7 +83,7 @@ const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 export async function registerPasskey(
   user: { name: string; email: string },
   authenticatorAttachment?: AuthenticatorAttachment,
-  account?: Pick<CredentialList, "userHandle"> & { items: Pick<CredentialList["items"][number], "credentialId">[] }
+  account?: PasskeyAccount
 ): Promise<RegisteredPasskey> {
   const userHandle = account ? decodeBase64(account.userHandle, true) : randomBytes();
   const excludeCredentials = (account?.items ?? []).map(

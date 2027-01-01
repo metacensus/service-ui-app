@@ -105,7 +105,8 @@ test.describe("with one key", () => {
     const match = /\/add-key#([A-Za-z0-9_-]{43})\.dTE\.(.+)$/.exec(shown);
     expect(match, shown).not.toBeNull();
     expect(match![2]).toBe(`${userHandle}.${credentialId}`);
-    await expect(dialog.getByRole("img", { name: /QR code/ })).toBeVisible();
+    const qr = dialog.getByRole("img", { name: /QR code/ });
+    await expect(qr).toBeVisible();
     expect((await axe(page).analyze()).violations).toEqual([]);
 
     // A list read again, as when the tab regains focus, makes the link again under the same request.
@@ -114,6 +115,21 @@ test.describe("with one key", () => {
     );
     await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
     await expect(dialog.locator("code")).toHaveText(new RegExp(`#${match![1]}\\.dTE\\.${userHandle}\\.${credentialId}\\.YWRkZWQ$`));
+
+    // Ten passkeys of 64-byte ids make a code over 120 modules across, each still drawn at 3 CSS pixels.
+    const longId = (fill: number) => Buffer.alloc(64, fill).toString("base64url");
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill(
+        json({ userHandle: longId(1), items: Array.from({ length: 10 }, (_, i) => ({ credentialId: longId(i + 2), keyId: `k${i}` })) })
+      )
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(async () => expect(Number((await qr.getAttribute("viewBox"))!.split(" ")[2])).toBeGreaterThan(120)).toPass();
+    const modules = Number((await qr.getAttribute("viewBox"))!.split(" ")[2]);
+    expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(modules * 3);
+    await page.route(`**${api}/self/credential`, (route) =>
+      route.fulfill(json({ userHandle, items: [{ credentialId, keyId: "s" }, { credentialId: "YWRkZWQ", keyId: "a" }] }))
+    );
 
     posted = {
       id: match![1],
