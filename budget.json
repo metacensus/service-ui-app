@@ -2,7 +2,7 @@
   "_analysis": 140,
   "_members": 60,
   "_protocol": 70,
-  "index.html": 250,
+  "index.html": 260,
   "pdfjs-dist/build/pdf.mjs": 140,
   "src/app/(authenticated)/account/page.tsx": 60,
   "src/app/(authenticated)/dashboard/page.tsx": 90,

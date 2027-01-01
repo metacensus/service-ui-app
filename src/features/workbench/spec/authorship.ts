@@ -19,7 +19,8 @@ export function setBy(revisions: readonly AnalysisSpec[], since: number | undefi
   if (since === undefined) return undefined;
   const latest = Math.max(...revisions.map((r) => r.revision));
   if (revisions.length === 0 || needed(latest + 1, since).some((n) => !revisions.some((r) => r.revision === n)) || !revisions.some((r) => r.revision === latest)) return undefined;
-  const found = param === undefined ? partChangedIn(withChanges(revisions), part, key) : stepParamChangedIn(revisions, key, param);
+  const walked = withChanges(revisions);
+  const found = param === undefined ? partChangedIn(walked, part, key) : stepParamChangedIn(walked, key, param);
   const set = found && revisions.find((r) => r.revision === found.revision);
   if (!set || set.revision <= since || set.fromProposal === 0) return undefined;
   const before = revisions.find((r) => r.revision === set.revision - 1);
