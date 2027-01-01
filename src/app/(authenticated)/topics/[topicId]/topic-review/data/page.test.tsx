@@ -13,7 +13,6 @@ vi.mock("@/features/reviewer-workspace/components/NoExtraction", () => ({ defaul
 vi.mock("@/features/reviewer-workspace/components/ReviewSubNav", () => ({ default: () => null }));
 vi.mock("@/features/reviewer-workspace/components/DataModeShell", () => ({ default: () => "[Shell]" }));
 vi.mock("@/features/reviewer-workspace/model/dataMode", () => ({ parseDataMode: () => null, resolveDataMode: () => "table", readLastDataMode: () => null }));
-vi.stubGlobal("localStorage", {});
 vi.mock("@tanstack/react-router", () => ({ useLocation: ({ select }: { select: (l: { searchStr: string }) => unknown }) => select({ searchStr: "" }) }));
 
 import Data from "./page";
