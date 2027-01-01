@@ -11,9 +11,24 @@ export const hitKey = (hit: HitRow): string => {
   return identifier ? `${identifier.scheme} ${identifier.value}` : "";
 };
 
-/** The done search's status line: its hit count, how many the topic holds, and when PubMed was searched when known. */
-export const hitsSummary = (hits: number, inTopic: number, searched?: string): string =>
-  `${hits} ${hits === 1 ? "hit" : "hits"}${inTopic ? `, ${inTopic} already in the topic` : ""}.${searched ? ` PubMed searched ${formatDateTime(searched)}.` : ""}`;
+/** The most hits PubMed answers; a search that reaches it has more behind it. */
+export const HIT_CAP = 100;
+
+/**
+ * The done search's status line: how many hits it shows, whether PubMed's
+ * `answered` count reached its cap, how many of the topic's `held` papers they include (left out
+ * when the topic holds none), and when PubMed was searched when known.
+ */
+export const hitsSummary = ({ hits, answered, found, held, searched }: { hits: number; answered: number; found: number; held?: number; searched?: string }): string => {
+  const capped = answered >= HIT_CAP;
+  return [
+    capped ? `${hits} hits, PubMed's cap: refine the term to see the rest` : `${hits} ${hits === 1 ? "hit" : "hits"}`,
+    held ? `finds ${found} of the topic's ${held} ${held === 1 ? "paper" : "papers"}${capped ? " among them" : ""}` : undefined,
+    searched ? `PubMed searched ${formatDateTime(searched)}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+};
 
 export type Outcome = "added" | "already";
 
@@ -96,3 +111,15 @@ export async function importRun(
   }
   return { progress, left };
 }
+
+/** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
+const runSummary = ({ of, added, already, error }: ImportProgress): string => {
+  const notAdded = of - added - already;
+  if (notAdded === 0) return `${of} of ${of} done.`;
+  const held = already ? `, ${already} already in the topic` : "";
+  return `${added} added${held}, ${notAdded} not added.${error ? ` ${error}` : ""}`;
+};
+
+/** A run's status line: the one it is adding while it runs, its summary once done. */
+export const runLine = (progress: ImportProgress): string =>
+  progress.done < progress.of ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress);

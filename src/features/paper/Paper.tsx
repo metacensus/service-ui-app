@@ -1,23 +1,14 @@
-import { ApiError, type Author } from "@metacensus/library-api";
-import {
-  DescriptionList,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  PageHeader,
-  publicationDateText,
-} from "@metacensus/library-ui";
+import { ApiError } from "@metacensus/library-api";
+import { EmptyState, ErrorState, LoadingState, PageHeader } from "@metacensus/library-ui";
 import { isMember, useTopicMembers } from "@/features/members";
-import { identifiersLine, Screening, useTopicPapers } from "@/features/papers";
+import { Screening, useTopicPapers } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { useSearch } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Facts } from "./Facts";
 import { paperQuery } from "./queries";
 import { Versions } from "./Versions";
-
-const authorName = ({ literal, given, family }: Author) =>
-  literal || [given, family].filter(Boolean).join(" ");
 
 export default function Paper({ topicId, paperId }: { topicId: string; paperId: string }) {
   const { data, error, isPending, refetch } = useQuery(paperQuery(topicId, paperId));
@@ -47,20 +38,13 @@ export default function Paper({ topicId, paperId }: { topicId: string; paperId: 
       <ErrorState onRetry={() => void refetch()}>The paper could not be loaded.</ErrorState>
     );
 
-  const { title, journal, published, identifiers, abstract, authors } = publication;
-  const items = [
-    { label: "Authors", value: authors.map(authorName).filter(Boolean).join(", ") },
-    { label: "Journal", value: journal },
-    { label: "Identifiers", value: identifiersLine(identifiers) },
-    { label: "Published", value: publicationDateText(published) },
-  ].filter((item) => item.value);
+  const { title } = publication;
 
   return (
     <div ref={top} className="my-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,30rem)]">
       <div className="grid gap-6 lg:col-start-1">
         <PageHeader title={name(paperId)} description={title} />
-        {items.length > 0 && <DescriptionList items={items} />}
-        {abstract && <p>{abstract}</p>}
+        <Facts publication={publication} />
       </div>
       <section aria-labelledby="screening-heading" className="grid content-start gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <h2 id="screening-heading" className="text-2xl font-medium">

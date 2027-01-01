@@ -131,12 +131,25 @@ test("a send scrolls the thread to its foot, and a reply arriving while it is sc
   await expect(thread.getByRole("listitem")).toHaveCount(40);
   await expect.poll(atFoot).toBe(true);
 
+  // The fake lists a reply on the first read after its send; the thread's reads wait until the pane has seen it scrolled
+  // up, its scroll event handled, so the reply lands out of sight.
+  let release!: () => void;
+  const scrolledUp = new Promise<void>((resolve) => (release = resolve));
+  await page.route((url) => url.pathname.endsWith(`${api}/topic/t1/analysis-spec/as2/message`), async (route) => {
+    if (route.request().method() === "GET") await scrolledUp;
+    await route.fallback();
+  });
+
   await thread.evaluate((el) => (el.scrollTop = 0));
   await input.fill("And then?");
   await chat.getByRole("button", { name: "Send" }).click();
   await expect.poll(atFoot).toBe(true);
 
-  await thread.evaluate((el) => (el.scrollTop = 0));
+  await thread.evaluate((el) => new Promise((resolve) => {
+    el.addEventListener("scroll", resolve, { once: true });
+    el.scrollTop = 0;
+  }));
+  release();
   await expect(thread.getByText("Group 1 is last.")).toBeAttached();
   await expect(chat.getByRole("button", { name: "New message" })).toBeVisible();
   await chat.getByRole("button", { name: "New message" }).click();

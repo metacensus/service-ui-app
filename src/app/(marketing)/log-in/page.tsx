@@ -75,8 +75,8 @@ export default function LogIn() {
         </Notice>
       )}
       <p>
-        A phone holding your passkey can sign you in here too: choose it in your browser&apos;s prompt and scan the
-        code. This device then keeps no key, and each signature asks your phone.
+        A passkey on another device can sign you in here too: choose it in your browser&apos;s prompt and scan the
+        code with that device. This device then keeps no key, and each signature asks the other device.
       </p>
       <Button ref={button} className="mt-6" onClick={logIn} aria-busy={busy}>
         {busy ? "Signing in…" : "Sign in with a passkey"}

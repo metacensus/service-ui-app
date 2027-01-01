@@ -12,6 +12,7 @@ type JoinActions = {
   cancel: () => void;
   retry: () => void;
   continue: () => void;
+  logIn: () => void;
 };
 
 /** The page's heading for each screen. */
@@ -100,6 +101,7 @@ function screen(state: JoinState, on: JoinActions): ReactNode {
       return (
         <>
           <StopNotice stop={state.stop} />
+          {state.stop === "onAccount" && <ButtonRow main={<Button onClick={on.logIn}>Log in</Button>} />}
           {state.stop === "halfway" && (
             <ButtonRow
               other={cancel("Cancel")}

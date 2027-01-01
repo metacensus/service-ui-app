@@ -1,7 +1,7 @@
 import { ApiError } from "@metacensus/library-api";
 
 /** Each way adding a key stops short of done. */
-export type Stop = "expired" | "used" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
+export type Stop = "expired" | "used" | "onAccount" | "accountGone" | "halfway" | "unsupported" | "cancelled" | "declined";
 
 /**
  * A stop's notice: `refused` is red, for what the server or the browser refused; `stopped` is the caution tone, for
@@ -21,6 +21,7 @@ export const stops: Record<Stop, StopCopy> = {
     title: "This link was already used",
     body: "Each link adds one key. Start again from a device that's signed in to the account.",
   },
+  onAccount: { tone: "stopped", title: "Your key is on your account", body: "Log in with it to use the account here." },
   accountGone: { tone: "refused", title: "This account no longer exists", body: "Nothing was added." },
   halfway: {
     tone: "stopped",

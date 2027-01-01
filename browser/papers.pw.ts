@@ -98,7 +98,7 @@ const openScreening = async (page: Page, paper: Paper) => {
 
 const lookUp = async (page: Page) => {
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Add paper" }).first().click();
+  await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("DOI or PMID").fill("12345");
   await dialog.getByRole("button", { name: "Look up" }).click();
@@ -122,14 +122,103 @@ test.describe("signed in", () => {
     await page.goto("/topics/t1/topic-papers");
     await expect(page.getByRole("link", { name: /^Paper: 2021\sSmith/ })).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    for (const name of ["Import from PubMed", "Add paper", "Columns"]) {
+    for (const name of ["Add by DOI or PMID", "Columns"]) {
       await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-    const screen = page.getByRole("link", { name: /^Screen 2021\sSmith/ });
+    const screen = page.getByRole("button", { name: /^Screen 2021\sSmith/ });
     await screen.scrollIntoViewIfNeeded();
     await expect(screen).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  });
+
+  test("the table shows Paper, Screening and Added, and the column menu adds the rest", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const paper: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.goto("/topics/t1/topic-papers");
+    const table = page.getByRole("grid", { name: "Papers" });
+    await expect(table.getByRole("columnheader")).toHaveText(["Paper", "Screening", "Added"]);
+    await expect(table.getByText("Journal of Sleep")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Columns" }).click();
+    for (const name of ["Title", "Journal", "Published", "Identifiers"]) await page.getByRole("menuitemcheckbox", { name }).click();
+    await page.keyboard.press("Escape");
+
+    await expect(table.getByRole("columnheader")).toHaveText(["Paper", "Screening", "Added", "Title", "Journal", "Published", "Identifiers"]);
+    await expect(table.getByText("Sleep and memory", { exact: true })).toBeVisible();
+    await expect(table.getByText("Journal of Sleep")).toBeVisible();
+    await expect(table.getByText("PMID 12345")).toBeVisible();
+  });
+
+  test("the search finds a paper by its year, surname or a title word, and a click on the row opens nothing", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const another: Paper = {
+      id: "p2", recorded: "2026-01-03T00:00:00Z", topicId: "t1", publicationId: "pub2", authorId: "u1",
+      publication: { ...publication, id: "pub2", title: "Melatonin trial", published: { ...publication.published!, year: "2019" }, authors: [{ family: "Jones", given: "Ada", literal: "", orcid: "" }] },
+    };
+    const first: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [first, another] })));
+    await page.goto("/topics/t1/topic-papers");
+    const search = page.getByRole("searchbox", { name: "Search papers" });
+    const rows = page.getByRole("grid", { name: "Papers" }).getByRole("row");
+    await expect(rows).toHaveCount(3);
+
+    for (const [text, found] of [["2019", /2019\sJones/], ["smith", /2021\sSmith/], ["melatonin", /2019\sJones/]] as const) {
+      await search.fill(text);
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(1)).toContainText(found);
+    }
+    await search.fill("");
+    await rows.nth(1).getByRole("rowheader").click({ position: { x: 2, y: 2 } });
+    await expect(page).toHaveURL(/\/topic-papers$/);
+  });
+
+  test("the Screening cell opens the paper's drawer with its abstract, files and screening, and closing it removes the address's paper", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const paper: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u1", publication };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.route(`**${api}/publication/pub1/version`, (route) => route.fulfill(json({ items: [] })));
+    await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(json({ items: [] })));
+    await page.goto("/topics/t1/topic-papers");
+
+    await page.getByRole("button", { name: /^Screen 2021\sSmith/ }).click();
+
+    await expect(page).toHaveURL(/\/topic-papers\?paper=p1$/);
+    const drawer = page.getByRole("dialog", { name: /^2021\sSmith$/ });
+    await expect(drawer.getByText("Sleep helps memory.")).toBeVisible();
+    await expect(drawer.getByText("Journal of Sleep")).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: "Full text" })).toBeVisible();
+    await expect(drawer.getByText("No PDF yet")).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Read the paper on its page" })).toHaveAttribute("href", "/topics/t1/topic-papers/p1");
+    await expect(drawer.getByRole("button", { name: "Propose and vote", exact: true })).toBeVisible();
+
+    await drawer.getByRole("button", { name: "Close" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page).toHaveURL(/\/topic-papers$/);
+
+    await page.goto("/topics/t1/topic-papers?paper=p1");
+    await expect(page.getByRole("dialog", { name: /^2021\sSmith$/ })).toBeVisible();
+  });
+
+  test("a non-member's drawer shows the files and the screening, read-only", async ({ page }) => {
+    await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
+    await page.route(`**${api}/topic/t1/prop?*`, (route) => route.fulfill(json({ items: [] })));
+    await page.route(`**${api}/topic/t1/vote*`, (route) => route.fulfill(json({ items: [] })));
+    const paper: Paper = { id: "p1", recorded: "2026-01-02T00:00:00Z", topicId: "t1", publicationId: "pub1", authorId: "u2", publication };
+    const file: PublicationFile = { id: "f1", recorded: "2026-01-02T09:00:00Z", publicationVersionId: "v1", sha256: "ab".repeat(32), name: "Smith 2021.pdf", authorId: "u2" };
+    await page.route(`**${api}/topic/t1/paper`, (route) => route.fulfill(json({ items: [paper] })));
+    await page.route(`**${api}/publication/pub1/version`, (route) => route.fulfill(json({ items: [version] })));
+    await page.route(`**${api}/publication/pub1/file`, (route) => route.fulfill(json({ items: [file] })));
+    await page.route(`**${api}/user/u1`, (route) => route.fulfill(json({ id: "u1", recorded: "2026-01-01T00:00:00Z", content: { name: "Test User", email: "test@example.com", country: "US" } })));
+    await page.route(`**${api}/user/u2`, (route) => route.fulfill(json({ id: "u2", recorded: "2026-01-01T00:00:00Z", content: { name: "Bo" } })));
+    await page.goto("/topics/t1/topic-papers?paper=p1");
+
+    const drawer = page.getByRole("dialog", { name: /^2021\sSmith$/ });
+    await expect(drawer.getByText(/^Smith 2021\.pdf · /)).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Read the paper on its page" })).toBeVisible();
+    await expect(drawer.getByRole("button", { name: /Propose|Cast vote|Upload/ })).toHaveCount(0);
+    await expect(drawer.getByText("A member proposes that the paper passes a screening", { exact: false })).toBeVisible();
   });
 
   test("on the paper page a keyless Propose gives its reason", async ({ page }) => {
@@ -423,33 +512,164 @@ test("after Add paper, the dialog offers the paper's page and Add another", asyn
   await expect(dialog.getByLabel("DOI or PMID")).toHaveValue("");
 });
 
-test("an import stays open on its summary, with a link to the topic's papers", async ({ context, page }) => {
+/** The papers route answers `rows` as the topic's papers and, once a POST adds one, `added`. */
+const answerTopicPapers = async (page: Page, rows: Paper[], added?: Paper) => {
+  let taken = false;
+  await page.route(`**${api}/topic/t1/paper`, (route) => {
+    if (route.request().method() === "POST" && added) {
+      taken = true;
+      return route.fulfill(json(added));
+    }
+    return route.fulfill(json({ items: taken && added ? [...rows, added] : rows }));
+  });
+};
+
+const papersOf = (n: number): Paper[] =>
+  Array.from({ length: n }, (_, i) => ({
+    id: `p${i + 1}`,
+    recorded: "2026-01-02T00:00:00Z",
+    topicId: "t1",
+    publicationId: "pub1",
+    authorId: "u1",
+    publication: { ...publication, authors: [{ family: `Family${i + 1}`, given: "Ada", literal: "", orcid: "" }] },
+  }));
+
+const viewLink = (page: Page, name: string | RegExp) => page.getByRole("navigation", { name: "Papers views" }).getByRole("link", { name });
+
+test.describe("the papers views", () => {
+  test.use({ signedIn: true });
+
+  test("a topic with no papers opens on Search PubMed, and one with papers on its papers, the tab reading the count", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await page.goto("/topics/t1/topic-papers");
+    await expect(viewLink(page, "Search PubMed")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("Search term")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Import from PubMed" })).toHaveCount(0);
+
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers");
+    await expect(viewLink(page, "Papers · 2")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
+    await expect(page.getByLabel("Search term")).toHaveCount(0);
+  });
+
+  test("?view=search opens the search over papers, and switching views updates the address", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers?view=search");
+    await expect(viewLink(page, "Search PubMed")).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("Search term")).toBeVisible();
+
+    await viewLink(page, "Papers · 2").click();
+    await expect(page).toHaveURL(/\/topic-papers\?view=papers$/);
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
+
+    await viewLink(page, "Search PubMed").click();
+    await expect(page).toHaveURL(/\/topic-papers\?view=search$/);
+    await expect(page.getByLabel("Search term")).toBeVisible();
+  });
+
+  test("Add by DOI or PMID sits beside both views and opens its dialog", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await answerTopicPapers(page, papersOf(1));
+    for (const view of ["papers", "search"]) {
+      await page.goto(`/topics/t1/topic-papers?view=${view}`);
+      await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
+      await expect(page.getByRole("dialog").getByLabel("DOI or PMID")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  test("the search view puts the topic's question on one line above the term", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    const question: PropSigned = {
+      id: "q1",
+      recorded: "2026-01-01T00:00:00Z",
+      authorId: "u1",
+      content: { topicId: "t1", type: Prop_Type.TopicQuestion, description: "Does sleep help memory?" } as PropSigned["content"],
+    };
+    // The screening reads filter by type and get none; the question's read has no filter.
+    await page.route(`**${api}/topic/t1/prop*`, (route) =>
+      route.fulfill(json({ items: new URL(route.request().url()).searchParams.has("type") ? [] : [question] }))
+    );
+    await page.goto("/topics/t1/topic-papers?view=search");
+    const line = page.getByText("Question: Does sleep help memory?");
+    await expect(line).toBeVisible();
+    const [above, term] = [await line.boundingBox(), await page.getByLabel("Search term").boundingBox()];
+    expect(above!.y).toBeLessThan(term!.y);
+    expect(above!.height).toBeLessThan(40);
+  });
+
+  test("a non-member sees the papers alone, with no Search PubMed and no Add", async ({ page }) => {
+    await answerPapers(page, () => 200);
+    await page.route(`**${api}/topic/t1/member`, (route) => route.fulfill(json({ items: [{ id: "u2" }] })));
+    await page.route(`**${api}/user/u2`, (route) => route.fulfill(json({ id: "u2", name: "Other Member" })));
+    await answerTopicPapers(page, papersOf(2));
+    await page.goto("/topics/t1/topic-papers?view=search");
+    await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Papers views" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add by DOI or PMID" })).toHaveCount(0);
+    await expect(page.getByLabel("Search term")).toHaveCount(0);
+  });
+});
+
+test("a list of identifiers is looked up, one row each, and the chosen ones added in one run", async ({ context, page }) => {
+  await registerPasskey(context, page);
+  const writes = await answerPapers(page, () => 200);
+  const second: Publication = {
+    ...publication,
+    id: "pub2",
+    identifiers: [{ scheme: Identifier_Scheme.Pmid, value: "67890" }],
+    authors: [{ family: "Jones", given: "Bo", literal: "", orcid: "" }],
+  };
+  await page.route(`**${api}/publication`, (route) =>
+    route.fulfill(json(route.request().postDataJSON().identifier.value === "67890" ? second : publication))
+  );
+  await signUp(page);
+  await page.goto("/topics/t1/topic-papers");
+  await page.getByRole("button", { name: "Add by DOI or PMID" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("DOI or PMID").fill("12345, 67890\nnope");
+  await dialog.getByRole("button", { name: "Look up" }).click();
+
+  await expect(dialog.getByRole("row", { name: /2021\sSmith/ })).toBeVisible();
+  await expect(dialog.getByRole("row", { name: /2021\sJones/ })).toBeVisible();
+  await expect(dialog.getByText("nope is not a DOI, a PMID or a PMCID.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Add 2 selected" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Add 2 selected" }).click();
+
+  await expect(dialog.getByText("2 of 2 done.")).toBeVisible();
+  expect(writes).toEqual(["paper", "paper"]);
+});
+
+test("an import stays open on its summary, and the papers view then counts and lists what it added", async ({ context, page }) => {
   await registerPasskey(context, page);
   await answerPapers(page, () => 200);
+  const added: Paper = { ...papersOf(1)[0], id: "p9" };
+  await answerTopicPapers(page, [], added);
   await page.route(`**${api}/topic/t1/hit*`, (route) =>
     route.fulfill(json({ items: [{ publication: { ...publication, id: "" } }], searched: "2026-01-02T00:00:00Z" }))
   );
   await page.route(`**${api}/publication*`, (route) => route.fulfill(json(publication)));
   await signUp(page);
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("button", { name: "Import from PubMed" }).click();
-  const drawer = page.getByRole("dialog", { name: "Import from PubMed" });
-  await drawer.getByLabel("Search term").fill("sleep");
-  await drawer.getByRole("button", { name: "Search PubMed" }).click();
-  const select = drawer.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
+  await page.getByLabel("Search term").fill("sleep");
+  await page.getByRole("button", { name: "Search PubMed" }).click();
+  const select = page.getByRole("row", { name: /2021\sSmith/ }).getByRole("checkbox");
   // The hits table redraws as the search settles, so the check retries until it holds.
   await expect(async () => {
     await select.focus();
     if (!(await select.isChecked())) await page.keyboard.press("Space");
     await expect(select).toBeChecked({ timeout: 1000 });
   }).toPass();
-  await drawer.getByRole("button", { name: "Add 1 selected" }).click();
+  await page.getByRole("button", { name: "Add 1 selected" }).click();
 
-  await expect(drawer.getByText("1 of 1 done.")).toBeVisible();
-  await expect(drawer).toBeVisible();
-  const list = drawer.getByRole("link", { name: "Show the topic's papers" });
+  await expect(page.getByText("1 of 1 done.")).toBeVisible();
+  await expect(viewLink(page, "Papers · 1")).toBeVisible();
+  const list = page.getByRole("link", { name: "Show the topic's papers" });
   await list.scrollIntoViewIfNeeded();
-  await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers");
+  await expect(list).toHaveAttribute("href", "/topics/t1/topic-papers?view=papers");
   await list.click();
-  await expect(drawer).toHaveCount(0);
+  await expect(viewLink(page, "Papers · 1")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("row", { name: /2021\sFamily1/ }).first()).toBeVisible();
 });

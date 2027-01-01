@@ -1,7 +1,7 @@
 {
   "_analysis": 140,
   "_members": 60,
-  "_papers": 80,
+  "_paper": 100,
   "_protocol": 70,
   "index.html": 250,
   "pdfjs-dist/build/pdf.mjs": 140,
@@ -19,7 +19,8 @@
   "src/app/(marketing)/sign-up/page.tsx": 40,
   "src/components/partials/TopicLayout.tsx": 110,
   "src/features/consensus-statements/index.ts": 150,
-  "src/features/topic-dashboard/index.ts": 170,
+  "src/features/papers/page.ts": 80,
+  "src/features/topic-dashboard/index.ts": 175,
   "src/features/topics/index.ts": 70,
   "src/features/workbench/index.ts": 240
 }

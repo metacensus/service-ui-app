@@ -17,14 +17,17 @@ import {
   Label,
   Select,
   StatusLine,
+  Textarea,
   publicationDateText,
 } from "@metacensus/library-ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, type DragEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { addPaper, lookUpPublication } from "../data/papers";
 import { paperPath } from "./PaperLink";
+import { type Entries, notIdentifier, parseEntries } from "../model/identifiers";
 import { authorsLine, identifiersLine, requestOf, resolveError } from "../model/publication";
-import { papersQuery } from "../data/queries";
+import { IdentifierRows } from "./IdentifierRows";
+import { papersQuery, resolvedKey } from "../data/queries";
 
 type AddPaperDialogProps = {
   open: boolean;
@@ -56,12 +59,20 @@ type AddPaperFormProps = {
 const addRefusal = (error: unknown): string | undefined =>
   error instanceof ApiError && error.status === 409 ? "This paper is already in the topic." : undefined;
 
-/** One DOI or PMID, looked up, then added to the topic, with an optional PDF uploaded after. */
+/**
+ * One DOI or PMID, looked up, then added to the topic, with an optional PDF
+ * uploaded after; or several, each looked up and the chosen ones added at once.
+ */
 export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const queryClient = useQueryClient();
   const link = useRouterLink();
   const [entry, setEntry] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [invalid, setInvalid] = useState<string>();
+  // The identifiers of a lookup of several, which `IdentifierRows` resolves.
+  const [listed, setListed] = useState<Entries>();
+  // Counts the lookups of a list, so each starts its rows afresh.
+  const [lookups, setLookups] = useState(0);
+  const [adding, setAdding] = useState(false);
 
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -91,7 +102,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   // The step after the add: the paper is in, and nothing is left to upload.
   const added = add.isSuccess && (!pdf || upload.isSuccess) ? add.data : undefined;
 
-  const busy = add.isPending || upload.isPending;
+  const busy = add.isPending || upload.isPending || adding;
   useEffect(() => {
     onBusy?.(busy);
     return () => onBusy?.(false);
@@ -100,6 +111,7 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   const another = () => {
     setEntry("");
     setFiles([]);
+    setListed(undefined);
     lookUp.reset();
     add.reset();
     upload.reset();
@@ -120,12 +132,25 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
 
   const onLookUp = (event: FormEvent) => {
     event.preventDefault();
-    const request = requestOf(entry);
-    setInvalid(request === null);
-    if (request) lookUp.mutate(request);
+    const parsed = parseEntries(entry);
+    const [only] = parsed.entries;
+    setListed(undefined);
+    lookUp.reset();
+    if (!only) return setInvalid("Enter a DOI or a PMID.");
+    if (parsed.entries.length > 1) {
+      // Removing the old answers aborts a run still resolving, so no entry is asked twice,
+      // and looking up again asks the server again, so a lookup that failed can be tried.
+      queryClient.removeQueries({ queryKey: resolvedKey });
+      setInvalid(undefined);
+      setLookups((count) => count + 1);
+      return setListed(parsed);
+    }
+    // One entry that is neither a DOI nor a PMID is named in the field; any other goes to the server.
+    setInvalid(parsed.invalid.length ? notIdentifier(only) : undefined);
+    if (!parsed.invalid.length) lookUp.mutate(requestOf(only)!);
   };
 
-  const publication = lookUp.data;
+  const publication = listed ? undefined : lookUp.data;
   const items = publication
     ? ([
         { label: "Title", value: publication.title },
@@ -171,18 +196,26 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
   return (
     <div className="grid gap-4">
       <form className="grid gap-2" onSubmit={onLookUp}>
-        <Field error={invalid ? "Enter a DOI or a PMID." : undefined}>
+        <Field error={invalid} description="One, or several separated by spaces, commas or new lines.">
           <Label>DOI or PMID</Label>
-          <div className="flex gap-2">
-            <Input
+          <div className="flex items-start gap-2">
+            <Textarea
               value={entry}
+              rows={2}
               disabled={busy}
               onChange={(event) => {
                 setEntry(event.target.value);
-                setInvalid(false);
+                setInvalid(undefined);
+                setListed(undefined);
                 lookUp.reset();
                 add.reset();
                 upload.reset();
+              }}
+              // Enter looks up; Shift+Enter starts the next identifier on a line of its own.
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || event.shiftKey) return;
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
               }}
               placeholder="10.1000/xyz123 or 12345678"
               autoComplete="off"
@@ -200,6 +233,8 @@ export function AddPaperForm({ topicId, onDone, onBusy }: AddPaperFormProps) {
               : "Look up fills in the paper from its DOI or PMID."}
         </StatusLine>
       </form>
+
+      {listed && <IdentifierRows key={lookups} topicId={topicId} entries={listed} onBusy={setAdding} onDone={onDone} />}
 
       {publication && (
         <div className="grid gap-4" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
