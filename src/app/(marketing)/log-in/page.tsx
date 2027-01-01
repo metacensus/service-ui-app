@@ -12,7 +12,7 @@ import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
-import { openKeyWarning, takeAccountGone } from "@/lib/session";
+import { openKeyWarning, takeKeyRemoved } from "@/lib/session";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 
 import { AuthShell, authLink } from "../AuthShell";
@@ -39,7 +39,7 @@ export default function LogIn() {
   const button = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<string | null>(null);
   // Read once, on the first render after the session ended.
-  const [accountGone] = useState(takeAccountGone);
+  const [keyRemoved] = useState(takeKeyRemoved);
 
   const logIn = async () => {
     if (pressed.current) return;
@@ -69,9 +69,10 @@ export default function LogIn() {
 
   return (
     <AuthShell title="Log in.">
-      {accountGone && (
+      {keyRemoved && (
         <Notice role="alert" tone="caution" title="You were signed out" className="mb-6">
-          This account was removed.
+          The key this device signed in with was removed, or its account was. Sign in with another passkey, or add a
+          key here from a device that&apos;s signed in.
         </Notice>
       )}
       <p>

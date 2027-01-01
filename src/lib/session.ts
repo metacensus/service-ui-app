@@ -1,22 +1,25 @@
 export const LOGIN_PATH = "/log-in";
 
-const ACCOUNT_GONE = "mc.signed-out.account-gone";
+const KEY_REMOVED = "mc.signed-out.key-removed";
 
-/** Marks, for the log-in page this tab lands on next, that the session ended because its account was removed. */
-export function markAccountGone(): void {
+/**
+ * Marks, for the log-in page this tab lands on next, that the session ended because the key it signed in with was
+ * removed, alone or with its account.
+ */
+export function markKeyRemoved(): void {
   try {
-    sessionStorage.setItem(ACCOUNT_GONE, "1");
+    sessionStorage.setItem(KEY_REMOVED, "1");
   } catch {
     // A tab that cannot keep it lands on log-in without the reason.
   }
 }
 
-/** Whether the session ended because its account was removed, read once: the mark is gone after. */
-export function takeAccountGone(): boolean {
+/** Whether the session ended because its key was removed, read once: the mark is gone after. */
+export function takeKeyRemoved(): boolean {
   try {
-    const gone = sessionStorage.getItem(ACCOUNT_GONE) !== null;
-    sessionStorage.removeItem(ACCOUNT_GONE);
-    return gone;
+    const removed = sessionStorage.getItem(KEY_REMOVED) !== null;
+    sessionStorage.removeItem(KEY_REMOVED);
+    return removed;
   } catch {
     return false;
   }
