@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { apiPrefix as api, KeyRequest_State } from "@metacensus/library-api";
 import type { Page, Route } from "@playwright/test";
 import { axe, expect, json, registerPasskey, settled, test } from "./app";
@@ -7,7 +7,10 @@ import { axe, expect, json, registerPasskey, settled, test } from "./app";
 test.use({ tolerated: [/status of (40[149]|429|503)|ERR_FAILED/] });
 
 const id = "q2Zp0wV9cS1hY4mK7tB3xN6eR8uJ5aL0fG2dH9iO1sQ";
-const link = `/add-key#${id}.u1`;
+// The account u1, under its handle, holding one passkey; every segment base64url.
+const userHandle = Buffer.from("handle").toString("base64url");
+const held = Buffer.from("held").toString("base64url");
+const link = `/add-key#${id}.${Buffer.from("u1").toString("base64url")}.${userHandle}.${held}`;
 const preview = { userId: "u1", name: "Jane Smith", email: "j…@example.org" };
 const refuse = (route: Route, status: number, code: string) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ code, error: code }) });
@@ -111,6 +114,35 @@ test("the link names the account, asks twice, waits for approval, survives a rel
   await expectAccessible(page);
   await main(page).getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("the key is made under the account's handle, and an authenticator holding a passkey the link names refuses", async ({ context, page }) => {
+  const { cdp, authenticatorId } = await registerPasskey(context, page);
+  await serve(page);
+  await page.goto(link);
+  const rpId = new URL(page.url()).hostname;
+  const privateKey = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "der" });
+  await cdp.send("WebAuthn.addCredential", {
+    authenticatorId,
+    credential: {
+      credentialId: Buffer.from("held").toString("base64"),
+      isResidentCredential: true,
+      rpId,
+      privateKey: privateKey.toString("base64"),
+      userHandle: Buffer.from("handle").toString("base64"),
+      signCount: 0,
+    },
+  });
+
+  await main(page).getByRole("button", { name: "Add the key" }).click();
+  await expect(main(page).getByText("That device already holds a key for your account. Use another one.")).toBeVisible();
+  await expectAccessible(page);
+
+  await cdp.send("WebAuthn.removeCredential", { authenticatorId, credentialId: Buffer.from("held").toString("base64") });
+  await main(page).getByRole("button", { name: "Add the key" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Approve this device");
+  const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId });
+  expect(credentials.map((credential) => credential.userHandle)).toEqual([Buffer.from("handle").toString("base64")]);
 });
 
 test("Cancel while waiting says the key this browser made goes unused", async ({ context, page }) => {
@@ -469,5 +501,10 @@ test.describe("stops", () => {
     await page.goto(`/add-key#${id.slice(4)}`);
     await expect(main(page).getByRole("alert")).toContainText("This link is incomplete");
     await expectAccessible(page);
+  });
+
+  test("a link of the request and account alone, with no handle", async ({ page }) => {
+    await page.goto(`/add-key#${id}.u1`);
+    await expect(main(page).getByRole("alert")).toContainText("This link is incomplete");
   });
 });

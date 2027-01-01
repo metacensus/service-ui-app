@@ -29,9 +29,15 @@ const KEY_TYPE = "metacensus.v1.Key";
 
 const passkeyOf = (key: KeptKey): Passkey => ({ credentialId: decodeBase64(key.credentialId, true).buffer, publicKey: key.publicKey });
 
-/** The first prompt: a passkey from whatever the browser offers, named for the account, in the form the tab keeps. */
-export async function makeKey(account: Account): Promise<KeptKey> {
-  const { credentialId, publicKey } = await registerPasskey({ name: account.name, email: account.email });
+/**
+ * The first prompt: a passkey from whatever the browser offers but the passkeys the link names, named for the account
+ * and under the account's handle, in the form the tab keeps.
+ */
+export async function makeKey(account: Account, link: AddKeyLink): Promise<KeptKey> {
+  const { credentialId, publicKey } = await registerPasskey({ name: account.name, email: account.email }, undefined, {
+    userHandle: link.userHandle,
+    items: link.credentialIds.map((credentialId) => ({ credentialId })),
+  });
   return { credentialId: encodeBase64(new Uint8Array(credentialId), true), publicKey };
 }
 
@@ -65,12 +71,13 @@ export async function postRequest(link: AddKeyLink, key: KeptKey, possession: Po
 /** Whether a read failed because the request is absent: not yet posted or approved, as above, or expired. */
 export const isAbsent = (error: unknown): boolean => error instanceof ApiError && error.status === 404;
 
-/** Once Approved: the session secret buys a session with no prompt, and the key becomes this device's. */
+/** Once Approved: the session secret buys a session with no prompt, the key becomes this device's, and it signals the account's passkeys. */
 export async function takeSession(id: string, key: KeptKey, secret: string): Promise<void> {
   await apiClient.createKeyRequestSession({ keyRequestId: id, sessionSecret: secret });
   await storePasskey(passkeyOf(key));
   queryClient.clear();
   queryClient.setQueryData(canSignQuery.queryKey, true);
+  void signalAcceptedCredentials();
 }
 
 // --- The signed-in browser ------------------------------------------------------

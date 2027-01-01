@@ -36,8 +36,9 @@ function failedWith(error: unknown, otherwise = "We couldn't add this key. Try a
 }
 
 /**
- * The page a link from the signed-in browser opens on the device being added, `/add-key#<id>.<userId>`; no session
- * needed. `shell` lays out its heading and body, so the route owns the page's frame.
+ * The page a link from the signed-in browser opens on the device being added,
+ * `/add-key#<id>.<userId>.<userHandle>.<credentialId>…`; no session needed. `shell` lays out its heading and body, so
+ * the route owns the page's frame.
  */
 export function AddKeyPage({ shell }: { shell: (title: string, body: ReactNode) => ReactNode }) {
   const hash = useRouterState({ select: (state) => state.location.hash });
@@ -49,7 +50,7 @@ export function AddKeyPage({ shell }: { shell: (title: string, body: ReactNode) 
         Open it again from the device that&apos;s signed in, or copy the whole link there.
       </Notice>
     );
-  return <Joining key={`${link.id}.${link.userId}`} link={link} shell={shell} />;
+  return <Joining key={`${link.id}.${link.userId}.${link.userHandle}`} link={link} shell={shell} />;
 }
 
 function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, body: ReactNode) => ReactNode }) {
@@ -124,7 +125,7 @@ function Joining({ link, shell }: { link: AddKeyLink; shell: (title: string, bod
     try {
       let { key } = state;
       if (!key) {
-        key = await makeKey(state.account);
+        key = await makeKey(state.account, link);
         send({ type: "made", key });
       }
       const possession = await signPossession(link, key);
