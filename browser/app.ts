@@ -9,6 +9,7 @@ import {
   type UserList,
   type UserSigned,
 } from "@metacensus/library-api";
+import { decodePublicKey, keyId } from "@metacensus/library-api/signing";
 import { expect, test as base, type BrowserContext, type Page } from "@playwright/test";
 
 export const json = (body: unknown) => ({
@@ -21,6 +22,13 @@ export const tagged = (id: string, name: string) => `${id} · \u2068${name}\u206
 
 /** The time every record of a spec's doubles was recorded. */
 export const recorded = "2026-01-01T00:00:00Z";
+
+/** The add-a-key dialog's title for an account holding one key. */
+export const backupTitle = "Add a backup key. If you lose this one, you can't log in.";
+
+/** Closes the add-a-key dialog sign-up lands on: Skip for now for an account holding one key, Cancel for one holding more. */
+export const closeAddKey = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: /^(Skip for now|Cancel)$/ }).click();
 
 const session: Session = { token: "t", expiresIn: 900, refreshToken: "" };
 const self: UserSigned = {
@@ -92,19 +100,21 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   );
   const key = { id: "key:1", recorded: "2026-02-03T00:00:00Z", content: { publicKey: "k", credentialId: "c", userId: self.id } };
   let keys = enrolled ? [key] : [];
-  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent.
+  // As the API does, /self/credential lists the sign-up credential and each enrolled one, under the handle sign-up sent:
+  // a sign-up takes the first place, and the enrolled keys a spec serves keep theirs.
   const credentials: CredentialList = {
     items: [{ credentialId: "c2lnbi11cA", keyId: "s" }, ...keys.map(() => ({ credentialId: "YWRkZWQ", keyId: "c" }))],
     userHandle: "dXNlcg",
   };
   await page.route(`${origin}${api}/self/credential`, (route) => route.fulfill({ status: 200, ...json(credentials) }));
-  await page.route(`${origin}${api}/self/key`, (route) => {
-    if (route.request().method() === "POST") {
-      keys = [key];
-      const { credentialId } = route.request().postDataJSON().content;
-      credentials.items.push({ credentialId, keyId: credentialId });
-    }
-    return route.fulfill({ status: 200, ...json(route.request().method() === "POST" ? key : { items: keys }) });
+  await page.route(`${origin}${api}/self/key`, async (route) => {
+    if (route.request().method() !== "POST") return route.fulfill({ status: 200, ...json({ items: keys }) });
+    // The key the post carries, listed under its own id as the API lists it.
+    const { content } = route.request().postDataJSON();
+    const added = { ...key, content: { ...key.content, publicKey: content.publicKey, credentialId: content.credentialId } };
+    keys = [added];
+    credentials.items.push({ credentialId: content.credentialId, keyId: await keyId(await decodePublicKey(content.publicKey)) });
+    return route.fulfill({ status: 200, ...json(added) });
   });
   // No key is revoked unless a spec serves a revocation.
   await respond("/self/key-revocation", 200, { items: [] });
@@ -115,7 +125,7 @@ export async function stubApi(page: Page, origin: string, signedIn: boolean, enr
   await page.route(`${origin}${api}/signup`, (route) => {
     const { userSignature, credentialId, userHandle } = route.request().postDataJSON();
     signedUp = { userSignature };
-    Object.assign(credentials, { items: [{ credentialId, keyId: credentialId }], userHandle });
+    Object.assign(credentials, { items: [{ credentialId, keyId: userSignature.keyId }, ...credentials.items.slice(1)], userHandle });
     return route.fulfill({ status: 200, ...json(session) });
   });
 }
@@ -254,6 +264,9 @@ export async function signUp(page: Page) {
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
+  // Sign-up lands on the account page with the add-a-key dialog open; this account goes on without adding a key.
+  await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+  await closeAddKey(page);
   await expect(page).toHaveURL(/\/account#keys$/);
   await expect(page.getByRole("heading", { level: 1, name: "Account" })).toBeVisible();
   const dashboard = page.getByRole("banner").getByRole("link", { name: "Dashboard" });

@@ -5,9 +5,6 @@ import {
   Field,
   Input,
   Label,
-  paperNamer,
-  type PaperRefPaper,
-  publicationDateText,
   Choice,
   Select,
   StatusLine,
@@ -15,13 +12,12 @@ import {
   useToast,
 } from "@metacensus/library-ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { pagesOf } from "@/features/topic-dashboard/model/pages";
 import { useRouterLink } from "@/lib/routerLink";
 import { papersQuery } from "../../data/queries";
-import { publicationsOf } from "../../model/names";
-import { authorsLine, identifiersLine } from "../../model/publication";
-import { hitKey, hitsSummary, type ImportProgress, importRun } from "../data/hits";
+import { hitKey, hitsSummary, type ImportProgress, importRun, runLine } from "../data/hits";
+import { useHitNames } from "../data/names";
 import {
   dateClause,
   type Field as TermField,
@@ -36,11 +32,7 @@ import { type HitRow, hitsQuery } from "../data/queries";
 /** PubMed takes a term of at most 2000 bytes. */
 const MAX_TERM = 2000;
 
-const paperOfHit = (hit: HitRow, at: number): PaperRefPaper => ({
-  ...hit.publication,
-  id: hit.publication.id || hitKey(hit) || `hit ${at}`,
-});
-
+/** A hit's row: its name, then its title, journal and year; its abstract is one step away, in its band. */
 const columns = (name: (hit: HitRow) => string) =>
   [
     {
@@ -59,9 +51,9 @@ const columns = (name: (hit: HitRow) => string) =>
       ),
     },
     {
-      key: "authors",
-      header: "Authors",
-      value: (hit) => authorsLine(hit.publication.authors),
+      key: "title",
+      header: "Title",
+      value: (hit) => hit.publication.title,
     },
     {
       key: "journal",
@@ -70,39 +62,21 @@ const columns = (name: (hit: HitRow) => string) =>
       sortable: true,
     },
     {
-      key: "published",
-      header: "Published",
-      value: (hit) => publicationDateText(hit.publication.published) ?? "",
-    },
-    {
-      key: "identifiers",
-      header: "Identifiers",
-      value: (hit) => identifiersLine(hit.publication.identifiers),
+      key: "year",
+      header: "Year",
+      value: (hit) => hit.publication.published?.year ?? "",
+      sortable: true,
     },
   ] satisfies DataTableColumn<HitRow>[];
 
-/** What a finished run says: what the topic took, what it held, and what it did not, with the first failure. */
-const runSummary = ({ of, added, already, error }: ImportProgress): string => {
-  const notAdded = of - added - already;
-  if (notAdded === 0) return `${of} of ${of} done.`;
-  const held = already ? `, ${already} already in the topic` : "";
-  return `${added} added${held}, ${notAdded} not added.${error ? ` ${error}` : ""}`;
-};
-
-type ImportPapersProps = {
-  topicId: string;
-  /** After an import adds at least one paper. */
-  onSuccess?: () => void;
-  /** When the run summary's link to the topic's papers is followed. */
-  onShowPapers?: () => void;
-};
+type ImportPapersProps = { topicId: string };
 
 /**
  * PubMed searched by a term the builder composes, or typed; the hits chosen
  * are added to the topic one after another.
  */
-export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersProps) {
-  const papersLink = useRouterLink()(pagesOf(topicId).papers);
+export function ImportPapers({ topicId }: ImportPapersProps) {
+  const papersLink = useRouterLink()(pagesOf(topicId).papers, { view: "papers" });
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -119,14 +93,11 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
   const hits = useQuery(hitsQuery(topicId, submitted));
   const rows = hits.data?.rows ?? [];
   const searched = hits.data?.searched;
+  const count = hits.data?.count ?? 0;
   const topicPapers = useQuery(papersQuery(topicId)).data;
-  // The topic's publications lead, so a hit it already holds keeps the topic's name.
-  const namer = useMemo(
-    () => paperNamer([...publicationsOf(topicPapers ?? []), ...rows.map(paperOfHit)]),
-    [topicPapers, rows],
-  );
-  const name = (hit: HitRow) => namer(paperOfHit(hit, rows.indexOf(hit)));
-  const inTopic = new Set(rows.filter((hit) => hit.paperId).map(hitKey));
+  const name = useHitNames(topicId, rows);
+  const found = rows.filter((hit) => hit.paperId);
+  const inTopic = new Set(found.map(hitKey));
   const importing = progress !== undefined && progress.done < progress.of;
   const tooLong = new TextEncoder().encode(term).length > MAX_TERM;
 
@@ -149,9 +120,11 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
     const { progress: run, left } = await importRun(topicId, chosen, setProgress);
     const { added } = run;
     setSelected(left);
-    await queryClient.invalidateQueries({
-      queryKey: hitsQuery(topicId, submitted).queryKey,
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: hitsQuery(topicId, submitted).queryKey }),
+      // What the run added shows in the papers view at once, whether or not every hit took.
+      queryClient.invalidateQueries({ queryKey: papersQuery(topicId).queryKey }),
+    ]);
     if (left.length === 0) {
       const already = chosen.length - added;
       toast.show({
@@ -159,7 +132,6 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
         body: already ? `${already} already in the topic.` : undefined,
         tone: "positive",
       });
-      if (added > 0) onSuccess?.();
     }
   };
 
@@ -272,7 +244,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
             ? "Searching PubMed…"
             : hits.isError
               ? `The search failed: ${hits.error.message}`
-              : hitsSummary(rows.length, inTopic.size, searched)}
+              : hitsSummary({ hits: rows.length, answered: count, found: found.length, held: topicPapers?.length, searched })}
         </StatusLine>
       )}
 
@@ -284,14 +256,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
             rows={rows}
             columns={columns(name)}
             detail={(hit) => (
-              <div className="grid gap-1 px-4 py-3">
-                <p className="text-sm text-mc-ink-secondary">
-                  {[hit.publication.title, hit.publication.journal, publicationDateText(hit.publication.published)]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-                <p className="whitespace-pre-line">{hit.publication.abstract || "PubMed holds no abstract for it."}</p>
-              </div>
+              <p className="whitespace-pre-line px-4 py-3">{hit.publication.abstract || "PubMed holds no abstract for it."}</p>
             )}
             detailLabel={(hit) => `Abstract of ${name(hit)}`}
             rowKey={hitKey}
@@ -307,7 +272,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
               <StatusLine
                 state={importing ? "busy" : progress.failed ? "failed" : "done"}
               >
-                {importing ? `Adding ${progress.done + 1} of ${progress.of}…` : runSummary(progress)}
+                {runLine(progress)}
               </StatusLine>
             )}
             {progress && !importing && progress.added > 0 && (
@@ -315,10 +280,7 @@ export function ImportPapers({ topicId, onSuccess, onShowPapers }: ImportPapersP
                 <Button
                   variant="secondary"
                   href={papersLink.href}
-                  onClick={(event) => {
-                    papersLink.linkProps.onClick?.(event);
-                    onShowPapers?.();
-                  }}
+                  {...papersLink.linkProps}
                 >
                   Show the topic&apos;s papers
                 </Button>

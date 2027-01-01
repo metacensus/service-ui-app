@@ -76,7 +76,7 @@ export function ExpandableTable<R>({
           >
             {expanded ? <ChevronDown aria-hidden className="size-4" /> : <ChevronRight aria-hidden className="size-4" />}
           </button>
-          <span>{content}</span>
+          <span className="[&_.mc-entity-ref]:wrap-break-word">{content}</span>
         </div>
       );
     },

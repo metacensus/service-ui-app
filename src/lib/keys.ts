@@ -1,22 +1,21 @@
 import { type CredentialList, decodeBase64 } from "@metacensus/library-api";
 import { queryOptions } from "@tanstack/react-query";
-import { redirect } from "@tanstack/react-router";
 
 import { apiClient } from "@/lib/apiClient";
-import queryClient from "@/lib/queryClient";
-import { RETURN_PARAM } from "@/lib/returnPath";
-import { routes } from "@/lib/routes";
 
 /**
- * The keys the account holds besides the one it signed up with, which `ListKeys`
- * does not list: an empty list is an account with one key.
+ * The keys the account enrolled besides the one it signed up with, which `ListKeys`
+ * does not list, removed ones among them.
  */
 export const keysQuery = queryOptions({
   queryKey: ["keys"],
   queryFn: () => apiClient.listKeys({}),
 });
 
-/** The account's passkeys and its user handle, under `["keys"]` so the invalidations of `keysQuery` reach it. */
+/**
+ * The passkey of each key the server holds live for the account, the sign-up key's among them, and its user handle:
+ * `keyCount` counts it. Under `["keys"]` so the invalidations of `keysQuery` reach it.
+ */
 export const credentialsQuery = queryOptions({
   queryKey: [...keysQuery.queryKey, "credentials"],
   queryFn: () => apiClient.unsigned.listCredentials({}),
@@ -39,17 +38,16 @@ export const revocationsQuery = queryOptions({
   queryFn: () => apiClient.listKeyRevocations({}),
 });
 
-const toKeys = (href: string) => redirect({ to: routes.app.account, hash: "keys", search: { [RETURN_PARAM]: href } });
+/**
+ * What the read of `credentialsQuery` says of the account's live keys: `"one"` or `"more"`, `"unread"` when the read
+ * failed or lists none, as for an account whose passkeys the store does not hold, and `undefined` while it loads. An
+ * unread list is never one key.
+ */
+export type KeyCount = "one" | "more" | "unread" | undefined;
 
-/** The authenticated layout's gate: an account with no listed key, or whose list cannot be read, reaches only the account page. */
-export async function gateKeys(pathname: string, href: string = pathname): Promise<void> {
-  const onAccount = pathname === routes.app.account;
-  let holdsSecond: boolean;
-  try {
-    holdsSecond = (await queryClient.ensureQueryData(keysQuery)).length > 0;
-  } catch {
-    if (onAccount) return;
-    throw toKeys(href);
-  }
-  if (!holdsSecond && !onAccount) throw toKeys(href);
+export function keyCount({ data, isError }: { data?: CredentialList; isError: boolean }): KeyCount {
+  if (isError) return "unread";
+  if (!data) return undefined;
+  if (data.items.length === 0) return "unread";
+  return data.items.length > 1 ? "more" : "one";
 }

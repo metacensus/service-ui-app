@@ -1,5 +1,5 @@
-import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
-import { ToastProvider } from "@metacensus/library-ui";
+import { AnalysisFilter_Operator, AnalysisMeasure_Kind, AnalysisSpec_Part, UnsignedClient, type AnalysisSelection, type AnalysisSpec } from "@metacensus/library-api";
+import { ToastProvider, type AnalysisSpecChange } from "@metacensus/library-ui";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -141,7 +141,7 @@ describe("Your data", () => {
     store.read(latest);
     store.preview({ selection: { includeDerived: true } });
     const spec = { ...handleOf(latest), view: store.view() };
-    const proposed = [{ part: AnalysisSpec_Part.Derived, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
+    const proposed: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Derived, key: "", kind: "Changed" }];
     const markup = markupOf(<YourData topicId={TOPIC} view={spec.view!} spec={spec} chat={chat} proposed={proposed} />);
     expect(markup).toMatch(/data-proposed[^>]*>.*Reported and derived/);
     expect(markup).toContain("was Reported");
@@ -196,7 +196,7 @@ describe("the agent's mark", () => {
   });
 
   it("shows the proposal and its was, and no mark, on a chip a proposal previews", () => {
-    const proposed = [{ part: AnalysisSpec_Part.Outcome, key: "", kind: AnalysisSpec_Change_Kind.Changed }];
+    const proposed: AnalysisSpecChange[] = [{ part: AnalysisSpec_Part.Outcome, key: "", kind: "Changed" }];
     const markup = render({ marks: { set }, proposed });
     expect(markup.match(/aria-label="agent, set in rev 4, was [^"]*"/g)).toHaveLength(1);
     expect(markup).toContain("was ");

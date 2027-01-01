@@ -1,5 +1,5 @@
 import { ApiError } from "@metacensus/library-api";
-import { ErrorState, LoadingState, Notice } from "@metacensus/library-ui";
+import { ErrorState, LoadingState, Notice, specChanges } from "@metacensus/library-ui";
 import { isRefusal, refusal } from "@/features/analysis/model/refusal";
 import Compare from "../compare/Compare";
 import ModelSteps from "../model-steps/ModelSteps";
@@ -12,7 +12,6 @@ import { useSources } from "../sources/Sourced";
 import Studies from "../studies/Studies";
 import type { Marks } from "../proposals/model";
 import "../proposals/preview.css";
-import { changesOf } from "../spec/changes";
 import { contentOf } from "../spec/model";
 import type { SpecHandle } from "../spec/useSpec";
 import { Section, type Proposed, type SectionChat } from "./section";
@@ -51,7 +50,7 @@ const Canvas = ({
   marks?: Marks;
 }) => {
   const { view, latest } = spec;
-  const proposed: Proposed | undefined = view?.proposed && latest ? changesOf(contentOf(latest), view.content) : undefined;
+  const proposed: Proposed | undefined = view?.proposed && latest ? specChanges(contentOf(latest), view.content) : undefined;
   const goToCounts = () => document.getElementById(COUNTS_CONTROL)?.querySelector("button")?.focus();
   const source = useSources({ topicId, runId: view?.content.selection?.runId, schemaVersion: latest?.selection?.schemaVersion }, chat);
   return (

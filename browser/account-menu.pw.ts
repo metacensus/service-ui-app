@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { axe, expect, registerPasskey, settled, test } from "./app";
+import { axe, closeAddKey, expect, registerPasskey, settled, test } from "./app";
 
 const trigger = (page: Page, name: string) => page.getByRole("banner").getByRole("button", { name, exact: true });
 
@@ -9,6 +9,8 @@ async function register(page: Page) {
   await page.getByLabel("Email").fill("ada@example.com");
   await page.getByLabel("Country").selectOption("GB");
   await page.getByRole("button", { name: "Register" }).click();
+  await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+  await closeAddKey(page);
 }
 
 test.describe("a session with no key of the account's", () => {

@@ -26,7 +26,7 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
 });
 const api = vi.hoisted(() => ({ createProp: vi.fn() }));
 vi.mock("@/lib/apiClient", () => ({ apiClient: api }));
-vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
+vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => "yes" }));
 vi.mock("@/hooks/useGetUserId", () => ({ useSelf: () => ({ data: { id: "u3", name: "Cy" } }) }));
 vi.mock("./hooks", () => ({ useAdmissions: () => ({ standing: state.standing, isError: state.readFailed, refetch: state.refetch }) }));
 

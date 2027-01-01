@@ -1,14 +1,12 @@
-import { runTerms } from "@metacensus/library-ui";
+import { runTerms, specChanges, type AnalysisSpecPart } from "@metacensus/library-ui";
 import { describe, expect, it } from "vitest";
 import {
   AnalysisFilter_Operator,
   AnalysisMeasure_Kind,
-  AnalysisSpec_Change_Kind as Kind,
   AnalysisSpec_Part as Part,
   type AnalysisFilter,
   type AnalysisStep,
 } from "@metacensus/library-api";
-import { changesOf } from "../spec/changes";
 import { applyPatch, draftFor, type SpecContent, type SpecPatch } from "../spec/model";
 import type { RunData } from "../your-data/model";
 import { buttonText, changesModel, lineOf, linesOf, picked, rowsOf, runsOnApply, statusOf, undoable, whole, type Line } from "./model";
@@ -49,7 +47,7 @@ const data: RunData = {
 const names = { data, paper: (id: string) => `Paper ${id.toUpperCase()}`, run: (id: string) => (id === "run-2" ? "Second data set" : id === "run-1" ? "First data set" : id) };
 const read = (before: SpecContent, change: SpecPatch) => {
   const after = applyPatch(before, change);
-  return changesOf(before, after).map((c) => lineOf(c, before, after, names));
+  return specChanges(before, after).map((c) => lineOf(c, before, after, names));
 };
 const withSelection = (selection: Partial<SpecContent["selection"]>): SpecContent => ({ ...base, selection: { ...base.selection!, ...selection } as SpecContent["selection"] });
 
@@ -131,7 +129,7 @@ describe("a proposal's lines", () => {
 });
 
 describe("the button", () => {
-  const line = (part: Part): Line => ({ change: { part, key: "", kind: Kind.Changed }, where: "", what: "" });
+  const line = (part: AnalysisSpecPart): Line => ({ change: { part, key: "", kind: "Changed" }, where: "", what: "" });
 
   it("counts the ticked lines, and names where they go: filters when each is a filter, data when each is Your data's", () => {
     expect(buttonText([line(Part.Filter), line(Part.Filter)], false)).toBe("Use 2 in my filters");
@@ -156,7 +154,7 @@ describe("the ticked changes", () => {
     expect(after.selection?.measure).toBe(AnalysisMeasure_Kind.RiskRatio);
     expect(after.selection?.filters.map((f) => f.field)).toEqual(["region", "setting"]);
     expect(after.plan).toEqual(base.plan);
-    expect(linesOf(base, picked(base, patch, only([Part.Measure, ""])))).toEqual([{ part: Part.Measure, key: "", kind: Kind.Changed }]);
+    expect(linesOf(base, picked(base, patch, only([Part.Measure, ""])))).toEqual([{ part: Part.Measure, key: "", kind: "Changed" }]);
   });
 
   it("take a tally only when its line is ticked", () => {
@@ -190,7 +188,7 @@ describe("a proposal's model", () => {
   });
 });
 
-const lineOf0 = (part: Part): Line => ({ change: { part, key: "", kind: Kind.Changed }, where: "Measure", what: "x" });
+const lineOf0 = (part: AnalysisSpecPart): Line => ({ change: { part, key: "", kind: "Changed" }, where: "Measure", what: "x" });
 
 describe("writing a revision back whole", () => {
   it("clears a clause the content leaves unset", () => {
@@ -226,7 +224,7 @@ describe("whether Apply also confirms and runs", () => {
 
   it("does not once the selection, studies or data change too, over an unconfirmed revision, without a sandbox, or with nothing ticked", () => {
     expect(runsOnApply(mixed, true, true, [])).toBe(false);
-    expect(runsOnApply([{ part: Part.Study, key: "p1", kind: Kind.Added }], true, true, [])).toBe(false);
+    expect(runsOnApply([{ part: Part.Study, key: "p1", kind: "Added" }], true, true, [])).toBe(false);
     expect(runsOnApply(steps, false, true, [])).toBe(false);
     expect(runsOnApply(steps, true, false, [])).toBe(false);
     expect(runsOnApply([], true, true, [])).toBe(false);

@@ -123,25 +123,25 @@ test("proposing a screening casts its own vote, and the queue steps on", async (
   expect(held.votes[0].content).toMatchObject({ propId: "s3", position: "For" });
 });
 
-test("a paper opened from its row stays on its page after the vote, which can be changed", async ({ context, page }) => {
+test("a paper opened from its row's Screening cell is screened in its drawer, over the list, and its vote can be changed", async ({ context, page }) => {
   const held = { votes: [] as VoteSigned[] };
   await registerPasskey(context, page);
   await answerTopic(page, held);
   await signUp(page);
 
   await page.goto("/topics/t1/topic-papers");
-  await page.getByRole("link", { name: /^Screen 2021\sSmith$/ }).click();
+  await page.getByRole("button", { name: /^Screen 2021\sSmith/ }).click();
 
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\/p1$/);
-  const region = page.getByRole("region", { name: "Screening" });
-  await expect(region.getByText(/^Screening papers waiting on you/)).toHaveCount(0);
-  await region.getByRole("radio", { name: /^For\b/ }).check();
-  await region.getByRole("button", { name: "Cast vote" }).click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\?paper=p1$/);
+  const drawer = page.getByRole("dialog", { name: /^2021\sSmith$/ });
+  await expect(drawer.getByText(/^Screening papers waiting on you/)).toHaveCount(0);
+  await drawer.getByRole("radio", { name: /^For\b/ }).check();
+  await drawer.getByRole("button", { name: "Cast vote" }).click();
 
-  await expect(region.getByRole("button", { name: "Change your vote" })).toBeVisible();
-  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\/p1$/);
-  await region.getByRole("button", { name: "Change your vote" }).click();
-  await expect(region.getByRole("button", { name: "Cast vote" })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Change your vote" })).toBeVisible();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\?paper=p1$/);
+  await drawer.getByRole("button", { name: "Change your vote" }).click();
+  await expect(drawer.getByRole("button", { name: "Cast vote" })).toBeVisible();
 });
 
 test("the screening and the queue read at the phone's width", async ({ context, page }) => {

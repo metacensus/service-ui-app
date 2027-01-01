@@ -1,10 +1,9 @@
 import "@/features/pdf-reader";
-import { isMember, memberName, useTopicMembers, useUsers } from "@/features/members";
+import { isMember, useTopicMembers, useUsers } from "@/features/members";
 import { identifiersLine } from "@/features/papers";
 import { useSelf } from "@/hooks/useGetUserId";
 import { isUnserved } from "@/lib/failure";
-import { formatDateTime } from "@/lib/date";
-import type { PublicationFile, UserRecord } from "@metacensus/library-api";
+import type { PublicationFile } from "@metacensus/library-api";
 import {
   Button,
   Card,
@@ -13,32 +12,14 @@ import {
   ErrorState,
   LoadingState,
   Notice,
-  SignedRecordMark,
 } from "@metacensus/library-ui";
 import { PdfReader } from "@metacensus/library-ui/pdf";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
+import { FileLabel } from "./FileLabel";
 import { fileSource, stageLabel } from "./files";
 import { Upload } from "./Upload";
 import { filesQuery, versionsQuery } from "./queries";
-
-function FileLabel({ file, users }: { file: PublicationFile; users: { data?: readonly UserRecord[]; isPending: boolean } }) {
-  const { authorId, recorded } = file;
-  const user = users.data?.find((candidate) => candidate.id === authorId);
-  return (
-    <>
-      {file.name || "PDF"}
-      {authorId && (
-        <>
-          {" · "}
-          {memberName({ id: authorId, user, userPending: users.isPending })}
-        </>
-      )}
-      <SignedRecordMark record={file} readAs="metacensus.v1.PublicationFile" className="ms-1.5" />
-      {recorded && ` · ${formatDateTime(recorded)}`}
-    </>
-  );
-}
 
 /** A publication's versions, the files of each, a reader for the one opened, and the upload of another. */
 export function Versions({ topicId, publicationId }: { topicId: string; publicationId: string }) {

@@ -1,4 +1,4 @@
-import { AnalysisCaution_Kind, AnalysisFinding_Kind, AnalysisNotPoolable_Reason, Analysis_Status, type AnalysisStep } from "@metacensus/library-api";
+import { AnalysisNotPoolable_Reason, Analysis_Status, type AnalysisStep } from "@metacensus/library-api";
 import { describe, expect, it } from "vitest";
 import { FixtureBuilder } from "../fake/fixtures";
 import { LEFT_OUT_PAPER, LEFT_OUT_PLAN, LEFT_OUT_TWICE_PLAN, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
@@ -46,7 +46,7 @@ describe("a result's findings", () => {
   it("make a tab each: Forest, Heterogeneity, each table by its title, and Data", () => {
     const findings = findingsOf(complete!.findings, plan);
     expect(tabsOf(findings).map((t) => t.label)).toEqual(["Forest", "Heterogeneity", "Leave one out", "Data"]);
-    expect(findings.cautions).toEqual([AnalysisCaution_Kind.FewerThanFiveStudies, AnalysisCaution_Kind.HeterogeneityUnreliable]);
+    expect(findings.cautions).toEqual(["FewerThanFiveStudies", "HeterogeneityUnreliable"]);
   });
 
   it("make no tab when the studies are not poolable", () => {
@@ -187,23 +187,15 @@ describe("a result's findings", () => {
     expect(about("The studies agree.")).toEqual([]);
   });
 
-  it("name each caution by what its finding is about: an estimate's pool, heterogeneity or table its estimate, an unclaimed heterogeneity its tab, anything else nothing", () => {
+  it("name each caution by what its finding is about: an estimate's pool or heterogeneity its estimate, an unclaimed heterogeneity its tab, and one before the plan is read nothing", () => {
     const orphaned = TWO_ESTIMATES_PLAN.map((s) => (s.step === "s4" ? { ...s, params: [{ name: "pool", value: "s9" }] } : s));
-    const caution = AnalysisCaution_Kind.ZeroCellsRepaired;
-    const findings = two!.findings.map((f) =>
-      f.kind === AnalysisFinding_Kind.Table || f.kind === AnalysisFinding_Kind.Narrative ? { ...f, cautions: [caution] } : f,
-    );
-    const table = findings.find((f) => f.table)!;
-    const away = { ...table, table: { ...table.table!, step: "s9" }, cautions: [AnalysisCaution_Kind.Unspecified] };
-    expect(findingsOf([...findings, away], orphaned).named).toEqual([
-      { about: "Random effects (REML) · step s1", caution: AnalysisCaution_Kind.FewerThanFiveStudies },
-      { about: "Random effects (REML) · step s1", caution: AnalysisCaution_Kind.HeterogeneityUnreliable },
-      { about: "Fixed effect · step s3", caution: AnalysisCaution_Kind.FewerThanFiveStudies },
-      { about: "Heterogeneity · s4", caution: AnalysisCaution_Kind.HeterogeneityUnreliable },
-      { about: "Random effects (REML) · step s1", caution },
-      { about: undefined, caution },
-      { about: undefined, caution: AnalysisCaution_Kind.Unspecified },
+    expect(findingsOf(two!.findings, orphaned).named).toEqual([
+      { about: "Random effects (REML) · step s1", caution: "FewerThanFiveStudies" },
+      { about: "Random effects (REML) · step s1", caution: "HeterogeneityUnreliable" },
+      { about: "Fixed effect · step s3", caution: "FewerThanFiveStudies" },
+      { about: "Heterogeneity · s4", caution: "HeterogeneityUnreliable" },
     ]);
+    expect(findingsOf(two!.findings).named.filter((n) => n.caution === "HeterogeneityUnreliable")).toEqual([{ about: undefined, caution: "HeterogeneityUnreliable" }]);
   });
 
   it("read on a tab as the pooled estimate, or the state", () => {

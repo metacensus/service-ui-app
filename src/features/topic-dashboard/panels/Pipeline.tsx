@@ -1,5 +1,4 @@
 import CreatePaper from "@/components/forms/CreatePaper/CreatePaper";
-import { BulkImportPapers } from "@/components/forms/CreateProtocol/BulkImportPapers";
 import { runsQuery, useExtractionTab, useRunParam } from "@/features/extraction";
 import { useTopicMembers } from "@/features/members";
 import { PaperLink, papersQuery, screeningQuery } from "@/features/papers";
@@ -15,8 +14,6 @@ import { PIPELINE_READS, pipeline, type Pipeline as PipelineData, type PipelineR
 import { sinceOf } from "../model/since";
 import { retryFailed, type Read } from "../data/read";
 import { useMember } from "./useMember";
-
-type Form = "bulkImport" | "submitPaper";
 
 const TONES: Record<Segment["tone"], string> = {
   positive: "bg-[var(--mc-tone-positive-ink)]",
@@ -96,24 +93,24 @@ type CardProps = {
   /** The pipeline, or why there is none yet. */
   state: { kind: "loading" } | { kind: "failed"; retry: () => void } | { kind: "done"; pipeline: PipelineData; reads: Reads };
   member: boolean;
-  onBulkImport: () => void;
   onSubmit: () => void;
 };
 
 /** Where the topic's papers stand, and how a member adds more. */
-export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }: CardProps) => {
+export const PipelineCard = ({ topicId, state, member, onSubmit }: CardProps) => {
   const routerLink = useRouterLink();
+  const searching = routerLink(pagesOf(topicId).papers, { view: "search" });
+  const proposing = routerLink(pagesOf(topicId).papers);
   const adding = (
     <>
-      <Button variant="secondary" onClick={onBulkImport}>
-        Import from PubMed
+      <Button variant="secondary" href={searching.href} {...searching.linkProps}>
+        Search PubMed
       </Button>
       <Button variant="secondary" onClick={onSubmit}>
         Add paper
       </Button>
     </>
   );
-  const proposing = routerLink(pagesOf(topicId).papers);
   return (
     <Card title="Papers" level={2} action={member && state.kind === "done" && state.pipeline.total > 0 ? adding : undefined}>
       {state.kind === "loading" ? (
@@ -121,7 +118,7 @@ export const PipelineCard = ({ topicId, state, member, onBulkImport, onSubmit }:
       ) : state.kind === "failed" ? (
         <ErrorState onRetry={state.retry}>Could not load where the papers stand.</ErrorState>
       ) : state.pipeline.total === 0 ? (
-        <EmptyState action={member ? adding : undefined} title={member ? "No papers have been added to this topic yet. Import them from PubMed or add one." : "The topic's members add its papers."} />
+        <EmptyState action={member ? adding : undefined} title={member ? "No papers have been added to this topic yet. Search PubMed or add one." : "The topic's members add its papers."} />
       ) : (
         <div className="flex flex-col gap-4">
           <ul aria-label="Where the papers stand" className="flex flex-col gap-3">
@@ -161,8 +158,8 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
   const runId = useRunParam();
   const extraction = useExtractionTab(topicId);
   const topic = useTopic(topicId).data;
-  const [form, setForm] = useState<Form | null>(null);
-  const close = () => setForm(null);
+  const [adding, setAdding] = useState(false);
+  const close = () => setAdding(false);
   const forTopic = topic ? ` for ${topic.name}` : "";
 
   // The papers are the scale every row shares; each other read serves its own rows.
@@ -188,12 +185,10 @@ const Pipeline = ({ topicId }: { topicId: string }) => {
         topicId={topicId}
         state={state}
         member={member}
-        onBulkImport={() => setForm("bulkImport")}
-        onSubmit={() => setForm("submitPaper")}
+        onSubmit={() => setAdding(true)}
       />
-      <Dialog side="end" open={form !== null} onClose={close} title={form === "bulkImport" ? `Import from PubMed${forTopic}` : `Add a paper${forTopic}`}>
-        {form === "bulkImport" && <BulkImportPapers topicId={topicId} onSuccess={close} />}
-        {form === "submitPaper" && <CreatePaper topicId={topicId} setDrawerOpen={close} />}
+      <Dialog side="end" open={adding} onClose={close} title={`Add a paper${forTopic}`}>
+        {adding && <CreatePaper topicId={topicId} setDrawerOpen={close} />}
       </Dialog>
     </>
   );

@@ -29,7 +29,6 @@ export const passkeyReasons = {
   unset: "This device holds no key to sign with.",
   notAccount: "That passkey isn't one your account holds.",
   unknownKey: "No account here holds that passkey. Choose another, or get started if you're new to MetaCensus.",
-  unlinked: "This device's passkey joined no account. Start again.",
   alreadyHeld: "That device already holds a key for your account. Use another one.",
 } as const;
 

@@ -6,22 +6,26 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { signer } from "@/features/protection/fixtures";
 import { apiClient } from "@/lib/apiClient";
-import { keysQuery, revocationsQuery } from "@/lib/keys";
+import { credentialsQuery, keysQuery, revocationsQuery } from "@/lib/keys";
 import queryClient from "@/lib/queryClient";
 import { routes } from "@/lib/routes";
 import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
 import { router } from "@/router";
-import { badgesOn } from "@/test/badges";
 import { selfQuery } from "@/hooks/queries";
 
-import { ENROL_SIGNATURES } from "./AddKey";
-import { endings, KeyList, sentToAdd } from "./Keys";
+import { endings, KeyList } from "./Keys";
 import { custodyOf, readSignedKeys, signedKeysQuery, thisDeviceQuery } from "./queries";
 
 const self = { id: "u1", name: "Ada Lovelace", email: "ada@example.com", country: "GB", recorded: "2026-01-02T00:00:00Z" };
 const listed = [
   { id: "key:1", publicKey: "pk-1", credentialId: "AQID", userId: "u1", recorded: "2026-02-03T00:00:00Z" },
 ];
+const revocation = (keyIds: string[], recorded = "2026-12-20T00:00:00Z") => ({ id: `key-revocation:${keyIds[0]}`, recorded, keyIds, userId: "u1" });
+/** What `ListCredentials` answers for `count` live keys; `render` serves the sign-up key and each listed one unless a test set it. */
+const live = (count: number) => ({
+  items: Array.from({ length: count }, (_, index) => ({ credentialId: `c${index}`, keyId: `kid-${index}` })),
+  userHandle: "dXNlcg",
+});
 
 async function render(keys: unknown[] | Error) {
   vi.spyOn(apiClient, "resume").mockResolvedValue(true);
@@ -30,6 +34,9 @@ async function render(keys: unknown[] | Error) {
   if (keys instanceof Error) list.mockRejectedValue(keys);
   else list.mockResolvedValue(keys as never);
   queryClient.setQueryData(selfQuery.queryKey, self);
+  if (!queryClient.getQueryData(revocationsQuery.queryKey)) queryClient.setQueryData(revocationsQuery.queryKey, []);
+  if (!queryClient.getQueryData(credentialsQuery.queryKey)) queryClient.setQueryData(credentialsQuery.queryKey, live(keys instanceof Error ? 1 : keys.length + 1));
+  await queryClient.prefetchQuery(keysQuery);
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [routes.app.account] }) });
   await router.load();
   return renderToString(<RouterProvider router={router} />);
@@ -55,45 +62,63 @@ describe(routes.app.account, () => {
     expect(html).toContain("Log out");
   });
 
-  it("with one key opens Keys on the caution and the add-a-key buttons, which sign twice", async () => {
+  it("with one key opens Keys on a standing note above the keys, and the button that opens the add-a-key dialog", async () => {
     const html = await render([]);
 
-    expect(html).toContain("Your account holds one key. If the device holding it is lost, so is the account.");
+    const note = html.indexOf("Your account holds one key");
+    expect(note).toBeGreaterThan(html.indexOf('id="keys-heading"'));
+    expect(note).toBeLessThan(html.indexOf("Sign-up passkey"));
+    expect(html).toContain("If you lose it, you can&#x27;t log in. Add a second key to keep your account.");
     expect(html).toContain("1 key");
     expect(html).toContain("Add a second key");
-    expect(html).toContain("Use your phone");
-    expect(badgesOn(html, "Add a key on another device")).toBe(ENROL_SIGNATURES);
-    expect(html).toMatch(/aria-expanded="false"[^>]*aria-controls="use-your-phone"|aria-controls="use-your-phone"[^>]*aria-expanded="false"/);
+    expect(html).toContain(">Add a key<");
   });
 
-  it("with three live keys offers Revoke on each, naming the key it revokes", async () => {
+  it("with three live keys offers Remove on each, naming the key it removes", async () => {
     const three = [...listed, { id: "key:2", publicKey: "pk-2", credentialId: "BAUG", userId: "u1", recorded: "2026-03-04T00:00:00Z" }];
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1", "key:2": "kid-2" } }, custody: { listed: {} } });
-    queryClient.setQueryData(revocationsQuery.queryKey, []);
     const html = await render(three);
 
-    expect(html.match(/>Revoke</g)).toHaveLength(3);
-    expect(html).toContain('aria-label="Revoke the sign-up passkey made 2 Jan 2026"');
-    expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026"');
+    expect(html.match(/>Remove</g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Remove the sign-up passkey made 2 Jan 2026"');
+    expect(html).toContain('aria-label="Remove the added passkey made 4 Mar 2026"');
   });
 
-  it("names the Revoke of this device's key as on this device", async () => {
+  it("names the Remove of this device's key as on this device", async () => {
     const three = [...listed, { id: "key:2", publicKey: "pk-2", credentialId: "BAUG", userId: "u1", recorded: "2026-03-04T00:00:00Z" }];
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1", "key:2": "kid-2" } }, custody: { listed: {} } });
-    queryClient.setQueryData(revocationsQuery.queryKey, []);
     queryClient.setQueryData(thisDeviceQuery.queryKey, { signUp: false, publicKey: "pk-2" });
     const html = await render(three);
 
-    expect(html).toContain('aria-label="Revoke the added passkey made 4 Mar 2026 on this device"');
-    expect(html).toContain('aria-label="Revoke the sign-up passkey made 2 Jan 2026"');
+    expect(html).toContain('aria-label="Remove the added passkey made 4 Mar 2026 on this device"');
+    expect(html).toContain('aria-label="Remove the sign-up passkey made 2 Jan 2026"');
   });
 
-  it("with two live keys offers no Revoke", async () => {
+  it("with two live keys offers Remove on each", async () => {
     queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
-    queryClient.setQueryData(revocationsQuery.queryKey, []);
     const html = await render(listed);
 
-    expect(html).not.toContain(">Revoke<");
+    expect(html.match(/>Remove</g)).toHaveLength(2);
+  });
+
+  it("with one live key offers no Remove", async () => {
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: {} }, custody: { listed: {} } });
+    const html = await render([]);
+
+    expect(html).not.toContain(">Remove<");
+  });
+
+  it("with two keys, one removed, opens Keys on the one-key note and offers no Remove", async () => {
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
+    queryClient.setQueryData(revocationsQuery.queryKey, [revocation(["kid-1"])]);
+    queryClient.setQueryData(credentialsQuery.queryKey, live(1));
+    const html = await render(listed);
+
+    const note = html.indexOf("Your account holds one key");
+    expect(note).toBeGreaterThan(html.indexOf('id="keys-heading"'));
+    expect(note).toBeLessThan(html.indexOf("Sign-up passkey"));
+    expect(html).toContain("2 keys, 1 removed");
+    expect(html).not.toContain(">Remove<");
   });
 
   it("with two keys lists them, dated, under a count, and adds another beneath", async () => {
@@ -105,11 +130,29 @@ describe(routes.app.account, () => {
     expect(html).toContain("Added passkey");
     expect(html).toContain("Made 3 Feb 2026");
     expect(html).not.toContain("Your account holds one key");
-    expect(html).toContain("Add a key on another device");
+    expect(html).toContain(">Add a key<");
+  });
+
+  it("lists the keys the server holds live, though a revocation whose content was removed names none", async () => {
+    queryClient.setQueryData(signedKeysQuery.queryKey, { ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } });
+    queryClient.setQueryData(revocationsQuery.queryKey, [{ id: "key-revocation:gone", recorded: "2026-12-20T00:00:00Z" } as never]);
+    queryClient.setQueryData(credentialsQuery.queryKey, live(1));
+    const html = await render(listed);
+
+    expect(html).toContain("Your account holds one key");
+    expect(html).toContain("Add a second key");
+    expect(html).toContain("2 keys, 1 removed");
+    expect(html).not.toContain(">Remove<");
   });
 });
 
 describe("KeyList", () => {
+  it("says beside the count that the live keys went unread, rather than listing none removed", () => {
+    const html = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} liveFailed />);
+    expect(html).toContain("2 keys. We couldn&#x27;t check which were removed.");
+    expect(html).not.toContain("Removed");
+  });
+
   it("marks the key this session signs with, the sign-up key or a listed one", () => {
     const signUp = renderToString(<KeyList signedUp={self.recorded} listed={listed as never} failed={false} device={{ signUp: true, publicKey: "pk-0" }} />);
     expect(signUp.match(/This device/g)).toHaveLength(1);
@@ -140,18 +183,6 @@ describe("the signing section's words", () => {
   it("names a session with no key and one signing from another device", () => {
     expect(noKeyWords).toContain("Sign in again");
     expect(otherDeviceWords).toContain("Another device");
-  });
-});
-
-describe("sentToAdd", () => {
-  it("is an empty list, or a failed read when the gate carried a return path", () => {
-    expect(sentToAdd({ data: [], isError: false }, false)).toBe(true);
-    expect(sentToAdd({ isError: true }, true)).toBe(true);
-  });
-
-  it("is not a failed read the member opened the page on, so a Check again that lists keys stays", () => {
-    expect(sentToAdd({ isError: true }, false)).toBe(false);
-    expect(sentToAdd({ data: [{}], isError: false }, false)).toBe(false);
   });
 });
 
@@ -276,46 +307,49 @@ describe("readSignedKeys", () => {
   });
 });
 
-const revocation = (keyIds: string[], recorded = "2026-12-20T00:00:00Z") => ({ id: `key-revocation:${keyIds[0]}`, recorded, keyIds, userId: "u1" });
-
 describe("endings", () => {
-  it("offers Revoke on each live key while three or more are live, and on none with two", () => {
-    expect(endings(["a", "b", "c"], [])).toEqual(Array(3).fill({ revoked: false, revocable: true }));
-    expect(endings(["a", "b"], [])).toEqual(Array(2).fill({ revoked: false, revocable: false }));
-    expect(endings(["a", "b", "c", "d"], [revocation(["d"])]).map((row) => row.revoked || row.revocable)).toEqual([true, true, true, true]);
-    expect(endings(["a", "b", "c"], [revocation(["c"])])).toEqual([
-      { revoked: false, revocable: false },
-      { revoked: false, revocable: false },
+  it("offers Remove on each live key while two or more are live, and on none with one", () => {
+    expect(endings(["a", "b", "c"], ["a", "b", "c"])).toEqual(Array(3).fill({ revoked: false, revocable: true, leavesOne: false }));
+    expect(endings(["a", "b"], ["a", "b"])).toEqual(Array(2).fill({ revoked: false, revocable: true, leavesOne: true }));
+    expect(endings(["a"], ["a"])).toEqual([{ revoked: false, revocable: false, leavesOne: false }]);
+    expect(endings(["a", "b", "c"], ["a", "b"], [revocation(["c"])])).toEqual([
+      { revoked: false, revocable: true, leavesOne: true },
+      { revoked: false, revocable: true, leavesOne: true },
+      { revoked: true, on: "2026-12-20T00:00:00Z" },
+    ]);
+    expect(endings(["a", "b"], ["a"], [revocation(["b"])])).toEqual([
+      { revoked: false, revocable: false, leavesOne: false },
       { revoked: true, on: "2026-12-20T00:00:00Z" },
     ]);
   });
 
-  it("marks a revoked key with its revocation's date, whichever revocation named it", () => {
-    expect(endings(["a", "b", "c"], [revocation(["x"], "2026-12-01T00:00:00Z"), revocation(["b", "c"])]).slice(1)).toEqual([
+  it("marks a removed key with its revocation's date, whichever revocation named it", () => {
+    expect(endings(["a", "b", "c"], ["a"], [revocation(["x"], "2026-12-01T00:00:00Z"), revocation(["b", "c"])]).slice(1)).toEqual([
       { revoked: true, on: "2026-12-20T00:00:00Z" },
       { revoked: true, on: "2026-12-20T00:00:00Z" },
     ]);
   });
 
-  it("offers none while the revocations are unread, nor on a key whose id is unread, which counts as not live", () => {
-    expect(endings(["a", "b", "c"], undefined).some((row) => !row.revoked && row.revocable)).toBe(false);
-    expect(endings([undefined, "b", "c"], []).some((row) => !row.revoked && row.revocable)).toBe(false);
-    expect(endings([undefined, "b", "c", "d"], [])).toEqual([
-      { revoked: false, revocable: false },
-      { revoked: false, revocable: true },
-      { revoked: false, revocable: true },
-      { revoked: false, revocable: true },
+  it("marks none removed and offers none while the live keys are unread, nor on a key whose id is unread", () => {
+    expect(endings(["a", "b", "c"], undefined, [revocation(["c"])])).toEqual(Array(3).fill({ revoked: false, revocable: false, leavesOne: false }));
+    expect(endings([undefined, "b", "c"], ["a", "b", "c"])).toEqual([
+      { revoked: false, revocable: false, leavesOne: false },
+      { revoked: false, revocable: true, leavesOne: false },
+      { revoked: false, revocable: true, leavesOne: false },
     ]);
   });
 
-  it("reads a revocation whose content was removed as naming no key", () => {
+  it("marks a key removed by the live keys alone, undated, when its revocation's content was removed", () => {
     const removed = { id: "key-revocation:gone", recorded: "2026-12-20T00:00:00Z" };
-    expect(endings(["a", "b", "c"], [removed as never])).toEqual(Array(3).fill({ revoked: false, revocable: true }));
+    expect(endings(["a", "b"], ["a"], [removed as never])).toEqual([
+      { revoked: false, revocable: false, leavesOne: false },
+      { revoked: true, on: undefined },
+    ]);
   });
 });
 
-describe("a revoked key's row", () => {
-  it("stays listed, marked Revoked with its date, and the count says how many are", () => {
+describe("a removed key's row", () => {
+  it("stays listed, marked Removed with its date, and the count says how many are", () => {
     const html = renderToString(
       <KeyList
         signedUp={self.recorded}
@@ -323,13 +357,14 @@ describe("a revoked key's row", () => {
         failed={false}
         device={null}
         signed={{ ids: { signUp: "kid-0", listed: { "key:1": "kid-1" } }, custody: { listed: {} } }}
+        live={["kid-0"]}
         revocations={[revocation(["kid-1"])] as never}
       />
     );
-    expect(html).toContain("2 keys, 1 revoked");
-    expect(html.match(/Revoked</g)).toHaveLength(1);
-    expect(html.indexOf("Revoked<")).toBeGreaterThan(html.indexOf("Added passkey"));
-    expect(html).toContain("Made 3 Feb 2026 · Revoked 20 Dec 2026");
-    expect(html).not.toContain(">Revoke<");
+    expect(html).toContain("2 keys, 1 removed");
+    expect(html.match(/Removed</g)).toHaveLength(1);
+    expect(html.indexOf("Removed<")).toBeGreaterThan(html.indexOf("Added passkey"));
+    expect(html).toContain("Made 3 Feb 2026 · Removed 20 Dec 2026");
+    expect(html).not.toContain(">Remove<");
   });
 });

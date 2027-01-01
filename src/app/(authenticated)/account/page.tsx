@@ -3,13 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import type { UserRecord } from "@metacensus/library-api";
 
 import { useLogOut } from "@/components/Navbar";
-import { noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
-import { sessionKeyQuery, canSignQuery } from "@/hooks/keys";
+import { cannotSignWords, noKeyWords, otherDeviceWords } from "@/components/shared/SignedWrite";
+import { sessionKeyQuery } from "@/hooks/keys";
+import { useCanSign } from "@/hooks/useCanSign";
 import { useSelf } from "@/hooks/useGetUserId";
 import { countryName } from "@/lib/countries";
-import { useRouterLink } from "@/lib/routerLink";
 import queryClient from "@/lib/queryClient";
-import { routes } from "@/lib/routes";
 import { LOGIN_PATH } from "@/lib/session";
 import { Keys, recordedDate } from "./Keys";
 import { useNavigate } from "@tanstack/react-router";
@@ -38,31 +37,25 @@ function You({ self }: { self?: UserRecord }) {
 }
 
 function SigningState() {
-  const { data: canSign } = useQuery(canSignQuery, queryClient);
+  const canSign = useCanSign();
   const { data: key } = useQuery(sessionKeyQuery, queryClient);
   const otherDevice = key?.otherDevice === true;
-  const approve = useRouterLink()(routes.app.approveDevice);
   return (
     <section aria-labelledby="signing-heading" className="mt-10">
       <h2 id="signing-heading" className="text-2xl font-medium">
         Signing on this session
       </h2>
       <p className="mt-2">
-        {canSign === undefined
+        {canSign === "checking"
           ? "Checking…"
-          : !canSign
-            ? noKeyWords
-            : otherDevice
-              ? otherDeviceWords
-              : "This device holds a key of your account, so each button marked with a key asks it."}
+          : canSign === "unread"
+            ? cannotSignWords.unread
+            : canSign === "no"
+              ? noKeyWords
+              : otherDevice
+                ? otherDeviceWords
+                : "This device holds a key of your account, so each button marked with a key asks it."}
       </p>
-      {canSign && (
-        <p className="mt-2">
-          <a href={approve.href} {...approve.linkProps} className="underline">
-            Approve a device
-          </a>
-        </p>
-      )}
     </section>
   );
 }

@@ -1,13 +1,13 @@
 import {
   apiPrefix as api,
-  DeviceLink_State,
+  KeyRequest_State,
   Prop_Type,
   type PropList,
   type TopicList,
 } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Locator, Page } from "@playwright/test";
-import { expect, json, recorded, registerPasskey, settled, signUp, test } from "./app";
+import { backupTitle, expect, json, recorded, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic`] });
 
@@ -126,35 +126,45 @@ const scenes: Scene[] = [
     },
   },
   {
-    name: "account",
+    name: "add-a-key",
     open: async (page) => {
-      // The account holds no listed key here, so its Keys section offers the add-a-key button.
+      // The account holds its sign-up key alone here, so its Keys section offers the add-a-key dialog for a backup key.
       await page.route(`**${api}/self/key`, (route) => route.fulfill(json({ items: [] })));
+      await page.route(`**${api}/self/credential`, (route) => route.fulfill(json({ items: [{ credentialId: "c2lnbi11cA", keyId: "s" }], userHandle: "dXNlcg" })));
       await page.goto("/account");
-      await expect(page.getByRole("button", { name: "Add a key on another device" })).toBeVisible();
-      return { scope: page.getByRole("main"), badges: 2 };
+      await page.getByRole("button", { name: "Add a key", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: backupTitle });
+      await dialog.getByRole("button", { name: /Use this browser/ }).click();
+      await expect(dialog.getByRole("button", { name: "Make the key" })).toBeVisible();
+      return { scope: dialog, badges: 1 };
     },
   },
   {
-    name: "approve-device",
+    name: "approve-a-key",
     open: async (page) => {
       const { publicKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-      const link = {
-        id: "link:1",
-        recorded,
-        publicKey: await encodePublicKey(publicKey),
-        credentialId: "AQID",
-        deviceLabel: "Chrome on macOS",
-        code: "BCDFGHJK",
-        state: DeviceLink_State.Proven,
-        claim: { userId: "u1", userName: "Test User" },
-        possession: { time: recorded, assertion: { authenticatorData: "AA", clientDataJson: "AA", signature: "AA" } },
-      };
-      await page.route(`**${api}/device-link?*`, (route) => route.fulfill(json(link)));
-      await page.route(new RegExp(`${api}/device-link/link(:|%3A)1$`), (route) => route.fulfill(json(link)));
-      await page.goto("/device/approve#BCDFGHJK");
-      await expect(page.getByRole("button", { name: "Add this device to my account" })).toBeVisible();
-      return { scope: page.getByRole("main"), badges: 1 };
+      await page.route(`**${api}/key-request/*`, async (route) =>
+        route.fulfill(
+          json({
+            id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!),
+            recorded,
+            userId: "u1",
+            publicKey: await encodePublicKey(publicKey),
+            credentialId: "AQID",
+            possession: { time: recorded, assertion: { authenticatorData: "AA", clientDataJson: "AA", signature: "AA" } },
+            userAgent: "",
+            network: "",
+            callerNetwork: "",
+            state: KeyRequest_State.Pending,
+          })
+        )
+      );
+      await page.goto("/account");
+      await page.getByRole("button", { name: "Add a key", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Add a key" });
+      await dialog.getByRole("button", { name: /Use another device/ }).click();
+      await expect(dialog.getByRole("button", { name: "Approve" })).toBeVisible();
+      return { scope: dialog, badges: 1 };
     },
   },
 ];

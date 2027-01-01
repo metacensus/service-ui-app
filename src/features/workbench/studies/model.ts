@@ -1,6 +1,5 @@
 import {
   AnalysisDrop_Reason,
-  AnalysisSpec_Change_Kind,
   AnalysisSpec_Part,
   Provenance_Act,
   type AnalysisComparability,
@@ -77,16 +76,16 @@ const proposedState = (proposed: Proposed | undefined, paperId: string): string 
   const study = changeOf(proposed, AnalysisSpec_Part.Study, paperId);
   const exclusion = changeOf(proposed, AnalysisSpec_Part.Exclusion, paperId);
   if (exclusion) {
-    return exclusion.kind === AnalysisSpec_Change_Kind.Removed
+    return exclusion.kind === "Removed"
       ? "Proposed: put back"
-      : exclusion.kind === AnalysisSpec_Change_Kind.Added
+      : exclusion.kind === "Added"
         ? "Proposed: left out"
         : "Proposed: reason changed";
   }
   if (study) {
-    return study.kind === AnalysisSpec_Change_Kind.Added
+    return study.kind === "Added"
       ? "Proposed: used"
-      : study.kind === AnalysisSpec_Change_Kind.Removed
+      : study.kind === "Removed"
         ? "Proposed: not used"
         : "Proposed: another row stands for it";
   }
@@ -103,7 +102,7 @@ const stateIn = (comparability: AnalysisComparability | undefined, paperId: stri
 /** What the saved revision held for a study a proposal changes: the row or
  *  reason a change replaces, else its state. */
 const wasOf = (proposed: Proposed | undefined, saved: AnalysisComparability | undefined, paperId: string): string => {
-  const changed = (part: AnalysisSpec_Part) => changeOf(proposed, part, paperId)?.kind === AnalysisSpec_Change_Kind.Changed;
+  const changed = (part: AnalysisSpec_Part) => changeOf(proposed, part, paperId)?.kind === "Changed";
   const exclusion = saved?.exclusions.find((e) => e.paperId === paperId);
   const study = saved?.studies.find((s) => s.paperId === paperId);
   if (changed(AnalysisSpec_Part.Exclusion) && exclusion) return exclusion.why || "Left out";

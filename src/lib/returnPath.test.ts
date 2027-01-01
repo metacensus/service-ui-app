@@ -5,7 +5,7 @@ import { logInHref, returnPath, toLogIn } from "./returnPath";
 describe("returnPath", () => {
   it.each([
     "/dashboard",
-    "/device/approve#BCDFGHJK",
+    "/topics/t1#keys",
     "/topics?x=1&y=2#a",
     "/topics/t%3A1/topic-papers",
     "/a//b",
@@ -36,15 +36,15 @@ describe("returnPath", () => {
 
 describe("toLogIn", () => {
   it("redirects to log-in carrying the path, search and hash", () => {
-    expect(toLogIn("/device/approve?a=1#BCDFGHJK").options).toMatchObject({
+    expect(toLogIn("/topics/t1?a=1#keys").options).toMatchObject({
       to: "/log-in",
-      search: { redirect: "/device/approve?a=1#BCDFGHJK" },
+      search: { redirect: "/topics/t1?a=1#keys" },
     });
   });
 });
 
 describe("logInHref", () => {
   it("writes log-in's URL carrying the path, search and hash", () => {
-    expect(logInHref("/device/approve?a=1#BCDFGHJK")).toBe("/log-in?redirect=%2Fdevice%2Fapprove%3Fa%3D1%23BCDFGHJK");
+    expect(logInHref("/topics/t1?a=1#keys")).toBe("/log-in?redirect=%2Ftopics%2Ft1%3Fa%3D1%23keys");
   });
 });

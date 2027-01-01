@@ -1,10 +1,8 @@
 {
   "_analysis": 140,
-  "_device-link": 50,
   "_members": 60,
-  "_papers": 80,
   "_protocol": 70,
-  "index.html": 250,
+  "index.html": 260,
   "pdfjs-dist/build/pdf.mjs": 140,
   "src/app/(authenticated)/account/page.tsx": 60,
   "src/app/(authenticated)/dashboard/page.tsx": 90,
@@ -15,12 +13,14 @@
   "src/app/(authenticated)/topics/[topicId]/topic-review/results/page.tsx": 100,
   "src/app/(authenticated)/topics/[topicId]/topic-review/schema/page.tsx": 140,
   "src/app/(authenticated)/topics/[topicId]/topic-review/units/[unitId]/page.tsx": 160,
-  "src/app/(marketing)/device/page.tsx": 50,
+  "src/app/(marketing)/add-key/page.tsx": 30,
   "src/app/(marketing)/log-in/page.tsx": 10,
   "src/app/(marketing)/sign-up/page.tsx": 40,
   "src/components/partials/TopicLayout.tsx": 110,
   "src/features/consensus-statements/index.ts": 150,
-  "src/features/topic-dashboard/index.ts": 170,
+  "src/features/paper/drawer.ts": 90,
+  "src/features/papers/page.ts": 90,
+  "src/features/topic-dashboard/index.ts": 175,
   "src/features/topics/index.ts": 70,
   "src/features/workbench/index.ts": 240
 }

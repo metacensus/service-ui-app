@@ -8,7 +8,7 @@ import Compare, { CompareView } from "./Compare";
 import { shelfOf } from "../shelf/fixtures";
 import { FixtureBuilder, TWO_ESTIMATES_PLAN } from "../fake/fixtures";
 import { compareFixture, TITLES } from "./fixtures";
-import { columnOf, rowsIn, shared, type Side } from "./model";
+import { columnOf, orderIn, shared, type Side } from "./model";
 
 const fixture = compareFixture();
 const name = titled(TITLES);
@@ -25,14 +25,14 @@ const markup = (compared: readonly Side[]) => renderToStaticMarkup(<CompareView 
 describe("the comparison's figures", () => {
   it("share one row order, every study either pooled, and one scale over both", () => {
     const columns = [columnOf(first, name), columnOf(second, name)];
-    const { order, mixed, scale } = shared(columns);
+    const { order, mixed, plot } = shared(columns);
     expect(order).toEqual(["paper-1", "paper-2", "paper-3"]);
     expect(mixed).toBe(false);
-    expect(scale(columns[0]!)).toBe(scale(columns[1]!));
-    expect(scale(columns[0]!).kind).toBe("log");
-    expect(scale(columns[0]!).domain[0]).toBeLessThan(1.1);
-    expect(scale(columns[0]!).domain[1]).toBeGreaterThan(3.7);
-    expect(rowsIn(columns[1]!, order, name).at(-1)).toEqual({ key: "paper-3", label: TITLES["paper-3"], leftOut: true });
+    expect(plot(columns[0]!)).toBe(plot(columns[1]!));
+    expect(plot(columns[0]!).scale).toBe("log");
+    expect(plot(columns[0]!).domain[0]).toBeLessThanOrEqual(1);
+    expect(plot(columns[0]!).domain[1]).toBeGreaterThanOrEqual(3.7);
+    expect(orderIn(columns[1]!, order, name).at(-1)).toBe(TITLES["paper-3"]);
   });
 
   it("set each column's cells, a not-poolable one's without an estimate", () => {
@@ -59,9 +59,9 @@ describe("the comparison's figures", () => {
   it("give each plot its own scale when the measures differ, and say so", () => {
     const linear = { ...columnOf(second, name), measure: AnalysisMeasure_Kind.Unspecified };
     const columns = [columnOf(first, name), linear];
-    const { mixed, scale } = shared(columns);
+    const { mixed, plot } = shared(columns);
     expect(mixed).toBe(true);
-    expect([scale(columns[0]!).kind, scale(linear).kind]).toEqual(["log", "linear"]);
+    expect([plot(columns[0]!).scale, plot(linear).scale]).toEqual(["log", "linear"]);
   });
 });
 

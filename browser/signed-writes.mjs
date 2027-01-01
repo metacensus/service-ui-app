@@ -20,13 +20,21 @@ const securityKey = {
  * A body that fails to read ends the wait with the cause when the status is 200; at any other status a body that does not parse is left undefined, for the caller's status assert to report first.
  * `hold` runs before a request is sent on; `accepts` filters the responses that resolve `done`, and the rest pass through.
  * `redact` leaves the parse error's cause out, for a body that carries credentials.
+ * `done` rejects once `within` milliseconds pass with no wanted response, so a stalled page or passkey prompt fails by name.
  * `stop()` removes the route.
  */
-async function routeJSON(page, urlMatch, { method = "GET", hold, accepts = () => true, redact = false } = {}) {
+async function routeJSON(page, urlMatch, { method = "GET", hold, accepts = () => true, redact = false, within = 60_000 } = {}) {
   let settle;
   const done = new Promise((resolve, reject) => { settle = { resolve, reject }; });
   done.catch(() => {});
   let settled = false;
+  const what = typeof urlMatch === "string" ? `${method} ${urlMatch}` : `the ${method} it routes`;
+  const timer = setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    settle.reject(new Error(`No response to ${what} within ${within / 1000} s`));
+  }, within);
+  done.finally(() => clearTimeout(timer)).catch(() => {});
   const handler = async (route) => {
     const request = route.request();
     if (request.method() !== method) return route.fallback();
@@ -69,7 +77,29 @@ async function routeJSON(page, urlMatch, { method = "GET", hold, accepts = () =>
     }
   };
   await page.route(urlMatch, handler);
-  return { done, stop: () => page.unroute(urlMatch, handler) };
+  return {
+    done,
+    stop: () => {
+      clearTimeout(timer);
+      return page.unroute(urlMatch, handler);
+    },
+  };
+}
+
+/** Writes one line of progress and waits for it to leave, so a run that stalls after it still shows how far it got. */
+const progress = (line) => new Promise((resolve) => process.stdout.write(`${line}\n`, resolve));
+
+/**
+ * Goes to the dashboard and checks it is still there once the page has read the account's live keys, so a redirect
+ * after load fails here rather than at the next step.
+ */
+async function toDashboard(page, origin) {
+  const dashboard = new URL("/dashboard", origin).href;
+  const credentials = new URL(`${apiPrefix}/self/credential`, origin).href;
+  // Committed, the page being left has no request in flight, and the dashboard's scripts have yet to send theirs.
+  await page.goto(dashboard, { waitUntil: "commit" });
+  await page.waitForResponse((response) => response.url() === credentials && response.status() === 200);
+  assert.equal(page.url(), dashboard, "the dashboard must keep the signed-in member once it reads their keys");
 }
 
 /** Routes the first 200 answer to GET /self, which carries the signed-in user. */
@@ -87,36 +117,54 @@ async function createAccount(page, origin, cdp, internal) {
   await page.getByLabel("Country").selectOption("US");
   await page.getByRole("button", { name: "Register", exact: true }).click();
   try {
-    await page.waitForURL("**/account#keys");
+    await page.waitForURL("**/account?addKey=true#keys");
   } catch (error) {
     const notices = await page.locator('[role="alert"], [role="status"]').allTextContents();
     throw new Error("Sign-up failed. " + notices.join(" "), { cause: error });
   }
-  // The authenticated layout holds a one-key account on the account page, whatever page it asks for.
+  // Sign-up opens the add-a-key dialog titled for a backup key; skipping it leaves every page open to a one-key account.
+  const backup = "Add a backup key. If you lose this one, you can't log in.";
+  await page.getByRole("dialog", { name: backup }).getByRole("button", { name: "Skip for now", exact: true }).click();
   const selfRoute = await routeSelf(page, origin);
   let self;
   try {
     [[, self]] = await Promise.all([
       selfRoute.done,
-      page.goto(new URL("/dashboard", origin).href),
+      toDashboard(page, origin),
     ]);
   } finally {
     await selfRoute.stop();
   }
-  await page.waitForURL("**/account?redirect=%2Fdashboard#keys");
+  await page.goto(new URL("/account#keys", origin).href);
   const { authenticatorId: second } = await cdp.send("WebAuthn.addVirtualAuthenticator", { options: securityKey });
   // A security key that lacks the credential this device's prompt asks for refuses the whole prompt, so it gains a
   // copy, under a handle of its own, once it creates: a key already holding it is refused as the account's.
   const [signUpKey] = (await cdp.send("WebAuthn.getCredentials", { authenticatorId: internal })).credentials;
+  let keyCopied;
+  const copyReady = new Promise((resolve) => (keyCopied = resolve));
   cdp.on("WebAuthn.credentialAdded", ({ authenticatorId, credential }) => {
     if (authenticatorId === second && credential.credentialId !== signUpKey.credentialId)
-      void cdp.send("WebAuthn.addCredential", {
-        authenticatorId: second,
-        credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
-      });
+      keyCopied(
+        cdp
+          .send("WebAuthn.addCredential", {
+            authenticatorId: second,
+            credential: { ...signUpKey, userHandle: Buffer.from("copy").toString("base64") },
+          })
+          .catch((error) => {
+            throw new Error("Copying the sign-up passkey to the security key failed.", { cause: error });
+          }),
+      );
   });
-  await page.getByRole("button", { name: "Add a key on another device", exact: true }).click();
-  await page.waitForURL("**/dashboard");
+  const dialog = page.getByRole("dialog", { name: backup });
+  await page.getByRole("button", { name: "Add a key", exact: true }).click();
+  await dialog.getByRole("button", { name: /Use this browser/ }).click();
+  await dialog.getByRole("button", { name: "Make the key", exact: true }).click();
+  // The next prompt asks for the copy, so it lands first.
+  await copyReady;
+  await dialog.getByRole("button", { name: "Add it to your account", exact: true }).click();
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByText("2 keys", { exact: true }).waitFor();
+  await toDashboard(page, origin);
   const { credentials } = await cdp.send("WebAuthn.getCredentials", { authenticatorId: second });
   const enrolled = credentials.filter(({ credentialId }) => credentialId !== signUpKey.credentialId);
   assert.equal(enrolled.length, 1, "the Keys section must create one credential on the security key");
@@ -129,7 +177,7 @@ async function createAccount(page, origin, cdp, internal) {
 
 /**
  * Logs out, removes the internal authenticator, which holds the sign-up key, and logs in with a security key holding the enrolled credential alone.
- * The login starts from a signed-out visit to the approval page, and returns to it with the code from its hash filled in.
+ * The login starts from a signed-out visit to the account page, and returns to it.
  */
 async function logInWithSecondKey(page, origin, cdp, internal, { email, credential }) {
   await page.getByRole("button", { name: "Browser Tester" }).click();
@@ -141,8 +189,8 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   // A fresh load, so the login starts from a page that holds no session state from the first sign-up.
   await page.goto("about:blank");
   // Waits on the redirect's URL rather than the page's load, so a navigation that loses the return path fails here by name.
-  await page.goto(new URL("/device/approve#BCDFGHJK", origin).href, { waitUntil: "commit" });
-  await page.waitForURL("**/log-in?redirect=%2Fdevice%2Fapprove%23BCDFGHJK");
+  await page.goto(new URL("/account", origin).href, { waitUntil: "commit" });
+  await page.waitForURL("**/log-in?redirect=%2Faccount");
   const selfRoute = await routeSelf(page, origin);
   let self;
   try {
@@ -153,10 +201,9 @@ async function logInWithSecondKey(page, origin, cdp, internal, { email, credenti
   } finally {
     await selfRoute.stop();
   }
-  await page.waitForURL("**/device/approve#BCDFGHJK");
+  await page.waitForURL("**/account");
   assert.equal(self.content.email, email);
-  assert.equal(await page.getByLabel("Code").inputValue(), "BCDF-GHJK");
-  console.log("Logged in with the second key and returned to the approval page with its code.");
+  await progress("Logged in with the second key and returned to the account page.");
 }
 
 function parseRefreshPayload(text) {
@@ -204,7 +251,7 @@ async function checkReload(page, origin, userBeforeReload) {
   assert.equal(user?.id, userBeforeReload);
   await page.getByRole("button", { name: "Browser Tester", exact: true }).waitFor();
   assert.equal(page.url(), new URL("/dashboard", origin).href);
-  console.log("Reload sent mc_refresh and restored the signed-in user.");
+  await progress("Reload sent mc_refresh and restored the signed-in user.");
 }
 
 export async function checkWrites(browser, origin, api) {
@@ -286,7 +333,7 @@ export async function checkWrites(browser, origin, api) {
     assert.equal(after.credentialId, before.credentialId);
     assert.equal(after.signCount - before.signCount, 1, "one submit must produce exactly one passkey assertion");
     assert.equal(signedCount(stored), after.signCount, "stored signature must match the submitted assertion counter");
-    console.log(`POST ${path} signed once (${before.signCount} → ${after.signCount}) and verified by GET`);
+    await progress(`POST ${path} signed once (${before.signCount} → ${after.signCount}) and verified by GET`);
     return stored;
   }
 
@@ -325,7 +372,7 @@ export async function checkWrites(browser, origin, api) {
   assert.equal(after.signCount - before.signCount, 2, "creating a topic must produce exactly two passkey assertions");
   assert.equal(signedCount(topic), before.signCount + 1, "the topic's signature must be the first assertion");
   assert.equal(signedCount(topicQuestion), after.signCount, "the question's signature must be the second assertion");
-  console.log(`POST ${topicPath} and its question signed twice (${before.signCount} → ${after.signCount}) and verified by GET`);
+  await progress(`POST ${topicPath} and its question signed twice (${before.signCount} → ${after.signCount}) and verified by GET`);
 
   const topicID = encodeURIComponent(topic.id);
   await page.goto(new URL(`/topics/${topicID}/topic-consensus-statements`, origin).href);
@@ -381,6 +428,6 @@ export async function checkWrites(browser, origin, api) {
   await card.getByRole("img", mark).waitFor();
   await card.getByRole("button", { name: "Change your vote", exact: true }).click();
   await card.getByRole("img", mark).nth(1).waitFor();
-  console.log("The statement and the vote show the mark the browser verified.");
+  await progress("The statement and the vote show the mark the browser verified.");
   await logInWithSecondKey(page, origin, cdp, internal, account);
 }

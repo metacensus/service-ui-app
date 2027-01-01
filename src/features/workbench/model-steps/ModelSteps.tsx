@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { AnalysisMeasure_Kind, AnalysisSpec_Change_Kind, AnalysisSpec_Part, type AnalysisCall, type AnalysisStep } from "@metacensus/library-api";
+import { AnalysisMeasure_Kind, AnalysisSpec_Part, type AnalysisCall, type AnalysisStep } from "@metacensus/library-api";
 import { Button, Chip, Choice, Notice, Popover, Tooltip, sentenceOf, type SentencePiece } from "@metacensus/library-ui";
 import { pulse } from "../chat/focused";
 import { AgentMark } from "../your-data/AgentMark";
@@ -177,7 +177,7 @@ const was = (call: string) => <span className="col-start-2 block text-xs break-a
  *  as what it was. At rest, `marks` dots what the live proposal touches. */
 const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
   const saved = spec.latest?.plan ?? [];
-  const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === AnalysisSpec_Change_Kind.Removed);
+  const removed = saved.filter((step) => changeOf(proposed, AnalysisSpec_Part.Step, step.step)?.kind === "Removed");
   const id = useId();
   const [shown, setShown] = useState("readable");
   const measure = view.content.selection?.measure ?? AnalysisMeasure_Kind.Unspecified;
@@ -293,7 +293,7 @@ const ModelSteps = ({ view, spec, proposed, marks, chat }: SectionProps) => {
                 );
               })}
               {removed.map((step) => (
-                <li key={step.step} data-proposed={AnalysisSpec_Change_Kind.Removed} className="grid list-none grid-cols-[20px_1fr] gap-x-1">
+                <li key={step.step} data-proposed="Removed" className="grid list-none grid-cols-[20px_1fr] gap-x-1">
                   {was(callOf(step))}
                 </li>
               ))}

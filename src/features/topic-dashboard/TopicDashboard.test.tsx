@@ -114,6 +114,11 @@ describe("TopicDashboard", () => {
     expect(html).not.toContain("Full text: ");
   });
 
+  it("leads a member from the Papers card to Papers' PubMed search, and draws no import form", () => {
+    expect(html).toMatch(/<a [^>]*href="\/topics\/t1\/topic-papers\?view=search"[^>]*>Search PubMed<\/a>/);
+    expect(html).not.toContain("Import from PubMed");
+  });
+
   it("asks for review of the selected run's unjudged items, leading to the review workspace", () => {
     expect(html).toMatch(/3<\/span> review items no member has judged/);
     expect(html).toMatch(/3 of 4 unjudged in .*n\.d\.\sA cohort of/);

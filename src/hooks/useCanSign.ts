@@ -1,5 +1,5 @@
 import queryClient from "@/lib/queryClient";
-import { keysQuery } from "@/lib/keys";
+import { credentialsQuery, keyCount } from "@/lib/keys";
 import { ApiError } from "@metacensus/library-api";
 import { useQuery } from "@tanstack/react-query";
 import { canSignQuery } from "./keys";
@@ -14,13 +14,15 @@ queryClient.getMutationCache().subscribe((event) => {
   if (event.type === "updated" && event.action.type === "error") recheckSigning(event.action.error);
 });
 
-/**
- * False only once the reads say this session can't sign for the account. While
- * they load, or when they fail, it is true: the signer still refuses a session
- * with no key, and the API a signature by another account's. It reads the
- * app's one client, so a write control needs no provider above it.
- */
-export const useCanSign = (): boolean => useQuery(canSignQuery, queryClient).data ?? true;
+/** Whether this session signs for the account: `"yes"` or `"no"` once the reads say so, `"checking"` while they load, `"unread"` when they fail. */
+export type CanSign = "yes" | "no" | "checking" | "unread";
+
+/** The `CanSign` a read of `canSignQuery` says. */
+export const canSignOf = ({ data, isError }: { data?: boolean; isError: boolean }): CanSign =>
+  data === undefined ? (isError ? "unread" : "checking") : data ? "yes" : "no";
+
+/** This session's `CanSign`. It reads the app's one client, so a write control needs no provider above it. */
+export const useCanSign = (): CanSign => canSignOf(useQuery(canSignQuery, queryClient));
 
 export type KeyAttention = "second-key" | "no-device-key";
 
@@ -29,8 +31,8 @@ export type KeyAttention = "second-key" | "no-device-key";
  * since it cannot sign at all, then `"second-key"`; `undefined` while the reads load or when the list cannot be read.
  */
 export function useKeyAttention(): KeyAttention | undefined {
-  const { data: canSign } = useQuery(canSignQuery, queryClient);
-  const { data: listed } = useQuery(keysQuery, queryClient);
-  if (canSign === false) return "no-device-key";
-  return listed?.length === 0 ? "second-key" : undefined;
+  const canSign = useCanSign();
+  const count = keyCount(useQuery(credentialsQuery, queryClient));
+  if (canSign === "no") return "no-device-key";
+  return count === "one" ? "second-key" : undefined;
 }

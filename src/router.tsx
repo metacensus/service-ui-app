@@ -8,9 +8,10 @@ import {
   type AsyncRouteComponent,
 } from "@tanstack/react-router";
 import { DisplayControls } from "@metacensus/library-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { Footer, FooterColumn } from "@/components/Footer";
+import { KeyWarning } from "@/components/KeyWarning";
 import Navbar, { APP_LINKS } from "@/components/Navbar";
 import { SigningExplanation } from "@/components/shared/SignedWrite";
 import { apiClient } from "@/lib/apiClient";
@@ -20,7 +21,6 @@ import { topicsQuery } from "@/hooks/queries";
 import { pageHead } from "@/lib/head";
 import { routes } from "@/lib/routes";
 import { extractionTabPath, readExtractionTab } from "@/lib/extractionTab";
-import { gateKeys } from "@/lib/keys";
 import { getPasskey } from "@/lib/passkey";
 import queryClient from "@/lib/queryClient";
 import { returnSearch, toLogIn } from "@/lib/returnPath";
@@ -30,6 +30,7 @@ import { LOGIN_PATH } from "@/lib/session";
 // load still has a page to show.
 import NotFoundPage from "@/app/(marketing)/not-found/page";
 import ErrorPage from "@/app/(marketing)/error/page";
+import { papersSearch } from "@/features/papers/model/view";
 import { analysisSearch, walkSearch } from "@/features/analysis/model/place";
 import { sandboxOf } from "@/features/workbench/entry/model";
 import { topicsSearch } from "@/features/topics/topicsSearch";
@@ -44,14 +45,14 @@ import TopicTabHeading from "@/components/partials/TopicTabHeading";
 
 const LogIn = lazyRouteComponent(() => import("@/app/(marketing)/log-in/page"));
 const SignUp = lazyRouteComponent(() => import("@/app/(marketing)/sign-up/page"));
-const AddDevicePage = lazyRouteComponent(() => import("@/app/(marketing)/device/page"));
+const AddKeyPage = lazyRouteComponent(() => import("@/app/(marketing)/add-key/page"));
 const Dashboard = lazyRouteComponent(() => import("@/app/(authenticated)/dashboard/page"));
 const Account = lazyRouteComponent(() => import("@/app/(authenticated)/account/page"));
-const ApproveDevice = lazyRouteComponent(() => import("@/features/device-link"), "ApproveDevice");
 const TopicsPage = lazyRouteComponent(() => import("@/features/topics"), "TopicsPage");
 const TopicLayout = lazyRouteComponent(() => import("@/components/partials/TopicLayout"));
 const TopicDashboard = lazyRouteComponent(() => import("@/features/topic-dashboard"), "TopicDashboard");
-const Papers = lazyRouteComponent(() => import("@/features/papers"), "Papers");
+const Papers = lazyRouteComponent(() => import("@/features/papers/page"), "Papers");
+const ScreeningDrawer = lazyRouteComponent(() => import("@/features/paper/drawer"), "ScreeningDrawer");
 const TopicPaper = lazyRouteComponent(() => import("@/app/(authenticated)/topics/[topicId]/topic-papers/[paperId]/page"));
 const MembersPage = lazyRouteComponent(() => import("@/features/members"), "MembersPage");
 const ConsensusStatementsPage = lazyRouteComponent(() => import("@/features/consensus-statements"), "ConsensusStatementsPage");
@@ -98,12 +99,12 @@ const authenticatedLayoutRoute = createRoute({
       queryClient.clear();
       throw toLogIn(location.href);
     }
-    await gateKeys(location.pathname, location.href);
   },
   component: () => (
     <>
       <Navbar />
       <div className="min-h-screen bg-background font-sans antialiased mx-6 xl:mx-24 my-8">
+        <KeyWarning />
         <Outlet />
       </div>
       <SigningExplanation />
@@ -191,12 +192,12 @@ const signUpRoute = createRoute({
   component: SignUp,
 });
 
-// A device with no key asks here; no session is needed.
-const addDeviceRoute = createRoute({
+// The device being added opens the link here, `/add-key#<id>.<userId>`; no session is needed.
+const addKeyRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: routes.app.device,
-  head: () => pageHead({ title: "Add this device" }),
-  component: AddDevicePage,
+  path: routes.app.addKey,
+  head: () => pageHead({ title: "Add a key" }),
+  component: AddKeyPage,
 });
 
 // --- Authenticated routes --------------------------------------------------
@@ -210,16 +211,10 @@ const dashboardRoute = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => authenticatedLayoutRoute,
   path: routes.app.account,
-  validateSearch: returnSearch,
+  // `addKey` opens the add-a-key dialog, as sign-up's landing does.
+  validateSearch: (search: Record<string, unknown>) => (search.addKey === true ? { addKey: true as const } : {}),
   head: () => pageHead({ title: "Account" }),
   component: Account,
-});
-
-const approveDeviceRoute = createRoute({
-  getParentRoute: () => authenticatedLayoutRoute,
-  path: routes.app.approveDevice,
-  head: () => pageHead({ title: "Approve a device" }),
-  component: ApproveDevice,
 });
 
 const contributorsRoute = createRoute({
@@ -262,12 +257,28 @@ const topicPapersRoute = createRoute({
   getParentRoute: () => topicLayoutRoute,
   path: "topic-papers",
   head: topicPapersTab.head,
+  // `view` picks the list or the search; `paper` opens that paper's screening drawer beside it.
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...papersSearch(search),
+    paper: typeof search.paper === "string" && search.paper ? search.paper : undefined,
+  }),
   component: rendering(function TopicPapersRoute() {
     const { topicId } = topicPapersRoute.useParams();
+    const { paper, view } = topicPapersRoute.useSearch();
+    const navigate = topicPapersRoute.useNavigate();
     return (
       <>
         {topicPapersTab.heading}
-        <Papers topicId={topicId} />
+        <Papers topicId={topicId} view={view} />
+        {paper && (
+          <Suspense fallback={null}>
+            <ScreeningDrawer
+              topicId={topicId}
+              paperId={paper}
+              onClose={() => void navigate({ search: (prev) => ({ ...prev, paper: undefined }), resetScroll: false })}
+            />
+          </Suspense>
+        )}
       </>
     );
   }, Papers),
@@ -520,11 +531,10 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   logInRoute,
   signUpRoute,
-  addDeviceRoute,
+  addKeyRoute,
   authenticatedLayoutRoute.addChildren([
     dashboardRoute,
     accountRoute,
-    approveDeviceRoute,
     contributorsRoute,
     topicsRoute,
     topicLayoutRoute.addChildren([

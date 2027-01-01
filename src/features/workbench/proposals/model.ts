@@ -1,17 +1,14 @@
 import {
   AnalysisFilter_Operator,
   AnalysisMeasure_Kind,
-  AnalysisSpec_Change_Kind as Kind,
   AnalysisSpec_Part as Part,
   type AnalysisFilter,
-  type AnalysisSpec_Change,
   type AnalysisSpec_Part,
 } from "@metacensus/library-api";
-import { runFieldNames } from "@metacensus/library-ui";
+import { runFieldNames, specChanges, type AnalysisSpecChange, type AnalysisSpecPart } from "@metacensus/library-ui";
 import type { Held } from "../run/model";
 import { callOf } from "../model-steps/steps";
 import { sandboxLabel } from "../entry/model";
-import { changesOf } from "../spec/changes";
 import { MEASURES } from "../spec/measure";
 import { applyPatch, type SpecContent, type SpecPatch } from "../spec/model";
 import type { Authored, Removals } from "../spec/useAuthorship";
@@ -41,7 +38,7 @@ export const undoable = (written: number | undefined, latest: number | undefined
   written !== undefined && written === latest;
 
 /** A change's identity within a proposal, for its tick. */
-export const idOf = ({ part, key }: AnalysisSpec_Change) => `${part}:${key}`;
+export const idOf = ({ part, key }: AnalysisSpecChange) => `${part}:${key}`;
 
 const filterValues = (data: RunData | undefined, field: string, ids: string[]) =>
   ids.map((id) => labelOf(data, data && fieldOf(data, field), id)).join(", ");
@@ -53,7 +50,7 @@ export type Names = { data: RunData | undefined; paper: (paperId: string) => str
 export type Parts = { where: string; what: string; now?: string };
 
 /** A proposal's change and the line it is read as. */
-export type Line = Parts & { change: AnalysisSpec_Change };
+export type Line = Parts & { change: AnalysisSpecChange };
 
 const CLAUSES = { [Part.Outcome]: "outcome", [Part.Exposure]: "exposure", [Part.Comparator]: "comparator" } as const;
 type Clause = keyof typeof CLAUSES;
@@ -113,7 +110,7 @@ const textOf = (part: Part, key: string, content: SpecContent, { data, paper, ru
 };
 
 /** The parts the spec holds many of, each told from its siblings by its key. */
-const KEYED: ReadonlySet<Part> = new Set([Part.Filter, Part.Variant, Part.Study, Part.Overlap, Part.Exclusion, Part.Step]);
+const KEYED: ReadonlySet<AnalysisSpecPart> = new Set<AnalysisSpecPart>([Part.Filter, Part.Variant, Part.Study, Part.Overlap, Part.Exclusion, Part.Step]);
 
 const filterOf = (content: SpecContent, part: Part, key: string): AnalysisFilter | undefined =>
   part === Part.Filter ? content.selection?.filters.find((f) => f.field === key) : isClause(part) ? content.selection?.[CLAUSES[part]] : undefined;
@@ -136,13 +133,15 @@ const valuesLine = (before: AnalysisFilter, after: AnalysisFilter, data: RunData
 };
 
 /** One line of a proposal: the element as the canvas names it, what the proposal makes of it, and what it is now. */
-export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecContent, after: SpecContent, names: Names): Parts {
+export function lineOf(change: AnalysisSpecChange, before: SpecContent, after: SpecContent, names: Names): Parts {
+  const { key, kind } = change;
+  const part = Part[change.part];
   const where = PART_NAMES[part];
   const was = textOf(part, key, before, names);
   const text = textOf(part, key, after, names);
   const named = part === Part.Filter ? fieldName(names.data, key) : key;
-  if (kind === Kind.Removed) return { where, what: `Remove ${was ?? named}` };
-  if (kind === Kind.Added && KEYED.has(part)) return { where, what: text ?? named, now: "new" };
+  if (kind === "Removed") return { where, what: `Remove ${was ?? named}` };
+  if (kind === "Added" && KEYED.has(part)) return { where, what: text ?? named, now: "new" };
   const [b, a] = [filterOf(before, part, key), filterOf(after, part, key)];
   const values = b && a && valuesLine(b, a, names.data);
   if (values) return { where, ...values };
@@ -150,7 +149,7 @@ export function lineOf({ part, key, kind }: AnalysisSpec_Change, before: SpecCon
 }
 
 /** One tick of a proposal: a line and the changes it carries. A proposal's steps are one row, "Model". */
-export type Row = { id: string; line: Line; changes: AnalysisSpec_Change[] };
+export type Row = { id: string; line: Line; changes: AnalysisSpecChange[] };
 
 /** The rows a proposal's lines are ticked as: each line its own, the steps together as one Model line at the first step's place. */
 export const rowsOf = (lines: readonly Line[]): Row[] => {
@@ -184,15 +183,15 @@ export const buttonText = (ticked: readonly Line[], runs: boolean) => {
 };
 
 /** What a proposal changes from `base`, one change per line. */
-export const linesOf = (base: SpecContent, patch: SpecPatch) => changesOf(base, applyPatch(base, patch));
+export const linesOf = (base: SpecContent, patch: SpecPatch) => specChanges(base, applyPatch(base, patch));
 
 /** Whether changes reach the model, which leaves the revision to confirm and run. */
-export const changesModel = (lines: readonly AnalysisSpec_Change[]) => lines.some((line) => line.part === Part.Step);
+export const changesModel = (lines: readonly AnalysisSpecChange[]) => lines.some((line) => line.part === Part.Step);
 
 /** Whether one click applies, confirms in the member's name, and runs: steps
  *  alone leave the studies the member confirmed as the inputs, and nothing
  *  `held` keeps the patched revision from Run. */
-export const runsOnApply = (lines: readonly AnalysisSpec_Change[], confirmed: boolean, sandbox: boolean, held: readonly Held[]) =>
+export const runsOnApply = (lines: readonly AnalysisSpecChange[], confirmed: boolean, sandbox: boolean, held: readonly Held[]) =>
   confirmed && sandbox && held.length === 0 && lines.length > 0 && lines.every((line) => line.part === Part.Step);
 
 /** A patch that writes `content` back whole: every optional field of the selection is
@@ -217,7 +216,7 @@ const pickKeyed = <T,>(key: (item: T) => string, taken: (key: string) => boolean
 };
 
 /** The patch that applies only the ticked changes of a proposal over `base`. */
-export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly AnalysisSpec_Change[]): SpecPatch {
+export function picked(base: SpecContent, patch: SpecPatch, ticked: readonly AnalysisSpecChange[]): SpecPatch {
   const after = applyPatch(base, patch);
   const takes = (part: Part) => (key: string) => ticked.some((change) => change.part === part && change.key === key);
   const one = <T,>(part: Part, before: T, proposed: T) => (takes(part)("") ? proposed : before);

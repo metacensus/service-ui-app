@@ -11,8 +11,8 @@ import { logInWithPasskey } from "@/lib/passkeyLogin";
 import { failureText } from "@/lib/failure";
 import { publicUrl } from "@/lib/publicUrl";
 import queryClient from "@/lib/queryClient";
-import { routes } from "@/lib/routes";
 import { RETURN_PARAM, returnPath } from "@/lib/returnPath";
+import { openKeyWarning, SIGNED_OUT_WAY_ON, takeKeyRemoved } from "@/lib/session";
 import { fresh, loginChallengeQuery } from "@/lib/queries";
 
 import { AuthShell, authLink } from "../AuthShell";
@@ -38,6 +38,8 @@ export default function LogIn() {
   const pressed = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState<string | null>(null);
+  // Read once, on the first render after the session ended.
+  const [keyRemoved] = useState(takeKeyRemoved);
 
   const logIn = async () => {
     if (pressed.current) return;
@@ -60,15 +62,21 @@ export default function LogIn() {
     queryClient.clear();
     // The login stored the key the account signed up with, and the dashboard's first render reads this.
     queryClient.setQueryData(canSignQuery.queryKey, true);
+    openKeyWarning();
     // The path, search and hash as one string, which history parses.
     router.history.push(returnTo);
   };
 
   return (
     <AuthShell title="Log in.">
+      {keyRemoved && (
+        <Notice role="alert" tone="caution" title="You were signed out" className="mb-6">
+          The key this device signed in with was removed, or its account was. {SIGNED_OUT_WAY_ON}
+        </Notice>
+      )}
       <p>
-        A phone holding your passkey can sign you in here too: choose it in your browser&apos;s prompt and scan the
-        code. This device then keeps no key, and each signature asks your phone.
+        A passkey on another device can sign you in here too: choose it in your browser&apos;s prompt and scan the
+        code with that device. This device then keeps no key, and each signature asks the other device.
       </p>
       <Button ref={button} className="mt-6" onClick={logIn} aria-busy={busy}>
         {busy ? "Signing in…" : "Sign in with a passkey"}
@@ -86,10 +94,8 @@ export default function LogIn() {
         </Link>
       </p>
       <p className="mt-2 text-sm">
-        A new device for your account?{" "}
-        <Link to={routes.app.device} className={authLink}>
-          Add this device
-        </Link>
+        A new device for your account? On a device that&apos;s signed in, open Account and add a key: it shows a link
+        to open here.
       </p>
       <p className="mt-2 text-sm">
         Not sure MetaCensus is for you yet?{" "}

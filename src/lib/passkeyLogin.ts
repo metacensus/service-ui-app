@@ -48,23 +48,20 @@ export async function signalAcceptedCredentials(): Promise<void> {
 
 /**
  * Logs in over `challenge` with whichever passkey the browser offers, this
- * device's or a phone's over its QR code, or only `linking`'s, the credential id
- * of a device link's new passkey. A refusal as `unknown_key` asks the browser to
- * forget the passkey or, when linking, says the passkey joined no account. It
- * stores the key that signed the login as the session's: of the keys the
+ * device's or a phone's over its QR code. A refusal as `unknown_key` asks the
+ * browser to forget the passkey. It stores the key that signed the login as the session's: of the keys the
  * assertion's signature recovers, the one `/self` says the account signed up
  * with, or one `ListKeys` lists, then signals the account's passkeys. The
  * prompt opens before anything awaits. A login that stores no key, by a key the
  * account does not hold or because a read after it failed, is logged out at
  * once.
  */
-export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { linking }: { linking?: ArrayBuffer } = {}): Promise<void> {
+export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>): Promise<void> {
   const credential = await passkeyCeremony(() =>
     navigator.credentials.get({
       publicKey: {
         challenge,
         userVerification: "required",
-        ...(linking && { allowCredentials: [{ type: "public-key", id: linking }] }),
       },
     })
   );
@@ -74,7 +71,6 @@ export async function logInWithPasskey(challenge: Uint8Array<ArrayBuffer>, { lin
     await apiClient.login({ assertion });
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401 && error.failure?.code === "unknown_key")) throw error;
-    if (linking) throw new PasskeyError("unlinked", { cause: error });
     signalUnknown(credential.rawId);
     throw new PasskeyError("unknownKey", { cause: error });
   }

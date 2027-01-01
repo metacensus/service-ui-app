@@ -18,7 +18,7 @@ vi.mock("../data/registrations", () => ({
   registerError: () => "",
   ProtocolChanged: state.ProtocolChanged,
 }));
-vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => true }));
+vi.mock("@/hooks/useCanSign", () => ({ useCanSign: () => "yes" }));
 vi.mock("@/features/members", () => ({
   useUsers: () => ({ data: [{ id: "u1", name: "Ada" }] }),
 }));

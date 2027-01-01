@@ -1,6 +1,7 @@
-import { apiPrefix as api, DeviceLink_State, type TopicList, type TopicSigned } from "@metacensus/library-api";
+import { apiPrefix as api, KeyRequest_State, type TopicList, type TopicSigned } from "@metacensus/library-api";
 import { encodePublicKey } from "@metacensus/library-api/signing";
 import type { Page } from "@playwright/test";
+import { passkeyReasons } from "../src/lib/passkey";
 import { asMember, axe, expect, holdDevice, json, recorded, registerPasskey, settled, signUp, test } from "./app";
 
 test.use({ signedIn: false, tolerated: [`${api}/topic/t1/prop`, `${api}/topic/t9/prop`, `${api}/topic`] });
@@ -178,7 +179,7 @@ test("leaving the page closes an open explanation and reads as a cancel", async 
   expect(await device.gets()).toBe(0);
 });
 
-test("dismissing the prompt that approves a device reads as a choice, and approving signs no record to explain", async ({
+test("dismissing the prompt that approves a key reads as a choice, and approving signs no record to explain", async ({
   context,
   page,
 }) => {
@@ -186,29 +187,36 @@ test("dismissing the prompt that approves a device reads as a choice, and approv
   await signUp(page);
   const device = await holdDevice(page);
   const { publicKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-  const link = {
-    id: "link:1",
-    recorded,
-    publicKey: await encodePublicKey(publicKey),
-    credentialId: "AQID",
-    deviceLabel: "Chrome on macOS",
-    code: "BCDFGHJK",
-    state: DeviceLink_State.Proven,
-    claim: { userId: "u1", userName: "Test User" },
-    possession: { time: "2026-01-01T00:00:00Z", assertion: { authenticatorData: "AA", clientDataJson: "AA", signature: "AA" } },
-  };
-  await page.route(`**${api}/device-link?*`, (route) => route.fulfill(json(link)));
-  await page.route(new RegExp(`${api}/device-link/link(:|%3A)1$`), (route) => route.fulfill(json(link)));
-  await page.goto("/device/approve#BCDFGHJK");
-  const approve = page.getByRole("button", { name: "Add this device to my account" });
+  const encoded = await encodePublicKey(publicKey);
+  await page.route(`**${api}/key-request/*`, (route) =>
+    route.fulfill(
+      json({
+        id: decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop()!),
+        recorded,
+        userId: "u1",
+        publicKey: encoded,
+        credentialId: "AQID",
+        possession: { time: recorded, assertion: { authenticatorData: "AA", clientDataJson: "AA", signature: "AA" } },
+        userAgent: "",
+        network: "",
+        callerNetwork: "",
+        state: KeyRequest_State.Pending,
+      })
+    )
+  );
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Add a key", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a key" });
+  await dialog.getByRole("button", { name: /Use another device/ }).click();
+  const approve = dialog.getByRole("button", { name: "Approve" });
 
   await approve.click();
-  await expect(page.getByText("Waiting for your passkey: confirm on this device.")).toBeVisible();
+  await expect(dialog.getByText("Confirm to approve")).toBeVisible();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await device.dismiss();
 
-  await expect(page.getByText("Not signed. The device was not added, and its code is kept.")).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
+  await expect(dialog.getByText(passkeyReasons.cancelled)).toBeVisible();
+  await expect(dialog.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
   await expect(approve).not.toHaveAttribute("aria-busy", "true");
 });
 

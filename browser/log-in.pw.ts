@@ -2,7 +2,7 @@ import { apiPrefix as api } from "@metacensus/library-api";
 import { keyId } from "@metacensus/library-api/signing";
 import type { Page, Route } from "@playwright/test";
 import { passkeyReasons } from "../src/lib/passkey";
-import { axe, expect, settled, test } from "./app";
+import { axe, backupTitle, expect, settled, test } from "./app";
 
 test("log-in renders and passes axe", async ({ page }) => {
   await page.goto("/log-in");
@@ -142,30 +142,101 @@ test("this device's passkey signs in by keyboard alone, and the session signs wi
   expect(await storedPasskey(page)).toEqual({ credentialId: expect.anything(), publicKey: expect.any(String) });
   await expect(page.getByRole("banner").getByRole("button", { name: "Test User", exact: true })).toBeVisible();
   expect(challenges.served).toBe(1);
+  // An account holding two keys meets no warning.
+  await expect(page.getByText("Add a backup key")).toHaveCount(0);
 });
 
-test("a signed-out visit to the approval page logs in and returns to it with the code filled in", async ({ page }) => {
-  const mine = await passkey();
-  await authenticator(page, "internal", mine.pkcs8);
-  const challenges = await serve(page, mine.kid);
-  const looked: string[] = [];
-  await page.route(`**${api}/device-link?*`, (route) => {
-    looked.push(new URL(route.request().url()).searchParams.get("code") ?? "");
-    return route.fulfill(
-      json({ id: "link:1", recorded: "2026-01-01T12:00:00Z", publicKey: "k", credentialId: "AQID", deviceLabel: "Chrome on macOS", code: "BCDFGHJK", state: "Pending" })
-    );
+test.describe("an account with one key", () => {
+  test.use({ enrolled: false });
+
+  // The warning's title; the dialog's title only starts with it.
+  const warning = (page: Page) => page.getByText("Add a backup key", { exact: true });
+
+  test("meets a warning on the page each log-in lands on, which Close shuts for the session", async ({ page }) => {
+    const mine = await passkey();
+    await authenticator(page, "internal", mine.pkcs8);
+    const challenges = await serve(page, mine.kid);
+    await page.goto("/log-in?redirect=%2Ftopics");
+    await expect.poll(() => challenges.served).toBe(1);
+    await signIn(page);
+
+    await expect(page).toHaveURL(/\/topics$/);
+    await expect(warning(page)).toBeVisible();
+    await expect(page.getByText("Your account holds one key. If you lose it, you can't log in.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add a key", exact: true })).toBeVisible();
+    await settled(page);
+    expect((await axe(page).analyze()).violations).toEqual([]);
+
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(warning(page)).toHaveCount(0);
+    await page.goto("/dashboard");
+    // The header's name asks for a second key once the keys are read, so the warning would show by then.
+    await expect(page.getByRole("banner").getByRole("button", { name: "Test User: add a second key" })).toBeVisible();
+    await expect(warning(page)).toHaveCount(0);
+
+    // The next log-in opens it again.
+    await page.goto("/log-in");
+    await signIn(page);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(warning(page)).toBeVisible();
   });
 
-  await page.goto("/device/approve#BCDFGHJK");
-  await expect(page).toHaveURL(/\/log-in\?redirect=%2Fdevice%2Fapprove%23BCDFGHJK$/);
-  await expect.poll(() => challenges.served).toBe(1);
-  await signIn(page);
+  test("Add a key on the warning opens the dialog on the account page, where the note stands in its place", async ({ page }) => {
+    const mine = await passkey();
+    await authenticator(page, "internal", mine.pkcs8);
+    const challenges = await serve(page, mine.kid);
+    await page.goto("/log-in");
+    await expect.poll(() => challenges.served).toBe(1);
+    await signIn(page);
 
-  await expect(page).toHaveURL(/\/device\/approve#BCDFGHJK$/);
-  await expect(page.getByRole("heading", { name: "Approve a device." })).toBeVisible();
-  // The code in the hash was read: the page looked it up and shows the device it names.
-  await expect(page.getByText("Chrome on macOS")).toBeVisible();
-  expect(looked).toContain("BCDFGHJK");
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.getByRole("button", { name: "Add a key", exact: true }).click();
+    await expect(page).toHaveURL(/\/account\?addKey=true#keys$/);
+    const dialog = page.getByRole("dialog", { name: backupTitle });
+    await dialog.getByRole("button", { name: "Skip for now" }).click();
+    await expect(page).toHaveURL(/\/account#keys$/);
+    await expect(page.getByText("Your account holds one key", { exact: true })).toBeVisible();
+    await expect(warning(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a log-in whose live keys cannot be read", () => {
+  test.use({ enrolled: false, tolerated: [`${api}/self/credential`] });
+
+  test("meets no one-key warning", async ({ page }) => {
+    const mine = await passkey();
+    await authenticator(page, "internal", mine.pkcs8);
+    const challenges = await serve(page, mine.kid);
+    let reads = 0;
+    await page.route(`**${api}/self/credential`, (route) => {
+      reads++;
+      return route.fulfill({ status: 500, contentType: "text/plain", body: "down" });
+    });
+    await page.goto("/log-in");
+    await expect.poll(() => challenges.served).toBe(1);
+    await signIn(page);
+
+    await expect(page).toHaveURL(/\/dashboard$/);
+    // The count's read is retried twice before it fails; log-in may read them once more, to tell the password manager.
+    await expect.poll(() => reads, { timeout: 20_000 }).toBeGreaterThanOrEqual(3);
+    await expect(page.getByRole("banner").getByRole("button", { name: "Test User", exact: true })).toBeVisible();
+    await expect(page.getByText("Add a backup key")).toHaveCount(0);
+  });
+});
+
+test("a renewal refused because the key or its account was removed signs the person out and says why", async ({ page }) => {
+  await page.route(`**${api}/refresh`, (route) =>
+    route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "account_gone", error: "" }) })
+  );
+  await page.goto("/topics");
+  await expect(page).toHaveURL(/\/log-in\?redirect=%2Ftopics$/);
+  const notice = page.getByRole("alert").filter({ hasText: "You were signed out" });
+  await expect(notice).toContainText("The key this device signed in with was removed, or its account was.");
+  expect((await axe(page).analyze()).violations).toEqual([]);
+
+  // The reason is said once: a later visit to log-in does not repeat it.
+  await page.goto("/log-in");
+  await expect(page.getByText("You were signed out")).toHaveCount(0);
 });
 
 test("a log-in that was sent somewhere outside the app lands on the dashboard", async ({ page }) => {

@@ -13,10 +13,9 @@ import {
   type AnalysisSpec,
   type AnalysisSpecCreateRequest,
   type AnalysisSpecUpdateRequest,
+  type FailureCode,
   type PaperFilterPreviewRequest,
 } from "@metacensus/library-api";
-import { changesOf } from "../spec/changes";
-import { contentOf } from "../spec/model";
 import { CALLS, latestSpecs, outcome, sampleFixture, TOPIC, type AnalysisOptions, type AnalysisState, type Fixture } from "./fixtures";
 import { previewPaperFilter } from "./paperFilter";
 import { previewOf, studiesOf } from "./preview";
@@ -53,7 +52,7 @@ export type FakeOptions = {
 };
 
 const ok = (body: unknown): FakeResponse => ({ status: 200, body });
-const fail = (status: number, code: string, error = code): FakeResponse => ({ status, body: { error, code } });
+const fail = (status: number, code: FailureCode, error: string = code): FakeResponse => ({ status, body: { error, code } });
 const stale = () => fail(409, "stale_revision", "The spec has a newer revision.");
 
 const ROUTE = new RegExp(
@@ -71,8 +70,7 @@ const RUN_ROUTE = new RegExp(
  *  keeping the rules the contract states: a write at a stale revision is a 409
  *  `stale_revision`, an analysis from an unconfirmed revision a 409
  *  `unconfirmed`, and an update replaces the spec whole as a new revision,
- *  whose `changes` are what it changes from the one before, and whose
- *  `fromProposal` must name an agent proposal of the spec, else 422 `invalid_content`.
+ *  whose `fromProposal` must name an agent proposal of the spec, else 422 `invalid_content`.
  *  The run routes are reads. A send lists the member's message at once, and
  *  its `replies` on the read after it, as the agent's worker replies later. */
 export function createFake({ fixture = sampleFixture(), replies = [], session, unavailable = false, uncounted = false, unpreviewed = false }: FakeOptions = {}): Fake {
@@ -89,7 +87,6 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const latest = (id: string): AnalysisSpec | undefined => revisions(id).at(-1);
 
   const writeSpec = (id: string, revision: number, user: string, content: Omit<AnalysisSpecCreateRequest, "topicId">, fromProposal = 0) => {
-    const previous = latest(id);
     const spec: AnalysisSpec = {
       id,
       recorded: new Date().toISOString(),
@@ -102,7 +99,6 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
       plan: content.plan,
       sandbox: content.sandbox,
       fromProposal,
-      changes: previous ? changesOf(contentOf(previous), content) : [],
       preview: previewOf(content, fixture.results, fixture.effects),
     };
     specs.push(spec);
@@ -112,7 +108,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const handleRun = (method: string, url: URL, match: RegExpExecArray): FakeResponse => {
     const [, topicId, runId, part, resultId] = match;
     if (decodeURIComponent(topicId!) !== TOPIC) return fail(404, "not_found");
-    if (method !== "GET") return fail(405, "method_not_allowed");
+    if (method !== "GET") return fail(404, "not_found");
     if (!runId) return ok({ items: fixture.runs });
     const id = decodeURIComponent(runId);
     const run = fixture.runs.find((r) => r.id === id);
@@ -164,7 +160,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
   const handleSession = (method: string, [, topicId, specId]: RegExpExecArray): FakeResponse => {
     const analysisSpecId = decodeURIComponent(specId!);
     if (decodeURIComponent(topicId!) !== TOPIC || !latest(analysisSpecId)) return fail(404, "not_found");
-    if (method !== "GET") return fail(405, "method_not_allowed");
+    if (method !== "GET") return fail(404, "not_found");
     const last = messages.filter((m) => m.analysisSpecId === analysisSpecId).at(-1);
     const state = session ?? (last?.role === AnalysisChatMessage_Role.Member ? AnalysisSession_State.Reading : AnalysisSession_State.Idle);
     const found: AnalysisSession = { topicId: TOPIC, analysisSpecId, state, since: last?.recorded };
@@ -173,7 +169,7 @@ export function createFake({ fixture = sampleFixture(), replies = [], session, u
 
   const handlePreview = (method: string, [, topicId]: RegExpExecArray, body: unknown): FakeResponse => {
     if (decodeURIComponent(topicId!) !== TOPIC) return fail(404, "not_found");
-    if (method !== "POST") return fail(405, "method_not_allowed");
+    if (method !== "POST") return fail(404, "not_found");
     if (unpreviewed) return fail(501, "unimplemented", "Not served yet.");
     const request = body as PaperFilterPreviewRequest;
     previews.push(request);

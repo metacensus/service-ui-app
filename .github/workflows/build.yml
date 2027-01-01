@@ -63,8 +63,8 @@ jobs:
       - name: Install dependencies
         run: make deps
 
-      - name: Type-check, lint, run the Vitest tests and hold the bundle budget
-        run: make typecheck lint token-lint test budget
+      - name: Type-check, lint, find unused files and dependencies, run the Vitest tests and hold the bundle budget
+        run: make typecheck lint knip token-lint test budget
 
   browser:
     needs: tree
@@ -177,7 +177,8 @@ jobs:
   # Main builds go to this app's private registry repository, for environments
   # that track main; releases go to public Docker Hub (release.yml).
   # One job holds the whole rollout, from the read of the `main` tag to the
-  # staging restart. A running rollout is never cancelled; a pending one gives
+  # staging restart. It publishes main's latest image, so one fixed group holds
+  # it and the latest waiting run wins. A running rollout is never cancelled; a pending one gives
   # way to whichever run's checks pass next, which may be an older commit, a
   # re-run or the weekly run. The tag never moves back, but `main` and staging
   # can then sit behind main's head until the next push or weekly run;
@@ -185,7 +186,7 @@ jobs:
   publish:
     name: Publish main to ECR and restart staging
     needs: gate
-    if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:

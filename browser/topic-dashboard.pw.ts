@@ -136,6 +136,18 @@ test("each count of the dashboard is in the one card that lists what it counts, 
   expect((await axe(page).analyze()).violations).toEqual([]);
 });
 
+test("a member's Search PubMed goes to Papers' search and opens no drawer", async ({ page, baseURL }) => {
+  await stubTopic(page, new URL(baseURL!).origin);
+  await page.goto("/topics/t1/topic-dashboard");
+
+  const search = card(page, "Papers").getByRole("link", { name: "Search PubMed" });
+  await expect(search).toHaveAttribute("href", "/topics/t1/topic-papers?view=search");
+  await expect(page.getByRole("button", { name: "Import from PubMed" })).toHaveCount(0);
+  await search.click();
+  await expect(page).toHaveURL(/\/topics\/t1\/topic-papers\?view=search/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 test("a topic that is only papers reads its other cards as empty", async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   await stubTopic(page, origin);
@@ -259,8 +271,9 @@ test.describe("a non-member on a topic with no protocol", () => {
     const papersCard = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Papers", level: 2 }) });
     await expect(papersCard.getByRole("link", { name: "In the topic: 1 paper, in the topic" })).toHaveAttribute("href", "/topics/t1/topic-papers");
     await expect(papersCard.getByRole("link", { name: "Title and abstract: 1 paper, no majority yet" })).toBeVisible();
-    for (const name of ["Create protocol", "Import from PubMed", "Add paper", "Vote"])
+    for (const name of ["Create protocol", "Add paper", "Vote"])
       await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Search PubMed", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Create protocol", exact: true })).toHaveCount(0);
   });
 });

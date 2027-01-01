@@ -12,6 +12,7 @@ import {
   Field,
   Input,
   Label,
+  Notice,
   Select,
   StatusLine,
 } from "@metacensus/library-ui";
@@ -63,20 +64,21 @@ export async function submitSignUp(
   void signalAcceptedCredentials();
 }
 
-export function signUpNotice(error: unknown): { text: string; isError: boolean; logIn?: boolean } {
+/** What a failed sign-up says: a line under the button, or, for an email another account holds, the stop that offers log-in. */
+type SignUpNotice = { text: string; isError: boolean } | { emailUsed: true };
+
+export function signUpNotice(error: unknown): SignUpNotice {
   if (error instanceof PasskeyError) {
     return { text: passkeyReasons[error.reason], isError: error.reason !== "cancelled" };
   }
   if (error instanceof ApiError) {
+    if (error.status === 409) return { emailUsed: true };
     const text = failureText(
       error,
-      {
-        429: rateLimitMessage(error, "sign up"),
-        409: "An account with this email already exists.",
-      },
+      { 429: rateLimitMessage(error, "sign up") },
       "We couldn't create your account. Check your details and try again.",
     );
-    return error.status === 409 ? { text, isError: true, logIn: true } : { text, isError: true };
+    return { text, isError: true };
   }
   return {
     text: error instanceof Error ? error.message : "There was a problem with your request.",
@@ -88,7 +90,7 @@ export default function SignUp() {
   const navigate = useNavigate();
   const passkey = useLoaderData({ from: "/sign-up" });
   const pending = useRef<RegisteredPasskey>(undefined);
-  const [notice, setNotice] = useState<ReturnType<typeof signUpNotice>>();
+  const [notice, setNotice] = useState<SignUpNotice>();
 
   const form = useForm<SignUpFormInputs>({
     resolver: zodResolver(SignUpFormSchema),
@@ -112,7 +114,7 @@ export default function SignUp() {
       return;
     }
     queryClient.clear();
-    void navigate({ to: routes.app.account, hash: "keys" });
+    void navigate({ to: routes.app.account, search: { addKey: true }, hash: "keys" });
   };
 
   return (
@@ -172,18 +174,18 @@ export default function SignUp() {
           Register
         </Button>
 
-        <StatusLine
-          state={isSubmitting ? "busy" : notice?.isError ? "failed" : "idle"}
-          fix={
-            notice?.logIn && (
-              <Link to={LOGIN_PATH} className={authLink}>
-                Log in
-              </Link>
-            )
-          }
-        >
-          {isSubmitting ? "Registering…" : notice?.text}
+        <StatusLine state={isSubmitting ? "busy" : notice && "isError" in notice && notice.isError ? "failed" : "idle"}>
+          {isSubmitting ? "Registering…" : notice && "text" in notice ? notice.text : undefined}
         </StatusLine>
+
+        {notice && "emailUsed" in notice && (
+          <Notice role="alert" tone="problem" title="That email already has an account">
+            <Link to={LOGIN_PATH} className={authLink}>
+              Log in
+            </Link>
+            , or use a different email.
+          </Notice>
+        )}
       </form>
     </AuthShell>
   );

@@ -1,5 +1,5 @@
+import { findingCautions, type AnalysisCaution } from "@metacensus/library-ui";
 import {
-  AnalysisCaution_Kind,
   AnalysisFinding_Kind,
   AnalysisMeasure_Kind,
   AnalysisNotPoolable_Reason,
@@ -45,17 +45,22 @@ export const MEASURES: Record<AnalysisMeasure_Kind, { name: string; short: strin
   [AnalysisMeasure_Kind.RiskRatio]: { name: "Risk ratio", short: "RR", log: true, none: 1 },
 };
 
+/** What a forest plot draws for a measure: its scale and where no effect falls. */
+export const plotOf = (measure: AnalysisMeasure_Kind) => ({ scale: MEASURES[measure].log ? ("log" as const) : ("linear" as const), nullValue: MEASURES[measure].none });
+
+/** A plot's row order with each study it did not draw keyed by its name: the library labels a key with no study by the key itself, so the name is the empty row's label. */
+export const plotOrder = (order: readonly string[], drawn: (key: string) => boolean, name: (paperId: string) => string) =>
+  order.map((key) => (drawn(key) ? key : name(key)));
+
 /** What a fit says when another analysis of its spec had already completed, which the server knows and the app cannot say anyone looked at. */
 export const AFTER_EARLIER_RESULT = "after an earlier result was available";
 
 /** The caution the app adds when the last fit's plan was set after an earlier result was available. */
 export const PLAN_AFTER_EARLIER_RESULT = `This plan was set ${AFTER_EARLIER_RESULT}.`;
 
-export const CAUTIONS: Record<AnalysisCaution_Kind, string> = {
-  [AnalysisCaution_Kind.Unspecified]: "A caution the app cannot name.",
-  [AnalysisCaution_Kind.FewerThanFiveStudies]: "Fewer than five studies were pooled.",
-  [AnalysisCaution_Kind.HeterogeneityUnreliable]: "Too few studies to measure how much they disagree.",
-  [AnalysisCaution_Kind.ZeroCellsRepaired]: "A study's group had no events, and the step repaired it.",
+export const CAUTIONS: Record<AnalysisCaution, string> = {
+  FewerThanFiveStudies: "Fewer than five studies were pooled.",
+  HeterogeneityUnreliable: "Too few studies to measure how much they disagree.",
 };
 
 export const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
@@ -70,8 +75,8 @@ export const NOT_POOLABLE: Record<AnalysisNotPoolable_Reason, string> = {
 /** One pooled estimate with the heterogeneity of its own. */
 export type Estimate = { pooled: AnalysisPooledEstimate; heterogeneity?: AnalysisHeterogeneity };
 
-/** One of the server's cautions, with the name of what its finding is about where the result has a name for it. */
-type NamedCaution = { about?: string; caution: AnalysisCaution_Kind };
+/** One of a finding's cautions, with the name of what the finding is about where the result has a name for it. */
+type NamedCaution = { about?: string; caution: AnalysisCaution };
 
 /** The analysis's findings, sorted by what the result draws from each. */
 export type Findings = {
@@ -87,11 +92,11 @@ export type Findings = {
   narrative?: string;
   /** Every not-poolable finding, each with its own studies and reasons. */
   notPoolables: AnalysisNotPoolable[];
-  /** The server's cautions across every finding, each once. */
-  cautions: AnalysisCaution_Kind[];
-  /** The server's cautions, each once for what it is about: an estimate's pool,
-   *  heterogeneity or table gives the estimate's name, an unclaimed
-   *  heterogeneity its tab's, and any other finding none. */
+  /** The findings' cautions, as `findingCautions` derives them, each once. */
+  cautions: AnalysisCaution[];
+  /** The findings' cautions, each once for what it is about: an estimate's pool
+   *  or heterogeneity gives the estimate's name, an unclaimed heterogeneity its
+   *  tab's, and a heterogeneity before the plan is read none. */
   named: NamedCaution[];
 };
 
@@ -117,13 +122,12 @@ export function findingsOf(findings: readonly AnalysisFinding[], plan?: readonly
   const matched = new Set(estimates.flatMap((e) => (e.heterogeneity ? [e.heterogeneity] : [])));
   const unmatched = plan ? spreads.filter((h) => !matched.has(h)) : [];
   const about = (f: AnalysisFinding) => {
-    const at = estimates.find(
-      (e) => e.pooled === f.pooledEstimate || (f.heterogeneity && e.heterogeneity === f.heterogeneity) || (f.table && e.pooled.step === f.table.step),
-    );
+    const at = estimates.find((e) => e.pooled === f.pooledEstimate || (f.heterogeneity && e.heterogeneity === f.heterogeneity));
     if (at) return estimateName(plan, at.pooled);
     return f.heterogeneity && unmatched.includes(f.heterogeneity) ? unmatchedLabel(f.heterogeneity) : undefined;
   };
-  const named = findings.flatMap((f) => f.cautions.map((caution) => ({ about: about(f), caution })));
+  const cautions = findingCautions(findings);
+  const named = findings.flatMap((f, i) => (cautions[i] ?? []).map((caution) => ({ about: about(f), caution })));
   return {
     estimates,
     pooled: estimates[0]?.pooled,
@@ -132,7 +136,7 @@ export function findingsOf(findings: readonly AnalysisFinding[], plan?: readonly
     tables: findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.Table && f.table ? [f.table] : [])),
     narrative: of(AnalysisFinding_Kind.Narrative)?.narrative?.text,
     notPoolables: findings.flatMap((f) => (f.kind === AnalysisFinding_Kind.NotPoolable && f.notPoolable ? [f.notPoolable] : [])),
-    cautions: [...new Set(findings.flatMap((f) => f.cautions))],
+    cautions: [...new Set(cautions.flat())],
     named: named.filter((n, i) => named.findIndex((m) => m.about === n.about && m.caution === n.caution) === i),
   };
 }
